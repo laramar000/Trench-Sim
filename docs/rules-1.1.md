@@ -28,7 +28,7 @@ a rule that 1.1 changed names this file instead.
 | FUMBLE (new): a Success Roll of exactly 2 hits the attacker instead | Played for grenades and Jaws of Iron (U132) | Done |
 | Grenades with BLAST cannot target a point | A grenade must target a model (U105 changed) | Done |
 | Climbing: only the vertical part counts against Movement | A ladder or side climb costs the height only (U66 changed) | Done |
-| Openings at least half the base wide can be passed through in one move | Not built yet: bases still need the full width to pass. It touches the charge route planner (corners, contact points, charges that stop short inside a gap) and its reference checker; left for the owner to choose | Blocked |
+| Openings at least half the base wide can be passed through in one move | Built (U136, the owner chose "build it now"): while moving, only half the base's radius keeps clear of terrain that cannot be crossed (towers from the ground too), so a gap or doorway half the base wide lets it through; where a move or charge ends the whole base must be clear, and a charge that falls short inside a gap stops before it. The charge planner and its reference checker use the same widths. Oval bases are not built, so "the shorter size" does not come up | Done |
 | Jumping over gaps wider than the base and 1" deep | Not modelled (no jumping) | Not modelled |
 | Forced moves defined; out-of-activation actions (no once-per-activation effects, no markers spent against forced rolls) | No such abilities are played yet | Not modelled |
 | "Placed Down" equals "taken Down" | Already one status | Done |

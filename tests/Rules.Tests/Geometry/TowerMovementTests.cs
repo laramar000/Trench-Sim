@@ -54,7 +54,12 @@ public class TowerMovementTests
         Assert.Equal(Movement.TowerNotByLadderText, across.Text);
         // A base may brush the tower's side: touching is not overlapping.
         Assert.True(Check(At("A1", "16", "4"), ("16", "9")).IsLegal);
-        Assert.Equal(MoveRefusal.TowerNotByLadder, Check(At("A1", "16.001", "4"), ("16.001", "9")).Reason);
+        // Rules 1.1 (U136): passing, half the base's radius keeps clear (openings half a base wide); the end is clear.
+        Assert.True(Check(At("A1", "16", "4"), ("16.25", "6.5"), ("16", "9")).IsLegal);
+        Assert.Equal(MoveRefusal.TowerNotByLadder, Check(At("A1", "16", "4"), ("16.251", "6.5"), ("16", "9")).Reason);
+        var leaning = Check(At("A1", "16", "4"), ("16.1", "6.5"));
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, leaning.Reason);
+        Assert.Equal(Movement.OpeningNotClearedText, leaning.Text);
     }
 
     [Theory]

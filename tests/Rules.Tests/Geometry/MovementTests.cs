@@ -116,7 +116,9 @@ public class MovementTests
         var mover = Body("m", "2", "10.5");
         var wall = Field("24", Wall("w", "5", "0", "6", "10"));
         Assert.True(Move(wall, mover, "10", null, W("8", "10.5")).IsLegal);                       // base just grazes the wall's corner
-        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(wall, Body("m", "2", "10.499"), "10", null, W("8", "10.499")).Reason);
+        // Rules 1.1 (U136): passing, only half the base's radius keeps clear; the move must still end clear.
+        Assert.True(Move(wall, Body("m", "2", "10.25"), "10", null, W("8", "10.25")).IsLegal);
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(wall, Body("m", "2", "10.249"), "10", null, W("8", "10.249")).Reason);
         Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(wall, Body("m", "2", "2"), "10", null, W("8", "2")).Reason);
 
         Assert.True(Move(Field("24", Barricade("b", "5", "0", "6", "10")), Body("m", "2", "2"), "6", null, W("8", "2")).IsLegal); // 1" or less is Open (p. 39)
@@ -135,13 +137,32 @@ public class MovementTests
     }
 
     [Fact]
-    [Trait("Rule", "p.35 base must pass between terrain: a gap exactly the width of the base is passable")]
-    public void GapExactlyTheBaseWidthPassesAndAThousandthLessDoesNot()
+    [Trait("Rule", "Rules 1.1 (U136): an opening at least half the base wide is passable, if it is cleared in the same move")]
+    public void GapExactlyHalfTheBaseWidthPassesAndAThousandthLessDoesNot()
     {
-        var exact = Field("24", Wall("a", "5", "0", "6", "9"), Wall("b", "5", "10", "6", "24"));
-        Assert.True(Move(exact, Body("m", "2", "9.5"), "10", null, W("8", "9.5")).IsLegal);
-        var narrow = Field("24", Wall("a", "5", "0", "6", "9"), Wall("b", "5", "9.999", "6", "24"));
-        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(narrow, Body("m", "2", "9.5"), "10", null, W("8", "9.5")).Reason);
+        // A 1" base: a 0.5" gap between two walls is just wide enough.
+        var exact = Field("24", Wall("a", "5", "0", "6", "9"), Wall("b", "5", "9.5", "6", "24"));
+        Assert.True(Move(exact, Body("m", "2", "9.25"), "10", null, W("8", "9.25")).IsLegal);
+        var narrow = Field("24", Wall("a", "5", "0", "6", "9"), Wall("b", "5", "9.499", "6", "24"));
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(narrow, Body("m", "2", "9.25"), "10", null, W("8", "9.25")).Reason);
+        // The opening must be cleared in one move: the base cannot end in it, nor anywhere over the walls.
+        var inside = Move(exact, Body("m", "2", "9.25"), "10", null, W("5.5", "9.25"));
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, inside.Reason);
+        Assert.Equal(Movement.OpeningNotClearedText, inside.Text);
+        // A model left in the opening (a mine or a fall halted it there) can walk out of it.
+        Assert.True(Move(exact, Body("m", "5.5", "9.25"), "10", null, W("8", "9.25")).IsLegal);
+    }
+
+    [Fact]
+    [Trait("Rule", "Rules 1.1 (U136): a doorway in one piece of terrain is an opening like a gap between two")]
+    public void ADoorwayHalfTheBaseWideIsPassable()
+    {
+        // A ruin with a doorway in its front wall (x 5-6); the model walks into the room behind it.
+        var mover = Body("m", "2", "5", "0.75");   // a base 1.5" across
+        static Battlefield Ruin(string doorFrom) => Field("24", new TerrainBlock("ruin", Footprint.Join(
+            [R("5", "0", "6", doorFrom), R("5", "5.375", "6", "10"), R("6", "0", "11", "1"), R("6", "9", "11", "10"), R("11", "0", "12", "10")]), TerrainProfile.Wall));
+        Assert.True(Move(Ruin("4.625"), mover, "10", null, W("8.5", "5")).IsLegal);       // 0.75" wide: half of 1.5"
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(Ruin("4.626"), mover, "10", null, W("8.5", "5")).Reason);
     }
 
     [Fact]

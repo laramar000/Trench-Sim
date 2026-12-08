@@ -22,7 +22,7 @@ public class BattleEffectsTests
             RangedAlsoMelee = p.RangedAlsoMelee,
             RangedWeaponBlast = p.HasRangedWeapon && i % 2 == 0 ? 1 + (seed + i) % 3 : 0,
             RangedWeaponKeywords = !p.HasRangedWeapon ? WeaponKeywords.None
-                : (i % 3 == 0 ? WeaponKeywords.Shrapnel : WeaponKeywords.None) | (seed % 2 == 0 && i % 2 == 0 ? WeaponKeywords.Scatter : WeaponKeywords.None),
+                : (i % 3 == 0 ? WeaponKeywords.Shrapnel : i % 3 == 1 ? WeaponKeywords.Fire : WeaponKeywords.None) | (seed % 2 == 0 && i % 2 == 0 ? WeaponKeywords.Scatter : WeaponKeywords.None),
             MeleeWeaponKeywords = p.HasMeleeWeapon && i % 2 == 1 ? WeaponKeywords.Fire : WeaponKeywords.None,
             Grenade = i % 3 != 2 ? new Weapon(Length.Parse("8"), keywords: WeaponKeywords.Gas | WeaponKeywords.IgnoreLongRange | WeaponKeywords.Assault) { Blast = i % 2 } : null,
             Martyrdom = i == 1,

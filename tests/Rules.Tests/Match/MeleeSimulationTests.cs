@@ -20,22 +20,23 @@ public class MeleeSimulationTests
     // Re-pinned 2026-12-08 for rules 1.1 (U127 to U134): the objective scoring of stage 3 (U134) changes the points of
     // nearly every match; seed 5 had already changed with the free-strike falls of stage 1 (U130).
     // Re-pinned again for stage 5: the setup now names rules version 1.1, which is part of every state hash.
+    // Re-pinned again for the openings rule (U136): bases pass openings half their width, so routes and matches change.
     private static readonly Dictionary<int, string> PinnedFinalHashes = new()
     {
-        [1] = "138a22300dddcf356e4592f297140c8b6e5b8cd48abf0e5babdfe60534eddbbc",
+        [1] = "50c9e45ef5ec33cdca4b580ecd19a3b93e26bbaebbeb2bb88077abbc9e5e66e6",
         [2] = "b3dee0cda444f62d5890aa67bcdcd1e41458be381685010c891cc78beacc94a6",
-        [3] = "ce6b737e3349078ace9b519a90f005ae2ac14c784537214d5f0a25b05b48e584",
+        [3] = "e0924b1342a76411f27baa3b928131ba57827bbacb419b6cfc0a31b11807096c",
         [4] = "e4448e2beacabe56f415322fba36bf62f377ac8ce6d617f5a72ba6e599812b4f",
         [5] = "fe1bca32b5a0da0864be2fc2916a795725b63b8e052b11e8d002ce60d746dbb8",
-        [6] = "b1d96943ac78231590106b17432f839ef68df49b6188ce72323f423d3738c765",
-        [7] = "429b28901c2d4ee8ef5bfae36c5d2a9eb8e5e3227c157a3df2fff28eb238d5c1",
-        [8] = "8b93071e44e1d7cde57c4d180cf3b969504a63ca788362e8f9e667df5425edc8",
+        [6] = "3654900091ab9f58b08de0326c5f2db51334964a53c636211dd9915420082b62",
+        [7] = "fe092a8e1c358d6e68c7909fb23554c6627c3590a8c58388baa51b19c75ec8ba",
+        [8] = "8d2695579a815b162ecaab81e1847235e00b296121039a9d5a72c949d914f486",
         [9] = "7fd1074e993c891dfa9c131e0c9eceed05f1b40e1e05511fc7239d9dbe12e989",
         [10] = "f20f34e9493afb0559e07f90abe2eed1c2a2348843ad5845121a10c9be172a18",
         [11] = "bbef9e02773e83492ba406d5e321e78e6efbc74809e06f9873ed1a6119e1d189",
-        [12] = "060c032055a55a00746fc1b2e637937b6eab8bc6c95379efc9b12e06491ce8aa",
+        [12] = "7e9e15c5912c8bfb737fe6601d86e31e21c7b6b8379efe5bae941452d13d24b5",
         [13] = "73c42e26cc076c6bf1fa530dae945b67e19b89fed96ae69b015a68eaddaa26df",
-        [14] = "feb601feb353bbc87b4c7e0651456bbfcc82d9aaa05fd536739d2a48b6f328e9",
+        [14] = "202799f3c72809a64dcdbbafb79953ea0eeaf175333b143740935b9e63533c08",
         [15] = "8464c312a6bb5b5c49bb9145f6ad7d28ddab6a454388992c6a9e82593bd680bc",
         [16] = "4b6410c6c823b9fbe32b521bfc768dc89016c17bd277b5851178941a838114a3",
         [17] = "ad5d2796c28ece121577f1eeb10fb28f3ad52b011c3a7b077ff9902f69ef0b36",
@@ -43,14 +44,14 @@ public class MeleeSimulationTests
         [19] = "8a77de1a230573c87971a67af52eddb9df1518b33719daa13b2950029841c474",
         [20] = "f01da91038d8a94dcf299e9981cfb658b2fee28b2f23baebda7437de2772398f",
         [21] = "05ec625183a8726503e8ac67a89b1367aa1589d415178faeb7f3ee936087d01f",
-        [22] = "55a87d05e7867a518f1200972a60ff2a9a746d0e7c17ed98e46c7883231fd7fb",
+        [22] = "dc6a572f17c18ebb7ce4645a0dce22146594e8ecc1c3c5c2addfd2f3ca1ccfa4",
         [23] = "be691d36a4b0d94aaae3b177c218bba577d6a0836c1df723027ff76e13473ae9",
         [24] = "47ad1f08d680fbf4518d987e30bd64e4e93e11ba255886375e552b23491b3573",
-        [25] = "811eb3a5b22a581475385b597283997763a2a955e1b15da1a0f2a059ec7d23ca",
-        [26] = "380b606e8444f8ca5cbfb4784e07882603ba7f69b0027c055a1d1c6b66a33b40",
-        [27] = "3a85cf17f039feee221806a4b8d932921f5bd2191cd3021636c5f30bf95cfaf5",
-        [28] = "17cac6ef1ec3c2727e8ae592e13a415175dacd99640dc72b693199696c164788",
-        [29] = "c92ed2d31abbb384f2d847effb8db6cd4f6ada9ed8234f65824b9470be78b996",
+        [25] = "ee5b94025cba181e88625ca581b44405e07ae496c9ffb1ada79278ae85123c9d",
+        [26] = "32c08e9765ffdcfe5bea150b7ed0c1ec185ee74a223c7b2c76d8b51178bd8aa3",
+        [27] = "4142213ac9fea49caabf2eec00405764dac5214099284866acd0ef3513d1062b",
+        [28] = "f2d73eeae608a10348da2b4dacf65e278061b8a2e68874043a262cc729266aaa",
+        [29] = "7edbb516f2ea4843e49cd0d45f9392a35a252bebae0baa95b7c790bc3c23d83e",
         [30] = "51f7d0a08958529c63d0ed0991a26fe2dd239a868a55be7d6bb01b029cdda836"
     };
 

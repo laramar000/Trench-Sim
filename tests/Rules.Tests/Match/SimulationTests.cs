@@ -17,27 +17,28 @@ public class SimulationTests
     // Re-pinned 2026-12-08 for rules 1.1 (U127 to U134): the objective scoring of stage 3 (U134) changes the points of
     // nearly every match; seed 5 had already changed with the free-strike falls of stage 1 (U130).
     // Re-pinned again for stage 5: the setup now names rules version 1.1, which is part of every state hash.
+    // Re-pinned again for the openings rule (U136): bases pass openings half their width, so routes and matches change.
     private static readonly Dictionary<int, string> PinnedFinalHashes = new()
     {
-        [1] = "080d915648262d91c1a4b1d11a126ec9a8aed6fe3b00f3c0165d90f239f7083d",
-        [2] = "4bfa81608a8dfa2b4e52fdba5f4f5504f5105bb140108777126e9f26a90c14a7",
+        [1] = "56027ae29ecdbe177d4a599c3df8bb35e81e30cd59af5f7637eb38c7d13ac218",
+        [2] = "b9bd08062012289fd7357440b8c7afd5945c78ac7791ba80220ed692acdd1879",
         [3] = "b11ae4f8bb50465cf5cb0a049dfd50f6f6301b883127e6265f24c43a071b0ca6",
-        [4] = "8f10a2540c3bce75d6ea8caf2caed4bcd52ccf4104aa4cd27bb4f0e1ae67fde9",
+        [4] = "4ca18e7f5ef0bc66c4f3070b65b9bce44a0b7bfc705aa69b6efc8ba549f5c3e0",
         [5] = "be7e4e57c8b80efd198191597b84221456c4bd5e6f7832bebf10a4b208c92fa3",
         [6] = "f119454cc37fd4e0a97f973848ee63599d213f341024e595039f3bb1125eef24",
         [7] = "86ba6453302154547f51dff68a402f62775dde5e3d81d1ce11bf09aefaa08594",
         [8] = "44bb552190ecd05ebcf6be4a5889b68bcf5cbc42ae1decbde9bcdc44c8370590",
         [9] = "439caf0f6686fc62354d91b4b04bff7677add6ee9b7262018e0c1fc8909922da",
         [10] = "a171cbcd678d50f0f14881ecb81578515f11f4cc53c235bafa92e631c956a7c3",
-        [11] = "5ca9278f05176013178dead62e6d8fe13ccf104b3e84c55500980ffbfe88e40c",
-        [12] = "27717322ecaa4a5a5d7bd9bf88be4fd5840ae064bfe85357b91e62958ed300dc",
+        [11] = "44cc464a30679bb0790fbc8729d719662fb4ddfe3c48256485b201accd8aa458",
+        [12] = "2da674e4321fbae7597c554343f43ec28fe330e3147e9cecfe56ee7ff71f9d6d",
         [13] = "3889fed2b2f42b3454ec6a73bc1ab554fc1de58ba180d7c9d7f32ec22238ab9b",
         [14] = "2472ac24f0cb540de48cac85d68624a8867aa848a5aedfe8a05b3312b2b5b063",
         [15] = "4b951512b658f6d38247ec67cdca3cbc3f0af34c690e18593d69162ef8a1bf47",
-        [16] = "a543e70c865a55ae591216d4dad2968146a314d3170ee635efe02e92a2d9a104",
-        [17] = "d9b22f7283ffd49326afd47ad38f13544ba01ab60c596a9cb951e0eaf2a7861b",
+        [16] = "94ff18873df6e2ce81573a84397f4e2eef2e8f61364dbb4e9ad58ac5390d4670",
+        [17] = "fc2ba9e20e23b6931b92d169231bcfa8205d282dcb00a21a45220fa52c11f9ac",
         [18] = "c9c8fe626aa52dfb353eb013395145e645102eae373dc738db80d6514adbe013",
-        [19] = "84139c06e2f6cede5a4e2ff1a09569cf81930dc6e4f3736d7a6bca34029fb749",
+        [19] = "cf47ad2cf1feff4536858c415bd0b50cc8d81203f971e01116dd21de00466ba1",
         [20] = "4907c7bb4065117313e956033b2993d015b1a530f9d45cde26a5a38798322ac9"
     };
 

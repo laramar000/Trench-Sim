@@ -247,7 +247,14 @@ public static class Charging
             _otherEnemies = _enemyObstacles.Where(o => o.Body.Id != target.Id).Select(o => o.Body).ToList();
             _friends = sorted.Where(o => o.Relation == Relation.Friendly).Select(o => o.Body).ToList();
             _zone = mover.Radius + target.Radius + Length.Inch;
+            _pass = Movement.PassRadius(mover.Radius);
         }
+
+        // Rules 1.1 (U136): between legs and along them only half the base's radius keeps clear of blocking terrain
+        // (openings half the base wide); where the charge ends the whole base must be clear.
+        private readonly Length _pass;
+
+        private bool EndClear(Point2 p) => !_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius));
 
         public bool HasFriends => _friends.Count > 0;
 
@@ -257,7 +264,7 @@ public static class Charging
         {
             var line = Line.Of(_mover, _target);
             var direct = line.FullPath;
-            if (GoalLegal(_mover.Centre, direct, friendsBlock))
+            if (GoalLegal(_mover.Centre, direct, friendsBlock) && EndClear(direct[^1]))
             {
                 return new Route(direct, line);
             }
@@ -308,7 +315,7 @@ public static class Charging
             }
             foreach (var terrain in _blocking)
             {
-                if (terrain.Footprint.SweptCircleOverlaps(a, b, _mover.Radius))
+                if (terrain.Footprint.SweptCircleOverlaps(a, b, _pass))
                 {
                     return false;
                 }
@@ -482,7 +489,7 @@ public static class Charging
         {
             var line = Line.Of(_mover.At(from), _target);
             var radial = line.FullPath;
-            if (line.Contact > 0 && GoalLegal(from, radial, friendsBlock))
+            if (line.Contact > 0 && GoalLegal(from, radial, friendsBlock) && EndClear(radial[^1]))
             {
                 yield return (-1, radial);
                 yield break;
@@ -491,7 +498,7 @@ public static class Charging
             for (var j = 0; j < Contacts; j++)
             {
                 var legs = LegsTo(from, RingPoint(_target.Centre, radius, j));
-                if (GoalLegal(from, legs, friendsBlock))
+                if (GoalLegal(from, legs, friendsBlock) && EndClear(legs[^1]))
                 {
                     yield return (j, legs);
                 }
@@ -527,7 +534,7 @@ public static class Charging
         // The start, then the corners of everything the model has to go round, on the whole table, in (X, Y) order.
         private List<Point2> Vertices(bool friendsBlock)
         {
-            var radius = _mover.Radius.Thousandths;
+            var radius = _pass.Thousandths;
             var found = new SortedSet<(long X, long Y)>();
             void Offer(Point2 p)
             {
@@ -585,7 +592,7 @@ public static class Charging
             {
                 return false;
             }
-            if (_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius))
+            if (_blocking.Any(t => t.Footprint.CircleOverlaps(p, _pass))
                 || _platform is not null && !_platform.Footprint.CircleInside(p, _mover.Radius))
             {
                 return false;

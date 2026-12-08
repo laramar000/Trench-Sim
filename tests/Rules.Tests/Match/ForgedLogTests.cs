@@ -29,7 +29,7 @@ public class ForgedLogTests
     private const int RangedInitiativeTie = 2;   // an Initiative roll-off decided after a tie
     private const int RangedShakenSeed = 17;     // a Shaken warband recovering, a failed Morale choice
     private const int RangedFleeSeed = 21;       // a Shaken warband fails its check and flees
-    private const int MeleeEliminationSeed = 366;  // the last enemy model is taken Out of Action
+    private const int MeleeEliminationSeed = 500;  // the last enemy model is taken Out of Action
     private const int MeleeTakenDownSeed = 10;   // a retreating model is taken Out of Action by a free strike
     private const int MeleeFellSeed = 61;        // a retreating model is taken Down by a free strike and falls (U130)
 

@@ -6,7 +6,11 @@ namespace Rules.Tests.Geometry;
 // what a brute-force search finds. Floating point is fine here: it is a test oracle, never a rule decision.
 internal static class ReferenceRouter
 {
-    public sealed record Shape(IReadOnlyList<(double X, double Y)> Corners);
+    // WholeBase: for terrain, the region the centre may not end in (the whole base clear); legs keep out of Corners only.
+    public sealed record Shape(IReadOnlyList<(double X, double Y)> Corners)
+    {
+        public Shape? WholeBase { get; init; }
+    }
 
     // Corners per quarter turn of a rounded outline. The sampled outline is circumscribed, so it is never smaller than
     // the true one; 40 per quarter is within 0.015% of the true length, 10 per quarter within 0.16%.
@@ -20,8 +24,14 @@ internal static class ReferenceRouter
         return new Shape([.. Enumerable.Range(0, n).Select(k => (cx + big * Math.Cos(2 * Math.PI * k / n), cy + big * Math.Sin(2 * Math.PI * k / n)))]);
     }
 
-    // The forbidden region around a rectangle: the rectangle with quarter-circle corners of the mover's radius.
-    public static Shape RoundedRect(double x1, double y1, double x2, double y2, double radius, int perQuarter = PerQuarter)
+    // Terrain that cannot be crossed, for a mover of this radius. Rules 1.1 (U136): an opening half the base wide can be
+    // passed through, so the legs keep out of the rectangle widened by half the radius; the route's end keeps out of
+    // the rectangle widened by the whole radius (the opening is cleared in the same move).
+    public static Shape RoundedRect(double x1, double y1, double x2, double y2, double radius, int perQuarter = PerQuarter) =>
+        Rounded(x1, y1, x2, y2, radius / 2, perQuarter) with { WholeBase = Rounded(x1, y1, x2, y2, radius, perQuarter) };
+
+    // The rectangle with quarter-circle corners of the given radius.
+    private static Shape Rounded(double x1, double y1, double x2, double y2, double radius, int perQuarter)
     {
         var big = radius / Math.Cos(Math.PI / (perQuarter * 4));
         var points = new List<(double, double)>();
@@ -101,12 +111,13 @@ internal static class ReferenceRouter
             }
         }
 
+        var whole = shapes.Select(s => s.WholeBase ?? s).ToList();
         var best = double.PositiveInfinity;
         var bestNode = -1;
         (double X, double Y)? radialEnd = null;
         for (var g = firstGoal; g < nodes.Count; g++)
         {
-            if (dist[g] < best)
+            if (dist[g] < best && !Crosses(nodes[g], nodes[g], whole))
             {
                 best = dist[g];
                 bestNode = g;
@@ -128,7 +139,7 @@ internal static class ReferenceRouter
                 continue;
             }
             var end = (X: tx + dx / d * goalRadius, Y: ty + dy / d * goalRadius);
-            if (!Crosses(nodes[u], end, shapes) && dist[u] + d - goalRadius < best)
+            if (!Crosses(nodes[u], end, shapes) && !Crosses(end, end, whole) && dist[u] + d - goalRadius < best)
             {
                 best = dist[u] + d - goalRadius;
                 bestNode = u;

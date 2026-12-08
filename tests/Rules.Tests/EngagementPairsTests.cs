@@ -65,7 +65,9 @@ public class FreeAttackersTests
                     var preview = Engagement.FreeAttackersIfRetreating(state, declared.Model);
                     var after = Reducer.Apply(state, e);
                     var rules = Board.FreeFighters(after, after.Retreat!).Select(m => m.Id).ToList();
-                    Assert.Equal(rules, preview);
+                    // The same models; the preview has no path yet, so it cannot know the order the path leaves them in
+                    // (rules 1.1, U130), and lists them by id.
+                    Assert.Equal(rules.Select(m => m.Value).Order(StringComparer.Ordinal), preview.Select(m => m.Value).Order(StringComparer.Ordinal));
                     retreats++;
                     offered += preview.Count;
                 }

@@ -114,20 +114,39 @@ public static class Movement
             return Refuse(MoveRefusal.PathTooLong, $"The path costs {cost} but the model can move {allowance}.", "1.0.2 p. 35", cost);
         }
 
+        // Rules 1.1 (U136): an opening at least half the base wide can be passed through, so along the legs only a
+        // disc of half the base's radius has to keep clear (its strip is half the base wide); where the move ends the
+        // whole base must be clear: the opening is cleared in the same move.
+        var pass = PassRadius(mover.Radius);
         foreach (var terrain in battlefield.Terrain.Where(t => !t.IsWalkable))
         {
             for (var i = 1; i < path.Count; i++)
             {
-                if (terrain.Footprint.SweptCircleOverlaps(path[i - 1], path[i], mover.Radius))
+                if (terrain.Footprint.SweptCircleOverlaps(path[i - 1], path[i], pass))
                 {
-                    return Refuse(MoveRefusal.CrossesBlockingTerrain, "The base would pass through terrain that cannot be crossed.", "1.0.2 pp. 31, 38, 39", cost, terrain.Id);
+                    return Refuse(MoveRefusal.CrossesBlockingTerrain, "The base would pass through terrain that cannot be crossed (an opening must be at least half the base wide).", "1.0.2 pp. 31, 38, 39; 1.1", cost, terrain.Id);
                 }
             }
+        }
+        if (battlefield.Terrain.FirstOrDefault(t => !t.IsWalkable && t.Footprint.CircleOverlaps(path[^1], mover.Radius)) is { } stuck)
+        {
+            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, stuck.Id);
         }
 
         if (TowerRefusal(battlefield, mover.Radius, path, sideClimb, out var climbLeg) is { } tower)
         {
             return tower with { Cost = cost };
+        }
+        if (Towers.TowerAt(battlefield, path[^1]) is null
+            && battlefield.Terrain.FirstOrDefault(t => t.IsTower && t.Footprint.CircleOverlaps(path[^1], mover.Radius)) is { } leaning)
+        {
+            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, leaning.Id);
+        }
+        if (climbLeg is { } climbFrom && path[climbFrom - 1] is var climbStart
+            && battlefield.Terrain.FirstOrDefault(t => (!t.IsWalkable || t.IsTower && Towers.TowerAt(battlefield, climbStart) is null) && t.Footprint.CircleOverlaps(climbStart, mover.Radius)) is { } inGap)
+        {
+            // A failed climb stops the model where the climb starts, so its whole base must fit there.
+            return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbStopText, RefSideClimb, cost, inGap.Id);
         }
 
         // What the base travels along, each at one elevation; on a flat battlefield, the legs themselves at the ground.
@@ -221,6 +240,12 @@ public static class Movement
         return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null);
     }
 
+    public const string OpeningNotClearedText = "A model can pass through an opening at least half its base wide, but it must clear the opening in the same move: its base cannot end over terrain that cannot be crossed.";
+
+    // Rules 1.1 (U136): the disc a base keeps clear of terrain while it moves, half its radius (rounded down to the
+    // thousandth), so a strip half the base wide.
+    public static Length PassRadius(Length radius) => Length.FromThousandths(radius.Thousandths / 2);
+
     public const string TowerNotByLadderText = "A tower can be climbed only by its ladders: from a ladder's foot straight to its top, or back.";
     public const string SideClimbText = "A tower is reached or left by its ladders, or by climbing straight up or down one of its sides with a Risky Success Roll: from the ground touching the side to the platform touching it from inside, or back.";
     public const string SideClimbOnlyMoveText = "Climbing a tower's side takes a Risky Success Roll and is part of a Move or a Dash only, not a Retreat or a Charge.";
@@ -250,7 +275,7 @@ public static class Movement
             if (from is null && to is null)
             {
                 // On the ground a tower is solid (its base cannot pass over the footprint's inside).
-                if (towers.FirstOrDefault(t => t.Footprint.SweptCircleOverlaps(a, b, radius)) is { } solid)
+                if (towers.FirstOrDefault(t => t.Footprint.SweptCircleOverlaps(a, b, PassRadius(radius))) is { } solid)
                 {
                     return Refuse(MoveRefusal.TowerNotByLadder, TowerNotByLadderText, RefTowers, Length.Zero, solid.Id);
                 }

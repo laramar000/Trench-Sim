@@ -893,3 +893,13 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `RecordStore.VerifiesAs`: a record signed with the server's key but made under older rules counts as its own (test
   `PersistenceTests.AMatchLeftOpenUnderOlderRulesIsRecordedAndTheServerStarts`). This was already possible since
   stage 1 (replay version 4). Essentials 2,428/0; UI checks (Linux, xvfb): hotseat 47/0, abilities 18/0.
+  Then Jason chose "1" (build the openings rule now). Done (U136): `Movement.PassRadius` (half the base radius) is what
+  keeps clear of blocking terrain and of towers from the ground along every leg; the move's end (and a side climb's
+  start) needs the whole base clear (`Movement.OpeningNotClearedText`). Charge planner: legs, corner nodes and waypoints
+  at half the radius, contact points whole (`EndClear`); a charge falling short in a gap backs off out of it. Tests and
+  oracles moved to half width (`ReferenceRouter.RoundedRect` now carries `WholeBase` for ends; audit doorway threshold
+  0.500" for a 1" base). Sim pins redone (8 ranged, 13 melee), golden records regenerated, elimination seed 366 -> 500,
+  BattleEffectsTests gives some guns FIRE (its seeded matches no longer burned anything), FreeAttackers test compares
+  the set (the preview has no path, so no order; a stage-1 leftover). RulesGaps lost the openings line. Map generator
+  and blocking-terrain map check (U85) still ask for the whole base (map ids unchanged). Essentials 2,431/0; hotseat
+  UI check 47/0. Rules 1.1 complete except what `docs/rules-1.1.md` marks Data or Not modelled.

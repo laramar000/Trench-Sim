@@ -272,9 +272,9 @@ public class ClientCoreTests
     [Fact]
     public void TheRulesGapsArePublishedForPlaytesters()
     {
-        Assert.True(RulesGaps.All.Count >= 8);
+        Assert.True(RulesGaps.All.Count >= 7);
         Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Glorious Deed", StringComparison.Ordinal));
-        Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Openings", StringComparison.Ordinal));
+        Assert.DoesNotContain(RulesGaps.All, g => g.Gap.Contains("Openings", StringComparison.Ordinal));   // built (U136)
         Assert.StartsWith(RulesGaps.Title, RulesGaps.Text);
         Assert.All(RulesGaps.All, g => Assert.Contains(g.Gap, RulesGaps.Text));
     }

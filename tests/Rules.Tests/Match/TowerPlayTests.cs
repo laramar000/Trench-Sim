@@ -77,10 +77,12 @@ public class TowerPlayTests
         var from = mover.Centre;
         foreach (var to in plan.Path)
         {
-            Assert.False(tower.SweptCircleOverlaps(from, to, L("0.5")), $"{from}-{to} crosses the tower");
+            // Rules 1.1 (U136): only half the base's radius keeps clear while passing.
+            Assert.False(tower.SweptCircleOverlaps(from, to, L("0.25")), $"{from}-{to} crosses the tower");
             Assert.Equal(Length.Zero, Rules.Core.Geometry.Towers.ElevationAt(field, to));
             from = to;
         }
+        Assert.False(tower.CircleOverlaps(plan.Path[^1], L("0.5")), "the charge ends clear of the tower");
         Assert.True(Movement.CheckPath(field, mover, plan.Path, L("12"), [new Obstacle(target, Relation.Enemy)], "B1").IsLegal);
     }
 

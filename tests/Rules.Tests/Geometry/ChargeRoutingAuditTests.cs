@@ -96,7 +96,8 @@ public class ChargeRoutingAuditTests(ITestOutputHelper output)
             var worst = double.PositiveInfinity;
             foreach (var wall in Walls)
             {
-                worst = Math.Min(worst, DistSegmentRect(ax, ay, bx, by, wall) - Radius);
+                // Rules 1.1 (U136): passing, half the base's radius keeps clear (openings half a base wide).
+                worst = Math.Min(worst, DistSegmentRect(ax, ay, bx, by, wall) - Radius / 2);
             }
             foreach (var (x, y, reach) in Discs)
             {
@@ -132,6 +133,12 @@ public class ChargeRoutingAuditTests(ITestOutputHelper output)
         {
             var clear = scene.Clearance(pts[i].X, pts[i].Y, pts[i + 1].X, pts[i + 1].Y);
             Assert.True(clear >= -0.0025, $"{what}: leg {i} ({pts[i]} to {pts[i + 1]}) is {clear:0.0000}\" inside an obstacle");
+        }
+        // The route ends with the whole base clear of the walls (the opening is cleared in the same move).
+        var end = pts[^1];
+        foreach (var wall in scene.Walls)
+        {
+            Assert.True(DistPointRect(end.X, end.Y, wall) >= scene.Radius - 0.0025, $"{what}: the route ends with the base over a wall at {end}");
         }
     }
 
@@ -198,8 +205,9 @@ public class ChargeRoutingAuditTests(ITestOutputHelper output)
     [Trait("Rule", "Charge Moves p. 37: the planner's route is legal, taut and within tolerance of the brute-force search")]
     public void NarrowGapsClosedAndOpenGiveLegalTautRoutes()
     {
-        // A wall with a doorway g wide, and a route that must bend inside it. g is just above the base diameter (1").
-        foreach (var gap in new[] { "1.02", "1.05", "1.2", "1.5", "2.5" })
+        // A wall with a doorway g wide, and a route that must bend inside it. Rules 1.1 (U136): g from just above half the
+        // base diameter (0.5") up.
+        foreach (var gap in new[] { "0.52", "0.55", "0.7", "1.02", "1.5", "2.5" })
         {
             var g = double.Parse(gap, System.Globalization.CultureInfo.InvariantCulture);
             var walls = new[]
@@ -217,7 +225,7 @@ public class ChargeRoutingAuditTests(ITestOutputHelper output)
     }
 
     [Fact]
-    [Trait("Rule", "Charge Moves p. 37: a doorway narrower than the base is never used; one a little wider counts as closed (U58)")]
+    [Trait("Rule", "Charge Moves p. 37: a doorway narrower than half the base is never used (rules 1.1, U136); one a little wider counts as closed (U58)")]
     public void TheDoorwayThresholdIsSoundAndWithinTheDocumentedTolerance()
     {
         // The smallest doorway the brute force can pass, by bisection, for a diagonal crossing of a 1"-thick wall.
@@ -230,7 +238,7 @@ public class ChargeRoutingAuditTests(ITestOutputHelper output)
             };
             return double.IsFinite(ReferenceRouter.ShortestToContact(3, 12, [.. shapes, .. OffTable()], 12, 24, 1.0, ring: 60));
         }
-        double lo = 1.0, hi = 6.0;
+        double lo = 0.3, hi = 6.0;
         for (var i = 0; i < 16; i++)
         {
             var mid = (lo + hi) / 2;

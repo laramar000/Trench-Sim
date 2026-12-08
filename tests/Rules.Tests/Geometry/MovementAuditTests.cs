@@ -133,8 +133,10 @@ public class MovementAuditTests
                         var dx = Math.Max(Math.Max(r.Min.X.Thousandths - px, 0), px - r.Max.X.Thousandths);
                         var dy = Math.Max(Math.Max(r.Min.Y.Thousandths - py, 0), py - r.Max.Y.Thousandths);
                         var d = Math.Sqrt(dx * dx + dy * dy);
-                        blocked |= d < 500 + 3;
-                        blockedSure |= d < 500 - 3;
+                        // Rules 1.1 (U136): half the 0.5" radius keeps clear while passing, the whole base at the end.
+                        var keep = i == path.Count - 1 && s == steps ? 500 : 250;
+                        blocked |= d < keep + 3;
+                        blockedSure |= d < keep - 3;
                     }
                     foreach (var e in enemies)
                     {

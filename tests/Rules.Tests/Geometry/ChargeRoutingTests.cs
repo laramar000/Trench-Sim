@@ -139,11 +139,11 @@ public class ChargeRoutingTests
     }
 
     [Fact]
-    [Trait("Rule", "Movement p. 35: a gap narrower than the base cannot be used")]
-    public void AGapNarrowerThanTheBaseIsNotUsed()
+    [Trait("Rule", "Rules 1.1 (U136): a gap narrower than half the base cannot be used")]
+    public void AGapNarrowerThanHalfTheBaseIsNotUsed()
     {
         var w1 = Wall("w1", "7", "1", "8", "5");
-        var w2 = Wall("w2", "7", "5.8", "8", "14");   // a 0.8" gap on a 1" base
+        var w2 = Wall("w2", "7", "5.4", "8", "14");   // a 0.4" gap on a 1" base
         var field = Field("36", w1, w2);
         var mover = Body("m", "4", "4");
         var target = Body("t", "12", "4");
@@ -151,9 +151,46 @@ public class ChargeRoutingTests
 
         var plan = Charging.Plan(field, mover, target, Twelve, others);
         AssertSound(field, mover, target, Twelve, others, plan);
-        AssertShortest(mover, target, [ReferenceRouter.RoundedRect(7, 1, 8, 5, 0.5), ReferenceRouter.RoundedRect(7, 5.8, 8, 14, 0.5)], plan);
+        AssertShortest(mover, target, [ReferenceRouter.RoundedRect(7, 1, 8, 5, 0.5), ReferenceRouter.RoundedRect(7, 5.4, 8, 14, 0.5)], plan);
         // No point of the route is between the walls.
-        Assert.DoesNotContain(plan.Path, p => p.X >= L("6.9") && p.X <= L("8.1") && p.Y > L("5.2") && p.Y < L("5.6"));
+        Assert.DoesNotContain(plan.Path, p => p.X >= L("6.9") && p.X <= L("8.1") && p.Y > L("5") && p.Y < L("5.4"));
+    }
+
+    [Fact]
+    [Trait("Rule", "Rules 1.1 (U136): a gap half the base wide is used, and the charge clears it")]
+    public void AGapHalfTheBaseWideIsUsed()
+    {
+        var w1 = Wall("w1", "7", "1", "8", "5");
+        var w2 = Wall("w2", "7", "5.6", "8", "14");   // a 0.6" gap on a 1" base: narrower than the base, wider than half
+        var field = Field("36", w1, w2);
+        var mover = Body("m", "4", "5.3");
+        var target = Body("t", "12", "5.3");
+        var others = new[] { Enemy(target) };
+
+        var plan = Charging.Plan(field, mover, target, Twelve, others);
+        AssertSound(field, mover, target, Twelve, others, plan);
+        AssertShortest(mover, target, [ReferenceRouter.RoundedRect(7, 1, 8, 5, 0.5), ReferenceRouter.RoundedRect(7, 5.6, 8, 14, 0.5)], plan);
+        Assert.Equal(L("7"), plan.Cost);   // straight through
+    }
+
+    [Fact]
+    [Trait("Rule", "Rules 1.1 (U136): the opening must be cleared in the same move: a charge that falls short stops before it")]
+    public void AChargeThatFallsShortInsideAGapStopsBeforeIt()
+    {
+        var w1 = Wall("w1", "7", "1", "8", "5");
+        var w2 = Wall("w2", "7", "5.6", "8", "14");
+        var field = Field("36", w1, w2);
+        var mover = Body("m", "4", "5.3");
+        var target = Body("t", "12", "5.3");
+        var others = new[] { Enemy(target) };
+
+        // 3.5" would end with the centre at x 7.5, inside the gap.
+        var plan = Charging.Plan(field, mover, target, L("3.5"), others);
+        AssertSound(field, mover, target, L("3.5"), others, plan);
+        Assert.False(plan.Reached);
+        Assert.NotEmpty(plan.Path);
+        Assert.True(plan.Path[^1].X < L("7"), $"stopped at {plan.Path[^1]}");
+        Assert.False(w1.Footprint.CircleOverlaps(plan.Path[^1], L("0.5")) || w2.Footprint.CircleOverlaps(plan.Path[^1], L("0.5")));
     }
 
     [Fact]
@@ -420,7 +457,7 @@ public class ChargeRoutingTests
     }
 
     [Fact]
-    [Trait("Rule", "Movement p. 35: an opening narrower than the base is no way in; a wide one is")]
+    [Trait("Rule", "Rules 1.1 (U136): an opening narrower than half the base is no way in; a wide one is")]
     public void AnOpeningMustBeWideEnoughForTheBase()
     {
         Battlefield Pocket(string gapLow, string gapHigh) => Field("36",
@@ -429,14 +466,14 @@ public class ChargeRoutingTests
         var mover = Body("m", "4", "4");
         var target = Body("t", "12", "4");
 
-        // A 0.8" opening on a 1" base: shut.
-        var shut = Charging.CheckRoute(Pocket("3.6", "4.4"), mover, target, [Enemy(target)]);
+        // A 0.4" opening on a 1" base: shut.
+        var shut = Charging.CheckRoute(Pocket("3.8", "4.2"), mover, target, [Enemy(target)]);
         Assert.False(shut.IsLegal);
         Assert.Equal(MoveRefusal.NoRoute, shut.Reason);
 
-        // A 1.6" opening: the base walks in.
+        // A 0.6" opening: the base walks in (rules 1.1: half the base wide is enough).
         var others = new[] { Enemy(target) };
-        var field = Pocket("3.2", "4.8");
+        var field = Pocket("3.7", "4.3");
         Assert.True(Charging.CheckRoute(field, mover, target, others).IsLegal);
         var plan = Charging.Plan(field, mover, target, Twelve, others);
         AssertSound(field, mover, target, Twelve, others, plan);
@@ -468,12 +505,13 @@ public class ChargeRoutingTests
     public void ARouteJustOverTwelveInchesToContactCanStillSucceed()
     {
         // The way round costs a little more than 12" to touch the target, but 12" ends within 1" of it.
-        var wall = Wall("w", "7", "3.5", "8", "10.5");
+        // Rules 1.1 (U136): passing, only half the base's radius keeps clear of the wall, so the wall is a little longer.
+        var wall = Wall("w", "7", "3.25", "8", "10.75");
         var field = Field("36", wall);
         var mover = Body("m", "3", "7");
         var target = Body("t", "13", "7");
         var others = new[] { Enemy(target) };
-        var routeLength = ReferenceRouter.ShortestToContact(3, 7, [ReferenceRouter.RoundedRect(7, 3.5, 8, 10.5, 0.5)], 13, 7, 1.0);
+        var routeLength = ReferenceRouter.ShortestToContact(3, 7, [ReferenceRouter.RoundedRect(7, 3.25, 8, 10.75, 0.5)], 13, 7, 1.0);
         Assert.InRange(routeLength, 12.0, 13.0);   // the premise: over 12" to touch, under 13"
         Assert.True(Charging.CheckRoute(field, mover, target, others).IsLegal);
         var plan = Charging.Plan(field, mover, target, Twelve, others);
