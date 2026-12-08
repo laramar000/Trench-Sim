@@ -316,6 +316,11 @@ internal static class Board
         {
             return Refuse(ReasonCode.NotACandidate, "Only a BLAST weapon may be aimed at a point.", RefBlast);
         }
+        // Rules 1.1 (U105 changed): grenades with BLAST can no longer target a point on the battlefield or on terrain.
+        if (weapon == ModelProfile.GrenadeWeapon)
+        {
+            return Refuse(ReasonCode.NotACandidate, "Grenades cannot be aimed at a point (rules 1.1): throw them at a model.", "rules 1.1");
+        }
         if (IsEngaged(state, attacker))
         {
             return Refuse(ReasonCode.AttackerEngaged, "A model within 1\" of an enemy cannot make a Ranged Attack.");
@@ -411,7 +416,7 @@ internal static class Board
 
     public const string RefHide = "Warbands p. 110 (Hide ACTION)";
 
-    public static Rejection? AssessCharge(MatchState state, ModelState charger, ModelState target)
+    public static Rejection? AssessCharge(MatchState state, ModelState charger, ModelState target, bool needsSight = true)
     {
         var from = BodyOf(state, charger);
         if (from is null || charger.Status == ModelStatus.OutOfAction)
@@ -440,8 +445,7 @@ internal static class Board
         {
             return new(ReasonCode.AlreadyEngaged, "A model already within 1\" of an enemy cannot take a Charge ACTION.", "1.0.2 p. 34");
         }
-        var cover = Cover.Of(ScenarioOf(state)!.Battlefield, from, to);
-        if (cover.Sight.Visibility == Visibility.None)
+        if (needsSight && Cover.Of(ScenarioOf(state)!.Battlefield, from, to).Sight.Visibility == Visibility.None)
         {
             return new(ReasonCode.NoLineOfSight, "The target of a charge must be visible to the charging model.", "1.0.2 pp. 30, 36");
         }
@@ -455,6 +459,29 @@ internal static class Board
         }
         var route = Charging.CheckRoute(ScenarioOf(state)!.Battlefield, from, to, ChargeObstaclesFor(state, charger, from));
         return route.IsLegal ? null : new(ReasonCode.ChargeRouteBlocked, route.Text, route.RuleRef);
+    }
+
+    // Rules 1.1 (U129): a charge at `target` that only an interposing enemy prevents (its route enters that enemy's 1"
+    // or crosses its base) is turned on that enemy, even out of sight. Returns the enemy when the turned charge is
+    // itself legal (without the sight check); a turned charge that is also blocked is not made, and is not turned again.
+    public static ModelId? Interposer(MatchState state, ModelState charger, ModelState target)
+    {
+        var refusal = AssessCharge(state, charger, target);
+        if (refusal is not { Code: ReasonCode.ChargeRouteBlocked })
+        {
+            return null;
+        }
+        var from = BodyOf(state, charger)!;
+        var to = BodyOf(state, target)!;
+        var route = Charging.CheckRoute(ScenarioOf(state)!.Battlefield, from, to, ChargeObstaclesFor(state, charger, from));
+        if (route.Reason is not (MoveRefusal.EntersEnemyZone or MoveRefusal.CrossesEnemyBase) || route.SubjectId is not { } id)
+        {
+            return null;
+        }
+        var other = state.FindModel(new ModelId(id));
+        return other is not null && other.Id != target.Id && other.Seat != charger.Seat && AssessCharge(state, charger, other, needsSight: false) is null
+            ? other.Id
+            : null;
     }
 
     // The models a charge at this height can meet: those at the charger's elevation (all of them without towers).
@@ -496,11 +523,14 @@ internal static class Board
     public static Length RetreatCost(MatchState state, ModelState model, IReadOnlyList<Point2> path) =>
         Movement.CheckPath(ScenarioOf(state)!.Battlefield, BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true).Cost;
 
-    // The enemy models that may still attack a retreating model before it moves: standing, within 1" of it, not yet used.
+    // The enemy models that may still make a free strike at a retreating model: standing, within 1" of it before it
+    // moves, not yet used. Rules 1.1 (U130): a free strike is made as the model gets just outside the striker's 1", so
+    // they come in the order the path leaves them (then by id), and none comes once the model is no longer standing (it
+    // stopped where it fell, short of the others).
     public static List<ModelState> FreeFighters(MatchState state, RetreatInProgress retreat)
     {
         var retreater = state.FindModel(retreat.Model);
-        if (retreater?.Position is null || retreater.Status == ModelStatus.OutOfAction)
+        if (retreater?.Position is null || retreater.Status != ModelStatus.Standing)
         {
             return [];
         }
@@ -508,22 +538,88 @@ internal static class Board
         return OnTable(state)
             .Where(o => o.Seat != retreater.Seat && o.Status == ModelStatus.Standing && !retreat.Fought.Contains(o.Id)
                 && state.Setup!.ProfileOf(o.Id)!.CanMakeMeleeAttack && Measure.IsWithin(body, BodyOf(state, o)!, EngagementRange))
-            .OrderBy(o => o.Id.Value, StringComparer.Ordinal)
+            .Select(o => (Model: o, Leaves: LeavesReach(state, retreater, retreat.Path, o)))
+            .OrderBy(x => x.Leaves?.Leg ?? int.MaxValue)
+            .ThenBy(x => x.Leaves?.Along ?? long.MaxValue)
+            .ThenBy(x => x.Model.Id.Value, StringComparer.Ordinal)
+            .Select(x => x.Model)
             .ToList();
+    }
+
+    // Rules 1.1 (U130): where along the path the moving model first gets just outside 1" of `enemy`: the leg, how far
+    // along it (in thousandths, along its longer axis) and the point, the first thousandth step that is no longer
+    // within 1". Null when the path never leaves the enemy's 1" (a retreat always does: it ends more than 1" away).
+    internal static (int Leg, long Along, Point2 At)? LeavesReach(MatchState state, ModelState mover, ImmutableArray<Point2> path, ModelState enemy)
+    {
+        if (mover.Position is not { } start || BodyOf(state, enemy) is not { } other || path.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+        bool Within(Point2 p) => Measure.IsWithin(BodyAt(state, mover, p)!, other, EngagementRange);
+        var previous = start;
+        for (var leg = 0; leg < path.Length; leg++)
+        {
+            var next = path[leg];
+            if (Within(previous) && !Within(next))
+            {
+                var dx = next.X.Thousandths - previous.X.Thousandths;
+                var dy = next.Y.Thousandths - previous.Y.Thousandths;
+                var steps = Math.Max(Math.Abs(dx), Math.Abs(dy));
+                var from = previous;
+                Point2 At(long t) => t == steps ? next : new(Length.FromThousandths(from.X.Thousandths + dx * t / steps), Length.FromThousandths(from.Y.Thousandths + dy * t / steps));
+                long inside = 0, outside = steps;
+                while (outside - inside > 1)
+                {
+                    var middle = (inside + outside) / 2;
+                    if (Within(At(middle)))
+                    {
+                        inside = middle;
+                    }
+                    else
+                    {
+                        outside = middle;
+                    }
+                }
+                return (leg, outside, At(outside));
+            }
+            previous = next;
+        }
+        return null;
+    }
+
+    // Rules 1.1 (U130): the stretch of the retreat a model taken Down by a free strike covers before it falls: the path up
+    // to where it got just outside 1" of the enemy whose strike took it Down (the last one to strike). Empty when that
+    // enemy is gone from the table.
+    public static ImmutableArray<Point2> RetreatFallPath(MatchState state, RetreatInProgress retreat)
+    {
+        var retreater = state.FindModel(retreat.Model);
+        if (retreater is null || retreat.Fought.IsDefaultOrEmpty || state.FindModel(retreat.Fought[^1]) is not { } striker
+            || LeavesReach(state, retreater, retreat.Path, striker) is not { } leaves)
+        {
+            return [];
+        }
+        return [.. retreat.Path.Take(leaves.Leg), leaves.At];
     }
 
     // ---- Melee Attacks (pp. 45-46) ----
 
     // Roster stage R3 (U100): BLOCK gives -1 DICE to a Melee Attack against its model when the attacker made a Charge
     // ACTION before the attack this turn (p. 53). Charges are only tracked in matches with a BLOCK model.
-    public static bool Blocks(MatchState state, ModelId attacker, ModelId target) =>
-        state.Setup?.ProfileOf(target) is { HasBlock: true } && !state.ChargedThisTurn.IsDefaultOrEmpty && state.ChargedThisTurn.Contains(attacker);
+    // Rules 1.1 (U131): not against a PISTOL's attack in melee, which is a Ranged Attack.
+    public static bool Blocks(MatchState state, ModelId attacker, ModelId target, int weapon = 0) =>
+        !PistolInMelee(state, attacker, weapon) && state.Setup?.ProfileOf(target) is { HasBlock: true } && !state.ChargedThisTurn.IsDefaultOrEmpty && state.ChargedThisTurn.Contains(attacker);
 
     // Roster stage R5b (U106): FEAR on the target and not on the attacker, nor NEGATE FEAR (pp. 54, 56).
     // Roster stage R6a (U117): a PRINCIPALITY attacker within 8" of a friendly Trench Cleric (Onward Christian Soldiers!)
     // has NEGATE FEAR.
-    public static bool Fears(MatchState state, ModelId attacker, ModelId target) =>
-        state.Setup?.ProfileOf(attacker) is { } a && state.Setup.ProfileOf(target) is { } t && AttackDice.Fears(a, t) && !Inspired(state, attacker);
+    // Rules 1.1 (U131): FEAR is about Melee Attacks, so not a PISTOL's attack in melee.
+    public static bool Fears(MatchState state, ModelId attacker, ModelId target, int weapon = 0) =>
+        !PistolInMelee(state, attacker, weapon) && state.Setup?.ProfileOf(attacker) is { } a && state.Setup.ProfileOf(target) is { } t && AttackDice.Fears(a, t) && !Inspired(state, attacker);
+
+    // Rules 1.1 (U131): a PISTOL used in a Fight or a free strike makes a single Ranged Attack at the target within 1".
+    public static bool PistolInMelee(MatchState state, ModelId attacker, int weapon) =>
+        !ModelProfile.IsActionAttack(weapon) && state.Setup?.ProfileOf(attacker) is { } p && weapon >= 0 && p.Weapons(AttackKind.Melee) > weapon
+        && p.Using(AttackKind.Melee, weapon).AttackKeywords(AttackKind.Melee).HasFlag(WeaponKeywords.Pistol);
 
     // A friendly model with Onward Christian Soldiers! on the battlefield within 8" of this PRINCIPALITY model (itself
     // included), Down or not.

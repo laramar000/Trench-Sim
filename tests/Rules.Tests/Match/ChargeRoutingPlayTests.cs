@@ -104,10 +104,11 @@ public class ChargeRoutingPlayTests
         away.Put(B(2), "9.6", "3.6");
         Assert.True(away.Do(Charge(), 6).Events.OfType<ChargeMoved>().Single().Reached);
 
-        // B2 right by the way round (under the wire) interposes, although it is 1.2" from the straight line.
+        // B2 right by the way round (under the wire) interposes, although it is 1.2" from the straight line: the charge
+        // is turned on B2 (rules 1.1, U129).
         var beside = SkirmishWith(Wired, "4", "2", "12", "2");
         beside.Put(B(2), "7.5", "0.7");
-        beside.Refused(Charge(), ReasonCode.ChargeRouteBlocked);
+        Assert.Equal(B(2), Board.Interposer(beside.State, beside.M(A(1)), beside.M(B(1))));
     }
 
     [Fact]

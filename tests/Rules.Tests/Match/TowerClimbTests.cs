@@ -32,7 +32,7 @@ public class TowerClimbTests
         Assert.True(result.Events.OfType<SideClimbRolled>().Single().Check.Risky);
         var moved = result.Events.OfType<ModelMoved>().Single();
         Assert.Equal(MoveKind.Move, moved.Kind);
-        Assert.Equal(L("5"), moved.Cost); // 1" to the side, 1" over the edge, 2" up, 1" on the platform (U66, U75)
+        Assert.Equal(L("4"), moved.Cost); // 1" to the side, 2" up (the step over the edge is free, rules 1.1), 1" on the platform (U66, U75)
         Assert.Equal(P("18", "5.8"), play.M(A(1)).Position);
         Assert.Equal(L("2"), Body(play, A(1)).Elevation);
         Assert.Equal(A(1), play.State.ActiveModel);
@@ -82,8 +82,8 @@ public class TowerClimbTests
     [Trait("Rule", "Climbing Sheer Surfaces p. 39: the model must have enough movement to clear the entire surface")]
     public void AClimbTheMoveCannotFinishIsRefusedBeforeAnyDie()
     {
-        // 4" to the side, 1" over the edge and 2" up is 7", more than the 6" Movement.
-        var play = On("12", "5.8");
+        // 5" to the side and 2" up is 7" (the step over the edge is free, rules 1.1), more than the 6" Movement.
+        var play = On("11", "5.8");
         var refusal = play.Refused(new MoveModel(Seat.One, A(1), Path(("16", "5.8"), ("17", "5.8"))), ReasonCode.MoveIllegal);
         Assert.StartsWith("The path costs 7.000\"", refusal.Text, StringComparison.Ordinal);
     }

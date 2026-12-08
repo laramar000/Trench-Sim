@@ -211,6 +211,10 @@ public sealed record RangedSuccessRolled : GameEvent
     public ModelId Attacker { get; }
     public ModelId Target { get; }
     public SuccessRollResult Check { get; }
+
+    // Rules 1.1 (U132): a FUMBLE weapon rolled exactly 2, so the attack hits the attacker instead. Left off the wire when
+    // false.
+    public bool Fumbled { get; init; }
 }
 
 // The Injury Roll of a hit and its consequences: Down, Out of Action, and the Blood Markers placed (cap 6).
@@ -282,7 +286,12 @@ public sealed record ObjectivesScored : GameEvent
 // ---- M4 Slice B ----
 
 // A Charge ACTION was taken against this target (pp. 36-37). The Charge Bonus is rolled next.
-public sealed record ChargeDeclared(ModelId Model, ModelId Target) : GameEvent;
+public sealed record ChargeDeclared(ModelId Model, ModelId Target) : GameEvent
+{
+    // Rules 1.1 (U129): the charge was declared at this model and turned on Target, the enemy in the way. Left off the
+    // wire when null (every charge before 1.1).
+    public ModelId? RedirectedFrom { get; init; }
+}
 
 public sealed record ChargeRolled : GameEvent
 {
@@ -352,7 +361,8 @@ public sealed record RetreatDeclared : GameEvent
 public sealed record FreeFightsDeclined(Seat Seat) : GameEvent;
 
 // The end of a Retreat: the model moved along its path, unless it was taken Down or Out of Action by the free
-// attacks, in which case Path is empty and the model stays where it was (p. 37).
+// strikes. Out of Action: Path is empty. Taken Down (rules 1.1, U130): Fell, and Path ends where the model got just
+// outside 1" of the enemy whose strike took it Down (p. 37 before 1.1: it stayed where it was).
 public sealed record RetreatResolved : GameEvent
 {
     public RetreatResolved(ModelId model, ImmutableArray<Point2> path, Length cost)
@@ -370,6 +380,9 @@ public sealed record RetreatResolved : GameEvent
     public ImmutableArray<Point2> Path { get; }
     public Length Cost { get; }
     public bool Moved => !Path.IsEmpty;
+
+    // Rules 1.1 (U130): taken Down by a free strike, the model fell at the end of Path. Left off the wire when false.
+    public bool Fell { get; init; }
 }
 
 // A Melee Attack was declared with the facts its modifiers depend on (pp. 45-46). FreeFight marks an attack made

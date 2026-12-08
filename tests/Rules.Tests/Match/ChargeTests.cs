@@ -14,6 +14,11 @@ public class ChargeTests
 {
     private static ChargeModel Charge(int target = 1) => new(Seat.One, A(1), B(target));
 
+    private static MatchState Apply(MatchState state, IEnumerable<GameEvent> events) => events.Aggregate(state, Reducer.Apply);
+
+    private static void Rejects(MatchState state, GameEvent forged) =>
+        Assert.Throws<InvalidEventException>(() => Reducer.Apply(state, forged));
+
     [Fact]
     [Trait("Rule", "Charging p. 36: roll a D6 and add it to Movement; success is within 1\" of the target")]
     public void AChargeThatHasTheReachStopsAtContactWithTheTarget()
@@ -131,14 +136,56 @@ public class ChargeTests
     }
 
     [Fact]
-    [Trait("Rule", "Interposing Enemy Models p. 36: the route may not pass within 1\" of a different enemy first")]
-    public void AnEnemyOnTheRouteMustBeChosenAsTheTargetOrTheChargeIsNotMade()
+    [Trait("Rule", "Interposing Enemy Models 1.1 (U129): a charge an enemy within 1\" of its route prevents is turned on that enemy")]
+    public void AChargeThatAnotherEnemyBlocksIsTurnedOnThatEnemy()
     {
         var play = Skirmish("4", "2", "13", "2");
         play.Put(B(2), "8", "3"); // 1" off the line: within 1" of the route
+        var result = play.Do(Charge(1), 6);
+        var declared = Assert.IsType<ChargeDeclared>(result.Events[0]);
+        Assert.Equal(B(2), declared.Target);
+        Assert.Equal(B(1), declared.RedirectedFrom);
+        var moved = result.Events.OfType<ChargeMoved>().Single();
+        Assert.Equal(B(2), moved.Target);
+        Assert.True(moved.Reached);
+        // The interposing model itself is still a fine target, with nothing redirected.
+        var direct = Skirmish("4", "2", "13", "2");
+        direct.Put(B(2), "8", "3");
+        Assert.Null(((ChargeDeclared)direct.Do(Charge(2), 6).Events[0]).RedirectedFrom);
+    }
+
+    [Fact]
+    [Trait("Rule", "Interposing Enemy Models 1.1 (U129): the charge is turned on the enemy in the way even when the charger cannot see it")]
+    public void TheRedirectNeedsNoLineOfSightToTheEnemyInTheWay()
+    {
+        var play = Skirmish("4", "2", "13", "2");
+        play.Put(B(2), "8", "3");
+        var charger = play.M(A(1));
+        var inTheWay = play.M(B(2));
+        Assert.Null(Board.AssessCharge(play.State, charger, inTheWay, needsSight: false));
+        Assert.Equal(B(2), Board.Interposer(play.State, charger, play.M(B(1))));
+    }
+
+    [Fact]
+    [Trait("Rule", "Interposing Enemy Models 1.1 (U129): when the enemy in the way cannot be charged, the charge is not made")]
+    public void AChargeThatCannotBeTurnedOnTheEnemyInTheWayIsNotMade()
+    {
+        var play = Skirmish("4", "2", "13", "2");
+        play.Put(B(2), "8", "3"); // in the way, but hidden: it cannot be charged
+        play.Hide(B(2));
         play.Refused(Charge(1), ReasonCode.ChargeRouteBlocked);
-        // The interposing model itself is a fine target.
-        Assert.True(play.Do(Charge(2), 6).Events.OfType<ChargeMoved>().Single().Reached);
+        Assert.Null(Board.Interposer(play.State, play.M(A(1)), play.M(B(1))));
+    }
+
+    [Fact]
+    [Trait("Rule", "Interposing Enemy Models 1.1 (U129): the reducer accepts a turned charge only on the enemy in the way")]
+    public void TheReducerRefusesARedirectOnAnyoneButTheEnemyInTheWay()
+    {
+        var play = Skirmish("4", "2", "13", "2");
+        play.Put(B(2), "8", "3");
+        Rejects(play.State, new ChargeDeclared(A(1), B(1)));
+        Rejects(play.State, new ChargeDeclared(A(1), B(1)) { RedirectedFrom = B(2) });
+        Apply(play.State, [new ChargeDeclared(A(1), B(2)) { RedirectedFrom = B(1) }]);
     }
 
     [Fact]

@@ -6,7 +6,7 @@ namespace Client.Core;
 
 // An attack preview's dice: what each roll starts with before any Blood Markers are spent, from the rules' own numbers
 // (AttackDice) and the match state. No odds and no expected result: the server rolls. HitPenalty and its reasons are
-// for the Success Roll; Risky when the attacker's warband is Shaken; InjuryBonus is +1 for a Melee Attack on a Down
+// for the Success Roll; Risky for a RISKY weapon; InjuryBonus is +1 for a Melee Attack on a Down
 // target (a Critical Success adds one more, which only the dice decide); InjuryModifier is the weapon's modifier and
 // the target's Armour together. AttackerMarkers can be spent by the opponent as penalty dice on the Success Roll, and
 // TargetMarkers by you as extra injury dice once the attack hits.
@@ -50,8 +50,7 @@ public sealed record DicePreview(
     // Roster stage R6a (U117): Finish the Fallen's +1 INJURY DICE at a Down target that is neither CULT nor DEMONIC.
     public int FinishDice { get; init; }
 
-    // Whether Risky comes from a Shaken warband (else from a RISKY weapon), and a Critical Success's INJURY DICE.
-    public bool ShakenRisky { get; init; } = true;
+    // A Critical Success's INJURY DICE.
     public int CriticalDice { get; init; } = 1;
 
     // Roster stage R2: SHOTGUN's -1 INJURY DICE at Long Range (in InjuryNetDice and the injury line).
@@ -73,9 +72,8 @@ public sealed record DicePreview(
         var profile = setup.ProfileOf(attacker.Id)!.Using(kind, weapon);
         var modifier = InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind));
         var bonus = AttackDice.InjuryBonus(critical: false, meleeOnDownTarget: kind == AttackKind.Melee && target.Status == ModelStatus.Down);
-        return new(hitPenalty, reasons, AttackDice.Risky(profile, kind, state.IsShaken(attacker.Seat)), bonus, modifier, attacker.BloodMarkers, target.BloodMarkers)
+        return new(hitPenalty, reasons, AttackDice.Risky(profile, kind), bonus, modifier, attacker.BloodMarkers, target.BloodMarkers)
         {
-            ShakenRisky = state.IsShaken(attacker.Seat),
             ShotgunInjuryDice = shotgunInjury,
             // SHRAPNEL, GAS and FIRE are named only when the target does not NEGATE them (roster stage R4a).
             KeywordNotes = [.. Notes(profile.AttackKeywords(kind) & ~setup.ProfileOf(target.Id)!.Negates & ~(profile.Traits.HasFlag(ModelTraits.NegateHeavy) ? WeaponKeywords.Heavy : WeaponKeywords.None), kind), .. CleaveNote(profile, kind), .. BlastNote(state, attacker, target, profile, kind, weapon)],
@@ -144,6 +142,7 @@ public sealed record DicePreview(
         if (kind == AttackKind.Ranged)
         {
             Add(WeaponKeywords.Shotgun, "SHOTGUN: at Long Range -1 INJURY DICE instead of -1 DICE");
+            Add(WeaponKeywords.Fumble, "FUMBLE: a hit roll of exactly 2 hits the attacker instead");
             Add(WeaponKeywords.IgnoreCover, "IGNORE COVER");
             Add(WeaponKeywords.IgnoreLongRange, "IGNORE LONG RANGE");
             Add(WeaponKeywords.IgnoreElevatedPosition, "IGNORE ELEVATED POSITION");
@@ -204,7 +203,7 @@ public sealed record DicePreview(
         }
         if (Risky)
         {
-            lines.Add(ShakenRisky ? "RISKY: your warband is Shaken" : "RISKY: the weapon is RISKY");
+            lines.Add("RISKY: the weapon is RISKY");
         }
         lines.AddRange(KeywordNotes);
         var injury = new List<string>();

@@ -339,25 +339,25 @@ public class FightTests
     }
 
     [Fact]
-    [Trait("Rule", "Success Rolls p. 50: a Shaken warband's rolls are Risky, and a failure ends the Activation")]
-    public void AFailedRiskyFightEndsTheActivation()
+    [Trait("Rule", "Shaken, rules 1.1 (U127): a Shaken warband's failed Melee Attack is not Risky and the activation goes on")]
+    public void AShakenWarbandsFailedFightDoesNotEndTheActivation()
     {
         var play = Brawl();
         play.Shaken(Seat.One);
         var result = play.Do(Fight(), 3, 3);
-        Assert.True(result.Events.OfType<MeleeSuccessRolled>().Single().Check.RiskyFailure);
-        Assert.Contains(result.Events, e => e is ActivationEnded { Reason: ActivationEndReason.RiskyFailure });
-        Assert.Null(play.State.ActiveModel);
+        Assert.False(result.Events.OfType<MeleeSuccessRolled>().Single().Check.Risky);
+        Assert.DoesNotContain(result.Events, e => e is ActivationEnded);
+        Assert.Equal(A(1), play.State.ActiveModel);
     }
 
     [Fact]
-    [Trait("Rule", "Success Rolls p. 50: a Risky roll that succeeds changes nothing")]
-    public void ASuccessfulRiskyFightGoesOn()
+    [Trait("Rule", "Shaken, rules 1.1 (U127): a Shaken warband's successful Melee Attack is not Risky either")]
+    public void AShakenWarbandsSuccessfulFightGoesOn()
     {
         var play = Brawl();
         play.Shaken(Seat.One);
         var result = play.Do(Fight(), 4, 3, 1, 1);
-        Assert.True(result.Events.OfType<MeleeSuccessRolled>().Single().Check.Risky);
+        Assert.False(result.Events.OfType<MeleeSuccessRolled>().Single().Check.Risky);
         Assert.Equal(A(1), play.State.ActiveModel);
     }
 

@@ -257,8 +257,8 @@ public class PreviewAgreementTests
         }
     }
 
-    // The same with the cases a simulated match rarely reaches: the attacker's warband Shaken (Risky rolls) and a Down
-    // target in melee (+1 INJURY DICE). Blood Markers are cleared so the rolls are made without stopping to ask.
+    // The same with the cases a simulated match rarely reaches: the attacker's warband Shaken (no longer Risky since rules
+    // 1.1, U127) and a Down target in melee (+1 INJURY DICE). Blood Markers are cleared so the rolls are made without stopping to ask.
     [Fact]
     public void AttackPreviewDiceCoverShakenAndDownTargets()
     {
@@ -279,7 +279,7 @@ public class PreviewAgreementTests
             }
         }
         var summary = string.Join(", ", seen.OrderBy(p => p.Key).Select(p => $"{p.Key}: {p.Value}"));
-        Assert.True(seen.GetValueOrDefault("risky") > 50 && seen.GetValueOrDefault("injury bonus 1") > 10 && seen.GetValueOrDefault("Shoot penalty 0") + seen.GetValueOrDefault("Shoot penalty 1") > 0, summary);
+        Assert.True(seen.GetValueOrDefault("risky") == 0 && seen.GetValueOrDefault("injury bonus 1") > 10 && seen.GetValueOrDefault("Shoot penalty 0") + seen.GetValueOrDefault("Shoot penalty 1") > 0, summary);
         Console.WriteLine(summary);
     }
 

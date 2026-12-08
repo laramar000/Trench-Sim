@@ -926,7 +926,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var model = state.FindModel(e.Model)!;
         Require(e.Check.Risky == SelfActionRisky(state, model, e.Action) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
-            "The ACTION's Success Roll is Risky (Laying on of Hands only for a Shaken warband), with the spent markers as penalty dice.");
+            "The ACTION's Success Roll is Risky (never for Laying on of Hands), with the spent markers as penalty dice.");
         var stood = e.Succeeded && e.Action == SelfActionKind.EnforcedOrthodoxy ? OrthodoxyStands(state, model) : [];
         var removed = e.Succeeded && e.Action == SelfActionKind.LayingOnHands ? HandsRemove(state, e.Target!.Value, e.Check) : 0;
         Require(e.StoodUp.SequenceEqual(stood) && e.Removed == removed, "The ACTION's result must be what the rules give.");
@@ -981,9 +981,10 @@ public static class Reducer
         _ => 0,
     };
 
-    // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (Risky for a Shaken warband, p. 50).
+    // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
+    // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action != SelfActionKind.LayingOnHands || state.IsShaken(model.Seat);
+        action != SelfActionKind.LayingOnHands;
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -1286,7 +1287,35 @@ public static class Reducer
     private static MatchState OnRangedSuccessRolled(MatchState state, RangedSuccessRolled e)
     {
         Require(state.InProgress is { Stage: RollStage.ShotRoll } p && p.Actor == e.Attacker && p.Target == e.Target && state.Pending is null, "No attack roll is waiting.");
-        return AfterShotRoll(state, e.Check);
+        Require(e.Fumbled == AttackDice.Fumbles(AttackProfile(state, state.InProgress!), e.Check), "A FUMBLE weapon fumbles exactly on a roll of 2.");
+        return e.Fumbled ? Fumble(state, e.Check) : AfterShotRoll(state, e.Check);
+    }
+
+    // Rules 1.1 (U132): the fumbled attack hits its own attacker: a BLAST weapon's blast is centred on the attacker (it is
+    // the blast's target, so its friends around it are caught), any other weapon's Injury Roll is the attacker's. A
+    // failed Risky roll still ends the activation once the attack is over, as for a scattered attack (U103).
+    private static MatchState Fumble(MatchState state, SuccessRollResult check)
+    {
+        var progress = state.InProgress!;
+        var profile = AttackProfile(state, progress);
+        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+            "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
+        var turned = progress with
+        {
+            Target = progress.Actor,
+            Critical = false,
+            RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
+            MarkersAsked = false,
+        };
+        if (profile.RangedWeaponBlast > 0)
+        {
+            return state with { InProgress = turned with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0 } };
+        }
+        var (bonus, penalty) = AttackDice.InjuryDice(profile, AttackKind.Ranged, critical: false, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(progress.Actor)!);
+        return state with
+        {
+            InProgress = turned with { Stage = RollStage.InjuryRoll, Aimed = progress.Actor, FriendlyFire = true, BonusDice = bonus, PenaltyDice = penalty },
+        };
     }
 
     // Roster stage R5a (U105): a Ranged Attack with a BLAST weapon at a point (p. 53). Its dice are those of any Ranged
@@ -1336,8 +1365,8 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(progress.Actor)!;
         var profile = AttackProfile(state, progress);
-        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged, state.IsShaken(attacker.Seat)) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
-            "The roll must carry the declared and spent dice, and be Risky exactly when the warband is Shaken or the weapon is RISKY.");
+        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+            "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (check.Outcome == SuccessOutcome.Failure && profile.RangedWeaponBlast > 0 && (profile.RangedWeaponKeywords & WeaponKeywords.Scatter) != 0)
         {
             // Roster stage R4c (U103): SCATTER: the attack scatters (7 - the roll)" instead of missing (p. 57); a failed
@@ -1583,7 +1612,16 @@ public static class Reducer
             && ActionLimits.MeleeExcluded(state, e.Model, ActionsTaken.Charge) is null,
             "A Charge is one of Move, Charge or Retreat, and cannot follow a Shoot ACTION (unless ASSAULT, and never with a HEAVY ranged weapon).");
         var target = state.FindModel(e.Target);
-        Require(target is not null && Board.AssessCharge(state, charger, target) is null, "The charge is not legal here.");
+        if (e.RedirectedFrom is { } declared)
+        {
+            // Rules 1.1 (U129): declared at another enemy, turned on the one in the way.
+            var first = state.FindModel(declared);
+            Require(target is not null && first is not null && Board.Interposer(state, charger, first) == e.Target, "Only the enemy in the way of the charge can take it over.");
+        }
+        else
+        {
+            Require(target is not null && Board.AssessCharge(state, charger, target) is null, "The charge is not legal here.");
+        }
         // HEAVY battlekit: no Charge Bonus, so the charge moves at once (roster stage R2b, p. 55).
         var stage = profile.NoChargeBonus ? RollStage.ChargeMove : RollStage.ChargeRoll;
         // Roster stage R3: BLOCK needs to know who charged this turn (p. 53); only matches with BLOCK keep the list.
@@ -1673,6 +1711,13 @@ public static class Reducer
         var retreat = current!;
         var retreater = state.FindModel(e.Model)!;
         Require(retreat.Closed || Board.FreeFighters(state, retreat).Count == 0, "The opponent can still make free attacks.");
+        if (e.Fell)
+        {
+            // Rules 1.1 (U130): taken Down by a free strike, the model falls where it got just outside the striker's 1".
+            Require(retreater.Status == ModelStatus.Down && e.Path.SequenceEqual(Board.RetreatFallPath(state, retreat)) && e.Moved
+                && Board.RetreatCost(state, retreater, e.Path) == e.Cost, "A model taken Down by a free strike falls where it got just outside the striker's 1\".");
+            return TurnRules.WithModel(state, retreater with { Position = e.Path[^1] }) with { Retreat = null };
+        }
         if (e.Moved)
         {
             Require(retreater.Status == ModelStatus.Standing && e.Path.SequenceEqual(retreat.Path) && Board.CheckRetreat(state, retreater, e.Path) is null
@@ -1691,8 +1736,8 @@ public static class Reducer
         Require(attacker is not null && target is not null, "Unknown model.");
         var owned = state.Setup!.ProfileOf(e.Attacker)!;
         Require(ModelProfile.IsActionAttack(e.Weapon) ? owned.Has(AttackKind.Melee, e.Weapon) && !e.FreeFight && !e.OffHand : e.Weapon < owned.Weapons(AttackKind.Melee), "The model has no such Melee Weapon.");
-        Require(e.Block == Board.Blocks(state, e.Attacker, e.Target), "BLOCK applies exactly when the target has it and the attacker charged this turn.");
-        Require(e.Fear == Board.Fears(state, e.Attacker, e.Target), "FEAR applies exactly when the target has it and the attacker has neither FEAR nor NEGATE FEAR.");
+        Require(e.Block == Board.Blocks(state, e.Attacker, e.Target, e.Weapon), "BLOCK applies exactly when the target has it and the attacker charged this turn.");
+        Require(e.Fear == Board.Fears(state, e.Attacker, e.Target, e.Weapon), "FEAR applies exactly when the target has it and the attacker has neither FEAR nor NEGATE FEAR.");
         var left = state.AttacksLeft is { Next.Length: > 0 } l && l.Attacker == e.Attacker && l.Free == e.FreeFight ? l : null;
         ImmutableArray<MeleeAttackSlot> rest;
         if (!e.FreeFight)
@@ -1744,7 +1789,7 @@ public static class Reducer
         {
             Require(state.Phase == Phase.Activation && retreat is { Closed: false } && state.InProgress is null && retreat.Model == e.Target
                 && state.Pending == new PendingDecision(DecisionKind.FreeFight, target!.Seat.Opponent()), "A free attack answers the offer made to the opponent of a retreating model.");
-            Require(Board.FreeFighters(state, retreat!).Any(m => m.Id == e.Attacker), "That model cannot make a free attack.");
+            Require(Board.FreeFighters(state, retreat!).FirstOrDefault()?.Id == e.Attacker, "That model cannot make a free strike now: they come in the order the path leaves the enemies (rules 1.1).");
             rest = AttacksAfterFirst(owned, e.Weapon, free: true);
         }
         else
@@ -1791,8 +1836,8 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(e.Attacker)!;
         var fighter = AttackProfile(state, progress);
-        Require(e.Check.Risky == AttackDice.Risky(fighter, AttackKind.Melee, state.IsShaken(attacker.Seat)) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
-            "The roll must carry the declared and spent dice, and be Risky exactly when the warband is Shaken or the weapon is RISKY.");
+        Require(e.Check.Risky == AttackDice.Risky(fighter, AttackKind.Melee) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
+            "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (e.Check.Outcome == SuccessOutcome.Failure)
         {
             // Only the active model has an activation to lose; a free attack that fails simply misses (U49).

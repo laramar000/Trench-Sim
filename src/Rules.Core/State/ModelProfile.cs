@@ -133,7 +133,7 @@ public sealed record ModelProfile
         | WeaponKeywords.Shotgun | WeaponKeywords.Risky | WeaponKeywords.Pistol | WeaponKeywords.IgnoreCover
         | WeaponKeywords.IgnoreLongRange | WeaponKeywords.IgnoreElevatedPosition | WeaponKeywords.Assault | WeaponKeywords.Heavy
         | WeaponKeywords.Reload | WeaponKeywords.Block | WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire
-        | WeaponKeywords.Scatter | WeaponKeywords.Deadly;
+        | WeaponKeywords.Scatter | WeaponKeywords.Deadly | WeaponKeywords.Fumble;
 
     // Roster stage R4a: the keywords that put an extra BLOOD MARKER on the target, which NEGATE can turn away.
     public const WeaponKeywords MarkerKeywords = WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire;
@@ -667,13 +667,13 @@ public sealed record ModelProfile
     public int RangedAttackInjuryDice => RangedWeaponInjuryDice;
 
     // A Melee Attack's Success Roll: the Melee Characteristic and the DICE of the weapon it attacks with (its Melee
-    // Weapon, else its dual-purpose weapon, as MeleeAttackInjuryModifier). A PISTOL used in melee may use the Ranged
-    // Characteristic instead (p. 56): the better of the two is used (U98).
+    // Weapon, else its dual-purpose weapon, as MeleeAttackInjuryModifier). A PISTOL used in melee makes a single Ranged
+    // Attack under rules 1.1, so it uses the Ranged Characteristic (U131; before, the better of the two, U98).
     public int MeleeAttackDice => MeleeCharacteristicUsed + (HasMeleeWeapon ? MeleeWeaponDice : RangedAlsoMelee ? RangedWeaponDice : 0);
 
-    // The characteristic a Melee Attack uses: Melee, or the better of Ranged and Melee for a PISTOL used in melee.
+    // The characteristic a Melee Attack uses: Melee, or Ranged for a PISTOL used in melee (rules 1.1, U131).
     public int MeleeCharacteristicUsed =>
-        AttackKeywords(AttackKind.Melee).HasFlag(WeaponKeywords.Pistol) ? Math.Max(MeleeDice, RangedDice) : MeleeDice;
+        AttackKeywords(AttackKind.Melee).HasFlag(WeaponKeywords.Pistol) ? RangedDice : MeleeDice;
 
     public int MeleeAttackInjuryDice => HasMeleeWeapon ? MeleeWeaponInjuryDice : RangedAlsoMelee ? RangedWeaponInjuryDice : 0;
 

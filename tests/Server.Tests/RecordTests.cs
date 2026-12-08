@@ -455,7 +455,8 @@ public class RecordTests
         var result = Ranged.Value.Result;
         var other = result.Winner == Seat.One ? Seat.Two : Seat.One;
         AssertInvalid(VerdictReason.ResultMismatch, Check(TestRecords.With(Ranged.Value, result: result with { Winner = other })));
-        AssertInvalid(VerdictReason.ResultMismatch, Check(TestRecords.With(Ranged.Value, result: result with { Reason = nameof(OutcomeReason.OpponentFled) })));
+        var otherReason = result.Reason == nameof(OutcomeReason.OpponentFled) ? nameof(OutcomeReason.VictoryPoints) : nameof(OutcomeReason.OpponentFled);
+        AssertInvalid(VerdictReason.ResultMismatch, Check(TestRecords.With(Ranged.Value, result: result with { Reason = otherReason })));
         AssertInvalid(VerdictReason.ResultMismatch, Check(TestRecords.With(Ranged.Value, result: result with { Events = result.Events - 1 })));
         AssertInvalid(VerdictReason.ResultMismatch, Check(TestRecords.With(Ranged.Value, result: result with { Hash = new string('f', 64) })));
     }

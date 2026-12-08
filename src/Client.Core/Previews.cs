@@ -552,6 +552,14 @@ public static class Previews
         {
             return new(ReasonCode.TargetNotEnemy, "The target of a charge must be an enemy model.", RefCharge);
         }
+        // Rules 1.1 (U129): a charge only an interposing enemy prevents is turned on that enemy, seen or not.
+        var needsSight = true;
+        if (Rules.Core.Engagement.ChargeTurnedOn(state, charger.Id, target.Id) is { } inTheWay)
+        {
+            facts.Add($"{inTheWay} is in the way of the charge on {target.Id}: the charge is turned on {inTheWay} (rules 1.1, even out of sight).");
+            target = state.FindModel(inTheWay)!;
+            needsSight = false;
+        }
         var to = BodyOf(state, target);
         if (to is null || target.Status == ModelStatus.OutOfAction)
         {
@@ -569,7 +577,7 @@ public static class Previews
         }
         var field = state.Setup!.Scenario!.Battlefield;
         var cover = Sight(state, from, to, facts, rays);
-        if (cover.Sight.Visibility == Visibility.None)
+        if (needsSight && cover.Sight.Visibility == Visibility.None)
         {
             return new(ReasonCode.NoLineOfSight, "The target of a charge must be visible to the charging model.", "1.0.2 pp. 30, 36");
         }
@@ -709,9 +717,9 @@ public static class Previews
         }
         // Roster stage R3 (U100): an Off-Hand weapon's attacks and BLOCK after a charge are a penalty die each.
         var offHand = next?.OffHand ?? false;
-        var block = TurnSequence.Blocks(state, attacker.Id, target.Id);
+        var block = TurnSequence.Blocks(state, attacker.Id, target.Id, weapon);
         // Roster stage R5b (U106): a target with FEAR, unless the attacker has FEAR or NEGATE FEAR.
-        var fear = TurnSequence.Fears(state, attacker.Id, target.Id);
+        var fear = TurnSequence.Fears(state, attacker.Id, target.Id, weapon);
         // Roster stage R6a (U117): a Trench Cleric's aura lifts FEAR.
         if (!fear && TurnSequence.Inspired(state, attacker.Id) && state.Setup!.ProfileOf(target.Id)!.Traits.HasFlag(ModelTraits.Fear) && !state.Setup.ProfileOf(attacker.Id)!.IgnoresFear)
         {
@@ -1009,12 +1017,13 @@ public static class Previews
         };
     }
 
-    // Roster stage R5a: the model's ranged weapons with BLAST (0, 1 and the grenade), which may be aimed at a point.
+    // Roster stage R5a: the model's ranged weapons with BLAST (0 and 1), which may be aimed at a point. Rules 1.1 (U105):
+    // grenades with BLAST no longer may.
     public static int[] BlastWeaponsOf(MatchState state, ModelId model)
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.Setup?.ProfileOf(model) is { } profile
-            ? [.. new[] { 0, 1, ModelProfile.GrenadeWeapon }.Where(w => profile.Has(AttackKind.Ranged, w) && profile.Using(AttackKind.Ranged, w).RangedWeaponBlast > 0)]
+            ? [.. new[] { 0, 1 }.Where(w => profile.Has(AttackKind.Ranged, w) && profile.Using(AttackKind.Ranged, w).RangedWeaponBlast > 0)]
             : [];
     }
 

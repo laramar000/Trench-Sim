@@ -5,6 +5,7 @@ using Rules.Core;
 using Rules.Core.Commands;
 using Rules.Core.Dice;
 using Rules.Core.Events;
+using Rules.Core.Geometry;
 using Rules.Core.State;
 using Sim;
 using static Rules.Tests.Match.BoardPlay;
@@ -26,10 +27,11 @@ public class ForgedLogTests
     private const int RangedFirstSeed = 1;       // all three roll-offs, a failed Dash, a Down model standing, marker offers
     private const int RangedTieSeed = 6;         // a deployment-order roll-off decided after a tie
     private const int RangedInitiativeTie = 2;   // an Initiative roll-off decided after a tie
-    private const int RangedShakenSeed = 5;      // a Risky shot that fails, a Shaken warband recovering, a failed Morale choice
+    private const int RangedShakenSeed = 17;     // a Shaken warband recovering, a failed Morale choice
     private const int RangedFleeSeed = 21;       // a Shaken warband fails its check and flees
     private const int MeleeEliminationSeed = 366;  // the last enemy model is taken Out of Action
-    private const int MeleeTakenDownSeed = 10;   // a retreating model is taken Down by a free attack
+    private const int MeleeTakenDownSeed = 10;   // a retreating model is taken Out of Action by a free strike
+    private const int MeleeFellSeed = 61;        // a retreating model is taken Down by a free strike and falls (U130)
 
     private static List<GameEvent> Log(int seed, bool melee = false) => [.. Runner.Run(seed, melee ? Melee : Ranged).Log];
 
@@ -276,17 +278,21 @@ public class ForgedLogTests
     }
 
     [Fact]
-    [Trait("Rule", "Shaken p. 50: a Shaken warband's failed attack roll is a Risky failure and ends the activation")]
+    [Trait("Rule", "RISKY p. 55: a failed attack roll with a RISKY weapon is a Risky failure and ends the activation")]
     public void AFailedRiskyAttackEndsTheActivation()
     {
-        var log = Log(RangedShakenSeed);
-        var shot = IndexOf(log, e => e is RangedSuccessRolled { Check.RiskyFailure: true });
-        Assert.Equal(ActivationEndReason.RiskyFailure, Assert.IsType<ActivationEnded>(log[shot + 1]).Reason);
-        Refused(Without(log, shot + 1), "a failed Risky shot followed by whatever came next");
-        Refused(Replace(log, shot + 1, ((ActivationEnded)log[shot + 1]) with { Reason = ActivationEndReason.Voluntary }), "a failed Risky shot ended voluntarily");
+        // A RISKY gun's shot, failed on two 1s.
+        var gunner = new BoardPlay(1, Everyone(Gunman with { RangedWeaponKeywords = WeaponKeywords.Risky })).ToActivation();
+        gunner.Put(A(1), "4", "2").Put(B(1), "12", "2");
+        gunner.Do(new ActivateModel(Seat.One, A(1)));
+        var shot = TurnSequence.Decide(gunner.State, new Shoot(Seat.One, A(1), B(1)), new FixedDice(1, 1)).Events;
+        Assert.True(Assert.IsType<RangedSuccessRolled>(shot[^2]).Check.RiskyFailure);
+        Assert.Equal(new ActivationEnded(A(1), ActivationEndReason.RiskyFailure), shot[^1]);
+        var missed = shot.Take(shot.Length - 1).Aggregate(gunner.State, Reducer.Apply);
+        Assert.Throws<InvalidEventException>(() => Reducer.Apply(missed, new ActivationEnded(A(1), ActivationEndReason.Voluntary)));
 
-        // A Shaken Brawler's Melee Attack, failed on two 1s.
-        var play = Skirmish("4", "2", "5.4", "2").Shaken(Seat.One);
+        // A Brawler's RISKY Melee Attack, failed on two 1s.
+        var play = Skirmish("4", "2", "5.4", "2", Brawler with { MeleeWeaponKeywords = WeaponKeywords.Risky });
         var fight = TurnSequence.Decide(play.State, new FightModel(Seat.One, A(1), B(1)), new FixedDice(1, 1)).Events;
         Assert.True(Assert.IsType<MeleeSuccessRolled>(fight[^2]).Check.RiskyFailure);
         Assert.Equal(new ActivationEnded(A(1), ActivationEndReason.RiskyFailure), fight[^1]);
@@ -297,10 +303,10 @@ public class ForgedLogTests
     }
 
     [Fact]
-    [Trait("Rule", "U49: a failed free attack simply misses; the retreating model's activation goes on")]
+    [Trait("Rule", "U49: a failed free strike simply misses; the retreating model's activation goes on")]
     public void AFailedRiskyFreeAttackDoesNotEndAnyActivation()
     {
-        var play = Skirmish("4", "2", "5.4", "2").Shaken(Seat.Two);
+        var play = Skirmish("4", "2", "5.4", "2", Brawler with { MeleeWeaponKeywords = WeaponKeywords.Risky });
         play.Do(new RetreatModel(Seat.One, A(1), Path(("1.5", "2"))));
         var free = TurnSequence.Decide(play.State, new FreeFight(Seat.Two, B(1)), new FixedDice(1, 1)).Events;
         Assert.True(free.OfType<MeleeSuccessRolled>().Single().Check.RiskyFailure);
@@ -367,9 +373,24 @@ public class ForgedLogTests
         var log = Log(MeleeTakenDownSeed, melee: true);
         var end = IndexOf(log, e => e is ActivationEnded { Reason: ActivationEndReason.TakenDown });
         Assert.IsType<RetreatResolved>(log[end - 1]);
-        Assert.False(((RetreatResolved)log[end - 1]).Moved);
+        Assert.True(log[end - 1] is RetreatResolved { Fell: true } or RetreatResolved { Moved: false });
         Refused(Without(log, end), "a model taken Down that goes on with its activation");
         Refused(Replace(log, end, ((ActivationEnded)log[end]) with { Reason = ActivationEndReason.Voluntary }), "an activation ended voluntarily after being taken Down");
+    }
+
+    [Fact]
+    [Trait("Rule", "Free strikes, rules 1.1 (U130): a model taken Down retreating falls where it got just outside the striker's 1\"")]
+    public void AModelTakenDownRetreatingFallsOnlyWhereTheStrikeLeftIt()
+    {
+        var log = Log(MeleeFellSeed, melee: true);
+        var end = Enumerable.Range(1, log.Count - 1).First(i => log[i] is ActivationEnded { Reason: ActivationEndReason.TakenDown } && log[i - 1] is RetreatResolved { Fell: true });
+        var fell = (RetreatResolved)log[end - 1];
+        var before = Reducer.Replay(log[..(end - 1)]);
+        Assert.Equal(Board.RetreatFallPath(before, before.Retreat!).ToArray(), fell.Path.ToArray());
+        Assert.NotEqual(before.Retreat!.Path[^1], fell.Path[^1]);
+        Refused(Replace(log, end - 1, new RetreatResolved(fell.Model, before.Retreat.Path, Board.RetreatCost(before, before.FindModel(fell.Model)!, before.Retreat.Path)) { Fell = true }), "a fallen model carried to the end of its retreat");
+        Refused(Replace(log, end - 1, new RetreatResolved(fell.Model, [], Length.Zero)), "a fallen model left where it started");
+        Refused(Replace(log, end - 1, new RetreatResolved(fell.Model, fell.Path, fell.Cost)), "a fall not marked as one");
     }
 
     [Fact]

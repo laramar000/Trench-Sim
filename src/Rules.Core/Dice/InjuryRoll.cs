@@ -70,18 +70,10 @@ public static class InjuryRoll
     public static int KeptFor(bool deadly, bool allFour, bool bloodbath) =>
         allFour ? AllFourDice : KeptDice + (deadly ? 1 : 0) + (bloodbath ? 1 : 0);
 
-    // Negative modifiers together count for no less than -3; positive modifiers are not capped.
-    public static int CombineModifiers(IEnumerable<int> modifiers)
-    {
-        var positive = 0;
-        var negative = 0;
-        foreach (var m in modifiers)
-        {
-            if (m > 0) positive += m;
-            else negative += m;
-        }
-        return positive + Math.Max(negative, NegativeModifierFloor);
-    }
+    // All the modifiers are added up, and the total counts for no less than -3 (rules 1.1, U128: in 1.0.2 only the negative
+    // ones were floored before the positive ones were added). Positive totals are not capped.
+    public static int CombineModifiers(IEnumerable<int> modifiers) =>
+        Math.Max(modifiers.Sum(), NegativeModifierFloor);
 
     public static InjuryOutcome Classify(int total) => total switch
     {

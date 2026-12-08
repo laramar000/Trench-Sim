@@ -319,7 +319,7 @@ public sealed class ResolutionLog
                 {
                     action.Dice.Add(new("Urn of the Bitter Ashes within 3\"", -1));
                 }
-                Success(seq, action, r.Check, setup, "Hit roll", "HIT", "MISSED");
+                Success(seq, action, r.Check, setup, "Hit roll", "HIT", r.Fumbled ? "FUMBLE" : "MISSED");
                 break;
             case PointSuccessRolled r:
                 Success(seq, action, r.Check, setup, "Hit roll", "HIT", "MISSED");

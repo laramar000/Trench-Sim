@@ -40,6 +40,7 @@ public static class EventModels
             PointBlastHit b => [b.Attacker, .. b.Hit],
             BloodMarkersPlaced b => [b.Source, .. b.Targets],
             MartyrdomTriggered m => [.. m.Hit],
+            ChargeDeclared { RedirectedFrom: { } first } c => [c.Model, c.Target, first],
             ChargeDeclared c => [c.Model, c.Target],
             ChargeCompelled c => [c.Model, c.Target],
             ChargeRolled c => [c.Model, c.Target],

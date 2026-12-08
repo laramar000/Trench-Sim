@@ -27,7 +27,7 @@ public class ProfileDiceClientTests
     {
         var dice = new DicePreview(0, [], true, 0, 0, 0, 0)
         {
-            ShakenRisky = false, CriticalDice = 2, ShotgunInjuryDice = -1,
+            CriticalDice = 2, ShotgunInjuryDice = -1,
             KeywordNotes = DicePreview.Notes(WeaponKeywords.Critical | WeaponKeywords.Risky | WeaponKeywords.Shotgun, AttackKind.Ranged),
         };
         var lines = dice.Lines(new ModelId("a1"), new ModelId("b1"));

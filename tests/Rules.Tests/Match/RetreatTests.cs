@@ -81,15 +81,15 @@ public class RetreatTests
     }
 
     [Fact]
-    [Trait("Rule", "Retreating p. 37: no move if the model suffered a Down result; Down Results p. 49: its Activation ends")]
-    public void AModelTakenDownByAFreeAttackStaysPutAndItsActivationEnds()
+    [Trait("Rule", "Free strikes, rules 1.1 (U130): a Down model falls where it left the striker's 1\"; Down Results p. 49: its Activation ends")]
+    public void AModelTakenDownByAFreeStrikeFallsAndItsActivationEnds()
     {
         var play = Engaged();
         play.Do(Retreat());
         var result = play.Do(Attack(), 4, 3, 4, 3); // Injury 7: Down
         var resolved = result.Events.OfType<RetreatResolved>().Single();
-        Assert.False(resolved.Moved);
-        Assert.Equal(P("4", "2"), play.M(A(1)).Position);
+        Assert.True(resolved.Fell);
+        Assert.Equal(P("3.399", "2"), play.M(A(1)).Position);
         Assert.Equal(ModelStatus.Down, play.M(A(1)).Status);
         Assert.Contains(result.Events, e => e is ActivationEnded { Reason: ActivationEndReason.TakenDown });
         Assert.Null(play.State.ActiveModel);
@@ -155,19 +155,38 @@ public class RetreatTests
     }
 
     [Fact]
-    [Trait("Rule", "Retreating p. 37 with Down Results p. 49: later free attacks hit a Down model with +1 INJURY DICE")]
-    public void ASecondAttackerFindsTheRetreatingModelDown()
+    [Trait("Rule", "Free strikes, rules 1.1 (U130): a model taken Down falls where it got just outside the striker's 1\", and no later strike comes")]
+    public void AModelTakenDownByAFreeStrikeFallsWhereItLeftTheStriker()
     {
         var play = Engaged(second: true);
         play.Do(Retreat());
-        play.Do(Attack(1), 4, 3, 4, 3);                 // Down
+        var result = play.Do(Attack(1), 4, 3, 4, 3);    // Down
+        var fell = result.Events.OfType<RetreatResolved>().Single();
+        Assert.True(fell.Fell);
+        // B1's 1" ends where the gap between the bases passes 1": centre x 3.4, so the first thousandth outside is 3.399.
+        Assert.Equal(Path(("3.399", "2")).ToArray(), fell.Path.ToArray());
+        Assert.Equal(L("0.601"), fell.Cost);
+        Assert.Equal(P("3.399", "2"), play.M(A(1)).Position);
         Assert.Equal(ModelStatus.Down, play.M(A(1)).Status);
-        Assert.NotNull(play.State.Retreat);             // B2 may still attack
-        play.Do(Attack(2), 4, 3);                       // the Down model has a marker: B2 is asked whether to spend it
-        var result = play.Do(new SpendMarkers(Seat.Two, 0), 1, 1, 1); // 3 injury dice, the highest two
-        Assert.Equal(1, result.Events.OfType<InjuryRolled>().Single().Injury.NetDice);
-        Assert.True(result.Events.OfType<InjuryRolled>().Single().Injury.TargetAlreadyDown);
         Assert.Contains(result.Events, e => e is ActivationEnded { Reason: ActivationEndReason.TakenDown });
+        Assert.DoesNotContain(result.Events, e => e is DecisionRequested { Kind: DecisionKind.FreeFight });
+        Assert.Null(play.State.Retreat);
+    }
+
+    [Fact]
+    [Trait("Rule", "Free strikes, rules 1.1 (U130): strikes come in the order the path leaves the strikers")]
+    public void FreeStrikesComeInTheOrderThePathLeavesTheStrikers()
+    {
+        // Retreating north-west, A1 leaves B2 (south of it) before B1 (east, nearer the path's line).
+        var play = Engaged(second: true);
+        play.Put(B(2), "4", "0.6");
+        play.Do(Retreat(("4", "5")));
+        Assert.Equal(new[] { B(2), B(1) }, Board.FreeFighters(play.State, play.State.Retreat!).Select(m => m.Id).ToArray());
+        Assert.Equal(new Command[] { new FreeFight(Seat.Two, B(2)), new DeclineFreeFights(Seat.Two) }, TurnSequence.LegalCommands(play.State).ToArray());
+        play.Refused(Attack(1), ReasonCode.NotAFreeFighter);
+        play.Do(Attack(2), 3, 3);
+        play.Do(Attack(1), 3, 3);
+        Assert.Equal(P("4", "5"), play.M(A(1)).Position);
     }
 
     [Fact]
@@ -216,11 +235,10 @@ public class RetreatTests
     }
 
     [Fact]
-    [Trait("Rule", "Success Rolls p. 50: a Risky free attack that fails does not end the retreating model's Activation")]
-    public void AShakenFreeAttackerThatFailsJustMisses()
+    [Trait("Rule", "Success Rolls p. 50: a Risky free strike that fails does not end the retreating model's Activation")]
+    public void ARiskyFreeStrikeThatFailsJustMisses()
     {
-        var play = Engaged();
-        play.Shaken(Seat.Two);
+        var play = Engaged(profile: Brawler with { MeleeWeaponKeywords = WeaponKeywords.Risky });
         play.Do(Retreat());
         var result = play.Do(Attack(), 3, 3);
         Assert.True(result.Events.OfType<MeleeSuccessRolled>().Single().Check.RiskyFailure);
@@ -382,11 +400,12 @@ public class RetreatTests
         play.Refused(new DeclineFreeFights(Seat.One), ReasonCode.NotYourTurn);
         play.Refused(new SpendMarkers(Seat.Two, 0), ReasonCode.WrongDecision);
         play.Refused(new FreeFight(Seat.Two, new ModelId("Z9")), ReasonCode.NotAFreeFighter);
+        play.Refused(Attack(2), ReasonCode.NotAFreeFighter); // B2 waits for B1 (rules 1.1, U130)
+        // Rules 1.1 (U130): only the next striker in the path's order, B1, is offered.
         var legal = TurnSequence.LegalCommands(play.State);
-        Assert.Equal(3, legal.Count);
+        Assert.Equal(2, legal.Count);
         Assert.Contains(new DeclineFreeFights(Seat.Two), legal);
         Assert.Contains(Attack(1), legal);
-        Assert.Contains(Attack(2), legal);
     }
 
     [Fact]

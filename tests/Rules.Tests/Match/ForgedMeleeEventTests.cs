@@ -196,15 +196,21 @@ public class ForgedMeleeEventTests
         var declared = Reducer.Apply(play.State, new MeleeAttackDeclared(A(1), B(1), false, null));
         Rejects(declared, new MeleeSuccessRolled(A(1), B(1), Success(1, 0, false, 4, 3, 2)));  // a die nobody gave
         Rejects(declared, new MeleeSuccessRolled(A(1), B(1), Success(0, 1, false, 4, 3, 2)));
-        Rejects(declared, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, true, 4, 3)));      // Risky but not Shaken
+        Rejects(declared, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, true, 4, 3)));      // Risky without a RISKY weapon
         Rejects(declared, new MeleeSuccessRolled(A(1), B(2), Success(0, 0, false, 4, 3)));     // another target
         Rejects(play.State, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, false, 4, 3)));   // nothing declared
 
-        var shaken = Skirmish("4", "2", "5.4", "2");
-        shaken.Shaken(Seat.One);
-        var risky = Reducer.Apply(shaken.State, new MeleeAttackDeclared(A(1), B(1), false, null));
+        var armed = Skirmish("4", "2", "5.4", "2", Brawler with { MeleeWeaponKeywords = WeaponKeywords.Risky });
+        var risky = Reducer.Apply(armed.State, new MeleeAttackDeclared(A(1), B(1), false, null));
         Rejects(risky, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, false, 4, 3)));        // must be Risky
         Reducer.Apply(risky, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, true, 4, 3)));
+
+        // Rules 1.1 (U127): a Shaken warband's roll is not Risky.
+        var shaken = Skirmish("4", "2", "5.4", "2");
+        shaken.Shaken(Seat.One);
+        var plain = Reducer.Apply(shaken.State, new MeleeAttackDeclared(A(1), B(1), false, null));
+        Rejects(plain, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, true, 4, 3)));
+        Reducer.Apply(plain, new MeleeSuccessRolled(A(1), B(1), Success(0, 0, false, 4, 3)));
     }
 
     [Fact]

@@ -58,9 +58,10 @@ public class InjuryBattlekitTests
         var armoured = new ModelProfile(L("6"), L("0.5"), Length.Zero, armour: -3, hasMeleeWeapon: true);
         Assert.Equal([0, -3, 2], AttackDice.InjuryModifiers(follower, armoured, AttackKind.Melee));
         Assert.Equal([0, -3], AttackDice.InjuryModifiers(Gunman with { MeleeInjuryBonus = 2 }, armoured, AttackKind.Ranged));
-        // Negative modifiers floor at -3 on their own; the Devotees' +2 is added after (CombineModifiers).
-        var weak = new ModelProfile(L("6"), L("0.5"), Length.Zero, hasMeleeWeapon: true, meleeInjuryModifier: -1) { MeleeInjuryBonus = 1 };
+        // Rules 1.1 (U128): every modifier is added first (-1 - 3 + 1 = -3), then at most -3 applies.
+        var weak = new ModelProfile(L("6"), L("0.5"), Length.Zero, hasMeleeWeapon: true, meleeInjuryModifier: -1) { MeleeInjuryBonus = 2 };
         Assert.Equal(-2, InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(weak, armoured, AttackKind.Melee)));
+        Assert.Equal(-3, InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(weak with { MeleeInjuryBonus = 0 }, armoured, AttackKind.Melee)));
 
         var rolled = Duel(follower, Brawler).Do(new FightModel(Seat.One, A(1), B(1)), 4, 4, 3, 3).Events.OfType<InjuryRolled>().Single();
         Assert.Equal((2, 8, InjuryOutcome.Down), (rolled.Injury.Modifier, rolled.Injury.Total, rolled.Injury.Outcome));

@@ -53,12 +53,12 @@ public class TowerClientTests
         var preview = interaction.Preview!;
         var command = Assert.IsType<MoveModel>(preview.Command);
         Assert.Equal([P(16.008, 6.5), P(16.992, 6.5), P(18, 6.5)], command.Path.ToArray());
-        Assert.Equal(5, preview.Used); // 3" across and 2" up
+        Assert.Equal(4.016, preview.Used); // 2.016" across and 2" up: the step over the edge is free (rules 1.1)
         Assert.Equal([0, 0, 2, 2], preview.Path.Select(m => m.Height));
         Assert.Contains(preview.Facts, f => f.StartsWith("One ladder climb: each counts its 2.0\" height", StringComparison.Ordinal));
         var decided = TurnSequence.Decide(state, command, new SeededDice(1));
         Assert.True(decided.IsAccepted, decided.Rejection?.Text);
-        Assert.Equal(Length.FromInches(5), decided.Events.OfType<ModelMoved>().Single().Cost);
+        Assert.Equal(Length.Parse("4.016"), decided.Events.OfType<ModelMoved>().Single().Cost);
 
         // After the move: the scene stands the model on the tower, and the panel says so.
         var scene = BoardScene.Of(decided.State!, seat, ContentNames.None)!;

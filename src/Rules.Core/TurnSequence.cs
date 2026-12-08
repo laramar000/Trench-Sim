@@ -133,10 +133,16 @@ public static partial class TurnSequence
                 commands.Add(new ResolveFailedMorale(pending.Seat, MoraleFailureChoice.SoundRetreat));
                 break;
             case DecisionKind.FreeFight:
-                commands.AddRange(Board.FreeFighters(state, state.Retreat!).Select(m => new FreeFight(pending.Seat, m.Id)));
-                // Roster stage R3: a free attack with the second Melee Weapon, for a model that has one.
-                commands.AddRange(Board.FreeFighters(state, state.Retreat!).Where(m => state.Setup!.ProfileOf(m.Id)!.Weapons(AttackKind.Melee) == 2)
-                    .Select(m => new FreeFight(pending.Seat, m.Id) { Weapon = 1 }));
+                // Rules 1.1 (U130): the next free strike is the enemy the path leaves first.
+                if (Board.FreeFighters(state, state.Retreat!).FirstOrDefault() is { } striker)
+                {
+                    commands.Add(new FreeFight(pending.Seat, striker.Id));
+                    // Roster stage R3: a free strike with the second Melee Weapon, for a model that has one.
+                    if (state.Setup!.ProfileOf(striker.Id)!.Weapons(AttackKind.Melee) == 2)
+                    {
+                        commands.Add(new FreeFight(pending.Seat, striker.Id) { Weapon = 1 });
+                    }
+                }
                 commands.Add(new DeclineFreeFights(pending.Seat));
                 break;
             case DecisionKind.ChooseFriendlyTarget:

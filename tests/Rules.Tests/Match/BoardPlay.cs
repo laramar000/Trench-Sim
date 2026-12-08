@@ -138,6 +138,12 @@ public sealed class BoardPlay
         return this;
     }
 
+    public BoardPlay Hide(ModelId id)
+    {
+        State = WithModel(M(id) with { Hidden = true });
+        return this;
+    }
+
     public BoardPlay Shaken(Seat seat)
     {
         State = WithSeat(seat, State.SeatFor(seat) with { Shaken = true });

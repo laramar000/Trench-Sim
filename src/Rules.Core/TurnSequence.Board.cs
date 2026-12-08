@@ -284,7 +284,13 @@ public static partial class TurnSequence
             return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
         }
         var target = state.FindModel(c.Target);
-        return target is null ? new(ReasonCode.UnknownModel, "There is no such target.", Board.RefCharge) : Board.AssessCharge(state, charger!, target);
+        if (target is null)
+        {
+            return new(ReasonCode.UnknownModel, "There is no such target.", Board.RefCharge);
+        }
+        // Rules 1.1 (U129): a charge only an interposing enemy prevents is turned on that enemy (Execute).
+        var refusal = Board.AssessCharge(state, charger!, target);
+        return refusal is not null && Board.Interposer(state, charger!, target) is not null ? null : refusal;
     }
 
     private static Rejection? ValidateRetreat(MatchState state, RetreatModel c)
@@ -412,9 +418,9 @@ public static partial class TurnSequence
         state.FindModel(attacker) is { } a ? Board.BlastHitsAt(state, a, at, weapon) : [];
 
     // Roster stage R3: whether BLOCK gives this Melee Attack a penalty die (the target blocks a model that charged this turn).
-    public static bool Blocks(MatchState state, ModelId attacker, ModelId target) => Board.Blocks(state, attacker, target);
+    public static bool Blocks(MatchState state, ModelId attacker, ModelId target, int weapon = 0) => Board.Blocks(state, attacker, target, weapon);
 
-    public static bool Fears(MatchState state, ModelId attacker, ModelId target) => Board.Fears(state, attacker, target);
+    public static bool Fears(MatchState state, ModelId attacker, ModelId target, int weapon = 0) => Board.Fears(state, attacker, target, weapon);
 
     // Roster stage R5d (U108): the bonus dice a Dash roll (Musical Instrument within 4") and a climb roll (Mountaineer
     // Kit) would start with now, and whether a failed Risky roll ends the model's activation (not with a Crucifix).
@@ -487,6 +493,11 @@ public static partial class TurnSequence
                 {
                     return new(ReasonCode.NotAFreeFighter, "That model cannot attack the retreating model: it must be a standing enemy with a Melee Weapon within 1\" that has not attacked yet.", "1.0.2 p. 37");
                 }
+                // Rules 1.1 (U130): free strikes come as the model gets just outside each enemy's 1", in that order.
+                if (Board.FreeFighters(state, state.Retreat!)[0].Id != c.Attacker)
+                {
+                    return new(ReasonCode.NotAFreeFighter, $"The retreating model leaves {Board.FreeFighters(state, state.Retreat!)[0].Id}'s 1\" first: that free strike comes first (rules 1.1).", "rules 1.1");
+                }
                 return c.Weapon != 0 && (c.Weapon < 0 || state.Setup!.ProfileOf(c.Attacker)!.Weapons(AttackKind.Melee) <= c.Weapon)
                     ? new(ReasonCode.NoMeleeWeapon, "That model has no second Melee Weapon.", Board.RefMelee)
                     : null;
@@ -555,12 +566,15 @@ public static partial class TurnSequence
         {
             return null;
         }
-        var cost = target.Status == ModelStatus.Down ? BloodbathDownCost : BloodbathStandingCost;
+        var cost = Math.Max(target.Status == ModelStatus.Down ? BloodbathDownCost : BloodbathStandingCost, BloodbathLeast);
         return target.BloodMarkers >= cost ? cost : null;
     }
 
     internal const int BloodbathStandingCost = 6;
     internal const int BloodbathDownCost = 3;
+    // Rules 1.1: whatever lowers it, a Bloodbath Roll never costs fewer than 2 BLOOD MARKERS (nothing the engine plays lowers
+    // it yet).
+    internal const int BloodbathLeast = 2;
 
     // ---- executing ----
 
@@ -641,8 +655,14 @@ public static partial class TurnSequence
                 break;
             }
             case ChargeModel c:
-                run.Emit(new ChargeDeclared(c.Model, c.Target));
+            {
+                var charger = state.FindModel(c.Model)!;
+                var target = state.FindModel(c.Target)!;
+                run.Emit(Board.AssessCharge(state, charger, target) is null
+                    ? new ChargeDeclared(c.Model, c.Target)
+                    : new ChargeDeclared(c.Model, Board.Interposer(state, charger, target)!.Value) { RedirectedFrom = c.Target });
                 break;
+            }
             case RetreatModel c:
                 run.Emit(new RetreatDeclared(c.Model, c.Path));
                 break;
@@ -709,8 +729,8 @@ public static partial class TurnSequence
         {
             Weapon = weapon,
             OffHand = offHand,
-            Block = Board.Blocks(state, attacker.Id, target.Id),
-            Fear = Board.Fears(state, attacker.Id, target.Id),
+            Block = Board.Blocks(state, attacker.Id, target.Id, weapon),
+            Fear = Board.Fears(state, attacker.Id, target.Id, weapon),
         });
         if (attacker.BloodMarkers > 0)
         {
@@ -748,7 +768,7 @@ public static partial class TurnSequence
             case RollStage.SelfRoll:
             {
                 // Roster stage R6b (U118): an Aim or Fortify ACTION is a Risky Success Roll; spent markers are penalty dice.
-                // Roster stage R6e (U121): Laying on of Hands only for a Shaken warband; Enforced Orthodoxy stands up the Down
+                // Roster stage R6e (U121): Laying on of Hands never Risky (1.1, U127); Enforced Orthodoxy stands up the Down
                 // friends within 8", Laying on of Hands removes 1 BLOOD MARKER (3 on a Critical).
                 var roll = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: Reducer.SelfActionRisky(s, actor, progress.SelfAction));
                 var helped = roll.Outcome != SuccessOutcome.Failure;
@@ -821,12 +841,11 @@ public static partial class TurnSequence
             }
             case RollStage.ShotRoll:
             {
-                // A Shaken warband's Success Rolls are Risky (p. 50).
-                // RISKY weapons too (roster stage R2, p. 55).
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice,
-                    risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon), AttackKind.Ranged, s.IsShaken(actor.Seat)));
+                // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
+                var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
+                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: AttackDice.Risky(gun, AttackKind.Ranged));
                 run.Emit(progress.Target is { } shotAt
-                    ? new RangedSuccessRolled(progress.Actor, shotAt, check)
+                    ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
                 // A scattering attack (roster stage R4c) is resolved first; its activation ends once it is over.
                 if (check.RiskyFailure && run.State.MustEndActivation && run.State.InProgress is null)
@@ -885,7 +904,7 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice,
-                    risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee, s.IsShaken(actor.Seat)));
+                    risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1072,9 +1091,15 @@ public static partial class TurnSequence
         {
             run.Emit(new RetreatResolved(retreat.Model, retreat.Path, Board.RetreatCost(s, retreater, retreat.Path)));
         }
+        else if (retreater.Status == ModelStatus.Down && Board.RetreatFallPath(s, retreat) is { IsEmpty: false } fell)
+        {
+            // Rules 1.1 (U130): taken Down by a free strike, it falls where it got just outside the striker's 1".
+            run.Emit(new RetreatResolved(retreat.Model, fell, Board.RetreatCost(s, retreater, fell)) { Fell = true });
+            run.Emit(new ActivationEnded(retreat.Model, ActivationEndReason.TakenDown));
+        }
         else
         {
-            // Taken Down or Out of Action by a free attack: no move, and a model taken Down in its own activation ends it (p. 49).
+            // Out of Action by a free strike: no move, and a model taken Down in its own activation ends it (p. 49).
             run.Emit(new RetreatResolved(retreat.Model, [], Length.Zero));
             run.Emit(new ActivationEnded(retreat.Model, ActivationEndReason.TakenDown));
         }

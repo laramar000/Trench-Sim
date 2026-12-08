@@ -323,15 +323,15 @@ public class RangedAttackTests
     }
 
     [Fact]
-    [Trait("Rule", "Success Rolls p. 50: a Shaken warband rolls Risky")]
-    public void AShakenWarbandsFailedShotEndsTheActivation()
+    [Trait("Rule", "Shaken, rules 1.1 (U127): a Shaken warband's rolls are no longer Risky")]
+    public void AShakenWarbandsFailedShotDoesNotEndTheActivation()
     {
         var play = Duel();
         play.Shaken(Seat.One);
         var result = play.Do(Fire(), 3, 3);
-        Assert.True(result.Events.OfType<RangedSuccessRolled>().Single().Check.Risky);
-        Assert.Contains(result.Events, e => e is ActivationEnded { Reason: ActivationEndReason.RiskyFailure });
-        Assert.Null(play.State.ActiveModel);
+        Assert.False(result.Events.OfType<RangedSuccessRolled>().Single().Check.Risky);
+        Assert.DoesNotContain(result.Events, e => e is ActivationEnded);
+        Assert.Equal(A(1), play.State.ActiveModel);
     }
 
     [Fact]

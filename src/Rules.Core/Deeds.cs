@@ -104,7 +104,7 @@ public static class Deeds
             case RetreatResolved x:
                 d = d with
                 {
-                    RetreatedFrom = x.Moved ? [.. d.RetreatedFrom.Union(d.RetreatingFrom).Order(ModelOrder)] : d.RetreatedFrom,
+                    RetreatedFrom = x.Moved && !x.Fell ? [.. d.RetreatedFrom.Union(d.RetreatingFrom).Order(ModelOrder)] : d.RetreatedFrom,
                     RetreatingFrom = [],
                 };
                 break;

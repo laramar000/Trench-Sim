@@ -57,7 +57,7 @@ public sealed record MoveResult(bool IsLegal, MoveRefusal? Reason, string Text, 
 //
 // Towers (towers proposal, stage T2; U66 to U68, U71). On a battlefield without towers nothing below changes. A tower is
 // solid from the ground; on its platform the whole base stays on the platform; the only leg that changes level goes
-// from a ladder's foot straight to its top or back (Climb.Foot, Climb.Top), and costs its length plus the climb (the
+// from a ladder's foot straight to its top or back (Climb.Foot, Climb.Top), and costs the climb only (rules 1.1; the
 // tower's height). Every base is a disc at its elevation: a leg on the ground or on a platform meets only the models
 // at its own elevation, and a ladder leg meets the ground models at its foot (the climb happens there) and the models
 // at the top along the step over the edge. Towers on one battlefield share one height over 1", so models at different
@@ -350,13 +350,10 @@ public static class Movement
         Int128 micro = 0;
         for (var i = 1; i < path.Count; i++)
         {
-            micro += LegCostMicro(path[i - 1], path[i], difficult);
-            if (towers)
-            {
-                // Climbing a ladder costs its height (p. 40's example counts the climb; U66). Only ladder legs change level.
-                var climb = Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths;
-                micro += (Int128)Math.Abs(climb) * MicroPerThousandth;
-            }
+            // Climbing a ladder or a side costs its height only (rules 1.1: only the vertical part of a climb counts; the
+            // step onto the surface reached is free; U66 changed). Only ladder and side-climb legs change level.
+            var climb = towers ? Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths : 0;
+            micro += climb != 0 ? (Int128)Math.Abs(climb) * MicroPerThousandth : LegCostMicro(path[i - 1], path[i], difficult);
         }
         return micro;
     }

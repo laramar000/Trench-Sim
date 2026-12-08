@@ -346,6 +346,7 @@ public static class Wire
             (typeof(TakeSelfAction), nameof(TakeSelfAction.Target)),
             (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Target)),
             (typeof(SelfActionRolled), nameof(SelfActionRolled.Target)),
+            (typeof(ChargeDeclared), nameof(ChargeDeclared.RedirectedFrom)),
         ];
 
         // Optional flags left out when false, for the same reason (every match before dual-purpose weapons).
@@ -356,6 +357,8 @@ public static class Wire
             (typeof(FriendlyTargetChosen), nameof(FriendlyTargetChosen.Elevated)),
             (typeof(ModelProfile), nameof(ModelProfile.Block)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.OffHand)),
+            (typeof(RetreatResolved), nameof(RetreatResolved.Fell)),
+            (typeof(RangedSuccessRolled), nameof(RangedSuccessRolled.Fumbled)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Block)),
             (typeof(MineExploded), nameof(MineExploded.Negated)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Fear)),

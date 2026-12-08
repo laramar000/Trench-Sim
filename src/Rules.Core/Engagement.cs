@@ -47,4 +47,16 @@ public static class Engagement
         }
         return [.. Board.FreeFighters(state, new RetreatInProgress(model, [], [])).Select(m => m.Id)];
     }
+
+    // Read-only, for the Charge preview (rules 1.1, U129): the enemy a charge at `target` would be turned on because it is
+    // in the way, by the server's own test (Board.Interposer); null when the charge is legal as it is or not turned.
+    public static ModelId? ChargeTurnedOn(MatchState state, ModelId charger, ModelId target)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (state.FindModel(charger) is not { } c || state.FindModel(target) is not { } t || Board.AssessCharge(state, c, t) is null)
+        {
+            return null;
+        }
+        return Board.Interposer(state, c, t);
+    }
 }

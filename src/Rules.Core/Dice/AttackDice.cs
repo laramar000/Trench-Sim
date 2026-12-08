@@ -112,7 +112,14 @@ public static class AttackDice
     public static int ExtraMarkers(ModelProfile attacker, AttackKind kind, ModelProfile target) =>
         System.Numerics.BitOperations.PopCount((uint)(attacker.AttackKeywords(kind) & ModelProfile.MarkerKeywords & ~target.Negates));
 
-    // Roster stage R2: RISKY makes the attack's Success Roll Risky (p. 55), as a Shaken warband does (p. 50).
-    public static bool Risky(ModelProfile attacker, AttackKind kind, bool shaken) =>
-        shaken || attacker.AttackKeywords(kind).HasFlag(WeaponKeywords.Risky);
+    // Roster stage R2: RISKY makes the attack's Success Roll Risky (p. 55). Since rules 1.1 (U127) a Shaken warband's
+    // rolls are no longer Risky.
+    public static bool Risky(ModelProfile attacker, AttackKind kind) =>
+        attacker.AttackKeywords(kind).HasFlag(WeaponKeywords.Risky);
+
+    // Rules 1.1 (U132): FUMBLE: a Ranged Attack's Success Roll of exactly 2 hits the model using the weapon instead.
+    public const int FumbleRoll = 2;
+
+    public static bool Fumbles(ModelProfile attacker, SuccessRollResult check) =>
+        attacker.RangedWeaponKeywords.HasFlag(WeaponKeywords.Fumble) && check.Dice.Total == FumbleRoll;
 }

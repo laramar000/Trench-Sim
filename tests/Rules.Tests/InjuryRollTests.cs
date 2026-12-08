@@ -62,23 +62,24 @@ public class InjuryRollTests
     [InlineData(new[] { -1, -1, -1, -1 }, -3)]
     [InlineData(new[] { -5 }, -3)]
     [InlineData(new[] { 2, 3 }, 5)]
-    [InlineData(new[] { 2, -5 }, -1)]  // the cap applies to the negatives before positives are added
+    [InlineData(new[] { 2, -5 }, -3)]  // rules 1.1 (U128): all modifiers are added first, then at most -3 applies
+    [InlineData(new[] { 2, -4 }, -2)]
     public void ModifierCap(int[] modifiers, int expected)
     {
         Assert.Equal(expected, InjuryRoll.CombineModifiers(modifiers));
     }
 
-    // Regression for the owner's decision of 14 October 2026: the -3 floor applies to the
-    // negative modifiers before positive ones are added, so +2 and -5 give -1, not -3.
+    // Rules 1.1 (U128) settled what the owner had decided on 14 October 2026 the other way: the -3 floor applies after
+    // every modifier is added, so +2 and -5 give -3 (it was -1).
     [Fact]
-    [Trait("Rule", "1.0.2 Injuries p.46")]
-    public void PlusTwoAndMinusFiveGiveMinusOne()
+    [Trait("Rule", "Maximum Injury Modifier, rules 1.1")]
+    public void PlusTwoAndMinusFiveGiveMinusThree()
     {
         var result = InjuryRoll.Roll(new FixedDice(4, 4), modifiers: [2, -5]);
 
-        Assert.Equal(-1, result.Modifier);
-        Assert.Equal(7, result.Total);
-        Assert.Equal(InjuryOutcome.Down, result.Outcome);
+        Assert.Equal(-3, result.Modifier);
+        Assert.Equal(5, result.Total);
+        Assert.Equal(InjuryOutcome.MinorHit, result.Outcome);
     }
 
     // The worked example printed on p. 48: 2D6 plus two bonus injury dice from spent Blood Markers

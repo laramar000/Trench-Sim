@@ -274,7 +274,7 @@ public static class Charging
             {
                 return result with
                 {
-                    Text = "Another enemy model is in the way of the shortest route: it must be chosen as the target of the charge, or the charge is not made.",
+                    Text = "Another enemy model is in the way of the shortest route. Under rules 1.1 the charge is turned on it when that charge is possible; this one is not, so the charge is not made.",
                     RuleRef = "1.0.2 p. 36",
                 };
             }

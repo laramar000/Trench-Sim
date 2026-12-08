@@ -24,24 +24,25 @@ public class TowerMovementTests
     private static Obstacle Foe(ModelBody body) => new(body, Relation.Enemy);
 
     [Fact]
-    public void ClimbingALadderCostsTheStepOverTheEdgePlusTheHeight()
+    [Trait("Rule", "Climbing, rules 1.1 (U66 changed): only the vertical part counts; the step onto the top is free")]
+    public void ClimbingALadderCostsTheHeightOnly()
     {
-        // 1" to the foot, 1" step + 2" climb, 1" across the platform.
+        // 1" to the foot, the 2" climb (its 1" step over the edge is free), 1" across the platform.
         var up = Check(At("A1", "15", "6.5"), ("16", "6.5"), ("17", "6.5"), ("18", "6.5"));
         Assert.True(up.IsLegal, up.Text);
-        Assert.Equal(L("5"), up.Cost);
+        Assert.Equal(L("4"), up.Cost);
         // Down the other side costs the same climb.
         var down = Check(At("A1", "18", "6.5"), ("19", "6.5"), ("20", "6.5"), ("21", "6.5"));
         Assert.True(down.IsLegal, down.Text);
-        Assert.Equal(L("5"), down.Cost);
+        Assert.Equal(L("4"), down.Cost);
     }
 
     [Fact]
     public void TheClimbCountsAgainstTheMovementAllowance()
     {
         var mover = At("A1", "14.5", "6.5");
-        Assert.True(Check(mover, L("6"), null, ("16", "6.5"), ("17", "6.5"), ("18.5", "6.5")).IsLegal);
-        Assert.Equal(MoveRefusal.PathTooLong, Check(mover, L("5.999"), null, ("16", "6.5"), ("17", "6.5"), ("18.5", "6.5")).Reason);
+        Assert.True(Check(mover, L("5"), null, ("16", "6.5"), ("17", "6.5"), ("18.5", "6.5")).IsLegal);
+        Assert.Equal(MoveRefusal.PathTooLong, Check(mover, L("4.999"), null, ("16", "6.5"), ("17", "6.5"), ("18.5", "6.5")).Reason);
     }
 
     [Fact]
@@ -80,7 +81,7 @@ public class TowerMovementTests
         var climbed = Movement.CheckPath(Field, mover, [P("17", "6.4")], L("6"), [], sideClimb: true);
         Assert.True(climbed.IsLegal);
         Assert.Equal(0, climbed.SideClimb);
-        Assert.Equal(L("3"), climbed.Cost);
+        Assert.Equal(L("2"), climbed.Cost);
         // A ladder leg is not a side climb.
         Assert.Null(Movement.CheckPath(Field, At("A1", "16", "6.5"), [P("17", "6.5")], L("6"), [], sideClimb: true).SideClimb);
     }
@@ -147,7 +148,7 @@ public class TowerMovementTests
         Assert.Equal(MoveRefusal.LeavesEnemyZone, move.Reason);
         var retreat = Movement.CheckPath(Field, mover, [P("17", "6.5"), P("18", "6.5")], Six, [foe], retreat: true);
         Assert.True(retreat.IsLegal, retreat.Text);
-        Assert.Equal(L("4"), retreat.Cost);
+        Assert.Equal(L("3"), retreat.Cost);
     }
 
     [Fact]

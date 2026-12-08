@@ -4563,8 +4563,9 @@ public partial class UiCheck : Node
         var previews = AbilityKeys.Where(k => !Unseen(k.Mode)).Select(k => (k.Mode, k.Key, Result: _abilityPreviewResults.TryGetValue(k.Mode, out var r) ? r : "never offered")).ToList();
         Check("abilities-action-previews", previews.All(p => p.Result == ""), string.Join("; ", previews.Select(p => $"{p.Key} {p.Mode}: {(p.Result == "" ? "its words and Confirm button" : p.Result)}")));
         // Key 8 (a second ranged weapon with BLAST) cannot come up: no legal roster in the shipped lists has one (the probe of
-        // 2026-11-02 tried every 1-handed BLAST gun); PointBlastTests cover it.
-        var combat = new[] { "4", "5", "6", "7", "9", "0" }.Select(n => (Key: n, Found: _combatKeyResults.Where(r => r.Key.StartsWith(n + " ", StringComparison.Ordinal)).ToList())).ToList();
+        // 2026-11-02 tried every 1-handed BLAST gun); PointBlastTests cover it. Key 9 (a grenade at a point) is gone since rules
+        // 1.1: grenades with BLAST cannot target a point (U105).
+        var combat = new[] { "4", "5", "6", "7", "0" }.Select(n => (Key: n, Found: _combatKeyResults.Where(r => r.Key.StartsWith(n + " ", StringComparison.Ordinal)).ToList())).ToList();
         Check("abilities-combat-keys", combat.All(c => c.Found.Count > 0 && c.Found.All(f => f.Value == "")),
             string.Join("; ", combat.Select(c => c.Found.Count == 0 ? $"{c.Key}: never offered" : string.Join(", ", c.Found.Select(f => $"{f.Key}: {(f.Value == "" ? "ok" : f.Value)}")))));
         // Each ACTION sent: its declaration and its roll (or the detonation's Injury Rolls) in the log, every roll with its

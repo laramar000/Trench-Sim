@@ -856,3 +856,13 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   and Hide (U126: `SelfActionKind.Hide`, `ModelProfile.Hides`, `ModelState.Hidden`, `ReasonCode.TargetHidden` on shots and
   charges, `NotAgainstTerrain`; `Reducer.Unhide`; client key W, unit card "Hidden"). Readiness plays both by name. Tests
   `HatefulTests`, `HideTests`. Essentials 2,403/0 (Linux). No UI check run for them (key W not in the abilities group).
+- 2026-12-08, Jason: rules 1.1 (a community changelog PDF, rulebook only) "update all of the changes into the build ...
+  Do not go to another step until there is a clean pass for each previous step". Tracker `docs/rules-1.1.md`; stages
+  1 core rules, 2 terrain, 3 scenarios, 4 roster data, 5 version "1.1" and docs. Stage 1 done: Shaken no longer Risky
+  (U127), Injury modifiers summed then floored at -3 (U128), a charge meeting another enemy first is turned on it
+  (U129, `Board.Interposer`, `ChargeDeclared.RedirectedFrom`), free strikes in the order the path leaves each striker
+  and a model taken Down falls where it left the striker's 1" (U130, `Board.LeavesReach/RetreatFallPath`,
+  `RetreatResolved.Fell`), PISTOL in melee uses the Ranged Characteristic, no Block/Fear (U131), FUMBLE (U132,
+  `WeaponKeywords.Fumble`, `RangedSuccessRolled.Fumbled`), grenades cannot aim at a point (key 9 dropped from the
+  abilities check), climbs cost the height only (U66). ReplayCompatibility 3 -> 4, golden records regenerated, seed 5
+  re-pinned. Openings half a base wide: Blocked (touches the charge planner), owner to choose. Essentials 2,417/0.

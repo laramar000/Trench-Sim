@@ -22,7 +22,8 @@ public enum WeaponKeywords
     // RISKY: the attack's Success Roll is a Risky Success Roll.
     Risky = 16,
 
-    // PISTOL: in melee the model may use its Ranged or its Melee Characteristic (the better one is used).
+    // PISTOL: in a Fight or a free strike the weapon makes a single Ranged Attack at a target within 1", with the Ranged
+    // Characteristic (rules 1.1, U131; before, the better of Ranged and Melee).
     Pistol = 32,
 
     // IGNORE COVER, IGNORE LONG RANGE, IGNORE ELEVATED POSITION: that Success Roll modifier does not apply.
@@ -57,4 +58,7 @@ public enum WeaponKeywords
 
     // DEADLY: its Injury Rolls are 3D6, all three added, keeping the 3 highest or lowest with INJURY DICE (p. 54, U104).
     Deadly = 131072,
+
+    // Rules 1.1 (U132): FUMBLE: a Success Roll of exactly 2 hits the model using the weapon instead of its target.
+    Fumble = 262144,
 }

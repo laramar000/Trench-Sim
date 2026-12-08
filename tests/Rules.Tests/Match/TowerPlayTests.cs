@@ -26,7 +26,7 @@ public class TowerPlayTests
     {
         var play = On("15", "6.5", "30", "30");
         var result = play.Do(new MoveModel(Seat.One, A(1), Path(("16", "6.5"), ("17", "6.5"), ("18", "6.5"))));
-        Assert.Equal(L("5"), result.Events.OfType<ModelMoved>().Single().Cost);
+        Assert.Equal(L("4"), result.Events.OfType<ModelMoved>().Single().Cost); // the step over the edge is free (rules 1.1)
         Assert.Equal(P("18", "6.5"), play.M(A(1)).Position);
         Assert.Equal(L("2"), Body(play, A(1)).Elevation);
     }
@@ -118,8 +118,8 @@ public class TowerPlayTests
         var play = On("16", "6.5", "15", "6.5");
         Assert.True(Board.IsEngaged(play.State, play.M(A(1))));
         Assert.Null(TurnSequence.Check(play.State, new RetreatModel(Seat.One, A(1), Path(("17", "6.5"), ("18", "6.5")))));
-        // Climbing only the step onto the platform is a retreat of 3", ending 2" above the enemy.
-        Assert.Equal(L("3"), Board.RetreatCost(play.State, play.M(A(1)), Path(("17", "6.5"))));
+        // Climbing only the step onto the platform is a retreat of 2" (the height; rules 1.1), ending 2" above the enemy.
+        Assert.Equal(L("2"), Board.RetreatCost(play.State, play.M(A(1)), Path(("17", "6.5"))));
     }
 
     [Fact]
