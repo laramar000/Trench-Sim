@@ -9,8 +9,8 @@ namespace Rules.Core.Scenarios;
 // Built: the attacker and defender roll-off, whose winner chooses who attacks (p. 161, a one-off game); the defender
 // takes the deployment zone holding the map's trench lines and the attacker the other (U88); the attacker deploys
 // first and the players alternate (p. 162); at the end of each Turn each trench section at least 8" long scores (p. 163);
-// at the end of Turn 4 the attacker rolls a D6 and on 1-2 the game ends, otherwise after Turn 5 (p. 162); the defender's
-// 12 Mine Markers with 4 secret duds (p. 162, U93; Geometry/Mines.cs).
+// at the end of Turn 5 the attacker rolls a D6 and on 1-2 the game ends, otherwise after Turn 6 (rules 1.1; 1.0.2 p. 162
+// had Turns 4 and 5); the defender's 12 Mine Markers with 6 secret duds (rules 1.1; U93, U134; Geometry/Mines.cs).
 // Not built (listed on the scenario card): the defender's halved ducats, Infiltrators. Glorious Deeds are in Deeds (U96).
 public static class TrenchWarfare
 {
@@ -18,8 +18,8 @@ public static class TrenchWarfare
     public const string RulesVersion = ClaimNoMansLand.RulesVersion;
 
     // The most Turns a game can last; the game-length roll at the end of LengthRollTurn may end it sooner.
-    public const int TurnLimit = 5;
-    public const int LengthRollTurn = 4;
+    public const int TurnLimit = 6;
+    public const int LengthRollTurn = 5;
 
     // On this D6 or lower the game ends after LengthRollTurn.
     public const int EndsOnOrBelow = 2;

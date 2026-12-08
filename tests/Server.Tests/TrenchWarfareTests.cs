@@ -119,6 +119,8 @@ public class TrenchWarfareTests
             }
         }
         Assert.NotEmpty(lengths);
+        // Rules 1.1 (U134): the roll comes at the end of Turn 5, and the game ends then or after Turn 6.
+        Assert.All(lengths, l => Assert.Contains(l, new[] { 5, 6 }));
     }
 
     [Theory]
@@ -161,10 +163,10 @@ public class TrenchWarfareTests
         if (events.FindIndex(e => e is GameLengthRolled) is var roll and >= 0)
         {
             var g = (GameLengthRolled)events[roll];
-            Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), g with { LastTurn = g.LastTurn == 4 ? 5 : 4 }]));
+            Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), g with { LastTurn = g.LastTurn == 5 ? 6 : 5 }]));
             Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), g with { Seat = g.Seat.Opponent() }]));
-            // Skipping it: Turn 5 cannot start, nor can the match end, without the roll.
-            Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), new TurnStarted(5)]));
+            // Skipping it: Turn 6 cannot start, nor can the match end, without the roll.
+            Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), new TurnStarted(6)]));
             Assert.Throws<InvalidEventException>(() => Replay([.. events.Take(roll), new MatchEnded(null, OutcomeReason.VictoryPoints)]));
         }
     }

@@ -133,8 +133,8 @@ public class TowerPlayTests
         var high = SkirmishWith(WithTerrain(tower), "15", "6.5", "30", "30");
         Assert.Equal(L("2"), Board.BodyOf(high.State, high.M(A(1)))!.Elevation);
         Assert.Null(Objectives.ControllerNow(high.State, "obj-1"));
-        // The same spot on the plain table is within 1" and controls it.
-        var flat = SkirmishWith(WithTerrain(), "15", "6.5", "30", "30");
-        Assert.Equal(Seat.One, Objectives.ControllerNow(flat.State, "obj-1"));
+        // Within 1" no longer controls since rules 1.1 (U134); standing on the piece does.
+        Assert.Null(Objectives.ControllerNow(SkirmishWith(WithTerrain(), "15", "6.5", "30", "30").State, "obj-1"));
+        Assert.Equal(Seat.One, Objectives.ControllerNow(SkirmishWith(WithTerrain(), "12", "6.5", "30", "30").State, "obj-1"));
     }
 }

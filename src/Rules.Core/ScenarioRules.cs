@@ -39,7 +39,7 @@ public sealed record ScenarioRules(
             setup.TurnLimit,
             [
                 $"At the end of each Turn, each Objective a warband controls scores {points} Victory Points.",
-                "A warband controls an Objective when more of its models than enemy models are on, in or within 1\" of the piece; if only one side has models on the piece, that side controls it. Down models count; Out of Action models do not.",
+                "A warband controls an Objective when more of its models than enemy models are on or in the piece; being within 1\" of it does not count (rules 1.1). Down models count; Out of Action models do not.",
                 DeedsLine(setup),
             ],
             [
@@ -52,7 +52,7 @@ public sealed record ScenarioRules(
                 "What counts as \"on\" an Objective is an interpretation (U36).",
                 "Equal Victory Points are a draw (p. 148, U40).",
                 DeedsCounted,
-                "Not possible in this version, so never completed: Cast Them Down (Falling is not built, U69) and Sniper (no model has the ELITE keyword).",
+                "Rules 1.1 removed the Sniper and Cast Them Down deeds from this scenario.",
             ]);
     }
 

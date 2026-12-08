@@ -765,36 +765,26 @@ internal static class Board
         })];
     }
 
-    // The seat that controls the Objective piece, if any: more friendly models on, in or within 1" than enemy models;
-    // but if exactly one side has models on the piece, that side controls it. "On" is read as more than half the base
-    // on the piece (U36); Down models count, Out of Action ones are off the table.
+    // The seat that controls the Objective piece, if any: more of its models on or in the piece than enemy models
+    // (rules 1.1, U134: being within 1" no longer counts). "On" is read as more than half the base on the piece (U36);
+    // Down models count, Out of Action ones are off the table. Equal numbers, none included, control nothing.
     public static Seat? Controller(MatchState state, string objectiveId)
     {
         var piece = ScenarioOf(state)!.Battlefield.Terrain.First(t => t.Id == objectiveId);
-        var near = new int[2];
         var on = new int[2];
         foreach (var model in OnTable(state))
         {
             var body = BodyOf(state, model)!;
-            // A model on a tower is 2" above the ground piece, never on it or within 1" of it (U74).
+            // A model on a tower is 2" above the ground piece, never on it (U74).
             if (body.Elevation != Length.Zero)
             {
                 continue;
             }
-            var isOn = piece.Footprint.MoreThanHalfInside(body.Centre, body.Radius) == AreaDecision.MoreThanHalf;
-            if (isOn || piece.Footprint.CircleWithin(body.Centre, body.Radius, EngagementRange))
-            {
-                near[(int)model.Seat]++;
-            }
-            if (isOn)
+            if (piece.Footprint.MoreThanHalfInside(body.Centre, body.Radius) == AreaDecision.MoreThanHalf)
             {
                 on[(int)model.Seat]++;
             }
         }
-        if ((on[0] > 0) != (on[1] > 0))
-        {
-            return on[0] > 0 ? Seat.One : Seat.Two;
-        }
-        return near[0] == near[1] ? null : near[0] > near[1] ? Seat.One : Seat.Two;
+        return on[0] == on[1] ? null : on[0] > on[1] ? Seat.One : Seat.Two;
     }
 }

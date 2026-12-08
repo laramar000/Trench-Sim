@@ -36,7 +36,7 @@ public sealed record MineStopPoint(string Marker, Point2 At, int Next);
 public static class Mines
 {
     public const int Count = 12;
-    public const int Duds = 4;
+    public const int Duds = 6; // rules 1.1 (U134); 4 under the 1.0.2 reading (U93)
 
     public static readonly Length MarkerRadius = Length.HalfInch;
     public static readonly Length TriggerRange = Length.FromInches(3);

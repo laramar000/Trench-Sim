@@ -21,20 +21,20 @@ public class ObjectiveControlTests
     }
 
     [Fact]
-    [Trait("Rule", "Scenario I p. 152: more friendly models on, in or within 1\" than enemy models")]
-    public void MoreModelsWithinAnInchControlsAndEqualNumbersControlNothing()
+    [Trait("Rule", "Scenario I, rules 1.1 (U134): being within 1\" no longer gives control; the majority on or in the piece does")]
+    public void BeingWithinAnInchNoLongerControlsAndEqualNumbersOnThePieceControlNothing()
     {
         var play = Table();
-        play.Put(A(1), "15.2", "18").Put(A(2), "18", "15.2").Put(B(1), "21", "18"); // 2 against 1, none on the piece
-        Assert.Equal(Seat.One, Controller(play));
-        play.Put(B(2), "18", "21"); // 2 against 2
+        play.Put(A(1), "15.2", "18").Put(A(2), "18", "15.2").Put(B(1), "21", "18"); // 2 against 1 within 1", none on the piece
         Assert.Null(Controller(play));
-        play.Put(B(3), "21", "21"); // 2 against 3
+        play.Put(A(1), "17", "17").Put(B(1), "19", "19"); // 1 against 1 on the piece
+        Assert.Null(Controller(play));
+        play.Put(B(2), "19", "17"); // 1 against 2 on the piece
         Assert.Equal(Seat.Two, Controller(play));
     }
 
     [Fact]
-    [Trait("Rule", "Scenario I p. 152: models on the piece beat numbers within 1\"")]
+    [Trait("Rule", "Scenario I, rules 1.1 (U134): models on the piece beat any number within 1\"")]
     public void AModelOnThePieceControlsDespiteTheOpponentsGreaterNumbersNearby()
     {
         var play = Table();
@@ -43,7 +43,7 @@ public class ObjectiveControlTests
     }
 
     [Fact]
-    [Trait("Rule", "Scenario I p. 152: when both have models on the piece the count decides")]
+    [Trait("Rule", "Scenario I, rules 1.1 (U134): when both have models on the piece the count decides")]
     public void WhenBothSidesAreOnThePieceTheCountDecides()
     {
         var play = Table();
@@ -52,10 +52,11 @@ public class ObjectiveControlTests
     }
 
     [Theory]
-    [InlineData("14.5", true)]   // the base's edge (15.0) is exactly 1" from the piece edge (16)
-    [InlineData("14.499", false)] // a thousandth further
-    [Trait("Rule", "Scenario I p. 152: within 1\" is measured from the base")]
-    public void WithinAnInchIsMeasuredFromTheBase(string x, bool controls)
+    [InlineData("14.5", false)]  // the base's edge exactly 1" from the piece: it controlled under 1.0.2, not under 1.1
+    [InlineData("16", false)]    // centre on the piece's edge: half the base on it, not more (U36)
+    [InlineData("16.001", true)] // a thousandth further in: more than half
+    [Trait("Rule", "Scenario I, rules 1.1 (U134), U36: on the piece means more than half the base on it")]
+    public void OnlyAModelMoreThanHalfOnThePieceCounts(string x, bool controls)
     {
         var play = Table();
         play.Put(A(1), x, "18");

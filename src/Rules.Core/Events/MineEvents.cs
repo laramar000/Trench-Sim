@@ -7,7 +7,7 @@ namespace Rules.Core.Events;
 
 // Trench Warfare's Mine Markers (p. 162; U93).
 
-// The defender set up the Mine Markers. Duds names the 4 duds; it is empty in a copy of the event sent to a seat that may
+// The defender set up the Mine Markers. Duds names the 6 duds (Mines.Duds); it is empty in a copy of the event sent to a seat that may
 // not know them (the attacker's), and the state then keeps the duds unknown.
 public sealed record MinesLaid : GameEvent
 {

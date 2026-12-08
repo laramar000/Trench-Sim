@@ -254,7 +254,7 @@ public static class UnitPanel
         ];
     }
 
-    public const string ObjectiveRule = "Control (Scenario I, pp. 152-153): more of a side's models on, in or within 1\" of the piece than the other side's; if only one side has models on it, that side controls it. Down models count. Scored at the end of each turn.";
+    public const string ObjectiveRule = "Control (Scenario I, rules 1.1): more of a side's models on or in the piece than the other side's; being within 1\" of it does not count. Down models count. Scored at the end of each turn.";
 
     // Seat, Standing or Down, and Blood Markers, with the battlefield's own marks: "Seat Two [B] · ↓ Down · •2 Blood
     // Markers" (the server's state).

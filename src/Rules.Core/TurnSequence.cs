@@ -617,7 +617,7 @@ public static partial class TurnSequence
         {
             if (Reducer.LengthRollOwed(s))
             {
-                // Trench Warfare (p. 162): the attacker's D6; on 1-2 the game ends now, on 3+ after Turn 5.
+                // Trench Warfare (p. 162, rules 1.1): the attacker's D6; on 1-2 the game ends now, on 3+ after Turn 6.
                 var die = Roll(dice);
                 run.Emit(new GameLengthRolled(s.Attacker!.Value, die,
                     die <= Scenarios.TrenchWarfare.EndsOnOrBelow ? Scenarios.TrenchWarfare.LengthRollTurn : Scenarios.TrenchWarfare.TurnLimit));

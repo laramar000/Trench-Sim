@@ -16,7 +16,7 @@ namespace Rules.Tests.Match;
 // deeds that need a longer game to reach.
 public class GloriousDeedTests
 {
-    private static readonly ImmutableArray<string> Mines1And2Live = ["mine-3", "mine-4", "mine-5", "mine-6"];
+    private static readonly ImmutableArray<string> Mines1And2Live = ["mine-3", "mine-4", "mine-5", "mine-6", "mine-7", "mine-8"];
 
     // Claim No Man's Land: A1 at (4, 2) about to act, B1 at the given spot.
     private static BoardPlay Claim(string bx = "10", string by = "2")

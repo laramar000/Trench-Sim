@@ -11,7 +11,7 @@ namespace Rules.Core;
 // then announces it with GloriousDeedCompleted, which adds its Victory Point. Each deed is completed once per game, by
 // whoever completes it first. Every deed here is completed by one model's attack, roll or Morale Check, so two seats
 // can never complete one at the same moment and the book's roll-off for that case never arises.
-// Not built: Cast Them Down (Falling, U69) cannot happen in this version; Sniper needs the ELITE keyword, which no model has; Victory or Death is for campaigns only.
+// Not built: Victory or Death is for campaigns only. Rules 1.1 removed Sniper and Cast Them Down from Scenario I (U134).
 public static class Deeds
 {
     private static readonly ImmutableArray<GloriousDeed> ClaimDeeds =

@@ -17,8 +17,8 @@ namespace Rules.Tests.Match;
 // way, and mine-2 to mine-12 along x 29.5, out of the way.
 public class MineTests
 {
-    private static readonly ImmutableArray<string> Mine1IsADud = ["mine-1", "mine-2", "mine-3", "mine-4"];
-    private static readonly ImmutableArray<string> Mine1IsLive = ["mine-2", "mine-3", "mine-4", "mine-5"];
+    private static readonly ImmutableArray<string> Mine1IsADud = ["mine-1", "mine-2", "mine-3", "mine-4", "mine-5", "mine-6"];
+    private static readonly ImmutableArray<string> Mine1IsLive = ["mine-2", "mine-3", "mine-4", "mine-5", "mine-6", "mine-7"];
 
     private static ImmutableArray<Point2> Markers(params Point2[] first) =>
         [.. first, .. Enumerable.Range(0, Mines.Count - first.Length).Select(k => P("29.5", (1.5 + 3 * k).ToString(System.Globalization.CultureInfo.InvariantCulture)))];
@@ -36,7 +36,7 @@ public class MineTests
     private static Type[] Kinds(DecideResult result) => [.. result.Events.Select(e => e.GetType())];
 
     [Fact]
-    [Trait("Rule", "Trench Warfare p. 162: after the attacker is chosen the defender sets up 12 Mine Markers and secretly picks 4 duds")]
+    [Trait("Rule", "Trench Warfare p. 162: after the attacker is chosen the defender sets up 12 Mine Markers and secretly picks 6 duds (rules 1.1)")]
     public void TheDefenderLaysTheMinesBeforeAnyoneDeploys()
     {
         var play = TrenchWarfare();
@@ -54,16 +54,16 @@ public class MineTests
         Assert.Equal(new DeploymentOrderSet(Seat.One), laid.Events[^1]);
         Assert.Equal(12, play.State.Mines.Length);
         Assert.True(play.State.MinesLaid && play.State.DudsKnown);
-        Assert.Equal(4, play.State.Duds.Length);
+        Assert.Equal(6, play.State.Duds.Length);
     }
 
     [Theory]
-    [Trait("Rule", "Trench Warfare p. 162: 12 markers within the Mine Placement Area (p. 161 map), 4 of them duds")]
+    [Trait("Rule", "Trench Warfare p. 162: 12 markers within the Mine Placement Area (p. 161 map), 6 of them duds (rules 1.1)")]
     [InlineData("eleven")]
     [InlineData("outside")]
     [InlineData("overlap")]
     [InlineData("wall")]
-    [InlineData("three duds")]
+    [InlineData("one dud short")]
     [InlineData("same dud twice")]
     [InlineData("unknown dud")]
     public void AnIllegalLayoutIsRefused(string what)
@@ -79,9 +79,9 @@ public class MineTests
             case "outside": markers = markers.SetItem(0, P("17.6", "25")); break;
             case "overlap": markers = markers.SetItem(1, P("20.9", "25")); break;
             case "wall": markers = markers.SetItem(0, P("24.5", "33")); break;
-            case "three duds": duds = duds.RemoveAt(3); break;
-            case "same dud twice": duds = duds.SetItem(3, "mine-1"); break;
-            case "unknown dud": duds = duds.SetItem(3, "mine-13"); break;
+            case "one dud short": duds = duds.RemoveAt(5); break;
+            case "same dud twice": duds = duds.SetItem(5, "mine-1"); break;
+            case "unknown dud": duds = duds.SetItem(5, "mine-13"); break;
         }
         play.Refused(new LayMines(Seat.Two, markers, duds), ReasonCode.MinesIllegal);
         // Touching markers, and a marker right at the area's edge, are fine.

@@ -32,7 +32,7 @@ public class MineWireTests
         var attacker = one.Mirror.State.Attacker!.Value;
         var (attacking, defending) = attacker == Seat.One ? (one, two) : (two, one);
         Assert.Empty(LaidIn(attacking).Duds);
-        Assert.Equal(4, LaidIn(defending).Duds.Length);
+        Assert.Equal(6, LaidIn(defending).Duds.Length);
         Assert.False(attacking.Mirror.State.DudsKnown);
         Assert.True(defending.Mirror.State.DudsKnown);
         // Both copies followed every event with the server's hash (MatchMirror checks each one).
@@ -71,7 +71,7 @@ public class MineWireTests
     {
         var body = TestRecords.Completed(Name, 2);
         var laid = body.Events.Select(e => e.Event).OfType<MinesLaid>().Single();
-        Assert.Equal(4, laid.Duds.Length);
+        Assert.Equal(6, laid.Duds.Length);
         var verdict = RecordVerifier.Verify(RecordFormat.Sign(body, Key), [new TrustedKey(RecordKeys.KeyIdOf(Key), Key)]);
         Assert.Equal(VerdictKind.Completed, verdict.Kind);
     }

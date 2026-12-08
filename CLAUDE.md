@@ -870,3 +870,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   it at any height, no cover, walked through; client draws a see-through cloud), the general 3" between pieces gone
   from `MapLayout` (Trench Lines 1" and ruins 3"-9" stay; the generator keeps 3" so map ids are unchanged). No content
   map uses smoke yet. Essentials 2,424/0.
+  Stage 3 (scenarios) done (U134): an Objective is controlled by the majority of models on or in it (within 1" no
+  longer counts; `Board.Controller`), Sniper/Cast Them Down gone from Scenario I's card, Trench Warfare 6 duds
+  (`Mines.Duds`; our 1.0.2 reading had 4) and the length roll at the end of Turn 5 with Turn 6 on a 3+. All 50
+  simulation seeds re-pinned, golden records regenerated (ReplayCompatibility stays 4 for all of 1.1). The rules-gaps
+  list lost two stale lines (Bloodbath and Suicidal Bravery are built) and names the openings rule. Essentials 2,425/0.

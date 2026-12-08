@@ -67,7 +67,7 @@ public class ClientCoreTests
         // These matches are all Claim No Man's Land; Trench Warfare's events (stage S6) are built here.
         seen.TryAdd(typeof(AttackerChosen), new AttackerChosen(Seat.One, Seat.Two));
         seen.TryAdd(typeof(TrenchesScored), new TrenchesScored(1, [new TrenchResult("trench-m", 1, 0, 2, 0)]));
-        seen.TryAdd(typeof(GameLengthRolled), new GameLengthRolled(Seat.Two, 2, 4));
+        seen.TryAdd(typeof(GameLengthRolled), new GameLengthRolled(Seat.Two, 2, 5));
         // And its Mine Markers (p. 162).
         var markers = Enumerable.Range(0, Rules.Core.Geometry.Mines.Count).Select(i => new Rules.Core.Geometry.MineMarker(Rules.Core.Geometry.Mines.IdOf(i), Previews.PointAt(20, 1 + 2 * i))).ToList();
         seen.TryAdd(typeof(MinesLaid), new MinesLaid(Seat.Two, [.. markers], []));
@@ -273,8 +273,8 @@ public class ClientCoreTests
     public void TheRulesGapsArePublishedForPlaytesters()
     {
         Assert.True(RulesGaps.All.Count >= 8);
-        Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Glorious Deeds", StringComparison.Ordinal));
-        Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Bloodbath", StringComparison.Ordinal));
+        Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Glorious Deed", StringComparison.Ordinal));
+        Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Openings", StringComparison.Ordinal));
         Assert.StartsWith(RulesGaps.Title, RulesGaps.Text);
         Assert.All(RulesGaps.All, g => Assert.Contains(g.Gap, RulesGaps.Text));
     }

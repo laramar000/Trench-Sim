@@ -50,11 +50,11 @@ a rule that 1.1 changed names this file instead.
 
 | Change | What the build does | Status |
 |---|---|---|
-| Claim No Man's Land: being within 1" of an objective no longer gives control | Only models on or in the objective count, the most wins (U134) | |
-| Claim No Man's Land: Sniper and Cast Them Down deeds removed | Neither was built | |
+| Claim No Man's Land: being within 1" of an objective no longer gives control | Only models on or in the objective count, the most wins (U134) | Done |
+| Claim No Man's Land: Sniper and Cast Them Down deeds removed | Neither was built; the scenario card now says they are gone | Done |
 | Bloodletting also counts an INFECTION MARKER | Infection Markers not built | Not modelled |
-| Trench Warfare: 6 duds | 6 of the 12 Mine Markers are duds | |
-| Trench Warfare: 5 turns, a 6th on a 3+ | Length roll at the end of Turn 5 | |
+| Trench Warfare: 6 duds | 6 of the 12 Mine Markers are duds (our 1.0.2 reading had 4) (U134) | Done |
+| Trench Warfare: 5 turns, a 6th on a 3+ | Length roll at the end of Turn 5; Turn 6 on a 3+ (U134) | Done |
 | Trench Warfare: the defender chooses half ducats or half Field Strength | Forces are not built | Not modelled |
 | Victory or Death deed in every scenario | Campaign games only | Not modelled |
 | Scenarios II, III, V to XII | Not built | Not modelled |

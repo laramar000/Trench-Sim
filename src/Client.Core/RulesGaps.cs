@@ -7,8 +7,8 @@ public static class RulesGaps
 
     public static IReadOnlyList<(string Gap, string Effect)> All { get; } =
     [
-        ("Some Glorious Deeds are never completed: Cast Them Down, Suicidal Bravery and Sniper (U96).", "There is no falling, a charge has one target and no model has ELITE."),
-        ("Bloodbath Rolls are not offered.", "Players cannot spend 6 or 3 Blood Markers that way."),
+        ("The Victory or Death Glorious Deed is not played (U96).", "It is for campaign games only."),
+        ("Openings narrower than a base cannot be passed (rules 1.1 allow half a base's width).", "A gap between two pieces may block a model that the rules let through."),
         ("No jumping or falling; climbing only up tower sides and ladders. Towers are under 3\" high (U69).", "The +1 DICE for height never applies."),
         ("Dangerous terrain has no effect.", "Moving through it is safe."),
         ("Many unit abilities and some keywords (FLYING, INFILTRATOR, SKIRMISHER...) are named, not played; other equipment is refused.", "A roster with refused equipment cannot start a match."),

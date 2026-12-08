@@ -257,7 +257,7 @@ public static class Reducer
 
         if (LengthRollOwed(state))
         {
-            Require(e is GameLengthRolled, "At the end of Turn 4 the attacker rolls for the game's length.");
+            Require(e is GameLengthRolled, $"At the end of Turn {TrenchWarfare.LengthRollTurn} the attacker rolls for the game's length.");
             return;
         }
 
@@ -1919,7 +1919,7 @@ public static class Reducer
 
     // ---- Trench Warfare (trench-maps stage S6) ----
 
-    // The end of Turn 4 of Trench Warfare, before the attacker's game-length roll.
+    // The end of Turn 5 of Trench Warfare (TrenchWarfare.LengthRollTurn), before the attacker's game-length roll.
     internal static bool LengthRollOwed(MatchState state) =>
         TrenchWarfare.Is(state.Setup) && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == TrenchWarfare.LengthRollTurn
         && state.LastTurn is null && !state.One.Fled && !state.Two.Fled;
@@ -1952,11 +1952,11 @@ public static class Reducer
 
     private static MatchState OnGameLengthRolled(MatchState state, GameLengthRolled e)
     {
-        Require(LengthRollOwed(state), "The game-length roll is made once, at the end of Turn 4.");
+        Require(LengthRollOwed(state), $"The game-length roll is made once, at the end of Turn {TrenchWarfare.LengthRollTurn}.");
         Require(e.Seat == state.Attacker, "The attacker rolls for the game's length.");
         Require(e.Die is >= 1 and <= 6, "A D6 is 1 to 6.");
         Require(e.LastTurn == (e.Die <= TrenchWarfare.EndsOnOrBelow ? TrenchWarfare.LengthRollTurn : TrenchWarfare.TurnLimit),
-            "On a 1 or 2 the game ends now; on a 3 or more it ends after Turn 5.");
+            $"On a 1 or 2 the game ends now; on a 3 or more it ends after Turn {TrenchWarfare.TurnLimit}.");
         return state with { LastTurn = e.LastTurn };
     }
 

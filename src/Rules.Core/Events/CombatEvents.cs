@@ -506,7 +506,8 @@ public sealed record TrenchesScored : GameEvent
     public ImmutableArray<TrenchResult> Results { get; }
 }
 
-// The attacker's game-length D6 at the end of Turn 4 (p. 162): 1-2, the game ends now (LastTurn 4); 3+, after Turn 5.
+// The attacker's game-length D6 at the end of Turn 5 (rules 1.1; p. 162 had Turn 4): 1-2, the game ends now (LastTurn 5);
+// 3+, after Turn 6 (TrenchWarfare.LengthRollTurn and TurnLimit).
 public sealed record GameLengthRolled(Seat Seat, int Die, int LastTurn) : GameEvent;
 
 // Roster stage R4b (U102): a BLAST attack hit (p. 53). Target is the model it was aimed at; Hit is every model the blast
