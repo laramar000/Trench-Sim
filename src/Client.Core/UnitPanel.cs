@@ -408,6 +408,15 @@ public static class UnitPanel
         {
             parts.Add("Forward Positions: may set up within 6\" of its zone, touching terrain 1/2\" high");
         }
+        // Rules 1.1 (U138).
+        if (p.Traits.HasFlag(ModelTraits.Pilgrim) && !p.Traits.HasFlag(ModelTraits.Elite))
+        {
+            parts.Add("PILGRIM: its Dash must go towards an enemy in sight");
+        }
+        if (p.PathOfRighteousness)
+        {
+            parts.Add("Path of Righteousness: PILGRIM friends dashing within 6\" go where they like");
+        }
         if (p.LaysOnHands)
         {
             parts.Add(p.HealingWaters ? "Laying on of Hands ACTION (Z), +1 DICE" : "Laying on of Hands ACTION (Z)");

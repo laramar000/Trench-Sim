@@ -113,7 +113,23 @@ public static partial class TurnSequence
             return new(ReasonCode.TooManyWaypoints, $"A move has at most {ModelMoved.MaxWaypoints} waypoints.", Board.RefMove);
         }
         var result = Board.CheckMove(state, model!, path.IsDefault ? [] : path);
-        return result.IsLegal ? null : new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
+        if (!result.IsLegal)
+        {
+            return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
+        }
+        return action == ActionsTaken.Dash && PilgrimDashRefusal(state, id, path.IsDefault ? [] : path) is { } pilgrim
+            ? new(ReasonCode.MoveIllegal, pilgrim, Board.RefPilgrim)
+            : null;
+    }
+
+    public const string PilgrimDashText = Board.PilgrimDashText;
+
+    // Rules 1.1 PILGRIM (U138): why this Dash breaks the PILGRIM keyword's limit, or null. For the client's preview too.
+    public static string? PilgrimDashRefusal(MatchState state, ModelId model, IReadOnlyList<Point2> path)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(path);
+        return state.FindModel(model) is { } m && state.Setup?.ProfileOf(model) is not null ? Board.PilgrimDashRefusal(state, m, path) : null;
     }
 
     private static Rejection? ValidateShoot(MatchState state, Shoot c)

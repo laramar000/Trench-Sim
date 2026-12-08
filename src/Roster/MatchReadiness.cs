@@ -139,6 +139,9 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Path of Righteousness (U138): friendly PILGRIM models starting a Dash within 6" ignore the PILGRIM Dash limit.
+    public bool PathOfRighteousness { get; init; }
+
     // Rules 1.1 Forward Positions (U137): may set up up to 6" outside its deployment zone, touching terrain at least 1/2" high.
     public bool ForwardPositions { get; init; }
 
@@ -224,7 +227,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -660,6 +663,7 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                PathOfRighteousness = abilities.Contains(PathOfRighteousness),
                 ForwardPositions = abilities.Contains(ForwardPositions),
             };
             models.Add(Unburdened(ready, abilities, grenade));
@@ -732,6 +736,7 @@ public static class MatchReadiness
     private const string MementoMori = "Memento Mori";
     private const string Mehteran = "Mehterân";
     private const string ForwardPositions = "Forward Positions";
+    private const string PathOfRighteousness = "Path of Righteousness";
     private const string Corpulent = "Corpulent";
     private const string ArtificialLife = "Artificial Life";
     // Roster stage R6d (U120).
@@ -774,7 +779,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or

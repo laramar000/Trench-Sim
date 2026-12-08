@@ -911,3 +911,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   set up with its whole base within 6" of its zone; Forward Positions (`ModelProfile.ForwardPositions`, Sultanate) the same
   touching terrain at least 1/2" high; `Placement.CheckDeployment` shared by the server and the client preview. New
   traits `Infiltrator`, `Elite`, `Pilgrim` (ELITE and PILGRIM for the Dash rule next). Tests `ForwardDeploymentTests`.
+  Pushed d95f927. Done: U138 PILGRIM Dash (a PILGRIM without ELITE must end its Dash nearer to an enemy it can see; free
+  with none in sight) and Path of Righteousness (`ModelProfile.PathOfRighteousness`, the Castigator: lifts it within 6");
+  `TurnSequence.PilgrimDashRefusal` shared by the server and the preview. Tests `PilgrimDashTests`,
+  `PilgrimDashPreviewTests`.

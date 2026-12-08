@@ -387,6 +387,46 @@ internal static class Board
     // one once it has stood up), or null. It must be more than 1" from every enemy; the target is, of the enemies it can
     // charge now (in sight, within 12", a legal route: AssessCharge) that have neither CULT nor DEMONIC, the closest (nearest
     // bases; on a tie the first in the match's order). An enemy it cannot charge is never forced on it.
+    // Rules 1.1 PILGRIM (U138): a PILGRIM model without ELITE must Dash towards a visible enemy model: its Dash must end
+    // with its centre nearer to at least one enemy model it could see when the Dash was declared. With no enemy in sight
+    // it moves freely; within 6" of a friendly model with Path of Righteousness (the Castigator) the limit is lifted.
+    // Returns the refusal's text, or null.
+    public static string? PilgrimDashRefusal(MatchState state, ModelState model, IReadOnlyList<Point2> path)
+    {
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        if (!profile.Traits.HasFlag(ModelTraits.Pilgrim) || profile.Traits.HasFlag(ModelTraits.Elite)
+            || ScenarioOf(state) is not { } scenario || BodyOf(state, model) is not { } from || PathOfRighteousness(state, model, from))
+        {
+            return null;
+        }
+        var end = path.Count == 0 ? from.Centre : path[^1];
+        var anyInSight = false;
+        foreach (var enemy in state.Models)
+        {
+            if (enemy.Seat == model.Seat || enemy.Status == ModelStatus.OutOfAction || BodyOf(state, enemy) is not { } to
+                || Cover.Of(scenario.Battlefield, from, to).Sight.Visibility == Visibility.None)
+            {
+                continue;
+            }
+            anyInSight = true;
+            if (ExactMath.DistanceSquared(end, to.Centre) < ExactMath.DistanceSquared(from.Centre, to.Centre))
+            {
+                return null;
+            }
+        }
+        return anyInSight ? PilgrimDashText : null;
+    }
+
+    public const string PilgrimDashText = "A PILGRIM model without ELITE must Dash towards an enemy model it can see (rules 1.1).";
+    public const string RefPilgrim = "1.1, PILGRIM";
+
+    // Rules 1.1 Path of Righteousness (U138): a friendly model with it within 6" (base to base).
+    public static bool PathOfRighteousness(MatchState state, ModelState model, ModelBody from) =>
+        state.Models.Any(f => f.Seat == model.Seat && f.Id != model.Id && f.Status != ModelStatus.OutOfAction
+            && state.Setup!.ProfileOf(f.Id) is { PathOfRighteousness: true } && BodyOf(state, f) is { } body && Measure.IsWithin(from, body, PathReach));
+
+    public static readonly Length PathReach = Length.FromInches(6);
+
     public static ModelId? HatefulTarget(MatchState state, ModelState model)
     {
         if (ScenarioOf(state) is null || state.Setup!.ProfileOf(model.Id) is not { Hateful: true } || model.Status != ModelStatus.Standing

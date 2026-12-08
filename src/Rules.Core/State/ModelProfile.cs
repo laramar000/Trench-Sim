@@ -254,6 +254,9 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Path of Righteousness (U138): friendly PILGRIM models starting a Dash within 6" ignore the PILGRIM Dash limit.
+    public bool PathOfRighteousness { get; init; }
+
     // Rules 1.1 Forward Positions (U137): may set up up to 6" outside its deployment zone, touching terrain at least 1/2" high.
     public bool ForwardPositions { get; init; }
 
@@ -522,6 +525,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
@@ -583,6 +587,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
@@ -644,6 +649,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
             EnforcesOrthodoxy = EnforcesOrthodoxy,
             LaysOnHands = LaysOnHands,

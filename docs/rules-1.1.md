@@ -33,7 +33,7 @@ a rule that 1.1 changed names this file instead.
 | Forced moves defined; out-of-activation actions (no once-per-activation effects, no markers spent against forced rolls) | No such abilities are played yet | Not modelled |
 | "Placed Down" equals "taken Down" | Already one status | Done |
 | INFILTRATOR can always deploy up to 6" outside its zone | Built as the INFILTRATOR setup (U137); Forward Positions too | Done |
-| PILGRIM: a Dash without ELITE must move towards a visible enemy | PILGRIM is not played yet | Data |
+| PILGRIM: a Dash without ELITE must move towards a visible enemy | Built (U138) | Done |
 | CONSUMABLE, INFECTION MARKERS, INNATE, LIMITED POTENTIAL, MERCENARY, SIN MARKERS, UNPROMOTABLE | Keyword list updated | Data |
 
 ## Stage 2: terrain
@@ -77,7 +77,7 @@ Readings are in U135.
 | Pilgrims: Great Flail/Scourge (15 ducats, Limit 1, 2-handed, +1 DICE, +1 INJURY DICE, CUMBERSOME, HEAVY) | New weapon, played | Done |
 | Pilgrims: Nailed Cross becomes the Sanctified Giant's own INNATE equipment, NEGATE FEAR, GAS, SHRAPNEL | Equipment, played as before (U135) | Done |
 | Pilgrims: Bodyguard does not work against an attack that hits several models (Sanctified Giant, Corpse Guard) | Wording; Bodyguard is not played | Data |
-| Pilgrims: Castigator gains Path of Righteousness | Named, not played (PILGRIM's Dash limit is not played either) | Data |
+| Pilgrims: Castigator gains Path of Righteousness | Built: lifts the PILGRIM Dash limit within 6" (U138); its Whip of God part is not played | Done |
 | Pilgrims: Martyrdom Device 25 ducats, now equipment with BLAST 3", CONSUMABLE, SHRAPNEL | Price and keywords; the Trigger ACTION is played as before (U115); its SHRAPNEL marker is not added | Data |
 | Pilgrims: Minehelm (10 ducats, a Prisoner with a Martyrdom Device) | New equipment; refused in matches by name; the builder does not check the device | Data |
 | Pilgrims: Reliquary Walker loses Symphony of Slaughter | Ability removed | Done |

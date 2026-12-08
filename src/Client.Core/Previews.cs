@@ -294,6 +294,11 @@ public static class Previews
         if (kind == PreviewKind.Dash)
         {
             facts.Add("A Dash is a Risky Success Roll: the dice decide whether the model moves (server).");
+            // Rules 1.1 (U138).
+            if (result.IsLegal && TurnSequence.PilgrimDashRefusal(state, id, path) is { } pilgrim)
+            {
+                return new(ReasonCode.MoveIllegal, pilgrim, "1.1, PILGRIM");
+            }
             // Roster stage R5d (U108).
             if (TurnSequence.FanfareDice(state, id) > 0)
             {
