@@ -31,6 +31,17 @@ public class KitGapTests
     private static void Refused(RosterCheck check, string words) =>
         Assert.True(check.Problems.Any(p => p.Contains(words)), $"no problem with \"{words}\": {string.Join("; ", check.Problems)}");
 
+    // ---- Rules 1.1 ----
+
+    [Fact]
+    public void ABayonetDoesNotCountTowardsTheMeleeWeapons() =>
+        // Rules 1.1: a rifle with its bayonet and two 1-handed melee weapons (under 1.0.2 the bayonet was a third).
+        Legal(Check("principality", null, 0, M("lieutenant", ["bolt-action-rifle", "bayonet", "sword-axe", "trench-knife"])));
+
+    [Fact]
+    public void ATwoHandedWeaponAndAKnifeBesideTheBayonetAreStillTooMany() =>
+        Refused(Check("principality", null, 0, M("lieutenant", ["bolt-action-rifle", "bayonet", "great-sword-axe", "trench-knife"])), "melee weapons");
+
     // ---- Trench Dog ----
 
     [Fact]
@@ -43,7 +54,7 @@ public class KitGapTests
 
     [Fact]
     public void ADogOptionNeedsTheDog() =>
-        Refused(Check("principality", null, 3, M("lieutenant", ["mercy-dog"])), "needs Trench Dog");
+        Refused(Check("principality", null, 3, M("lieutenant", ["mercy-dog"])), "needs Trench Companion");
 
     [Fact]
     public void ATrenchDogHasOneSpecialTraining() =>
@@ -82,26 +93,14 @@ public class KitGapTests
         Assert.DoesNotContain(wraiths.Armoury, a => a.Kit is "trench-dog" or "loyal-hound" or "guard-dog" or "hellhound");
     }
 
-    // ---- Amalgam: six arms ----
+    // ---- Amalgam: rules 1.1 rework, its own Devouring Arsenal and nothing else ----
 
     [Fact]
-    public void AnAmalgamCarriesSixWeaponsWithTwoHeavyOnesAsOneHanded() =>
-        Legal(Check("cult", null, 0, M("amalgam", ["machine-gun", "great-hammer-maul", "pistol", "pistol", "sword-axe", "trench-knife"])));
-
-    [Fact]
-    public void AnAmalgamCannotCarrySevenWeapons() =>
-        Refused(Check("cult", null, 0, M("amalgam", ["machine-gun", "great-hammer-maul", "pistol", "pistol", "sword-axe", "trench-knife", "trench-club"])),
-            "has 6 arms");
-
-    [Fact]
-    public void AnAmalgamsThirdHeavyWeaponUsesTwoArms() =>
-        Refused(Check("cult", null, 0, M("amalgam", ["machine-gun", "great-hammer-maul", "great-sword-axe", "pistol", "pistol", "sword-axe"])),
-            "need 7");
-
-    [Fact]
-    public void AnAmalgamMayHaveTwoHeavyPiecesButNotThree() =>
-        Refused(Check("cult", null, 0, M("amalgam", ["machine-gun", "great-hammer-maul", "great-sword-axe", "pistol"])),
-            "can have only 2 pieces of HEAVY battlekit (it has 3");
+    public void AnAmalgamCarriesOnlyItsArsenal()
+    {
+        Legal(Check("cult", null, 0, M("amalgam", [])));
+        Refused(Check("cult", null, 0, M("amalgam", ["pistol"])), "Amalgam");
+    }
 
     // ---- HEAVY p. 55: one piece of HEAVY battlekit per model (U100) ----
 
@@ -113,17 +112,28 @@ public class KitGapTests
         Legal(Check("principality", null, 0, M("lieutenant", ["sniper-rifle", "great-sword-axe"]), M("yeoman", ["machine-gun", "trench-knife"])));
     }
 
-    [Fact]
-    public void AnAmalgamCannotCarryTheSameWeaponThreeTimes() =>
-        Refused(Check("cult", null, 0, M("amalgam", ["pistol", "pistol", "pistol"])), "more than twice");
+    // ---- Rules 1.1 roster changes ----
 
     [Fact]
-    public void AnAmalgamsShieldTakesAnArmWithoutShieldCombo() =>
-        Legal(Check("cult", null, 0, M("amalgam", ["trench-shield", "shotgun", "pistol", "pistol", "sword-axe"])));
+    public void AFallenSaintMayCarryATormentorChainInOneArm()
+    {
+        Legal(Check("court", null, 3, M("fallen-saint", ["tormentor-chain", "sword-axe", "trench-knife"])));
+        Refused(Check("court", null, 0, M("fallen-saint", ["pistol", "sword-axe"])), "Pistol");
+    }
 
     [Fact]
-    public void AnAmalgamStillCannotHaveArmour() =>
-        Refused(Check("cult", null, 0, M("amalgam", ["pistol", "standard-armour"])), "cannot be given armour");
+    public void AShadowHunterCannotHaveAShield() =>
+        Refused(Check("court", null, 0, M("shadow-hunter", ["trench-shield"])), "cannot be given a shield");
+
+    [Fact]
+    public void TheNewBattlekitIsBoughtWhereTheChangelogSays()
+    {
+        Legal(Check("pilgrims", null, 0, M("war-prophet", []), M("castigator", ["great-flail-scourge"])));
+        Refused(Check("pilgrims", null, 0, M("war-prophet", []), M("castigator", ["great-flail-scourge"]), M("castigator", ["great-flail-scourge"])), "Great Flail/Scourge");
+        Legal(Check("sultanate", null, 0, M("yuzbasi", []), M("sapper", ["alaybozan", "corrosive-ammunition"])));
+        Refused(Check("court", null, 0, M("wretched", ["torture-instrument"])), "Torture Instrument");
+        Legal(Check("court", null, 0, M("chain-fiend", ["jaws-of-iron"])));
+    }
 
     // ---- Fallen Saint: three arms ----
 

@@ -13,7 +13,7 @@
    "min": 1,
    "max": 1,
    "cost": {
-    "amount": 80,
+    "amount": 90,
     "currency": "ducats"
    },
    "movementInches": 6,
@@ -97,18 +97,12 @@
    ],
    "kitAccess": "armoury",
    "startsWith": [
-    "iron-capirote",
-    "gas-mask"
+    "nailed-cross"
    ],
    "abilities": [
     {
      "name": "Bodyguard",
-     "summary": "May take a hit meant for a friendly PILGRIM model within 1\" (not against BLAST).",
-     "page": 54
-    },
-    {
-     "name": "Nailed Cross",
-     "summary": "Counts as having an Iron Capirote and a Gas Mask at no cost; they cannot be removed or lost.",
+     "summary": "May take a hit meant for a friendly PILGRIM model within 1\" (not against an attack that hits several models at once, such as BLAST).",
      "page": 54
     }
    ],
@@ -171,6 +165,11 @@
      "name": "Whip of God",
      "summary": "May attack a friend within 1\"; each friend it takes Out of Action adds +1 DICE to the next Morale Check.",
      "page": 55
+    },
+    {
+     "name": "Path of Righteousness",
+     "summary": "Friendly PILGRIM models starting a Dash within 6\" ignore the PILGRIM keyword's limits; its Whip of God attacks on friends may take -1 INJURY DICE.",
+     "page": 7
     },
     {
      "name": "Zealot Strength",
@@ -249,7 +248,7 @@
    "name": "Stigmatic Nun",
    "max": 4,
    "cost": {
-    "amount": 50,
+    "amount": 60,
     "currency": "ducats"
    },
    "movementInches": 8,
@@ -336,7 +335,7 @@
      "id": "martyrdom-device",
      "name": "Martyrdom Device",
      "cost": {
-      "amount": 35,
+      "amount": 25,
       "currency": "ducats"
      },
      "maxPerWarband": 4,
@@ -412,11 +411,6 @@
     {
      "name": "Broken on the Wheel",
      "summary": "Before deployment one Trench Pilgrim or Ecclesiastic Prisoner may be removed for good; until the walker first goes Out of Action it has Armour 0, no NEGATE SHRAPNEL or TOUGH, Down counts as Minor Hit, and that first Out of Action counts as No Effect.",
-     "page": 59
-    },
-    {
-     "name": "Symphony of Slaughter",
-     "summary": "Attacks once with either weapon, or twice: Catherine Wheel then Bonebreaker Mace (off-hand).",
      "page": 59
     }
    ],
@@ -585,6 +579,15 @@
    "status": "verified"
   },
   {
+   "kit": "great-flail-scourge",
+   "cost": {
+    "amount": 15,
+    "currency": "ducats"
+   },
+   "limit": 1,
+   "status": "verified"
+  },
+  {
    "kit": "great-hammer-maul",
    "cost": {
     "amount": 10,
@@ -647,7 +650,7 @@
   {
    "kit": "incendiary-grenades",
    "cost": {
-    "amount": 15,
+    "amount": 10,
     "currency": "ducats"
    },
    "status": "verified"
@@ -790,6 +793,20 @@
     "consumable"
    ],
    "status": "verified"
+  },
+  {
+   "kit": "minehelm",
+   "cost": {
+    "amount": 10,
+    "currency": "ducats"
+   },
+   "only": [
+    {
+     "model": "ecclesiastic-prisoner"
+    }
+   ],
+   "status": "verified",
+   "note": "only with a Martyrdom Device"
   },
   {
    "kit": "medi-kit",
@@ -947,7 +964,7 @@
        "id": "martyrdom-device",
        "name": "Martyrdom Device",
        "cost": {
-        "amount": 35,
+        "amount": 25,
         "currency": "ducats"
        },
        "maxPerWarband": 4,
@@ -1046,6 +1063,11 @@
        "name": "Whip of God",
        "summary": "May attack a friend within 1\"; each friend it takes Out of Action adds +1 DICE to the next Morale Check.",
        "page": 55
+      },
+      {
+       "name": "Path of Righteousness",
+       "summary": "Friendly PILGRIM models starting a Dash within 6\" ignore the PILGRIM keyword's limits; its Whip of God attacks on friends may take -1 INJURY DICE.",
+       "page": 7
       },
       {
        "name": "Zealot Strength",
@@ -1278,11 +1300,6 @@
        "name": "Broken on the Wheel",
        "summary": "Before deployment one Trench Pilgrim or Ecclesiastic Prisoner may be removed for good; until the walker first goes Out of Action it has Armour 0, no NEGATE SHRAPNEL or TOUGH, Down counts as Minor Hit, and that first Out of Action counts as No Effect.",
        "page": 59
-      },
-      {
-       "name": "Symphony of Slaughter",
-       "summary": "Attacks once with either weapon, or twice: Catherine Wheel then Bonebreaker Mace (off-hand).",
-       "page": 59
       }
      ],
      "source": {
@@ -1323,7 +1340,7 @@
      "name": "Stigmatic Nun",
      "max": 3,
      "cost": {
-      "amount": 50,
+      "amount": 60,
       "currency": "ducats"
      },
      "movementInches": 8,
@@ -1452,7 +1469,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "limit": 2,
@@ -1756,6 +1773,11 @@
        "page": 55
       },
       {
+       "name": "Path of Righteousness",
+       "summary": "Friendly PILGRIM models starting a Dash within 6\" ignore the PILGRIM keyword's limits; its Whip of God attacks on friends may take -1 INJURY DICE.",
+       "page": 7
+      },
+      {
        "name": "Zealot Strength",
        "summary": "STRONG for +5 ducats.",
        "page": 55
@@ -1775,7 +1797,7 @@
      "min": 1,
      "max": 1,
      "cost": {
-      "amount": 80,
+      "amount": 90,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -1852,7 +1874,7 @@
        "id": "martyrdom-device",
        "name": "Martyrdom Device",
        "cost": {
-        "amount": 35,
+        "amount": 25,
         "currency": "ducats"
        },
        "maxPerWarband": 4,
@@ -1929,11 +1951,6 @@
       {
        "name": "Broken on the Wheel",
        "summary": "Before deployment one Trench Pilgrim or Ecclesiastic Prisoner may be removed for good; until the walker first goes Out of Action it has Armour 0, no NEGATE SHRAPNEL or TOUGH, Down counts as Minor Hit, and that first Out of Action counts as No Effect.",
-       "page": 59
-      },
-      {
-       "name": "Symphony of Slaughter",
-       "summary": "Attacks once with either weapon, or twice: Catherine Wheel then Bonebreaker Mace (off-hand).",
        "page": 59
       }
      ],

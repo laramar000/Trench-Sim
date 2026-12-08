@@ -67,7 +67,7 @@ public class ShippedDataTests
         var lieutenant = faction.Models.Single(m => m.Id == "lieutenant");
         Assert.Equal((new Cost(70, Currency.Ducats), 1, 1, 2, 2, 32), (lieutenant.Cost, lieutenant.Min, lieutenant.Max, lieutenant.Ranged, lieutenant.Melee, lieutenant.BaseWidthMm));
         var mg = faction.Armoury.Single(a => a.Kit == "machine-gun");
-        Assert.Equal((new Cost(50, Currency.Ducats), (int?)2), (mg.Cost, mg.Limit));
+        Assert.Equal((new Cost(40, Currency.Ducats), (int?)2), (mg.Cost, mg.Limit)); // 50 under 1.0.2; 40 since rules 1.1
         Assert.Equal(5, faction.Variants.Count);
         var papal = faction.Variants.Single(v => v.Id == "pontifical-task-force");
         Assert.Equal((500, 11), (papal.BudgetDucats, papal.BudgetGlory));
@@ -102,7 +102,8 @@ public class ShippedDataTests
     {
         var faction = LoadFaction("sultanate.json");
         var bull = faction.Models.Single(m => m.Id == "brazen-bull");
-        Assert.Equal((new Cost(100, Currency.Ducats), 0, 2, 60, "HEAVY"), (bull.Cost, bull.Ranged, bull.Melee, bull.BaseWidthMm, bull.KitRules?.WeaponsNeedKeyword));
+        // Rules 1.1: the Brazen Bull costs 115 ducats (was 100).
+        Assert.Equal((new Cost(115, Currency.Ducats), 0, 2, 60, "HEAVY"), (bull.Cost, bull.Ranged, bull.Melee, bull.BaseWidthMm, bull.KitRules?.WeaponsNeedKeyword));
         Assert.Equal((new Cost(35, Currency.Ducats), (int?)2), (faction.Armoury.Single(a => a.Kit == "sniper-rifle").Cost, faction.Armoury.Single(a => a.Kit == "sniper-rifle").Limit));
         Assert.Equal(3, faction.Variants.Count);
         var cabal = faction.As("cabal-of-the-mountain")!.Value;

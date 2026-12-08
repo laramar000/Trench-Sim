@@ -90,6 +90,7 @@ public static class Content
                         LaysOnHands = m.TryGetProperty("laysOnHands", out var laysOnHands) && laysOnHands.GetBoolean(),
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
+                        Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
                         HasCover = m.TryGetProperty("hasCover", out var covered) && covered.GetBoolean(),
                         DigsIn = m.TryGetProperty("digsIn", out var digs) && digs.GetBoolean(),
                     }));

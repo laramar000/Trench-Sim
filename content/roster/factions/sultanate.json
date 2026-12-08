@@ -13,7 +13,7 @@
    "min": 1,
    "max": 1,
    "cost": {
-    "amount": 70,
+    "amount": 75,
     "currency": "ducats"
    },
    "movementInches": 6,
@@ -40,6 +40,9 @@
     },
     {
      "id": "TOUGH"
+    },
+    {
+     "id": "STRONG"
     }
    ],
    "kitAccess": "armoury",
@@ -48,21 +51,16 @@
      "id": "janissary-veteran",
      "name": "Janissary Veteran",
      "cost": {
-      "amount": 10,
+      "amount": 5,
       "currency": "ducats"
      },
-     "keywords": [
-      {
-       "id": "STRONG"
-      }
-     ],
-     "note": "also gains Counter-Charge"
+     "note": "gains Mehterân"
     }
    ],
    "abilities": [
     {
      "name": "Janissary Veteran",
-     "summary": "STRONG and Counter-Charge for +10 ducats.",
+     "summary": "Mehterân for +5 ducats (it is always STRONG).",
      "page": 81
     },
     {
@@ -260,7 +258,7 @@
     },
     {
      "name": "Defuse Mine",
-     "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; a Failure detonates it (its own mines are defused automatically).",
+     "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; on a Failure it stays (rules 1.1: it no longer detonates; its own mines are defused automatically).",
      "page": 85
     },
     {
@@ -321,6 +319,15 @@
        "id": "FEAR"
       }
      ]
+    },
+    {
+     "id": "cleave",
+     "name": "CLEAVE 2",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "note": "its Melee Attacks have CLEAVE 2"
     }
    ],
    "abilities": [
@@ -396,9 +403,9 @@
    "kitAccess": "armoury",
    "abilities": [
     {
-     "name": "Counter-Charge",
-     "summary": "If its first ACTION is a Charge, +1 DICE to its Melee Attacks for the rest of the Activation.",
-     "page": 87
+     "name": "Mehterân",
+     "summary": "+1 DICE to its Dash roll while within 4\" of a Musical Instrument.",
+     "page": 8
     }
    ],
    "source": {
@@ -414,7 +421,7 @@
    "name": "Brazen Bull",
    "max": 1,
    "cost": {
-    "amount": 100,
+    "amount": 115,
     "currency": "ducats"
    },
    "movementInches": 6,
@@ -440,6 +447,10 @@
     },
     {
      "id": "TOUGH"
+    },
+    {
+     "id": "NEGATE",
+     "value": "SHRAPNEL"
     }
    ],
    "kitAccess": "armoury",
@@ -453,6 +464,11 @@
      "name": "Trample ACTION",
      "summary": "A Melee Attack without a weapon, with IGNORE ARMOUR, against a Down enemy.",
      "page": 88
+    },
+    {
+     "name": "Living Battering Ram ACTION",
+     "summary": "Right after a Charge: a Success Roll against every model within 1\" (-1 DICE against a 40mm or larger base); a Success takes it Down.",
+     "page": 8
     }
    ],
    "kitRules": {
@@ -472,7 +488,7 @@
   {
    "kit": "alaybozan",
    "cost": {
-    "amount": 9,
+    "amount": 10,
     "currency": "ducats"
    },
    "only": [
@@ -519,7 +535,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "limit": 1,
@@ -639,15 +655,20 @@
   {
    "kit": "halberd-gun",
    "cost": {
-    "amount": 20,
+    "amount": 30,
     "currency": "ducats"
    },
+   "limit": 2,
    "only": [
     {
      "keyword": "ELITE"
     }
    ],
-   "status": "verified"
+   "stipulations": [
+    "shieldCombo"
+   ],
+   "status": "verified",
+   "note": "rules 1.1 rework"
   },
   {
    "kit": "polearm",
@@ -708,7 +729,7 @@
   {
    "kit": "incendiary-grenades",
    "cost": {
-    "amount": 15,
+    "amount": 10,
     "currency": "ducats"
    },
    "only": [
@@ -717,6 +738,16 @@
     }
    ],
    "status": "verified"
+  },
+  {
+   "kit": "gas-grenades",
+   "cost": {
+    "amount": 10,
+    "currency": "ducats"
+   },
+   "limit": 4,
+   "status": "unverified",
+   "note": "rules 1.1 adds them with Limit 4; the price is not given, 10 ducats as in the other armouries"
   },
   {
    "kit": "trench-shield",
@@ -773,6 +804,42 @@
     "amount": 3,
     "currency": "ducats"
    },
+   "status": "verified"
+  },
+  {
+   "kit": "al-inbiq-kit",
+   "cost": {
+    "amount": 15,
+    "currency": "ducats"
+   },
+   "only": [
+    {
+     "model": "alchemist"
+    }
+   ],
+   "status": "verified"
+  },
+  {
+   "kit": "alchemical-fire",
+   "cost": {
+    "amount": 10,
+    "currency": "ducats"
+   },
+   "limit": 3,
+   "only": [
+    {
+     "keyword": "ELITE"
+    }
+   ],
+   "status": "verified"
+  },
+  {
+   "kit": "corrosive-ammunition",
+   "cost": {
+    "amount": 10,
+    "currency": "ducats"
+   },
+   "limit": 5,
    "status": "verified"
   },
   {
@@ -1002,7 +1069,7 @@
   {
    "kit": "mobile-grand-cannon",
    "cost": {
-    "amount": 10,
+    "amount": 8,
     "currency": "glory"
    },
    "limit": 1,
@@ -1650,6 +1717,15 @@
          "id": "FEAR"
         }
        ]
+      },
+      {
+       "id": "cleave",
+       "name": "CLEAVE 2",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "its Melee Attacks have CLEAVE 2"
       }
      ],
      "abilities": [
@@ -2181,7 +2257,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "from": "principality",
@@ -2342,7 +2418,7 @@
     {
      "kit": "incendiary-grenades",
      "cost": {
-      "amount": 15,
+      "amount": 10,
       "currency": "ducats"
      },
      "from": "principality",
@@ -2572,7 +2648,7 @@
     {
      "kit": "book-of-battle-prayers",
      "cost": {
-      "amount": 7,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -2611,7 +2687,7 @@
     {
      "kit": "great-banner-of-the-principality",
      "cost": {
-      "amount": 12,
+      "amount": 6,
       "currency": "glory"
      },
      "from": "principality",
@@ -2677,7 +2753,7 @@
     {
      "kit": "smokescreen",
      "cost": {
-      "amount": 5,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -2959,7 +3035,7 @@
     {
      "kit": "incendiary-grenades",
      "cost": {
-      "amount": 15,
+      "amount": 10,
       "currency": "ducats"
      },
      "from": "pilgrims",
@@ -3341,7 +3417,7 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "janissary-veteran",
+       "id": "silahdar-veteran",
        "name": "Janissary Veteran",
        "cost": {
         "amount": 10,
@@ -3400,9 +3476,9 @@
      "kitAccess": "armoury",
      "abilities": [
       {
-       "name": "Counter-Charge",
-       "summary": "If its first ACTION is a Charge, +1 DICE to its Melee Attacks for the rest of the Activation.",
-       "page": 87
+       "name": "Mehterân",
+       "summary": "+1 DICE to its Dash roll while within 4\" of a Musical Instrument.",
+       "page": 8
       }
      ],
      "source": {
@@ -3450,7 +3526,7 @@
       },
       {
        "name": "Defuse Mine",
-       "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; a Failure detonates it (its own mines are defused automatically).",
+       "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; on a Failure it stays (rules 1.1: it no longer detonates; its own mines are defused automatically).",
        "page": 85
       },
       {
@@ -3482,7 +3558,7 @@
     {
      "kit": "alaybozan",
      "cost": {
-      "amount": 9,
+      "amount": 10,
       "currency": "ducats"
      },
      "only": [

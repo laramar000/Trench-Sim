@@ -168,7 +168,7 @@ public class ModelTraitDisplayTests
         {
             KeepsGoingAfterRisky = true, ClimbDice = 1, Fanfare = true, BlendsIn = true,
         });
-        Assert.Equal(" · Risky failure keeps going · climb +1 DICE · Dash +1 DICE within 4\" · Cover -2 DICE against it", card);
+        Assert.Equal(" · Risky failure keeps going · climb +1 DICE · Dash +1 DICE within 4\" · -1 DICE more against it in Cover", card);
     }
 
     // Roster stage R5e (U109): the Shoot preview and the breakdown count the Urn's -1 DICE; the Lamb's ward shows in the

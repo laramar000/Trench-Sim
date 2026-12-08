@@ -188,8 +188,10 @@ public class MatchReadinessTests
         var profile = Sim.Content.Parse(json).Single().Models[0].Profile;
         Assert.Equal(profile, ContentNames.Parse(json).Single().Models[0].Profile);
         var grenade = profile.Grenade!;
-        Assert.Equal((8_000, WeaponKeywords.Assault | WeaponKeywords.IgnoreCover | WeaponKeywords.IgnoreLongRange | WeaponKeywords.Shrapnel),
+        // Rules 1.1 (U132): FUMBLE on Frag Grenades, played.
+        Assert.Equal((8_000, WeaponKeywords.Assault | WeaponKeywords.IgnoreCover | WeaponKeywords.IgnoreLongRange | WeaponKeywords.Shrapnel | WeaponKeywords.Fumble),
             (grenade.Range.Thousandths, grenade.Keywords));
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("FUMBLE", StringComparison.Ordinal));
         Assert.Equal(WeaponKeywords.Gas | WeaponKeywords.Shrapnel, profile.Negates);
         Assert.Equal(2, grenade.Blast);
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("BLAST", StringComparison.Ordinal));
@@ -666,9 +668,11 @@ public class MatchReadinessTests
         Assert.Equal((true, false), (nun.Agile, nun.SwiftDash));
         Assert.True(Played("pilgrims", "ecclesiastic-prisoner", "Mad Dash", "trench-club").SwiftDash);
         Assert.True(Played("sultanate", "yuzbasi", "Mubarizun", "trench-club").HuntsTheTough);
-        Assert.True(Played("sultanate", "janissary", "Counter-Charge", "trench-club").CounterCharge);
+        Assert.True(Played("sultanate", "janissary", "Mehterân", "trench-club").Mehteran);
+        // Rules 1.1: the Nailed Cross is the giant's own INNATE equipment, NEGATE FEAR, GAS and SHRAPNEL.
         var giant = Played("pilgrims", "sanctified-giant", "Nailed Cross");
-        Assert.True(giant.Negates.HasFlag(WeaponKeywords.Gas));
+        Assert.True(giant.Negates.HasFlag(WeaponKeywords.Gas) && giant.Negates.HasFlag(WeaponKeywords.Shrapnel));
+        Assert.True(giant.Traits.HasFlag(ModelTraits.NegateFear));
         var bull = Of("sultanate", "brazen-bull").MatchCheck();
         Assert.DoesNotContain(bull.PlayedWithout, w => w.Contains("Artificial Life", StringComparison.Ordinal));
         Assert.Equal(-1, Loaded(bull).InjuryDiceTaken);
@@ -755,7 +759,8 @@ public class MatchReadinessTests
             "legionnaire-ranged" => "Legionnaire (Ranged +1)",
             "legionnaire-melee" => "Legionnaire (Melee +1)",
             "zealot-strength" => "Zealot Strength",
-            "janissary-veteran" => "Janissary Veteran",
+            "janissary-veteran" or "silahdar-veteran" => "Janissary Veteran",
+            "cleave" => "CLEAVE 2",
             "fear" => "Fearsome",
             _ => "Kavass",
         };
@@ -767,13 +772,44 @@ public class MatchReadinessTests
         var pilgrim = With("pilgrims", null, "trench-pilgrim", "zealot-strength", "trench-club");
         Assert.Equal(Loaded(Of("pilgrims", "castigator", "trench-club").MatchCheck()).BaseRadius, pilgrim.BaseRadius);
         var veteran = With("sultanate", null, "yuzbasi", "janissary-veteran", "trench-club");
-        Assert.Equal((true, true), (veteran.CounterCharge, veteran.Traits.HasFlag(ModelTraits.NegateHeavy)));
+        // Rules 1.1 (U135): the Yuzbasi is always STRONG and the upgrade gives Mehteran, no longer Counter-Charge.
+        Assert.Equal((false, true, true), (veteran.CounterCharge, veteran.Mehteran, veteran.Traits.HasFlag(ModelTraits.NegateHeavy)));
+        Assert.True(Loaded(Of("sultanate", "yuzbasi", "trench-club").MatchCheck()).Traits.HasFlag(ModelTraits.NegateHeavy));
+        var silahdar = With("sultanate", "wall-garrison", "silahdar", "silahdar-veteran", "trench-club");
+        Assert.Equal((true, false), (silahdar.CounterCharge, silahdar.Mehteran));
+        Assert.True(Loaded(Of("sultanate", "janissary", "trench-club").MatchCheck()).Mehteran);
+        Assert.Equal(2, With("sultanate", null, "alchemical-lion", "cleave").MeleeWeaponCleave);
         Assert.True(With("sultanate", null, "alchemical-lion", "fear").Traits.HasFlag(ModelTraits.Fear));
         Assert.Equal(0, With("sultanate", "house-of-wisdom", "azeb", "kavass", "trench-club").MeleeDice);
         // An upgrade the engine does not play is still named.
         var mole = Of("principality", "yeoman", "pistol");
         mole.ToggleUpgrade("trench-mole");
         Assert.Contains(mole.MatchCheck().PlayedWithout, w => w.Contains("Trench Mole", StringComparison.Ordinal));
+    }
+
+    // Rules 1.1 roster changes the engine plays or refuses.
+    [Fact]
+    public void RulesOnePointOneKitIsPlayedOrNamed()
+    {
+        // Corrosive Ammunition gives its one gun ARMOUR PIERCING.
+        var sapper = Of("sultanate", "sapper", "alaybozan", "corrosive-ammunition").MatchCheck();
+        Assert.Empty(sapper.Refused);
+        Assert.True(Loaded(sapper).RangedWeaponKeywords.HasFlag(WeaponKeywords.ArmourPiercing));
+        // The Swarm Host strain needs flying movement.
+        var thrall = Of("cult", "plague-thrall");
+        thrall.ToggleUpgrade("swarm-host");
+        Assert.Contains(thrall.MatchCheck().Refused, r => r.Contains("Swarm Host", StringComparison.Ordinal));
+        // A Minehelm's rules are not built, so it is refused by name.
+        Assert.Contains(Of("pilgrims", "ecclesiastic-prisoner", "minehelm").MatchCheck().Refused, r => r.Contains("Minehelm", StringComparison.Ordinal));
+        // Infernal Challenge is +1 INJURY DICE against TOUGH, and a Sorcerer may buy LEADER.
+        var knight = Of("court", "hell-knight", "trench-club");
+        knight.ToggleUpgrade("infernal-challenge");
+        Assert.True(Loaded(knight.MatchCheck()).HuntsTheTough);
+        var sorcerer = Of("court", "sorcerer", "trench-club");
+        sorcerer.ToggleUpgrade("leader");
+        Assert.DoesNotContain(sorcerer.MatchCheck().PlayedWithout, w => w.Contains("LEADER", StringComparison.Ordinal));
+        // The Pit Locust's renamed stingers are still its attack (the model is refused for its oval base only).
+        Assert.DoesNotContain(Of("court", "pit-locust").MatchCheck().PlayedWithout, w => w.Contains("Insectile Stingers", StringComparison.Ordinal));
     }
 
     // HELD (p. 55): a Troop Flag takes a hand, so the model carries one 1-handed weapon or a shield.

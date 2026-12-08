@@ -297,6 +297,11 @@ public static class Previews
             if (TurnSequence.FanfareDice(state, id) > 0)
             {
                 facts.Add("+1 DICE on the Dash roll: a Musical Instrument within 4\" (p. 85).");
+                // Rules 1.1 (U135).
+                if (state.Setup!.ProfileOf(id) is { Mehteran: true })
+                {
+                    facts.Add("+1 DICE more on the Dash roll: Mehteran with that instrument within 4\".");
+                }
             }
             // Roster stage R6c (U119).
             if (state.Setup!.ProfileOf(id) is { } dasher && (dasher.Agile || dasher.SwiftDash))
@@ -509,7 +514,7 @@ public static class Previews
             facts.Add("Elevated position: 3\" or more above the target (+1 DICE, p. 43).");
         }
         // The weapon's keywords decide which of these apply (roster stage R2: IGNORE ..., SHOTGUN).
-        // Roster stage R5d (U108): a target with a Cloak of the Mountain makes Cover -2 DICE.
+        // Roster stage R5d (U108), rules 1.1 (U135): a target with a Cloak of the Mountain in Cover: -1 DICE more.
         var cloaked = state.Setup.ProfileOf(target.Id)?.BlendsIn == true;
         // Roster stage R5f (U110): a target with the COVER keyword (a shield, or dug in) has the Cover modifier.
         var keyword = !cover.InCover && TurnSequence.HasCover(state, target.Id);
@@ -523,7 +528,7 @@ public static class Previews
         // Roster stage R6c (U119): a target with a Stealth Generator: -1 DICE.
         var stealthy = state.Setup.ProfileOf(target.Id)!.Stealthy;
         dice = DicePreview.Of(state, attacker, target, AttackKind.Ranged, applied.LongRange + applied.Cover + (whispers ? 1 : 0) + (stealthy ? 1 : 0),
-            [.. new[] { applied.LongRange > 0 ? "Long Range, p. 43" : null, applied.Cover > 0 ? (cloaked ? "Cover -2 for its Cloak of the Mountain, pp. 38, 43" : keyword ? "Cover from its COVER keyword, p. 54" : "Cover, pp. 38, 43") : null,
+            [.. new[] { applied.LongRange > 0 ? "Long Range, p. 43" : null, applied.Cover > 0 ? (cloaked ? (applied.Cover > 1 ? "Cover, and -1 more for its Cloak of the Mountain, pp. 38, 43" : "Cloak of the Mountain in Cover (the weapon ignores Cover itself)") : keyword ? "Cover from its COVER keyword, p. 54" : "Cover, pp. 38, 43") : null,
                 whispers ? "Urn of the Bitter Ashes within 3\", Warbands p. 143" : null, stealthy ? "Stealth Generator, Warbands p. 110" : null }.OfType<string>()], applied.Elevated,
             applied.ShotgunInjury, weapon);
         return null;

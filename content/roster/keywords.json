@@ -58,6 +58,12 @@
     { "id": "STRONG", "kind": "effect", "value": "none", "page": 57 },
     { "id": "SULTANATE", "kind": "tag", "value": "none", "page": 57 },
     { "id": "COURT", "kind": "tag", "value": "none", "page": 57 },
-    { "id": "TOUGH", "kind": "effect", "value": "none", "page": 57 }
+    { "id": "TOUGH", "kind": "effect", "value": "none", "page": 57 },
+    { "id": "FUMBLE", "kind": "effect", "value": "none", "page": 4 },
+    { "id": "INNATE", "kind": "effect", "value": "none", "page": 4 },
+    { "id": "LIMITED POTENTIAL", "kind": "effect", "value": "none", "page": 4 },
+    { "id": "MERCENARY", "kind": "effect", "value": "none", "page": 4 },
+    { "id": "SIN MARKERS", "kind": "tag", "value": "none", "page": 4 },
+    { "id": "UNPROMOTABLE", "kind": "effect", "value": "none", "page": 4 }
   ]
 }

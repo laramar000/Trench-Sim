@@ -211,7 +211,7 @@
    "abilities": [
     {
      "name": "Bodyguard",
-     "summary": "May take a hit meant for a friendly CULT model within 1\" (not against BLAST).",
+     "summary": "May take a hit meant for a friendly CULT model within 1\" (not against an attack that hits several models at once, such as BLAST).",
      "page": 136
     },
     {
@@ -279,54 +279,51 @@
     "page": 137
    },
    "status": "verified",
-   "naming": "rename"
-  },
-  {
-   "id": "fly-thrall",
-   "name": "Fly Thrall",
-   "cost": {
-    "amount": 25,
-    "currency": "ducats"
-   },
-   "movementInches": 6,
-   "movementType": "flying",
-   "ranged": null,
-   "melee": -1,
-   "armour": 0,
-   "baseMm": [
-    25
-   ],
-   "keywords": [
+   "naming": "rename",
+   "upgrades": [
     {
-     "id": "CULT"
+     "id": "bursting-gut",
+     "name": "Bursting Gut",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "a Burst ACTION, or when an enemy ends a move within 3\": every model within 3\" takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS, then the Thrall is taken Out of Action"
     },
     {
-     "id": "FEAR"
+     "id": "swarm-host",
+     "name": "Swarm Host",
+     "cost": {
+      "amount": 0,
+      "currency": "ducats"
+     },
+     "keywords": [
+      {
+       "id": "FLYING"
+      }
+     ],
+     "note": "Movement 6\" Flying and FLYING; loses Undead Fortitude"
     },
     {
-     "id": "FLYING"
+     "id": "leech-grip",
+     "name": "Leech Grip",
+     "cost": {
+      "amount": 7,
+      "currency": "ducats"
+     },
+     "note": "Melee +0 DICE; an enemy within 1\" that retreats gets 1 BLOOD MARKER before it moves"
     },
     {
-     "id": "NEGATE",
-     "value": "GAS"
+     "id": "tapeworm-throng",
+     "name": "Tapeworm Throng",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "-1 DICE to Ranged Attacks at it from Short Range, unless the shooter has NEGATE FEAR"
     }
    ],
-   "kitAccess": "none",
-   "abilities": [
-    {
-     "name": "Overwhelming Horde",
-     "summary": "May make Melee Attacks without a weapon, +1 DICE for each other friend within 3\".",
-     "page": 137
-    }
-   ],
-   "source": {
-    "book": "Warbands of Trench Crusade",
-    "version": "1.0.2",
-    "page": 137
-   },
-   "status": "verified",
-   "note": "The book gives Plague Thralls and Fly Thralls one entry with two profiles.",
-   "naming": "keep"
+   "note": "Rules 1.1: up to 1 strain each (2 once the rest of the warband costs 1,000 ducats or more; not checked by the builder); the Swarm Host strain replaces the Fly Thrall."
   },
   {
    "id": "plague-hound",
@@ -372,7 +369,7 @@
    "abilities": [
     {
      "name": "Disease Carrier",
-     "summary": "An enemy Activating within 1\" gets 1 INFECTION MARKER first.",
+     "summary": "An enemy Activating within 1\" gets 1 INFECTION MARKER first (1 in all, however many Plague Hounds are near).",
      "page": 138
     },
     {
@@ -485,11 +482,11 @@
     "amount": 140,
     "currency": "ducats"
    },
-   "movementInches": 6,
+   "movementInches": 5,
    "movementType": "infantry",
    "ranged": 0,
-   "melee": 0,
-   "armour": 0,
+   "melee": 1,
+   "armour": -1,
    "baseMm": [
     60
    ],
@@ -511,13 +508,11 @@
      "id": "TOUGH"
     }
    ],
-   "kitAccess": "armoury",
+   "kitAccess": "none",
+   "startsWith": [
+    "devouring-arsenal"
+   ],
    "abilities": [
-    {
-     "name": "Six-armed Monstrosity",
-     "summary": "One Shoot ACTION per Ranged Weapon and one Fight ACTION per Melee Weapon each Activation; no Off-Hand modifier.",
-     "page": 140
-    },
     {
      "name": "Corpulent",
      "summary": "-2 INJURY DICE to Injury Rolls against it.",
@@ -532,38 +527,36 @@
      "name": "Unstoppable",
      "summary": "Enemies on 32mm or smaller bases get no attack as it retreats; it may Move or Charge away from them.",
      "page": 140
+    },
+    {
+     "name": "Absorb",
+     "summary": "Each time a model within 1\" is taken Out of Action it removes 1 BLOOD MARKER, or, if that model was on a 40mm or larger base, may get back the use of TOUGH instead.",
+     "page": 10
+    },
+    {
+     "name": "Curse on Creation",
+     "summary": "Campaign only: sacrificing 6 Thralls at a Threshold of 1,000 ducats raises its limit to 2 with one gained free.",
+     "page": 10
     }
    ],
-   "kitRules": {
-    "noCategories": [
-     "grenade",
-     "armour",
-     "equipment",
-     "special"
-    ],
-    "onlyKit": [
-     {
-      "category": "shield",
-      "kit": [
-       "trench-shield"
-      ]
-     }
-    ],
-    "arms": {
-     "count": 6,
-     "twoHandedArms": 2,
-     "heavyAsOneHanded": 2,
-     "maxSameWeapon": 2
-    },
-    "note": "Six arms: up to six Ranged or Melee Weapons; a 2-handed weapon counts as two, except up to two HEAVY ones that count as one; no weapon more than twice; a Trench Shield can take one arm, without Shield Combo."
-   },
    "source": {
     "book": "Warbands of Trench Crusade",
     "version": "1.0.2",
     "page": 140
    },
    "status": "verified",
-   "naming": "keep"
+   "naming": "keep",
+   "upgrades": [
+    {
+     "id": "bombardment-horde",
+     "name": "Bombardment Horde",
+     "cost": {
+      "amount": 20,
+      "currency": "ducats"
+     },
+     "note": "Ranged +1 DICE and Melee +0 DICE; a Shoot ACTION with its Devouring Arsenal may swap AUTOMATIC 3 for BLAST 3\" and SCATTER"
+    }
+   ]
   }
  ],
  "armoury": [
@@ -612,7 +605,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "limit": 1,
@@ -1144,7 +1137,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "from": "principality",
@@ -1380,7 +1373,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "from": "heretics",
@@ -1606,8 +1599,7 @@
     "plague-knight",
     "plague-hound",
     "fly-herald",
-    "plague-thrall",
-    "fly-thrall"
+    "plague-thrall"
    ],
    "addModels": [
     {
@@ -1841,7 +1833,7 @@
      "abilities": [
       {
        "name": "Disease Carrier",
-       "summary": "An enemy Activating within 1\" gets 1 INFECTION MARKER first.",
+       "summary": "An enemy Activating within 1\" gets 1 INFECTION MARKER first (1 in all, however many Plague Hounds are near).",
        "page": 138
       },
       {
@@ -2008,68 +2000,49 @@
       "musical-instrument",
       "troop-flag"
      ],
-     "note": "One of the Bereaved: Ranged +0 DICE, 30 ducats, Ranged Weapons, Grenades, a Musical Instrument or a Troop Flag."
-    },
-    {
-     "id": "fly-thrall",
-     "name": "Fly Thrall",
-     "cost": {
-      "amount": 30,
-      "currency": "ducats"
-     },
-     "movementInches": 6,
-     "movementType": "flying",
-     "ranged": 0,
-     "melee": -1,
-     "armour": 0,
-     "baseMm": [
-      25
-     ],
-     "keywords": [
+     "note": "Rules 1.1: up to 1 strain each (2 once the rest of the warband costs 1,000 ducats or more; not checked by the builder); the Swarm Host strain replaces the Fly Thrall.",
+     "upgrades": [
       {
-       "id": "CULT"
+       "id": "bursting-gut",
+       "name": "Bursting Gut",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "a Burst ACTION, or when an enemy ends a move within 3\": every model within 3\" takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS, then the Thrall is taken Out of Action"
       },
       {
-       "id": "FEAR"
+       "id": "swarm-host",
+       "name": "Swarm Host",
+       "cost": {
+        "amount": 0,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FLYING"
+        }
+       ],
+       "note": "Movement 6\" Flying and FLYING; loses Undead Fortitude"
       },
       {
-       "id": "FLYING"
+       "id": "leech-grip",
+       "name": "Leech Grip",
+       "cost": {
+        "amount": 7,
+        "currency": "ducats"
+       },
+       "note": "Melee +0 DICE; an enemy within 1\" that retreats gets 1 BLOOD MARKER before it moves"
       },
       {
-       "id": "NEGATE",
-       "value": "GAS"
+       "id": "tapeworm-throng",
+       "name": "Tapeworm Throng",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "-1 DICE to Ranged Attacks at it from Short Range, unless the shooter has NEGATE FEAR"
       }
-     ],
-     "kitAccess": "listed",
-     "abilities": [
-      {
-       "name": "Overwhelming Horde",
-       "summary": "May make Melee Attacks without a weapon, +1 DICE for each other friend within 3\".",
-       "page": 137
-      }
-     ],
-     "source": {
-      "book": "Warbands of Trench Crusade",
-      "version": "1.0.2",
-      "page": 137
-     },
-     "status": "verified",
-     "note": "One of the Bereaved: Ranged +0 DICE, 30 ducats, Ranged Weapons, Grenades, a Musical Instrument or a Troop Flag.",
-     "naming": "keep",
-     "listed": [
-      "blunderbuss",
-      "bolt-action-rifle",
-      "corruption-belcher",
-      "infested-rifle",
-      "musket",
-      "pistol",
-      "putrid-shotgun",
-      "shotgun",
-      "viscera-cannon",
-      "gas-grenades",
-      "parasite-grenades",
-      "musical-instrument",
-      "troop-flag"
      ]
     }
    ],

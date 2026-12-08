@@ -343,7 +343,7 @@ public static class UnitPanel
         }
         if (p.BlendsIn)
         {
-            parts.Add("Cover -2 DICE against it");
+            parts.Add("-1 DICE more against it in Cover");
         }
         // Roster stage R5e (U109).
         if (p.SinisterWhispers)
@@ -399,6 +399,10 @@ public static class UnitPanel
         if (p.Hides)
         {
             parts.Add("Hide ACTION (W)");
+        }
+        if (p.Mehteran)
+        {
+            parts.Add("Mehteran: Dash +1 DICE more near a Musical Instrument");
         }
         if (p.LaysOnHands)
         {

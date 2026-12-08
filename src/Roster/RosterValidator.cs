@@ -249,8 +249,9 @@ public static class RosterValidator
         bool Has(CatalogueEntry kit, string keyword) => kit.Keywords.Any(k => k.Id == keyword);
         bool Combo((CatalogueEntry Kit, ArmouryItem? From, bool) c) => c.From?.Stipulations.Contains(Stipulation.ShieldCombo) == true;
 
-        // A STRONG model may use one 2-handed melee weapon as if 1-handed, unless it is CUMBERSOME.
-        var melee = carried.Where(c => c.Kit.Category == KitCategory.Melee).ToList();
+        // A STRONG model may use one 2-handed melee weapon as if 1-handed, unless it is CUMBERSOME. A Bayonet (fixed to a
+        // ranged weapon's Bayonet Lug) does not count towards the melee weapons a model can have (rules 1.1).
+        var melee = carried.Where(c => c.Kit.Category == KitCategory.Melee && c.From?.Stipulations.Contains(Stipulation.NeedsBayonetLug) != true).ToList();
         var meleeHands = melee.Select(c => c.Kit.Hands ?? 1).ToList();
         var eased = strong ? melee.FindIndex(c => c.Kit.Hands == 2 && !Has(c.Kit, "CUMBERSOME")) : -1;
         if (eased >= 0)

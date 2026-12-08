@@ -875,3 +875,11 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (`Mines.Duds`; our 1.0.2 reading had 4) and the length roll at the end of Turn 5 with Turn 6 on a 3+. All 50
   simulation seeds re-pinned, golden records regenerated (ReplayCompatibility stays 4 for all of 1.1). The rules-gaps
   list lost two stale lines (Bloodbath and Suicidal Bravery are built) and names the openings rule. Essentials 2,425/0.
+  Stage 4 (roster data) done (U135; every change listed in `docs/rules-1.1.md`): prices, keywords and new kit for all
+  six factions. Engine/readiness: Mehteran (`ModelProfile.Mehteran`, +1 Dash DICE more near a Musical Instrument;
+  Janissaries and the Yuzbasi's veteran upgrade; the Silahdar keeps Counter-Charge via `silahdar-veteran`), the Cloak
+  of the Mountain is -1 DICE more in Cover even against IGNORE COVER, Corrosive Ammunition (ARMOUR PIERCING), Nailed
+  Cross is plain INNATE equipment, Lions' CLEAVE 2 and Infernal Challenge upgrades, Sorcerer LEADER upgrade. Fly Thrall
+  removed (Swarm Host strain, refused in matches), Amalgam reworked (own Devouring Arsenal only; the arms tests went),
+  both Wretched renamed (catalog figure keys follow), Pit Locust's stingers renamed. Gas Grenades in the Sultanate
+  armoury at 10 ducats are marked unverified (no price given). Essentials 2,426/0.

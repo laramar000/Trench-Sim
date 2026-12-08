@@ -1172,7 +1172,13 @@ public static class Reducer
     // Roster stage R5d (U108): a Dash roll's bonus dice: +1 within 4" of a friendly Musical Instrument (the dashing
     // model's own included); a climb roll's: the model's Mountaineer Kit.
     // Roster stage R6c (U119): +1 more for Agile, and +1 for Frightening Speed, Loping Dash or Mad Dash.
-    internal static int DashDice(MatchState state, ModelState model) => FanfareDice(state, model) + OwnDashDice(state.Setup!.ProfileOf(model.Id)!);
+    // Rules 1.1 (U135): Mehteran, +1 more while that instrument is within 4".
+    internal static int DashDice(MatchState state, ModelState model)
+    {
+        var fanfare = FanfareDice(state, model);
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        return fanfare + (fanfare > 0 && profile.Mehteran ? 1 : 0) + OwnDashDice(profile);
+    }
 
     internal static int OwnDashDice(ModelProfile profile) => (profile.Agile ? 1 : 0) + (profile.SwiftDash ? 1 : 0);
 

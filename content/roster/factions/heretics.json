@@ -259,11 +259,6 @@
    ],
    "abilities": [
     {
-     "name": "Assault Beast",
-     "summary": "Attacks once with either weapon, or twice: Chainsaw Mouth then Shredding Claws (off-hand). Both are RISKY.",
-     "page": 113
-    },
-    {
      "name": "Loping Dash",
      "summary": "+1 DICE to the Risky roll for a Dash ACTION.",
      "page": 113
@@ -280,7 +275,7 @@
   },
   {
    "id": "wretched",
-   "name": "Wretched",
+   "name": "Wretched of the Legions",
    "cost": {
     "amount": 25,
     "currency": "ducats"
@@ -415,7 +410,7 @@
     },
     {
      "name": "Witch Battery",
-     "summary": "Up to 2 if the rest of the warband costs 1,000 ducats or more (not checked by the builder).",
+     "summary": "Up to 2 once the warband Threshold is 1,000 ducats or more (not checked by the builder).",
      "page": 116
     },
     {
@@ -515,7 +510,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "limit": 1,
@@ -708,7 +703,7 @@
   {
    "kit": "incendiary-grenades",
    "cost": {
-    "amount": 15,
+    "amount": 10,
     "currency": "ducats"
    },
    "status": "verified"
@@ -1289,7 +1284,7 @@
       },
       {
        "name": "Witch Battery",
-       "summary": "Up to 2 if the rest of the warband costs 1,000 ducats or more (not checked by the builder).",
+       "summary": "Up to 2 once the warband Threshold is 1,000 ducats or more (not checked by the builder).",
        "page": 116
       },
       {
@@ -1469,7 +1464,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "from": "principality",
@@ -1630,7 +1625,7 @@
     {
      "kit": "incendiary-grenades",
      "cost": {
-      "amount": 15,
+      "amount": 10,
       "currency": "ducats"
      },
      "from": "principality",
@@ -1860,7 +1855,7 @@
     {
      "kit": "book-of-battle-prayers",
      "cost": {
-      "amount": 7,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -1899,7 +1894,7 @@
     {
      "kit": "great-banner-of-the-principality",
      "cost": {
-      "amount": 12,
+      "amount": 6,
       "currency": "glory"
      },
      "from": "principality",
@@ -1965,7 +1960,7 @@
     {
      "kit": "smokescreen",
      "cost": {
-      "amount": 5,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -2011,7 +2006,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "from": "sultanate",
@@ -2703,7 +2698,7 @@
     },
     {
      "id": "wretched",
-     "name": "Wretched",
+     "name": "Wretched of the Legions",
      "cost": {
       "amount": 25,
       "currency": "ducats"

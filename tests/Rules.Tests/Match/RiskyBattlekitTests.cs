@@ -141,12 +141,30 @@ public class RiskyBattlekitTests
     }
 
     [Fact]
-    [Trait("Rule", "Cloak of the Mountain (Warbands p. 77): Cover gives -2 DICE instead of -1 against Ranged Attacks at the wearer")]
+    [Trait("Rule", "Mehteran (rules 1.1, U135): +1 DICE more to its Dash roll while a friendly Musical Instrument is within 4\"")]
+    public void MehteranAddsADieNearAnInstrument()
+    {
+        var player = Rifleman with { Fanfare = true };
+        var janissary = Rifleman with { Mehteran = true };
+        var near = Active(id => id == A(2) ? player : id == A(1) ? janissary : Rifleman, "2", "6");
+        Assert.Equal(2, TurnSequence.DashDice(near.State, A(1)));
+        var check = near.Do(Dash, 3, 1, 4, 2).Events.OfType<DashRolled>().Single().Check;
+        Assert.Equal(2, check.NetDice);
+        // Without an instrument within 4" it adds nothing; with its own instrument it counts.
+        Assert.Equal(0, TurnSequence.DashDice(Active(id => id == A(2) ? player : id == A(1) ? janissary : Rifleman, "2", "8.01").State, A(1)));
+        Assert.Equal(2, TurnSequence.DashDice(Active(id => id == A(1) ? janissary with { Fanfare = true } : Rifleman).State, A(1)));
+        Assert.Contains("mehteran=yes", StateHash.Canonical(near.State), StringComparison.Ordinal);
+        Assert.DoesNotContain("mehteran", StateHash.Canonical(Active(id => Rifleman).State), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    [Trait("Rule", "Cloak of the Mountain (rules 1.1, U135): -1 DICE more to Ranged Attacks at the wearer while it is in Cover, also when the weapon ignores Cover")]
     public void TheCloakDoublesCover()
     {
         Assert.Equal((0, 0, 2, 0), AttackDice.ShotModifiers(WeaponKeywords.None, false, true, false, blendsIn: true));
         Assert.Equal((0, 0, 0, 0), AttackDice.ShotModifiers(WeaponKeywords.None, false, false, false, blendsIn: true));
-        Assert.Equal((0, 0, 0, 0), AttackDice.ShotModifiers(WeaponKeywords.IgnoreCover, false, true, false, blendsIn: true));
+        Assert.Equal((0, 0, 1, 0), AttackDice.ShotModifiers(WeaponKeywords.IgnoreCover, false, true, false, blendsIn: true));
+        Assert.Equal((0, 0, 0, 0), AttackDice.ShotModifiers(WeaponKeywords.IgnoreCover, false, true, false));
 
         // B1 against the south edge of the rubble obj-1 (as in RangedAttackTests): in Cover.
         var cloaked = Rifleman with { BlendsIn = true };

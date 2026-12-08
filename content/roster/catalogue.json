@@ -21,7 +21,7 @@
     }
    ],
    "rule": {
-    "summary": "After taking a target Down or Out of Action it may move 3\"; ending within 1\" of another enemy it may fight again (no further move after that).",
+    "summary": "Once per Turn (on a free strike too): after taking a target Down or Out of Action it may move 3\" (this move draws no free strikes); ending within 1\" of another enemy it may fight again (no further move after that).",
     "page": 108
    },
    "source": {
@@ -42,6 +42,9 @@
    "keywords": [
     {
      "id": "SHRAPNEL"
+    },
+    {
+     "id": "SHOTGUN"
     }
    ],
    "source": {
@@ -64,13 +67,70 @@
     }
    ],
    "rule": {
-    "summary": "Only for an Alaybozan, Halberd-Gun, Jezzail or Siege Jezzail; in a campaign it cannot move to another model.",
+    "summary": "Only for an Alaybozan, Halberd-Gun, Jezzail or Siege Jezzail.",
     "page": 76
    },
    "source": {
     "book": "Warbands of Trench Crusade",
     "version": "1.0.2",
     "page": 76
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "al-inbiq-kit",
+   "name": "Al-inbiq Kit",
+   "category": "equipment",
+   "rule": {
+    "summary": "'Ilm-al-Mizan ACTION: Risky Success Roll; on a Success remove up to D3 BLOOD and/or INFECTION MARKERS from a friendly ARTIFICIAL model.",
+    "page": 8
+   },
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 8
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "alchemical-fire",
+   "name": "Alchemical Fire",
+   "category": "equipment",
+   "rule": {
+    "summary": "The bearer's attacks are not affected by NEGATE FIRE.",
+    "page": 8
+   },
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 8
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "corrosive-ammunition",
+   "name": "Corrosive Ammunition",
+   "category": "equipment",
+   "keywords": [
+    {
+     "id": "AMMUNITION",
+     "value": "ARMOUR PIERCING"
+    }
+   ],
+   "rule": {
+    "summary": "Only for an Alaybozan, Halberd-Gun, Jezzail or Siege Jezzail.",
+    "page": 8
+   },
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 8
    },
    "status": "verified",
    "naming": "keep",
@@ -217,10 +277,6 @@
      "id": "CUMBERSOME"
     }
    ],
-   "rule": {
-    "summary": "Can also be used as a 2-Handed Melee Weapon.",
-    "page": 150
-   },
    "source": {
     "book": "Warbands of Trench Crusade",
     "version": "1.0.2",
@@ -228,7 +284,8 @@
    },
    "status": "verified",
    "naming": "keep",
-   "cost": null
+   "cost": null,
+   "alsoMelee": true
   },
   {
    "id": "assassins-dagger",
@@ -621,10 +678,16 @@
    "keywords": [
     {
      "id": "ASSAULT"
+    },
+    {
+     "id": "HELD"
+    },
+    {
+     "id": "INNATE"
     }
    ],
    "rule": {
-    "summary": "Before each Injury Roll choose +2 INJURY DICE or IGNORE ARMOUR. Always carried in one hand; cannot be removed or lost.",
+    "summary": "Fell Arrows: Before each Injury Roll choose +2 INJURY DICE or IGNORE ARMOUR. Always carried in one hand; cannot be removed or lost.",
     "page": 164
    },
    "source": {
@@ -814,7 +877,7 @@
    "name": "Cloak of the Mountain",
    "category": "equipment",
    "rule": {
-    "summary": "Cover gives -2 DICE instead of -1 DICE against Ranged Attacks at the wearer.",
+    "summary": "-1 DICE more to attacks at the wearer while it is in Cover (rules 1.1; before, Cover counted -2 DICE).",
     "page": 77
    },
    "source": {
@@ -1025,6 +1088,9 @@
     },
     {
      "id": "SCATTER"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "rule": {
@@ -1256,6 +1322,30 @@
    "cost": null
   },
   {
+   "id": "great-flail-scourge",
+   "name": "Great Flail/Scourge",
+   "category": "melee",
+   "hands": 2,
+   "keywords": [
+    {
+     "id": "CUMBERSOME"
+    },
+    {
+     "id": "HEAVY"
+    }
+   ],
+   "dice": 1,
+   "injuryDice": 1,
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 7
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
    "id": "flame-cannon",
    "name": "Flame Cannon",
    "category": "ranged",
@@ -1270,10 +1360,13 @@
     },
     {
      "id": "IGNORE ARMOUR"
+    },
+    {
+     "id": "ASSAULT"
     }
    ],
    "rule": {
-    "summary": "No Success Roll: a straight 12\" line from the firer (stopped by terrain taller than it); Injury Roll for every other model it touches.",
+    "summary": "No Success Roll: a straight 12\" line from the firer (stopped by terrain taller than it); Injury Roll for every other model it touches; friendly models within 1\" of an enemy it hits are hit too, as with BLAST.",
     "page": 77
    },
    "source": {
@@ -1357,6 +1450,9 @@
     },
     {
      "id": "SHRAPNEL"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "source": {
@@ -1497,6 +1593,9 @@
     {
      "id": "IGNORE",
      "value": "LONG RANGE"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "injuryDice": -1,
@@ -1770,8 +1869,12 @@
     },
     {
      "id": "CUMBERSOME"
+    },
+    {
+     "id": "HEAVY"
     }
    ],
+   "injuryDice": 1,
    "source": {
     "book": "Warbands of Trench Crusade",
     "version": "1.0.2",
@@ -1975,6 +2078,9 @@
     },
     {
      "id": "SHRAPNEL"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "rule": {
@@ -2168,6 +2274,9 @@
     {
      "id": "IGNORE",
      "value": "LONG RANGE"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "rule": {
@@ -2181,6 +2290,37 @@
    },
    "status": "verified",
    "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "jaws-of-iron",
+   "name": "Jaws of Iron",
+   "category": "grenade",
+   "rangeInches": 6,
+   "keywords": [
+    {
+     "id": "ASSAULT"
+    },
+    {
+     "id": "FUMBLE"
+    },
+    {
+     "id": "IGNORE",
+     "value": "LONG RANGE"
+    }
+   ],
+   "injuryDice": -1,
+   "rule": {
+    "summary": "Snap Shut: after a hit with it, the Chain Fiend's Melee Attacks against that target have +1 DICE for the rest of the Activation.",
+    "page": 11
+   },
+   "naming": "keep",
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 11
+   },
+   "status": "verified",
    "cost": null
   },
   {
@@ -2266,6 +2406,46 @@
    },
    "status": "verified",
    "naming": "keep",
+   "cost": null,
+   "rule": {
+    "summary": "Semi-Sentient Bullets: on a Critical Success its attack places INFECTION MARKERS instead of BLOOD MARKERS.",
+    "page": 9
+   }
+  },
+  {
+   "id": "devouring-arsenal",
+   "name": "Devouring Arsenal",
+   "category": "ranged",
+   "hands": 2,
+   "rangeInches": 16,
+   "alsoMelee": true,
+   "keywords": [
+    {
+     "id": "ASSAULT"
+    },
+    {
+     "id": "AUTOMATIC",
+     "value": 3
+    },
+    {
+     "id": "CLEAVE",
+     "value": 3
+    },
+    {
+     "id": "INNATE"
+    }
+   ],
+   "rule": {
+    "summary": "The Amalgam's own weapons; its Melee Attacks place INFECTION MARKERS.",
+    "page": 10
+   },
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 10
+   },
+   "status": "verified",
+   "naming": "rename",
    "cost": null
   },
   {
@@ -2289,6 +2469,36 @@
    },
    "status": "verified",
    "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "nailed-cross",
+   "name": "Nailed Cross",
+   "category": "equipment",
+   "keywords": [
+    {
+     "id": "INNATE"
+    },
+    {
+     "id": "NEGATE",
+     "value": "FEAR"
+    },
+    {
+     "id": "NEGATE",
+     "value": "GAS"
+    },
+    {
+     "id": "NEGATE",
+     "value": "SHRAPNEL"
+    }
+   ],
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 7
+   },
+   "status": "verified",
+   "naming": "rename",
    "cost": null
   },
   {
@@ -2461,13 +2671,42 @@
    "name": "Martyrdom Device",
    "category": "equipment",
    "rule": {
-    "summary": "Trigger ACTION, once: Injury Roll for every model within 3\" (friend or foe, itself included); its own roll is 4D6 added together; +1 INJURY DICE for others within 1\". A survivor needs a new one (35 ducats) or fights without.",
+    "summary": "Trigger ACTION, once: Injury Roll for every model within 3\" (friend or foe, itself included); its own roll is 4D6 added together; +1 INJURY DICE for others within 1\". A survivor needs a new one (25 ducats) or fights without.",
     "page": 58
    },
    "source": {
     "book": "Warbands of Trench Crusade",
     "version": "1.0.2",
     "page": 58
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null,
+   "keywords": [
+    {
+     "id": "BLAST",
+     "value": 3
+    },
+    {
+     "id": "CONSUMABLE"
+    },
+    {
+     "id": "SHRAPNEL"
+    }
+   ]
+  },
+  {
+   "id": "minehelm",
+   "name": "Minehelm",
+   "category": "equipment",
+   "rule": {
+    "summary": "For an Ecclesiastic Prisoner with a Martyrdom Device: its Melee Attacks lose the -1 DICE; detonating adds +1 more INJURY DICE against enemies within 1\" (+2 in all), and the Prisoner is then taken Out of Action.",
+    "page": 7
+   },
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 7
    },
    "status": "verified",
    "naming": "keep",
@@ -2618,6 +2857,9 @@
     {
      "id": "IGNORE",
      "value": "LONG RANGE"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "injuryDice": -1,
@@ -2698,10 +2940,18 @@
    "keywords": [
     {
      "id": "HEAVY"
+    },
+    {
+     "id": "IGNORE",
+     "value": "LONG RANGE"
+    },
+    {
+     "id": "IGNORE",
+     "value": "COVER"
     }
    ],
    "rule": {
-    "summary": "Cover and Long Range each give +1 DICE instead of -1 DICE to its attacks.",
+    "summary": "Unnatural Inversion: when Cover or Long Range would apply to its attack, that modifier is +1 DICE instead of -1 DICE.",
     "page": 152
    },
    "source": {
@@ -2729,6 +2979,9 @@
     {
      "id": "IGNORE",
      "value": "LONG RANGE"
+    },
+    {
+     "id": "FUMBLE"
     }
    ],
    "rule": {
@@ -2808,6 +3061,9 @@
     {
      "id": "NEGATE",
      "value": "FIRE"
+    },
+    {
+     "id": "INNATE"
     }
    ],
    "source": {
@@ -2996,8 +3252,8 @@
    "name": "Restraining Muzzle",
    "category": "equipment",
    "rule": {
-    "summary": "Special rules: Brought to Heel.",
-    "page": 138
+    "summary": "Gives the Chain Fiend a Ranged Characteristic of +1 DICE.",
+    "page": 11
    },
    "source": {
     "book": "Trench Crusade Digital Rulebook",
@@ -3256,6 +3512,33 @@
    "cost": null
   },
   {
+   "id": "bound-gatling-gun",
+   "name": "Bound Gatling Gun",
+   "category": "ranged",
+   "hands": 2,
+   "rangeInches": 24,
+   "keywords": [
+    {
+     "id": "HEAVY"
+    },
+    {
+     "id": "SHRAPNEL"
+    }
+   ],
+   "rule": {
+    "summary": "Excruciate: a STRONG bearer, or one touching another friendly model, may give a shot AUTOMATIC 2 and RELOAD.",
+    "page": 10
+   },
+   "naming": "rename",
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 10
+   },
+   "status": "verified",
+   "cost": null
+  },
+  {
    "id": "shotel",
    "name": "Shotel",
    "category": "melee",
@@ -3448,7 +3731,7 @@
    "name": "Sniper Scope",
    "category": "equipment",
    "rule": {
-    "summary": "Special rules: Enhanced Accuracy.",
+    "summary": "Enhanced Accuracy: gives one ranged weapon with \"Rifle\" in its name IGNORE LONG RANGE for good, then it leaves the arsenal (rules 1.1).",
     "page": 140
    },
    "source": {
@@ -3732,6 +4015,7 @@
      "id": "SCATTER"
     }
    ],
+   "dice": 1,
    "rule": {
     "summary": "The model hit (or scattered onto) takes the Injury Roll with DEADLY; other models in the blast are taken Down instead.",
     "page": 78
@@ -3801,7 +4085,6 @@
    },
    "status": "verified",
    "naming": "keep",
-   "campaignOnly": true,
    "cost": null
   },
   {
@@ -3810,7 +4093,7 @@
    "category": "melee",
    "hands": 2,
    "rule": {
-    "summary": "Injury Rolls use 1D6 (Bloodbath 2D6) with modifiers picking the single highest or lowest die, and the BLOOD MARKERS caused are doubled.",
+    "summary": "Injury Rolls use 1D6 (Bloodbath 2D6) with modifiers picking the single highest or lowest die, and the BLOOD MARKERS caused are doubled. Torture ACTION, instead of a Fight ACTION: a Melee Attack on a friend within 1\" without DEMONIC; a Success takes it Down (no Injury Roll) and the attacker gains 1 SIN MARKER.",
     "page": 153
    },
    "source": {
@@ -3820,6 +4103,33 @@
    },
    "status": "verified",
    "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "iron-maiden-flail",
+   "name": "Iron Maiden Flail",
+   "category": "melee",
+   "hands": 2,
+   "keywords": [
+    {
+     "id": "CUMBERSOME"
+    },
+    {
+     "id": "HEAVY"
+    }
+   ],
+   "dice": 1,
+   "rule": {
+    "summary": "Crushed Inside: remove a Wretched from the warband at the start of the game and the flail gains IGNORE ARMOUR, and each Success with it places 1 SIN MARKER by the attacker.",
+    "page": 11
+   },
+   "naming": "keep",
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 11
+   },
+   "status": "verified",
    "cost": null
   },
   {
@@ -3860,7 +4170,7 @@
   },
   {
    "id": "trench-dog",
-   "name": "Trench Dog",
+   "name": "Trench Companion",
    "category": "special",
    "keywords": [
     {
@@ -4008,6 +4318,28 @@
    },
    "status": "verified",
    "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "sin-vessel",
+   "name": "Sin Vessel",
+   "category": "equipment",
+   "keywords": [
+    {
+     "id": "CONSUMABLE"
+    }
+   ],
+   "rule": {
+    "summary": "Once per game, a Break the Vessel ACTION: the bearer gains 2 SIN MARKERS.",
+    "page": 11
+   },
+   "naming": "rename",
+   "source": {
+    "book": "Trench Crusade 1.1 Changelog",
+    "version": "1.1",
+    "page": 11
+   },
+   "status": "verified",
    "cost": null
   },
   {

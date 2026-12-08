@@ -136,6 +136,8 @@ public sealed record ReadyModel(
     public bool Hateful { get; init; }
     // Hide ACTION (U126).
     public bool Hides { get; init; }
+    // Rules 1.1 Mehteran (U135).
+    public bool Mehteran { get; init; }
 
     // Roster stage R5j (U115): the Trigger Martyrdom Device ACTION.
     public bool Martyrdom { get; init; }
@@ -219,7 +221,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran) })
                     {
                         if (on)
                         {
@@ -281,17 +283,28 @@ public static class MatchReadiness
     // Roster stage R5j (U115): the upgrade that gives the Trigger Martyrdom Device ACTION.
     public const string MartyrdomUpgrade = "martyrdom-device";
 
+    // Rules 1.1: the Thralls' flying strain, refused in matches.
+    public const string SwarmHost = "swarm-host";
+
     // Roster stage R6f (U122): what an upgrade the engine plays gives, beside its keywords (STRONG, FEAR): Ranged or Melee
     // DICE, a Melee Characteristic set to a number (Kavass: +0 instead of -1), +1 DICE to the Dash roll, Counter-Charge,
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
-    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null);
+    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
         ["legionnaire-ranged"] = new(RangedDice: 1),
         ["legionnaire-melee"] = new(MeleeDice: 1),
         ["zealot-strength"] = new(BaseFor: "trench-pilgrim"),
-        ["janissary-veteran"] = new(CounterCharge: true),
+        // Rules 1.1: the Yuzbasi is always STRONG; the upgrade gives Mehteran (U135). The Lions' CLEAVE 2 is on their attacks.
+        ["janissary-veteran"] = new(Mehteran: true),
+        ["cleave"] = new(Cleave: 2),
+        // The Silahdar (a Wall Garrison variant, not changed by rules 1.1) keeps STRONG and Counter-Charge.
+        ["silahdar-veteran"] = new(CounterCharge: true),
+        // Rules 1.1 Court: a Sorcerer may buy LEADER; a Hell Knight's Infernal Challenge is Mubarizun's +1 INJURY DICE
+        // against TOUGH.
+        ["leader"] = new(),
+        ["infernal-challenge"] = new(Hunts: true),
         ["fear"] = new(),
         ["rapid-assault"] = new(Dash: true),
         ["blind-rage"] = new(Dash: true),
@@ -360,13 +373,19 @@ public static class MatchReadiness
                 without.Add($"{who}: its abilities ({string.Join(", ", skipped)})");
             }
             var baseMm = entry.BaseWidthMm;
-            var (upgradeDash, upgradeCounter) = (false, false);
+            var (upgradeDash, upgradeCounter, upgradeMehteran, upgradeCleave, upgradeHunts) = (false, false, false, 0, false);
             foreach (var upgradeId in model.Upgrades)
             {
                 // Roster stage R5j (U115): the Martyrdom Device upgrade is played (its Trigger ACTION).
                 if (upgradeId == MartyrdomUpgrade && entry.Upgrades.Any(u => u.Id == upgradeId))
                 {
                     martyrdom = true;
+                }
+                // Rules 1.1: the Swarm Host strain makes a Thrall fly and takes Undead Fortitude away; the engine has no
+                // flying movement, so the model is refused rather than played as it was.
+                else if (upgradeId == SwarmHost && entry.Upgrades.FirstOrDefault(u => u.Id == upgradeId) is { } swarm)
+                {
+                    refused.Add($"{who}: {swarm.Name} (flying movement is not built yet)");
                 }
                 // Roster stage R6f (U122): the upgrades the engine plays: their keywords and what PlayedUpgrades says.
                 else if (entry.Upgrades.FirstOrDefault(u => u.Id == upgradeId) is { } upgrade && PlayedUpgrades.TryGetValue(upgrade.Id, out var played))
@@ -380,6 +399,9 @@ public static class MatchReadiness
                     meleeBonus += played.MeleeDice;
                     upgradeDash |= played.Dash;
                     upgradeCounter |= played.CounterCharge;
+                    upgradeMehteran |= played.Mehteran;
+                    upgradeHunts |= played.Hunts;
+                    upgradeCleave = Math.Max(upgradeCleave, played.Cleave);
                     if (played.BaseFor == entry.Id)
                     {
                         baseMm = ZealotBaseMm;
@@ -393,11 +415,6 @@ public static class MatchReadiness
 
             var kit = entry.StartsWith.Concat(model.Kit)
                 .Select(k => catalogue.Find(KitRef.Split(k).Kit)).OfType<CatalogueEntry>().ToList();
-            // Roster stage R6c (U119): Nailed Cross, an Iron Capirote and a Gas Mask the model always has.
-            if (abilities.Contains(NailedCross))
-            {
-                kit.AddRange(NailedCrossKit.Where(id => kit.All(k => k.Id != id)).Select(catalogue.Find).OfType<CatalogueEntry>());
-            }
             var guns = new List<CatalogueEntry>();
             var blades = new List<CatalogueEntry>();
             var armour = entry.Armour;
@@ -584,7 +601,7 @@ public static class MatchReadiness
                 MeleeWeaponInjuryDice = Dice(melee?.InjuryDice ?? 0, who, $"{melee?.Name}'s INJURY DICE", without),
                 RangedWeaponKeywords = ranged is null ? [] : WithAmmunition(Played(ranged), ammoFirst),
                 MeleeWeaponKeywords = melee is null ? [] : Played(melee),
-                MeleeWeaponCleave = melee is null ? 0 : Cleave(melee, who, without),
+                MeleeWeaponCleave = melee is null ? 0 : Math.Max(upgradeCleave, Cleave(melee, who, without)),
                 RangedWeaponBlast = ranged is null ? 0 : BlastOf(ranged, who, without),
                 ImperviousArmour = impervious,
                 SecondRangedWeapon = guns.Count > 1 ? Loaded(Ready(guns[1], ranged: true, who, without), ammoSecond, who, without) : null,
@@ -625,7 +642,7 @@ public static class MatchReadiness
                 UndeadFortitude = abilities.Contains(UndeadFortitude),
                 AbioticLife = abilities.Contains(AbioticLife),
                 Stealthy = abilities.Contains(StealthGenerator),
-                HuntsTheTough = abilities.Contains(Mubarizun),
+                HuntsTheTough = upgradeHunts || abilities.Contains(Mubarizun),
                 CounterCharge = upgradeCounter || abilities.Contains(CounterCharge),
                 MementoMori = abilities.Contains(MementoMori),
                 Tramples = abilities.Contains(TrampleAction),
@@ -634,6 +651,7 @@ public static class MatchReadiness
                 LaysOnHands = abilities.Contains(LayingOnHands),
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
+                Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
             };
             models.Add(Unburdened(ready, abilities, grenade));
         }
@@ -703,16 +721,16 @@ public static class MatchReadiness
     private const string Mubarizun = "Mubarizun";
     private const string CounterCharge = "Counter-Charge";
     private const string MementoMori = "Memento Mori";
+    private const string Mehteran = "Mehterân";
     private const string Corpulent = "Corpulent";
     private const string ArtificialLife = "Artificial Life";
-    private const string NailedCross = "Nailed Cross";
-    private static readonly string[] NailedCrossKit = ["iron-capirote", "gas-mask"];
     // Roster stage R6d (U120).
     private const string TeethAndClaws = "Teeth & Claws";
     private const string TeethAndClawsLion = "Teeth and Claws";
     private const string FeebleFlailing = "Feeble Flailing";
     private const string CrushingBlows = "Crushing Blows";
-    private const string PoisonStingers = "Poison Stingers";
+    // Rules 1.1 renamed Poison Stingers (mechanically unchanged).
+    private const string PoisonStingers = "Insectile Stingers";
     private const string OverwhelmingHorde = "Overwhelming Horde";
     private const string TrampleAction = "Trample ACTION";
     // Roster stage R6e (U121).
@@ -746,7 +764,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, NailedCross,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
@@ -832,6 +850,9 @@ public static class MatchReadiness
         ["SCATTER"] = "Scatter",
         // Roster stage R5 (U104): DEADLY Injury Rolls are 3D6.
         ["DEADLY"] = "Deadly",
+        // Rules 1.1 (U132): a Success Roll of exactly 2 hits the attacker. INNATE matters only in a campaign.
+        ["FUMBLE"] = "Fumble",
+        ["INNATE"] = "",
     };
 
     // Roster stage R4a: the NEGATE values the engine plays, by the book's word, with the engine's name, in its order.
@@ -872,8 +893,8 @@ public static class MatchReadiness
     // What a model takes from its keywords and battlekit: NEGATE values and traits.
     private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits);
 
-    // A keyword the engine plays on the model: a played NEGATE, a trait, or HELD and CONSUMABLE (HELD's one hand is the
-    // builder's, p. 55; CONSUMABLE matters only in a campaign, p. 53). Adds it and says so.
+    // A keyword the engine plays on the model: a played NEGATE, a trait, or HELD, CONSUMABLE and INNATE (HELD's one hand is
+    // the builder's, p. 55; CONSUMABLE, p. 53, and INNATE, rules 1.1, matter only in a campaign). Adds it and says so.
     private static bool Gain(KeywordUse k, Gains gains)
     {
         // DEMONIC is NEGATE FIRE below, and a keyword Finish the Fallen looks for (roster stage R6a).
@@ -890,7 +911,7 @@ public static class MatchReadiness
             gains.Traits.Add(trait);
             return true;
         }
-        return k.Id is "HELD" or "CONSUMABLE";
+        return k.Id is "HELD" or "CONSUMABLE" or "INNATE";
     }
 
     // Roster stage R5b (U106): equipment whose own rule the engine plays, by catalogue id: dice added to the model's
@@ -949,7 +970,8 @@ public static class MatchReadiness
     // an Alaybozan, Halberd-Gun, Jezzail or Siege Jezzail (even the Alaybozan, which has SHRAPNEL; Warbands p. 76).
     private static readonly string[] AlchemicalGuns = ["alaybozan", "halberd-gun", "jezzail", "siege-jezzail"];
 
-    private static bool TakesAmmunition(CatalogueEntry ammunition, CatalogueEntry gun) => ammunition.Id == "alchemical-ammunition"
+    // Rules 1.1: Corrosive Ammunition goes on the same four guns.
+    private static bool TakesAmmunition(CatalogueEntry ammunition, CatalogueEntry gun) => ammunition.Id is "alchemical-ammunition" or "corrosive-ammunition"
         ? AlchemicalGuns.Contains(gun.Id)
         : !gun.Keywords.Any(k => k.Id is "BLAST" or "FIRE" or "GAS" or "SHRAPNEL");
 

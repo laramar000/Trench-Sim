@@ -63,7 +63,9 @@ public class UnitFiguresTests
         Assert.Contains("Heretic Priest", known);
         Assert.Contains("Brand-Sworn Heavy Infantry", known);
         Assert.Contains("Assault Beast", known);
-        Assert.Contains("Wretched", known);
+        // Rules 1.1 renamed both Wretched entries; they share one figure.
+        Assert.Contains("Wretched of the Legions", known);
+        Assert.Contains("Wretched of the Court", known);
         Assert.Contains("Night Commando", known);
         Assert.Contains("Chorister", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();

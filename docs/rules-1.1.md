@@ -61,7 +61,56 @@ a rule that 1.1 changed names this file instead.
 
 ## Stage 4: battlekit and warbands (roster data)
 
-Filled in as the data is changed.
+New entries cite the changelog as their source; entries that only changed keep their 1.0.2 source with the new values.
+Readings are in U135.
+
+| Change | What the build does | Status |
+|---|---|---|
+| New keywords FUMBLE, INNATE, LIMITED POTENTIAL, MERCENARY, SIN MARKERS, UNPROMOTABLE | In the keyword list; FUMBLE played (U132), INNATE needs nothing in a match | Done |
+| FUMBLE on frag, gas, incendiary, molotov, parasite, demonic aura and holy grenades, and Jaws of Iron | Keyword added | Done |
+| Machine Gun 40 ducats; Incendiary Grenades 10 ducats; Book of Battle Prayers 4, Great Banner 6, Mobile Grand Cannon 8, Smokescreen 4 Glory | Prices changed, the Envy list's copies too | Done |
+| Tormentor Chain is an armoury item (Heretics 3 Glory, Limit 2; Court 3 Glory, Hell Knights and Fallen Saint, Limit 2) | No longer campaign-only; in both armouries | Done |
+| Pit Brand INNATE; Trench Dog called Trench Companion; Sniper Scope wording | Data | Done |
+| A Bayonet needs a bayonet lug and does not count as a melee weapon | Builder check | Done |
+| Principality: Combat Engineer Ranged +1, Melee +0; failing to defuse a mine no longer sets it off (Engineer and Sapper); Trench Mole note | Data (mines are only placed by the Trench Warfare scenario, not by models) | Done |
+| Pilgrims: War Prophet 90, Stigmatic Nun 60 | Prices | Done |
+| Pilgrims: Great Flail/Scourge (15 ducats, Limit 1, 2-handed, +1 DICE, +1 INJURY DICE, CUMBERSOME, HEAVY) | New weapon, played | Done |
+| Pilgrims: Nailed Cross becomes the Sanctified Giant's own INNATE equipment, NEGATE FEAR, GAS, SHRAPNEL | Equipment, played as before (U135) | Done |
+| Pilgrims: Bodyguard does not work against an attack that hits several models (Sanctified Giant, Corpse Guard) | Wording; Bodyguard is not played | Data |
+| Pilgrims: Castigator gains Path of Righteousness | Named, not played (PILGRIM's Dash limit is not played either) | Data |
+| Pilgrims: Martyrdom Device 25 ducats, now equipment with BLAST 3", CONSUMABLE, SHRAPNEL | Price and keywords; the Trigger ACTION is played as before (U115); its SHRAPNEL marker is not added | Data |
+| Pilgrims: Minehelm (10 ducats, a Prisoner with a Martyrdom Device) | New equipment; refused in matches by name; the builder does not check the device | Data |
+| Pilgrims: Reliquary Walker loses Symphony of Slaughter | Ability removed | Done |
+| Sultanate: Alaybozan 10 ducats and SHOTGUN | Played | Done |
+| Sultanate: Alchemical Ammunition can move between models in a campaign | Wording | Done |
+| Sultanate: Alchemical Fire, Al-inbiq Kit | New equipment; refused in matches by name | Data |
+| Sultanate: Corrosive Ammunition (10 ducats, Limit 5, ARMOUR PIERCING on the four alchemical guns) | Played (U135) | Done |
+| Sultanate: Cloak of the Mountain gives -1 DICE more in Cover | Played (U135) | Done |
+| Sultanate: Flame Cannon ASSAULT and friends near its targets hit | Data (the flame line is not played) | Data |
+| Sultanate: Gas Grenades in the armoury, Limit 4 | Added at 10 ducats, marked unverified: the changelog gives no price | Data |
+| Sultanate: Halberd-Gun 30 ducats, ELITE, Limit 2, Shield Combo, +1 INJURY DICE, HEAVY | Played (Envy's copy too) | Done |
+| Sultanate: Thunder Bombard +1 DICE | Data (the weapon is not played) | Data |
+| Sultanate: Yuzbasi 75 ducats and always STRONG; Janissary Veteran 5 ducats for Mehteran; Janissaries swap Counter-Charge for Mehteran | Played (U135) | Done |
+| Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
+| Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is named | Data |
+| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Not played | Not modelled |
+| Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
+| Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
+| Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
+| Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Wording (Infection Markers are not built) | Not modelled |
+| Cult: Plague Knight must have armour | Already checked by the builder | Done |
+| Cult: Fly Thralls removed; Thralls take strains (Bursting Gut, Swarm Host, Leech Grip, Tapeworm Throng) | Fly Thrall gone; strains are upgrades; Swarm Host refused in matches, the others named | Data |
+| Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb and the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
+| Court: Bound Gatling Gun, Iron Maiden Flail, Jaws of Iron, Sin Vessel | New kit | Data |
+| Court: Arquebus 18"/Melee; Forked Abyssal Sword 35; Serpent Assault Gun 45; Ophidian Rifle IGNORE COVER and LONG RANGE; Restraining Muzzle; Torture Instrument 10 ducats, DEMONIC only, Torture ACTION | Data | Done |
+| Court: spells paid with SIN MARKERS, Mortal Suffering, Perversion of God's Law, Black Heart and Raining Blood for every list, Slavemaster wording | Faction rules and powers in the data; spells are not played | Not modelled |
+| Court: Praetor Beacon of Corruption; Sorcerer 85 ducats, LEADER for 5, Burning Inferno for every Sorcerer; Hell Knight FEAR for 5 and Infernal Challenge | Data; LEADER, FEAR and Infernal Challenge played | Done |
+| Court: Shadow Hunter cannot have shields, Bow of Lethe HELD and INNATE, Left-Hand Path reworked | Builder check and data | Done |
+| Court: Pit Locust's stingers renamed | Played as before | Done |
+| Court: Chain Fiend 35 ducats, Glory Lost instead of Hateful and Torturer | Data (Hateful is no longer on any entry; the engine keeps it, U125) | Done |
+| Court: Wretched of the Court, Goaded Forth | Renamed (the figure follows); ability named | Done |
+| Court: Fallen Saint Melee +2, NEGATE CUMBERSOME and DIFFICULT TERRAIN, a Tormentor Chain in one arm, Relentless, Totemic, Aura of Sin in place of the sin auras | Data; the chain is allowed by the builder | Data |
+| Mercenaries (MERCENARY, INNATE kit, Witchburner, Ammo Monk, Observer, Scripture Guardian, Goetic Warlock) | The roster format has no hiring | Not modelled |
 
 ## Stage 5: campaigns
 

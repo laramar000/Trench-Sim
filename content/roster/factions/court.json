@@ -13,8 +13,18 @@
   },
   {
    "name": "Goetic Powers",
-   "summary": "ELITE models can have Goetic Powers (abilities and spells), as many as their entry says. Spells are paid for in BLOOD MARKERS from any models without CULT or DEMONIC, anywhere; no Success Roll; the same spell at most once per Activation.",
+   "summary": "ELITE models can have Goetic Powers (abilities and spells), as many as their entry says. Since rules 1.1 a spell is paid for by removing that many SIN MARKERS from friendly DEMONIC models on the battlefield; no Success Roll; the same spell at most once per Activation.",
    "page": 147
+  },
+  {
+   "name": "Mortal Suffering",
+   "summary": "When a friendly DEMONIC model would place a BLOOD MARKER on an enemy, a SIN MARKER is placed by the DEMONIC model instead.",
+   "page": 12
+  },
+  {
+   "name": "Perversion of God's Law",
+   "summary": "When the opponent would place a BLOOD MARKER by a friendly DEMONIC model that has a SIN MARKER, they may remove 1 SIN MARKER from it instead.",
+   "page": 12
   }
  ],
  "models": [
@@ -69,7 +79,26 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+    },
+    {
+     "id": "black-heart",
+     "name": "Black Heart (Spell, cost 1)",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "maxPerWarband": 2,
+     "note": "cast before its Success or Risky roll: +1 DICE"
+    },
+    {
+     "id": "raining-blood",
+     "name": "Raining Blood (Spell, cost 1-3)",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
     }
    ],
    "source": {
@@ -79,14 +108,21 @@
    },
    "status": "verified",
    "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-   "naming": "keep"
+   "naming": "keep",
+   "abilities": [
+    {
+     "name": "Beacon of Corruption",
+     "summary": "Gains 1 SIN MARKER each time it Activates.",
+     "page": 12
+    }
+   ]
   },
   {
    "id": "sorcerer",
    "name": "Sorcerer",
    "max": 1,
    "cost": {
-    "amount": 75,
+    "amount": 85,
     "currency": "ducats"
    },
    "movementInches": 6,
@@ -117,13 +153,17 @@
    "kitAccess": "armoury",
    "upgrades": [
     {
-     "id": "burning-inferno",
-     "name": "Burning Inferno (Spell, cost 1-3)",
+     "id": "leader",
+     "name": "LEADER",
      "cost": {
-      "amount": 15,
+      "amount": 5,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+     "keywords": [
+      {
+       "id": "LEADER"
+      }
+     ]
     },
     {
      "id": "slavemaster",
@@ -132,14 +172,42 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+    },
+    {
+     "id": "black-heart",
+     "name": "Black Heart (Spell, cost 1)",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "maxPerWarband": 2,
+     "note": "cast before its Success or Risky roll: +1 DICE"
+    },
+    {
+     "id": "raining-blood",
+     "name": "Raining Blood (Spell, cost 1-3)",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+    },
+    {
+     "id": "blessing-of-the-serpent-moon",
+     "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
     }
    ],
    "abilities": [
     {
-     "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-     "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-     "page": 163
+     "name": "Burning Inferno (Spell, cost 1-3)",
+     "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+     "page": 13
     }
    ],
    "kitRules": {
@@ -194,7 +262,7 @@
    "abilities": [
     {
      "name": "Left-Hand Path (Spell, cost 2)",
-     "summary": "Moving into terrain it may vanish and reappear touching another terrain piece over 1\" from enemies (closer to the target if charging).",
+     "summary": "On a Move or Dash ACTION it may vanish and reappear up to 24\" away, over 1\" from enemies (closer to the target if charging); it need not touch terrain.",
      "page": 165
     },
     {
@@ -209,7 +277,10 @@
     }
    ],
    "kitRules": {
-    "note": "A Shadow Hunter cannot have 2-Handed Weapons (not checked by the builder)."
+    "note": "A Shadow Hunter cannot have Shields, nor 2-Handed Weapons (the latter not checked by the builder).",
+    "noCategories": [
+     "shield"
+    ]
    },
    "source": {
     "book": "Warbands of Trench Crusade",
@@ -262,7 +333,48 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+    },
+    {
+     "id": "black-heart",
+     "name": "Black Heart (Spell, cost 1)",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "maxPerWarband": 2,
+     "note": "cast before its Success or Risky roll: +1 DICE"
+    },
+    {
+     "id": "raining-blood",
+     "name": "Raining Blood (Spell, cost 1-3)",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+    },
+    {
+     "id": "fear",
+     "name": "Fearsome",
+     "cost": {
+      "amount": 5,
+      "currency": "ducats"
+     },
+     "keywords": [
+      {
+       "id": "FEAR"
+      }
+     ]
+    },
+    {
+     "id": "infernal-challenge",
+     "name": "Infernal Challenge (Ability)",
+     "cost": {
+      "amount": 10,
+      "currency": "ducats"
+     },
+     "note": "+1 INJURY DICE to its attacks against TOUGH models"
     }
    ],
    "abilities": [
@@ -288,7 +400,7 @@
   },
   {
    "id": "wretched",
-   "name": "Wretched",
+   "name": "Wretched of the Court",
    "cost": {
     "amount": 20,
     "currency": "ducats"
@@ -312,6 +424,11 @@
      "name": "Law of Hell",
      "summary": "If it takes an enemy ELITE model Out of Action it goes free: removed from the game and the roster.",
      "page": 167
+    },
+    {
+     "name": "Goaded Forth",
+     "summary": "+1 DICE to its Dash roll while a friendly Chain Fiend within 8\" is in its line of sight.",
+     "page": 13
     }
    ],
    "kitRules": {
@@ -361,7 +478,7 @@
    "kitAccess": "armoury",
    "abilities": [
     {
-     "name": "Poison Stingers",
+     "name": "Insectile Stingers",
      "summary": "May make Melee Attacks without a weapon, with CLEAVE 2 and SHRAPNEL.",
      "page": 168
     }
@@ -395,7 +512,7 @@
    "id": "chain-fiend",
    "name": "Chain Fiend",
    "cost": {
-    "amount": 30,
+    "amount": 35,
     "currency": "ducats"
    },
    "movementInches": 6,
@@ -417,14 +534,9 @@
    "kitAccess": "armoury",
    "abilities": [
     {
-     "name": "Hateful",
-     "summary": "Activating over 1\" from enemies with a non-CULT, non-DEMONIC enemy in sight within 12\", it must charge the closest one (standing up first).",
-     "page": 169
-    },
-    {
-     "name": "Torturer",
-     "summary": "May attack a non-DEMONIC friend instead, and then cannot attack again that Activation.",
-     "page": 169
+     "name": "Glory Lost",
+     "summary": "+1 DICE to its Melee Attacks while friendly Chain Fiends on the battlefield have 3 or more SIN MARKERS between them.",
+     "page": 13
     }
    ],
    "kitRules": {
@@ -449,7 +561,7 @@
    "movementInches": 6,
    "movementType": "infantry",
    "ranged": null,
-   "melee": 3,
+   "melee": 2,
    "armour": -3,
    "baseMm": [
     60
@@ -473,6 +585,14 @@
     },
     {
      "id": "TOUGH"
+    },
+    {
+     "id": "NEGATE",
+     "value": "CUMBERSOME"
+    },
+    {
+     "id": "NEGATE",
+     "value": "DIFFICULT TERRAIN"
     }
    ],
    "kitAccess": "armoury",
@@ -483,14 +603,23 @@
      "page": 170
     },
     {
-     "name": "Demonic Aura",
-     "summary": "One aura set by the warband's Deadly Sin (see the sin's list).",
-     "page": 170
+     "name": "Relentless",
+     "summary": "Its Movement is not halved when it stands up.",
+     "page": 14
+    },
+    {
+     "name": "Totemic",
+     "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+     "page": 14
+    },
+    {
+     "name": "Aura of Sin",
+     "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+     "page": 14
     }
    ],
    "kitRules": {
     "noCategories": [
-     "ranged",
      "grenade",
      "shield",
      "armour",
@@ -502,7 +631,15 @@
      "twoHandedArms": 1,
      "maxTwoHanded": 1
     },
-    "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+    "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+    "onlyKit": [
+     {
+      "category": "ranged",
+      "kit": [
+       "tormentor-chain"
+      ]
+     }
+    ]
    },
    "source": {
     "book": "Warbands of Trench Crusade",
@@ -576,10 +713,36 @@
   {
    "kit": "serpent-assault-gun",
    "cost": {
-    "amount": 50,
+    "amount": 45,
     "currency": "ducats"
    },
    "limit": 2,
+   "status": "verified"
+  },
+  {
+   "kit": "tormentor-chain",
+   "cost": {
+    "amount": 3,
+    "currency": "glory"
+   },
+   "limit": 2,
+   "only": [
+    {
+     "model": "hell-knight"
+    },
+    {
+     "model": "fallen-saint"
+    }
+   ],
+   "status": "verified"
+  },
+  {
+   "kit": "bound-gatling-gun",
+   "cost": {
+    "amount": 20,
+    "currency": "ducats"
+   },
+   "limit": 3,
    "status": "verified"
   },
   {
@@ -630,7 +793,7 @@
   {
    "kit": "forked-abyssal-sword",
    "cost": {
-    "amount": 50,
+    "amount": 35,
     "currency": "ducats"
    },
    "limit": 1,
@@ -658,9 +821,28 @@
   {
    "kit": "torture-instrument",
    "cost": {
-    "amount": 8,
+    "amount": 10,
     "currency": "ducats"
    },
+   "only": [
+    {
+     "keyword": "DEMONIC"
+    }
+   ],
+   "status": "verified"
+  },
+  {
+   "kit": "iron-maiden-flail",
+   "cost": {
+    "amount": 4,
+    "currency": "glory"
+   },
+   "limit": 2,
+   "only": [
+    {
+     "model": "hell-knight"
+    }
+   ],
    "status": "verified"
   },
   {
@@ -690,10 +872,23 @@
   {
    "kit": "incendiary-grenades",
    "cost": {
-    "amount": 15,
+    "amount": 10,
     "currency": "ducats"
    },
    "limit": 2,
+   "status": "verified"
+  },
+  {
+   "kit": "jaws-of-iron",
+   "cost": {
+    "amount": 5,
+    "currency": "ducats"
+   },
+   "only": [
+    {
+     "model": "chain-fiend"
+    }
+   ],
    "status": "verified"
   },
   {
@@ -851,6 +1046,23 @@
     "amount": 15,
     "currency": "ducats"
    },
+   "stipulations": [
+    "consumable"
+   ],
+   "status": "verified"
+  },
+  {
+   "kit": "sin-vessel",
+   "cost": {
+    "amount": 1,
+    "currency": "glory"
+   },
+   "limit": 1,
+   "only": [
+    {
+     "keyword": "ELITE"
+    }
+   ],
    "stipulations": [
     "consumable"
    ],
@@ -1065,7 +1277,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1096,6 +1308,25 @@
        },
        "maxPerWarband": 1,
        "note": "-1 INJURY DICE to Injury Rolls against it"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -1105,14 +1336,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -1143,13 +1381,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -1158,7 +1400,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1189,13 +1431,41 @@
        },
        "maxPerWarband": 1,
        "note": "-1 INJURY DICE to Injury Rolls against it"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -1255,7 +1525,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1286,6 +1556,47 @@
        },
        "maxPerWarband": 1,
        "note": "-1 INJURY DICE to Injury Rolls against it"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -1320,7 +1631,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -1344,6 +1655,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -1354,14 +1673,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Wrath",
-       "summary": "+1 DICE to Melee Attacks and Dash Risky rolls for friends within 8\" (itself included).",
-       "page": 170
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -1373,7 +1701,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -1387,7 +1723,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Wrath",
-     "summary": "The warband is dedicated to Wrath: its ELITE models can also take the Wrath Goetic Powers, and a Fallen Saint has the Aura of Wrath.",
+     "summary": "The warband is dedicated to Wrath: its ELITE models can also take the Wrath Goetic Powers.",
      "page": 147
     },
     {
@@ -1480,7 +1816,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "coveted-position",
@@ -1508,6 +1844,25 @@
         "currency": "ducats"
        },
        "note": "Cast Spell ACTION: move 1 BLOOD or BLESSING MARKER from a model in sight to itself"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -1517,14 +1872,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -1555,13 +1917,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -1570,7 +1936,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "coveted-position",
@@ -1598,13 +1964,41 @@
         "currency": "ducats"
        },
        "note": "Cast Spell ACTION: move 1 BLOOD or BLESSING MARKER from a model in sight to itself"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -1664,7 +2058,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "what-is-yours-is-mine",
@@ -1674,6 +2068,47 @@
         "currency": "ducats"
        },
        "note": "Cast Spell ACTION: move 1 BLOOD or BLESSING MARKER from a model in sight to itself"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -1708,7 +2143,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -1732,6 +2167,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -1742,14 +2185,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Envy",
-       "summary": "Enemies within 12\" cannot charge its warband's models that are within 1\" of their own warband's models.",
-       "page": 170
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -1761,7 +2213,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -1775,7 +2235,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Envy",
-     "summary": "The warband is dedicated to Envy: its ELITE models can also take the Envy Goetic Powers, and a Fallen Saint has the Aura of Envy.",
+     "summary": "The warband is dedicated to Envy: its ELITE models can also take the Envy Goetic Powers.",
      "page": 147
     },
     {
@@ -1918,7 +2378,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "from": "principality",
@@ -2079,7 +2539,7 @@
     {
      "kit": "incendiary-grenades",
      "cost": {
-      "amount": 15,
+      "amount": 10,
       "currency": "ducats"
      },
      "from": "principality",
@@ -2309,7 +2769,7 @@
     {
      "kit": "book-of-battle-prayers",
      "cost": {
-      "amount": 7,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -2348,7 +2808,7 @@
     {
      "kit": "great-banner-of-the-principality",
      "cost": {
-      "amount": 12,
+      "amount": 6,
       "currency": "glory"
      },
      "from": "principality",
@@ -2414,7 +2874,7 @@
     {
      "kit": "smokescreen",
      "cost": {
-      "amount": 5,
+      "amount": 4,
       "currency": "glory"
      },
      "from": "principality",
@@ -2696,7 +3156,7 @@
     {
      "kit": "incendiary-grenades",
      "cost": {
-      "amount": 15,
+      "amount": 10,
       "currency": "ducats"
      },
      "from": "pilgrims",
@@ -2987,7 +3447,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "from": "sultanate",
@@ -3095,15 +3555,19 @@
     {
      "kit": "halberd-gun",
      "cost": {
-      "amount": 20,
+      "amount": 30,
       "currency": "ducats"
      },
      "from": "sultanate",
      "group": "envious-eyes",
+     "limit": 2,
      "only": [
       {
        "keyword": "ELITE"
       }
+     ],
+     "stipulations": [
+      "shieldCombo"
      ],
      "status": "verified"
     },
@@ -3536,7 +4000,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "call-of-the-flesh",
@@ -3564,6 +4028,25 @@
         "currency": "ducats"
        },
        "note": "before deployment place 3 BLOOD MARKERS on one non-DEMONIC friend. Praetors & Sorcerers only"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -3573,14 +4056,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -3611,13 +4101,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -3626,7 +4120,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "call-of-the-flesh",
@@ -3654,13 +4148,41 @@
         "currency": "ducats"
        },
        "note": "before deployment place 3 BLOOD MARKERS on one non-DEMONIC friend. Praetors & Sorcerers only"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -3720,7 +4242,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "exquisite-pain",
@@ -3730,6 +4252,47 @@
         "currency": "ducats"
        },
        "note": "Cast Spell ACTION: the markers paid go onto a model in sight"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -3764,7 +4327,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -3788,6 +4351,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -3798,14 +4369,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Lust",
-       "summary": "Enemy armour without IMPERVIOUS within 4\" can lose any of its keywords or rules (except base size).",
-       "page": 170
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -3817,7 +4397,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -3831,7 +4419,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Lust",
-     "summary": "The warband is dedicated to Lust: its ELITE models can also take the Lust Goetic Powers, and a Fallen Saint has the Aura of Lust.",
+     "summary": "The warband is dedicated to Lust: its ELITE models can also take the Lust Goetic Powers.",
      "page": 147
     },
     {
@@ -3919,7 +4507,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "light-of-samael",
@@ -3947,6 +4535,25 @@
         "currency": "ducats"
        },
        "note": "cast when taken Down: it stays standing (other effects still apply). Praetors & Sorcerers only"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -3956,14 +4563,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -3994,13 +4608,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -4009,7 +4627,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "light-of-samael",
@@ -4037,13 +4655,41 @@
         "currency": "ducats"
        },
        "note": "cast when taken Down: it stays standing (other effects still apply). Praetors & Sorcerers only"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -4103,7 +4749,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "proud-defiance",
@@ -4113,6 +4759,47 @@
         "currency": "ducats"
        },
        "note": "no Morale Checks while it is on the battlefield"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -4147,7 +4834,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -4171,6 +4858,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -4181,14 +4876,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Pride",
-       "summary": "At the end of its Activation each enemy within 8\" gets 1 BLOOD MARKER.",
-       "page": 171
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -4200,7 +4904,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -4214,7 +4926,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Pride",
-     "summary": "The warband is dedicated to Pride: its ELITE models can also take the Pride Goetic Powers, and a Fallen Saint has the Aura of Pride.",
+     "summary": "The warband is dedicated to Pride: its ELITE models can also take the Pride Goetic Powers.",
      "page": 147
     },
     {
@@ -4302,7 +5014,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -4332,6 +5044,25 @@
        },
        "maxPerWarband": 2,
        "note": "the opponent can spend at most 1 BLOOD MARKER for -1 DICE on its Success Rolls"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -4341,14 +5072,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -4379,13 +5117,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -4394,7 +5136,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -4424,13 +5166,41 @@
        },
        "maxPerWarband": 2,
        "note": "the opponent can spend at most 1 BLOOD MARKER for -1 DICE on its Success Rolls"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -4490,7 +5260,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -4520,6 +5290,47 @@
        },
        "maxPerWarband": 2,
        "note": "the opponent can spend at most 1 BLOOD MARKER for -1 DICE on its Success Rolls"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -4554,7 +5365,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -4578,6 +5389,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -4588,14 +5407,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Sloth",
-       "summary": "Enemies within 8\" treat Minor Hit results as Down.",
-       "page": 171
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -4607,7 +5435,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -4621,7 +5457,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Sloth",
-     "summary": "The warband is dedicated to Sloth: its ELITE models can also take the Sloth Goetic Powers, and a Fallen Saint has the Aura of Sloth.",
+     "summary": "The warband is dedicated to Sloth: its ELITE models can also take the Sloth Goetic Powers.",
      "page": 147
     },
     {
@@ -4709,7 +5545,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -4739,6 +5575,25 @@
        },
        "maxPerWarband": 1,
        "note": "Cast Spell ACTION: one piece of Equipment of an enemy that has not Activated is unusable for the game"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -4748,14 +5603,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -4786,13 +5648,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -4801,7 +5667,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -4831,13 +5697,41 @@
        },
        "maxPerWarband": 1,
        "note": "Cast Spell ACTION: one piece of Equipment of an enemy that has not Activated is unusable for the game"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -4897,7 +5791,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -4917,6 +5811,47 @@
        },
        "maxPerWarband": 1,
        "note": "Cast Spell ACTION: one piece of Equipment of an enemy that has not Activated is unusable for the game"
+      },
+      {
+       "id": "black-heart",
+       "name": "Black Heart (Spell, cost 1)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "maxPerWarband": 2,
+       "note": "cast before its Success or Risky roll: +1 DICE"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -4951,7 +5886,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -4975,6 +5910,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -4985,14 +5928,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Gluttony",
-       "summary": "-1 DICE to rolls for enemies within 8\" that are not CULT or ARTIFICIAL.",
-       "page": 171
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -5004,7 +5956,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -5018,7 +5978,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Gluttony",
-     "summary": "The warband is dedicated to Gluttony: its ELITE models can also take the Gluttony Goetic Powers, and a Fallen Saint has the Aura of Gluttony.",
+     "summary": "The warband is dedicated to Gluttony: its ELITE models can also take the Gluttony Goetic Powers.",
      "page": 147
     },
     {
@@ -5106,7 +6066,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",
@@ -5142,6 +6102,15 @@
        },
        "maxPerWarband": 1,
        "note": "after deployment 1 BLESSING MARKER per enemy model worth 150 ducats or more"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
       }
      ],
      "source": {
@@ -5151,14 +6120,21 @@
      },
      "status": "verified",
      "note": "The warband must include a Praetor or a Sorcerer, or both (not checked by the builder). Goetic Powers: up to 2 Goetic Powers (1 if dedicated to Wrath) (the count is not checked by the builder).",
-     "naming": "keep"
+     "naming": "keep",
+     "abilities": [
+      {
+       "name": "Beacon of Corruption",
+       "summary": "Gains 1 SIN MARKER each time it Activates.",
+       "page": 12
+      }
+     ]
     },
     {
      "id": "sorcerer",
      "name": "Sorcerer",
      "max": 1,
      "cost": {
-      "amount": 75,
+      "amount": 85,
       "currency": "ducats"
      },
      "movementInches": 6,
@@ -5189,13 +6165,17 @@
      "kitAccess": "armoury",
      "upgrades": [
       {
-       "id": "burning-inferno",
-       "name": "Burning Inferno (Spell, cost 1-3)",
+       "id": "leader",
+       "name": "LEADER",
        "cost": {
-        "amount": 15,
+        "amount": 5,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a 36\" Ranged Attack with BLAST (inches = markers paid), FIRE and SCATTER; the model hit gets IGNORE ARMOUR. Sorcerers only"
+       "keywords": [
+        {
+         "id": "LEADER"
+        }
+       ]
       },
       {
        "id": "slavemaster",
@@ -5204,7 +6184,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",
@@ -5240,13 +6220,31 @@
        },
        "maxPerWarband": 1,
        "note": "after deployment 1 BLESSING MARKER per enemy model worth 150 ducats or more"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "blessing-of-the-serpent-moon",
+       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "note": "cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid"
       }
      ],
      "abilities": [
       {
-       "name": "Blessing of the Serpent Moon (Spell, cost 2/4/6)",
-       "summary": "Free. Cast before an Injury Roll for it: -1 INJURY MODIFIER per 2 markers paid.",
-       "page": 163
+       "name": "Burning Inferno (Spell, cost 1-3)",
+       "summary": "Cast Spell ACTION: a 36\" Ranged Attack with FIRE and SCATTER: 1 marker BLAST 1\"; 2 markers BLAST 2\" and ARMOUR PIERCING; 3 markers BLAST 3\" and ARMOUR PIERCING, and a model hit directly takes it with IGNORE ARMOUR.",
+       "page": 13
       }
      ],
      "kitRules": {
@@ -5306,7 +6304,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" sacrifices itself, fights, moves or shoots"
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",
@@ -5342,6 +6340,37 @@
        },
        "maxPerWarband": 1,
        "note": "after deployment 1 BLESSING MARKER per enemy model worth 150 ducats or more"
+      },
+      {
+       "id": "raining-blood",
+       "name": "Raining Blood (Spell, cost 1-3)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "choose as many enemies within 18\" as SIN MARKERS paid; each gets 1 BLOOD MARKER"
+      },
+      {
+       "id": "fear",
+       "name": "Fearsome",
+       "cost": {
+        "amount": 5,
+        "currency": "ducats"
+       },
+       "keywords": [
+        {
+         "id": "FEAR"
+        }
+       ]
+      },
+      {
+       "id": "infernal-challenge",
+       "name": "Infernal Challenge (Ability)",
+       "cost": {
+        "amount": 10,
+        "currency": "ducats"
+       },
+       "note": "+1 INJURY DICE to its attacks against TOUGH models"
       }
      ],
      "abilities": [
@@ -5376,7 +6405,7 @@
      "movementInches": 6,
      "movementType": "infantry",
      "ranged": null,
-     "melee": 3,
+     "melee": 2,
      "armour": -3,
      "baseMm": [
       60
@@ -5400,6 +6429,14 @@
       },
       {
        "id": "TOUGH"
+      },
+      {
+       "id": "NEGATE",
+       "value": "CUMBERSOME"
+      },
+      {
+       "id": "NEGATE",
+       "value": "DIFFICULT TERRAIN"
       }
      ],
      "kitAccess": "armoury",
@@ -5410,14 +6447,23 @@
        "page": 170
       },
       {
-       "name": "Aura of Greed",
-       "summary": "Enemies within 12\" that Charge must charge it if they can reach it simply.",
-       "page": 171
+       "name": "Relentless",
+       "summary": "Its Movement is not halved when it stands up.",
+       "page": 14
+      },
+      {
+       "name": "Totemic",
+       "summary": "A friendly DEMONIC model Activating within 1\" of it gains 1 SIN MARKER.",
+       "page": 14
+      },
+      {
+       "name": "Aura of Sin",
+       "summary": "Enemies within 6\" do not count as friendly models for enemy abilities.",
+       "page": 14
       }
      ],
      "kitRules": {
       "noCategories": [
-       "ranged",
        "grenade",
        "shield",
        "armour",
@@ -5429,7 +6475,15 @@
        "twoHandedArms": 1,
        "maxTwoHanded": 1
       },
-      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed."
+      "note": "Several arms: three 1-Handed Melee Weapons, or two and one 2-Handed; one may be a Tormentor Chain instead.",
+      "onlyKit": [
+       {
+        "category": "ranged",
+        "kit": [
+         "tormentor-chain"
+        ]
+       }
+      ]
      },
      "source": {
       "book": "Warbands of Trench Crusade",
@@ -5443,7 +6497,7 @@
    "specialRules": [
     {
      "name": "Dedicated to Greed",
-     "summary": "The warband is dedicated to Greed: its ELITE models can also take the Greed Goetic Powers, and a Fallen Saint has the Aura of Greed.",
+     "summary": "The warband is dedicated to Greed: its ELITE models can also take the Greed Goetic Powers.",
      "page": 147
     },
     {

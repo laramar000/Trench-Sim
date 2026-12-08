@@ -198,7 +198,7 @@
        "id": "INFILTRATOR"
       }
      ],
-     "note": "a 3rd Trench Mole is allowed if the rest of the warband costs 1,000 ducats or more"
+     "note": "a 3rd Trench Mole is allowed once the warband’s Threshold Value is 1,000 ducats or more (rules 1.1)"
     }
    ],
    "abilities": [
@@ -268,8 +268,8 @@
    },
    "movementInches": 6,
    "movementType": "infantry",
-   "ranged": 0,
-   "melee": 1,
+   "ranged": 1,
+   "melee": 0,
    "armour": -2,
    "baseMm": [
     25
@@ -301,7 +301,7 @@
     },
     {
      "name": "Defuse Mine",
-     "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; a Failure detonates it.",
+     "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; on a Failure it stays (rules 1.1: it no longer detonates).",
      "page": 33
     },
     {
@@ -528,7 +528,7 @@
   {
    "kit": "machine-gun",
    "cost": {
-    "amount": 50,
+    "amount": 40,
     "currency": "ducats"
    },
    "limit": 2,
@@ -675,7 +675,7 @@
   {
    "kit": "incendiary-grenades",
    "cost": {
-    "amount": 15,
+    "amount": 10,
     "currency": "ducats"
    },
    "limit": 2,
@@ -888,7 +888,7 @@
   {
    "kit": "book-of-battle-prayers",
    "cost": {
-    "amount": 7,
+    "amount": 4,
     "currency": "glory"
    },
    "limit": 1,
@@ -921,7 +921,7 @@
   {
    "kit": "great-banner-of-the-principality",
    "cost": {
-    "amount": 12,
+    "amount": 6,
     "currency": "glory"
    },
    "limit": 1,
@@ -977,7 +977,7 @@
   {
    "kit": "smokescreen",
    "cost": {
-    "amount": 5,
+    "amount": 4,
     "currency": "glory"
    },
    "limit": 1,
@@ -1450,8 +1450,8 @@
      },
      "movementInches": 6,
      "movementType": "infantry",
-     "ranged": 0,
-     "melee": 1,
+     "ranged": 1,
+     "melee": 0,
      "armour": -2,
      "baseMm": [
       25
@@ -1483,7 +1483,7 @@
       },
       {
        "name": "Defuse Mine",
-       "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; a Failure detonates it.",
+       "summary": "Moving into a MINED marker or piece: Risky roll to remove MINED; on a Failure it stays (rules 1.1: it no longer detonates).",
        "page": 33
       },
       {
@@ -1911,7 +1911,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "limit": 1,
@@ -2304,7 +2304,7 @@
     {
      "kit": "machine-gun",
      "cost": {
-      "amount": 50,
+      "amount": 40,
       "currency": "ducats"
      },
      "limit": 1,

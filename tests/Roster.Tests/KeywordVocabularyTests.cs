@@ -9,12 +9,15 @@ public class KeywordVocabularyTests
     {
         var loaded = KeywordVocabulary.Load(KeywordVocabulary.DefaultPath());
         Assert.Empty(loaded.Problems);
-        Assert.Equal(56, loaded.Value!.All.Count);
+        Assert.Equal(62, loaded.Value!.All.Count); // 56 from 1.0.2 pp. 52-57 and six new in rules 1.1
         Assert.Equal(KeywordValue.Number, loaded.Value.Find("AUTOMATIC")!.Value);
         Assert.Equal(KeywordValue.Inches, loaded.Value.Find("BLAST")!.Value);
         Assert.Equal(KeywordValue.Text, loaded.Value.Find("NEGATE")!.Value);
         Assert.Equal(KeywordValue.None, loaded.Value.Find("CRITICAL")!.Value);
-        Assert.All(loaded.Value.All, k => Assert.InRange(k.Page, 52, 57));
+        // The six keywords new in rules 1.1 cite the changelog's page 4 (the 1.1 book's pages are not known here).
+        string[] new11 = ["FUMBLE", "INNATE", "LIMITED POTENTIAL", "MERCENARY", "SIN MARKERS", "UNPROMOTABLE"];
+        Assert.All(loaded.Value.All.Where(k => !new11.Contains(k.Id)), k => Assert.InRange(k.Page, 52, 57));
+        Assert.All(new11, id => Assert.Equal(4, loaded.Value.Find(id)!.Page));
     }
 
     [Fact]

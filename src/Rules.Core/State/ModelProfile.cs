@@ -250,6 +250,10 @@ public sealed record ModelProfile
     // (ModelState.Hidden).
     public bool Hides { get; init; }
 
+    // Rules 1.1 Mehteran (U135): +1 more DICE on its Dash roll while a friendly Musical Instrument is within 4" (the
+    // instrument's own +1 still counts).
+    public bool Mehteran { get; init; }
+
     // ---- Roster stage R6e (U121): ACTIONS that help friends ----
 
     // Enforced Orthodoxy ACTION (Warbands p. 55): a Risky Success Roll at +1 DICE; on a Success every Down friendly model
@@ -514,6 +518,7 @@ public sealed record ModelProfile
                 Horde = Horde,
                 Hateful = Hateful,
                 Hides = Hides,
+                Mehteran = Mehteran,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
@@ -573,6 +578,7 @@ public sealed record ModelProfile
                 Horde = Horde,
                 Hateful = Hateful,
                 Hides = Hides,
+                Mehteran = Mehteran,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
@@ -632,6 +638,7 @@ public sealed record ModelProfile
             Horde = Horde,
                 Hateful = Hateful,
                 Hides = Hides,
+                Mehteran = Mehteran,
             EnforcesOrthodoxy = EnforcesOrthodoxy,
             LaysOnHands = LaysOnHands,
             Martyrdom = Martyrdom,

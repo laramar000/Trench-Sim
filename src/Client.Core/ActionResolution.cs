@@ -286,10 +286,17 @@ public sealed class ResolutionLog
             case DashRolled d:
                 // Roster stage R5d (U108): the Dash roll's die from a Musical Instrument within 4" (worked out from the
                 // positions by the rules; here it is what the roll has beyond the markers).
-                if (d.Check.NetDice - action.Dice.Sum(p => p.Value) == 1 && setup is not null
+                // Rules 1.1 (U135): with Mehteran, 2 dice: the instrument's and Mehteran's.
+                var dashExtra = d.Check.NetDice - action.Dice.Sum(p => p.Value);
+                var mehteran = setup?.Models.FirstOrDefault(x => x.Id == d.Model)?.Profile?.Mehteran == true;
+                if (dashExtra == (mehteran ? 2 : 1) && setup is not null
                     && setup.Models.Any(m => m.Seat == setup.Models.First(x => x.Id == d.Model).Seat && m.Profile?.Fanfare == true))
                 {
                     action.Dice.Add(new("Musical Instrument within 4\"", 1));
+                    if (mehteran)
+                    {
+                        action.Dice.Add(new("Mehteran", 1));
+                    }
                 }
                 Success(seq, action, d.Check, setup, "Risky roll", "DASH", "DASH FAILED");
                 break;
@@ -430,7 +437,7 @@ public sealed class ResolutionLog
     }
 
     // The shot's modifiers as they apply with the weapon's keywords (roster stage R2: IGNORE ..., SHOTGUN).
-    // Roster stage R5d (U108): a target with a Cloak of the Mountain makes Cover -2 DICE.
+    // Roster stage R5d (U108), rules 1.1 (U135): a target with a Cloak of the Mountain in Cover: -1 DICE more.
     private void ShotParts(MatchSetup? setup, ModelId attacker, bool longRange, string? coverId, bool elevated, ModelId? target = null)
     {
         var keywords = Armed(setup, attacker, AttackKind.Ranged, _current!.Weapon)?.RangedWeaponKeywords ?? WeaponKeywords.None;
@@ -456,7 +463,7 @@ public sealed class ResolutionLog
         }
         if (applied.Cover != 0)
         {
-            _current!.Dice.Add(new($"Cover ({(coverId == Rules.Core.TurnSequence.CoverKeyword ? "its COVER keyword" : coverId)}){(cloaked ? ", Cloak of the Mountain" : "")}", -applied.Cover));
+            _current!.Dice.Add(new($"Cover ({(coverId == Rules.Core.TurnSequence.CoverKeyword ? "its COVER keyword" : coverId)}){(cloaked ? (applied.Cover > 1 ? ", Cloak of the Mountain" : ": ignored, Cloak of the Mountain") : "")}", -applied.Cover));
         }
         _current!.ShotgunInjury = applied.ShotgunInjury;
     }

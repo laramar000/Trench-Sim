@@ -82,7 +82,8 @@ public static class AttackDice
     // Roster stage R2: a Ranged Attack's Success Roll dice from the declared facts and the weapon's keywords (IGNORE
     // COVER, IGNORE LONG RANGE, IGNORE ELEVATED POSITION; SHOTGUN at Long Range moves the -1 to the Injury Roll as
     // InjuryLater), with the attacker's own dice. Without keywords this is ShotBonus, ShotPenalty and OwnDice.
-    // Roster stage R5d (U108): a target that BlendsIn (a Cloak of the Mountain) makes Cover -2 DICE.
+    // Roster stage R5d (U108): a target that BlendsIn (a Cloak of the Mountain) makes Cover -2 DICE; since rules 1.1
+    // (U135) it is -1 DICE more while the target is in Cover, also against a weapon that ignores Cover.
     // Roster stage R5e (U109): whispers, the target is the Urn of the Bitter Ashes' bearer or within 3" of it: -1 DICE.
     // Roster stage R6b (U118): aim, the +2 DICE of a successful Aim ACTION.
     // Roster stage R6c (U119): a target with a Stealth Generator: -1 DICE.
@@ -95,7 +96,8 @@ public static class AttackDice
     }
 
     // Each Success Roll modifier of a shot as it applies with these keywords: +1 Elevated, 1 penalty die each for Long
-    // Range and Cover, and SHOTGUN's -1 INJURY DICE at Long Range.
+    // Range and Cover, and SHOTGUN's -1 INJURY DICE at Long Range. Rules 1.1 (U135): a cloaked target in Cover adds one
+    // more penalty die, which IGNORE COVER does not remove.
     public static (int Elevated, int LongRange, int Cover, int ShotgunInjury) ShotModifiers(WeaponKeywords k, bool longRange, bool inCover, bool elevated, bool blendsIn = false)
     {
         var far = longRange && !k.HasFlag(WeaponKeywords.IgnoreLongRange);
@@ -103,7 +105,7 @@ public static class AttackDice
         return (
             ShotBonus(elevated && !k.HasFlag(WeaponKeywords.IgnoreElevatedPosition)),
             far && !shotgun ? ShotPenalty(true, false) : 0,
-            ShotPenalty(false, inCover && !k.HasFlag(WeaponKeywords.IgnoreCover)) * (blendsIn ? 2 : 1),
+            ShotPenalty(false, inCover && !k.HasFlag(WeaponKeywords.IgnoreCover)) + (blendsIn && inCover ? 1 : 0),
             shotgun ? -1 : 0);
     }
 

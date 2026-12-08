@@ -104,8 +104,9 @@ included.
 **Arms (`kitRules.arms`, for a model with more than two arms).** `count` (3 or more: weapons it can carry),
 `twoHandedArms` (1 or 2: arms a 2-handed weapon uses), `heavyAsOneHanded` (how many 2-handed HEAVY weapons use one arm),
 `maxTwoHanded`, `maxSameWeapon`. A shield uses one arm and never has Shield Combo. These replace the p. 69 hand limits
-for ranged, melee and shields: the Amalgam is `{ count 6, twoHandedArms 2, heavyAsOneHanded 2, maxSameWeapon 2 }`
-(Warbands p. 140), the Fallen Saint `{ count 3, twoHandedArms 1, maxTwoHanded 1 }` (p. 170).
+for ranged, melee and shields: the Fallen Saint is `{ count 3, twoHandedArms 1, maxTwoHanded 1 }` (p. 170). The
+Amalgam had `{ count 6, twoHandedArms 2, heavyAsOneHanded 2, maxSameWeapon 2 }` (Warbands p. 140) until rules 1.1 gave it
+its own weapons only; no entry uses `heavyAsOneHanded` or `maxSameWeapon` now, but the validator keeps them.
 
 **Armoury item.** `kit` (a catalogue id), `cost`, `limit` (whole warband), `limitPerModel`, `only` (`[{ "keyword" }
 or { "model" }]`: any one of them qualifies), `stipulations` (`bayonetLug`, `needsBayonetLug`, `shieldCombo`,
