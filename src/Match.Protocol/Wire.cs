@@ -406,6 +406,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.ForwardPositions)),
             (typeof(SpendMarkers), nameof(SpendMarkers.Bloodbath)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Bloodbath)),
         ];

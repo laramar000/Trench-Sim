@@ -903,3 +903,11 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   the set (the preview has no path, so no order; a stage-1 leftover). RulesGaps lost the openings line. Map generator
   and blocking-terrain map check (U85) still ask for the whole base (map ids unchanged). Essentials 2,431/0; hotseat
   UI check 47/0. Rules 1.1 complete except what `docs/rules-1.1.md` marks Data or Not modelled.
+- 2026-12-08, Jason pasted a ChatGPT summary of the waiting rules and asked to "implement the rest that is in the text then
+  do 2 passes over everything added recently for quality and bugs". Plan (in order, each pushed after the essentials):
+  INFILTRATOR/Forward Positions, PILGRIM Dash, Brazen Bull/Alchemist/Amalgam, Bodyguard/Time Slip, Blessing/Infection,
+  mines, Puppet Master/Loudspeakers/Temporal Assassin, then two review passes. The changelog wins where ChatGPT differs.
+  Done: U137 INFILTRATOR (trait from the entry or the Trench Mole, Forward Position, Unseen Advance, Acolyte upgrades) may
+  set up with its whole base within 6" of its zone; Forward Positions (`ModelProfile.ForwardPositions`, Sultanate) the same
+  touching terrain at least 1/2" high; `Placement.CheckDeployment` shared by the server and the client preview. New
+  traits `Infiltrator`, `Elite`, `Pilgrim` (ELITE and PILGRIM for the Dash rule next). Tests `ForwardDeploymentTests`.

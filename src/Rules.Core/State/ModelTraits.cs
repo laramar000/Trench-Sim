@@ -27,4 +27,11 @@ public enum ModelTraits
     Principality = 32,
     Cult = 64,
     Demonic = 128,
+
+    // Rules 1.1 (U137): INFILTRATOR may set up up to 6" outside its deployment zone.
+    Infiltrator = 256,
+
+    // Rules 1.1 (U138): ELITE and PILGRIM, which the PILGRIM Dash rule looks for.
+    Elite = 512,
+    Pilgrim = 1024,
 }

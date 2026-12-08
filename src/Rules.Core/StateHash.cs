@@ -284,6 +284,7 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.ForwardPositions ? ",forwardpositions=yes" : "")
             + (p.Horde ? ",horde=yes" : "")
             // Roster stage R6e: Enforced Orthodoxy and Laying on of Hands, only when present.
             + (p.EnforcesOrthodoxy ? ",orthodoxy=yes" : "")

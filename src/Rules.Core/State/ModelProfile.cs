@@ -145,7 +145,7 @@ public sealed record ModelProfile
     // ---- Roster stage R5b (U106): model keywords ----
 
     private const ModelTraits AllTraits = ModelTraits.Fear | ModelTraits.NegateFear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Leader
-        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic;
+        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim;
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -253,6 +253,9 @@ public sealed record ModelProfile
     // Rules 1.1 Mehteran (U135): +1 more DICE on its Dash roll while a friendly Musical Instrument is within 4" (the
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
+
+    // Rules 1.1 Forward Positions (U137): may set up up to 6" outside its deployment zone, touching terrain at least 1/2" high.
+    public bool ForwardPositions { get; init; }
 
     // ---- Roster stage R6e (U121): ACTIONS that help friends ----
 
@@ -519,6 +522,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
@@ -579,6 +583,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
@@ -639,6 +644,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ForwardPositions = ForwardPositions,
             EnforcesOrthodoxy = EnforcesOrthodoxy,
             LaysOnHands = LaysOnHands,
             Martyrdom = Martyrdom,

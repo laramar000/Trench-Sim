@@ -109,8 +109,9 @@ internal static class Board
     public static PlacementResult CheckPlacement(MatchState state, Seat seat, ModelState model, Point2 at)
     {
         var scenario = ScenarioOf(state)!;
-        var body = new ModelBody(model.Id.Value, at, state.Setup!.ProfileOf(model.Id)!.BaseRadius);
-        return Placement.Check(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId);
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
+        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile);
     }
 
     public static bool IsEngaged(MatchState state, ModelState model)

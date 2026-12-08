@@ -404,6 +404,10 @@ public static class UnitPanel
         {
             parts.Add("Mehteran: Dash +1 DICE more near a Musical Instrument");
         }
+        if (p.ForwardPositions && !p.Traits.HasFlag(ModelTraits.Infiltrator))
+        {
+            parts.Add("Forward Positions: may set up within 6\" of its zone, touching terrain 1/2\" high");
+        }
         if (p.LaysOnHands)
         {
             parts.Add(p.HealingWaters ? "Laying on of Hands ACTION (Z), +1 DICE" : "Laying on of Hands ACTION (Z)");
@@ -469,7 +473,7 @@ public static class UnitPanel
             parts.Add("+1 DICE in melee per friend within 3\" (Overwhelming Horde)");
         }
         // Roster stage R5b (U106): the model keywords the engine plays.
-        foreach (var (trait, words) in new[] { (ModelTraits.Fear, "FEAR"), (ModelTraits.NegateFear, "NEGATE FEAR"), (ModelTraits.Tough, "TOUGH"), (ModelTraits.NegateHeavy, "NEGATE HEAVY"), (ModelTraits.Leader, "LEADER") })
+        foreach (var (trait, words) in new[] { (ModelTraits.Fear, "FEAR"), (ModelTraits.NegateFear, "NEGATE FEAR"), (ModelTraits.Tough, "TOUGH"), (ModelTraits.NegateHeavy, "NEGATE HEAVY"), (ModelTraits.Leader, "LEADER"), (ModelTraits.Infiltrator, "INFILTRATOR: may set up within 6\" of its zone") })
         {
             if (p.Traits.HasFlag(trait))
             {

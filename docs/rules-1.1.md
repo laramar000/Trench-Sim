@@ -32,7 +32,7 @@ a rule that 1.1 changed names this file instead.
 | Jumping over gaps wider than the base and 1" deep | Not modelled (no jumping) | Not modelled |
 | Forced moves defined; out-of-activation actions (no once-per-activation effects, no markers spent against forced rolls) | No such abilities are played yet | Not modelled |
 | "Placed Down" equals "taken Down" | Already one status | Done |
-| INFILTRATOR can always deploy up to 6" outside its zone | Deployment rules not built | Not modelled |
+| INFILTRATOR can always deploy up to 6" outside its zone | Built as the INFILTRATOR setup (U137); Forward Positions too | Done |
 | PILGRIM: a Dash without ELITE must move towards a visible enemy | PILGRIM is not played yet | Data |
 | CONSUMABLE, INFECTION MARKERS, INNATE, LIMITED POTENTIAL, MERCENARY, SIN MARKERS, UNPROMOTABLE | Keyword list updated | Data |
 

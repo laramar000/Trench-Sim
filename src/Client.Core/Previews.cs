@@ -207,8 +207,9 @@ public static class Previews
         {
             facts.Add($"Your deployment zone: {zone}.");
         }
-        var body = new ModelBody(id.Value, at, state.Setup.ProfileOf(id)!.BaseRadius);
-        var result = Placement.Check(scenario.Battlefield, body, Bodies(state, except: id), zone);
+        var profile = state.Setup.ProfileOf(id)!;
+        var body = new ModelBody(id.Value, at, profile.BaseRadius);
+        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile);
         return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 

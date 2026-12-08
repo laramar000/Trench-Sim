@@ -118,7 +118,8 @@ public class MatchReadinessTests
         var ready = Principality(("lieutenant", ["automatic-rifle"])).MatchCheck();
         Assert.True(ready.Ok);
         Assert.Contains(ready.PlayedWithout, w => w.EndsWith("Automatic Rifle's AUTOMATIC", StringComparison.Ordinal));
-        Assert.Contains(ready.PlayedWithout, w => w.Contains("its keywords", StringComparison.Ordinal));
+        // Rules 1.1 (U138): ELITE is played now (the PILGRIM Dash rule looks for it), so the Lieutenant's keywords are all played.
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("its keywords", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -246,11 +247,11 @@ public class MatchReadinessTests
         var lieutenant = Of("principality", "lieutenant", "pistol");
         var ready = lieutenant.MatchCheck();
         // Roster stage R6a (U117): the faction keyword PRINCIPALITY is played too (Onward Christian Soldiers! looks for it).
-        Assert.Equal(ModelTraits.Leader | ModelTraits.Tough | ModelTraits.Principality, Loaded(ready).Traits);
-        Assert.Contains(ready.PlayedWithout, w => w.Contains("its keywords (ELITE)", StringComparison.Ordinal));
+        Assert.Equal(ModelTraits.Leader | ModelTraits.Tough | ModelTraits.Principality | ModelTraits.Elite, Loaded(ready).Traits);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("its keywords (ELITE)", StringComparison.Ordinal));
         Assert.Contains("\"traits\"", ready.ToContentJson("p", "P"), StringComparison.Ordinal);
 
-        Assert.Equal(ModelTraits.NegateFear | ModelTraits.Principality, Loaded(Of("principality", "trench-cleric", "pistol").MatchCheck()).Traits);
+        Assert.Equal(ModelTraits.NegateFear | ModelTraits.Principality | ModelTraits.Elite, Loaded(Of("principality", "trench-cleric", "pistol").MatchCheck()).Traits);
         Assert.Equal(ModelTraits.NegateHeavy | ModelTraits.Principality, Loaded(Of("principality", "mechanized-heavy-infantry").MatchCheck()).Traits);
         var bull = Loaded(Of("sultanate", "brazen-bull").MatchCheck());
         Assert.Equal(ModelTraits.Fear | ModelTraits.Tough | ModelTraits.NegateHeavy, bull.Traits);
@@ -281,7 +282,7 @@ public class MatchReadinessTests
 
         var capirote = Of("pilgrims", "trench-pilgrim", "iron-capirote").MatchCheck();
         Played(capirote, "Iron Capirote");
-        Assert.Equal((ModelTraits.NegateFear, WeaponKeywords.Shrapnel), (Loaded(capirote).Traits, Loaded(capirote).Negates));
+        Assert.Equal((ModelTraits.NegateFear | ModelTraits.Pilgrim, WeaponKeywords.Shrapnel), (Loaded(capirote).Traits, Loaded(capirote).Negates));
 
         var eyes = Of("cult", "corpse-guard", "compound-eyes-helmet").MatchCheck();
         Played(eyes, "Compound Eyes Helmet");
@@ -293,7 +294,7 @@ public class MatchReadinessTests
         abyssinian.AddKit("anfarro");
         var crowned = abyssinian.MatchCheck();
         Played(crowned, "Anfarro");
-        Assert.Equal((2, 3, ModelTraits.Leader | ModelTraits.Tough | ModelTraits.NegateFear | ModelTraits.Principality), (Loaded(crowned).RangedDice, Loaded(crowned).MeleeDice, Loaded(crowned).Traits));
+        Assert.Equal((2, 3, ModelTraits.Leader | ModelTraits.Tough | ModelTraits.NegateFear | ModelTraits.Principality | ModelTraits.Elite), (Loaded(crowned).RangedDice, Loaded(crowned).MeleeDice, Loaded(crowned).Traits));
 
         var monastery = RosterBuilder.Shipped();
         monastery.ChooseFaction("pilgrims");
@@ -395,11 +396,11 @@ public class MatchReadinessTests
         var smoked = cleric.MatchCheck();
         Assert.Empty(smoked.Refused);
         Assert.DoesNotContain(smoked.PlayedWithout, w => w.Contains("Holy Smoke", StringComparison.Ordinal));
-        Assert.Equal((-1, ModelTraits.NegateFear | ModelTraits.Principality), (Loaded(smoked).InjuryDiceTaken, Loaded(smoked).Traits));
+        Assert.Equal((-1, ModelTraits.NegateFear | ModelTraits.Principality | ModelTraits.Elite), (Loaded(smoked).InjuryDiceTaken, Loaded(smoked).Traits));
         Assert.Contains("\"injuryDiceTaken\": -1", smoked.ToContentJson("p", "P"), StringComparison.Ordinal);
 
         var pilgrim = Of("pilgrims", "trench-pilgrim", "zealots-draught").MatchCheck();
-        Assert.Equal((-1, ModelTraits.NegateFear), (Loaded(pilgrim).InjuryDiceTaken, Loaded(pilgrim).Traits));
+        Assert.Equal((-1, ModelTraits.NegateFear | ModelTraits.Pilgrim), (Loaded(pilgrim).InjuryDiceTaken, Loaded(pilgrim).Traits));
 
         var guard = Of("cult", "corpse-guard", "grovelling-devotee", "grovelling-devotee");
         Assert.DoesNotContain(guard.Check().Problems, p => p.Contains("Devotee", StringComparison.Ordinal));
@@ -669,6 +670,9 @@ public class MatchReadinessTests
         Assert.True(Played("pilgrims", "ecclesiastic-prisoner", "Mad Dash", "trench-club").SwiftDash);
         Assert.True(Played("sultanate", "yuzbasi", "Mubarizun", "trench-club").HuntsTheTough);
         Assert.True(Played("sultanate", "janissary", "Mehterân", "trench-club").Mehteran);
+        // Rules 1.1 (U137): Forward Positions (the Sapper's) travels as a flag; INFILTRATOR on the entry is a trait.
+        Assert.True(Played("sultanate", "sapper", "Forward Positions", "alaybozan").ForwardPositions);
+        Assert.True(Loaded(Of("heretics", "night-commando").MatchCheck()).Traits.HasFlag(ModelTraits.Infiltrator));
         // Rules 1.1: the Nailed Cross is the giant's own INNATE equipment, NEGATE FEAR, GAS and SHRAPNEL.
         var giant = Played("pilgrims", "sanctified-giant", "Nailed Cross");
         Assert.True(giant.Negates.HasFlag(WeaponKeywords.Gas) && giant.Negates.HasFlag(WeaponKeywords.Shrapnel));
@@ -762,6 +766,9 @@ public class MatchReadinessTests
             "janissary-veteran" or "silahdar-veteran" => "Janissary Veteran",
             "cleave" => "CLEAVE 2",
             "fear" => "Fearsome",
+            "trench-mole" => "Trench Mole",
+            "forward-position" => "Forward Position",
+            "unseen-advance" => "Unseen Advance",
             _ => "Kavass",
         };
         var plainTrooper = Loaded(Of("heretics", "heretic-trooper", "trench-club").MatchCheck());
@@ -781,10 +788,19 @@ public class MatchReadinessTests
         Assert.Equal(2, With("sultanate", null, "alchemical-lion", "cleave").MeleeWeaponCleave);
         Assert.True(With("sultanate", null, "alchemical-lion", "fear").Traits.HasFlag(ModelTraits.Fear));
         Assert.Equal(0, With("sultanate", "house-of-wisdom", "azeb", "kavass", "trench-club").MeleeDice);
-        // An upgrade the engine does not play is still named.
-        var mole = Of("principality", "yeoman", "pistol");
-        mole.ToggleUpgrade("trench-mole");
-        Assert.Contains(mole.MatchCheck().PlayedWithout, w => w.Contains("Trench Mole", StringComparison.Ordinal));
+        // Rules 1.1 (U137): upgrades that give INFILTRATOR are played through the keyword.
+        Assert.True(With("principality", null, "yeoman", "trench-mole", "pistol").Traits.HasFlag(ModelTraits.Infiltrator));
+        var unseen = With("heretics", "naval-raiders", "heretic-trooper", "unseen-advance", "trench-club");
+        Assert.True(unseen.Traits.HasFlag(ModelTraits.Infiltrator), unseen.Traits.ToString());
+        Assert.False(plainTrooper.Traits.HasFlag(ModelTraits.Infiltrator));
+        // An upgrade the engine does not play (SKIRMISHER) is still named.
+        var fianna = RosterBuilder.Shipped();
+        fianna.ChooseFaction("principality");
+        fianna.ChooseVariant("hibernian-rangers");
+        fianna.Select(fianna.Add("shock-trooper"));
+        fianna.ToggleUpgrade("fianna");
+        Assert.Equal(["fianna"], fianna.Roster.Models.Single().Upgrades);
+        Assert.Contains(fianna.MatchCheck().PlayedWithout, w => w.Contains("Fianna", StringComparison.Ordinal));
     }
 
     // Rules 1.1 roster changes the engine plays or refuses.

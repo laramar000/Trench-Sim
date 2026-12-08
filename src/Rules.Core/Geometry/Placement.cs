@@ -1,3 +1,5 @@
+using Rules.Core.State;
+
 namespace Rules.Core.Geometry;
 
 public enum PlacementRefusal
@@ -71,4 +73,46 @@ public static class Placement
         }
         return PlacementResult.Legal;
     }
+
+    // Deployment: Check, then (rules 1.1, U137) an INFILTRATOR or a model with Forward Positions that only the zone refused
+    // is checked against CheckForward. The server and the client's preview both use this.
+    public static PlacementResult CheckDeployment(Battlefield battlefield, ModelBody body, IEnumerable<ModelBody> others, string? deploymentZoneId, ModelProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        var result = Check(battlefield, body, others, deploymentZoneId);
+        var infiltrator = profile.Traits.HasFlag(ModelTraits.Infiltrator);
+        if (result.Reason != PlacementRefusal.OutsideZone || deploymentZoneId is null || !(infiltrator || profile.ForwardPositions))
+        {
+            return result;
+        }
+        return CheckForward(battlefield, body, deploymentZoneId, needsCover: !infiltrator);
+    }
+
+    public static readonly Length ForwardReach = Length.FromInches(6);
+
+    // Rules 1.1 (U137): an INFILTRATOR (and a model with Forward Positions) may set up outside its deployment zone, with
+    // its whole base within 6" of the zone; Forward Positions also needs the base touching a terrain piece at least 1/2"
+    // high. Called once the other checks of Check have passed and only the zone refused it.
+    public static PlacementResult CheckForward(Battlefield battlefield, ModelBody body, string deploymentZoneId, bool needsCover)
+    {
+        ArgumentNullException.ThrowIfNull(battlefield);
+        ArgumentNullException.ThrowIfNull(body);
+        var zone = battlefield.Zone(deploymentZoneId);
+        if (zone is null)
+        {
+            return PlacementResult.Refuse(PlacementRefusal.UnknownZone, "That is not a deployment zone on this battlefield.", "1.0.2 p. 146", deploymentZoneId);
+        }
+        if (body.Radius > ForwardReach || !zone.Area.CircleWithin(body.Centre, Length.Zero, ForwardReach - body.Radius))
+        {
+            return PlacementResult.Refuse(PlacementRefusal.OutsideZone, ForwardText, "1.1", deploymentZoneId);
+        }
+        if (needsCover && !battlefield.Terrain.Any(t => !t.IsTrench && SightHeights.TopOf(t) >= Cover.MinimumHeight && t.Footprint.CircleTouches(body.Centre, body.Radius)))
+        {
+            return PlacementResult.Refuse(PlacementRefusal.OutsideZone, ForwardCoverText, "1.1", deploymentZoneId);
+        }
+        return PlacementResult.Legal;
+    }
+
+    public const string ForwardText = "Outside its deployment zone, this model must be set up with its whole base within 6\" of the zone.";
+    public const string ForwardCoverText = "Outside its deployment zone, a model with Forward Positions must touch a terrain piece at least 1/2\" high.";
 }

@@ -91,7 +91,7 @@ public sealed record ScenarioRules(
                 "A trench section's length is the longer side of the rectangle around it (U88).",
                 $"Before deployment the defender sets up {Mines.Count} Mine Markers (1\" discs) in the {Mines.PlacementDepth} strip of its zone facing the attacker, {Mines.Duds} of them secret duds known only to the defender and the server (p. 162, U93).",
                 $"A model whose base comes within {Mines.TriggerRange} of a marker halts there and the marker is revealed: a live mine makes an Injury Roll (no Blood Markers) and adds 1 SHRAPNEL marker; a dud does nothing. Then the move goes on unless the model is taken Down.",
-                "Not built yet: the defender's halved ducats and Infiltrators.",
+                "Not built yet: the defender's halved ducats and the card's own Infiltrator rule (Infiltrators set up up to 6\" outside their zone).",
                 "Equal Victory Points are a draw (p. 148, U40).",
                 DeedsCounted,
                 "Victory or Death is a campaign deed and is left out of this one-off game.",
