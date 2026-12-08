@@ -6,7 +6,10 @@ namespace Roster;
 internal static class Json
 {
     public const int Format = 1;
-    public const string RulesVersion = "1.0.2";
+    // Rules 1.1 (2026-12-08): files are written for 1.1; a roster file saved under 1.0.2 is still read (its entries are
+    // looked up in the 1.1 lists).
+    public const string RulesVersion = "1.1";
+    public static readonly string[] ReadsVersions = [RulesVersion, "1.0.2"];
 
     public static bool TryParse(string json, List<string> problems, out JsonDocument? doc)
     {
@@ -34,8 +37,8 @@ internal static class Json
         if (format is not null && format != Format)
             problems.Add($"the {what} has format {format}; this version reads format {Format} only");
         var version = Text(root, "rulesVersion", what, problems);
-        if (version is not null && version != RulesVersion)
-            problems.Add($"the {what} is for rules version {version}; this version supports {RulesVersion} only");
+        if (version is not null && !ReadsVersions.Contains(version))
+            problems.Add($"the {what} is for rules version {version}; this version supports {string.Join(" and ", ReadsVersions)} only");
     }
 
     public static IEnumerable<(JsonElement Item, string At)> Items(JsonElement root, string name, string what, List<string> problems)

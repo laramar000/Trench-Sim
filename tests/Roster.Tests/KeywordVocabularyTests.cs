@@ -51,7 +51,7 @@ public class KeywordVocabularyTests
 
     [Theory]
     [InlineData("""{ "format": 2, "rulesVersion": "1.0.2", "keywords": [] }""", "this version reads format 1 only")]
-    [InlineData("""{ "format": 1, "rulesVersion": "1.6", "keywords": [] }""", "supports 1.0.2 only")]
+    [InlineData("""{ "format": 1, "rulesVersion": "1.6", "keywords": [] }""", "supports 1.1 and 1.0.2 only")]
     [InlineData("""{ "format": 1, "rulesVersion": "1.0.2" }""", "has no \"keywords\" list")]
     [InlineData("""{ "format": 1, """, "not valid JSON")]
     public void AWrongHeaderIsRefused(string json, string expected)

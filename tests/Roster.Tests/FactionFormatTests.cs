@@ -106,11 +106,20 @@ public class FactionFormatTests
         Assert.Equal(["sharpshooter"], again.Value.Models[1].Upgrades);
     }
 
+    // Rules 1.1: a roster saved under 1.0.2 still loads, and is written again as 1.1.
+    [Fact]
+    public void ARosterSavedUnderTheOldRulesStillLoads()
+    {
+        var old = WarbandRoster.Parse("""{ "format": 1, "rulesVersion": "1.0.2", "name": "X", "faction": "testers", "budgetDucats": 700, "models": [] }""");
+        Assert.True(old.Ok, string.Join("; ", old.Problems));
+        Assert.Contains("\"rulesVersion\": \"1.1\"", old.Value!.ToJson(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("""{ "format": 1, "rulesVersion": "1.0.2", "name": "X", "faction": "testers", "budgetDucats": -1, "models": [] }""", "a budget cannot be negative")]
     [InlineData("""{ "format": 1, "rulesVersion": "1.0.2", "name": "X", "budgetDucats": 700, "models": [] }""", "\"faction\" is missing")]
     [InlineData("""{ "format": 1, "rulesVersion": "1.0.2", "name": "X", "faction": "testers", "budgetDucats": 700, "models": [ { "kit": [] } ] }""", "\"entry\" is missing")]
-    [InlineData("""{ "format": 1, "rulesVersion": "1.6", "name": "X", "faction": "testers", "budgetDucats": 700, "models": [] }""", "supports 1.0.2 only")]
+    [InlineData("""{ "format": 1, "rulesVersion": "1.6", "name": "X", "faction": "testers", "budgetDucats": 700, "models": [] }""", "supports 1.1 and 1.0.2 only")]
     public void BadRosterFilesAreRefused(string json, string expected)
     {
         var loaded = WarbandRoster.Parse(json);

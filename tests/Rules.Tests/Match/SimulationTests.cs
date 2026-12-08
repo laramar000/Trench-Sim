@@ -16,28 +16,29 @@ public class SimulationTests
     // version 4 apart from the GloriousDeedCompleted events added, and only the Victory Points those deeds give changed.
     // Re-pinned 2026-12-08 for rules 1.1 (U127 to U134): the objective scoring of stage 3 (U134) changes the points of
     // nearly every match; seed 5 had already changed with the free-strike falls of stage 1 (U130).
+    // Re-pinned again for stage 5: the setup now names rules version 1.1, which is part of every state hash.
     private static readonly Dictionary<int, string> PinnedFinalHashes = new()
     {
-        [1] = "18c8d034078d404416464a7513b00563e6a8b06469e9db83871bd7c4046c2e42",
-        [2] = "c12d93c774082a3e4a8eae060b03b3dda96f64d53dd86b59b4887f2f0a29af1e",
-        [3] = "231684a56bab6cd00a9fe97ea00dac6f1d8960136bb5e65dd31dde6dc266cdaa",
-        [4] = "ddde92371b6293c6861b9bf77e505f4f648074e97c2ae7c21e3821609ea3e0d5",
-        [5] = "6bc4861c2fc101e76eb5ba6a2aca69a890b85c6f4a234fae3bdebed3a39d2019",
-        [6] = "a7f20900be0f76dc2980051a414ab18c943e5235cdc0975534f24457e06ddae9",
-        [7] = "e74d6a239768175fdebecaf2a581f6821265572deb081e022ea7fd6292d2f600",
-        [8] = "b075714805f351ece8d334a867b66b7fb2e3341ea418a05ee1286143d392e9d5",
-        [9] = "973276bce53a51e02916e6e1d411178ad431d2a27693db311c961623708ce34d",
-        [10] = "fbc1666651b31434a48b4794f016f35042422eb4b5edf330097ca85fd86a661e",
-        [11] = "cefa3527fa918487d42a31cb90b54ed8e2334b1152b5b001a2233cbb0d124120",
-        [12] = "0b6029347b964e3a01c53d1081a7021a17c4ae8d86e35fa17c6f11285e98c098",
-        [13] = "75af233888e31cbb7c89201fdcce10fe1697b38b6bf4e3bcbcaff0bc21de551a",
-        [14] = "acc663dad1c2ec1500c85538eb277ae0d9cda920f552d3ee0c0a0448fa59b0d1",
-        [15] = "556bc94f38d012b0231059b7c1b395f927ab0e8ed2cb5a9de1fd354ebadd38e1",
-        [16] = "8efd14c6efe628628334ee64b979a92c2935956f94b97785556d1e6c0a976d82",
-        [17] = "052520a06b856f1d16b2c726f31ce246da55abb211ee44a6b235adc3863c3e77",
-        [18] = "54058e0235d5bd529e704adbab4ecabd3c064ed234ace7560a898c27ea767b20",
-        [19] = "6461606ef2143596a89ee596c1080927ffa4fcb18ea67a0c463857991dc88b6e",
-        [20] = "fd459264c6388a6e255009e01c9c4e36f20daf3345bb590bb743e3c516d8d1fe"
+        [1] = "080d915648262d91c1a4b1d11a126ec9a8aed6fe3b00f3c0165d90f239f7083d",
+        [2] = "4bfa81608a8dfa2b4e52fdba5f4f5504f5105bb140108777126e9f26a90c14a7",
+        [3] = "b11ae4f8bb50465cf5cb0a049dfd50f6f6301b883127e6265f24c43a071b0ca6",
+        [4] = "8f10a2540c3bce75d6ea8caf2caed4bcd52ccf4104aa4cd27bb4f0e1ae67fde9",
+        [5] = "be7e4e57c8b80efd198191597b84221456c4bd5e6f7832bebf10a4b208c92fa3",
+        [6] = "f119454cc37fd4e0a97f973848ee63599d213f341024e595039f3bb1125eef24",
+        [7] = "86ba6453302154547f51dff68a402f62775dde5e3d81d1ce11bf09aefaa08594",
+        [8] = "44bb552190ecd05ebcf6be4a5889b68bcf5cbc42ae1decbde9bcdc44c8370590",
+        [9] = "439caf0f6686fc62354d91b4b04bff7677add6ee9b7262018e0c1fc8909922da",
+        [10] = "a171cbcd678d50f0f14881ecb81578515f11f4cc53c235bafa92e631c956a7c3",
+        [11] = "5ca9278f05176013178dead62e6d8fe13ccf104b3e84c55500980ffbfe88e40c",
+        [12] = "27717322ecaa4a5a5d7bd9bf88be4fd5840ae064bfe85357b91e62958ed300dc",
+        [13] = "3889fed2b2f42b3454ec6a73bc1ab554fc1de58ba180d7c9d7f32ec22238ab9b",
+        [14] = "2472ac24f0cb540de48cac85d68624a8867aa848a5aedfe8a05b3312b2b5b063",
+        [15] = "4b951512b658f6d38247ec67cdca3cbc3f0af34c690e18593d69162ef8a1bf47",
+        [16] = "a543e70c865a55ae591216d4dad2968146a314d3170ee635efe02e92a2d9a104",
+        [17] = "d9b22f7283ffd49326afd47ad38f13544ba01ab60c596a9cb951e0eaf2a7861b",
+        [18] = "c9c8fe626aa52dfb353eb013395145e645102eae373dc738db80d6514adbe013",
+        [19] = "84139c06e2f6cede5a4e2ff1a09569cf81930dc6e4f3736d7a6bca34029fb749",
+        [20] = "4907c7bb4065117313e956033b2993d015b1a530f9d45cde26a5a38798322ac9"
     };
 
     public static TheoryData<int> Seeds() => [.. Enumerable.Range(1, 20)];

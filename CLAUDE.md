@@ -883,3 +883,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   removed (Swarm Host strain, refused in matches), Amalgam reworked (own Devouring Arsenal only; the arms tests went),
   both Wretched renamed (catalog figure keys follow), Pit Locust's stingers renamed. Gas Grenades in the Sultanate
   armoury at 10 ducats are marked unverified (no price given). Essentials 2,426/0.
+  Pushed a50d57a. Stage 5 (version) done: the scenarios' rules version and every roster file say "1.1" (state hashes
+  change: 50 simulation pins redone, golden records regenerated); roster files saved under 1.0.2 still load
+  (`Json.ReadsVersions`) and are written back as 1.1; the builder's source note says 1.1. Essentials 2,427/0; Godot
+  client compiles; no UI check run. Rules 1.1 work complete except the openings rule (owner to choose) and what
+  `docs/rules-1.1.md` marks Data or Not modelled.

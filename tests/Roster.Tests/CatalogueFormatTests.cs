@@ -142,7 +142,7 @@ public class CatalogueFormatTests
     {
         var loaded = Catalogue.Parse("""{ "format": 1, "rulesVersion": "1.6", "entries": [] }""", Vocabulary);
         Assert.False(loaded.Ok);
-        Assert.Contains(loaded.Problems, p => p.Contains("supports 1.0.2 only"));
+        Assert.Contains(loaded.Problems, p => p.Contains("supports 1.1 and 1.0.2 only"));
     }
 
     [Fact]

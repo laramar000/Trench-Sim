@@ -2,9 +2,10 @@
 
 Where each rule used in the first match lives in the official rules. Each item gets a short summary in our own words, under "Summaries of implemented rules", when a milestone implements it. Rulebook text is never pasted here.
 
-- **Rules version targeted:** 1.0.2
+- **Rules version targeted:** 1.1 since 2026-12-08: the 1.0.2 rulebook below with the 1.1 changes listed in
+  `docs/rules-1.1.md` (page references here and in the code are to the 1.0.2 books)
 - **Source:** Trench Crusade Digital Rulebook 1.0.2, the free PDF on the publisher's rules page (https://www.trenchcrusade.com/rules/)
-- **Re-check due:** when version 1.1 is published (announced for late November 2026)
+- **Re-check due:** against the official 1.1 rulebook when it can be read here (the 1.1 work used a community changelog), and when the warband-variant changes come out
 
 ## How these references were checked
 

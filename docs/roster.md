@@ -1,8 +1,9 @@
 # Roster builder data (stages 1 to 4)
 
 The roster builder reads plain JSON content files through `src/Roster`. Rules.Core never sees names, costs or
-keywords: a match still gets only the model profiles built from a roster (stage 5). Rules version: Digital Rulebook
-1.0.2 only. A file for any other version is refused.
+keywords: a match still gets only the model profiles built from a roster (stage 5). Rules version: 1.1 since
+2026-12-08 (the 1.0.2 books with the changes in `docs/rules-1.1.md`). Files are written as 1.1; a file saved under 1.0.2
+is still read, against the 1.1 lists. Any other version is refused.
 
 Stage 1 shipped the catalogue format, the keyword vocabulary and the format checks. Stage 2 adds faction lists,
 rosters and the roster validator. Stage 3 adds the builder screen. Stage 4 enters the official data: the catalogue
@@ -24,7 +25,7 @@ the Goetic Powers open to every Court warband.
 
 Faction keywords use our faction names (Jason, 2026-10-30): PRINCIPALITY, PILGRIM, SULTANATE, HERETIC, CULT, COURT.
 
-Every file starts with `"format": 1` and `"rulesVersion": "1.0.2"`.
+Every file starts with `"format": 1` and `"rulesVersion": "1.1"` (`"1.0.2"` is still read).
 
 ## Keyword values
 

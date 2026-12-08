@@ -13,7 +13,8 @@ namespace Rules.Core.Scenarios;
 public static class ClaimNoMansLand
 {
     public const string ScenarioId = "claim-no-mans-land";
-    public const string RulesVersion = "1.0.2";
+    // Rules 1.1 since 2026-12-08 (docs/rules-1.1.md); page references in the code still name the 1.0.2 books.
+    public const string RulesVersion = "1.1";
     public const int TurnLimit = 4;
     public const string West = "west";
     public const string East = "east";

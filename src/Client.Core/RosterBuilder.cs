@@ -61,7 +61,7 @@ public sealed class RosterBuilder
     private static T Must<T>(Checked<T> loaded) where T : class =>
         loaded.Value ?? throw new InvalidOperationException("Shipped roster data is invalid: " + string.Join("; ", loaded.Problems));
 
-    public const string SourceNote = "Lists from the official books (rules 1.0.2), under our own names. List rules marked \"not checked by the builder\" are yours to follow.";
+    public const string SourceNote = "Lists from the official books with the rules 1.1 changes, under our own names. List rules marked \"not checked by the builder\" are yours to follow.";
 
     public Faction Faction { get; private set; }
 

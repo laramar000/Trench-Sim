@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "rulesVersion": "1.0.2",
+  "rulesVersion": "1.1",
   "source": { "book": "core", "version": "1.0.2", "pages": "52-57" },
   "keywords": [
     { "id": "ACTION", "kind": "tag", "value": "none", "page": 52 },

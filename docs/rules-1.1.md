@@ -112,7 +112,13 @@ Readings are in U135.
 | Court: Fallen Saint Melee +2, NEGATE CUMBERSOME and DIFFICULT TERRAIN, a Tormentor Chain in one arm, Relentless, Totemic, Aura of Sin in place of the sin auras | Data; the chain is allowed by the builder | Data |
 | Mercenaries (MERCENARY, INNATE kit, Witchburner, Ammo Monk, Observer, Scripture Guardian, Goetic Warlock) | The roster format has no hiring | Not modelled |
 
-## Stage 5: campaigns
+## Stage 5: version and records
+
+| Change | What the build does | Status |
+|---|---|---|
+| The build plays rules 1.1 | The scenarios' rules version (in every state hash and record) and the roster files say 1.1; a roster saved under 1.0.2 still loads and is saved again as 1.1; records made before stage 1 are Unverifiable (replay version 4); simulation pins and golden records redone | Done |
+
+## Campaigns
 
 Patrons, the Campaign Phase, promotions, skills and campaign glory-item rules are not modelled (the build plays single
 games). Glory items that a single game uses keep their entries in the roster data, changed in stage 4.
