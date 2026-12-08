@@ -888,3 +888,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (`Json.ReadsVersions`) and are written back as 1.1; the builder's source note says 1.1. Essentials 2,427/0; Godot
   client compiles; no UI check run. Rules 1.1 work complete except the openings rule (owner to choose) and what
   `docs/rules-1.1.md` marks Data or Not modelled.
+  Pushed fffc8b6. Then a fault found by the hot-seat UI check: a match left open by an older build (other rules or
+  replay version) made the local server refuse to start (its Unrecorded stub could not be verified). Fixed in
+  `RecordStore.VerifiesAs`: a record signed with the server's key but made under older rules counts as its own (test
+  `PersistenceTests.AMatchLeftOpenUnderOlderRulesIsRecordedAndTheServerStarts`). This was already possible since
+  stage 1 (replay version 4). Essentials 2,428/0; UI checks (Linux, xvfb): hotseat 47/0, abilities 18/0.

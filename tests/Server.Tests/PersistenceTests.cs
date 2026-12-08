@@ -151,6 +151,24 @@ public sealed class PersistenceTests : IDisposable
         Assert.False(File.Exists(store2.MarkerPath(body.MatchId)));
     }
 
+    // A match left open by an older build (another rules version) is recorded as Unrecorded under its own engine; this
+    // build cannot replay that stub, but it is signed with the server's key, so the server still starts.
+    [Fact]
+    public void AMatchLeftOpenUnderOlderRulesIsRecordedAndTheServerStarts()
+    {
+        var body = TestRecords.Completed();
+        var e = body.Engine;
+        var (key, store) = Open();
+        store.WriteMarker(MarkerFor(body) with { Engine = new RecordEngine("1.0.2", e.StateHashVersion, 3, e.ProtocolVersion, e.Build) });
+        var report = store.Recover();
+        Assert.Equal([body.MatchId], report.Unrecorded);
+        Assert.False(File.Exists(store.MarkerPath(body.MatchId)));
+        var verdict = VerifyWith(key, store.RecordPath(body.MatchId));
+        Assert.Equal((VerdictKind.Unverifiable, VerdictReason.UnsupportedRules), (verdict.Kind, verdict.Reason));
+        // A second start finds nothing left to do.
+        Assert.Empty(new RecordStore(Data, key, null, _log.Add).Recover().Unrecorded);
+    }
+
     [Fact]
     public void RecoveryThatCannotWriteTheStubStopsTheServerRatherThanForget()
     {

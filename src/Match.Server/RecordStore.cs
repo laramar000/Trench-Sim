@@ -328,6 +328,19 @@ public sealed class RecordStore
             return false;
         }
         verdict = result.Kind;
+        // A record made under an older rules version (a match left open before an update, or its Unrecorded stub)
+        // cannot be replayed here, but its signature with this server's key was checked before the version, so it is
+        // this server's own record: recovery takes it rather than refusing to start (rules 1.1, 2026-12-08).
+        if (result is { Kind: VerdictKind.Unverifiable, Reason: VerdictReason.UnsupportedRules, Body: { } older })
+        {
+            var kind = older.Result.Kind switch
+            {
+                RecordKind.Completed => VerdictKind.Completed,
+                RecordKind.Aborted => VerdictKind.Aborted,
+                _ => VerdictKind.Unrecorded,
+            };
+            return older.MatchId == matchId && (expected is null || expected == kind);
+        }
         var genuine = result.Kind is VerdictKind.Completed or VerdictKind.Aborted or VerdictKind.Unrecorded;
         return genuine && result.Body?.MatchId == matchId && (expected is null || expected == result.Kind);
     }
