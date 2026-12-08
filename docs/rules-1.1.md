@@ -40,8 +40,8 @@ a rule that 1.1 changed names this file instead.
 
 | Change | What the build does | Status |
 |---|---|---|
-| Smoke (new): blocks Line of Sight at any height, does not affect movement | New terrain kind | |
-| No 3" minimum between terrain pieces | Map archetype spacing no longer asks 3" between pieces | |
+| Smoke (new): blocks Line of Sight at any height, does not affect movement | A map piece can be Smoke: it blocks every sight line over it, even from a tower, gives no cover, and models walk through it; drawn as a see-through grey cloud. No content map has smoke yet (U133) | Done |
+| No 3" minimum between terrain pieces | The layout check no longer asks 3" between pieces; Trench Lines' 1" from trenches and the ruins' own 3" to 9" stay. Generated maps keep 3" as a choice, so old map ids still make the same maps (U133) | Done |
 | Players alternate placing terrain; golden rules of set-up; boundaries; moving and removing pieces | Our maps are fixed layouts | Not modelled |
 | Hills replaced by raised ground; steep sides over 3" are sheer | No hills on our maps | Not modelled |
 | A trench is a 2" to 4" corridor between raised ground | Our trench sections are drawn as trenches | Not modelled |
@@ -50,7 +50,7 @@ a rule that 1.1 changed names this file instead.
 
 | Change | What the build does | Status |
 |---|---|---|
-| Claim No Man's Land: being within 1" of an objective no longer gives control | Only models on or in the objective count, the most wins (U133) | |
+| Claim No Man's Land: being within 1" of an objective no longer gives control | Only models on or in the objective count, the most wins (U134) | |
 | Claim No Man's Land: Sniper and Cast Them Down deeds removed | Neither was built | |
 | Bloodletting also counts an INFECTION MARKER | Infection Markers not built | Not modelled |
 | Trench Warfare: 6 duds | 6 of the 12 Mine Markers are duds | |

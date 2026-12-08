@@ -157,6 +157,10 @@ public sealed record TerrainBlock
                 {
                     throw new ArgumentException("A trench must be a Low, walkable piece on the ground.", nameof(Depth));
                 }
+                if (_smoke)
+                {
+                    throw new ArgumentException("Smoke cannot be a trench.", nameof(Depth));
+                }
                 if (depth < MinTrenchDepth || depth >= MaxTrenchDepthExclusive)
                 {
                     throw new ArgumentOutOfRangeException(nameof(Depth), "A trench must be at least 1/2\" deep (the least that gives cover, p. 38) and under 3\" (deeper sides must be climbed or jumped, p. 62, which is not built).");
@@ -169,6 +173,32 @@ public sealed record TerrainBlock
     private readonly Length? _depth;
 
     public bool IsTrench => _depth is not null;
+
+    // Rules 1.1 (U133): Smoke is a terrain piece that blocks line of sight at any height and does nothing to movement
+    // (and gives no cover). It is a Low, Open, walkable ground piece (so it moves, deploys and blocks nothing else) with
+    // this flag set; HeightSight blocks every sight ray whose line seen from above passes through its inside. False for
+    // every other piece, which then behaves exactly as before.
+    public bool Smoke
+    {
+        get => _smoke;
+        init
+        {
+            if (value)
+            {
+                if (Profile != TerrainProfile.Low || Surface != SurfaceLevel.Ground || !IsWalkable || Kind != TerrainKind.Open)
+                {
+                    throw new ArgumentException("Smoke must be a Low, Open, walkable piece on the ground.", nameof(Smoke));
+                }
+                if (_depth is not null)
+                {
+                    throw new ArgumentException("Smoke cannot be a trench.", nameof(Smoke));
+                }
+            }
+            _smoke = value;
+        }
+    }
+
+    private readonly bool _smoke;
 
     public static readonly Length MinTrenchDepth = Length.Parse("0.5");
     public static readonly Length MaxTrenchDepthExclusive = Length.FromInches(3);

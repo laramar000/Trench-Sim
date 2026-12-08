@@ -69,4 +69,12 @@ public class TerrainDressTests
         Assert.Equal("terrain:Tower", TerrainDress.TextureKey(tower));
         Assert.Equal("terrain:Cover", TerrainDress.TextureKey(Pieces.First(p => p.Profile == TerrainProfile.Cover)));
     }
+
+    [Fact]
+    public void SmokeIsNotDressedAndSaysWhatItDoes()
+    {
+        // Rules 1.1 (U133): smoke is drawn as a see-through cloud by the battlefield, not dressed as ground.
+        var smoke = new TerrainShape("smoke", new TableRect(4, 4, 8, 8), TerrainProfile.Low, 0.25, false, false, "smoke") { Smoke = true };
+        Assert.Empty(TerrainDress.For(smoke));
+    }
 }

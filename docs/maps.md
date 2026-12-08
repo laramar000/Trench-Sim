@@ -23,9 +23,11 @@ C# code. The format is described at the top of `src/Sim/MapFiles.cs`.
   - Blocking terrain (p. 146, U85): from anywhere a base fits wholly in its deployment zone it must be able to move,
     on the ground, until its centre is out of the zone, and to every Objective. Towers and unwalkable pieces block.
   - Archetype spacing (pp. 65-67, U84, U86), only for a map that names its `archetype`, edge to edge: No Man's Land
-    3" between pieces and trenches wholly in one zone; Decimated Ruins 3" between pieces, ruins (`"ruin": true`)
-    chained within 9", no trenches; Trench Lines one trench network from an edge to the opposite edge, other pieces
-    1" from trenches and 3" from each other. Touching trench sections are one trench.
+    trenches wholly in one zone; Decimated Ruins 3" between ruins (`"ruin": true`), chained within 9", no trenches;
+    Trench Lines one trench network from an edge to the opposite edge, other pieces 1" from trenches. Touching trench
+    sections are one trench. Rules 1.1 removed the general 3" between pieces (U133); the generator still keeps it.
+- **Smoke (rules 1.1, U133):** a `low` piece with `"smoke": true` blocks sight at any height, gives no cover and is
+  walked through as open ground; the client draws it as a see-through grey cloud. No content map uses it yet.
 - **Scenario and map (stage S5):** a scenario's rules are a `ScenarioDefinition` (Rules.Core) with what it needs
   from a map (U87). `ScenarioSetups.OnMap` puts a setup's models on another map, refusing a map not made for the
   scenario or not fitting it. `CreateMatch` may name a `map`; the record keeps the map id and `mapHash`.

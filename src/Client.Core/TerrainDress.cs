@@ -64,9 +64,9 @@ public static class TerrainDress
         var random = new Spread(piece.Id);
         var parts = new List<DressPart>();
         // A trench is drawn as a pit in the ground (BoardView, TrenchPits), not dressed.
-        if (piece.Trench)
+        if (piece.Trench || piece.Smoke)
         {
-            return parts;
+            return parts; // smoke is drawn as a see-through cloud by the battlefield (rules 1.1, U133)
         }
         if (piece.Tower)
         {

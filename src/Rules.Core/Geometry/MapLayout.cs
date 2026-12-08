@@ -33,7 +33,8 @@ public sealed record LayoutProblem(LayoutProblemKind Kind, string Text, string R
 //   Blocking terrain (p. 146): from anywhere a model can be set up in its deployment zone it must be able to leave the
 //   zone (its centre past the zone's edge) and reach every Objective, moving on the ground (towers and impassable or unwalkable pieces block; trenches,
 //   difficult and dangerous ground do not). Checked for a base of the given radius on a 1/4" grid (U85).
-//   Archetype spacing (pp. 65-67), measured edge to edge; trench sections that touch are one trench (U86).
+//   Archetype spacing (pp. 65-67), measured edge to edge; trench sections that touch are one trench (U86). Since rules
+//   1.1 there is no general 3" between pieces (U133): only Trench Lines' 1" from trenches and the ruins' 3" to 9" stay.
 // Pure and deterministic: problems come out in a fixed order.
 public static class MapLayout
 {
@@ -331,20 +332,21 @@ public static class MapLayout
             for (var j = i + 1; j < pieces.Count; j++)
             {
                 var (a, b) = (pieces[i], pieces[j]);
+                // Rules 1.1 (U133): the general 3" between terrain pieces is gone. What stays is each archetype's own
+                // spacing: Trench Lines keeps other pieces 1" from the trenches, and Decimated Ruins sets each ruin 3"
+                // to 9" from the others (U84).
                 long? least;
-                if (a.IsTrench && b.IsTrench)
-                {
-                    // Sections of one trench touch; trenches apart from each other keep the usual spacing on No Man's
-                    // Land and are not limited on Trench Lines (each one connects to the rest).
-                    least = network[a.Id] == network[b.Id] || archetype == Archetype.TrenchLines ? null : Three;
-                }
-                else if (archetype == Archetype.TrenchLines && (a.IsTrench || b.IsTrench))
+                if (archetype == Archetype.TrenchLines && a.IsTrench != b.IsTrench)
                 {
                     least = One;
                 }
-                else
+                else if (archetype == Archetype.DecimatedRuins && ruins.Contains(a.Id) && ruins.Contains(b.Id))
                 {
                     least = Three;
+                }
+                else
+                {
+                    least = null;
                 }
                 if (least is { } d && GapSquared(a.Footprint, b.Footprint) < d * d)
                 {

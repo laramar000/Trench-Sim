@@ -866,3 +866,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `WeaponKeywords.Fumble`, `RangedSuccessRolled.Fumbled`), grenades cannot aim at a point (key 9 dropped from the
   abilities check), climbs cost the height only (U66). ReplayCompatibility 3 -> 4, golden records regenerated, seed 5
   re-pinned. Openings half a base wide: Blocked (touches the charge planner), owner to choose. Essentials 2,417/0.
+  Stage 2 (terrain) done: Smoke (U133: `TerrainBlock.Smoke`, map field `"smoke": true`, blocks every sight ray over
+  it at any height, no cover, walked through; client draws a see-through cloud), the general 3" between pieces gone
+  from `MapLayout` (Trench Lines 1" and ruins 3"-9" stay; the generator keeps 3" so map ids are unchanged). No content
+  map uses smoke yet. Essentials 2,424/0.

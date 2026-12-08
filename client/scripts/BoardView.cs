@@ -3155,6 +3155,15 @@ public partial class BoardView : SubViewportContainer
             {
                 continue;
             }
+            // Rules 1.1 (U133): smoke is a see-through grey cloud over its footprint; decoration only, bodies fall through it.
+            if (piece.Smoke)
+            {
+                foreach (var part in piece.Parts)
+                {
+                    Box(new Vector3((float)part.CentreX, SmokeDrawHeight / 2, (float)part.CentreY), new Vector3((float)part.Width, SmokeDrawHeight, (float)part.Depth), SmokeColour);
+                }
+                continue;
+            }
             var h = (float)piece.Height;
             // Graphics stages G2 and G4: with its texture (rubble, sandbags, stone, timber), a piece is drawn as its models
             // (TerrainDress: a sandbag ring, rough ground with wire, a ruined wall, a timber tower), every part inside the
@@ -3556,6 +3565,11 @@ public partial class BoardView : SubViewportContainer
             BloodRow(model);
         }
     }
+
+    // Rules 1.1 (U133): how a smoke cloud is drawn (it blocks sight at any height; the drawn height is only a look).
+    private const float SmokeDrawHeight = 2.5f;
+
+    private Color SmokeColour => _highContrast ? new Color(0.85f, 0.85f, 0.85f, 0.5f) : new Color(0.62f, 0.62f, 0.60f, 0.45f);
 
     private Color TerrainColour(TerrainShape piece) => _highContrast
         ? piece.Profile switch { TerrainProfile.Wall => new Color(0.75f, 0.75f, 0.75f), TerrainProfile.Cover => new Color(0.5f, 0.5f, 0.5f), _ => new Color(0.3f, 0.3f, 0.3f) }

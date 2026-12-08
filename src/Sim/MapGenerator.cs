@@ -233,7 +233,8 @@ public static class MapGenerator
     }
 
     // Stage S9 (pp. 65-66, U90). Pieces are placed one at a time at random spots on the half-inch grid, each at least
-    // 3" from every piece already down; a piece with no room after its tries is left out, except where a count is
+    // 3" from every piece already down (rules 1.1 no longer ask for this, U133; it is kept as a layout choice, so every
+    // generated map id still makes the same map); a piece with no room after its tries is left out, except where a count is
     // required (Decimated Ruins' six ruined buildings, Trench Warfare's three trench sections).
     private sealed class Layout(MapRandom random)
     {

@@ -352,6 +352,7 @@ public static class Wire
         // Optional flags left out when false, for the same reason (every match before dual-purpose weapons).
         private static readonly HashSet<(Type, string)> OmitWhenFalse =
         [
+            (typeof(TerrainBlock), nameof(TerrainBlock.Smoke)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedAlsoMelee)),
             (typeof(RangedAttackDeclared), nameof(RangedAttackDeclared.Elevated)),
             (typeof(FriendlyTargetChosen), nameof(FriendlyTargetChosen.Elevated)),

@@ -82,9 +82,10 @@ public class MapFileTests
     [Fact]
     public void AMapThatBreaksTheSetUpRulesIsReported()
     {
-        // obj-1 moved to 2" from wall-1 (No Man's Land wants 3", p. 65), and a wall in front of the west zone (p. 146).
+        // obj-1 moved to 2" from wall-1: refused under 1.0.2 (3", p. 65), allowed since rules 1.1 (U133). A wall in front
+        // of the west zone is still refused (p. 146).
         var close = MapFiles.Parse(Edit("\"rect\": [\"10\", \"4\", \"14\", \"8\"]", "\"rect\": [\"10\", \"5\", \"14\", \"9\"]"));
-        Assert.Equal(["'obj-1' and 'wall-1' must be at least 3.000\" apart. (1.0.2 p. 65)"], close.Problems(LargestBase).Select(p => p.ToString()));
+        Assert.Empty(close.Problems(LargestBase));
         var walled = MapFiles.Parse(Edit("\"terrain\": [", "\"terrain\": [\n    { \"id\": \"blocker\", \"rect\": [\"6\", \"0\", \"7\", \"36\"], \"profile\": \"wall\" },"));
         var problems = walled.Problems(LargestBase);
         Assert.Contains(problems, p => p.Kind == Rules.Core.Geometry.LayoutProblemKind.ZoneBlockedIn && p.Ids.SequenceEqual(["west"]));
@@ -93,6 +94,21 @@ public class MapFileTests
         var ruins = MapFiles.Parse(Edit("\"id\": \"obj-5\",", "\"id\": \"obj-5\", \"ruin\": true,"));
         Assert.Equal(["obj-5"], ruins.RuinIds.AsEnumerable());
         Assert.Contains("ruin must be true or false", Assert.Throws<MapFormatException>(() => MapFiles.Parse(Edit("\"id\": \"obj-5\",", "\"id\": \"obj-5\", \"ruin\": 1,"))).Message);
+    }
+
+    [Fact]
+    public void ASmokePieceTravelsAndHashesAndAMapWithoutOneIsUnchanged()
+    {
+        // Rules 1.1 (U133): a low piece marked "smoke" is Smoke; it is written back and changes the map's hash.
+        var plain = MapFiles.Parse(Edit("\"terrain\": [", "\"terrain\": [\n    { \"id\": \"haze\", \"rect\": [\"16\", \"20\", \"20\", \"24\"], \"profile\": \"low\" },"));
+        var smoky = MapFiles.Parse(Edit("\"terrain\": [", "\"terrain\": [\n    { \"id\": \"haze\", \"rect\": [\"16\", \"20\", \"20\", \"24\"], \"profile\": \"low\", \"smoke\": true },"));
+        Assert.True(smoky.Battlefield.Terrain.Single(t => t.Id == "haze").Smoke);
+        Assert.Contains("\"smoke\": true", MapFiles.ToJson(smoky), StringComparison.Ordinal);
+        Assert.DoesNotContain("smoke", MapFiles.ToJson(plain), StringComparison.Ordinal);
+        Assert.True(MapFiles.Parse(MapFiles.ToJson(smoky)).Battlefield.Terrain.Single(t => t.Id == "haze").Smoke);
+        Assert.NotEqual(RecordFormat.MapHash(plain.ToScenario()), RecordFormat.MapHash(smoky.ToScenario()));
+        Assert.Contains("smoke must be true or false", Assert.Throws<MapFormatException>(() => MapFiles.Parse(Edit("\"id\": \"obj-5\",", "\"id\": \"obj-5\", \"smoke\": 1,"))).Message);
+        Assert.Contains("Smoke must be a Low", Assert.Throws<MapFormatException>(() => MapFiles.Parse(Edit("\"terrain\": [", "\"terrain\": [\n    { \"id\": \"haze\", \"rect\": [\"16\", \"20\", \"20\", \"24\"], \"profile\": \"cover\", \"smoke\": true },"))).Message);
     }
 
     [Fact]

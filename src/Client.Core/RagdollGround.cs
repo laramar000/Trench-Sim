@@ -112,7 +112,7 @@ public sealed class RagdollGround
             }
         }
         // Every drawn part: its turned box's top over the cells its footprint covers.
-        foreach (var piece in scene.Terrain.Where(t => !t.Trench && Near(t.Area, x, z)))
+        foreach (var piece in scene.Terrain.Where(t => !t.Trench && !t.Smoke && Near(t.Area, x, z)))
         {
             var boxes = dressed && TerrainDress.For(piece) is { Count: > 0 } parts
                 ? parts.Select(Box)

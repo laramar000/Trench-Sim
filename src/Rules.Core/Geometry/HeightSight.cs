@@ -78,6 +78,7 @@ public static class SightHeights
 //    times left, middle and right, set across the line between the two models at 0.8 of the base radius.
 //  - A ray is blocked by a piece when it passes through the inside of the piece's box: its footprint, from the ground
 //    up to TopOf. Grazing a face, edge or corner does not count (as U13). All maths is exact, in thousandths.
+//  - Smoke (rules 1.1, U133) blocks a ray at any height: crossing its inside seen from above is enough.
 //  - Other models never block (U3). The platform a model stands on never blocks sight to or from it (U19). There is
 //    no high-ground shortcut (U20 is replaced by the heights): a raised eye sees over a piece only if it is low enough.
 //  - Clear (Full) when all nine points are seen, Partial when some are, Blocked (None) when none are.
@@ -157,7 +158,7 @@ public static class HeightSight
         var crossed = battlefield.Terrain.Where(t => t.Footprint.SegmentCrossesInside(attacker.Centre, point)).ToList();
         var obstructing = crossed
             .Where(t => t.Id != from.PlatformId && t.Id != to.PlatformId)
-            .Where(t => t.Footprint.SegmentCrossesBoxInside(attacker.Centre, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
+            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(attacker.Centre, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
             .Select(t => t.Id)
             .ToArray();
         if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, attacker.Centre, eye, point, top, attackerTrench, targetTrench) is { } ground)
@@ -292,7 +293,7 @@ public static class HeightSight
         var crossed = battlefield.Terrain.Where(t => t.Footprint.SegmentCrossesInside(eyeAt, point)).ToList();
         var obstructing = crossed
             .Where(t => t.Id != from.PlatformId && t.Id != to.PlatformId)
-            .Where(t => t.Footprint.SegmentCrossesBoxInside(eyeAt, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
+            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(eyeAt, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
             .Select(t => t.Id)
             .ToArray();
         if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, eyeAt, eye, point, top, attackerTrench, targetTrench) is { } ground)

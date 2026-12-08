@@ -198,6 +198,11 @@ public static class StateHash
             {
                 Line(sb, "trench", $"{t.Id},depth={depth.Thousandths}");
             }
+            // Smoke only (rules 1.1, U133), likewise.
+            if (t.Smoke)
+            {
+                Line(sb, "smoke", t.Id);
+            }
         }
         Line(sb, "objectives", string.Join(",", scenario.ObjectiveIds));
     }

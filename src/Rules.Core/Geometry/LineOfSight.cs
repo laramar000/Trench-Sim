@@ -20,6 +20,10 @@ public static class SightRules
     public static bool Obstructs(TerrainBlock piece, ModelPosition attacker, ModelPosition target)
     {
         ArgumentNullException.ThrowIfNull(piece);
+        if (piece.Smoke)
+        {
+            return true; // rules 1.1 (U133): smoke blocks sight at any height
+        }
         if (piece.Profile != TerrainProfile.Wall)
         {
             return false;

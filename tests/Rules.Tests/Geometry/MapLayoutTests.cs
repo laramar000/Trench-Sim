@@ -82,24 +82,22 @@ public class MapLayoutTests
     }
 
     [Fact]
-    public void NoMansLandKeepsPiecesThreeInchesApartAndTrenchesInTheZones()
+    [Trait("Rule", "Rules 1.1 (U133): no minimum distance between terrain pieces")]
+    public void NoMansLandNoLongerSpacesPiecesAndKeepsTrenchesInTheZones()
     {
-        var close = Table(Cover("a", "10", "10", "12", "12"), Cover("b", "14.999", "10", "16", "12"));
-        Assert.Equal([LayoutProblemKind.TooClose], Kinds(close, [], Archetype.NoMansLand));
-        Assert.Empty(Kinds(Table(Cover("a", "10", "10", "12", "12"), Cover("b", "15", "10", "16", "12")), [], Archetype.NoMansLand));
-        // Diagonal: 2.1" and 2.1" apart is 2.97", too close.
-        Assert.Equal([LayoutProblemKind.TooClose], Kinds(Table(Cover("a", "10", "10", "12", "12"), Cover("b", "14.1", "14.1", "16", "16")), [], Archetype.NoMansLand));
+        // Under 1.0.2 these were 3" apart at least; rules 1.1 dropped that, so close and touching pieces are fine.
+        var close = Table(Cover("a", "10", "10", "12", "12"), Cover("b", "12.5", "10", "16", "12"));
+        Assert.Empty(Kinds(close, [], Archetype.NoMansLand));
+        Assert.Empty(Kinds(Table(Cover("a", "10", "10", "12", "12"), Cover("b", "12", "10", "16", "12")), [], Archetype.NoMansLand));
 
         // Two sections of one trench touch; a trench reaching out of its zone is refused.
         var network = Table(Trench("t1", R("1", "4", "3.5", "12")), Trench("t2", R("1", "12", "3.5", "16")));
         Assert.Empty(Kinds(network, [], Archetype.NoMansLand));
         var outside = Table(Trench("t1", R("1", "4", "8", "6.5")));
         Assert.Equal([LayoutProblemKind.TrenchOutsideZone], Kinds(outside, [], Archetype.NoMansLand));
-        // Two trenches that do not touch keep the spacing.
+        // Two trenches 1" apart are two trenches, no longer refused.
         var apart = Table(Trench("t1", R("1", "4", "3.5", "12")), Trench("t2", R("1", "13", "3.5", "16")));
-        Assert.Equal([LayoutProblemKind.TooClose], Kinds(apart, [], Archetype.NoMansLand));
-        // Spacing is only checked when the map names its archetype.
-        Assert.Empty(Kinds(close, []));
+        Assert.Empty(Kinds(apart, [], Archetype.NoMansLand));
     }
 
     [Fact]
@@ -112,6 +110,10 @@ public class MapLayoutTests
         Assert.Equal([LayoutProblemKind.RuinTooFar], Kinds(far, [], Archetype.DecimatedRuins, ["r1", "r2", "r3"]));
         Assert.Equal([LayoutProblemKind.UnknownRuin], Kinds(chain, [], Archetype.DecimatedRuins, ["r1", "r2", "r3", "r9"]));
         Assert.Equal([LayoutProblemKind.TrenchNotAllowed], Kinds(Table(Trench("t", R("1", "4", "3.5", "12"))), [], Archetype.DecimatedRuins));
+        // The ruins keep their own 3" from each other; other pieces may stand closer since rules 1.1 (U133).
+        var closeRuins = Table(Cover("r1", "8", "8", "12", "12"), Cover("r2", "14.999", "8", "20", "12"));
+        Assert.Equal([LayoutProblemKind.TooClose], Kinds(closeRuins, [], Archetype.DecimatedRuins, ["r1", "r2"]));
+        Assert.Empty(Kinds(closeRuins, [], Archetype.DecimatedRuins, ["r1"]));
     }
 
     [Fact]
@@ -121,10 +123,10 @@ public class MapLayoutTests
         TerrainBlock[] line = [Trench("t1", R("0", "16", "20", "18.5"), R("17.5", "18.5", "20", "24")), Trench("t2", R("20", "21.5", "36", "24"))];
         Assert.Empty(Kinds(Table(line), [], Archetype.TrenchLines));
         Assert.Equal([LayoutProblemKind.NoTrenchAcross], Kinds(Table(line[0]), [], Archetype.TrenchLines));
-        // 1" from a trench is fine, closer is not; other pieces keep 3".
+        // 1" from a trench is fine, closer is not; other pieces may stand closer to each other since rules 1.1 (U133).
         Assert.Empty(Kinds(Table([.. line, Cover("c", "4", "10", "8", "15")]), [], Archetype.TrenchLines));
         Assert.Equal([LayoutProblemKind.TooClose], Kinds(Table([.. line, Cover("c", "4", "10", "8", "15.5")]), [], Archetype.TrenchLines));
-        Assert.Equal([LayoutProblemKind.TooClose], Kinds(Table([.. line, Cover("c", "4", "10", "8", "15"), Cover("d", "10", "10", "12", "15")]), [], Archetype.TrenchLines));
+        Assert.Empty(Kinds(Table([.. line, Cover("c", "4", "10", "8", "15"), Cover("d", "10", "10", "12", "15")]), [], Archetype.TrenchLines));
     }
 
     [Fact]

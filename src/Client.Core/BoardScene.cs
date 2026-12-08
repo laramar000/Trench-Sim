@@ -71,6 +71,10 @@ public sealed record TerrainShape(string Id, TableRect Area, TerrainProfile Prof
 
     public bool Trench => Depth > 0;
 
+    // Rules 1.1 (U133): Smoke blocks sight at any height and does nothing to movement. It is drawn as a see-through cloud
+    // (decoration only; the rules' height is a Low piece's).
+    public bool Smoke { get; init; }
+
     // Is the table point inside one of the piece's parts (edges included)?
     public bool Holds(double x, double y) => Parts.Any(p => p.Contains(x, y));
 
@@ -206,6 +210,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
                 Ladders = t.Climb is { } c ? [.. c.Ladders.Select(l => new LadderShape(l.Id, TablePoint.Of(l.At), Climb.SideOf(t.Footprint.Bounds, l.At)!.Value))] : [],
                 Parts = [.. t.Footprint.Parts.Select(TableRect.Of)],
                 Depth = t.Depth is { } depth ? TableRect.Inches(depth) : 0,
+                Smoke = t.Smoke,
             };
         }).ToList();
         var models = new List<ModelShape>();
@@ -314,6 +319,11 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             // Towers proposal, stage T4: what is accessible, in words.
             var sides = string.Join(" and ", climb.Ladders.Select(l => Climb.SideOf(t.Footprint.Bounds, l.At)!.Value).Order().Select(side => side.ToString().ToLowerInvariant()));
             return $"Tower, {Inch(TableRect.Inches(climb.Height))} high: models stand and fight on its platform, reached by its ladders ({sides} side{(climb.Ladders.Length > 1 ? "s" : "")}) or by climbing a side with a Risky roll; from the ground it blocks movement and sight";
+        }
+        if (t.Smoke)
+        {
+            // Rules 1.1 (U133): what smoke does, in words.
+            return $"Smoke: blocks line of sight at any height, even from a tower; models move through it as open ground; it gives no cover{(objective ? "; Objective" : "")}";
         }
         if (t.Depth is { } depth)
         {
