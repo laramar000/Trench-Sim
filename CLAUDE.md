@@ -968,3 +968,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `AbilitySoakTests.BotMatchesWithSinAndSpellsEnd` (40 bot matches, one side Court: every spell and Perversion come
   up), readiness `TheCourtsSinAndSpellsArePlayed`. No UI check for them. Essentials
   2,501/0; Godot client compiles.
+  Pushed c042709. Review pass 1 over U150-U151 (rules: offer order, blast queue, Perversion, payment): no fault. Pass 2
+  (Court soak run once at 200 seeds: all end; client): the Combat menu could not aim Burning Inferno at a point (the
+  engine could); now "Burning Inferno at a point, N Sin" entries (no key). Test `InfernoMenuTests`. A declined Blood
+  Magic is asked again on a blast's next model (left as is: the bot always casts).
+  Essentials 2,502/0.

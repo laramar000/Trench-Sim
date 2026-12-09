@@ -1281,6 +1281,14 @@ public sealed class Interaction
         {
             choices.Add((InteractionMode.Blast, weapon, weapon == 0 ? "7" : weapon == 1 ? "8" : "9"));
         }
+        // Rules 1.1 (U151): Burning Inferno aimed at a point, at 1, 2 or 3 Sin Markers (no key).
+        if (_state.Setup?.ProfileOf(actor) is { BurningInferno: true })
+        {
+            for (var cost = 1; cost <= 3; cost++)
+            {
+                choices.Add((InteractionMode.Blast, ModelProfile.InfernoWeapon + cost - 1, ""));
+            }
+        }
         foreach (var (mode, weapon, key) in choices)
         {
             if (!IsAvailable(mode))
@@ -1289,7 +1297,7 @@ public sealed class Interaction
             }
             if (mode == InteractionMode.Blast)
             {
-                var blastLabel = weapon == 0 ? "Blast a point" : weapon == ModelProfile.GrenadeWeapon ? "Grenade at a point" : "2nd weapon at a point";
+                var blastLabel = ModelProfile.InfernoCost(weapon) is > 0 and var pointSins ? $"Burning Inferno at a point, {pointSins} Sin" : weapon == 0 ? "Blast a point" : weapon == ModelProfile.GrenadeWeapon ? "Grenade at a point" : "2nd weapon at a point";
                 entries.Add(ActionOpen(seat, actor, PreviewKind.Point, weapon) is { } shut
                     ? new CombatEntry(mode, blastLabel, key, false, $"{shut.Text} ({shut.RuleRef})", 0, weapon)
                     : new CombatEntry(mode, blastLabel, key, true, null, 0, weapon));
