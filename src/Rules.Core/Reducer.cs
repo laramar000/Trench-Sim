@@ -120,6 +120,7 @@ public static class Reducer
             GuardDeclined x => OnGuardDeclined(state, x),
             TimeSlipped x => OnTimeSlipped(state, x),
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
+            BlessingsSpent x => OnBlessingsSpent(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
@@ -447,7 +448,7 @@ public static class Reducer
         {
             return null;
         }
-        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.BloodMarkers > 0
+        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
@@ -457,8 +458,13 @@ public static class Reducer
         {
             return new PendingDecision(DecisionKind.Bodyguard, state.FindModel(progress.Target!.Value)!.Seat);
         }
+        // Rules 1.1 (U145): the model's own player may spend its Blessing Markers first.
+        if (BlessedModel(state) is { } blessed)
+        {
+            return new PendingDecision(DecisionKind.SpendBlessings, blessed.Seat);
+        }
         if (progress.Stage == RollStage.InjuryRoll && !progress.FriendlyFire && progress.Target is { } target
-            && state.FindModel(target) is { BloodMarkers: > 0 })
+            && state.FindModel(target) is { Markers: > 0 })
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnInjuryRoll, actor.Seat);
         }
@@ -531,7 +537,7 @@ public static class Reducer
             case DecisionKind.SpendMarkersOnSuccessRoll:
                 var rolling = state.InProgress;
                 Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
-                    && state.FindModel(rolling.Actor) is { BloodMarkers: > 0 } holder
+                    && state.FindModel(rolling.Actor) is { Markers: > 0 } holder
                     && holder.Seat.Opponent() == e.Seat, "Only the rolling model's opponent may spend its markers, once, before a Success Roll.");
                 Require(!(rolling!.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, rolling.Actor)), "No BLOOD MARKERS are spent on the Ranged Attacks of a model with Absolute Faith.");
                 state = state with { InProgress = rolling! with { MarkersAsked = true } };
@@ -541,7 +547,7 @@ public static class Reducer
                 // U52: nobody spends a friendly model's markers on a forced shot's Injury Roll.
                 Require(injuring is { Stage: RollStage.InjuryRoll, MarkersAsked: false, FriendlyFire: false, Target: { } victim }
                     && state.FindModel(injuring.Actor) is { } shooter && shooter.Seat == e.Seat
-                    && state.FindModel(victim) is { BloodMarkers: > 0 }, "Only the attacker may spend the target's markers, once, before an Injury Roll.");
+                    && state.FindModel(victim) is { Markers: > 0 }, "Only the attacker may spend the target's markers, once, before an Injury Roll.");
                 state = state with { InProgress = injuring! with { MarkersAsked = true } };
                 break;
             case DecisionKind.ChooseScatterPoint:
@@ -566,6 +572,10 @@ public static class Reducer
             case DecisionKind.Bodyguard:
                 Require(!Guards(state).IsEmpty && state.FindModel(state.InProgress!.Target!.Value)!.Seat == e.Seat,
                     "Only the player of a model hit with a Bodyguard friend within 1\" is asked whether the Bodyguard takes the hit.");
+                break;
+            case DecisionKind.SpendBlessings:
+                Require(BlessedModel(state) is { } blessing && blessing.Seat == e.Seat,
+                    "Only the player of a model with BLESSING MARKERS is asked, once, before its own roll or one against it.");
                 break;
             case DecisionKind.TimeSlip:
                 Require(state.SlipOwed is { } slipper && state.FindModel(slipper)!.Seat == e.Seat,
@@ -660,6 +670,11 @@ public static class Reducer
         return state with { Phase = e.Phase };
     }
 
+    private static ModelState GreedyBlessings(MatchState state, ModelState model) =>
+        state.Setup?.ProfileOf(model.Id)?.GreedyHearts == true
+            ? model with { BlessingMarkers = Math.Min(BloodMarkers.Max, model.BlessingMarkers + state.Models.Count(o => o.Seat != model.Seat && state.Setup.ProfileOf(o.Id)?.Valuable == true)) }
+            : model;
+
     private static MatchState OnTurnStarted(MatchState state, TurnStarted e)
     {
         Require(e.Turn == state.Turn + 1, "Turns count up by one.");
@@ -672,11 +687,13 @@ public static class Reducer
         {
             Require(state.Phase == Phase.Morale && state.TurnEnded, "A new turn starts only after the previous one ended.");
         }
+        // Rules 1.1 (U145): Greedy Hearts: as deployment ends, 1 BLESSING MARKER per enemy model worth 150 ducats or more.
+        var models = state.Phase == Phase.Deployment ? state.Models.Select(m => GreedyBlessings(state, m)).ToImmutableArray() : state.Models;
         return state with
         {
             Turn = e.Turn,
             TurnEnded = false,
-            Models = state.Models.Select(m => m with { ActivatedThisTurn = false }).ToImmutableArray(),
+            Models = models.Select(m => m with { ActivatedThisTurn = false }).ToImmutableArray(),
             One = state.One with { MoraleChecked = false, MoraleOutcome = null },
             Two = state.Two with { MoraleChecked = false, MoraleOutcome = null },
             Phase = Phase.Initiative,
@@ -717,7 +734,12 @@ public static class Reducer
         Require(TurnRules.NextActivator(state) == e.Seat, "It is not that seat's turn to activate.");
         var model = state.FindModel(e.Model);
         Require(model is not null && model.Seat == e.Seat && TurnRules.CanActivate(model), "That model cannot activate.");
-        var started = TurnRules.WithModel(state, model! with { ActivatedThisTurn = true }) with
+        // Rules 1.1 (U144): a model with any INFECTION MARKERS gains 1 more as it activates (up to 6).
+        var started = TurnRules.WithModel(state, model! with
+        {
+            ActivatedThisTurn = true,
+            InfectionMarkers = model.InfectionMarkers > 0 ? Math.Min(BloodMarkers.Max, model.InfectionMarkers + 1) : 0,
+        }) with
         {
             ActiveModel = e.Model,
             LastActivator = e.Seat,
@@ -1306,6 +1328,35 @@ public static class Reducer
             .ToImmutableArray();
     }
 
+    // Rules 1.1 (U145): the model whose BLESSING MARKERS may be spent on the roll now waiting, before it was asked: the
+    // rolling model on its Success Roll, the model hit on an Injury Roll against it.
+    internal static ModelState? BlessedModel(MatchState state)
+    {
+        if (state.InProgress is not { BlessingsAsked: false, MarkersAsked: false } progress)
+        {
+            return null;
+        }
+        var holder = progress.Stage switch
+        {
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
+            RollStage.InjuryRoll => progress.Target,
+            _ => null,
+        };
+        return holder is { } id && state.FindModel(id) is { BlessingMarkers: > 0 } model ? model : null;
+    }
+
+    private static MatchState OnBlessingsSpent(MatchState state, BlessingsSpent e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.SpendBlessings } && BlessedModel(state) is { } holder && holder.Id == e.Model
+            && e.Count >= 0 && e.Count <= holder.BlessingMarkers, "A model's player spends at most its BLESSING MARKERS, once, when asked.");
+        var progress = state.InProgress!;
+        var next = progress.Stage == RollStage.InjuryRoll
+            ? progress with { PenaltyDice = progress.PenaltyDice + e.Count, BlessingsAsked = true }
+            : progress with { BonusDice = progress.BonusDice + e.Count, BlessingsAsked = true };
+        var model = state.FindModel(e.Model)!;
+        return TurnRules.WithModel(state, model with { BlessingMarkers = model.BlessingMarkers - e.Count }) with { Pending = null, InProgress = next };
+    }
+
     private const ModelTraits GuardKeywords = ModelTraits.Pilgrim | ModelTraits.Cult;
 
     private static MatchState OnHitTakenByGuard(MatchState state, HitTakenByGuard e)
@@ -1321,7 +1372,7 @@ public static class Reducer
         return state with
         {
             Pending = null,
-            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false },
+            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false, BlessingsAsked = false },
         };
     }
 
@@ -1433,7 +1484,7 @@ public static class Reducer
     {
         Require(state.Pending is { } pending && pending.Seat == e.Spender && state.InProgress is { } progress, "No marker decision is pending for that seat.");
         var holder = state.FindModel(e.Model);
-        Require(holder is not null && e.Count <= holder.BloodMarkers, "A model cannot spend more markers than it has.");
+        Require(holder is not null && e.Count <= holder.Markers, "A model cannot spend more markers than it has.");
         var rolling = state.InProgress!;
         MatchState next;
         if (state.Pending!.Kind == DecisionKind.SpendMarkersOnSuccessRoll)
@@ -1456,7 +1507,9 @@ public static class Reducer
         {
             throw new InvalidEventException("No marker decision is pending.");
         }
-        return TurnRules.WithModel(next, holder! with { BloodMarkers = holder.BloodMarkers - e.Count }) with { Pending = null };
+        // Rules 1.1 (U144): Blood Markers are spent first, then Infection Markers.
+        var blood = Math.Min(holder!.BloodMarkers, e.Count);
+        return TurnRules.WithModel(next, holder with { BloodMarkers = holder.BloodMarkers - blood, InfectionMarkers = holder.InfectionMarkers - (e.Count - blood) }) with { Pending = null };
     }
 
     private static MatchState OnRangedAttackDeclared(MatchState state, RangedAttackDeclared e)
@@ -1504,7 +1557,7 @@ public static class Reducer
             Target = progress.Actor,
             Critical = false,
             RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
-            MarkersAsked = false,
+            MarkersAsked = false, BlessingsAsked = false,
         };
         if (profile.RangedWeaponBlast > 0)
         {
@@ -1579,7 +1632,7 @@ public static class Reducer
                     RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
                     BonusDice = 0,
                     PenaltyDice = 0,
-                    MarkersAsked = false,
+                    MarkersAsked = false, BlessingsAsked = false,
                 },
             };
         }
@@ -1594,12 +1647,12 @@ public static class Reducer
         if (profile.RangedWeaponBlast > 0)
         {
             // Roster stage R4b (U102): a BLAST attack: who it hits comes next (BlastHit), then their Injury Rolls.
-            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false } };
+            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false, BlessingsAsked = false } };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(profile, AttackKind.Ranged, critical, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(progress.Target!.Value)!);
         return state with
         {
-            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false },
+            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false, BlessingsAsked = false },
         };
     }
 
@@ -1670,7 +1723,7 @@ public static class Reducer
                 FriendlyFire = state.FindModel(victim)!.Seat == state.FindModel(progress.Actor)!.Seat,
                 BonusDice = more,
                 PenaltyDice = fewer,
-                MarkersAsked = false,
+                MarkersAsked = false, BlessingsAsked = false,
             };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(AttackProfile(state, progress), AttackKind.Ranged, progress.Critical && victim == progress.Aimed, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(victim)!);
@@ -1682,7 +1735,7 @@ public static class Reducer
             FriendlyFire = state.FindModel(victim)!.Seat == state.FindModel(progress.Actor)!.Seat,
             BonusDice = bonus,
             PenaltyDice = penalty,
-            MarkersAsked = false,
+            MarkersAsked = false, BlessingsAsked = false,
         };
     }
 
@@ -1710,9 +1763,17 @@ public static class Reducer
         Require(e.ExtraMarkers == AttackDice.ExtraMarkers(profile, progress.Kind, state.Setup!.ProfileOf(e.Target)!), "The extra BLOOD MARKERS must be the weapon's SHRAPNEL, GAS and FIRE.");
         Require(e.Tough == ToughSaves(state, target, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
         Require(e.Spared == MementoSaves(state, target, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
-        Require(e.Warded == Wards(state, target, e.ResultMarkers + e.ExtraMarkers), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
-        var markers = Math.Min(BloodMarkers.Max, target.BloodMarkers + e.PlacedMarkers);
-        var hurt = Hurt(target, e.Result, markers, e.Tough || e.Spared) with { WardSpent = target.WardSpent || e.Warded };
+        Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
+        // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
+        var infects = Infects(state, progress);
+        var infection = (infects ? e.PlacedMarkers : 0) + (FlyLordAdds(state, progress, e.PlacedMarkers) ? 1 : 0);
+        var markers = Math.Min(BloodMarkers.Max, target.BloodMarkers + (infects ? 0 : e.PlacedMarkers));
+        var hurt = Hurt(target, e.Result, markers, e.Tough || e.Spared) with
+        {
+            WardSpent = target.WardSpent || e.Warded,
+            InfectionMarkers = Math.Min(BloodMarkers.Max, target.InfectionMarkers + infection),
+        };
+        state = Drain(state, progress, (infects ? 0 : e.PlacedMarkers) + infection);
         // A blast's next model (U102), once this one is rolled for.
         if (!progress.BlastQueue.IsDefaultOrEmpty)
         {
@@ -1792,6 +1853,38 @@ public static class Reducer
             && (m.Id == target.Id || Board.BodyOf(state, m) is { } urn && Measure.IsWithin(body, urn, UrnReach)));
 
     private static readonly Length UrnReach = Length.FromInches(3);
+
+    // Rules 1.1 (U144): the attack places INFECTION MARKERS (its weapon has the keyword).
+    internal static bool Infects(MatchState state, RollInProgress progress) =>
+        (AttackProfile(state, progress).AttackKeywords(progress.Kind) & WeaponKeywords.Infection) != 0;
+
+    // The BLOOD MARKERS an Injury Roll's result and extra markers would place: none when the attack infects instead.
+    internal static int BloodFromHit(MatchState state, RollInProgress progress, int count) => Infects(state, progress) ? 0 : count;
+
+    // Touch of the Fly Lord: a Melee Attack of the model that places markers places 1 more INFECTION MARKER.
+    private static bool FlyLordAdds(MatchState state, RollInProgress progress, int placed) =>
+        placed > 0 && progress.Kind == AttackKind.Melee && !progress.FriendlyFire && state.Setup!.ProfileOf(progress.Actor)!.FlyLord;
+
+    // Parasite Host: when its Melee Attack places markers, 1 INFECTION MARKER (else 1 BLOOD MARKER) comes off the
+    // attacker; Infected Proboscis: when its attack without a weapon places markers, 1 BLOOD MARKER comes off it. Taken
+    // whenever possible (the book says "may"; taking it is never worse).
+    private static MatchState Drain(MatchState state, RollInProgress progress, int placed)
+    {
+        if (placed == 0 || progress.Kind != AttackKind.Melee || state.FindModel(progress.Actor) is not { } attacker)
+        {
+            return state;
+        }
+        var profile = state.Setup!.ProfileOf(attacker.Id)!;
+        if (profile.ParasiteHost && attacker.Markers > 0)
+        {
+            attacker = attacker.InfectionMarkers > 0 ? attacker with { InfectionMarkers = attacker.InfectionMarkers - 1 } : attacker with { BloodMarkers = attacker.BloodMarkers - 1 };
+        }
+        if (profile.Proboscis && Infects(state, progress) && attacker.BloodMarkers > 0)
+        {
+            attacker = attacker with { BloodMarkers = attacker.BloodMarkers - 1 };
+        }
+        return TurnRules.WithModel(state, attacker);
+    }
 
     // The model after an Injury Roll's result, with its BLOOD MARKERS (and TOUGH or Memento Mori spent when it saved the model).
     private static ModelState Hurt(ModelState model, InjuryOutcome result, int markers, bool tough) => result switch
@@ -2060,7 +2153,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 Critical = critical,
-                MarkersAsked = false,
+                MarkersAsked = false, BlessingsAsked = false,
             },
         };
     }
@@ -2094,7 +2187,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 InjuryDiceLater = later,
-                MarkersAsked = false,
+                MarkersAsked = false, BlessingsAsked = false,
             },
         };
     }

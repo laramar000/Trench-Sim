@@ -94,6 +94,7 @@ public class ClientCoreTests
         seen.TryAdd(typeof(GuardDeclined), new GuardDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(TimeSlipped), new TimeSlipped(new ModelId("a1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
         seen.TryAdd(typeof(TimeSlipDeclined), new TimeSlipDeclined(new ModelId("a1")));
+        seen.TryAdd(typeof(BlessingsSpent), new BlessingsSpent(new ModelId("a1"), 1));
         seen.TryAdd(typeof(MartyrdomTriggered), new MartyrdomTriggered(new ModelId("a1"), [new ModelId("b1"), new ModelId("a1")], [new ModelId("b1")]));
         // Roster stage R6b: no bot model has Aim or Fortify.
         seen.TryAdd(typeof(SelfActionDeclared), new SelfActionDeclared(new ModelId("a1"), SelfActionKind.Fortify));

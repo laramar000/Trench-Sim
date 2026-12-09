@@ -47,6 +47,7 @@ public static class Words
         DecisionKind.UseTalisman => "use a Talisman so the activation goes on, or let it end",
         DecisionKind.CarryOnCharge => "carry the charge on round the target to within 1\" of another enemy, or stop in contact",
         DecisionKind.Bodyguard => "have a Bodyguard within 1\" take the hit, or not",
+        DecisionKind.SpendBlessings => "spend Blessing Markers on the roll, or none",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         _ => kind.ToString(),
     };

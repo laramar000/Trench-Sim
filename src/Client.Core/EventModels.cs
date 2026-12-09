@@ -49,6 +49,7 @@ public static class EventModels
             ChargeStopped c => [c.Model],
             HitTakenByGuard g => [g.Guard, g.Target],
             TimeSlipped t => [t.Model],
+            BlessingsSpent b => [b.Model],
             RetreatDeclared r => [r.Model],
             RetreatResolved r => [r.Model],
             MeleeAttackDeclared m => [m.Attacker, m.Target],

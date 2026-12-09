@@ -132,6 +132,10 @@ public sealed record DeclineGuard(Seat Seat) : Command;
 public sealed record SlipAway(Seat Seat, Point2 At) : Command;
 public sealed record StayPut(Seat Seat) : Command;
 
+// Rules 1.1 (U145): answers the SpendBlessings decision: spend Count of the model's BLESSING MARKERS (0 for none): +1
+// DICE each on its own Success Roll, -1 INJURY DICE each on an Injury Roll against it.
+public sealed record SpendBlessings(Seat Seat, int Count) : Command;
+
 // Roster stage R6b (U118): an ACTION the model takes on itself alone, a Risky Success Roll: Aim (+2 DICE to the roll; on
 // a Success its Ranged Attacks get +2 DICE for the rest of the activation) or Fortify (on a Success it has COVER until it
 // moves).

@@ -36,6 +36,7 @@ public static class Narrator
         GuardDeclined g => $"  The hit stays on {g.Target}.",
         TimeSlipped t => $"  {t.Model} slips through time from {t.From} to {t.At}.",
         TimeSlipDeclined t => $"  {t.Model} stays where it is.",
+        BlessingsSpent b => $"  {b.Model} spends {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}.",
         RetreatDeclared r => $"  {r.Model} retreats.",
         FreeFightsDeclined f => $"  {f.Seat} declines the remaining free attacks.",
         RetreatResolved { Fell: true } r => $"  {r.Model} is taken Down by the free strike and falls at {r.Path[^1]} (cost {r.Cost}).",

@@ -925,3 +925,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `Reducer.Guards`/`OfferOwed`) and U143 Time Slip (`ModelProfile.TimeSlip`, `MatchState.SlipOwed` set by a failed
   single attack, `DecisionKind.TimeSlip`, `SlipAway`/`StayPut`, `TimeSlipped`/`TimeSlipDeclined`, `Board.SlipRefusal`/
   `SlipPoints`); CLI `guard`, `noguard`, `slip`, `stay`. Tests `BodyguardTests`, `TimeSlipTests`.
+  Pushed d38be15. Done: U144 INFECTION MARKERS (`ModelState.InfectionMarkers`, `Markers` = Blood + Infection for every
+  spend, Blood spent first; `WeaponKeywords.Infection`, +1 on activation; Fly Lord, Parasite Host, Infected Proboscis
+  flags) and U145 BLESSING MARKERS (`ModelState.BlessingMarkers`, `DecisionKind.SpendBlessings` to the model's own
+  player before the Blood offer, `SpendBlessings`/`BlessingsSpent`, `RollInProgress.BlessingsAsked`; Greedy Hearts via
+  `ModelProfile.Valuable`/`GreedyHearts` at the first TurnStarted). Every pre-roll offer now goes through
+  `TurnSequence.Offer` -> `Reducer.OfferOwed` (Bodyguard, Blessings, Blood). CLI `bless <n>`. Tests `InfectionTests`,
+  `BlessingTests`.

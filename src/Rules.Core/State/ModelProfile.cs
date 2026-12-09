@@ -133,7 +133,7 @@ public sealed record ModelProfile
         | WeaponKeywords.Shotgun | WeaponKeywords.Risky | WeaponKeywords.Pistol | WeaponKeywords.IgnoreCover
         | WeaponKeywords.IgnoreLongRange | WeaponKeywords.IgnoreElevatedPosition | WeaponKeywords.Assault | WeaponKeywords.Heavy
         | WeaponKeywords.Reload | WeaponKeywords.Block | WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire
-        | WeaponKeywords.Scatter | WeaponKeywords.Deadly | WeaponKeywords.Fumble;
+        | WeaponKeywords.Scatter | WeaponKeywords.Deadly | WeaponKeywords.Fumble | WeaponKeywords.Infection;
 
     // Roster stage R4a: the keywords that put an extra BLOOD MARKER on the target, which NEGATE can turn away.
     public const WeaponKeywords MarkerKeywords = WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire;
@@ -253,6 +253,21 @@ public sealed record ModelProfile
     // Rules 1.1 Mehteran (U135): +1 more DICE on its Dash roll while a friendly Musical Instrument is within 4" (the
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
+
+    // Rules 1.1 (U145): Greedy Hearts: after deployment, 1 BLESSING MARKER per enemy model worth 150 ducats or more
+    public bool GreedyHearts { get; init; }
+
+    // Rules 1.1 (U145): the model costs 150 ducats or more with its upgrades and battlekit (Greedy Hearts counts these)
+    public bool Valuable { get; init; }
+
+    // Rules 1.1 (U144): Infected Proboscis: when its attack without a weapon places markers, 1 BLOOD MARKER comes off itself
+    public bool Proboscis { get; init; }
+
+    // Rules 1.1 (U144): Parasite Host: when its Melee Attack places markers, 1 INFECTION (else BLOOD) MARKER comes off itself
+    public bool ParasiteHost { get; init; }
+
+    // Rules 1.1 (U144): Touch of the Fly Lord: its Melee Attack that places BLOOD or INFECTION MARKERS places 1 more INFECTION MARKER
+    public bool FlyLord { get; init; }
 
     // Rules 1.1 (U143): Time Slip: when an attack at it fails its Success Roll, it may be redeployed within 6" and over 1" from enemies
     public bool TimeSlip { get; init; }
@@ -537,6 +552,11 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                GreedyHearts = GreedyHearts,
+                Valuable = Valuable,
+                Proboscis = Proboscis,
+                ParasiteHost = ParasiteHost,
+                FlyLord = FlyLord,
                 TimeSlip = TimeSlip,
                 Guards = Guards,
                 Absorbs = Absorbs,
@@ -603,6 +623,11 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                GreedyHearts = GreedyHearts,
+                Valuable = Valuable,
+                Proboscis = Proboscis,
+                ParasiteHost = ParasiteHost,
+                FlyLord = FlyLord,
                 TimeSlip = TimeSlip,
                 Guards = Guards,
                 Absorbs = Absorbs,
@@ -669,6 +694,11 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                GreedyHearts = GreedyHearts,
+                Valuable = Valuable,
+                Proboscis = Proboscis,
+                ParasiteHost = ParasiteHost,
+                FlyLord = FlyLord,
                 TimeSlip = TimeSlip,
                 Guards = Guards,
                 Absorbs = Absorbs,

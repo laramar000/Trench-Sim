@@ -126,9 +126,10 @@ public static class Deeds
                 break;
             case InjuryRolled x when before.InProgress is { FriendlyFire: false } attack:
                 var attacker = before.FindModel(x.Attacker)!;
-                var wasMarked = before.FindModel(x.Target)!.BloodMarkers;
+                // Rules 1.1 (U144): an INFECTION MARKER counts as a BLOOD MARKER here.
+                var wasMarked = before.FindModel(x.Target)!.Markers;
                 var hurt = after.FindModel(x.Target)!;
-                if (wasMarked < BloodMarkers.Max && hurt.BloodMarkers == BloodMarkers.Max)
+                if (wasMarked < BloodMarkers.Max && hurt.Markers >= BloodMarkers.Max)
                 {
                     Complete(GloriousDeed.Bloodletting, attacker.Seat, attacker.Id);
                 }

@@ -20,6 +20,7 @@ public enum DecisionKind
     UseTalisman,               // a Risky roll failed: the model's player may use a Talisman so the activation goes on (roster stage R5k)
     CarryOnCharge,             // a charge stopped in contact: its player may carry on to within 1" of another enemy (p. 37, U124)
     Bodyguard,                 // a single model's hit: its player may have a friend with Bodyguard within 1" take it instead (rules 1.1, U142)
+    SpendBlessings,            // a roll of (or against) a model with BLESSING MARKERS: its player may spend them (rules 1.1, U145)
     TimeSlip,                  // an attack at a model with Time Slip failed: its player may redeploy it within 6" (rules 1.1, U143)
 }
 
@@ -164,7 +165,8 @@ public sealed record RollInProgress(
     ImmutableArray<ModelId> MartyrClose = default,
     SelfActionKind SelfAction = SelfActionKind.Aim,
     bool Bloodbath = false,
-    bool GuardAsked = false);
+    bool GuardAsked = false,
+    bool BlessingsAsked = false);
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.

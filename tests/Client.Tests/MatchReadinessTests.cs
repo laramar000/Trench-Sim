@@ -820,6 +820,15 @@ public class MatchReadinessTests
         var assassin = Of("sultanate", "assassin", "pistol").MatchCheck();
         Assert.True(Loaded(assassin).TimeSlip);
         Assert.DoesNotContain(assassin.PlayedWithout, w => w.Contains("Time Slip", StringComparison.Ordinal));
+        // INFECTION MARKERS (U144): the Fly Herald's attack without a weapon infects; the Fly Lord and Parasite Host travel
+        // as flags. BLESSING MARKERS (U145): a model worth 150 ducats or more is Valuable.
+        var herald = Of("cult", "fly-herald").MatchCheck();
+        Assert.True(Loaded(herald).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Infection) && Loaded(herald).Proboscis);
+        Assert.True(Loaded(Of("cult", "bloated-lord").MatchCheck()).FlyLord);
+        Assert.True(Loaded(Of("cult", "corpse-guard").MatchCheck()).ParasiteHost);
+        Assert.False(Loaded(Of("pilgrims", "sanctified-giant").MatchCheck()).Valuable);
+        Assert.True(Loaded(Of("pilgrims", "sanctified-giant", "anti-tank-hammer", "reinforced-armour").MatchCheck()).Valuable);
+        Assert.False(Loaded(Of("principality", "yeoman", "pistol").MatchCheck()).Valuable);
         // Mastery of the Elements (U140): the Alchemist needs its element; then every weapon has it.
         var alchemist = Of("sultanate", "alchemist", "pistol", "trench-club");
         Assert.Contains(alchemist.MatchCheck().Refused, r => r.Contains("Mastery of the Elements", StringComparison.Ordinal));

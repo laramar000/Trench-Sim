@@ -600,6 +600,7 @@ public sealed class Interaction
             DecisionKind.CarryOnCharge => _state.InProgress?.Actor,
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
+            DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             _ => null,
         };
         if (anchor is not { } holder)
@@ -624,6 +625,10 @@ public sealed class Interaction
             DeclineGuard d => new BarItem(BarKind.Decide, "No Bodyguard", $"The hit stays on {NameOf(holder)}.", Command: d),
             SlipAway slip when _state.FindModel(holder)?.Position is { } from => new BarItem(BarKind.Decide, $"Slip {ScatterWords.Slip(from, slip.At)}",
                 $"{NameOf(holder)} slips through time to {TablePoint.Of(slip.At)}, more than 1\" from every enemy.", Command: slip),
+            SpendBlessings { Count: 0 } b => new BarItem(BarKind.Decide, "No Blessings", "Keep the Blessing Markers for later.", Command: b),
+            SpendBlessings b => new BarItem(BarKind.Decide, $"Spend {b.Count} Blessing", _state.InProgress?.Stage == RollStage.InjuryRoll
+                ? $"Spend {b.Count} of {NameOf(holder)}'s Blessing Markers: -1 INJURY DICE each on the Injury Roll against it."
+                : $"Spend {b.Count} of {NameOf(holder)}'s Blessing Markers: +1 DICE each on its Success Roll.", Command: b),
             StayPut stay => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: stay),
             ScatterAttack s => new BarItem(BarKind.Decide, $"Land {ScatterWords.Direction(_state, s.At)}",
                 $"The missed attack lands {ScatterWords.Where(_state, s.At)}: {ScatterWords.Hits(_state, s.At, NameOf)}.", Command: s),

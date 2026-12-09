@@ -72,7 +72,7 @@ public sealed record DicePreview(
         var profile = setup.ProfileOf(attacker.Id)!.Using(kind, weapon);
         var modifier = InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind));
         var bonus = AttackDice.InjuryBonus(critical: false, meleeOnDownTarget: kind == AttackKind.Melee && target.Status == ModelStatus.Down);
-        return new(hitPenalty, reasons, AttackDice.Risky(profile, kind), bonus, modifier, attacker.BloodMarkers, target.BloodMarkers)
+        return new(hitPenalty, reasons, AttackDice.Risky(profile, kind), bonus, modifier, attacker.Markers, target.Markers)
         {
             ShotgunInjuryDice = shotgunInjury,
             // SHRAPNEL, GAS and FIRE are named only when the target does not NEGATE them (roster stage R4a).

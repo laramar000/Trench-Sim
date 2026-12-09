@@ -61,4 +61,7 @@ public enum WeaponKeywords
 
     // Rules 1.1 (U132): FUMBLE: a Success Roll of exactly 2 hits the model using the weapon instead of its target.
     Fumble = 262144,
+
+    // Rules 1.1 (U144): INFECTION MARKERS: the attack places INFECTION MARKERS instead of BLOOD MARKERS.
+    Infection = 524288,
 }

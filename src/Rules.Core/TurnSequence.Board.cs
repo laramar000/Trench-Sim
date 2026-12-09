@@ -459,7 +459,11 @@ public static partial class TurnSequence
     public static bool RiskyEnds(MatchState state, ModelId model) => Reducer.RiskyEnds(state, model);
 
     // Rules 1.1 (U142): the Bodyguard question, then the offer to spend the hit model's Blood Markers, when either is owed.
-    private static void OfferBeforeInjury(Run run)
+    private static void OfferBeforeInjury(Run run) => Offer(run);
+
+    // Rules 1.1 (U142, U145): whatever is asked before a roll now: a Bodyguard, the model's own Blessing Markers, then the
+    // opponent's Blood Markers (Reducer.OfferOwed).
+    private static void Offer(Run run)
     {
         if (Reducer.OfferOwed(run.State) is { } owed)
         {
@@ -469,8 +473,10 @@ public static partial class TurnSequence
 
     // Rules 1.1 (U142, U143): the friends that may take the hit now waiting, and the rule references.
     public static ImmutableArray<ModelId> Guards(MatchState state) => Reducer.Guards(state);
+    public static ModelId? BlessedModel(MatchState state) => Reducer.BlessedModel(state)?.Id;
     internal const string RefGuard = "rules 1.1, Bodyguard";
     internal const string RefSlip = "rules 1.1, Time Slip";
+    internal const string RefBlessing = "rules 1.1, BLESSING MARKERS";
 
     // Roster stage R5k (U116): whether the model's player would be asked to use a Talisman after a failed Risky roll now.
     public static bool TalismanReady(MatchState state, ModelId model) => Reducer.TalismanReady(state, model);
@@ -518,6 +524,7 @@ public static partial class TurnSequence
             DeclineGuard c => (DecisionKind.Bodyguard, c.Seat),
             SlipAway c => (DecisionKind.TimeSlip, c.Seat),
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
+            SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             _ => throw new ArgumentException("Not a choice."),
         };
         if (state.Pending is not { } pending)
@@ -534,6 +541,9 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case SpendBlessings c:
+                return c.Count >= 0 && c.Count <= Reducer.BlessedModel(state)!.BlessingMarkers ? null
+                    : new(ReasonCode.InvalidMarkerCount, "A model cannot spend more BLESSING MARKERS than it has.", RefBlessing);
             case GuardHit c:
                 return Reducer.Guards(state).Contains(c.Guard) ? null
                     : new(ReasonCode.NotACandidate, "That model cannot take the hit: it must be a standing friend with Bodyguard and the same faction keyword within 1\" of the model hit.", RefGuard);
@@ -578,7 +588,7 @@ public static partial class TurnSequence
             return 0;
         }
         var holder = kind == DecisionKind.SpendMarkersOnSuccessRoll ? progress.Actor : progress.Target;
-        return holder is { } id ? state.FindModel(id)?.BloodMarkers ?? 0 : 0;
+        return holder is { } id ? state.FindModel(id)?.Markers ?? 0 : 0;
     }
 
     private static Rejection? ValidateSpend(MatchState state, SpendMarkers c)
@@ -619,7 +629,7 @@ public static partial class TurnSequence
             return null;
         }
         var cost = Math.Max(target.Status == ModelStatus.Down ? BloodbathDownCost : BloodbathStandingCost, BloodbathLeast);
-        return target.BloodMarkers >= cost ? cost : null;
+        return target.Markers >= cost ? cost : null;
     }
 
     internal const int BloodbathStandingCost = 6;
@@ -657,24 +667,15 @@ public static partial class TurnSequence
             }
             case TakeSelfAction c:
                 run.Emit(new SelfActionDeclared(c.Model, c.Action) { Target = c.Target });
-                if (run.State.FindModel(c.Model)!.BloodMarkers > 0)
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, c.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             case TreatModel c:
                 run.Emit(new TreatDeclared(c.Model, c.Target, c.Choice));
-                if (run.State.FindModel(c.Model)!.BloodMarkers > 0)
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, c.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             case DashModel c:
                 run.Emit(new DashDeclared(c.Model, c.Path));
-                if (run.State.FindModel(c.Model)!.BloodMarkers > 0)
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, c.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             case Shoot c:
                 var attacker = state.FindModel(c.Attacker)!;
@@ -690,20 +691,14 @@ public static partial class TurnSequence
                     AttackDice.ShotPenalty(facts.LongRange, facts.InCover))
                 { IntoMelee = facts.IntoMelee, Elevated = facts.Elevated, Weapon = c.Weapon });
                 // A shot into melee asks about markers only once the D6 has settled who is shot (p. 42).
-                if (attacker.BloodMarkers > 0 && !facts.IntoMelee && !Reducer.ShotsIgnoreMarkers(state, attacker.Id))
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, c.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             case ShootPoint c:
             {
                 var aiming = state.FindModel(c.Attacker)!;
                 var point = Board.AssessPoint(state, aiming, c.At, c.Weapon);
                 run.Emit(new PointAttackDeclared(c.Attacker, c.At, point.LongRange) { Weapon = c.Weapon });
-                if (aiming.BloodMarkers > 0 && !Reducer.ShotsIgnoreMarkers(state, aiming.Id))
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, c.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             }
             case ChargeModel c:
@@ -758,6 +753,10 @@ public static partial class TurnSequence
             case StayPut:
                 run.Emit(new TimeSlipDeclined(state.SlipOwed!.Value));
                 break;
+            case SpendBlessings c:
+                run.Emit(new BlessingsSpent(Reducer.BlessedModel(state)!.Id, c.Count));
+                Offer(run);
+                break;
             case ScatterAttack c:
             {
                 var scattering = state.InProgress!;
@@ -769,10 +768,7 @@ public static partial class TurnSequence
                 var shooter = state.FindModel(state.InProgress!.Actor)!;
                 var forced = Board.ForcedShotFacts(state, shooter, state.FindModel(c.Victim)!, state.InProgress.Weapon);
                 run.Emit(new FriendlyTargetChosen(shooter.Id, c.Victim, forced.LongRange, forced.InCover, forced.CoverTerrainId) { Elevated = forced.Elevated });
-                if (shooter.BloodMarkers > 0 && !Reducer.ShotsIgnoreMarkers(state, shooter.Id))
-                {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, shooter.Seat.Opponent()));
-                }
+                Offer(run);
                 break;
             case SpendMarkers c:
                 var pending = state.Pending!;
@@ -799,10 +795,7 @@ public static partial class TurnSequence
             Block = Board.Blocks(state, attacker.Id, target.Id, weapon),
             Fear = Board.Fears(state, attacker.Id, target.Id, weapon),
         });
-        if (attacker.BloodMarkers > 0)
-        {
-            run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, attacker.Seat.Opponent()));
-        }
+        Offer(run);
     }
 
     // A free attack's next CLEAVE attack, at once against the retreating model (p. 37 with p. 53).
@@ -969,9 +962,9 @@ public static partial class TurnSequence
                 {
                     run.Emit(new DecisionRequested(DecisionKind.ChooseFriendlyTarget, actor.Seat));
                 }
-                else if (actor.BloodMarkers > 0 && !Reducer.ShotsIgnoreMarkers(s, actor.Id))
+                else
                 {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent()));
+                    Offer(run);
                 }
                 return true;
             }
@@ -1042,7 +1035,7 @@ public static partial class TurnSequence
                     Tough = Reducer.ToughSaves(s, target, injury.Outcome),
                     Spared = Reducer.MementoSaves(s, target, injury.Outcome),
                 };
-                rolled = rolled with { Warded = Reducer.Wards(s, target, rolled.ResultMarkers + rolled.ExtraMarkers) };
+                rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
                 run.Emit(rolled);
                 if (rolled.Result == InjuryOutcome.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, target.Seat))
                 {
@@ -1147,10 +1140,7 @@ public static partial class TurnSequence
     {
         run.Emit(new SideClimbDeclared(model, kind, path));
         var climber = run.State.FindModel(model)!;
-        if (climber.BloodMarkers > 0)
-        {
-            run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnSuccessRoll, climber.Seat.Opponent()));
-        }
+        Offer(run);
     }
 
     // After a Retreat is declared and each free attack: offer the next free attack, or finish the retreat (p. 37).

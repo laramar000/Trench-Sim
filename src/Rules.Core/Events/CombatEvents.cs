@@ -715,6 +715,9 @@ public sealed record GuardDeclined(ModelId Target) : GameEvent;
 public sealed record TimeSlipped(ModelId Model, Point2 From, Point2 At) : GameEvent;
 public sealed record TimeSlipDeclined(ModelId Model) : GameEvent;
 
+// Rules 1.1 (U145): Model's player spends Count of its BLESSING MARKERS on the roll now waiting (0: none).
+public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.

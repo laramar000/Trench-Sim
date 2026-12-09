@@ -139,6 +139,21 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U145): Greedy Hearts: after deployment, 1 BLESSING MARKER per enemy model worth 150 ducats or more
+    public bool GreedyHearts { get; init; }
+
+    // Rules 1.1 (U145): the model costs 150 ducats or more with its upgrades and battlekit (Greedy Hearts counts these)
+    public bool Valuable { get; init; }
+
+    // Rules 1.1 (U144): Infected Proboscis: when its attack without a weapon places markers, 1 BLOOD MARKER comes off itself
+    public bool Proboscis { get; init; }
+
+    // Rules 1.1 (U144): Parasite Host: when its Melee Attack places markers, 1 INFECTION (else BLOOD) MARKER comes off itself
+    public bool ParasiteHost { get; init; }
+
+    // Rules 1.1 (U144): Touch of the Fly Lord: its Melee Attack that places BLOOD or INFECTION MARKERS places 1 more INFECTION MARKER
+    public bool FlyLord { get; init; }
+
     // Rules 1.1 (U143): Time Slip: when an attack at it fails its Success Roll, it may be redeployed within 6" and over 1" from enemies
     public bool TimeSlip { get; init; }
 
@@ -239,7 +254,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -334,6 +349,8 @@ public static class MatchReadiness
         ["infernal-challenge"] = new(Hunts: true),
         ["fear"] = new(),
         ["rapid-assault"] = new(Dash: true),
+        // Rules 1.1 (U145): Greedy Hearts travels as a flag (its BLESSING MARKERS are placed after deployment).
+        ["greedy-hearts"] = new(),
         ["blind-rage"] = new(Dash: true),
         ["kavass"] = new(MeleeTo: 0),
     };
@@ -352,6 +369,7 @@ public static class MatchReadiness
         var without = new List<string>();
         var models = new List<ReadyModel>();
         var entries = faction.As(roster.Variant)?.Models ?? [];
+        var armouryItems = faction.As(roster.Variant)?.Armoury ?? [];
         var number = 0;
         foreach (var model in roster.Models)
         {
@@ -444,6 +462,14 @@ public static class MatchReadiness
 
             var kit = entry.StartsWith.Concat(model.Kit)
                 .Select(k => catalogue.Find(KitRef.Split(k).Kit)).OfType<CatalogueEntry>().ToList();
+            // Rules 1.1 (U145): what the model is worth in ducats, as the roster check prices it.
+            var worth = Ducats(entry.Cost) + model.Upgrades.Sum(u => Ducats(entry.Upgrades.FirstOrDefault(x => x.Id == u)?.Cost))
+                + model.Kit.Sum(k =>
+                {
+                    var (kitId, from) = KitRef.Split(k);
+                    return Ducats((from is null ? entry.Prices.FirstOrDefault(p => p.Kit == kitId)?.Cost : null)
+                        ?? armouryItems.FirstOrDefault(a => a.Kit == kitId && a.From == from)?.Cost);
+                });
             var guns = new List<CatalogueEntry>();
             var blades = new List<CatalogueEntry>();
             var armour = entry.Armour;
@@ -681,6 +707,11 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                GreedyHearts = model.Upgrades.Contains(GreedyHeartsUpgrade),
+                Valuable = worth >= ValuableDucats,
+                Proboscis = abilities.Contains(InfectedProboscis) && melee?.Id == "natural-weapon",
+                ParasiteHost = abilities.Contains(ParasiteHostAbility),
+                FlyLord = abilities.Contains(FlyLordAbility),
                 TimeSlip = abilities.Contains(TimeSlipAbility),
                 Guards = abilities.Contains(BodyguardAbility),
                 Absorbs = abilities.Contains(AbsorbAbility),
@@ -774,6 +805,13 @@ public static class MatchReadiness
     private const string AbsorbAbility = "Absorb";
     private const string BodyguardAbility = "Bodyguard";
     private const string TimeSlipAbility = "Time Slip";
+    private const string FlyLordAbility = "Touch of the Fly Lord";
+    private const string GreedyHeartsUpgrade = "greedy-hearts";
+    private const int ValuableDucats = 150;
+
+    private static int Ducats(Cost? cost) => cost is { Currency: Currency.Ducats } c ? c.Amount : 0;
+    private const string ParasiteHostAbility = "Parasite Host";
+    private const string InfectedProboscis = "Infected Proboscis";
     private const string Corpulent = "Corpulent";
     private const string ArtificialLife = "Artificial Life";
     // Roster stage R6d (U120).
@@ -797,7 +835,7 @@ public static class MatchReadiness
     // Feeble Flailing -1 DICE, Teeth & Claws and Overwhelming Horde (its DICE come in the match) plain; null without one.
     private static CatalogueEntry? NaturalWeapon(HashSet<string> abilities, ModelEntry entry)
     {
-        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde }.FirstOrDefault(abilities.Contains);
+        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde, InfectedProboscis }.FirstOrDefault(abilities.Contains);
         if (name is null)
         {
             return null;
@@ -806,6 +844,8 @@ public static class MatchReadiness
         {
             PoisonStingers => [new("CLEAVE", 2, null), new("SHRAPNEL", null, null)],
             CrushingBlows => [new("CLEAVE", 2, null)],
+            // Rules 1.1 (U144): the Fly Herald's attack places INFECTION MARKERS.
+            InfectedProboscis => [new("INFECTION MARKERS", null, null)],
             _ => [],
         };
         var page = entry.Abilities.First(a => a.Name == name).Page;
@@ -816,7 +856,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
@@ -904,6 +944,8 @@ public static class MatchReadiness
         ["DEADLY"] = "Deadly",
         // Rules 1.1 (U132): a Success Roll of exactly 2 hits the attacker. INNATE matters only in a campaign.
         ["FUMBLE"] = "Fumble",
+        // Rules 1.1 (U144): the attack places INFECTION MARKERS instead of BLOOD MARKERS.
+        ["INFECTION MARKERS"] = "Infection",
         ["INNATE"] = "",
     };
 
