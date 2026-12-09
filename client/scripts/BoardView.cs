@@ -1505,7 +1505,7 @@ public partial class BoardView : SubViewportContainer
         {
             PlaceCombatMenu(actor!);
         }
-        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
+        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
         if (_confirmBox.Visible)
         {
             _confirmButton.Text = Interaction.Mode switch
@@ -1520,6 +1520,8 @@ public partial class BoardView : SubViewportContainer
                 InteractionMode.LayHands => "Confirm laying on of hands",
                 InteractionMode.Hide => "Confirm hide",
                 InteractionMode.Ram => "Confirm ram",
+                InteractionMode.SetMine => "Confirm mine",
+                InteractionMode.Defuse => "Confirm defuse",
                 _ => "Confirm charge",
             };
             _confirmBox.ResetSize();

@@ -91,6 +91,8 @@ public static class Content
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        Defuses = m.TryGetProperty("defuses", out var defusesValue) && defusesValue.GetBoolean(),
+                        SetsMines = m.TryGetProperty("setsMines", out var setsMinesValue) && setsMinesValue.GetBoolean(),
                         GreedyHearts = m.TryGetProperty("greedyHearts", out var greedyHeartsValue) && greedyHeartsValue.GetBoolean(),
                         Valuable = m.TryGetProperty("valuable", out var valuableValue) && valuableValue.GetBoolean(),
                         Proboscis = m.TryGetProperty("proboscis", out var proboscisValue) && proboscisValue.GetBoolean(),

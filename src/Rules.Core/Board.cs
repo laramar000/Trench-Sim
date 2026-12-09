@@ -101,10 +101,16 @@ internal static class Board
     }
 
     // Where a move along this path from the model's place would halt for Mine Markers still on the table (p. 162).
+    // Rules 1.1 (U146): and where it first touches a MINED terrain piece, unless it has NEGATE MINED.
     public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path) =>
-        state.Mines.IsEmpty || ScenarioOf(state) is not { } scenario || BodyOf(state, mover) is not { } body
+        (state.Mines.IsEmpty && state.Mined.IsEmpty) || ScenarioOf(state) is not { } scenario || BodyOf(state, mover) is not { } body
             ? []
-            : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id));
+            : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover));
+
+    private static IEnumerable<TerrainBlock> MinedPieces(MatchState state, Scenario scenario, ModelState mover) =>
+        state.Mined.IsEmpty || state.Setup?.ProfileOf(mover.Id)?.Traits.HasFlag(ModelTraits.NegateMined) == true
+            ? []
+            : scenario.Battlefield.Terrain.Where(t => state.Mined.Contains(t.Id));
 
     public static PlacementResult CheckPlacement(MatchState state, Seat seat, ModelState model, Point2 at)
     {
@@ -466,6 +472,7 @@ internal static class Board
 
     public const string PilgrimDashText = "A PILGRIM model without ELITE must Dash towards an enemy model it can see (rules 1.1).";
     public const string RefPilgrim = "1.1, PILGRIM";
+    public const string RefMine = "1.1, Set Mine and Defuse Mine";
 
     // Rules 1.1 Path of Righteousness (U138): a friendly model with it within 6" (base to base).
     public static bool PathOfRighteousness(MatchState state, ModelState model, ModelBody from) =>

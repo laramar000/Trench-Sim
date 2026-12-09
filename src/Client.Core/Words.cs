@@ -97,6 +97,8 @@ public static class Words
         SelfActionKind.EnforcedOrthodoxy => "Enforced Orthodoxy",
         SelfActionKind.Hide => "Hide",
         SelfActionKind.Ram => "Living Battering Ram",
+        SelfActionKind.SetMine => "Set Mine",
+        SelfActionKind.Defuse => "Defuse Mine",
         _ => "Laying on of Hands",
     };
 
@@ -114,6 +116,8 @@ public static class Words
         SelfActionKind.EnforcedOrthodoxy => "ENFORCES ORTHODOXY",
         SelfActionKind.Hide => "HIDES",
         SelfActionKind.Ram => "RAMS",
+        SelfActionKind.SetMine => "SETS A MINE",
+        SelfActionKind.Defuse => "DEFUSES",
         _ => "LAYS ON HANDS",
     };
 
@@ -124,11 +128,17 @@ public static class Words
         SelfActionKind.EnforcedOrthodoxy => ("ORTHODOXY ENFORCED", "ORTHODOXY FAILED"),
         SelfActionKind.Hide => ("HIDDEN", "HIDE FAILED"),
         SelfActionKind.Ram => ("KNOCKED DOWN", "STANDS FIRM"),
+        SelfActionKind.SetMine => ("MINED", "MINE FAILED"),
+        SelfActionKind.Defuse => ("DEFUSED", "DEFUSE FAILED"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
     // Hide ACTION (U126): what hiding does.
     public const string HideResult = "enemies cannot shoot at it or charge it until it moves, charges, retreats or shoots, or an enemy comes within 1.5\" (a BLAST still catches it)";
+
+    // Rules 1.1 (U146): what a Set Mine or a Defuse Mine does.
+    public const string MineSet = "the terrain piece it touches is MINED";
+    public const string MineDefused = "the terrain piece it touches is no longer MINED";
 
     // What a successful roll did.
     public static string SelfActionResult(Rules.Core.Events.SelfActionRolled rolled) => rolled.Action switch
@@ -137,6 +147,8 @@ public static class Words
         SelfActionKind.Fortify => "it has COVER until it moves",
         SelfActionKind.Hide => HideResult,
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
+        SelfActionKind.SetMine => MineSet,
+        SelfActionKind.Defuse => MineDefused,
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };

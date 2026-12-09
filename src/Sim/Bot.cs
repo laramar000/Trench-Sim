@@ -191,6 +191,15 @@ public sealed class Bot(Random rng)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Ram);
         }
+        // Rules 1.1 (U146): defuse a MINED piece it touches, and mine a piece it touches (the rules refuse what is not there).
+        if (profile.Defuses && !state.Actions.HasFlag(ActionsTaken.Defuse) && Rules.Core.TurnSequence.MinePiece(state, model.Id, SelfActionKind.Defuse) is not null)
+        {
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Defuse);
+        }
+        if (profile.SetsMines && !state.Actions.HasFlag(ActionsTaken.SetMine) && Rules.Core.TurnSequence.MinePiece(state, model.Id, SelfActionKind.SetMine) is not null)
+        {
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.SetMine);
+        }
         // Roster stage R5j (U115): a Martyrdom Device is triggered when an enemy is within 3" (no random numbers).
         if (profile.Martyrdom && !model.MartyrdomSpent
             && Rules.Core.TurnSequence.MartyrdomHits(state, model.Id).Hit.Any(h => state.FindModel(h)!.Seat != seat))

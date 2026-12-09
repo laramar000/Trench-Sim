@@ -828,6 +828,14 @@ public class MatchReadinessTests
         Assert.True(Loaded(Of("cult", "corpse-guard").MatchCheck()).ParasiteHost);
         Assert.False(Loaded(Of("pilgrims", "sanctified-giant").MatchCheck()).Valuable);
         Assert.True(Loaded(Of("pilgrims", "sanctified-giant", "anti-tank-hammer", "reinforced-armour").MatchCheck()).Valuable);
+        // Set Mine and Defuse Mine (U146) travel as flags, NEGATE MINED as a trait.
+        foreach (var (faction, unit) in new[] { ("principality", "combat-engineer"), ("sultanate", "sapper") })
+        {
+            var check = Of(faction, unit).MatchCheck();
+            var miner = Loaded(check);
+            Assert.True(miner.SetsMines && miner.Defuses && miner.Traits.HasFlag(ModelTraits.NegateMined), unit);
+            Assert.DoesNotContain(check.PlayedWithout, w => w.Contains("Mine", StringComparison.Ordinal));
+        }
         Assert.False(Loaded(Of("principality", "yeoman", "pistol").MatchCheck()).Valuable);
         // Mastery of the Elements (U140): the Alchemist needs its element; then every weapon has it.
         var alchemist = Of("sultanate", "alchemist", "pistol", "trench-club");

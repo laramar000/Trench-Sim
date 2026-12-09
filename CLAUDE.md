@@ -932,3 +932,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `ModelProfile.Valuable`/`GreedyHearts` at the first TurnStarted). Every pre-roll offer now goes through
   `TurnSequence.Offer` -> `Reducer.OfferOwed` (Bodyguard, Blessings, Blood). CLI `bless <n>`. Tests `InfectionTests`,
   `BlessingTests`.
+  Pushed 3facbfd. Done: U146 Set Mine ACTION / Defuse Mine (Combat Engineer, Sapper; trait `NegateMined` from NEGATE
+  MINED; flags `SetsMines`, `Defuses`): `SelfActionKind.SetMine` (+2 DICE, not Risky, a touched piece up to 8" by 8")
+  adds to `MatchState.Mined`; `SelfActionKind.Defuse` (Risky, once per activation) removes it, a failure leaves it.
+  A move touching a MINED piece halts there through the Mine Marker machinery (`MineStopPoint.Terrain`, live at once)
+  and `MineExploded { Terrain }` goes off (SHRAPNEL); `TurnSequence.MineStops`/`MinePiece` for the client. Action bar
+  "Set Mine"/"Defuse Mine" (no keys). MINED pieces are not drawn on the table yet. Tests `MinedTerrainTests`.

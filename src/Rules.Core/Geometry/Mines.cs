@@ -19,7 +19,11 @@ public sealed record MineMarker
 
 // Where a move halts for a Mine Marker: the marker, the point, and the index in the move's waypoints of the first
 // waypoint still to go after it (the rest of the path is Waypoints[Next..]).
-public sealed record MineStopPoint(string Marker, Point2 At, int Next);
+// Rules 1.1 (U146): Terrain is true for a halt where the base first touches a MINED terrain piece (Marker is its id).
+public sealed record MineStopPoint(string Marker, Point2 At, int Next)
+{
+    public bool Terrain { get; init; }
+}
 
 // Mine Markers and Slaughter Mines (Trench Warfare, p. 162; U93). Integer arithmetic only.
 //
@@ -146,7 +150,8 @@ public static class Mines
         ModelBody mover,
         IReadOnlyList<Point2> waypoints,
         IEnumerable<MineMarker> markers,
-        IEnumerable<ModelBody> others)
+        IEnumerable<ModelBody> others,
+        IEnumerable<TerrainBlock>? mined = null)
     {
         ArgumentNullException.ThrowIfNull(battlefield);
         ArgumentNullException.ThrowIfNull(mover);
@@ -158,7 +163,7 @@ public static class Mines
         var reach = (Int128)(mover.Radius + MarkerRadius + TriggerRange).Thousandths;
 
         // Each marker's first entry: the leg (1-based, ending at points[leg]) and a fraction no later than the exact one.
-        var entries = new List<(int Leg, ExactMath.Ratio T, MineMarker Marker)>();
+        var entries = new List<(int Leg, ExactMath.Ratio T, string Id, bool Terrain)>();
         foreach (var marker in markers)
         {
             var inside = IsWithin(points[0], mover.Radius, marker.At);
@@ -166,10 +171,24 @@ public static class Mines
             {
                 if (!inside && Entry(points[leg - 1], points[leg], marker.At, reach) is { } t)
                 {
-                    entries.Add((leg, t, marker));
+                    entries.Add((leg, t, marker.Id, false));
                     break;
                 }
                 inside = IsWithin(points[leg], mover.Radius, marker.At);
+            }
+        }
+        // Rules 1.1 (U146): a MINED terrain piece sets off where the base first touches it, unless it touched it already.
+        foreach (var piece in mined ?? [])
+        {
+            var touching = Touches(piece, points[0], mover.Radius);
+            for (var leg = 1; leg < points.Count; leg++)
+            {
+                if (!touching && TouchEntry(points[leg - 1], points[leg], piece, mover.Radius) is { } t)
+                {
+                    entries.Add((leg, t, piece.Id, true));
+                    break;
+                }
+                touching = Touches(piece, points[leg], mover.Radius);
             }
         }
         entries.Sort((a, b) =>
@@ -179,7 +198,7 @@ public static class Mines
             {
                 c = a.T.CompareTo(b.T);
             }
-            return c != 0 ? c : string.CompareOrdinal(a.Marker.Id, b.Marker.Id);
+            return c != 0 ? c : string.CompareOrdinal(a.Id, b.Id);
         });
 
         var bodies = others.Where(o => o.Id != mover.Id).ToList();
@@ -188,14 +207,14 @@ public static class Mines
         (int Leg, ExactMath.Ratio T) last = (0, ExactMath.Ratio.Of(1, 1));
         var lastAt = points[0];
         var lastNext = 0;
-        foreach (var (leg, t, marker) in entries)
+        foreach (var (leg, t, id, terrain) in entries)
         {
             var (at, key, next) = StopFor(battlefield, mover.Radius, points, bodies, leg, t);
             if (Compare(key, last) < 0)
             {
                 (at, key, next) = (lastAt, last, lastNext);
             }
-            stops.Add(new MineStopPoint(marker.Id, at, next));
+            stops.Add(new MineStopPoint(id, at, next) { Terrain = terrain });
             (last, lastAt, lastNext) = (key, at, next);
         }
         return stops.MoveToImmutable();
@@ -339,6 +358,49 @@ public static class Mines
         var num = -qb - ExactMath.CeilSqrt(disc);
         return new ExactMath.Ratio(num < 0 ? 0 : num, 2 * qa);
     }
+
+    // Rules 1.1 (U146): does the base touch (or overlap) the terrain piece, seen from above?
+    public static bool Touches(TerrainBlock piece, Point2 centre, Length radius) =>
+        piece.Footprint.CircleWithin(centre, radius, Length.Zero);
+
+    // The first fraction of the leg a-b at which a base that did not touch the piece at a touches it: found on steps of
+    // TouchStep, then narrowed to 1/1024 of a step. Null when the leg never touches it.
+    private static ExactMath.Ratio? TouchEntry(Point2 a, Point2 b, TerrainBlock piece, Length radius)
+    {
+        var length = (long)ExactMath.CeilSqrt(ExactMath.DistanceSquared(a, b));
+        if (length == 0)
+        {
+            return null;
+        }
+        var steps = Math.Max(1, (length + TouchStep - 1) / TouchStep);
+        const int Fine = 1024;
+        var den = (Int128)steps * Fine;
+        bool At(Int128 k) => Touches(piece, PointAt(a, b, new ExactMath.Ratio(k, den)), radius);
+        for (long k = 1; k <= steps; k++)
+        {
+            if (!At(k * Fine))
+            {
+                continue;
+            }
+            Int128 lo = (k - 1) * Fine, hi = k * Fine;
+            while (hi - lo > 1)
+            {
+                var mid = (lo + hi) / 2;
+                if (At(mid))
+                {
+                    hi = mid;
+                }
+                else
+                {
+                    lo = mid;
+                }
+            }
+            return new ExactMath.Ratio(hi, den);
+        }
+        return null;
+    }
+
+    private const long TouchStep = 20; // 0.02"
 
     private static Length Min(Length a, Length b) => a < b ? a : b;
 

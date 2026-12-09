@@ -139,6 +139,12 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U146): Defuse Mine: once per activation, against a MINED piece it touches, a Risky roll; on a Success the piece loses MINED (a Failure leaves it, rules 1.1).
+    public bool Defuses { get; init; }
+
+    // Rules 1.1 (U146): the Set Mine ACTION: against a terrain piece up to 8" by 8" it touches, +2 DICE; on a Success the piece gains MINED.
+    public bool SetsMines { get; init; }
+
     // Rules 1.1 (U145): Greedy Hearts: after deployment, 1 BLESSING MARKER per enemy model worth 150 ducats or more
     public bool GreedyHearts { get; init; }
 
@@ -254,7 +260,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -707,6 +713,8 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                Defuses = abilities.Contains(DefuseMineAbility),
+                SetsMines = abilities.Contains(SetMineAbility),
                 GreedyHearts = model.Upgrades.Contains(GreedyHeartsUpgrade),
                 Valuable = worth >= ValuableDucats,
                 Proboscis = abilities.Contains(InfectedProboscis) && melee?.Id == "natural-weapon",
@@ -801,6 +809,8 @@ public static class MatchReadiness
     private const string ForwardPositions = "Forward Positions";
     private const string PathOfRighteousness = "Path of Righteousness";
     private const string BatteringRam = "Living Battering Ram ACTION";
+    private const string SetMineAbility = "Set Mine ACTION";
+    private const string DefuseMineAbility = "Defuse Mine";
     private const string MasteryOfTheElements = "Mastery of the Elements";
     private const string AbsorbAbility = "Absorb";
     private const string BodyguardAbility = "Bodyguard";
@@ -856,7 +866,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
@@ -983,10 +993,12 @@ public static class MatchReadiness
         ["INFILTRATOR"] = "Infiltrator",
         ["ELITE"] = "Elite",
         ["PILGRIM"] = "Pilgrim",
+        // Rules 1.1 (U146): the Combat Engineer and the Sapper never set off a MINED piece.
+        ["NEGATE MINED"] = "NegateMined",
     };
 
     // The engine's trait names in its order (Rules.Core ModelTraits).
-    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim"];
+    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined"];
 
     // What a model takes from its keywords and battlekit: NEGATE values and traits.
     private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits);

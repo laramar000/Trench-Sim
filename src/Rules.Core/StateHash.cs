@@ -122,9 +122,14 @@ public static class StateHash
         {
             Line(sb, "mines", string.Join(";", state.Mines.Select(m => $"{m.Id}@{Point(m.At)}")));
         }
+        // Rules 1.1 (U146): MINED terrain pieces, once there are any.
+        if (!state.Mined.IsEmpty)
+        {
+            Line(sb, "mined", string.Join(";", state.Mined));
+        }
         if (state.MineStop is { } stop)
         {
-            Line(sb, "mineStop", $"{stop.Model.Value}:{Path(stop.Path)}:{string.Join(";", stop.Stops.Select(p => $"{p.Marker}@{Point(p.At)}#{p.Next}"))}:{stop.Index}:{Bool(stop.Revealed)}:{Bool(stop.Live)}:{Bool(stop.EndsActivation)}");
+            Line(sb, "mineStop", $"{stop.Model.Value}:{Path(stop.Path)}:{string.Join(";", stop.Stops.Select(p => $"{p.Marker}@{Point(p.At)}#{p.Next}{(p.Terrain ? "!" : "")}"))}:{stop.Index}:{Bool(stop.Revealed)}:{Bool(stop.Live)}:{Bool(stop.EndsActivation)}");
         }
 
         // Glorious Deeds (U96, hash version 5): written only once there is something to say.
@@ -294,6 +299,8 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.Defuses ? ",defuses=yes" : "")
+            + (p.SetsMines ? ",setsmines=yes" : "")
             + (p.GreedyHearts ? ",greedyhearts=yes" : "")
             + (p.Valuable ? ",valuable=yes" : "")
             + (p.Proboscis ? ",proboscis=yes" : "")

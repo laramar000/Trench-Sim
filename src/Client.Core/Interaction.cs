@@ -50,6 +50,10 @@ public enum InteractionMode
 
     // Rules 1.1 Living Battering Ram ACTION (U139): right after a charge, click the model itself, then Confirm (no key).
     Ram,
+
+    // Rules 1.1 Set Mine ACTION and Defuse Mine (U146): click the model itself, then Confirm (no key).
+    SetMine,
+    Defuse,
 }
 
 // Battlefield UI 3, stage U1 (approved by Jason on 2026-10-22): one entry of the Combat menu, which lists the attacks of
@@ -143,7 +147,7 @@ public sealed class Interaction
     public const double BigStep = 2.0;
 
     private static readonly InteractionMode[] ActionModes =
-        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram];
+        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse];
 
     private readonly List<TablePoint> _waypoints = [];
 
@@ -270,7 +274,7 @@ public sealed class Interaction
     public bool IsPath => Mode is InteractionMode.Move or InteractionMode.Dash or InteractionMode.Retreat;
 
     // Stage U1: Combat itself chooses no target (it lists the attacks); Shoot, Charge and Fight do.
-    public bool IsTarget => Mode is InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram;
+    public bool IsTarget => Mode is InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse;
 
     // Stage U1: the attack being chosen was picked from the Combat menu, so Esc goes back to the menu first.
     public bool FromCombat { get; private set; }
@@ -452,6 +456,8 @@ public sealed class Interaction
                     InteractionMode.LayHands => kit is { LaysOnHands: true },
                     InteractionMode.Hide => kit is { Hides: true },
                     InteractionMode.Ram => kit is { BatteringRam: true },
+                    InteractionMode.SetMine => kit is { SetsMines: true },
+                    InteractionMode.Defuse => kit is { Defuses: true },
                     _ => true,
                 }), InteractionMode.Combat];
             }
@@ -660,7 +666,7 @@ public sealed class Interaction
     public IReadOnlyList<TargetSight> TargetSights()
     {
         // A Treat (roster stage R5h) and a detonation (R5j) need no sight of the enemies.
-        if (!IsTarget || Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram || Actor is not { } actor)
+        if (!IsTarget || Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse || Actor is not { } actor)
         {
             return [];
         }
@@ -771,7 +777,7 @@ public sealed class Interaction
     // model already chosen. Nothing is chosen or sent.
     public Preview? PreviewOf(ModelId target)
     {
-        if (!IsTarget || _seat is not { } seat || Actor is not { } actor || target == Target || target == actor && Mode is not (InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram))
+        if (!IsTarget || _seat is not { } seat || Actor is not { } actor || target == Target || target == actor && Mode is not (InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse))
         {
             return null;
         }
@@ -890,6 +896,8 @@ public sealed class Interaction
         InteractionMode.LayHands => "Lay on Hands",
         InteractionMode.Hide => "Hide",
         InteractionMode.Ram => "Battering Ram",
+        InteractionMode.SetMine => "Set Mine",
+        InteractionMode.Defuse => "Defuse Mine",
         _ => "Fight target",
     };
 
@@ -912,6 +920,8 @@ public sealed class Interaction
         InteractionMode.LayHands => "Laying on of Hands: a Success Roll removes 1 Blood Marker (3 on a Critical) from the model itself or a friend within 6\"; click the model, then Confirm (key Z).",
         InteractionMode.Hide => "Hide: touching terrain at least 1/2\" high, a Risky roll at +1 DICE; on a Success enemies cannot shoot at it or charge it until it acts or an enemy comes within 1.5\". Click the model, then Confirm (key W).",
         InteractionMode.Ram => "Living Battering Ram: right after a Charge, a Success Roll against every standing model within 1\" (-1 DICE against a 40 mm base or larger); each one rolled against with a Success is taken Down. Click the model, then Confirm.",
+        InteractionMode.SetMine => "Set Mine: touching a terrain piece up to 8\" by 8\", a roll at +2 DICE; on a Success the piece is MINED and goes off under the next model without NEGATE MINED that touches it. Click the model, then Confirm.",
+        InteractionMode.Defuse => "Defuse Mine: touching a MINED piece, a Risky roll; on a Success it is no longer MINED. Click the model, then Confirm.",
         InteractionMode.Combat => "Shoot, Charge or Fight: choose the attack (1, 2, 3), click an enemy the rules accept (ringed), then Confirm beside it (or Space); an attack the rules refuse is greyed out with the reason (key C).",
         _ => "",
     };
@@ -1326,7 +1336,7 @@ public sealed class Interaction
             return [];
         }
         // Roster stage R5j/R6b: a detonation's, an Aim's and a Fortify's only choice is the model itself.
-        if (Mode is InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.Hide or InteractionMode.Ram)
+        if (Mode is InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse)
         {
             return [actor];
         }
@@ -1619,6 +1629,8 @@ public sealed class Interaction
         InteractionMode.LayHands => "Lay on Hands",
         InteractionMode.Hide => "Hide",
         InteractionMode.Ram => "Battering Ram",
+        InteractionMode.SetMine => "Set Mine",
+        InteractionMode.Defuse => "Defuse Mine",
         _ => "Nothing",
     };
 
@@ -1670,7 +1682,7 @@ public sealed class Interaction
                 var points = PathPoints();
                 // Towers proposal, stage T4: a point on another level is reached by a ladder (Previews.Route).
                 return points.Count == 0 ? null : Previews.Path(_state, seat, Kind(Mode), actor, Previews.Route(_state, actor, [.. points.Select(p => Previews.PointAt(p.X, p.Y))], Sides));
-            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram:
+            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse:
                 return Target is { } target ? TargetPreview(seat, Kind(Mode), actor, target, Weapon) : null;
             case InteractionMode.Blast:
                 return Previews.Point(_state, seat, actor, Previews.PointAt(Cursor.X, Cursor.Y), Weapon);
@@ -1696,6 +1708,8 @@ public sealed class Interaction
         InteractionMode.LayHands => PreviewKind.LayHands,
         InteractionMode.Hide => PreviewKind.Hide,
         InteractionMode.Ram => PreviewKind.Ram,
+        InteractionMode.SetMine => PreviewKind.SetMine,
+        InteractionMode.Defuse => PreviewKind.Defuse,
         _ => PreviewKind.Fight,
     };
 

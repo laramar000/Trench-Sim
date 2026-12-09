@@ -162,7 +162,8 @@ public static class Deeds
                     }
                 }
                 break;
-            case MineExploded x:
+            // Rules 1.1 (U146): a MINED terrain piece is not one of the scenario's Mine Markers.
+            case MineExploded { Terrain: false } x:
                 var survivor = after.FindModel(x.Model)!;
                 if (survivor.Status != ModelStatus.OutOfAction)
                 {

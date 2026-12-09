@@ -34,4 +34,7 @@ public enum ModelTraits
     // Rules 1.1 (U138): ELITE and PILGRIM, which the PILGRIM Dash rule looks for.
     Elite = 512,
     Pilgrim = 1024,
+
+    // Rules 1.1 (U146): NEGATE MINED: the model never sets off a MINED terrain piece.
+    NegateMined = 2048,
 }

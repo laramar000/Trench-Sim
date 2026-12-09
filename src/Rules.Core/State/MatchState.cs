@@ -75,6 +75,8 @@ public enum ActionsTaken
     LayingOnHands = 8192, // roster stage R6e (U121): a Laying on of Hands ACTION
     Hide = 16384, // Hide ACTION (U126)
     Ram = 32768, // rules 1.1 Living Battering Ram ACTION (U139)
+    SetMine = 65536, // rules 1.1 Set Mine ACTION (U146)
+    Defuse = 131072, // rules 1.1 Defuse Mine (U146), once per activation
 }
 
 public enum RollStage
@@ -116,6 +118,8 @@ public enum SelfActionKind
     LayingOnHands,     // roster stage R6e (U121): with a Target
     Hide,              // U126: against terrain at least 1/2" high
     Ram,               // rules 1.1 (U139): Living Battering Ram, right after a Charge ACTION
+    SetMine,           // rules 1.1 (U146): Set Mine ACTION, against a terrain piece up to 8" by 8"
+    Defuse,            // rules 1.1 (U146): Defuse Mine, against a MINED piece it touches
 }
 
 public enum AttackKind
@@ -236,6 +240,9 @@ public sealed record MatchState
     // duds are secret: a view that does not know them (the attacker's) has DudsKnown false and Duds empty, and the state
     // hash leaves both out, so every view hashes the same.
     public ImmutableArray<MineMarker> Mines { get; init; } = [];
+
+    // Rules 1.1 (U146): the terrain pieces (by id) that have the MINED keyword from a Set Mine ACTION, in the order they got it.
+    public ImmutableArray<string> Mined { get; init; } = [];
     public bool MinesLaid { get; init; }
     public ImmutableArray<string> Duds { get; init; } = [];
     public bool DudsKnown { get; init; }

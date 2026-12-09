@@ -425,6 +425,18 @@ public static class UnitPanel
         {
             parts.Add("Living Battering Ram ACTION (action bar): right after a charge, Down each model within 1\" on a Success");
         }
+        if (p.SetsMines)
+        {
+            parts.Add("Set Mine ACTION (action bar): touching a terrain piece up to 8\" by 8\", +2 DICE; MINED on a Success");
+        }
+        if (p.Defuses)
+        {
+            parts.Add("Defuse Mine (action bar): touching a MINED piece, a Risky roll; no longer MINED on a Success");
+        }
+        if (p.Traits.HasFlag(ModelTraits.NegateMined))
+        {
+            parts.Add("NEGATE MINED: never sets off a MINED piece");
+        }
         if (p.PathOfRighteousness)
         {
             parts.Add("Path of Righteousness: PILGRIM friends dashing within 6\" go where they like");

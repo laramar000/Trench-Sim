@@ -1007,6 +1007,8 @@ public static class Reducer
             : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER; no other ACTION has a target.");
         Require(e.Action != SelfActionKind.Hide || HideRefusal(state, model) is null, "A Hide ACTION needs the model in contact with terrain at least 1/2\" high.");
         Require(e.Action != SelfActionKind.Ram || RamRefusal(state, model) is null, "A Living Battering Ram ACTION comes right after a Charge ACTION, with a model within 1\".");
+        Require(e.Action is not (SelfActionKind.SetMine or SelfActionKind.Defuse) || MineRefusal(state, model, e.Action) is null,
+            "A Set Mine ACTION needs a terrain piece up to 8\" by 8\" without MINED in contact; Defuse Mine needs a MINED piece in contact.");
         return state with
         {
             Actions = state.Actions | SelfActionFlag(e.Action),
@@ -1045,6 +1047,10 @@ public static class Reducer
                 return next with { Models = [.. next.Models.Select(m => stood.Contains(m.Id) ? m with { Status = ModelStatus.Standing } : m)] };
             case SelfActionKind.Hide:
                 return TurnRules.WithModel(next, model with { Hidden = true });
+            case SelfActionKind.SetMine:
+                return next with { Mined = next.Mined.Add(MinePiece(state, model, e.Action)!) };
+            case SelfActionKind.Defuse:
+                return next with { Mined = next.Mined.Remove(MinePiece(state, model, e.Action)!) };
             default:
                 var target = next.FindModel(e.Target!.Value)!;
                 return TurnRules.WithModel(next, target with { BloodMarkers = target.BloodMarkers - removed });
@@ -1097,6 +1103,8 @@ public static class Reducer
     {
         SelfActionKind.Hide => ActionsTaken.Hide,
         SelfActionKind.Ram => ActionsTaken.Ram,
+        SelfActionKind.SetMine => ActionsTaken.SetMine,
+        SelfActionKind.Defuse => ActionsTaken.Defuse,
         SelfActionKind.Aim => ActionsTaken.Aim,
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
@@ -1107,6 +1115,8 @@ public static class Reducer
     {
         SelfActionKind.Hide => profile.Hides,
         SelfActionKind.Ram => profile.BatteringRam,
+        SelfActionKind.SetMine => profile.SetsMines,
+        SelfActionKind.Defuse => profile.Defuses,
         SelfActionKind.Aim => profile.Aims,
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
@@ -1121,13 +1131,14 @@ public static class Reducer
         SelfActionKind.EnforcedOrthodoxy => 1,
         SelfActionKind.LayingOnHands => profile.HealingWaters ? 1 : 0,
         SelfActionKind.Hide => 1,
+        SelfActionKind.SetMine => 2,
         _ => 0,
     };
 
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram);
+        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -1167,6 +1178,27 @@ public static class Reducer
             ? null
             : "A Hide ACTION needs the model in contact with a terrain piece at least 1/2\" high.";
     }
+
+    // Rules 1.1 (U146): the terrain piece a Set Mine ACTION (a piece up to 8" by 8" without MINED, not smoke) or a Defuse
+    // Mine (a MINED piece) works on: the first such piece in the battlefield's order that the model touches (HideContact).
+    internal static string? MinePiece(MatchState state, ModelState model, SelfActionKind action)
+    {
+        if (Board.BodyOf(state, model) is not { } body || Board.ScenarioOf(state) is not { } scenario)
+        {
+            return null;
+        }
+        return scenario.Battlefield.Terrain.FirstOrDefault(t => t.Footprint.CircleWithin(body.Centre, body.Radius, HideContact)
+            && (action == SelfActionKind.Defuse
+                ? state.Mined.Contains(t.Id)
+                : !state.Mined.Contains(t.Id) && !t.Smoke && t.Footprint.Bounds.Width <= MineablePiece && t.Footprint.Bounds.Height <= MineablePiece))?.Id;
+    }
+
+    internal static string? MineRefusal(MatchState state, ModelState model, SelfActionKind action) =>
+        MinePiece(state, model, action) is not null ? null
+        : action == SelfActionKind.Defuse ? "Defuse Mine needs the model in contact with a MINED terrain piece."
+        : "A Set Mine ACTION needs the model in contact with a terrain piece up to 8\" by 8\" that is not MINED yet.";
+
+    private static readonly Length MineablePiece = Length.FromInches(8);
 
     internal static readonly Length HideHeight = Length.HalfInch;
     internal static readonly Length HideContact = Length.Parse("0.1");
@@ -2275,7 +2307,7 @@ public static class Reducer
     // rest of the move waits in MineStop. Before is the state the move started from.
     private static MatchState HaltAtMine(MatchState before, MatchState after, ModelId id, ImmutableArray<Point2> path)
     {
-        if (after.Mines.IsEmpty || path.IsDefaultOrEmpty)
+        if ((after.Mines.IsEmpty && after.Mined.IsEmpty) || path.IsDefaultOrEmpty)
         {
             return after;
         }
@@ -2287,7 +2319,8 @@ public static class Reducer
         var moved = after.FindModel(id)!;
         return TurnRules.WithModel(after, moved with { Position = stops[0].At }) with
         {
-            MineStop = new MineStop(id, path, stops, EndsActivation: after.MustEndActivation),
+            // Rules 1.1 (U146): a MINED terrain piece needs no revealing: it is live.
+            MineStop = new MineStop(id, path, stops, Revealed: stops[0].Terrain, Live: stops[0].Terrain, EndsActivation: after.MustEndActivation),
             MustEndActivation = false,
         };
     }
@@ -2306,8 +2339,8 @@ public static class Reducer
 
     private static MatchState OnMineExploded(MatchState state, MineExploded e)
     {
-        Require(state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Marker == e.Marker && state.Pending is null,
-            "Only a live mine that was just revealed detonates.");
+        Require(state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Marker == e.Marker && stop.Current.Terrain == e.Terrain && state.Pending is null,
+            "Only a live mine that was just revealed (or a MINED piece just touched) detonates.");
         var model = state.FindModel(e.Model)!;
         var armour = state.Setup!.ProfileOf(e.Model)!.Armour;
         Require(e.Injury.NetDice == 0 && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([armour]) && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down),
@@ -2319,9 +2352,11 @@ public static class Reducer
         var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
         // Taken Down or Out of Action: the move is over (and so is the activation, p. 49). Otherwise it carries on.
+        // Rules 1.1 (U146): a MINED piece loses MINED once it has gone off.
         return TurnRules.WithModel(state, hurt) with
         {
             MineStop = hurt.Status == ModelStatus.Standing ? state.MineStop! with { Live = false } : null,
+            Mined = e.Terrain ? state.Mined.Remove(e.Marker) : state.Mined,
         };
     }
 
@@ -2337,7 +2372,7 @@ public static class Reducer
         var at = next?.At ?? halted.Path[^1];
         return TurnRules.WithModel(state, model with { Position = at }) with
         {
-            MineStop = next is null ? null : halted with { Index = halted.Index + 1, Revealed = false, Live = false },
+            MineStop = next is null ? null : halted with { Index = halted.Index + 1, Revealed = next.Terrain, Live = next.Terrain },
             MustEndActivation = next is null && halted.EndsActivation,
         };
     }

@@ -47,6 +47,10 @@ public enum PreviewKind
 
     // Rules 1.1 Living Battering Ram ACTION (U139): the model itself, right after a charge.
     Ram,
+
+    // Rules 1.1 Set Mine ACTION and Defuse Mine (U146): the model itself, touching the terrain piece.
+    SetMine,
+    Defuse,
 }
 
 // A point on the table, in inches.
@@ -127,6 +131,8 @@ public sealed record Preview(
         PreviewKind.LayHands => "Lay on Hands",
         PreviewKind.Hide => "Hide",
         PreviewKind.Ram => "Battering Ram",
+        PreviewKind.SetMine => "Set Mine",
+        PreviewKind.Defuse => "Defuse Mine",
         _ => "Fight",
     };
 
@@ -259,13 +265,26 @@ public static class Previews
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(mover);
         ArgumentNullException.ThrowIfNull(path);
-        if (state.Mines.IsEmpty || path.Count == 0 || state.Setup?.Scenario is not { } scenario || BodyOf(state, mover) is not { } body)
+        if ((state.Mines.IsEmpty && state.Mined.IsEmpty) || path.Count == 0 || state.Setup?.Scenario is null || BodyOf(state, mover) is null)
         {
             return null;
         }
-        var stops = Mines.Stops(scenario.Battlefield, body, path, state.Mines, Bodies(state, mover.Id));
-        return stops.IsEmpty ? null : MineFactStart + $" {(stops.Length == 1 ? "a Mine Marker" : $"{stops.Length} Mine Markers")} on the way ({string.Join(", ", stops.Select(s => s.Marker))}): " +
-            "each is revealed, and a live one makes an Injury Roll; a model taken Down stops there (p. 162).";
+        var stops = TurnSequence.MineStops(state, mover.Id, path);
+        var markers = stops.Where(s => !s.Terrain).Select(s => s.Marker).ToList();
+        var pieces = stops.Where(s => s.Terrain).Select(s => s.Marker).ToList();
+        var parts = new List<string>();
+        if (markers.Count > 0)
+        {
+            parts.Add($"{(markers.Count == 1 ? "a Mine Marker" : $"{markers.Count} Mine Markers")} on the way ({string.Join(", ", markers)}): " +
+                "each is revealed, and a live one makes an Injury Roll; a model taken Down stops there (p. 162)");
+        }
+        if (pieces.Count > 0)
+        {
+            // Rules 1.1 (U146).
+            parts.Add($"{(pieces.Count == 1 ? "a MINED terrain piece" : $"{pieces.Count} MINED terrain pieces")} touched on the way ({string.Join(", ", pieces)}): " +
+                "each goes off with an Injury Roll with SHRAPNEL; a model taken Down stops there");
+        }
+        return parts.Count == 0 ? null : MineFactStart + " " + string.Join("; ", parts) + ".";
     }
 
     public const string MineFactStart = "MINES: halts at";
@@ -814,6 +833,10 @@ public static class Previews
 
     public const string RamFact = "Living Battering Ram ACTION (rules 1.1): right after a Charge, a Success Roll against every standing model within 1\", friend or foe (-1 DICE against a base of 40 mm or larger); on a Success that model is taken Down. Not Risky.";
 
+    // Rules 1.1 (U146).
+    public const string SetMineFact = "Set Mine ACTION (rules 1.1): touching a terrain piece up to 8\" by 8\", a Success Roll at +2 DICE; on a Success the piece is MINED: the next model without NEGATE MINED to touch it sets it off (an Injury Roll with SHRAPNEL). Not Risky.";
+    public const string DefuseFact = "Defuse Mine (rules 1.1): once per activation, touching a MINED piece, a Risky roll; on a Success the piece is no longer MINED; a Failure ends the activation and the mine stays.";
+
     public const string HideFact = "Hide ACTION (Warbands p. 110): touching terrain at least 1/2\" high, a Risky roll at +1 DICE; on a Success " + Words.HideResult + "; a Failure ends the activation.";
 
     public static PreviewKind KindOf(SelfActionKind action) => action switch
@@ -823,6 +846,8 @@ public static class Previews
         SelfActionKind.EnforcedOrthodoxy => PreviewKind.Orthodoxy,
         SelfActionKind.Hide => PreviewKind.Hide,
         SelfActionKind.Ram => PreviewKind.Ram,
+        SelfActionKind.SetMine => PreviewKind.SetMine,
+        SelfActionKind.Defuse => PreviewKind.Defuse,
         _ => PreviewKind.LayHands,
     };
 
@@ -834,6 +859,8 @@ public static class Previews
         PreviewKind.LayHands => SelfActionKind.LayingOnHands,
         PreviewKind.Hide => SelfActionKind.Hide,
         PreviewKind.Ram => SelfActionKind.Ram,
+        PreviewKind.SetMine => SelfActionKind.SetMine,
+        PreviewKind.Defuse => SelfActionKind.Defuse,
         _ => null,
     };
 
@@ -855,8 +882,14 @@ public static class Previews
                 SelfActionKind.EnforcedOrthodoxy => OrthodoxyFact,
                 SelfActionKind.Hide => HideFact,
                 SelfActionKind.Ram => RamFact,
+                SelfActionKind.SetMine => SetMineFact,
+                SelfActionKind.Defuse => DefuseFact,
                 _ => HandsFact,
             });
+            if (action is SelfActionKind.SetMine or SelfActionKind.Defuse && TurnSequence.MinePiece(state, model, action) is { } piece)
+            {
+                facts.Add($"On terrain piece {piece}.");
+            }
             if (action == SelfActionKind.Ram)
             {
                 facts.Add($"Rolls against {string.Join(", ", TurnSequence.RamTargets(state, model).Select(t => t.Value))}.");
@@ -986,7 +1019,7 @@ public static class Previews
                 }
                 return firstHands;
             }
-            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram:
+            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram or PreviewKind.SetMine or PreviewKind.Defuse:
                 return SelfAction(state, seat, model, SelfActionOf(kind)!.Value).Refusal;
             case PreviewKind.Detonate:
                 return Detonate(state, seat, model).Refusal;

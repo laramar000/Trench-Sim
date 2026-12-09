@@ -145,7 +145,7 @@ public sealed record ModelProfile
     // ---- Roster stage R5b (U106): model keywords ----
 
     private const ModelTraits AllTraits = ModelTraits.Fear | ModelTraits.NegateFear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Leader
-        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim;
+        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined;
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -253,6 +253,12 @@ public sealed record ModelProfile
     // Rules 1.1 Mehteran (U135): +1 more DICE on its Dash roll while a friendly Musical Instrument is within 4" (the
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
+
+    // Rules 1.1 (U146): Defuse Mine: once per activation, against a MINED piece it touches, a Risky roll; on a Success the piece loses MINED (a Failure leaves it, rules 1.1).
+    public bool Defuses { get; init; }
+
+    // Rules 1.1 (U146): the Set Mine ACTION: against a terrain piece up to 8" by 8" it touches, +2 DICE; on a Success the piece gains MINED.
+    public bool SetsMines { get; init; }
 
     // Rules 1.1 (U145): Greedy Hearts: after deployment, 1 BLESSING MARKER per enemy model worth 150 ducats or more
     public bool GreedyHearts { get; init; }
@@ -552,6 +558,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Defuses = Defuses,
+                SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,
                 Valuable = Valuable,
                 Proboscis = Proboscis,
@@ -623,6 +631,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Defuses = Defuses,
+                SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,
                 Valuable = Valuable,
                 Proboscis = Proboscis,
@@ -694,6 +704,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Defuses = Defuses,
+                SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,
                 Valuable = Valuable,
                 Proboscis = Proboscis,

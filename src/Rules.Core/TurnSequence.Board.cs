@@ -203,6 +203,10 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.ActionExcluded, ramWhy, RefRam);
         }
+        if (c.Action is SelfActionKind.SetMine or SelfActionKind.Defuse && Reducer.MineRefusal(state, actor!, c.Action) is { } mineWhy)
+        {
+            return new(ReasonCode.NotAgainstTerrain, mineWhy, Board.RefMine);
+        }
         if (c.Action == SelfActionKind.Hide && Reducer.HideRefusal(state, actor!) is { } hideWhy)
         {
             return new(ReasonCode.NotAgainstTerrain, hideWhy, Board.RefHide);
@@ -224,6 +228,21 @@ public static partial class TurnSequence
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.FindModel(model) is { } m ? Reducer.RamTargets(state, m) : [];
+    }
+
+    // Where a move along this path by that model would halt: Mine Markers (p. 162) and MINED terrain pieces (rules 1.1, U146).
+    public static System.Collections.Immutable.ImmutableArray<Geometry.MineStopPoint> MineStops(MatchState state, ModelId model, IReadOnlyList<Geometry.Point2> path)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(path);
+        return state.FindModel(model) is { } m ? Board.MineStops(state, m, path) : [];
+    }
+
+    // Rules 1.1 (U146): the terrain piece a Set Mine ACTION or Defuse Mine by that model would work on now, or null.
+    public static string? MinePiece(MatchState state, ModelId model, SelfActionKind action)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.FindModel(model) is { } m ? Reducer.MinePiece(state, m, action) : null;
     }
 
     // Roster stage R6b: the bonus dice of an Aim or Fortify roll, and what a successful Aim adds to the model's shots now.
@@ -1107,6 +1126,7 @@ public static partial class TurnSequence
             var injury = InjuryRoll.Roll(dice, 0, 0, [armour], model.Status == ModelStatus.Down);
             var exploded = new MineExploded(model.Id, stop.Current.Marker, injury)
             {
+                Terrain = stop.Current.Terrain,
                 Negated = s.Setup.ProfileOf(model.Id)!.Negates.HasFlag(WeaponKeywords.Shrapnel),
                 Tough = Reducer.ToughSaves(s, model, injury.Outcome),
                 Spared = Reducer.MementoSaves(s, model, injury.Outcome),

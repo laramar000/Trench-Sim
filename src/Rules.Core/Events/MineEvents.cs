@@ -87,6 +87,9 @@ public sealed record MineExploded : GameEvent
     // Roster stage R4a: the model has NEGATE SHRAPNEL, so SHRAPNEL adds no Blood Marker. Omitted on the wire when false.
     public bool Negated { get; init; }
 
+    // Rules 1.1 (U146): Marker is a MINED terrain piece's id, not a Mine Marker. Omitted on the wire when false.
+    public bool Terrain { get; init; }
+
     public int ExtraMarkers() => Negated ? 0 : ShrapnelMarkers;
 
     // Roster stage R5b (U106): TOUGH turned this Out of Action result into a Down result (p. 57); left out when false.

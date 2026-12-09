@@ -72,7 +72,7 @@ Readings are in U135.
 | Tormentor Chain is an armoury item (Heretics 3 Glory, Limit 2; Court 3 Glory, Hell Knights and Fallen Saint, Limit 2) | No longer campaign-only; in both armouries | Done |
 | Pit Brand INNATE; Trench Dog called Trench Companion; Sniper Scope wording | Data | Done |
 | A Bayonet needs a bayonet lug and does not count as a melee weapon | Builder check | Done |
-| Principality: Combat Engineer Ranged +1, Melee +0; failing to defuse a mine no longer sets it off (Engineer and Sapper); Trench Mole note | Data (mines are only placed by the Trench Warfare scenario, not by models) | Done |
+| Principality: Combat Engineer Ranged +1, Melee +0; failing to defuse a mine no longer sets it off (Engineer and Sapper); Trench Mole note | Set Mine and Defuse Mine played (U146): a failed Defuse leaves the mine | Done |
 | Pilgrims: War Prophet 90, Stigmatic Nun 60 | Prices | Done |
 | Pilgrims: Great Flail/Scourge (15 ducats, Limit 1, 2-handed, +1 DICE, +1 INJURY DICE, CUMBERSOME, HEAVY) | New weapon, played | Done |
 | Pilgrims: Nailed Cross becomes the Sanctified Giant's own INNATE equipment, NEGATE FEAR, GAS, SHRAPNEL | Equipment, played as before (U135) | Done |
