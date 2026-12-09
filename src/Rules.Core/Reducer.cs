@@ -116,6 +116,10 @@ public static class Reducer
             SelfActionRolled x => OnSelfActionRolled(state, x),
             MartyrdomTriggered x => OnMartyrdomTriggered(state, x),
             TalismanUsed x => OnTalismanUsed(state, x),
+            HitTakenByGuard x => OnHitTakenByGuard(state, x),
+            GuardDeclined x => OnGuardDeclined(state, x),
+            TimeSlipped x => OnTimeSlipped(state, x),
+            TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
@@ -304,6 +308,22 @@ public static class Reducer
             return;
         }
 
+        // Rules 1.1 (U143): a failed attack at a model with Time Slip: its player is asked before anything else.
+        if (state.SlipOwed is { } slipping)
+        {
+            if (state.Pending is { Kind: DecisionKind.TimeSlip })
+            {
+                Require(e is TimeSlipped slipped && slipped.Model == slipping || e is TimeSlipDeclined stayed && stayed.Model == slipping,
+                    "The model with Time Slip either slips away or stays.");
+            }
+            else
+            {
+                Require(e is DecisionRequested { Kind: DecisionKind.TimeSlip } asked && asked.Seat == state.FindModel(slipping)!.Seat,
+                    "The player of a model with Time Slip is asked whether it slips away once an attack at it fails.");
+            }
+            return;
+        }
+
         if (state.MustEndActivation)
         {
             // Roster stage R5k (U116): first the player of a model with a Talisman left is asked whether it uses one.
@@ -419,6 +439,8 @@ public static class Reducer
     // Decide asks the opponent about Blood Markers whenever the model whose markers count has any and nobody has been
     // asked yet for this roll (pp. 27-28): before a Success Roll the rolling model's opponent, before an Injury Roll
     // the attacker (never on a friendly-fire injury, U52).
+    internal static PendingDecision? OfferOwed(MatchState state) => MarkerOfferOwed(state);
+
     private static PendingDecision? MarkerOfferOwed(MatchState state)
     {
         if (state.Pending is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor)
@@ -429,6 +451,11 @@ public static class Reducer
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
+        }
+        // Rules 1.1 (U142): whether a Bodyguard takes the hit comes first, then the markers of the model that is hit.
+        if (!Guards(state).IsEmpty)
+        {
+            return new PendingDecision(DecisionKind.Bodyguard, state.FindModel(progress.Target!.Value)!.Seat);
         }
         if (progress.Stage == RollStage.InjuryRoll && !progress.FriendlyFire && progress.Target is { } target
             && state.FindModel(target) is { BloodMarkers: > 0 })
@@ -535,6 +562,14 @@ public static class Reducer
             case DecisionKind.UseTalisman:
                 Require(state.MustEndActivation && TalismanReady(state, state.ActiveModel) && state.FindModel(state.ActiveModel!.Value)!.Seat == e.Seat,
                     "Only the player of an active model with a Talisman left is asked, after its failed Risky roll.");
+                break;
+            case DecisionKind.Bodyguard:
+                Require(!Guards(state).IsEmpty && state.FindModel(state.InProgress!.Target!.Value)!.Seat == e.Seat,
+                    "Only the player of a model hit with a Bodyguard friend within 1\" is asked whether the Bodyguard takes the hit.");
+                break;
+            case DecisionKind.TimeSlip:
+                Require(state.SlipOwed is { } slipper && state.FindModel(slipper)!.Seat == e.Seat,
+                    "Only the player of a model with Time Slip is asked, once an attack at it failed.");
                 break;
             case DecisionKind.CarryOnCharge:
                 Require(state.InProgress is { Stage: RollStage.ChargeCarryOn } carrying && state.FindModel(carrying.Actor) is { } charging && charging.Seat == e.Seat,
@@ -1247,6 +1282,78 @@ public static class Reducer
 
     // Roster stage R5k (U116): the model uses a Talisman, so its failed Risky roll does not end the activation; RELOAD
     // still does, when the attack was made with a RELOAD weapon.
+    // Rules 1.1 (U142): the friends that may take the hit of the Injury Roll now waiting: Standing, on the battlefield,
+    // within 1" of the model hit, with Bodyguard and its faction keyword (PILGRIM or CULT), in id order. Only for one
+    // model's hit by a single enemy attack (not a blast, a scattered attack, Martyrdom or a forced shot at a friend), and
+    // only before it was asked.
+    internal static ImmutableArray<ModelId> Guards(MatchState state)
+    {
+        if (state.InProgress is not { Stage: RollStage.InjuryRoll, GuardAsked: false, FriendlyFire: false, Martyrdom: false, BlastAt: null, Target: { } hit } progress
+            || !progress.BlastQueue.IsDefaultOrEmpty || progress.Aimed is not null
+            || (progress.Kind == AttackKind.Ranged && AttackProfile(state, progress).RangedWeaponBlast > 0)
+            || state.FindModel(hit) is not { } target || Board.BodyOf(state, target) is not { } body)
+        {
+            return [];
+        }
+        var keywords = state.Setup!.ProfileOf(hit)!.Traits & GuardKeywords;
+        if (keywords == ModelTraits.None)
+        {
+            return [];
+        }
+        return Board.FriendsNear(state, target, body)
+            .Where(f => f.Status == ModelStatus.Standing && state.Setup.ProfileOf(f.Id) is { Guards: true } p && (p.Traits & keywords) != 0)
+            .Select(f => f.Id)
+            .ToImmutableArray();
+    }
+
+    private const ModelTraits GuardKeywords = ModelTraits.Pilgrim | ModelTraits.Cult;
+
+    private static MatchState OnHitTakenByGuard(MatchState state, HitTakenByGuard e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.Bodyguard } && state.InProgress is { Target: { } hit } && hit == e.Target
+            && Guards(state).Contains(e.Guard), "Only a Bodyguard within 1\" of the model hit may take the hit, when its player is asked.");
+        var progress = state.InProgress!;
+        var profile = AttackProfile(state, progress);
+        var guard = state.Setup!.ProfileOf(e.Guard)!;
+        var (bonus, penalty) = progress.Kind == AttackKind.Ranged
+            ? AttackDice.InjuryDice(profile, AttackKind.Ranged, progress.Critical, meleeOnDownTarget: false, progress.InjuryDiceLater, guard)
+            : AttackDice.InjuryDice(profile, AttackKind.Melee, progress.Critical, meleeOnDownTarget: false, FinishDice(state, progress, e.Guard), guard);
+        return state with
+        {
+            Pending = null,
+            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false },
+        };
+    }
+
+    private static MatchState OnGuardDeclined(MatchState state, GuardDeclined e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.Bodyguard } && state.InProgress is { Target: { } hit } && hit == e.Target,
+            "The hit stays on its model only when its player is asked about a Bodyguard.");
+        return state with { Pending = null, InProgress = state.InProgress! with { GuardAsked = true } };
+    }
+
+    // Rules 1.1 (U143): the target of a failed single attack, when it has Time Slip, stands on the battlefield, is not
+    // retreating, and has somewhere to slip to. A forced shot at a friend and a scattered attack do not count.
+    private static ModelId? Slipper(MatchState state, RollInProgress progress) =>
+        progress is { FriendlyFire: false, Target: { } target } && state.Retreat is null
+        && state.Setup?.ProfileOf(target)?.TimeSlip == true && state.FindModel(target) is { Status: not ModelStatus.OutOfAction, Position: not null } slipper
+        && Board.SlipPoints(state, slipper).Count > 0 ? target : null;
+
+    private static MatchState OnTimeSlipped(MatchState state, TimeSlipped e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.TimeSlip } && state.SlipOwed == e.Model, "A model slips through time only when its player is asked.");
+        var model = state.FindModel(e.Model)!;
+        Require(model.Position == e.From, "The slip starts where the model stands.");
+        Require(Board.SlipRefusal(state, model, e.At) is null, "The model must slip to within 6\" of where it stood, onto open ground more than 1\" from every enemy.");
+        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with { Pending = null, SlipOwed = null };
+    }
+
+    private static MatchState OnTimeSlipDeclined(MatchState state, TimeSlipDeclined e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.TimeSlip } && state.SlipOwed == e.Model, "A model stays put only when its player is asked about Time Slip.");
+        return state with { Pending = null, SlipOwed = null };
+    }
+
     private static MatchState OnTalismanUsed(MatchState state, TalismanUsed e)
     {
         Require(state.Pending is { Kind: DecisionKind.UseTalisman } && state.ActiveModel == e.Model && state.MustEndActivation,
@@ -1479,7 +1586,7 @@ public static class Reducer
         if (check.Outcome == SuccessOutcome.Failure)
         {
             var ends = check.RiskyFailure && RiskyEnds(state, progress.Actor);
-            return state with { InProgress = null, MustEndActivation = ends, ReloadEnds = !(ends && RiskyStops(state, progress.Actor)) && ActionLimits.Reloads(profile, AttackKind.Ranged) };
+            return state with { InProgress = null, MustEndActivation = ends, ReloadEnds = !(ends && RiskyStops(state, progress.Actor)) && ActionLimits.Reloads(profile, AttackKind.Ranged), SlipOwed = Slipper(state, progress) };
         }
         // Critical Success: +1 INJURY DICE on the Injury Roll (confirmed ruling; the print on pp. 44-45 says "+1 DICE"),
         // +2 with CRITICAL; the weapon's own INJURY DICE and SHOTGUN's -1 at Long Range (roster stages R1, R2).
@@ -1938,6 +2045,7 @@ public static class Reducer
                 InProgress = null,
                 MustEndActivation = e.Check.RiskyFailure && !progress.FreeFight && RiskyEnds(state, progress.Actor),
                 ReloadEnds = !progress.FreeFight && !(e.Check.RiskyFailure && RiskyStops(state, progress.Actor)) && ActionLimits.Reloads(fighter, AttackKind.Melee),
+                SlipOwed = Slipper(state, progress),
             };
         }
         // +1 INJURY DICE for a Critical Success (confirmed ruling) and for a Melee Attack on a Down target (p. 49).

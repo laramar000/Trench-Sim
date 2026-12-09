@@ -47,6 +47,8 @@ public static class EventModels
             ChargeMoved c => [c.Model, c.Target],
             ChargeCarriedOn c => [c.Model, c.Target],
             ChargeStopped c => [c.Model],
+            HitTakenByGuard g => [g.Guard, g.Target],
+            TimeSlipped t => [t.Model],
             RetreatDeclared r => [r.Model],
             RetreatResolved r => [r.Model],
             MeleeAttackDeclared m => [m.Attacker, m.Target],

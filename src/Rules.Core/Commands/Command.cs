@@ -122,6 +122,16 @@ public sealed record DeclineTalisman(Seat Seat) : Command;
 public sealed record CarryOnCharge(Seat Seat) : Command;
 public sealed record StopCharge(Seat Seat) : Command;
 
+// Rules 1.1 (U142): answers the Bodyguard decision: Guard, a friend with Bodyguard within 1" of the hit model, takes the
+// hit (the Injury Roll is made against it), or the hit stays where it is.
+public sealed record GuardHit(Seat Seat, ModelId Guard) : Command;
+public sealed record DeclineGuard(Seat Seat) : Command;
+
+// Rules 1.1 (U143): answers the TimeSlip decision: the model is redeployed at At (within 6" of where it stands, centre to
+// centre, and more than 1" from every enemy), or stays where it is.
+public sealed record SlipAway(Seat Seat, Point2 At) : Command;
+public sealed record StayPut(Seat Seat) : Command;
+
 // Roster stage R6b (U118): an ACTION the model takes on itself alone, a Risky Success Roll: Aim (+2 DICE to the roll; on
 // a Success its Ranged Attacks get +2 DICE for the rest of the activation) or Fortify (on a Success it has COVER until it
 // moves).

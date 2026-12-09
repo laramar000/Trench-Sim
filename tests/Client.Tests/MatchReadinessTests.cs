@@ -812,6 +812,14 @@ public class MatchReadinessTests
         var amalgam = Of("cult", "amalgam").MatchCheck();
         Assert.True(Loaded(amalgam).Absorbs);
         Assert.DoesNotContain(amalgam.PlayedWithout, w => w.Contains("Absorb", StringComparison.Ordinal));
+        // Bodyguard (U142) and Time Slip (U143) travel as flags.
+        var giant = Of("pilgrims", "sanctified-giant").MatchCheck();
+        Assert.True(Loaded(giant).Guards);
+        Assert.DoesNotContain(giant.PlayedWithout, w => w.Contains("Bodyguard", StringComparison.Ordinal));
+        Assert.True(Loaded(Of("cult", "corpse-guard").MatchCheck()).Guards);
+        var assassin = Of("sultanate", "assassin", "pistol").MatchCheck();
+        Assert.True(Loaded(assassin).TimeSlip);
+        Assert.DoesNotContain(assassin.PlayedWithout, w => w.Contains("Time Slip", StringComparison.Ordinal));
         // Mastery of the Elements (U140): the Alchemist needs its element; then every weapon has it.
         var alchemist = Of("sultanate", "alchemist", "pistol", "trench-club");
         Assert.Contains(alchemist.MatchCheck().Refused, r => r.Contains("Mastery of the Elements", StringComparison.Ordinal));

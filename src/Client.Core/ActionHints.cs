@@ -96,6 +96,10 @@ public static class ActionHints
         DeclineTalisman => "Keep the Talisman: the activation ends",
         CarryOnCharge => "Carry on the charge round the target, to within 1\" of another enemy",
         StopCharge => "Stop the charge where it made contact",
+        GuardHit g => $"{names.Of(g.Guard)} takes the hit as a Bodyguard",
+        DeclineGuard => "The hit stays where it is",
+        SlipAway s => $"Slip through time to {TablePoint.Of(s.At)}",
+        StayPut => "Stay where it is",
         ScatterAttack s => $"The missed attack lands {ScatterWords.Where(state, s.At)}: {ScatterWords.Hits(state, s.At, names.Of)}",
         _ => command.GetType().Name,
     };

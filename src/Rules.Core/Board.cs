@@ -114,6 +114,53 @@ internal static class Board
         return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile);
     }
 
+    // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
+    // is (Placement.Check, on the ground) and more than 1" from every enemy. Null when it may slip to at.
+    public static readonly Length SlipReach = Length.FromInches(6);
+
+    public static string? SlipRefusal(MatchState state, ModelState model, Point2 at)
+    {
+        if (model.Position is not { } from || ScenarioOf(state) is not { } scenario)
+        {
+            return "Only a model on the battlefield can slip through time.";
+        }
+        if (!ExactMath.Near(from, at, SlipReach, strict: false))
+        {
+            return "Time Slip redeploys the model within 6\" of where it stands.";
+        }
+        var body = new ModelBody(model.Id.Value, at, state.Setup!.ProfileOf(model.Id)!.BaseRadius);
+        var placed = Placement.Check(scenario.Battlefield, body, AllBodies(state, model.Id));
+        if (!placed.IsLegal)
+        {
+            return placed.Text;
+        }
+        return OnTable(state).Any(o => o.Seat != model.Seat && Measure.IsWithin(body, BodyOf(state, o)!, EngagementRange))
+            ? "Time Slip must end more than 1\" from every enemy model."
+            : null;
+    }
+
+    // The places the bot and the legal-command list offer: every 45 degrees at 6", 4" and 2", those it may slip to.
+    public static List<Point2> SlipPoints(MatchState state, ModelState model)
+    {
+        var found = new List<Point2>();
+        if (model.Position is not { } from)
+        {
+            return found;
+        }
+        foreach (var inches in new[] { 6, 4, 2 })
+        {
+            for (var degree = 0; degree < 360; degree += 45)
+            {
+                var at = Geometry.Blast.ScatterPoint(from, inches, degree);
+                if (SlipRefusal(state, model, at) is null)
+                {
+                    found.Add(at);
+                }
+            }
+        }
+        return found;
+    }
+
     public static bool IsEngaged(MatchState state, ModelState model)
     {
         var body = BodyOf(state, model);

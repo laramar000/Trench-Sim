@@ -706,6 +706,15 @@ public sealed record TreatRolled : GameEvent
 // its activation does not end. Declining is the ActivationEnded (RiskyFailure) that would have come anyway.
 public sealed record TalismanUsed(ModelId Model) : GameEvent;
 
+// Rules 1.1 (U142): Guard, a friend with Bodyguard within 1" of Target, takes the hit meant for it: the Injury Roll is
+// made against Guard. GuardDeclined: its player let the hit stay on Target.
+public sealed record HitTakenByGuard(ModelId Guard, ModelId Target) : GameEvent;
+public sealed record GuardDeclined(ModelId Target) : GameEvent;
+
+// Rules 1.1 (U143): Model slips through time from From to At after an attack at it failed. TimeSlipDeclined: it stays.
+public sealed record TimeSlipped(ModelId Model, Point2 From, Point2 At) : GameEvent;
+public sealed record TimeSlipDeclined(ModelId Model) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.

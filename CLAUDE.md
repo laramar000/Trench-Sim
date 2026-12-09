@@ -920,3 +920,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Success; action bar "Battering Ram", no key), U140 Mastery of the Elements as free roster upgrades
   `mastery-fire/gas/shrapnel` (Elemental Change ACTION still named), U141 Absorb (`ModelProfile.Absorbs`,
   `Reducer.Absorbs` after every event). Tests `BatteringRamTests`, `AbsorbTests`, readiness.
+  Pushed 4241088. Done: U142 Bodyguard (`ModelProfile.Guards`, PILGRIM/CULT friend within 1"; `DecisionKind.Bodyguard`
+  before the marker offer, `GuardHit`/`DeclineGuard`, `HitTakenByGuard`/`GuardDeclined`, `RollInProgress.GuardAsked`,
+  `Reducer.Guards`/`OfferOwed`) and U143 Time Slip (`ModelProfile.TimeSlip`, `MatchState.SlipOwed` set by a failed
+  single attack, `DecisionKind.TimeSlip`, `SlipAway`/`StayPut`, `TimeSlipped`/`TimeSlipDeclined`, `Board.SlipRefusal`/
+  `SlipPoints`); CLI `guard`, `noguard`, `slip`, `stay`. Tests `BodyguardTests`, `TimeSlipTests`.

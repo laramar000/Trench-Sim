@@ -254,6 +254,12 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U143): Time Slip: when an attack at it fails its Success Roll, it may be redeployed within 6" and over 1" from enemies
+    public bool TimeSlip { get; init; }
+
+    // Rules 1.1 (U142): Bodyguard: may take a single model's hit meant for a friend within 1" of the same faction keyword (PILGRIM or CULT)
+    public bool Guards { get; init; }
+
     // Rules 1.1 Absorb (U141): each time a model within 1" is taken Out of Action, 1 BLOOD MARKER comes off it, or its TOUGH comes back when that model was on a 40 mm base or larger.
     public bool Absorbs { get; init; }
 
@@ -531,6 +537,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TimeSlip = TimeSlip,
+                Guards = Guards,
                 Absorbs = Absorbs,
                 BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,
@@ -595,6 +603,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TimeSlip = TimeSlip,
+                Guards = Guards,
                 Absorbs = Absorbs,
                 BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,
@@ -659,6 +669,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TimeSlip = TimeSlip,
+                Guards = Guards,
                 Absorbs = Absorbs,
                 BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,

@@ -458,6 +458,20 @@ public static partial class TurnSequence
 
     public static bool RiskyEnds(MatchState state, ModelId model) => Reducer.RiskyEnds(state, model);
 
+    // Rules 1.1 (U142): the Bodyguard question, then the offer to spend the hit model's Blood Markers, when either is owed.
+    private static void OfferBeforeInjury(Run run)
+    {
+        if (Reducer.OfferOwed(run.State) is { } owed)
+        {
+            run.Emit(new DecisionRequested(owed.Kind, owed.Seat));
+        }
+    }
+
+    // Rules 1.1 (U142, U143): the friends that may take the hit now waiting, and the rule references.
+    public static ImmutableArray<ModelId> Guards(MatchState state) => Reducer.Guards(state);
+    internal const string RefGuard = "rules 1.1, Bodyguard";
+    internal const string RefSlip = "rules 1.1, Time Slip";
+
     // Roster stage R5k (U116): whether the model's player would be asked to use a Talisman after a failed Risky roll now.
     public static bool TalismanReady(MatchState state, ModelId model) => Reducer.TalismanReady(state, model);
 
@@ -500,6 +514,10 @@ public static partial class TurnSequence
             DeclineTalisman c => (DecisionKind.UseTalisman, c.Seat),
             CarryOnCharge c => (DecisionKind.CarryOnCharge, c.Seat),
             StopCharge c => (DecisionKind.CarryOnCharge, c.Seat),
+            GuardHit c => (DecisionKind.Bodyguard, c.Seat),
+            DeclineGuard c => (DecisionKind.Bodyguard, c.Seat),
+            SlipAway c => (DecisionKind.TimeSlip, c.Seat),
+            StayPut c => (DecisionKind.TimeSlip, c.Seat),
             _ => throw new ArgumentException("Not a choice."),
         };
         if (state.Pending is not { } pending)
@@ -516,6 +534,12 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case GuardHit c:
+                return Reducer.Guards(state).Contains(c.Guard) ? null
+                    : new(ReasonCode.NotACandidate, "That model cannot take the hit: it must be a standing friend with Bodyguard and the same faction keyword within 1\" of the model hit.", RefGuard);
+            case SlipAway c:
+                return Board.SlipRefusal(state, state.FindModel(state.SlipOwed!.Value)!, c.At) is { } slipText
+                    ? new(ReasonCode.PlacementIllegal, slipText, RefSlip) : null;
             case FreeFight c:
                 if (!Board.FreeFighters(state, state.Retreat!).Any(m => m.Id == c.Attacker))
                 {
@@ -719,6 +743,21 @@ public static partial class TurnSequence
             case StopCharge:
                 run.Emit(new ChargeStopped(state.InProgress!.Actor));
                 break;
+            case GuardHit c:
+                run.Emit(new HitTakenByGuard(c.Guard, state.InProgress!.Target!.Value));
+                break;
+            case DeclineGuard:
+                run.Emit(new GuardDeclined(state.InProgress!.Target!.Value));
+                break;
+            case SlipAway c:
+            {
+                var slipper = state.FindModel(state.SlipOwed!.Value)!;
+                run.Emit(new TimeSlipped(slipper.Id, slipper.Position!.Value, c.At));
+                break;
+            }
+            case StayPut:
+                run.Emit(new TimeSlipDeclined(state.SlipOwed!.Value));
+                break;
             case ScatterAttack c:
             {
                 var scattering = state.InProgress!;
@@ -888,10 +927,9 @@ public static partial class TurnSequence
                 {
                     EndForRisky(run, progress.Actor);
                 }
-                else if (check.Outcome != SuccessOutcome.Failure && run.State.InProgress is { Stage: RollStage.InjuryRoll }
-                    && !progress.FriendlyFire && run.State.FindModel(progress.Target!.Value)!.BloodMarkers > 0)
+                else if (check.Outcome != SuccessOutcome.Failure && run.State.InProgress is { Stage: RollStage.InjuryRoll })
                 {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnInjuryRoll, actor.Seat));
+                    OfferBeforeInjury(run);
                 }
                 return true;
             }
@@ -950,9 +988,9 @@ public static partial class TurnSequence
                         EndForRisky(run, progress.Actor);
                     }
                 }
-                else if (check.Outcome != SuccessOutcome.Failure && run.State.FindModel(progress.Target.Value)!.BloodMarkers > 0)
+                else if (check.Outcome != SuccessOutcome.Failure)
                 {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnInjuryRoll, actor.Seat));
+                    OfferBeforeInjury(run);
                 }
                 return true;
             }
@@ -984,10 +1022,11 @@ public static partial class TurnSequence
             case RollStage.InjuryRoll:
             {
                 var target = s.FindModel(progress.Target!.Value)!;
-                // A blast's later models (U102): the offer to spend their Blood Markers comes before each roll.
-                if (!progress.MarkersAsked && !progress.FriendlyFire && target.BloodMarkers > 0)
+                // A blast's later models (U102): the offer to spend their Blood Markers comes before each roll; a
+                // Bodyguard's (U142) before that.
+                if (Reducer.OfferOwed(s) is { } owed)
                 {
-                    run.Emit(new DecisionRequested(DecisionKind.SpendMarkersOnInjuryRoll, actor.Seat));
+                    run.Emit(new DecisionRequested(owed.Kind, owed.Seat));
                     return true;
                 }
                 var weapon = Reducer.AttackProfile(s, progress);

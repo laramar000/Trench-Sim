@@ -56,6 +56,9 @@ public sealed class Bot(Random rng)
             DecisionKind.LayMines => RandomMines(state, pending.Seat).Concat(legal),
             // Roster stage R5k: a Talisman is there to be used.
             DecisionKind.UseTalisman => legal.OrderBy(c => c is UseTalisman ? 0 : 1),
+            // Rules 1.1 (U142, U143): a Bodyguard is there to take hits; a Time Slip is taken, to the first place offered.
+            DecisionKind.Bodyguard => legal.OrderBy(c => c is GuardHit ? 0 : 1),
+            DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
             _ => legal.OrderBy(_ => rng.Next()),
         };
     }

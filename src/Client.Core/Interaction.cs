@@ -598,6 +598,8 @@ public sealed class Interaction
             DecisionKind.FreeFight => _state.Retreat?.Model,
             DecisionKind.UseTalisman => _state.ActiveModel,
             DecisionKind.CarryOnCharge => _state.InProgress?.Actor,
+            DecisionKind.Bodyguard => _state.InProgress?.Target,
+            DecisionKind.TimeSlip => _state.SlipOwed,
             _ => null,
         };
         if (anchor is not { } holder)
@@ -618,6 +620,11 @@ public sealed class Interaction
             DeclineTalisman d => new BarItem(BarKind.Decide, "Keep Talisman", $"Keep the Talisman for later: {NameOf(holder)}'s activation ends.", Command: d),
             CarryOnCharge carry => new BarItem(BarKind.Decide, "Carry on", $"{NameOf(holder)} carries on round the target it reached, staying in contact, to finish within 1\" of another enemy model (p. 37).", Command: carry),
             StopCharge stop => new BarItem(BarKind.Decide, "Stop here", $"{NameOf(holder)} stops where it made contact with its target.", Command: stop),
+            GuardHit g => new BarItem(BarKind.Decide, $"{NameOf(g.Guard)} takes it", $"{NameOf(g.Guard)} (Bodyguard) takes the hit meant for {NameOf(holder)}: the Injury Roll is made against it.", Command: g),
+            DeclineGuard d => new BarItem(BarKind.Decide, "No Bodyguard", $"The hit stays on {NameOf(holder)}.", Command: d),
+            SlipAway slip when _state.FindModel(holder)?.Position is { } from => new BarItem(BarKind.Decide, $"Slip {ScatterWords.Slip(from, slip.At)}",
+                $"{NameOf(holder)} slips through time to {TablePoint.Of(slip.At)}, more than 1\" from every enemy.", Command: slip),
+            StayPut stay => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: stay),
             ScatterAttack s => new BarItem(BarKind.Decide, $"Land {ScatterWords.Direction(_state, s.At)}",
                 $"The missed attack lands {ScatterWords.Where(_state, s.At)}: {ScatterWords.Hits(_state, s.At, NameOf)}.", Command: s),
             _ => null,

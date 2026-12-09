@@ -399,6 +399,16 @@ public sealed class ResolutionLog
             case ChargeStopped:
                 action.Steps.Add("Stops where it made contact");
                 break;
+            case HitTakenByGuard g:
+                // Rules 1.1 (U142).
+                action.Steps.Add($"{Id(g.Guard)} takes the hit (Bodyguard)");
+                action.Outcome.Add($"Bodyguard {Id(g.Guard)}");
+                break;
+            case TimeSlipped t:
+                // Rules 1.1 (U143).
+                action.Steps.Add($"{Id(t.Model)} slips through time");
+                action.Outcome.Add("Time Slip");
+                break;
             case ModelMoved when action.Climb:
                 action.Steps.Add(action.Failed ? "Moves to where the climb starts and stops" : "Moves, up or down the side");
                 break;

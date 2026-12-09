@@ -246,6 +246,8 @@ public sealed class ContentNames
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        TimeSlip = m.TryGetProperty("timeSlip", out var timeSlipValue) && timeSlipValue.GetBoolean(),
+                        Guards = m.TryGetProperty("guards", out var guardsValue) && guardsValue.GetBoolean(),
                         Absorbs = m.TryGetProperty("absorbs", out var absorbsValue) && absorbsValue.GetBoolean(),
                         BatteringRam = m.TryGetProperty("batteringRam", out var batteringRamValue) && batteringRamValue.GetBoolean(),
                         PathOfRighteousness = m.TryGetProperty("pathOfRighteousness", out var pathOfRighteousnessValue) && pathOfRighteousnessValue.GetBoolean(),

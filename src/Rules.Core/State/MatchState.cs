@@ -19,6 +19,8 @@ public enum DecisionKind
     ChooseScatterPoint,        // a SCATTER attack missed: the attacker's opponent picks where it lands (p. 57, roster stage R4c)
     UseTalisman,               // a Risky roll failed: the model's player may use a Talisman so the activation goes on (roster stage R5k)
     CarryOnCharge,             // a charge stopped in contact: its player may carry on to within 1" of another enemy (p. 37, U124)
+    Bodyguard,                 // a single model's hit: its player may have a friend with Bodyguard within 1" take it instead (rules 1.1, U142)
+    TimeSlip,                  // an attack at a model with Time Slip failed: its player may redeploy it within 6" (rules 1.1, U143)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -161,7 +163,8 @@ public sealed record RollInProgress(
     bool Martyrdom = false,
     ImmutableArray<ModelId> MartyrClose = default,
     SelfActionKind SelfAction = SelfActionKind.Aim,
-    bool Bloodbath = false);
+    bool Bloodbath = false,
+    bool GuardAsked = false);
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -282,6 +285,10 @@ public sealed record MatchState
     // Rules 1.1 (U139): the ACTIONS taken when this activation's Charge ACTION was declared, Charge included; a Living
     // Battering Ram ACTION may follow only while no other ACTION has been taken since. None otherwise; hashed when set.
     public ActionsTaken ActionsAtCharge { get; init; }
+
+    // Rules 1.1 (U143): an attack at this model with Time Slip just failed its Success Roll: its player is asked next
+    // whether it slips away. Null otherwise; hashed when set.
+    public ModelId? SlipOwed { get; init; }
 
     public SeatState SeatFor(Seat seat) => seat == Seat.One ? One : Two;
 

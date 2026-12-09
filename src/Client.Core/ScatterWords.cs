@@ -24,6 +24,16 @@ public static class ScatterWords
         return (exact ? "" : "about ") + Compass[sector];
     }
 
+    // Rules 1.1 (U143): where a Time Slip lands, from where the model stands: "6\" north-east".
+    public static string Slip(Point2 from, Point2 at)
+    {
+        var dx = TableRect.Inches(at.X) - TableRect.Inches(from.X);
+        var dy = TableRect.Inches(at.Y) - TableRect.Inches(from.Y);
+        var degrees = Math.Atan2(dy, dx) * 180 / Math.PI;
+        var sector = (int)Math.Round(((degrees % 360) + 360) % 360 / 45) % 8;
+        return $"{Math.Sqrt(dx * dx + dy * dy):0.#}\" {Compass[sector]}";
+    }
+
     public static string Where(MatchState state, Point2 at)
     {
         ArgumentNullException.ThrowIfNull(state);

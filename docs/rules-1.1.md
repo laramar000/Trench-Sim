@@ -76,7 +76,7 @@ Readings are in U135.
 | Pilgrims: War Prophet 90, Stigmatic Nun 60 | Prices | Done |
 | Pilgrims: Great Flail/Scourge (15 ducats, Limit 1, 2-handed, +1 DICE, +1 INJURY DICE, CUMBERSOME, HEAVY) | New weapon, played | Done |
 | Pilgrims: Nailed Cross becomes the Sanctified Giant's own INNATE equipment, NEGATE FEAR, GAS, SHRAPNEL | Equipment, played as before (U135) | Done |
-| Pilgrims: Bodyguard does not work against an attack that hits several models (Sanctified Giant, Corpse Guard) | Wording; Bodyguard is not played | Data |
+| Pilgrims: Bodyguard does not work against an attack that hits several models (Sanctified Giant, Corpse Guard) | Played (U142): not against a blast, a scattered attack or Martyrdom | Done |
 | Pilgrims: Castigator gains Path of Righteousness | Built: lifts the PILGRIM Dash limit within 6" (U138); its Whip of God part is not played | Done |
 | Pilgrims: Martyrdom Device 25 ducats, now equipment with BLAST 3", CONSUMABLE, SHRAPNEL | Price and keywords; the Trigger ACTION is played as before (U115); its SHRAPNEL marker is not added | Data |
 | Pilgrims: Minehelm (10 ducats, a Prisoner with a Martyrdom Device) | New equipment; refused in matches by name; the builder does not check the device | Data |
@@ -93,7 +93,7 @@ Readings are in U135.
 | Sultanate: Yuzbasi 75 ducats and always STRONG; Janissary Veteran 5 ducats for Mehteran; Janissaries swap Counter-Charge for Mehteran | Played (U135) | Done |
 | Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
 | Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is built (U139) | Done |
-| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Temporal Assassin and Time Slip not played | Not modelled |
+| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Time Slip played (U143); Temporal Assassin next | Not modelled |
 | Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
