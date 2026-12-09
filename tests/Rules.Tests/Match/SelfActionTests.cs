@@ -106,7 +106,7 @@ public class SelfActionTests
         Ready(Rifleman).Refused(Aim, ReasonCode.NoSuchAction);
         Ready(Marksman).Refused(Fortify, ReasonCode.NoSuchAction);
         Ready(Engineer).Refused(Aim, ReasonCode.NoSuchAction);
-        Ready(Marksman).Refused(Aim with { Action = (SelfActionKind)9 }, ReasonCode.InvalidChoice);
+        Ready(Marksman).Refused(Aim with { Action = (SelfActionKind)11 }, ReasonCode.InvalidChoice);
     }
 
     [Fact]

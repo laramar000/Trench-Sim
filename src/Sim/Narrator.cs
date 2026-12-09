@@ -36,6 +36,10 @@ public static class Narrator
         GuardDeclined g => $"  The hit stays on {g.Target}.",
         TimeSlipped t => $"  {t.Model} slips through time from {t.From} to {t.At}.",
         TimeSlipDeclined t => $"  {t.Model} stays where it is.",
+        PuppetRolled p => $"  Puppet Master: {p.Priest} may move {p.Model} up to {p.Die}\" in a straight line.",
+        PuppetMoved p => p.At == p.From ? $"  {p.Model} is left where it is." : $"  {p.Model} is moved from {p.From} to {p.At} by the Puppet Master.",
+        RallyMoved r => r.Towards is not { } towards ? $"  {r.Model} sees no enemy and stays where it is." : $"  {r.Model} answers the Loudspeakers: it moves to {r.At}, towards {towards}{(r.Charged ? ", and counts as having charged" : "")}.",
+        TimeSplit t => $"  {t.Model} splits through time to {t.At}, by {t.Target}.",
         BlessingsSpent b => $"  {b.Model} spends {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}.",
         RetreatDeclared r => $"  {r.Model} retreats.",
         FreeFightsDeclined f => $"  {f.Seat} declines the remaining free attacks.",
@@ -86,6 +90,8 @@ public static class Narrator
         SelfActionKind.Ram => "Living Battering Ram",
         SelfActionKind.SetMine => "Set Mine",
         SelfActionKind.Defuse => "Defuse Mine",
+        SelfActionKind.PuppetMaster => "Puppet Master",
+        SelfActionKind.Loudspeakers => "Loudspeakers",
         _ => "Laying on of Hands",
     };
 
@@ -96,6 +102,8 @@ public static class Narrator
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => "the terrain piece it touches is MINED",
         SelfActionKind.Defuse => "the terrain piece it touches is no longer MINED",
+        SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved",
+        SelfActionKind.Loudspeakers => "its friends within 8\" answer the call",
         SelfActionKind.Hide => "enemies cannot shoot at it or charge it until it moves, charges, retreats or shoots, or an enemy comes within 1.5\" (a BLAST still catches it)",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",

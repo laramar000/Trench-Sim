@@ -254,6 +254,15 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U149): Temporal Assassin: after its charge's Fight it may split through time to a second enemy its charge could reach and fight it with the same weapon.
+    public bool TemporalAssassin { get; init; }
+
+    // Rules 1.1 (U148): the Loudspeakers ACTION: a Risky roll at +2 DICE; on a Success the friends within 8" it names move up to 3" at the nearest enemy each can see.
+    public bool Loudspeakers { get; init; }
+
+    // Rules 1.1 (U147): the Puppet Master ACTION: a Risky roll; on a Success another model within 12" in sight is moved up to D6" in a straight line.
+    public bool PuppetMaster { get; init; }
+
     // Rules 1.1 (U146): Defuse Mine: once per activation, against a MINED piece it touches, a Risky roll; on a Success the piece loses MINED (a Failure leaves it, rules 1.1).
     public bool Defuses { get; init; }
 
@@ -558,6 +567,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TemporalAssassin = TemporalAssassin,
+                Loudspeakers = Loudspeakers,
+                PuppetMaster = PuppetMaster,
                 Defuses = Defuses,
                 SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,
@@ -631,6 +643,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TemporalAssassin = TemporalAssassin,
+                Loudspeakers = Loudspeakers,
+                PuppetMaster = PuppetMaster,
                 Defuses = Defuses,
                 SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,
@@ -704,6 +719,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                TemporalAssassin = TemporalAssassin,
+                Loudspeakers = Loudspeakers,
+                PuppetMaster = PuppetMaster,
                 Defuses = Defuses,
                 SetsMines = SetsMines,
                 GreedyHearts = GreedyHearts,

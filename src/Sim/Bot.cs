@@ -60,6 +60,8 @@ public sealed class Bot(Random rng)
             DecisionKind.Bodyguard => legal.OrderBy(c => c is GuardHit ? 0 : 1),
             DecisionKind.SpendBlessings => legal.OrderByDescending(c => c is SpendBlessings b ? b.Count : 0),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
+            // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
+            DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
             _ => legal.OrderBy(_ => rng.Next()),
         };
     }
@@ -199,6 +201,20 @@ public sealed class Bot(Random rng)
         if (profile.SetsMines && !state.Actions.HasFlag(ActionsTaken.SetMine) && Rules.Core.TurnSequence.MinePiece(state, model.Id, SelfActionKind.SetMine) is not null)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.SetMine);
+        }
+        // Rules 1.1 (U148): Loudspeakers when friends are in reach to rally.
+        if (profile.Loudspeakers && !state.Actions.HasFlag(ActionsTaken.Loudspeakers)
+            && Rules.Core.TurnSequence.RallyCandidates(state, model.Id) is { Count: > 0 } movers)
+        {
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Loudspeakers) { Movers = [.. movers] };
+        }
+        // Rules 1.1 (U147): Puppet Master pulls the nearest enemy in reach (the rules refuse what is out of sight).
+        if (profile.PuppetMaster && !state.Actions.HasFlag(ActionsTaken.PuppetMaster))
+        {
+            foreach (var target in Targets(state, model).Take(2))
+            {
+                yield return new TakeSelfAction(seat, model.Id, SelfActionKind.PuppetMaster) { Target = target.Id };
+            }
         }
         // Roster stage R5j (U115): a Martyrdom Device is triggered when an enemy is within 3" (no random numbers).
         if (profile.Martyrdom && !model.MartyrdomSpent

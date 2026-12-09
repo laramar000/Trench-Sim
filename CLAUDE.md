@@ -938,3 +938,11 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   A move touching a MINED piece halts there through the Mine Marker machinery (`MineStopPoint.Terrain`, live at once)
   and `MineExploded { Terrain }` goes off (SHRAPNEL); `TurnSequence.MineStops`/`MinePiece` for the client. Action bar
   "Set Mine"/"Defuse Mine" (no keys). MINED pieces are not drawn on the table yet. Tests `MinedTerrainTests`.
+  Pushed a55b3ec. Done: U147 Puppet Master (`SelfActionKind.PuppetMaster` with a Target, Risky; on a Success
+  `PuppetRolled` (D6), `DecisionKind.PuppetMove` to the Priest's player, `PullStrings(at)` -> `PuppetMoved`, straight line
+  up to the D6 via `Board.StraightRefusal`; `MatchState.Puppet`), U148 Loudspeakers (`SelfActionKind.Loudspeakers`, +2
+  DICE, Risky, `TakeSelfAction.Movers` names the friends within 8"; each `RallyMoved` up to 3" at the nearest enemy in
+  sight, `Charged` adds to ChargedThisTurn; `MatchState.Rallying`), U149 Temporal Assassin (after the charge's Fight,
+  `SplitThroughTime(model, target, at)` -> `TimeSplit`; Fight open again for that target and weapon only;
+  `MatchState.Split`, `ReasonCode.WrongWeapon`). CLI `pull x,y`, `split <model> <target> x,y`. Tests `PuppetMasterTests`,
+  `LoudspeakersTests`, `TemporalAssassinTests`. Next: the two review passes over U137-U149.

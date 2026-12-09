@@ -100,6 +100,8 @@ public static class ActionHints
         DeclineGuard => "The hit stays where it is",
         SlipAway s => $"Slip through time to {TablePoint.Of(s.At)}",
         StayPut => "Stay where it is",
+        PullStrings p => $"Move the Puppet Master's model to {TablePoint.Of(p.At)}",
+        SplitThroughTime s => $"{names.Of(s.Model)} splits through time to {names.Of(s.Target)}",
         SpendBlessings b => b.Count == 0 ? "Spend no Blessing Markers" : $"Spend {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}",
         ScatterAttack s => $"The missed attack lands {ScatterWords.Where(state, s.At)}: {ScatterWords.Hits(state, s.At, names.Of)}",
         _ => command.GetType().Name,

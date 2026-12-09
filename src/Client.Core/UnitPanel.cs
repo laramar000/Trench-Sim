@@ -425,6 +425,18 @@ public static class UnitPanel
         {
             parts.Add("Living Battering Ram ACTION (action bar): right after a charge, Down each model within 1\" on a Success");
         }
+        if (p.PuppetMaster)
+        {
+            parts.Add("Puppet Master ACTION (action bar): move another model within 12\" in sight up to D6\" in a straight line on a Success");
+        }
+        if (p.Loudspeakers)
+        {
+            parts.Add("Loudspeakers ACTION (action bar): friends within 8\" move up to 3\" at the nearest enemy on a Success");
+        }
+        if (p.TemporalAssassin)
+        {
+            parts.Add("Temporal Assassin (action bar, Split Through Time): after its charge's Fight, fight a second enemy the charge could reach");
+        }
         if (p.SetsMines)
         {
             parts.Add("Set Mine ACTION (action bar): touching a terrain piece up to 8\" by 8\", +2 DICE; MINED on a Success");

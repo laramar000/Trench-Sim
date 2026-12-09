@@ -93,7 +93,7 @@ Readings are in U135.
 | Sultanate: Yuzbasi 75 ducats and always STRONG; Janissary Veteran 5 ducats for Mehteran; Janissaries swap Counter-Charge for Mehteran | Played (U135) | Done |
 | Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
 | Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is built (U139) | Done |
-| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Time Slip played (U143); Temporal Assassin next | Not modelled |
+| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Time Slip played (U143); Temporal Assassin played (U149) | Not modelled |
 | Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |

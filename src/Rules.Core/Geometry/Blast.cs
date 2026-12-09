@@ -51,6 +51,14 @@ public static class Blast
         return new Point2(Length.FromThousandths(centre.X.Thousandths + Scaled(ux, inches)), Length.FromThousandths(centre.Y.Thousandths + Scaled(uy, inches)));
     }
 
+    // Rules 1.1 (U147-U149): the point distance from centre in that direction (as ScatterPoint, any distance).
+    public static Point2 RayPoint(Point2 centre, Length distance, int degree)
+    {
+        var (ux, uy) = Units[((degree % ScatterDirections) + ScatterDirections) % ScatterDirections];
+        static long Scaled(long unit, long thousandths) => (long)Math.Round(unit * (decimal)thousandths / 1_000_000m, MidpointRounding.AwayFromZero);
+        return new Point2(Length.FromThousandths(centre.X.Thousandths + Scaled(ux, distance.Thousandths)), Length.FromThousandths(centre.Y.Thousandths + Scaled(uy, distance.Thousandths)));
+    }
+
     // Whether at is the scatter distance from centre, to within ScatterTolerance. Exact, in thousandths.
     public static bool IsScatterDistance(Point2 centre, Point2 at, int inches)
     {

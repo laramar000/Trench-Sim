@@ -22,6 +22,7 @@ public enum DecisionKind
     Bodyguard,                 // a single model's hit: its player may have a friend with Bodyguard within 1" take it instead (rules 1.1, U142)
     SpendBlessings,            // a roll of (or against) a model with BLESSING MARKERS: its player may spend them (rules 1.1, U145)
     TimeSlip,                  // an attack at a model with Time Slip failed: its player may redeploy it within 6" (rules 1.1, U143)
+    PuppetMove,                // a Puppet Master ACTION succeeded: its player picks where the model goes (rules 1.1, U147)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -77,6 +78,9 @@ public enum ActionsTaken
     Ram = 32768, // rules 1.1 Living Battering Ram ACTION (U139)
     SetMine = 65536, // rules 1.1 Set Mine ACTION (U146)
     Defuse = 131072, // rules 1.1 Defuse Mine (U146), once per activation
+    PuppetMaster = 262144, // rules 1.1 Puppet Master ACTION (U147)
+    Loudspeakers = 524288, // rules 1.1 Loudspeakers ACTION (U148)
+    Split = 1048576, // rules 1.1 Temporal Assassin (U149): it has split through time this activation
 }
 
 public enum RollStage
@@ -120,6 +124,8 @@ public enum SelfActionKind
     Ram,               // rules 1.1 (U139): Living Battering Ram, right after a Charge ACTION
     SetMine,           // rules 1.1 (U146): Set Mine ACTION, against a terrain piece up to 8" by 8"
     Defuse,            // rules 1.1 (U146): Defuse Mine, against a MINED piece it touches
+    PuppetMaster,      // rules 1.1 (U147): with a Target, another model within 12" in sight
+    Loudspeakers,      // rules 1.1 (U148): with Movers, the friends within 8" that answer the call
 }
 
 public enum AttackKind
@@ -191,6 +197,12 @@ public sealed record RetreatInProgress(ModelId Model, ImmutableArray<Point2> Pat
 // the move's whole path, Stops every halt on it in order, Index the halt the model is at. Revealed: the marker there has
 // been revealed; Live: it was live and its Injury Roll is still to come. EndsActivation: the move ends the activation
 // once it is finished (a failed side climb, U75).
+// Rules 1.1 (U147): the model a Puppet Master ACTION moves, by the Priest, and the D6 rolled (0 before it is rolled).
+public sealed record PuppetPull(ModelId Priest, ModelId Model, int Die = 0);
+
+// Rules 1.1 (U149): see MatchState.Split. Weapon is -1 and First null until the first Fight is declared.
+public sealed record TimeSplitState(ModelId Model, Point2 From, Length Reach, int Weapon = -1, ModelId? First = null, ModelId? Second = null);
+
 public sealed record MineStop(
     ModelId Model,
     ImmutableArray<Point2> Path,
@@ -298,6 +310,18 @@ public sealed record MatchState
     // Rules 1.1 (U143): an attack at this model with Time Slip just failed its Success Roll: its player is asked next
     // whether it slips away. Null otherwise; hashed when set.
     public ModelId? SlipOwed { get; init; }
+
+    // Rules 1.1 (U147): a successful Puppet Master ACTION: its model is moved Die" (0 until the D6 is rolled), then its
+    // player chooses where, in a straight line.
+    public PuppetPull? Puppet { get; init; }
+
+    // Rules 1.1 (U148): a successful Loudspeakers ACTION: the friends still to move up to 3" towards the nearest enemy
+    // each can see, in this order.
+    public ImmutableArray<ModelId> Rallying { get; init; } = [];
+
+    // Rules 1.1 (U149): a Temporal Assassin's charge this activation: where it started and how far it could reach, the
+    // weapon and target of its first Fight once made, and the second target once it has split through time.
+    public TimeSplitState? Split { get; init; }
 
     public SeatState SeatFor(Seat seat) => seat == Seat.One ? One : Two;
 

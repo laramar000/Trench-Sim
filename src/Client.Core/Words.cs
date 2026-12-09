@@ -49,6 +49,7 @@ public static class Words
         DecisionKind.Bodyguard => "have a Bodyguard within 1\" take the hit, or not",
         DecisionKind.SpendBlessings => "spend Blessing Markers on the roll, or none",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
+        DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),
     };
 
@@ -99,6 +100,8 @@ public static class Words
         SelfActionKind.Ram => "Living Battering Ram",
         SelfActionKind.SetMine => "Set Mine",
         SelfActionKind.Defuse => "Defuse Mine",
+        SelfActionKind.PuppetMaster => "Puppet Master",
+        SelfActionKind.Loudspeakers => "Loudspeakers",
         _ => "Laying on of Hands",
     };
 
@@ -118,6 +121,8 @@ public static class Words
         SelfActionKind.Ram => "RAMS",
         SelfActionKind.SetMine => "SETS A MINE",
         SelfActionKind.Defuse => "DEFUSES",
+        SelfActionKind.PuppetMaster => "PULLS THE STRINGS",
+        SelfActionKind.Loudspeakers => "CALLS THE FAITHFUL",
         _ => "LAYS ON HANDS",
     };
 
@@ -130,6 +135,8 @@ public static class Words
         SelfActionKind.Ram => ("KNOCKED DOWN", "STANDS FIRM"),
         SelfActionKind.SetMine => ("MINED", "MINE FAILED"),
         SelfActionKind.Defuse => ("DEFUSED", "DEFUSE FAILED"),
+        SelfActionKind.PuppetMaster => ("STRINGS PULLED", "STRINGS SNAP"),
+        SelfActionKind.Loudspeakers => ("THE FAITHFUL ANSWER", "UNHEARD"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
@@ -149,6 +156,8 @@ public static class Words
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => MineSet,
         SelfActionKind.Defuse => MineDefused,
+        SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved up to a D6\" in a straight line",
+        SelfActionKind.Loudspeakers => "its friends within 8\" move up to 3\" at the nearest enemy each can see",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };

@@ -119,6 +119,10 @@ public static class Reducer
             HitTakenByGuard x => OnHitTakenByGuard(state, x),
             GuardDeclined x => OnGuardDeclined(state, x),
             TimeSlipped x => OnTimeSlipped(state, x),
+            PuppetRolled x => OnPuppetRolled(state, x),
+            PuppetMoved x => OnPuppetMoved(state, x),
+            RallyMoved x => OnRallyMoved(state, x),
+            TimeSplit x => OnTimeSplit(state, x),
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
@@ -177,6 +181,10 @@ public static class Reducer
             ChargeCarriedOn c => (c.Model, c.Path),
             RetreatResolved r => (r.Model, r.Path),
             MoveResumed r => (r.Model, r.Path),
+            // Rules 1.1 (U147-U149): moves made by another model's rule, and the Temporal Assassin's split.
+            PuppetMoved p when p.At != p.From => (p.Model, ImmutableArray.Create(p.At)),
+            RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
+            TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         bool Away(ModelState m) => m.DugInAt is { } at && (m.Position != at || walked.Item1 == m.Id && !walked.Item2.IsDefault && walked.Item2.Any(p => p != at));
@@ -306,6 +314,22 @@ public static class Reducer
             // A halted move: the marker is revealed, a live one detonates, then the model carries on (p. 162).
             var next = !stop.Revealed ? e is MineRevealed : stop.Live ? e is MineExploded : e is MoveResumed;
             Require(next, "A move halted at a Mine Marker: the marker is revealed, a live mine detonates, and the model carries on.");
+            return;
+        }
+
+        // Rules 1.1 (U147): a successful Puppet Master: the D6, its player's choice, then the move.
+        if (state.Puppet is { } pull)
+        {
+            Require(pull.Die == 0 ? e is PuppetRolled rolled && rolled.Model == pull.Model
+                : state.Pending is { Kind: DecisionKind.PuppetMove } ? e is PuppetMoved moved && moved.Model == pull.Model
+                : e is DecisionRequested { Kind: DecisionKind.PuppetMove }, "A successful Puppet Master rolls its D6, then its player picks where the model goes.");
+            return;
+        }
+
+        // Rules 1.1 (U148): a successful Loudspeakers ACTION: each friend that answers moves, in turn.
+        if (!state.Rallying.IsEmpty)
+        {
+            Require(e is RallyMoved rally && rally.Model == state.Rallying[0], "The friends answering the Loudspeakers move in turn.");
             return;
         }
 
@@ -577,6 +601,10 @@ public static class Reducer
                 Require(BlessedModel(state) is { } blessing && blessing.Seat == e.Seat,
                     "Only the player of a model with BLESSING MARKERS is asked, once, before its own roll or one against it.");
                 break;
+            case DecisionKind.PuppetMove:
+                Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
+                    "Only the Puppet Master's player is asked where the model goes, once the D6 is rolled.");
+                break;
             case DecisionKind.TimeSlip:
                 Require(state.SlipOwed is { } slipper && state.FindModel(slipper)!.Seat == e.Seat,
                     "Only the player of a model with Time Slip is asked, once an attack at it failed.");
@@ -748,6 +776,7 @@ public static class Reducer
             CounterCharging = false,
             MovementHalved = false,
             ActionsAtCharge = ActionsTaken.None,
+            Split = null,
         };
         // Hateful (U125): a standing Hateful model must charge (a Down one once it has stood up: OnModelStoodUp).
         return started with { MustCharge = Board.HatefulTarget(started, started.FindModel(e.Model)!) };
@@ -772,7 +801,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -1004,7 +1033,11 @@ public static class Reducer
         Require(HasSelfAction(state.Setup!.ProfileOf(e.Model)!, e.Action), "Only a model whose unit has it can take that ACTION.");
         Require(e.Action == SelfActionKind.LayingOnHands
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
-            : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER; no other ACTION has a target.");
+            : e.Action == SelfActionKind.PuppetMaster
+            ? e.Target is { } puppet && Board.PuppetRefusal(state, model, puppet) is null
+            : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER, a Puppet Master another model within 12\" in sight; no other ACTION has a target.");
+        Require(e.Movers.IsEmpty || e.Action == SelfActionKind.Loudspeakers && e.Movers.Distinct().Count() == e.Movers.Length && e.Movers.All(Board.RallyCandidates(state, model).Contains),
+            "Only Loudspeakers names movers: standing friends within 8\" of the model, each once.");
         Require(e.Action != SelfActionKind.Hide || HideRefusal(state, model) is null, "A Hide ACTION needs the model in contact with terrain at least 1/2\" high.");
         Require(e.Action != SelfActionKind.Ram || RamRefusal(state, model) is null, "A Living Battering Ram ACTION comes right after a Charge ACTION, with a model within 1\".");
         Require(e.Action is not (SelfActionKind.SetMine or SelfActionKind.Defuse) || MineRefusal(state, model, e.Action) is null,
@@ -1013,7 +1046,7 @@ public static class Reducer
         {
             Actions = state.Actions | SelfActionFlag(e.Action),
             InProgress = new RollInProgress(RollStage.SelfRoll, e.Model, Target: e.Target, BonusDice: SelfActionBonus(state.Setup!.ProfileOf(e.Model)!, e.Action), SelfAction: e.Action,
-                BlastQueue: e.Action == SelfActionKind.Ram ? RamTargets(state, model) : default),
+                BlastQueue: e.Action == SelfActionKind.Ram ? RamTargets(state, model) : e.Action == SelfActionKind.Loudspeakers ? e.Movers : default),
         };
     }
 
@@ -1051,6 +1084,11 @@ public static class Reducer
                 return next with { Mined = next.Mined.Add(MinePiece(state, model, e.Action)!) };
             case SelfActionKind.Defuse:
                 return next with { Mined = next.Mined.Remove(MinePiece(state, model, e.Action)!) };
+            case SelfActionKind.PuppetMaster:
+                return next with { Puppet = new PuppetPull(model.Id, e.Target!.Value) };
+            case SelfActionKind.Loudspeakers:
+                // The movers named when the ACTION was declared (kept in BlastQueue), those still standing and within 8".
+                return next with { Rallying = [.. progress.BlastQueue.Where(Board.RallyCandidates(state, model).Contains)] };
             default:
                 var target = next.FindModel(e.Target!.Value)!;
                 return TurnRules.WithModel(next, target with { BloodMarkers = target.BloodMarkers - removed });
@@ -1105,6 +1143,8 @@ public static class Reducer
         SelfActionKind.Ram => ActionsTaken.Ram,
         SelfActionKind.SetMine => ActionsTaken.SetMine,
         SelfActionKind.Defuse => ActionsTaken.Defuse,
+        SelfActionKind.PuppetMaster => ActionsTaken.PuppetMaster,
+        SelfActionKind.Loudspeakers => ActionsTaken.Loudspeakers,
         SelfActionKind.Aim => ActionsTaken.Aim,
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
@@ -1117,6 +1157,8 @@ public static class Reducer
         SelfActionKind.Ram => profile.BatteringRam,
         SelfActionKind.SetMine => profile.SetsMines,
         SelfActionKind.Defuse => profile.Defuses,
+        SelfActionKind.PuppetMaster => profile.PuppetMaster,
+        SelfActionKind.Loudspeakers => profile.Loudspeakers,
         SelfActionKind.Aim => profile.Aims,
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
@@ -1132,6 +1174,7 @@ public static class Reducer
         SelfActionKind.LayingOnHands => profile.HealingWaters ? 1 : 0,
         SelfActionKind.Hide => 1,
         SelfActionKind.SetMine => 2,
+        SelfActionKind.Loudspeakers => 2,
         _ => 0,
     };
 
@@ -1227,6 +1270,10 @@ public static class Reducer
             ChargeCarriedOn c => (c.Model, c.Path),
             RetreatResolved r => (r.Model, r.Path),
             MoveResumed r => (r.Model, r.Path),
+            // Rules 1.1 (U147-U149): moves made by another model's rule, and the Temporal Assassin's split.
+            PuppetMoved p when p.At != p.From => (p.Model, ImmutableArray.Create(p.At)),
+            RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
+            TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         var mover = walked.Item1 is { } id ? before.FindModel(id) : null;
@@ -1435,6 +1482,62 @@ public static class Reducer
     {
         Require(state.Pending is { Kind: DecisionKind.TimeSlip } && state.SlipOwed == e.Model, "A model stays put only when its player is asked about Time Slip.");
         return state with { Pending = null, SlipOwed = null };
+    }
+
+    // Rules 1.1 (U149): why this Fight is not the split's second one, or null (no split made by this model).
+    internal static string? SplitFightRefusal(MatchState state, ModelId attacker, ModelId target, int weapon) =>
+        state.Split is { Second: { } second } split && split.Model == attacker && (target != second || weapon != split.Weapon)
+            ? $"After splitting through time the Temporal Assassin fights {second} with the weapon of its first Fight."
+            : null;
+
+    // Rules 1.1 (U147): the Puppet Master's D6, then the straight move its player chose (no further than the D6).
+    private static MatchState OnPuppetRolled(MatchState state, PuppetRolled e)
+    {
+        Require(state.Puppet is { Die: 0 } pull && pull.Priest == e.Priest && pull.Model == e.Model && e.Die is >= 1 and <= 6 && state.Pending is null,
+            "The Puppet Master's D6 is rolled once, after its Success.");
+        return state with { Puppet = state.Puppet! with { Die = e.Die } };
+    }
+
+    private static MatchState OnPuppetMoved(MatchState state, PuppetMoved e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.PuppetMove } && state.Puppet is { Die: > 0 } pull && pull.Model == e.Model, "The model moves only when the Puppet Master's player is asked.");
+        var model = state.FindModel(e.Model)!;
+        Require(model.Position == e.From && Board.StraightRefusal(state, model, e.At, Length.FromInches(state.Puppet!.Die)) is null,
+            "The Puppet Master moves the model in a straight line, no further than its D6, never onto a base or terrain it cannot cross.");
+        var moved = e.At == e.From ? model : model with { Position = e.At, DugInAt = null };
+        return TurnRules.WithModel(state, moved) with { Pending = null, Puppet = null };
+    }
+
+    // Rules 1.1 (U148): a friend answering the Loudspeakers: up to 3" at the nearest enemy it can see; it counts as having
+    // charged when that brings it within 1" of an enemy.
+    private static MatchState OnRallyMoved(MatchState state, RallyMoved e)
+    {
+        Require(state.Rallying.Length > 0 && state.Rallying[0] == e.Model && state.Pending is null, "Only the next friend answering the Loudspeakers moves.");
+        var model = state.FindModel(e.Model)!;
+        var (at, towards) = Board.RallyEnd(state, model);
+        var charged = at != model.Position && !Board.IsEngaged(state, model) && Board.IsEngaged(state, model with { Position = at });
+        Require(model.Position == e.From && e.At == at && e.Towards == towards && e.Charged == charged,
+            "A friend answering the Loudspeakers moves up to 3\" straight at the nearest enemy it can see, as close as it can.");
+        var moved = at == e.From ? model : model with { Position = at, DugInAt = null };
+        return TurnRules.WithModel(state, moved) with
+        {
+            Rallying = state.Rallying.RemoveAt(0),
+            ChargedThisTurn = charged && !state.ChargedThisTurn.Contains(e.Model) ? state.ChargedThisTurn.Add(e.Model) : state.ChargedThisTurn,
+        };
+    }
+
+    // Rules 1.1 (U149): the Temporal Assassin splits through time to its second target; its Fight ACTION is open again,
+    // for that target and the first Fight's weapon only.
+    private static MatchState OnTimeSplit(MatchState state, TimeSplit e)
+    {
+        var model = Active(state, e.Model, "Temporal Assassin");
+        Require(state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && model.Position == e.From && Board.SplitRefusal(state, model, e.Target, e.At) is null,
+            "Temporal Assassin splits once, after its charge's Fight, to within 1\" of another enemy its charge could have reached.");
+        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with
+        {
+            Split = state.Split! with { Second = e.Target },
+            Actions = (state.Actions & ~ActionsTaken.Fight) | ActionsTaken.Split,
+        };
     }
 
     private static MatchState OnTalismanUsed(MatchState state, TalismanUsed e)
@@ -1980,7 +2083,10 @@ public static class Reducer
         var plan = Board.PlanCharge(state, charger, state.FindModel(e.Target)!, progress.ChargeDie);
         Require(plan.Path.SequenceEqual(e.Path) && plan.Cost == e.Cost && plan.Reached == e.Reached, "The charge move must be the one the rules plan from the Charge Bonus.");
         var moved = e.Path.IsEmpty ? charger : charger with { Position = e.Path[^1] };
-        var after = HaltAtMine(state, TurnRules.WithModel(state, moved) with { InProgress = null }, e.Model, e.Path);
+        // Rules 1.1 (U149): a Temporal Assassin keeps where its charge started and how far it reached.
+        var split = state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && charger.Position is { } start
+            ? new TimeSplitState(e.Model, start, Board.ChargeReach(state, charger, progress.ChargeDie)) : state.Split;
+        var after = HaltAtMine(state, TurnRules.WithModel(state, moved) with { InProgress = null, Split = split }, e.Model, e.Path);
         // U124: a charge that stopped in contact and can carry on to within 1" of another enemy waits for its player's
         // choice, keeping the legs (not if a Mine Marker halted it on the way).
         return plan.CarryOn.IsEmpty || after.MineStop is not null
@@ -2089,6 +2195,7 @@ public static class Reducer
                 Require(!state.Actions.HasFlag(ActionsTaken.Fight) && ActionLimits.MeleeExcluded(state, e.Attacker, ActionsTaken.Fight) is null,
                     "A Fight ACTION is taken once per activation and not after a Shoot ACTION (unless ASSAULT).");
                 Require(!e.OffHand, "A Fight's first attack is not made with the Off-Hand weapon.");
+                Require(SplitFightRefusal(state, e.Attacker, e.Target, e.Weapon) is null, "After splitting through time the Temporal Assassin fights its second target with the same weapon.");
                 rest = AttacksAfterFirst(owned, e.Weapon, free: false);
             }
             else
@@ -2101,6 +2208,7 @@ public static class Reducer
             var (bonus, penalty) = MeleeDice(state, e);
             return state with
             {
+                Split = left is null && state.Split is { First: null } first && first.Model == e.Attacker ? first with { First = e.Target, Weapon = e.Weapon } : state.Split,
                 Actions = state.Actions | ActionsTaken.Fight,
                 AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest),
                 InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand),

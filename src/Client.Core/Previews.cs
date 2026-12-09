@@ -51,6 +51,12 @@ public enum PreviewKind
     // Rules 1.1 Set Mine ACTION and Defuse Mine (U146): the model itself, touching the terrain piece.
     SetMine,
     Defuse,
+
+    // Rules 1.1 (U147-U149): Puppet Master on another model, Loudspeakers on the model itself, a Temporal Assassin's split
+    // to an enemy.
+    PuppetMaster,
+    Loudspeakers,
+    Split,
 }
 
 // A point on the table, in inches.
@@ -133,6 +139,9 @@ public sealed record Preview(
         PreviewKind.Ram => "Battering Ram",
         PreviewKind.SetMine => "Set Mine",
         PreviewKind.Defuse => "Defuse Mine",
+        PreviewKind.PuppetMaster => "Puppet Master",
+        PreviewKind.Loudspeakers => "Loudspeakers",
+        PreviewKind.Split => "Split Through Time",
         _ => "Fight",
     };
 
@@ -434,6 +443,10 @@ public static class Previews
         if (kind == PreviewKind.Detonate)
         {
             return Detonate(state, seat, model);
+        }
+        if (kind == PreviewKind.Split)
+        {
+            return Split(state, seat, model, target);
         }
         // Roster stage R5i: a Grind to Dust ACTION (GrindWeapon) is its own ACTION, not the Fight's next attack.
         var next = kind == PreviewKind.Fight && weapon != ModelProfile.GrindWeapon ? TurnSequence.NextFightAttack(state, model) : null;
@@ -835,6 +848,11 @@ public static class Previews
 
     // Rules 1.1 (U146).
     public const string SetMineFact = "Set Mine ACTION (rules 1.1): touching a terrain piece up to 8\" by 8\", a Success Roll at +2 DICE; on a Success the piece is MINED: the next model without NEGATE MINED to touch it sets it off (an Injury Roll with SHRAPNEL). Not Risky.";
+    // Rules 1.1 (U147-U149).
+    public const string PuppetFact = "Puppet Master ACTION (rules 1.1): another model within 12\" in sight, friend or foe; a Risky roll; on a Success roll a D6 and move that model up to that many inches in a straight line, where you choose (it may end within 1\" of an enemy; it does not count as charging). A Failure ends the activation.";
+    public const string LoudspeakersFact = "Loudspeakers ACTION (rules 1.1): a Risky roll at +2 DICE; on a Success every friend within 8\" moves up to 3\" straight at the nearest enemy it can see, as close as it can; one that comes within 1\" of an enemy counts as having charged. A Failure ends the activation.";
+    public const string SplitFact = "Temporal Assassin (rules 1.1): after the Fight that follows its charge, it splits through time to within 1\" of a second enemy its charge could have reached, and may fight it once more with the same weapon. No further Fight this activation.";
+
     public const string DefuseFact = "Defuse Mine (rules 1.1): once per activation, touching a MINED piece, a Risky roll; on a Success the piece is no longer MINED; a Failure ends the activation and the mine stays.";
 
     public const string HideFact = "Hide ACTION (Warbands p. 110): touching terrain at least 1/2\" high, a Risky roll at +1 DICE; on a Success " + Words.HideResult + "; a Failure ends the activation.";
@@ -848,6 +866,8 @@ public static class Previews
         SelfActionKind.Ram => PreviewKind.Ram,
         SelfActionKind.SetMine => PreviewKind.SetMine,
         SelfActionKind.Defuse => PreviewKind.Defuse,
+        SelfActionKind.PuppetMaster => PreviewKind.PuppetMaster,
+        SelfActionKind.Loudspeakers => PreviewKind.Loudspeakers,
         _ => PreviewKind.LayHands,
     };
 
@@ -861,6 +881,8 @@ public static class Previews
         PreviewKind.Ram => SelfActionKind.Ram,
         PreviewKind.SetMine => SelfActionKind.SetMine,
         PreviewKind.Defuse => SelfActionKind.Defuse,
+        PreviewKind.PuppetMaster => SelfActionKind.PuppetMaster,
+        PreviewKind.Loudspeakers => SelfActionKind.Loudspeakers,
         _ => null,
     };
 
@@ -869,8 +891,9 @@ public static class Previews
     public static Preview SelfAction(MatchState state, Seat seat, ModelId model, SelfActionKind action, ModelId? target = null)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var on = action == SelfActionKind.LayingOnHands ? target ?? model : (ModelId?)null;
-        var command = new TakeSelfAction(seat, model, action) { Target = on };
+        var on = action == SelfActionKind.LayingOnHands ? target ?? model : action == SelfActionKind.PuppetMaster ? target : (ModelId?)null;
+        var movers = action == SelfActionKind.Loudspeakers ? TurnSequence.RallyCandidates(state, model) : [];
+        var command = new TakeSelfAction(seat, model, action) { Target = on, Movers = [.. movers] };
         var refusal = Opening(state) ?? Acting(state, seat, model, out _) ?? TurnSequence.Check(state, command);
         var facts = new List<string>();
         if (refusal is null)
@@ -884,8 +907,14 @@ public static class Previews
                 SelfActionKind.Ram => RamFact,
                 SelfActionKind.SetMine => SetMineFact,
                 SelfActionKind.Defuse => DefuseFact,
+                SelfActionKind.PuppetMaster => PuppetFact,
+                SelfActionKind.Loudspeakers => LoudspeakersFact,
                 _ => HandsFact,
             });
+            if (action == SelfActionKind.Loudspeakers)
+            {
+                facts.Add(movers.Count == 0 ? "No standing friend is within 8\" now." : $"Calls {string.Join(", ", movers.Select(m => m.Value))}.");
+            }
             if (action is SelfActionKind.SetMine or SelfActionKind.Defuse && TurnSequence.MinePiece(state, model, action) is { } piece)
             {
                 facts.Add($"On terrain piece {piece}.");
@@ -914,6 +943,24 @@ public static class Previews
         }
         var from = state.FindModel(model) is { } m && BodyOf(state, m) is { } b ? [new PathMark(TablePoint.Of(b.Centre), 0)] : Array.Empty<PathMark>();
         return new Preview(KindOf(action), model, command, refusal, facts, from, RadiusOf(state, model), on ?? model, [], [], null);
+    }
+
+    // Rules 1.1 (U149): a Temporal Assassin's split to that enemy, to the first place the rules offer by it.
+    public static Preview Split(MatchState state, Seat seat, ModelId model, ModelId target)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var spots = TurnSequence.SplitPoints(state, model, target);
+        var at = spots.Count > 0 ? spots[0] : state.FindModel(target)?.Position ?? state.FindModel(model)?.Position ?? default;
+        var command = new SplitThroughTime(seat, model, target, at);
+        var refusal = Opening(state) ?? Acting(state, seat, model, out _) ?? TurnSequence.Check(state, command);
+        var facts = new List<string>();
+        if (refusal is null)
+        {
+            facts.Add(SplitFact);
+            facts.Add($"Appears at {TablePoint.Of(at)}, by {target.Value}.");
+        }
+        var marks = new[] { new PathMark(TablePoint.Of(at), 0) };
+        return new Preview(PreviewKind.Split, model, command, refusal, facts, marks, RadiusOf(state, model), target, [], [], null);
     }
 
     public static Preview Treat(MatchState state, Seat seat, ModelId model, ModelId target)
@@ -1001,6 +1048,26 @@ public static class Previews
                     }
                 }
                 return nearest ?? new(ReasonCode.TargetNotOnTable, "No enemy model is on the battlefield.", RefAttack);
+            case PreviewKind.PuppetMaster or PreviewKind.Split:
+            {
+                // Rules 1.1 (U147, U149): open when the rules would take it on some other model (any for Puppet Master,
+                // an enemy for a split).
+                Rejection? firstOther = null;
+                foreach (var other in state.Models.Where(m => m.Id != model && m.Position is not null && m.Status != ModelStatus.OutOfAction
+                    && (kind == PreviewKind.PuppetMaster || m.Seat != acting!.Seat)))
+                {
+                    if (Target(state, seat, kind, model, other.Id).Refusal is not { } refusal)
+                    {
+                        return null;
+                    }
+                    if (refusal.Code is ReasonCode.NoSuchAction or ReasonCode.ActionAlreadyTaken)
+                    {
+                        return refusal;
+                    }
+                    firstOther ??= refusal;
+                }
+                return firstOther ?? new(ReasonCode.NotACandidate, "No other model is on the battlefield.", "1.1, Heretic Priest: Puppet Master");
+            }
             case PreviewKind.LayHands:
             {
                 // Roster stage R6e: open when the rules would take it on the model itself or some friend.
@@ -1019,7 +1086,7 @@ public static class Previews
                 }
                 return firstHands;
             }
-            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram or PreviewKind.SetMine or PreviewKind.Defuse:
+            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram or PreviewKind.SetMine or PreviewKind.Defuse or PreviewKind.Loudspeakers:
                 return SelfAction(state, seat, model, SelfActionOf(kind)!.Value).Refusal;
             case PreviewKind.Detonate:
                 return Detonate(state, seat, model).Refusal;

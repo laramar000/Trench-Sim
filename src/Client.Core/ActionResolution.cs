@@ -409,6 +409,20 @@ public sealed class ResolutionLog
                 action.Steps.Add($"{Id(t.Model)} slips through time");
                 action.Outcome.Add("Time Slip");
                 break;
+            case PuppetRolled p:
+                // Rules 1.1 (U147-U149).
+                action.Steps.Add($"Puppet Master: up to {p.Die}\" for {Id(p.Model)}");
+                break;
+            case PuppetMoved p:
+                action.Steps.Add(p.At == p.From ? $"{Id(p.Model)} is left where it is" : $"{Id(p.Model)} is pushed");
+                break;
+            case RallyMoved r:
+                action.Steps.Add(r.Towards is null ? $"{Id(r.Model)} sees no enemy" : $"{Id(r.Model)} advances{(r.Charged ? " and counts as charging" : "")}");
+                break;
+            case TimeSplit t:
+                action.Steps.Add($"Splits through time to {Id(t.Target)}");
+                action.Outcome.Add("Temporal Assassin");
+                break;
             case ModelMoved when action.Climb:
                 action.Steps.Add(action.Failed ? "Moves to where the climb starts and stops" : "Moves, up or down the side");
                 break;

@@ -172,6 +172,9 @@ public static partial class TurnSequence
             case DecisionKind.SpendBlessings:
                 commands.AddRange(Enumerable.Range(0, Reducer.BlessedModel(state)!.BlessingMarkers + 1).Select(n => new SpendBlessings(pending.Seat, n)));
                 break;
+            case DecisionKind.PuppetMove:
+                commands.AddRange(Board.PuppetPoints(state, state.Puppet!).Select(at => new PullStrings(pending.Seat, at)));
+                break;
             case DecisionKind.TimeSlip:
                 commands.AddRange(Board.SlipPoints(state, state.FindModel(state.SlipOwed!.Value)!).Select(at => new SlipAway(pending.Seat, at)));
                 commands.Add(new StayPut(pending.Seat));
@@ -226,7 +229,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings)
+        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings)
         {
             return ValidateChoice(state, command);
         }
@@ -283,6 +286,7 @@ public static partial class TurnSequence
             TreatModel c => ValidateTreat(state, c),
             TriggerMartyrdom c => ValidateTrigger(state, c),
             TakeSelfAction c => ValidateSelfAction(state, c),
+            SplitThroughTime c => ValidateSplit(state, c),
             ChargeModel c => ValidateCharge(state, c),
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
@@ -371,6 +375,7 @@ public static partial class TurnSequence
         TreatModel c => c.Seat,
         TriggerMartyrdom c => c.Seat,
         TakeSelfAction c => c.Seat,
+        SplitThroughTime c => c.Seat,
         ChargeModel c => c.Seat,
         RetreatModel c => c.Seat,
         FightModel c => c.Seat,
@@ -382,7 +387,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -462,7 +467,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings:
                 ExecuteBoard(run, command);
                 break;
             case EndActivation:
@@ -509,6 +514,30 @@ public static partial class TurnSequence
         if (s.Retreat is { } retreat)
         {
             return AdvanceRetreat(run, s, retreat);
+        }
+
+        // Rules 1.1 (U147): a successful Puppet Master: the D6, then its player picks where the model goes.
+        if (s.Puppet is { } pull)
+        {
+            if (pull.Die == 0)
+            {
+                run.Emit(new PuppetRolled(pull.Priest, pull.Model, dice.RollD6()));
+            }
+            else
+            {
+                run.Emit(new DecisionRequested(DecisionKind.PuppetMove, s.FindModel(pull.Priest)!.Seat));
+            }
+            return true;
+        }
+
+        // Rules 1.1 (U148): a successful Loudspeakers ACTION: each friend that answers moves in turn.
+        if (!s.Rallying.IsEmpty)
+        {
+            var friend = s.FindModel(s.Rallying[0])!;
+            var (at, towards) = Board.RallyEnd(s, friend);
+            var charged = at != friend.Position && !Board.IsEngaged(s, friend) && Board.IsEngaged(s, friend with { Position = at });
+            run.Emit(new RallyMoved(friend.Id, friend.Position!.Value, at) { Towards = towards, Charged = charged });
+            return true;
         }
 
         // Rules 1.1 (U143): a failed attack at a model with Time Slip: its player chooses first.

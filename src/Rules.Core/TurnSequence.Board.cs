@@ -211,6 +211,18 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.NotAgainstTerrain, hideWhy, Board.RefHide);
         }
+        // Rules 1.1 (U148): Loudspeakers names the friends that move; no other ACTION does.
+        if (!c.Movers.IsEmpty && (c.Action != SelfActionKind.Loudspeakers || c.Movers.Distinct().Count() != c.Movers.Length
+            || !c.Movers.All(Board.RallyCandidates(state, actor!).Contains)))
+        {
+            return new(ReasonCode.NotACandidate, "Only Loudspeakers names movers: standing friends within 8\" of the model, each once.", Board.RefLoudspeakers);
+        }
+        // Rules 1.1 (U147): Puppet Master is taken on another model within 12" in sight.
+        if (c.Action == SelfActionKind.PuppetMaster)
+        {
+            return c.Target is not { } puppet ? new(ReasonCode.UnknownModel, "A Puppet Master ACTION needs a target.", Board.RefPuppet)
+                : Board.PuppetRefusal(state, actor!, puppet) is { } puppetWhy ? new(ReasonCode.TargetOutOfRange, puppetWhy, Board.RefPuppet) : null;
+        }
         // Roster stage R6e (U121): a Laying on of Hands is taken on a friend with a BLOOD MARKER; no other ACTION has a target.
         if (c.Action != SelfActionKind.LayingOnHands)
         {
@@ -221,6 +233,41 @@ public static partial class TurnSequence
     }
 
     public const string RefSelfAction = "Warbands pp. 28, 33, 53, 55, 85, 110";
+
+    // Rules 1.1 (U149): Temporal Assassin's split through time.
+    private static Rejection? ValidateSplit(MatchState state, SplitThroughTime c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
+        {
+            return rejection;
+        }
+        if (state.Setup!.ProfileOf(c.Model) is not { TemporalAssassin: true })
+        {
+            return new(ReasonCode.NoSuchAction, "Only a model with Temporal Assassin can split through time.", Board.RefSplit);
+        }
+        return Board.SplitRefusal(state, actor!, c.Target, c.At) is { } why ? new(ReasonCode.PlacementIllegal, why, Board.RefSplit) : null;
+    }
+
+    // Rules 1.1 (U149): the places a split by that model to that target may go to (for the client and the bot).
+    public static IReadOnlyList<Point2> SplitPoints(MatchState state, ModelId model, ModelId target)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.FindModel(model) is { } m ? Board.SplitPoints(state, m, target) : [];
+    }
+
+    // Rules 1.1 (U148): the friends a Loudspeakers ACTION by that model would call now, in order.
+    public static IReadOnlyList<ModelId> RallyCandidates(MatchState state, ModelId model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.FindModel(model) is { } m ? Board.RallyCandidates(state, m) : [];
+    }
+
+    // Rules 1.1 (U147): the places offered for the Puppet Master's move now (empty when none is waiting).
+    public static IReadOnlyList<Point2> PuppetPoints(MatchState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.Puppet is { } pull ? Board.PuppetPoints(state, pull) : [];
+    }
     public const string RefRam = "1.1, Brazen Bull";
 
     // Rules 1.1 (U139): the standing models a Living Battering Ram would roll against now, in order.
@@ -416,6 +463,10 @@ public static partial class TurnSequence
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
+            if (Reducer.SplitFightRefusal(state, c.Model, c.Target, c.Weapon) is { } splitWhy)
+            {
+                return new(ReasonCode.WrongWeapon, splitWhy, Board.RefSplit);
+            }
             if (ActionLimits.MeleeExcluded(state, c.Model, ActionsTaken.Fight) is { } excluded)
             {
                 return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
@@ -542,6 +593,7 @@ public static partial class TurnSequence
             GuardHit c => (DecisionKind.Bodyguard, c.Seat),
             DeclineGuard c => (DecisionKind.Bodyguard, c.Seat),
             SlipAway c => (DecisionKind.TimeSlip, c.Seat),
+            PullStrings c => (DecisionKind.PuppetMove, c.Seat),
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             _ => throw new ArgumentException("Not a choice."),
@@ -566,6 +618,9 @@ public static partial class TurnSequence
             case GuardHit c:
                 return Reducer.Guards(state).Contains(c.Guard) ? null
                     : new(ReasonCode.NotACandidate, "That model cannot take the hit: it must be a standing friend with Bodyguard and the same faction keyword within 1\" of the model hit.", RefGuard);
+            case PullStrings c:
+                return Board.StraightRefusal(state, state.FindModel(state.Puppet!.Model)!, c.At, Length.FromInches(state.Puppet.Die)) is { } pullText
+                    ? new(ReasonCode.MoveIllegal, pullText, Board.RefPuppet) : null;
             case SlipAway c:
                 return Board.SlipRefusal(state, state.FindModel(state.SlipOwed!.Value)!, c.At) is { } slipText
                     ? new(ReasonCode.PlacementIllegal, slipText, RefSlip) : null;
@@ -685,7 +740,7 @@ public static partial class TurnSequence
                 break;
             }
             case TakeSelfAction c:
-                run.Emit(new SelfActionDeclared(c.Model, c.Action) { Target = c.Target });
+                run.Emit(new SelfActionDeclared(c.Model, c.Action) { Target = c.Target, Movers = c.Movers });
                 Offer(run);
                 break;
             case TreatModel c:
@@ -771,6 +826,15 @@ public static partial class TurnSequence
             }
             case StayPut:
                 run.Emit(new TimeSlipDeclined(state.SlipOwed!.Value));
+                break;
+            case PullStrings c:
+            {
+                var puppet = state.FindModel(state.Puppet!.Model)!;
+                run.Emit(new PuppetMoved(puppet.Id, puppet.Position!.Value, c.At));
+                break;
+            }
+            case SplitThroughTime c:
+                run.Emit(new TimeSplit(c.Model, c.Target, state.FindModel(c.Model)!.Position!.Value, c.At));
                 break;
             case SpendBlessings c:
                 run.Emit(new BlessingsSpent(Reducer.BlessedModel(state)!.Id, c.Count));

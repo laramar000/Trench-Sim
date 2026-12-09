@@ -63,6 +63,8 @@ public static class CommandParser
             "noguard" => new DeclineGuard(seat),
             "slip" => new SlipAway(seat, Point(One(args))),
             "stay" => new StayPut(seat),
+            "pull" => new PullStrings(seat, Point(One(args))),
+            "split" => new SplitThroughTime(seat, Model(Arg(args, 0)), Model(Arg(args, 1)), Point(Arg(args, 2))),
             "bless" => new SpendBlessings(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "blast" => new ShootPoint(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "morale" => new ResolveFailedMorale(seat, Enum.Parse<MoraleFailureChoice>(One(args))),

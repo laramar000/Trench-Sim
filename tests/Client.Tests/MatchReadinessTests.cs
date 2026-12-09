@@ -820,6 +820,15 @@ public class MatchReadinessTests
         var assassin = Of("sultanate", "assassin", "pistol").MatchCheck();
         Assert.True(Loaded(assassin).TimeSlip);
         Assert.DoesNotContain(assassin.PlayedWithout, w => w.Contains("Time Slip", StringComparison.Ordinal));
+        // Temporal Assassin (U149), Puppet Master (U147) and Loudspeakers (U148) travel as flags.
+        Assert.True(Loaded(assassin).TemporalAssassin);
+        Assert.DoesNotContain(assassin.PlayedWithout, w => w.Contains("Temporal", StringComparison.Ordinal));
+        var priest = Of("heretics", "heretic-priest", "executioners-axe").MatchCheck();
+        Assert.True(Loaded(priest).PuppetMaster);
+        Assert.DoesNotContain(priest.PlayedWithout, w => w.Contains("Puppet", StringComparison.Ordinal));
+        var prophet = Of("pilgrims", "war-prophet").MatchCheck();
+        Assert.True(Loaded(prophet).Loudspeakers);
+        Assert.DoesNotContain(prophet.PlayedWithout, w => w.Contains("Loudspeakers", StringComparison.Ordinal));
         // INFECTION MARKERS (U144): the Fly Herald's attack without a weapon infects; the Fly Lord and Parasite Host travel
         // as flags. BLESSING MARKERS (U145): a model worth 150 ducats or more is Valuable.
         var herald = Of("cult", "fly-herald").MatchCheck();

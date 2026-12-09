@@ -473,6 +473,9 @@ internal static class Board
     public const string PilgrimDashText = "A PILGRIM model without ELITE must Dash towards an enemy model it can see (rules 1.1).";
     public const string RefPilgrim = "1.1, PILGRIM";
     public const string RefMine = "1.1, Set Mine and Defuse Mine";
+    public const string RefPuppet = "1.1, Heretic Priest: Puppet Master";
+    public const string RefLoudspeakers = "1.1, War Prophet: Loudspeakers";
+    public const string RefSplit = "1.1, Sultanate Assassin: Temporal Assassin";
 
     // Rules 1.1 Path of Righteousness (U138): a friendly model with it within 6" (base to base).
     public static bool PathOfRighteousness(MatchState state, ModelState model, ModelBody from) =>
@@ -595,6 +598,195 @@ internal static class Board
 
     public static ChargePlan PlanCharge(MatchState state, ModelState charger, ModelState target, int bonus) =>
         Charging.Plan(ScenarioOf(state)!.Battlefield, BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, BodyOf(state, charger)!));
+
+    // ---- Moves made by another model's rule (rules 1.1, U147-U149) ----
+
+    // A model pushed in a straight line by another's rule (Puppet Master, Loudspeakers): one leg, costing at most reach as
+    // any move does (difficult ground double); it may come within 1" of any model, as a charge may, but never onto a base
+    // or terrain it cannot cross. Its own place is no move at all.
+    public static string? StraightRefusal(MatchState state, ModelState model, Point2 at, Length reach)
+    {
+        if (ScenarioOf(state) is not { } scenario || BodyOf(state, model) is not { } from)
+        {
+            return "Only a model on the battlefield can be moved.";
+        }
+        if (at == from.Centre)
+        {
+            return null;
+        }
+        var others = OnTable(state).Where(m => m.Id != model.Id).Select(m => new Obstacle(BodyOf(state, m)!, Relation.Friendly));
+        var result = Movement.CheckPath(scenario.Battlefield, from, [at], reach, others);
+        return result.IsLegal ? null : result.Text;
+    }
+
+    // The furthest legal end of a straight move in that direction, at most reach, searched back in StraightStep steps.
+    public static Point2? FurthestStraight(MatchState state, ModelState model, int degree, Length reach)
+    {
+        if (model.Position is not { } from)
+        {
+            return null;
+        }
+        for (var d = reach.Thousandths; d >= StraightStep; d -= StraightStep)
+        {
+            var at = Geometry.Blast.RayPoint(from, Length.FromThousandths(d), degree);
+            if (StraightRefusal(state, model, at, reach) is null)
+            {
+                return at;
+            }
+        }
+        return null;
+    }
+
+    private const long StraightStep = 100; // 0.1"
+
+    public static readonly Length PuppetReach = Length.FromInches(12);
+
+    // Rules 1.1 (U147): why the Puppet Master cannot move that model, or null: another model (friend or foe) on the
+    // battlefield and not Out of Action, within 12" of the Priest and in its sight.
+    public static string? PuppetRefusal(MatchState state, ModelState priest, ModelId targetId)
+    {
+        if (targetId == priest.Id || state.FindModel(targetId) is not { } target || target.Status == ModelStatus.OutOfAction
+            || BodyOf(state, target) is not { } to || BodyOf(state, priest) is not { } from || ScenarioOf(state) is not { } scenario)
+        {
+            return "Puppet Master moves another model on the battlefield.";
+        }
+        if (!Measure.IsWithin(from, to, PuppetReach))
+        {
+            return "Puppet Master reaches a model within 12\".";
+        }
+        return Cover.Of(scenario.Battlefield, from, to).Sight.Visibility == Visibility.None ? "Puppet Master needs the model in sight." : null;
+    }
+
+    // Rules 1.1 (U147): the ends the Puppet Master's player is offered: the furthest legal straight move every 22.5
+    // degrees (whole degrees, rounded down) up to the D6, then the model's own place.
+    public static List<Point2> PuppetPoints(MatchState state, PuppetPull pull)
+    {
+        var found = new List<Point2>();
+        if (state.FindModel(pull.Model) is not { Position: { } from } model || pull.Die == 0)
+        {
+            return found;
+        }
+        for (var i = 0; i < 16; i++)
+        {
+            if (FurthestStraight(state, model, i * 45 / 2, Length.FromInches(pull.Die)) is { } at && !found.Contains(at))
+            {
+                found.Add(at);
+            }
+        }
+        found.Add(from);
+        return found;
+    }
+
+    public static readonly Length RallyReach = Length.FromInches(8);
+    public static readonly Length RallyMove = Length.FromInches(3);
+
+    // Rules 1.1 (U148): the friends a Loudspeakers ACTION may call: standing, on the battlefield, within 8" of the War
+    // Prophet (not itself), in the match's order.
+    public static List<ModelId> RallyCandidates(MatchState state, ModelState prophet) =>
+        BodyOf(state, prophet) is { } from
+            ? [.. OnTable(state).Where(m => m.Seat == prophet.Seat && m.Id != prophet.Id && m.Status == ModelStatus.Standing
+                && Measure.IsWithin(from, BodyOf(state, m)!, RallyReach)).Select(m => m.Id)]
+            : [];
+
+    // Rules 1.1 (U148): where a friend answering the Loudspeakers goes: up to 3" straight at the nearest enemy it can see
+    // (nearest bases; on a tie the first in the match's order), as close as it can get (the furthest legal point on that
+    // line, base contact at most). Null target: no enemy in sight, and it stays.
+    public static (Point2 At, ModelId? Towards) RallyEnd(MatchState state, ModelState model)
+    {
+        var from = BodyOf(state, model)!;
+        var scenario = ScenarioOf(state)!;
+        ModelState? nearest = null;
+        Length best = default;
+        foreach (var enemy in OnTable(state).Where(m => m.Seat != model.Seat && m.Status != ModelStatus.OutOfAction))
+        {
+            var to = BodyOf(state, enemy)!;
+            if (Cover.Of(scenario.Battlefield, from, to).Sight.Visibility == Visibility.None)
+            {
+                continue;
+            }
+            var gap = Measure.Gap(from, to);
+            if (nearest is null || gap < best)
+            {
+                (nearest, best) = (enemy, gap);
+            }
+        }
+        if (nearest is null)
+        {
+            return (from.Centre, null);
+        }
+        var target = nearest.Position!.Value;
+        var reach = best < RallyMove ? best : RallyMove;
+        var whole = (long)ExactMath.FloorSqrt(ExactMath.DistanceSquared(from.Centre, target));
+        for (var d = reach.Thousandths; d > 0; d -= StraightStep / 10)
+        {
+            var at = Lerp(from.Centre, target, d, whole);
+            if (StraightRefusal(state, model, at, RallyMove) is null && !Measure.Overlap(BodyAt(state, model, at)!, BodyOf(state, nearest)!))
+            {
+                return (at, nearest.Id);
+            }
+        }
+        return (from.Centre, nearest.Id);
+    }
+
+    // The point d thousandths from a towards b (whole = |ab| in thousandths), rounded towards a.
+    private static Point2 Lerp(Point2 a, Point2 b, long d, long whole) =>
+        whole == 0 ? a : new Point2(
+            Length.FromThousandths(a.X.Thousandths + (b.X.Thousandths - a.X.Thousandths) * d / whole),
+            Length.FromThousandths(a.Y.Thousandths + (b.Y.Thousandths - a.Y.Thousandths) * d / whole));
+
+    // Rules 1.1 (U149): why the Temporal Assassin cannot split through time to at, by target, now, or null: it charged this
+    // activation and has made its Fight (all its attacks done), has not split yet; target is another standing enemy than
+    // its first; at is open ground (a legal placement) with its base within 1" of target and its centre within the
+    // charge's reach of where the charge started.
+    public static string? SplitRefusal(MatchState state, ModelState model, ModelId targetId, Point2 at)
+    {
+        if (state.Split is not { First: { } first } split || split.Model != model.Id || state.Actions.HasFlag(ActionsTaken.Split))
+        {
+            return "Temporal Assassin splits through time once, after the Fight that follows its charge.";
+        }
+        if (state.InProgress is not null || state.AttacksLeft is not null)
+        {
+            return "Temporal Assassin waits for its Fight's attacks to finish.";
+        }
+        if (targetId == first || state.FindModel(targetId) is not { Status: ModelStatus.Standing } target || target.Seat == model.Seat || BodyOf(state, target) is not { } to)
+        {
+            return "Temporal Assassin's second target is another standing enemy model on the battlefield.";
+        }
+        if (!ExactMath.Near(split.From, at, split.Reach, strict: false))
+        {
+            return "Temporal Assassin's second target must be one its charge could have reached.";
+        }
+        var body = BodyAt(state, model, at)!;
+        var placed = Placement.Check(ScenarioOf(state)!.Battlefield, body, AllBodies(state, model.Id));
+        if (!placed.IsLegal)
+        {
+            return placed.Text;
+        }
+        return Measure.IsWithin(body, to, EngagementRange) ? null : "Temporal Assassin ends within 1\" of its second target.";
+    }
+
+    // Rules 1.1 (U149): the places offered for a split by target: a base's width out from target's edge (1/4" gap) every
+    // 22.5 degrees round it, those that are legal.
+    public static List<Point2> SplitPoints(MatchState state, ModelState model, ModelId targetId)
+    {
+        var found = new List<Point2>();
+        if (state.FindModel(targetId) is not { Position: { } centre } target || state.Setup?.ProfileOf(model.Id) is not { } profile)
+        {
+            return found;
+        }
+        var distance = state.Setup.ProfileOf(target.Id)!.BaseRadius + profile.BaseRadius + SplitGap;
+        for (var i = 0; i < 16; i++)
+        {
+            var at = Geometry.Blast.RayPoint(centre, distance, i * 45 / 2);
+            if (SplitRefusal(state, model, targetId, at) is null)
+            {
+                found.Add(at);
+            }
+        }
+        return found;
+    }
+
+    private static readonly Length SplitGap = Length.FromThousandths(250);
 
     // ---- Retreat (pp. 35, 37) ----
 

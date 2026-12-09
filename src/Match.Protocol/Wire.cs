@@ -406,6 +406,9 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.TemporalAssassin)),
+            (typeof(ModelProfile), nameof(ModelProfile.Loudspeakers)),
+            (typeof(ModelProfile), nameof(ModelProfile.PuppetMaster)),
             (typeof(ModelProfile), nameof(ModelProfile.Defuses)),
             (typeof(ModelProfile), nameof(ModelProfile.SetsMines)),
             (typeof(ModelProfile), nameof(ModelProfile.GreedyHearts)),
@@ -430,6 +433,8 @@ public static class Wire
         private static readonly HashSet<(Type, string)> OmitWhenEmpty =
         [
             (typeof(SelfActionRolled), nameof(SelfActionRolled.StoodUp)),
+            (typeof(TakeSelfAction), nameof(TakeSelfAction.Movers)),
+            (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Movers)),
         ];
 
         private static readonly HashSet<(Type, string)> OmitWhenZero =

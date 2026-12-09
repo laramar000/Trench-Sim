@@ -144,4 +144,20 @@ public sealed record SpendBlessings(Seat Seat, int Count) : Command;
 public sealed record TakeSelfAction(Seat Seat, ModelId Model, SelfActionKind Action) : Command
 {
     public ModelId? Target { get; init; }
+
+    // Rules 1.1 (U148): for Loudspeakers, the friends within 8" that move if it succeeds; left out when empty.
+    public ImmutableArray<ModelId> Movers { get; init; } = [];
+
+    public bool Equals(TakeSelfAction? other) =>
+        other is not null && Seat == other.Seat && Model == other.Model && Action == other.Action && Target == other.Target && Movers.SequenceEqual(other.Movers);
+
+    public override int GetHashCode() => HashCode.Combine(Seat, Model, Action, Target, Movers.Length);
 }
+
+// Rules 1.1 (U147): answers the PuppetMove decision: the Puppet Master's model goes to At, in a straight line no further
+// than the D6 rolled (its own place: it stays).
+public sealed record PullStrings(Seat Seat, Point2 At) : Command;
+
+// Rules 1.1 (U149): a Temporal Assassin that charged and has made its Fight splits through time to At, within 1" of Target
+// (another enemy its charge could have reached), for a second Fight with the same weapon.
+public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, Point2 At) : Command;

@@ -103,6 +103,19 @@ public static class StateHash
         {
             Line(sb, "slipOwed", slip.Value);
         }
+        // Rules 1.1 (U147-U149): only while they last.
+        if (state.Puppet is { } pull)
+        {
+            Line(sb, "puppet", $"{pull.Priest.Value}>{pull.Model.Value}:{pull.Die}");
+        }
+        if (!state.Rallying.IsDefaultOrEmpty)
+        {
+            Line(sb, "rallying", string.Join(";", state.Rallying.Select(m => m.Value)));
+        }
+        if (state.Split is { } split)
+        {
+            Line(sb, "split", $"{split.Model.Value}@{Point(split.From)}:{split.Reach.Thousandths}:{split.Weapon}:{split.First?.Value ?? "-"}:{split.Second?.Value ?? "-"}");
+        }
         if (!state.MarkersOwed.IsDefaultOrEmpty)
         {
             Line(sb, "markersOwed", string.Join(";", state.MarkersOwed.Select(o => $"{o.Source.Value}>{string.Join(",", o.Targets.Select(t => t.Value))}")));
@@ -299,6 +312,9 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.TemporalAssassin ? ",temporalassassin=yes" : "")
+            + (p.Loudspeakers ? ",loudspeakers=yes" : "")
+            + (p.PuppetMaster ? ",puppetmaster=yes" : "")
             + (p.Defuses ? ",defuses=yes" : "")
             + (p.SetsMines ? ",setsmines=yes" : "")
             + (p.GreedyHearts ? ",greedyhearts=yes" : "")

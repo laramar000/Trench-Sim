@@ -82,6 +82,8 @@ public static class Activation
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Ram));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.SetMine));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Defuse));
+                // Rules 1.1 (U148): Loudspeakers calls every friend it can.
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Loudspeakers) { Movers = [.. TurnSequence.RallyCandidates(state, active)] });
             }
             // Roster stage R5i (U114): Piston Legs' Grind to Dust ACTION; roster stage R6d (U120): a Trample ACTION.
             if (profile.GrindsToDust)
@@ -96,6 +98,15 @@ public static class Activation
             if (profile.LaysOnHands && other.Seat == seat)
             {
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.LayingOnHands) { Target = other.Id });
+            }
+            // Rules 1.1 (U147): Puppet Master on any other model; (U149) a Temporal Assassin's split to an enemy.
+            if (profile.PuppetMaster && other.Id != active)
+            {
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.PuppetMaster) { Target = other.Id });
+            }
+            if (profile.TemporalAssassin && other.Seat != seat && TurnSequence.SplitPoints(state, active, other.Id) is { Count: > 0 } splits)
+            {
+                attacks.Add(new SplitThroughTime(seat, active, other.Id, splits[0]));
             }
             // Roster stage R5h (U113): a Medi-kit's Treat ACTION on the model itself or a friend.
             if (profile.Treats && other.Seat == seat)

@@ -724,7 +724,32 @@ public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;
 public sealed record SelfActionDeclared(ModelId Model, SelfActionKind Action) : GameEvent
 {
     public ModelId? Target { get; init; }
+
+    // Rules 1.1 (U148): Loudspeakers' movers, as on TakeSelfAction; left out when empty.
+    public ImmutableArray<ModelId> Movers { get; init; } = [];
+
+    public bool Equals(SelfActionDeclared? other) =>
+        other is not null && Model == other.Model && Action == other.Action && Target == other.Target && Movers.SequenceEqual(other.Movers);
+
+    public override int GetHashCode() => HashCode.Combine(Model, Action, Target, Movers.Length);
 }
+
+// Rules 1.1 (U147): the D6 for the Puppet Master's model: how far it may be moved.
+public sealed record PuppetRolled(ModelId Priest, ModelId Model, int Die) : GameEvent;
+
+// Rules 1.1 (U147): the Puppet Master's model goes from From to At in a straight line (At = From: it stays).
+public sealed record PuppetMoved(ModelId Model, Point2 From, Point2 At) : GameEvent;
+
+// Rules 1.1 (U148): a friend answering the Loudspeakers moves from From to At, towards Towards, the nearest enemy it can
+// see (null: none, and it stays); Charged: it ends within 1" of an enemy, so it counts as having charged.
+public sealed record RallyMoved(ModelId Model, Point2 From, Point2 At) : GameEvent
+{
+    public ModelId? Towards { get; init; }
+    public bool Charged { get; init; }
+}
+
+// Rules 1.1 (U149): the Temporal Assassin splits through time from From to At, within 1" of Target.
+public sealed record TimeSplit(ModelId Model, ModelId Target, Point2 From, Point2 At) : GameEvent;
 
 // The Aim or Fortify ACTION's Risky Success Roll; anything but a Failure carries it out.
 public sealed record SelfActionRolled : GameEvent
