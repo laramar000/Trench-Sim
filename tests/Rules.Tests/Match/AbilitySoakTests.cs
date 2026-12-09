@@ -27,14 +27,21 @@ public class AbilitySoakTests
             {
                 failures.Add(result.Describe());
             }
-            foreach (var e in result.Log)
+            for (var i = 0; i < result.Log.Count; i++)
             {
+                var e = result.Log[i];
+                // After a split, the next attack the Assassin declares is at its second target.
+                if (e is TimeSplit split && result.Log.Skip(i + 1).OfType<MeleeAttackDeclared>().FirstOrDefault(m => m.Attacker == split.Model) is { } next
+                    && next.Target == split.Target)
+                {
+                    seen.Add("SecondFight");
+                }
                 seen.Add(e is SelfActionDeclared declared ? $"{declared.Action}" : e.GetType().Name);
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["PuppetMoved", "RallyMoved", "TimeSplit", "TimeSlipped", "HitTakenByGuard", "BlessingsSpent", "MineExploded",
-            "Ram", "SetMine", "Defuse", "Hide"];
+            "Ram", "SetMine", "Defuse", "Hide", "SecondFight"];
         Assert.Empty(expected.Where(e => !seen.Contains(e)));
     }
 

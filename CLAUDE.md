@@ -954,3 +954,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   by the Runner's rules, invariants and replay: all end; every new ability comes up. The bot never split through time:
   it now does after its charge's Fight (`Bot`, first spot offered). Test `AbilitySoakTests`. Essentials 2,487/0.
   Not covered: INFECTION MARKERS in the soak (the bot's warbands place none), and no UI check for the new actions.
+  Pushed 2546e0e. Pass 3 over pass 2's changes: the bot's split also checks it is the splitting model; the soak now
+  requires the Assassin's next attack after a split to be at its second target (it is). Essentials 2,487/0.
+  Not built, owner to choose: the Court's SIN MARKERS and Goetic spells. The roster files hold one-line summaries of
+  about 20 spells; SIN MARKERS alone would only hurt the Court (Mortal Suffering takes BLOOD MARKERS off enemies and
+  nothing spends SIN yet), so they wait for the spells.

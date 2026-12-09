@@ -218,7 +218,7 @@ public sealed class Bot(Random rng)
         }
         // Rules 1.1 (U149): after its charge's Fight, a Temporal Assassin splits to another enemy when it can, to the
         // first place offered.
-        if (profile.TemporalAssassin && state.Split is { First: not null } && !state.Actions.HasFlag(ActionsTaken.Split))
+        if (profile.TemporalAssassin && state.Split is { First: not null } split && split.Model == model.Id && !state.Actions.HasFlag(ActionsTaken.Split))
         {
             foreach (var enemy in state.Models.Where(m => m.Seat != seat && m.Status == ModelStatus.Standing && m.Position is not null))
             {
