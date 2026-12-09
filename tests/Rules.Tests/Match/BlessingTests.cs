@@ -35,6 +35,20 @@ public class BlessingTests
     }
 
     [Fact]
+    [Trait("Rule", "Rules 1.1 BLESSING MARKERS: on its own Success Roll the model's player is asked before the opponent's Blood Marker offer")]
+    public void BlessingsComeBeforeTheOpponentsMarkers()
+    {
+        var play = Ready().Bless(A(1), 1).Mark(A(1), 1);
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        play.Do(new Shoot(Seat.One, A(1), B(1)));
+        Assert.Equal(new PendingDecision(DecisionKind.SpendBlessings, Seat.One), play.State.Pending);
+        play.Do(new SpendBlessings(Seat.One, 1));
+        Assert.Equal(new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, Seat.Two), play.State.Pending);
+        var shot = play.Do(new SpendMarkers(Seat.Two, 1), 1, 1).Events.OfType<RangedSuccessRolled>().Single();
+        Assert.Equal(0, shot.Check.NetDice); // +1 for the Blessing, -1 for the Blood Marker
+    }
+
+    [Fact]
     [Trait("Rule", "Rules 1.1 BLESSING MARKERS: -1 INJURY DICE each on an Injury Roll against the model, before the Blood Marker offer")]
     public void BlessingsWardOffInjury()
     {

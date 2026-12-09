@@ -472,20 +472,21 @@ public static class Reducer
         {
             return null;
         }
-        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
-            && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
-        {
-            return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
-        }
         // Rules 1.1 (U142): whether a Bodyguard takes the hit comes first, then the markers of the model that is hit.
         if (!Guards(state).IsEmpty)
         {
             return new PendingDecision(DecisionKind.Bodyguard, state.FindModel(progress.Target!.Value)!.Seat);
         }
-        // Rules 1.1 (U145): the model's own player may spend its Blessing Markers first.
+        // Rules 1.1 (U145): the model's own player may spend its Blessing Markers before the opponent's Blood Marker offer,
+        // on its own Success Roll as on an Injury Roll against it.
         if (BlessedModel(state) is { } blessed)
         {
             return new PendingDecision(DecisionKind.SpendBlessings, blessed.Seat);
+        }
+        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
+            && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
+        {
+            return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
         }
         if (progress.Stage == RollStage.InjuryRoll && !progress.FriendlyFire && progress.Target is { } target
             && state.FindModel(target) is { Markers: > 0 })

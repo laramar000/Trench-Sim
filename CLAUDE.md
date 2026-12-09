@@ -945,4 +945,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   sight, `Charged` adds to ChargedThisTurn; `MatchState.Rallying`), U149 Temporal Assassin (after the charge's Fight,
   `SplitThroughTime(model, target, at)` -> `TimeSplit`; Fight open again for that target and weapon only;
   `MatchState.Split`, `ReasonCode.WrongWeapon`). CLI `pull x,y`, `split <model> <target> x,y`. Tests `PuppetMasterTests`,
-  `LoudspeakersTests`, `TemporalAssassinTests`. Next: the two review passes over U137-U149.
+  `LoudspeakersTests`, `TemporalAssassinTests`. Pushed 66772d2.
+  Review pass 1 over U137-U149: one fault fixed: a model with both BLOOD and BLESSING MARKERS was never offered its
+  Blessings on its own Success Roll (the opponent's Blood offer came first and closed it); `Reducer.MarkerOfferOwed` now
+  asks Bodyguard, then Blessings, then Blood, as U145 says. Test `BlessingTests.BlessingsComeBeforeTheOpponentsMarkers`.
+  Essentials 2,486/0.
