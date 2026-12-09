@@ -139,6 +139,30 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U151): the Burning Inferno spell (cost 1-3), a Cast Spell ACTION: a 36" Ranged Attack, its weapons InfernoWeapon + cost - 1.
+    public bool BurningInferno { get; init; }
+
+    // Rules 1.1 (U151): the Raining Blood spell (cost 1-3), a Cast Spell ACTION: 1 BLOOD MARKER on each of that many enemies within 18".
+    public bool RainingBlood { get; init; }
+
+    // Rules 1.1 (U151): the Blood Magic spell (cost 1): cast before its attack's Injury Rolls, +1 INJURY DICE to each.
+    public bool BloodMagic { get; init; }
+
+    // Rules 1.1 (U151): the Black Heart spell (cost 1): cast before its Success Roll, +1 DICE.
+    public bool BlackHeart { get; init; }
+
+    // Rules 1.1 (U150): +1 DICE to its Melee Attacks' Success Rolls while friendly models with Glory Lost on the battlefield hold 3 or more SIN MARKERS between them.
+    public bool GloryLost { get; init; }
+
+    // Rules 1.1 (U150): a friendly DEMONIC model activating within 1" of this model gains 1 SIN MARKER.
+    public bool Totemic { get; init; }
+
+    // Rules 1.1 (U150): the Praetor gains 1 SIN MARKER each time it activates.
+    public bool BeaconOfCorruption { get; init; }
+
+    // Rules 1.1 (U150): a Court DEMONIC model: BLOOD MARKERS it would deal an enemy become SIN MARKERS on it (Mortal Suffering), and the opponent may take a SIN MARKER off it instead of placing a BLOOD MARKER by it (Perversion of God's Law).
+    public bool MortalSuffering { get; init; }
+
     // Rules 1.1 (U149): Temporal Assassin: after its charge's Fight it may split through time to a second enemy its charge could reach and fight it with the same weapon.
     public bool TemporalAssassin { get; init; }
 
@@ -269,7 +293,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -366,6 +390,9 @@ public static class MatchReadiness
         ["rapid-assault"] = new(Dash: true),
         // Rules 1.1 (U145): Greedy Hearts travels as a flag (its BLESSING MARKERS are placed after deployment).
         ["greedy-hearts"] = new(),
+        // Rules 1.1 (U151): Goetic spells the engine plays, through their flags.
+        ["black-heart"] = new(),
+        ["raining-blood"] = new(),
         ["blind-rage"] = new(Dash: true),
         ["kavass"] = new(MeleeTo: 0),
     };
@@ -722,6 +749,14 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                BurningInferno = abilities.Contains(BurningInfernoAbility),
+                RainingBlood = model.Upgrades.Contains(RainingBloodUpgrade),
+                BloodMagic = abilities.Contains(BloodMagicAbility),
+                BlackHeart = model.Upgrades.Contains(BlackHeartUpgrade),
+                GloryLost = abilities.Contains(GloryLostAbility),
+                Totemic = abilities.Contains(TotemicAbility),
+                BeaconOfCorruption = abilities.Contains(BeaconAbility),
+                MortalSuffering = faction.Id == "court" && traits.Contains("Demonic"),
                 TemporalAssassin = abilities.Contains(TemporalAssassinAbility),
                 Loudspeakers = abilities.Contains(LoudspeakersAbility),
                 PuppetMaster = abilities.Contains(PuppetMasterAbility),
@@ -824,6 +859,17 @@ public static class MatchReadiness
     private const string SetMineAbility = "Set Mine ACTION";
     private const string DefuseMineAbility = "Defuse Mine";
     private const string PuppetMasterAbility = "Puppet Master ACTION";
+
+    // Rules 1.1 (U150): the Court's SIN MARKER abilities.
+    private const string BeaconAbility = "Beacon of Corruption";
+    private const string TotemicAbility = "Totemic";
+    private const string GloryLostAbility = "Glory Lost";
+
+    // Rules 1.1 (U151): the Goetic spells the engine plays.
+    private const string BloodMagicAbility = "Blood Magic (Spell, cost 1)";
+    private const string BurningInfernoAbility = "Burning Inferno (Spell, cost 1-3)";
+    public const string BlackHeartUpgrade = "black-heart";
+    public const string RainingBloodUpgrade = "raining-blood";
     private const string LoudspeakersAbility = "Loudspeakers ACTION";
     private const string TemporalAssassinAbility = "Temporal Assassin";
     private const string MasteryOfTheElements = "Mastery of the Elements";
@@ -884,6 +930,7 @@ public static class MatchReadiness
         Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, PuppetMasterAbility, LoudspeakersAbility, TemporalAssassinAbility, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
+        BeaconAbility, TotemicAbility, GloryLostAbility, BloodMagicAbility, BurningInfernoAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
         // named.
         "Zealot Strength", "Janissary Veteran", "Heretic Legionnaires", "Light Skirmishers", "Trench Moles", "Plague Knight Ranks",

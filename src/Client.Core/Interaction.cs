@@ -60,6 +60,8 @@ public enum InteractionMode
     PuppetMaster,
     Loudspeakers,
     Split,
+    // Rules 1.1 (U151): Raining Blood: click 1 to 3 enemies within 18" (a click again drops one), then Confirm.
+    RainingBlood,
 }
 
 // Battlefield UI 3, stage U1 (approved by Jason on 2026-10-22): one entry of the Combat menu, which lists the attacks of
@@ -153,7 +155,7 @@ public sealed class Interaction
     public const double BigStep = 2.0;
 
     private static readonly InteractionMode[] ActionModes =
-        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.Split];
+        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.Split, InteractionMode.RainingBlood];
 
     private readonly List<TablePoint> _waypoints = [];
 
@@ -280,7 +282,7 @@ public sealed class Interaction
     public bool IsPath => Mode is InteractionMode.Move or InteractionMode.Dash or InteractionMode.Retreat;
 
     // Stage U1: Combat itself chooses no target (it lists the attacks); Shoot, Charge and Fight do.
-    public bool IsTarget => Mode is InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split;
+    public bool IsTarget => Mode is InteractionMode.RainingBlood or InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split;
 
     // Stage U1: the attack being chosen was picked from the Combat menu, so Esc goes back to the menu first.
     public bool FromCombat { get; private set; }
@@ -467,6 +469,7 @@ public sealed class Interaction
                     InteractionMode.PuppetMaster => kit is { PuppetMaster: true },
                     InteractionMode.Loudspeakers => kit is { Loudspeakers: true },
                     InteractionMode.Split => kit is { TemporalAssassin: true },
+                    InteractionMode.RainingBlood => kit is { RainingBlood: true },
                     _ => true,
                 }), InteractionMode.Combat];
             }
@@ -617,6 +620,8 @@ public sealed class Interaction
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
+            DecisionKind.Perversion => _state.PervertOwed?.Model,
+            DecisionKind.CastSpell => _state.InProgress?.Actor,
             _ => null,
         };
         if (anchor is not { } holder)
@@ -645,6 +650,12 @@ public sealed class Interaction
             SpendBlessings b => new BarItem(BarKind.Decide, $"Spend {b.Count} Blessing", _state.InProgress?.Stage == RollStage.InjuryRoll
                 ? $"Spend {b.Count} of {NameOf(holder)}'s Blessing Markers: -1 INJURY DICE each on the Injury Roll against it."
                 : $"Spend {b.Count} of {NameOf(holder)}'s Blessing Markers: +1 DICE each on its Success Roll.", Command: b),
+            // Rules 1.1 (U150, U151).
+            PervertLaw { Count: 0 } p => new BarItem(BarKind.Decide, "Place Blood", $"The Blood Markers stay on {NameOf(holder)}.", Command: p),
+            PervertLaw p => new BarItem(BarKind.Decide, $"Take {p.Count} Sin", $"Take {p.Count} of {NameOf(holder)}'s Sin Markers off instead of as many Blood Markers (Perversion of God's Law).", Command: p),
+            CastSpell cast when TurnSequence.OfferedSpell(_state) is { } spell => new BarItem(BarKind.Decide, $"Cast {Spells.Name(spell)}",
+                spell == SpellKind.BlackHeart ? $"Pay 1 Sin Marker: +1 DICE on {NameOf(holder)}'s roll." : $"Pay 1 Sin Marker: +1 INJURY DICE on each Injury Roll of {NameOf(holder)}'s attack.", Command: cast),
+            DeclineSpell decline => new BarItem(BarKind.Decide, "No spell", "Keep the Sin Markers for later.", Command: decline),
             StayPut stay => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: stay),
             // Rules 1.1 (U147).
             PullStrings pull when _state.FindModel(holder)?.Position is { } puppetAt => pull.At == puppetAt
@@ -704,8 +715,36 @@ public sealed class Interaction
     // model and the target only, and MatchState is immutable, so it is kept exactly as long as the state object is the
     // same one (Update, choosing a unit or dropping it replace the state and so empty the memo). Nothing is decided from
     // an older state, and the server still checks every command itself.
+    // Rules 1.1 (U151): the enemies picked for Raining Blood, for this state and acting model only.
+    private List<ModelId> RainPicked()
+    {
+        if (!ReferenceEquals(_rainState, _state) || _rainActor != Actor)
+        {
+            _rainPicked.Clear();
+            _rainState = _state;
+            _rainActor = Actor;
+        }
+        return _rainPicked;
+    }
+
+    public IReadOnlyList<ModelId> RainTargets => Mode == InteractionMode.RainingBlood ? RainPicked() : [];
+
+    private readonly List<ModelId> _rainPicked = [];
+    private MatchState? _rainState;
+    private ModelId? _rainActor;
+
     private Preview TargetPreview(Seat seat, PreviewKind kind, ModelId actor, ModelId target, int weapon = 0)
     {
+        if (kind == PreviewKind.RainingBlood)
+        {
+            // The picked enemies, with this one added: not memoised, as the picks change it.
+            var picks = RainPicked().ToList();
+            if (!picks.Contains(target))
+            {
+                picks.Add(target);
+            }
+            return Previews.Rain(_state, seat, actor, picks.TakeLast(3).ToList());
+        }
         Remember(seat);
         if (!_targetMemo.TryGetValue((kind, actor, target, weapon), out var preview))
         {
@@ -915,6 +954,7 @@ public sealed class Interaction
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
         InteractionMode.Split => "Split Through Time",
+        InteractionMode.RainingBlood => "Raining Blood",
         _ => "Fight target",
     };
 
@@ -941,6 +981,7 @@ public sealed class Interaction
         InteractionMode.Defuse => "Defuse Mine: touching a MINED piece, a Risky roll; on a Success it is no longer MINED. Click the model, then Confirm.",
         InteractionMode.PuppetMaster => "Puppet Master: a Risky roll; on a Success another model within 12\" in sight is moved up to a D6\" in a straight line, where you choose. Click the model, then Confirm.",
         InteractionMode.Loudspeakers => "Loudspeakers: a Risky roll at +2 DICE; on a Success every friend within 8\" moves up to 3\" at the nearest enemy it can see. Click the model, then Confirm.",
+        InteractionMode.RainingBlood => "Raining Blood, a spell: click 1 to 3 enemies within 18\" (a click again drops one), then Confirm; it costs a Sin Marker for each, and each gets a Blood Marker.",
         InteractionMode.Split => "Split Through Time: after the Fight that follows its charge, appear by a second enemy the charge could have reached, to fight it with the same weapon. Click the enemy, then Confirm.",
         InteractionMode.Combat => "Shoot, Charge or Fight: choose the attack (1, 2, 3), click an enemy the rules accept (ringed), then Confirm beside it (or Space); an attack the rules refuse is greyed out with the reason (key C).",
         _ => "",
@@ -1217,6 +1258,14 @@ public sealed class Interaction
                 choices.Add((mode, weapon, key));
             }
         }
+        // Rules 1.1 (U151): Burning Inferno at 1, 2 or 3 Sin Markers (no key).
+        for (var cost = 1; cost <= 3; cost++)
+        {
+            if (Previews.WeaponsOf(_state, actor, PreviewKind.Shoot).Contains(ModelProfile.InfernoWeapon + cost - 1))
+            {
+                choices.Add((InteractionMode.Shoot, ModelProfile.InfernoWeapon + cost - 1, ""));
+            }
+        }
         // Roster stage R5i: 0 is Piston Legs' Grind to Dust ACTION.
         if (_state.Setup?.ProfileOf(actor) is { GrindsToDust: true })
         {
@@ -1246,7 +1295,7 @@ public sealed class Interaction
                     : new CombatEntry(mode, blastLabel, key, true, null, 0, weapon));
                 continue;
             }
-            var label = weapon == 0 ? Words(mode) : weapon == ModelProfile.GrenadeWeapon ? "Throw grenade" : weapon == ModelProfile.GrindWeapon ? "Grind to Dust" : weapon == ModelProfile.TrampleWeapon ? "Trample" : $"{Words(mode)}, 2nd weapon";
+            var label = weapon == 0 ? Words(mode) : ModelProfile.InfernoCost(weapon) is > 0 and var sins ? $"Burning Inferno, {sins} Sin" : weapon == ModelProfile.GrenadeWeapon ? "Throw grenade" : weapon == ModelProfile.GrindWeapon ? "Grind to Dust" : weapon == ModelProfile.TrampleWeapon ? "Trample" : $"{Words(mode)}, 2nd weapon";
             if (ActionOpen(seat, actor, Kind(mode), weapon) is { } closed)
             {
                 entries.Add(new CombatEntry(mode, label, key, false, $"{closed.Text} ({closed.RuleRef})", 0, weapon));
@@ -1339,6 +1388,27 @@ public sealed class Interaction
     // Target modes: pick a model directly (a click). Any model may be picked; the preview says if the server would refuse.
     public void SetTarget(ModelId id)
     {
+        // Rules 1.1 (U151): Raining Blood picks up to 3 enemies: a click adds one, a click on a picked one drops it.
+        if (Pending is null && Mode == InteractionMode.RainingBlood)
+        {
+            var picked = RainPicked();
+            if (picked.Remove(id))
+            {
+                Target = picked.Count > 0 ? picked[^1] : null;
+            }
+            else
+            {
+                if (picked.Count == 3)
+                {
+                    picked.RemoveAt(0);
+                }
+                picked.Add(id);
+                Target = id;
+            }
+            _armed = false;
+            Changed();
+            return;
+        }
         if (Pending is not null || !IsTarget || Target == id)
         {
             return;
@@ -1656,6 +1726,7 @@ public sealed class Interaction
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
         InteractionMode.Split => "Split Through Time",
+        InteractionMode.RainingBlood => "Raining Blood",
         _ => "Nothing",
     };
 
@@ -1707,7 +1778,7 @@ public sealed class Interaction
                 var points = PathPoints();
                 // Towers proposal, stage T4: a point on another level is reached by a ladder (Previews.Route).
                 return points.Count == 0 ? null : Previews.Path(_state, seat, Kind(Mode), actor, Previews.Route(_state, actor, [.. points.Select(p => Previews.PointAt(p.X, p.Y))], Sides));
-            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split:
+            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood:
                 return Target is { } target ? TargetPreview(seat, Kind(Mode), actor, target, Weapon) : null;
             case InteractionMode.Blast:
                 return Previews.Point(_state, seat, actor, Previews.PointAt(Cursor.X, Cursor.Y), Weapon);
@@ -1738,6 +1809,7 @@ public sealed class Interaction
         InteractionMode.PuppetMaster => PreviewKind.PuppetMaster,
         InteractionMode.Loudspeakers => PreviewKind.Loudspeakers,
         InteractionMode.Split => PreviewKind.Split,
+        InteractionMode.RainingBlood => PreviewKind.RainingBlood,
         _ => PreviewKind.Fight,
     };
 

@@ -145,6 +145,13 @@ public sealed class BoardPlay
         return this;
     }
 
+    // Rules 1.1 (U150).
+    public BoardPlay Sin(ModelId id, int markers)
+    {
+        State = WithModel(M(id) with { SinMarkers = markers });
+        return this;
+    }
+
     public BoardPlay SetStatus(ModelId id, ModelStatus status)
     {
         State = WithModel(M(id) with { Status = status, Position = status == ModelStatus.OutOfAction ? null : M(id).Position });

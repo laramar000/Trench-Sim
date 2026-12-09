@@ -125,6 +125,10 @@ public static class Reducer
             TimeSplit x => OnTimeSplit(state, x),
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
+            LawPerverted x => OnLawPerverted(state, x),
+            SpellCast x => OnSpellCast(state, x),
+            SpellDeclined x => OnSpellDeclined(state, x),
+            BloodRained x => OnBloodRained(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
@@ -232,7 +236,24 @@ public static class Reducer
     // weapon: no injury modifier or keywords of its own.
     internal static ModelProfile AttackProfile(MatchState state, RollInProgress progress) => progress.Martyrdom
         ? new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.Zero)
+        : InfernoDirect(state, progress)
+            ? state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon) is var inferno ? inferno with { RangedWeaponKeywords = inferno.RangedWeaponKeywords | WeaponKeywords.IgnoreArmour } : null!
         : state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon);
+
+    // Rules 1.1 (U151): a Burning Inferno cast with 3 SIN MARKERS gives IGNORE ARMOUR against the model it hits directly:
+    // the target of an attack that hit, or a model whose base the attack's point (aimed at, or scattered to) lies on.
+    internal static bool InfernoDirect(MatchState state, RollInProgress progress)
+    {
+        if (progress.Kind != AttackKind.Ranged || ModelProfile.InfernoCost(progress.Weapon) != 3 || progress.Stage != RollStage.InjuryRoll || progress.Target is not { } victim)
+        {
+            return false;
+        }
+        if (progress.BlastAt is not { } at)
+        {
+            return victim == progress.Aimed;
+        }
+        return state.FindModel(victim) is { } model && Board.BodyOf(state, model) is { } body && ExactMath.Near(body.Centre, at, body.Radius, strict: false);
+    }
 
     // Roster stage R5j (U115): a Trigger Martyrdom Device ACTION, once per game: the models within 3" (itself last) and
     // the others within 1", worked out again from the positions; then the first one's Injury Roll.
@@ -314,6 +335,29 @@ public static class Reducer
             // A halted move: the marker is revealed, a live one detonates, then the model carries on (p. 162).
             var next = !stop.Revealed ? e is MineRevealed : stop.Live ? e is MineExploded : e is MoveResumed;
             Require(next, "A move halted at a Mine Marker: the marker is revealed, a live mine detonates, and the model carries on.");
+            return;
+        }
+
+        // Rules 1.1 (U150): BLOOD MARKERS just placed by a Court DEMONIC model with SIN MARKERS: the opponent is asked
+        // whether SIN MARKERS come off instead, before anything else.
+        if (state.PervertOwed is { } pervert)
+        {
+            var asker = state.FindModel(pervert.Model)!.Seat.Opponent();
+            Require(state.Pending is { Kind: DecisionKind.Perversion }
+                    ? e is LawPerverted perverted && perverted.Model == pervert.Model
+                    : e is DecisionRequested { Kind: DecisionKind.Perversion } asked && asked.Seat == asker,
+                "Once BLOOD MARKERS are placed by a DEMONIC model with SIN MARKERS, its opponent chooses whether SIN MARKERS come off instead.");
+            return;
+        }
+
+        // Rules 1.1 (U151): a Cast Spell ACTION paid for: its effect comes next.
+        if (state.Casting is { } casting)
+        {
+            Require(casting.Spell == SpellKind.RainingBlood
+                    ? e is BloodRained rained && rained.Caster == casting.Caster
+                    : e is RangedAttackDeclared ranged && ranged.Attacker == casting.Caster && ModelProfile.InfernoCost(ranged.Weapon) == casting.Cost
+                        || e is PointAttackDeclared point && point.Attacker == casting.Caster && ModelProfile.InfernoCost(point.Weapon) == casting.Cost,
+                "A Cast Spell ACTION's effect follows as soon as the spell is paid for.");
             return;
         }
 
@@ -483,6 +527,11 @@ public static class Reducer
         {
             return new PendingDecision(DecisionKind.SpendBlessings, blessed.Seat);
         }
+        // Rules 1.1 (U151): then a spell the rolling model may cast before its own roll (Black Heart, Blood Magic).
+        if (OfferedSpell(state) is not null)
+        {
+            return new PendingDecision(DecisionKind.CastSpell, actor.Seat);
+        }
         if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
@@ -601,6 +650,14 @@ public static class Reducer
             case DecisionKind.SpendBlessings:
                 Require(BlessedModel(state) is { } blessing && blessing.Seat == e.Seat,
                     "Only the player of a model with BLESSING MARKERS is asked, once, before its own roll or one against it.");
+                break;
+            case DecisionKind.Perversion:
+                Require(state.PervertOwed is { } owedSin && state.FindModel(owedSin.Model)!.Seat.Opponent() == e.Seat,
+                    "Only the opponent of a DEMONIC model just given BLOOD MARKERS is asked whether SIN MARKERS come off instead.");
+                break;
+            case DecisionKind.CastSpell:
+                Require(OfferedSpell(state) is not null && state.FindModel(state.InProgress!.Actor)!.Seat == e.Seat,
+                    "Only the player of a model with Black Heart or Blood Magic it can pay for is asked, once, before its roll.");
                 break;
             case DecisionKind.PuppetMove:
                 Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
@@ -768,6 +825,8 @@ public static class Reducer
         {
             ActivatedThisTurn = true,
             InfectionMarkers = model.InfectionMarkers > 0 ? Math.Min(BloodMarkers.Max, model.InfectionMarkers + 1) : 0,
+            // Rules 1.1 (U150): Beacon of Corruption and Totemic.
+            SinMarkers = Math.Min(BloodMarkers.Max, model.SinMarkers + SinsOnActivation(state, model)),
         }) with
         {
             ActiveModel = e.Model,
@@ -778,6 +837,7 @@ public static class Reducer
             MovementHalved = false,
             ActionsAtCharge = ActionsTaken.None,
             Split = null,
+            SpellsCast = [],
         };
         // Hateful (U125): a standing Hateful model must charge (a Down one once it has stood up: OnModelStoodUp).
         return started with { MustCharge = Board.HatefulTarget(started, started.FindModel(e.Model)!) };
@@ -802,7 +862,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [] };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -1437,6 +1497,202 @@ public static class Reducer
         return TurnRules.WithModel(state, model with { BlessingMarkers = model.BlessingMarkers - e.Count }) with { Pending = null, InProgress = next };
     }
 
+    // ---- Rules 1.1 (U150, U151): SIN MARKERS and Goetic spells ----
+
+    // Mortal Suffering: an attack by a Court DEMONIC model at an enemy places no BLOOD MARKERS on it; as many SIN
+    // MARKERS are placed by the attacker instead.
+    internal static bool Suffers(MatchState state, RollInProgress progress) =>
+        !progress.FriendlyFire && !progress.Martyrdom && state.Setup!.ProfileOf(progress.Actor)!.MortalSuffering
+        && progress.Target is { } target && state.FindModel(target) is { } hit && state.FindModel(progress.Actor) is { } actor && hit.Seat != actor.Seat;
+
+    // The friendly DEMONIC models on the battlefield (Down ones too) whose SIN MARKERS pay for a spell, and how many each
+    // gives: the caster's first, then the others in warband order. Null when they hold fewer than the cost.
+    internal static ImmutableArray<SinPayment>? SinsFor(MatchState state, ModelId caster, int cost)
+    {
+        if (state.FindModel(caster) is not { } model || cost < 1)
+        {
+            return null;
+        }
+        var payers = state.Models
+            .Where(m => m.Seat == model.Seat && m.SinMarkers > 0 && m.Position is not null && m.Status != ModelStatus.OutOfAction
+                && state.Setup!.ProfileOf(m.Id)!.Traits.HasFlag(ModelTraits.Demonic))
+            .OrderBy(m => m.Id == caster ? 0 : 1);
+        var paid = ImmutableArray.CreateBuilder<SinPayment>();
+        var left = cost;
+        foreach (var payer in payers)
+        {
+            if (left == 0)
+            {
+                break;
+            }
+            var take = Math.Min(left, payer.SinMarkers);
+            paid.Add(new SinPayment(payer.Id, take));
+            left -= take;
+        }
+        return left == 0 ? paid.ToImmutable() : null;
+    }
+
+    // The highest cost a spell may have: Raining Blood and Burning Inferno 1 to 3, the others 1.
+    internal static int MostCost(SpellKind spell) => spell is SpellKind.RainingBlood or SpellKind.BurningInferno ? 3 : 1;
+
+    internal static bool HasSpell(ModelProfile profile, SpellKind spell) => spell switch
+    {
+        SpellKind.BlackHeart => profile.BlackHeart,
+        SpellKind.BloodMagic => profile.BloodMagic,
+        SpellKind.RainingBlood => profile.RainingBlood,
+        SpellKind.BurningInferno => profile.BurningInferno,
+        _ => false,
+    };
+
+    // Why the model cannot cast the spell at that cost now, or null: it must have the spell, not have cast it this
+    // activation, and the friendly DEMONIC models must hold the SIN MARKERS.
+    internal static string? SpellRefusal(MatchState state, ModelId caster, SpellKind spell, int cost) =>
+        state.Setup?.ProfileOf(caster) is not { } profile || !HasSpell(profile, spell) ? $"That model does not have the {Spells.Name(spell)} spell."
+        : cost < 1 || cost > MostCost(spell) ? $"{Spells.Name(spell)} costs {(MostCost(spell) == 1 ? "1 SIN MARKER" : $"1 to {MostCost(spell)} SIN MARKERS")}."
+        : state.SpellsCast.Contains(spell) ? $"{Spells.Name(spell)} has already been cast this activation."
+        : SinsFor(state, caster, cost) is null ? $"Friendly DEMONIC models on the battlefield hold fewer than {cost} SIN MARKER{(cost == 1 ? "" : "s")}."
+        : null;
+
+    // The spell the rolling model may cast before the roll now waiting, if it has not been asked: Black Heart before its
+    // own Success Roll, Blood Magic before its attack's Injury Roll at an enemy.
+    internal static SpellKind? OfferedSpell(MatchState state)
+    {
+        if (state.InProgress is not { SpellAsked: false, MarkersAsked: false } progress)
+        {
+            return null;
+        }
+        SpellKind? spell = progress.Stage switch
+        {
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
+            RollStage.InjuryRoll when !progress.FriendlyFire && !progress.Martyrdom && progress.Target != progress.Actor => SpellKind.BloodMagic,
+            _ => null,
+        };
+        return spell is { } s && SpellRefusal(state, progress.Actor, s, 1) is null ? s : null;
+    }
+
+    // SIN MARKERS come off the models that pay.
+    private static MatchState Pay(MatchState state, ImmutableArray<SinPayment> paid)
+    {
+        foreach (var payment in paid)
+        {
+            var payer = state.FindModel(payment.Model)!;
+            state = TurnRules.WithModel(state, payer with { SinMarkers = payer.SinMarkers - payment.Count });
+        }
+        return state;
+    }
+
+    private static MatchState OnSpellCast(MatchState state, SpellCast e)
+    {
+        Require(Enum.IsDefined(e.Spell) && state.Casting is null, "A spell is cast once the last one has taken effect.");
+        Require(SpellRefusal(state, e.Caster, e.Spell, e.Cost) is null, "A spell is cast by a model that has it, at its cost, once per activation, while friendly DEMONIC models hold the SIN MARKERS.");
+        Require(SinsFor(state, e.Caster, e.Cost) is { } owed && owed.SequenceEqual(e.Paid), "The SIN MARKERS are paid by the caster first, then by the other friendly DEMONIC models in order.");
+        var paid = Pay(state, e.Paid) with { SpellsCast = state.SpellsCast.Add(e.Spell) };
+        if (e.Spell is SpellKind.BlackHeart or SpellKind.BloodMagic)
+        {
+            Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.InProgress!.Actor == e.Caster,
+                "Black Heart and Blood Magic are cast when their model is asked, before its roll.");
+            var progress = state.InProgress!;
+            return paid with
+            {
+                Pending = null,
+                InProgress = progress with { BonusDice = progress.BonusDice + 1, SpellAsked = true, BloodMagic = e.Spell == SpellKind.BloodMagic },
+            };
+        }
+        Active(state, e.Caster, "A Cast Spell ACTION");
+        Require(state.InProgress is null && state.Retreat is null && state.Pending is null && !state.Actions.HasFlag(SpellAction(e.Spell)),
+            "A Cast Spell ACTION waits for the last action to finish, once per activation.");
+        return paid with { Casting = new SpellUnderway(e.Spell, e.Caster, e.Cost) };
+    }
+
+    internal static ActionsTaken SpellAction(SpellKind spell) => spell == SpellKind.RainingBlood ? ActionsTaken.RainingBlood : ActionsTaken.Inferno;
+
+    private static MatchState OnSpellDeclined(MatchState state, SpellDeclined e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.InProgress!.Actor == e.Caster,
+            "A model declines only the spell it was offered, when asked.");
+        return state with { Pending = null, InProgress = state.InProgress! with { SpellAsked = true } };
+    }
+
+    // Raining Blood: the targets, 1 to 3 different enemy models on the battlefield within 18" of the caster, Down ones too.
+    internal static string? RainRefusal(MatchState state, ModelState caster, ImmutableArray<ModelId> targets)
+    {
+        if (targets.IsDefaultOrEmpty || targets.Length > 3 || targets.Distinct().Count() != targets.Length)
+        {
+            return "Raining Blood names 1 to 3 different enemy models, one for each SIN MARKER paid.";
+        }
+        if (Board.BodyOf(state, caster) is not { } from)
+        {
+            return "The caster is not on the battlefield.";
+        }
+        foreach (var id in targets)
+        {
+            if (state.FindModel(id) is not { } target || target.Seat == caster.Seat || target.Status == ModelStatus.OutOfAction
+                || Board.BodyOf(state, target) is not { } body || !Measure.IsWithin(from, body, RainReach))
+            {
+                return $"{id} is not an enemy model on the battlefield within 18\" of the caster.";
+            }
+        }
+        return null;
+    }
+
+    private static readonly Length RainReach = Length.FromInches(18);
+
+    private static MatchState OnBloodRained(MatchState state, BloodRained e)
+    {
+        Require(state.Casting is { Spell: SpellKind.RainingBlood } casting && casting.Caster == e.Caster && casting.Cost == e.Targets.Length,
+            "Raining Blood places one BLOOD MARKER for each SIN MARKER paid.");
+        Require(RainRefusal(state, state.FindModel(e.Caster)!, e.Targets) is null, "Raining Blood's targets are enemy models on the battlefield within 18\".");
+        var warded = e.Targets.Where(t => Wards(state, state.FindModel(t)!, 1)).ToList();
+        Require(!e.Warded.IsDefault && e.Warded.SequenceEqual(warded), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
+        var next = state with { Casting = null, Actions = state.Actions | ActionsTaken.RainingBlood };
+        foreach (var id in e.Targets)
+        {
+            var model = next.FindModel(id)!;
+            next = TurnRules.WithModel(next, e.Warded.Contains(id)
+                ? model with { WardSpent = true }
+                : model with { BloodMarkers = Math.Min(BloodMarkers.Max, model.BloodMarkers + 1) });
+        }
+        return next;
+    }
+
+    // Perversion of God's Law: the opponent takes Count of the BLOOD MARKERS just placed off again, with as many SIN
+    // MARKERS.
+    private static MatchState OnLawPerverted(MatchState state, LawPerverted e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.Perversion } && state.PervertOwed is { } owed && owed.Model == e.Model && e.Count >= 0 && e.Count <= owed.Most,
+            "The opponent takes off at most as many SIN MARKERS as BLOOD MARKERS were just placed and the model holds, once, when asked.");
+        var model = state.FindModel(e.Model)!;
+        return TurnRules.WithModel(state, model with { BloodMarkers = model.BloodMarkers - e.Count, SinMarkers = model.SinMarkers - e.Count }) with { Pending = null, PervertOwed = null };
+    }
+
+    // Glory Lost: +1 DICE to the model's Melee Attacks while friendly models with Glory Lost on the battlefield hold 3 or
+    // more SIN MARKERS between them.
+    internal static int GloryDice(MatchState state, ModelId attacker) =>
+        state.Setup!.ProfileOf(attacker)!.GloryLost && state.FindModel(attacker) is { } model
+        && state.Models.Where(m => m.Seat == model.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction && state.Setup.ProfileOf(m.Id)!.GloryLost).Sum(m => m.SinMarkers) >= 3
+            ? 1 : 0;
+
+    // Beacon of Corruption: +1 SIN MARKER as the model activates; Totemic: +1 as a DEMONIC model activates within 1" of
+    // a friendly model with Totemic (not itself).
+    private static int SinsOnActivation(MatchState state, ModelState model)
+    {
+        var profile = state.Setup?.ProfileOf(model.Id);
+        if (profile is null)
+        {
+            return 0;
+        }
+        var gain = profile.BeaconOfCorruption ? 1 : 0;
+        if (profile.Traits.HasFlag(ModelTraits.Demonic) && Board.BodyOf(state, model) is { } body
+            && state.Models.Any(t => t.Seat == model.Seat && t.Id != model.Id && t.Position is not null && t.Status != ModelStatus.OutOfAction
+                && state.Setup!.ProfileOf(t.Id)!.Totemic && Board.BodyOf(state, t) is { } saint && Measure.IsWithin(body, saint, TotemReach)))
+        {
+            gain++;
+        }
+        return gain;
+    }
+
+    private static readonly Length TotemReach = Length.FromInches(1);
+
     private const ModelTraits GuardKeywords = ModelTraits.Pilgrim | ModelTraits.Cult;
 
     private static MatchState OnHitTakenByGuard(MatchState state, HitTakenByGuard e)
@@ -1452,7 +1708,7 @@ public static class Reducer
         return state with
         {
             Pending = null,
-            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false, BlessingsAsked = false },
+            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false },
         };
     }
 
@@ -1651,9 +1907,8 @@ public static class Reducer
     private static MatchState OnRangedAttackDeclared(MatchState state, RangedAttackDeclared e)
     {
         var attacker = Active(state, e.Attacker, "A Ranged Attack");
-        Require(state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(ActionsTaken.Shoot)
-            && ActionLimits.ShootExcluded(state, e.Attacker, e.Weapon) is null,
-            "A Shoot ACTION can be taken once per activation, and not with a Charge or Fight ACTION (unless ASSAULT) or, with a HEAVY weapon, a move.");
+        Require(state.InProgress is null && state.Retreat is null && ShotAllowed(state, e.Attacker, e.Weapon),
+            "A Shoot ACTION can be taken once per activation, and not with a Charge or Fight ACTION (unless ASSAULT) or, with a HEAVY weapon, a move; Burning Inferno once it is paid for.");
         var target = state.FindModel(e.Target);
         Require(target is not null, "Unknown target.");
         var facts = Board.Assess(state, attacker, target!, e.Weapon);
@@ -1666,11 +1921,20 @@ public static class Reducer
             Whispers(state, state.FindModel(e.Target)!), AimedDice(state, e.Attacker));
         return state with
         {
-            Actions = state.Actions | ActionsTaken.Shoot,
+            Actions = state.Actions | ShotAction(e.Weapon),
+            Casting = null,
             ShotWeapon = e.Weapon,
             InProgress = new RollInProgress(e.IntoMelee ? RollStage.TargetRoll : RollStage.ShotRoll, e.Attacker, e.Target, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon),
         };
     }
+
+    // Rules 1.1 (U151): a Burning Inferno is a Cast Spell ACTION, not a Shoot ACTION: it needs its spell paid for just
+    // before; any other ranged weapon the Shoot ACTION's limits.
+    private static bool ShotAllowed(MatchState state, ModelId attacker, int weapon) => ModelProfile.InfernoCost(weapon) is > 0 and var cost
+        ? state.Casting is { Spell: SpellKind.BurningInferno } casting && casting.Caster == attacker && casting.Cost == cost
+        : !state.Actions.HasFlag(ActionsTaken.Shoot) && ActionLimits.ShootExcluded(state, attacker, weapon) is null;
+
+    internal static ActionsTaken ShotAction(int weapon) => ModelProfile.InfernoCost(weapon) > 0 ? ActionsTaken.Inferno : ActionsTaken.Shoot;
 
     private static MatchState OnRangedSuccessRolled(MatchState state, RangedSuccessRolled e)
     {
@@ -1693,7 +1957,7 @@ public static class Reducer
             Target = progress.Actor,
             Critical = false,
             RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
-            MarkersAsked = false, BlessingsAsked = false,
+            MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
         };
         if (profile.RangedWeaponBlast > 0)
         {
@@ -1711,16 +1975,16 @@ public static class Reducer
     private static MatchState OnPointAttackDeclared(MatchState state, PointAttackDeclared e)
     {
         var attacker = Active(state, e.Attacker, "A Ranged Attack");
-        Require(state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(ActionsTaken.Shoot)
-            && ActionLimits.ShootExcluded(state, e.Attacker, e.Weapon) is null,
-            "A Shoot ACTION can be taken once per activation, and not with a Charge or Fight ACTION (unless ASSAULT) or, with a HEAVY weapon, a move.");
+        Require(state.InProgress is null && state.Retreat is null && ShotAllowed(state, e.Attacker, e.Weapon),
+            "A Shoot ACTION can be taken once per activation, and not with a Charge or Fight ACTION (unless ASSAULT) or, with a HEAVY weapon, a move; Burning Inferno once it is paid for.");
         var facts = Board.AssessPoint(state, attacker, e.At, e.Weapon);
         Require(facts.IsLegal, "The attack is not legal here.");
         Require(facts.LongRange == e.LongRange, "The declared Long Range does not match the positions.");
         var (bonus, penalty, later) = AttackDice.Shot(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon), e.LongRange, false, false, aim: AimedDice(state, e.Attacker));
         return state with
         {
-            Actions = state.Actions | ActionsTaken.Shoot,
+            Actions = state.Actions | ShotAction(e.Weapon),
+            Casting = null,
             ShotWeapon = e.Weapon,
             InProgress = new RollInProgress(RollStage.ShotRoll, e.Attacker, null, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon) { BlastAt = e.At },
         };
@@ -1768,7 +2032,7 @@ public static class Reducer
                     RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
                     BonusDice = 0,
                     PenaltyDice = 0,
-                    MarkersAsked = false, BlessingsAsked = false,
+                    MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
                 },
             };
         }
@@ -1783,12 +2047,12 @@ public static class Reducer
         if (profile.RangedWeaponBlast > 0)
         {
             // Roster stage R4b (U102): a BLAST attack: who it hits comes next (BlastHit), then their Injury Rolls.
-            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false, BlessingsAsked = false } };
+            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false } };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(profile, AttackKind.Ranged, critical, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(progress.Target!.Value)!);
         return state with
         {
-            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false, BlessingsAsked = false },
+            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false },
         };
     }
 
@@ -1859,7 +2123,7 @@ public static class Reducer
                 FriendlyFire = state.FindModel(victim)!.Seat == state.FindModel(progress.Actor)!.Seat,
                 BonusDice = more,
                 PenaltyDice = fewer,
-                MarkersAsked = false, BlessingsAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
             };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(AttackProfile(state, progress), AttackKind.Ranged, progress.Critical && victim == progress.Aimed, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(victim)!);
@@ -1869,9 +2133,10 @@ public static class Reducer
             Target = victim,
             BlastQueue = queue.RemoveAt(0),
             FriendlyFire = state.FindModel(victim)!.Seat == state.FindModel(progress.Actor)!.Seat,
-            BonusDice = bonus,
+            // Rules 1.1 (U151): Blood Magic, once cast, adds to every Injury Roll of the attack.
+            BonusDice = bonus + (progress.BloodMagic ? 1 : 0),
             PenaltyDice = penalty,
-            MarkersAsked = false, BlessingsAsked = false,
+            MarkersAsked = false, BlessingsAsked = false, SpellAsked = progress.BloodMagic,
         };
     }
 
@@ -1902,14 +2167,31 @@ public static class Reducer
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
         var infects = Infects(state, progress);
+        // Rules 1.1 (U150): Mortal Suffering: the BLOOD MARKERS become SIN MARKERS placed by the attacker.
+        var suffering = !infects && Suffers(state, progress) && e.PlacedMarkers > 0;
+        Require(e.Suffering == suffering, "Mortal Suffering turns the BLOOD MARKERS a Court DEMONIC model would place on an enemy into SIN MARKERS on itself.");
+        var blood = infects || suffering ? 0 : e.PlacedMarkers;
         var infection = (infects ? e.PlacedMarkers : 0) + (FlyLordAdds(state, progress, e.PlacedMarkers) ? 1 : 0);
-        var markers = Math.Min(BloodMarkers.Max, target.BloodMarkers + (infects ? 0 : e.PlacedMarkers));
+        var markers = Math.Min(BloodMarkers.Max, target.BloodMarkers + blood);
         var hurt = Hurt(target, e.Result, markers, e.Tough || e.Spared) with
         {
             WardSpent = target.WardSpent || e.Warded,
             InfectionMarkers = Math.Min(BloodMarkers.Max, target.InfectionMarkers + infection),
         };
-        state = Drain(state, progress, (infects ? 0 : e.PlacedMarkers) + infection);
+        state = Drain(state, progress, blood + infection);
+        if (suffering)
+        {
+            var sinner = state.FindModel(attacker.Id)!;
+            state = TurnRules.WithModel(state, sinner with { SinMarkers = Math.Min(BloodMarkers.Max, sinner.SinMarkers + e.PlacedMarkers) });
+        }
+        // Rules 1.1 (U150): Perversion of God's Law: BLOOD MARKERS placed by an enemy on a Court DEMONIC model with SIN
+        // MARKERS that stays on the battlefield: its opponent may take SIN MARKERS off instead.
+        var added = hurt.BloodMarkers - target.BloodMarkers;
+        if (added > 0 && !progress.FriendlyFire && target.SinMarkers > 0 && hurt.Status != ModelStatus.OutOfAction
+            && state.Setup!.ProfileOf(target.Id)!.MortalSuffering)
+        {
+            state = state with { PervertOwed = new SinOffer(target.Id, Math.Min(added, target.SinMarkers)) };
+        }
         // A blast's next model (U102), once this one is rolled for.
         if (!progress.BlastQueue.IsDefaultOrEmpty)
         {
@@ -1995,7 +2277,7 @@ public static class Reducer
         (AttackProfile(state, progress).AttackKeywords(progress.Kind) & WeaponKeywords.Infection) != 0;
 
     // The BLOOD MARKERS an Injury Roll's result and extra markers would place: none when the attack infects instead.
-    internal static int BloodFromHit(MatchState state, RollInProgress progress, int count) => Infects(state, progress) ? 0 : count;
+    internal static int BloodFromHit(MatchState state, RollInProgress progress, int count) => Infects(state, progress) || Suffers(state, progress) ? 0 : count;
 
     // Touch of the Fly Lord: a Melee Attack of the model that places markers places 1 more INFECTION MARKER.
     private static bool FlyLordAdds(MatchState state, RollInProgress progress, int placed) =>
@@ -2246,7 +2528,7 @@ public static class Reducer
     // A Melee Attack's Success Roll dice: the declared penalty and the attacker's own dice with that weapon (roster
     // stages R1, R3).
     private static (int Bonus, int Penalty) MeleeDice(MatchState state, MeleeAttackDeclared e) =>
-        AttackDice.With(CounterDice(state, e.Attacker) + HordeDice(state, e.Attacker, e.Weapon), e.PenaltyDice, AttackDice.OwnDice(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Melee, e.Weapon), AttackKind.Melee));
+        AttackDice.With(CounterDice(state, e.Attacker) + HordeDice(state, e.Attacker, e.Weapon) + GloryDice(state, e.Attacker), e.PenaltyDice, AttackDice.OwnDice(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Melee, e.Weapon), AttackKind.Melee));
 
     // Roster stage R6c (U119): +1 DICE to the active model's Melee Attacks after a Counter-Charge this activation.
     internal static int CounterDice(MatchState state, ModelId attacker) => state.CounterCharging && state.ActiveModel == attacker ? 1 : 0;
@@ -2294,7 +2576,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 Critical = critical,
-                MarkersAsked = false, BlessingsAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
             },
         };
     }
@@ -2328,7 +2610,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 InjuryDiceLater = later,
-                MarkersAsked = false, BlessingsAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
             },
         };
     }

@@ -23,6 +23,8 @@ public enum DecisionKind
     SpendBlessings,            // a roll of (or against) a model with BLESSING MARKERS: its player may spend them (rules 1.1, U145)
     TimeSlip,                  // an attack at a model with Time Slip failed: its player may redeploy it within 6" (rules 1.1, U143)
     PuppetMove,                // a Puppet Master ACTION succeeded: its player picks where the model goes (rules 1.1, U147)
+    Perversion,                // BLOOD MARKERS were placed by a Court DEMONIC model with SIN MARKERS: SIN off instead? (rules 1.1, U150)
+    CastSpell,                 // a model with Black Heart or Blood Magic may cast it before its roll (rules 1.1, U151)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -81,6 +83,8 @@ public enum ActionsTaken
     PuppetMaster = 262144, // rules 1.1 Puppet Master ACTION (U147)
     Loudspeakers = 524288, // rules 1.1 Loudspeakers ACTION (U148)
     Split = 1048576, // rules 1.1 Temporal Assassin (U149): it has split through time this activation
+    RainingBlood = 2097152, // rules 1.1 Raining Blood, a Cast Spell ACTION (U151)
+    Inferno = 4194304, // rules 1.1 Burning Inferno, a Cast Spell ACTION (U151)
 }
 
 public enum RollStage
@@ -176,7 +180,9 @@ public sealed record RollInProgress(
     SelfActionKind SelfAction = SelfActionKind.Aim,
     bool Bloodbath = false,
     bool GuardAsked = false,
-    bool BlessingsAsked = false);
+    bool BlessingsAsked = false,
+    bool SpellAsked = false,
+    bool BloodMagic = false);
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -190,6 +196,26 @@ public sealed record MeleeAttackSlot(int Weapon, bool OffHand);
 
 // Roster stage R5g (U112): 1 BLOOD MARKER owed to each of Targets (enemy models within 1" of Source, in the setup's order).
 public sealed record OwedMarkers(ModelId Source, ImmutableArray<ModelId> Targets);
+
+// Rules 1.1 (U150): the model whose SIN MARKERS may replace BLOOD MARKERS just placed by it, and at most how many.
+public sealed record SinOffer(ModelId Model, int Most);
+
+// Rules 1.1 (U151): the Goetic spells the engine plays. Black Heart (+1 DICE on the caster's Success Roll) and Blood Magic
+// (+1 INJURY DICE on its attack's Injury Rolls) are cast before a roll; Raining Blood and Burning Inferno are Cast Spell
+// ACTIONS.
+public enum SpellKind
+{
+    BlackHeart,
+    BloodMagic,
+    RainingBlood,
+    BurningInferno,
+}
+
+// Rules 1.1 (U151): a spell paid for, whose effect is the next event.
+public sealed record SpellUnderway(SpellKind Spell, ModelId Caster, int Cost);
+
+// Rules 1.1 (U151): SIN MARKERS removed from one friendly DEMONIC model to pay for a spell.
+public sealed record SinPayment(ModelId Model, int Count);
 
 public sealed record RetreatInProgress(ModelId Model, ImmutableArray<Point2> Path, ImmutableArray<ModelId> Fought, bool Closed = false);
 
@@ -322,6 +348,17 @@ public sealed record MatchState
     // Rules 1.1 (U149): a Temporal Assassin's charge this activation: where it started and how far it could reach, the
     // weapon and target of its first Fight once made, and the second target once it has split through time.
     public TimeSplitState? Split { get; init; }
+
+    // Rules 1.1 (U150): an Injury Roll just placed BLOOD MARKERS by a Court DEMONIC model that has SIN MARKERS: the
+    // attacker's player is asked next how many of them (at most Most) take a SIN MARKER off it instead (Perversion of
+    // God's Law). Null otherwise; hashed when set.
+    public SinOffer? PervertOwed { get; init; }
+
+    // Rules 1.1 (U151): the Goetic spells cast this activation (each at most once), and a spell paid for whose effect
+    // comes next. Hashed when set.
+    public ImmutableArray<SpellKind> SpellsCast { get; init; } = [];
+
+    public SpellUnderway? Casting { get; init; }
 
     public SeatState SeatFor(Seat seat) => seat == Seat.One ? One : Two;
 

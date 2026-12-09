@@ -26,12 +26,15 @@ public sealed record ModelState(
     int TalismansUsed = 0,
     bool Hidden = false,
     int InfectionMarkers = 0,
-    int BlessingMarkers = 0)
+    int BlessingMarkers = 0,
+    int SinMarkers = 0)
 {
     // Rules 1.1 (U144): INFECTION MARKERS are spent as BLOOD MARKERS are (Blood Markers first, then Infection); these are
     // all the markers that can be spent on its rolls.
     public int Markers => BloodMarkers + InfectionMarkers;
 }
+
+// Rules 1.1 (U150): SinMarkers, the Court's SIN MARKERS on the model (0-6), removed to pay for Goetic spells.
 
 // Hide ACTION (U126): Hidden, the model hid with a successful Hide ACTION: enemies cannot choose it as the target of a Ranged
 // Attack or a Charge until it moves, charges, retreats or makes a Ranged Attack, or an enemy model moves within 1.5" of it.

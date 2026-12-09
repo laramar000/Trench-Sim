@@ -193,6 +193,10 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoRangedWeapon, NoSuchGun(weapon));
         }
+        if (InfernoUnpaid(state, attacker.Id, weapon) is { } spellWhy)
+        {
+            return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
+        }
         if (target.Seat == attacker.Seat)
         {
             return Refuse(ReasonCode.TargetNotEnemy, "The target must be an enemy model.");
@@ -364,6 +368,10 @@ internal static class Board
         if (!owned.Has(AttackKind.Ranged, weapon))
         {
             return Refuse(ReasonCode.NoRangedWeapon, NoSuchGun(weapon));
+        }
+        if (InfernoUnpaid(state, attacker.Id, weapon) is { } spellWhy)
+        {
+            return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
         }
         var profile = owned.Using(AttackKind.Ranged, weapon);
         if (profile.RangedWeaponBlast == 0)
@@ -917,11 +925,18 @@ internal static class Board
 
     private static readonly Length InspireReach = Length.FromInches(8);
 
+    // Rules 1.1 (U151): why a Burning Inferno at that cost cannot be cast now (already cast, too few SIN MARKERS), unless
+    // it has just been paid for.
+    public static string? InfernoUnpaid(MatchState state, ModelId caster, int weapon) =>
+        ModelProfile.InfernoCost(weapon) is > 0 and var cost && !(state.Casting is { Spell: SpellKind.BurningInferno } casting && casting.Caster == caster && casting.Cost == cost)
+            ? Reducer.SpellRefusal(state, caster, SpellKind.BurningInferno, cost) : null;
+
     // Why a Shoot ACTION with that weapon is refused when the model does not have it.
     public static string NoSuchGun(int weapon) => weapon switch
     {
         1 => "That model has no second ranged weapon.",
         ModelProfile.GrenadeWeapon => "That model has no grenades.",
+        >= ModelProfile.InfernoWeapon and <= ModelProfile.InfernoWeapon + 2 => "That model cannot cast Burning Inferno.",
         _ => "That model has no Ranged Weapon.",
     };
 

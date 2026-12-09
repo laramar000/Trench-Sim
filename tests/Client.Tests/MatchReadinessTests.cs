@@ -878,6 +878,23 @@ public class MatchReadinessTests
         Assert.DoesNotContain(Of("court", "pit-locust").MatchCheck().PlayedWithout, w => w.Contains("Insectile Stingers", StringComparison.Ordinal));
     }
 
+    // Rules 1.1 (U150, U151): the Court's SIN MARKER abilities and the four built spells are played.
+    [Fact]
+    public void TheCourtsSinAndSpellsArePlayed()
+    {
+        var praetor = Of("court", "praetor", "trench-club");
+        praetor.ToggleUpgrade("black-heart");
+        praetor.ToggleUpgrade("raining-blood");
+        var ready = praetor.MatchCheck();
+        var loaded = Loaded(ready);
+        Assert.True(loaded.MortalSuffering && loaded.BeaconOfCorruption && loaded.BlackHeart && loaded.RainingBlood);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Beacon of Corruption", StringComparison.Ordinal) || w.Contains("Black Heart", StringComparison.Ordinal) || w.Contains("Raining Blood", StringComparison.Ordinal));
+        Assert.True(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()).BurningInferno);
+        Assert.True(Loaded(Of("court", "hell-knight", "trench-club").MatchCheck()).BloodMagic);
+        // A model of another faction has no Mortal Suffering.
+        Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
+    }
+
     // HELD (p. 55): a Troop Flag takes a hand, so the model carries one 1-handed weapon or a shield.
     [Fact]
     public void HeldKitLeavesOneHand()

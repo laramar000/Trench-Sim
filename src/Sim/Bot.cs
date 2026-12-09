@@ -59,6 +59,9 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U142, U143): a Bodyguard is there to take hits; a Time Slip is taken, to the first place offered.
             DecisionKind.Bodyguard => legal.OrderBy(c => c is GuardHit ? 0 : 1),
             DecisionKind.SpendBlessings => legal.OrderByDescending(c => c is SpendBlessings b ? b.Count : 0),
+            // Rules 1.1 (U150, U151): Sin Markers are taken off whenever possible; a spell offered is cast.
+            DecisionKind.Perversion => legal.OrderByDescending(c => c is PervertLaw p ? p.Count : 0),
+            DecisionKind.CastSpell => legal.OrderBy(c => c is CastSpell ? 0 : 1),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
@@ -207,6 +210,34 @@ public sealed class Bot(Random rng)
             && Rules.Core.TurnSequence.RallyCandidates(state, model.Id) is { Count: > 0 } movers)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Loudspeakers) { Movers = [.. movers] };
+        }
+        // Rules 1.1 (U151): Raining Blood on as many of the nearest enemies as the Sin Markers pay for (up to 3); Burning
+        // Inferno with the most Sin Markers it can pay, at the nearest enemies (the rules refuse what is out of sight).
+        if (profile.RainingBlood && !state.Actions.HasFlag(ActionsTaken.RainingBlood))
+        {
+            for (var cost = 3; cost >= 1; cost--)
+            {
+                var near = Targets(state, model).Take(cost).Select(t => t.Id).ToList();
+                if (near.Count == cost && Rules.Core.TurnSequence.SpellRefusal(state, model.Id, SpellKind.RainingBlood, cost) is null)
+                {
+                    yield return new RainBlood(seat, model.Id, [.. near]);
+                    break;
+                }
+            }
+        }
+        if (profile.BurningInferno && !state.Actions.HasFlag(ActionsTaken.Inferno))
+        {
+            for (var cost = 3; cost >= 1; cost--)
+            {
+                if (Rules.Core.TurnSequence.SpellRefusal(state, model.Id, SpellKind.BurningInferno, cost) is null)
+                {
+                    foreach (var target in Targets(state, model).Take(3))
+                    {
+                        yield return new Shoot(seat, model.Id, target.Id) { Weapon = ModelProfile.InfernoWeapon + cost - 1 };
+                    }
+                    break;
+                }
+            }
         }
         // Rules 1.1 (U147): Puppet Master pulls the nearest enemy in reach (the rules refuse what is out of sight).
         if (profile.PuppetMaster && !state.Actions.HasFlag(ActionsTaken.PuppetMaster))

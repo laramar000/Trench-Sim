@@ -956,6 +956,15 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Not covered: INFECTION MARKERS in the soak (the bot's warbands place none), and no UI check for the new actions.
   Pushed 2546e0e. Pass 3 over pass 2's changes: the bot's split also checks it is the splitting model; the soak now
   requires the Assassin's next attack after a split to be at its second target (it is). Essentials 2,487/0.
-  Not built, owner to choose: the Court's SIN MARKERS and Goetic spells. The roster files hold one-line summaries of
-  about 20 spells; SIN MARKERS alone would only hurt the Court (Mortal Suffering takes BLOOD MARKERS off enemies and
-  nothing spends SIN yet), so they wait for the spells.
+  Then (Jason: "Continue") the Court: U150 SIN MARKERS (`ModelState.SinMarkers`, max 6), Mortal Suffering (every Court
+  DEMONIC model; an Injury Roll at an enemy places SIN on the attacker instead of BLOOD, `InjuryRolled.Suffering`),
+  Perversion of God's Law (`DecisionKind.Perversion`, `PervertLaw`, `LawPerverted`, `MatchState.PervertOwed`), Beacon of
+  Corruption, Totemic, Glory Lost; U151 spells paid automatically (caster first, then friendly DEMONIC models in order;
+  `SpellCast.Paid`), each once per activation (`MatchState.SpellsCast`): Black Heart and Blood Magic offered before a
+  roll (`DecisionKind.CastSpell`, `CastSpell`/`DeclineSpell`, after Blessings, before Blood), Raining Blood ACTION
+  (`RainBlood`, `BloodRained`, client mode `RainingBlood`), Burning Inferno = Ranged Attack with weapons 5-7 (cost 1-3,
+  `ModelProfile.Inferno`, `MatchState.Casting`, `ActionsTaken.Inferno`). Not built: Serpent Moon, Slavemaster, Shadow
+  Hunter and variant spells (no text). CLI `pervert <n>`, `spell`, `nospell`, `rain <model> <t1,t2>`. Tests `SinTests`,
+  `AbilitySoakTests.BotMatchesWithSinAndSpellsEnd` (40 bot matches, one side Court: every spell and Perversion come
+  up), readiness `TheCourtsSinAndSpellsArePlayed`. No UI check for them. Essentials
+  2,501/0; Godot client compiles.

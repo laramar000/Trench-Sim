@@ -1505,7 +1505,7 @@ public partial class BoardView : SubViewportContainer
         {
             PlaceCombatMenu(actor!);
         }
-        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
+        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
         if (_confirmBox.Visible)
         {
             _confirmButton.Text = Interaction.Mode switch
@@ -1525,6 +1525,7 @@ public partial class BoardView : SubViewportContainer
                 InteractionMode.PuppetMaster => "Confirm puppet master",
                 InteractionMode.Loudspeakers => "Confirm loudspeakers",
                 InteractionMode.Split => "Confirm split",
+                InteractionMode.RainingBlood => $"Confirm raining blood ({Interaction.RainTargets.Count})",
                 _ => "Confirm charge",
             };
             _confirmBox.ResetSize();

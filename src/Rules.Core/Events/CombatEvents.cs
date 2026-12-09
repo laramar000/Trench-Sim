@@ -191,7 +191,7 @@ public sealed record RangedAttackDeclared : GameEvent
     public bool Elevated { get; init; }
 
     // Roster stage R3 (U100): the weapon that shoots, 0 or 1 (the model's second ranged weapon). Left off the wire when 0.
-    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1 or 2 (grenades)."); }
+    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades) or 5 to 7 (Burning Inferno)."); }
 
     private readonly int _weapon;
 
@@ -262,6 +262,10 @@ public sealed record InjuryRolled : GameEvent
     // U123: a Bloodbath Roll (p. 47), which keeps one more die than the Injury Roll would; left out
     // when false.
     public bool Bloodbath { get; init; }
+
+    // Rules 1.1 (U150): Mortal Suffering: the attacker is a Court DEMONIC model, so the markers the roll would place on
+    // the target are SIN MARKERS placed by the attacker instead (PlacedMarkers of them); left out when false.
+    public bool Suffering { get; init; }
 
     // The BLOOD MARKERS placed on the target: the result's and the weapon's, less the one the Lamb's blood kept off.
     public int PlacedMarkers => ResultMarkers + ExtraMarkers - (Warded ? 1 : 0);
@@ -717,6 +721,32 @@ public sealed record TimeSlipDeclined(ModelId Model) : GameEvent;
 
 // Rules 1.1 (U145): Model's player spends Count of its BLESSING MARKERS on the roll now waiting (0: none).
 public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;
+
+// Rules 1.1 (U150): Perversion of God's Law: Count of the BLOOD MARKERS just placed by the model are taken off again, and
+// as many of its SIN MARKERS with them (0: the opponent placed them all).
+public sealed record LawPerverted(ModelId Model, int Count) : GameEvent;
+
+// Rules 1.1 (U151): a Goetic spell is cast: its cost in SIN MARKERS is removed from friendly DEMONIC models on the
+// battlefield (Paid, the caster first).
+public sealed record SpellCast(ModelId Caster, SpellKind Spell, int Cost, ImmutableArray<SinPayment> Paid) : GameEvent
+{
+    public bool Equals(SpellCast? other) =>
+        other is not null && Caster == other.Caster && Spell == other.Spell && Cost == other.Cost && Paid.SequenceEqual(other.Paid);
+
+    public override int GetHashCode() => HashCode.Combine(Caster, Spell, Cost, Paid.Length);
+}
+
+// Rules 1.1 (U151): the model offered a spell before its roll did not cast it.
+public sealed record SpellDeclined(ModelId Caster, SpellKind Spell) : GameEvent;
+
+// Rules 1.1 (U151): Raining Blood: 1 BLOOD MARKER on each target, except those whose Sacrificial Lamb keeps it off.
+public sealed record BloodRained(ModelId Caster, ImmutableArray<ModelId> Targets, ImmutableArray<ModelId> Warded) : GameEvent
+{
+    public bool Equals(BloodRained? other) =>
+        other is not null && Caster == other.Caster && Targets.SequenceEqual(other.Targets) && Warded.SequenceEqual(other.Warded);
+
+    public override int GetHashCode() => HashCode.Combine(Caster, Targets.Length, Warded.Length);
+}
 
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).

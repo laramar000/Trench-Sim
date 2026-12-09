@@ -42,7 +42,55 @@ public class AbilitySoakTests
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["PuppetMoved", "RallyMoved", "TimeSplit", "TimeSlipped", "HitTakenByGuard", "BlessingsSpent", "MineExploded",
             "Ram", "SetMine", "Defuse", "Hide", "SecondFight"];
-        Assert.Empty(expected.Where(e => !seen.Contains(e)));
+        Assert.All(expected, e => Assert.Contains(e, seen));
+    }
+
+    // Rules 1.1 (U150, U151): one warband (which one by seed) is Court DEMONIC models with Mortal Suffering, spread over the
+    // SIN abilities and the four spells; the other places BLOOD MARKERS on them, so Perversion of God's Law comes up.
+    [Fact]
+    [Trait("Rule", "Rules 1.1 SIN MARKERS and Goetic spells in whole simulated matches")]
+    public void BotMatchesWithSinAndSpellsEnd()
+    {
+        var warbands = Content.Load(Content.MeleePath());
+        var failures = new List<string>();
+        var seen = new HashSet<string>();
+        for (var seed = 1; seed <= 40; seed++)
+        {
+            var mixed = warbands.Select((w, wi) => w with
+            {
+                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? Sinful(m.Profile, i + seed) : m.Profile })],
+            }).ToList();
+            var result = Runner.Run(seed, mixed);
+            if (!result.Terminal)
+            {
+                failures.Add(result.Describe());
+            }
+            foreach (var e in result.Log)
+            {
+                seen.Add(e switch
+                {
+                    SpellCast cast => $"{cast.Spell}",
+                    InjuryRolled { Suffering: true } => "Suffering",
+                    _ => e.GetType().Name,
+                });
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+        string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained"];
+        Assert.All(expected, e => Assert.Contains(e, seen));
+    }
+
+    private static ModelProfile Sinful(ModelProfile p, int n)
+    {
+        var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true };
+        return (n % 5) switch
+        {
+            0 => demon with { BeaconOfCorruption = true, BlackHeart = true },
+            1 => demon with { BloodMagic = true, GloryLost = true },
+            2 => demon with { RainingBlood = true, Totemic = true },
+            3 => demon with { BurningInferno = true, BeaconOfCorruption = true },
+            _ => demon with { BlackHeart = true, RainingBlood = true, Totemic = true },
+        };
     }
 
     private static ModelProfile Mix(ModelProfile p, int n)

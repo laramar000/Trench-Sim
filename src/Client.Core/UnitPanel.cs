@@ -264,10 +264,12 @@ public static class UnitPanel
         var hidden = state.FindModel(unit.Id)?.Hidden == true;
         var infection = state.FindModel(unit.Id)?.InfectionMarkers ?? 0;
         var blessing = state.FindModel(unit.Id)?.BlessingMarkers ?? 0;
+        var sin = state.FindModel(unit.Id)?.SinMarkers ?? 0;
         return $"{Words.Seat(unit.Seat)} [{unit.SeatLetter}]{(unit.Yours ? " (yours)" : "")} · {(unit.Status == ModelStatus.Down ? $"{ModelShape.DownMark} " : "")}{Words.Status(unit.Status)}" +
             (markers > 0 ? $" · {ModelShape.MarkerMark}{markers} Blood Marker{(markers == 1 ? "" : "s")}" : "") +
             (infection > 0 ? $" · {infection} Infection Marker{(infection == 1 ? "" : "s")} (+1 each activation)" : "") +
             (blessing > 0 ? $" · {blessing} Blessing Marker{(blessing == 1 ? "" : "s")}" : "") +
+            (sin > 0 ? $" · {sin} Sin Marker{(sin == 1 ? "" : "s")}" : "") +
             (hidden ? " · Hidden (no shots or charges at it)" : "");
     }
 

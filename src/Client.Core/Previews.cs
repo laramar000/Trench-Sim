@@ -57,6 +57,9 @@ public enum PreviewKind
     PuppetMaster,
     Loudspeakers,
     Split,
+
+    // Rules 1.1 (U151): Raining Blood on the enemies picked.
+    RainingBlood,
 }
 
 // A point on the table, in inches.
@@ -142,6 +145,7 @@ public sealed record Preview(
         PreviewKind.PuppetMaster => "Puppet Master",
         PreviewKind.Loudspeakers => "Loudspeakers",
         PreviewKind.Split => "Split Through Time",
+        PreviewKind.RainingBlood => "Raining Blood",
         _ => "Fight",
     };
 
@@ -447,6 +451,10 @@ public static class Previews
         if (kind == PreviewKind.Split)
         {
             return Split(state, seat, model, target);
+        }
+        if (kind == PreviewKind.RainingBlood)
+        {
+            return Rain(state, seat, model, [target]);
         }
         // Roster stage R5i: a Grind to Dust ACTION (GrindWeapon) is its own ACTION, not the Fight's next attack.
         var next = kind == PreviewKind.Fight && weapon != ModelProfile.GrindWeapon ? TurnSequence.NextFightAttack(state, model) : null;
@@ -945,6 +953,29 @@ public static class Previews
         return new Preview(KindOf(action), model, command, refusal, facts, from, RadiusOf(state, model), on ?? model, [], [], null);
     }
 
+    // Rules 1.1 (U151): Raining Blood on the enemies picked (one SIN MARKER each), the rules' own check.
+    public static Preview Rain(MatchState state, Seat seat, ModelId model, IReadOnlyList<ModelId> targets)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var command = new RainBlood(seat, model, [.. targets]);
+        var refusal = Opening(state) ?? Acting(state, seat, model, out _) ?? TurnSequence.Check(state, command);
+        var facts = new List<string>();
+        if (refusal is null)
+        {
+            facts.Add($"Raining Blood: 1 Blood Marker on {string.Join(", ", targets.Select(t => t.Value))}, for {targets.Count} Sin Marker{(targets.Count == 1 ? "" : "s")}.");
+            if (TurnSequence.SinsFor(state, model, targets.Count) is { } paid)
+            {
+                facts.Add($"Paid by {string.Join(", ", paid.Select(p => $"{p.Model.Value} ({p.Count})"))}.");
+            }
+            if (targets.Count < 3)
+            {
+                facts.Add("Click another enemy to add it (up to 3), or a picked one to drop it.");
+            }
+        }
+        var from = state.FindModel(model) is { } m && BodyOf(state, m) is { } b ? [new PathMark(TablePoint.Of(b.Centre), 0)] : Array.Empty<PathMark>();
+        return new Preview(PreviewKind.RainingBlood, model, command, refusal, facts, from, RadiusOf(state, model), targets.Count > 0 ? targets[^1] : model, [], [], null);
+    }
+
     // Rules 1.1 (U149): a Temporal Assassin's split to that enemy, to the first place the rules offer by it.
     public static Preview Split(MatchState state, Seat seat, ModelId model, ModelId target)
     {
@@ -1048,7 +1079,7 @@ public static class Previews
                     }
                 }
                 return nearest ?? new(ReasonCode.TargetNotOnTable, "No enemy model is on the battlefield.", RefAttack);
-            case PreviewKind.PuppetMaster or PreviewKind.Split:
+            case PreviewKind.PuppetMaster or PreviewKind.Split or PreviewKind.RainingBlood:
             {
                 // Rules 1.1 (U147, U149): open when the rules would take it on some other model (any for Puppet Master,
                 // an enemy for a split).
@@ -1060,7 +1091,7 @@ public static class Previews
                     {
                         return null;
                     }
-                    if (refusal.Code is ReasonCode.NoSuchAction or ReasonCode.ActionAlreadyTaken)
+                    if (refusal.Code is ReasonCode.NoSuchAction or ReasonCode.ActionAlreadyTaken or ReasonCode.SpellNotReady)
                     {
                         return refusal;
                     }
@@ -1135,7 +1166,7 @@ public static class Previews
         var profile = state.Setup?.ProfileOf(model);
         return kind switch
         {
-            PreviewKind.Shoot when profile is not null => [.. new[] { 0, 1, ModelProfile.GrenadeWeapon }.Where(w => w == 0 || profile.Has(AttackKind.Ranged, w))],
+            PreviewKind.Shoot when profile is not null => [.. new[] { 0, 1, ModelProfile.GrenadeWeapon, ModelProfile.InfernoWeapon, ModelProfile.InfernoWeapon + 1, ModelProfile.InfernoWeapon + 2 }.Where(w => w == 0 || profile.Has(AttackKind.Ranged, w))],
             PreviewKind.Fight when profile?.Weapons(AttackKind.Melee) == 2 && TurnSequence.NextFightAttack(state, model) is null => [0, 1],
             _ => [0],
         };

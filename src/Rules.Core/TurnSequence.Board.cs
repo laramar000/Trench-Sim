@@ -132,19 +132,32 @@ public static partial class TurnSequence
         return state.FindModel(model) is { } m && state.Setup?.ProfileOf(model) is not null ? Board.PilgrimDashRefusal(state, m, path) : null;
     }
 
+    // The limits on a Shoot ACTION, or (rules 1.1, U151) on a Burning Inferno, a Cast Spell ACTION of its own: once per
+    // activation, its SIN MARKERS held by friendly DEMONIC models (Board.Assess also says why).
+    private static Rejection? ShotLimit(MatchState state, ModelId attacker, int weapon)
+    {
+        if (ModelProfile.InfernoCost(weapon) > 0)
+        {
+            return state.Actions.HasFlag(ActionsTaken.Inferno)
+                ? new(ReasonCode.ActionAlreadyTaken, "Burning Inferno has already been cast this activation.", Spells.Ref)
+                : null;
+        }
+        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
+        }
+        return ActionLimits.ShootExcluded(state, attacker, weapon) is { } excluded ? new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref) : null;
+    }
+
     private static Rejection? ValidateShoot(MatchState state, Shoot c)
     {
         if (ValidateActing(state, c.Seat, c.Attacker, out var attacker) is { } rejection)
         {
             return rejection;
         }
-        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (ShotLimit(state, c.Attacker, c.Weapon) is { } limited)
         {
-            return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
-        }
-        if (ActionLimits.ShootExcluded(state, c.Attacker, c.Weapon) is { } excluded)
-        {
-            return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
+            return limited;
         }
         var target = state.FindModel(c.Target);
         if (target is null)
@@ -235,6 +248,29 @@ public static partial class TurnSequence
     public const string RefSelfAction = "Warbands pp. 28, 33, 53, 55, 85, 110";
 
     // Rules 1.1 (U149): Temporal Assassin's split through time.
+    // Rules 1.1 (U151): a Raining Blood ACTION, once per activation, paid with one SIN MARKER per target.
+    private static Rejection? ValidateRain(MatchState state, RainBlood c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var caster) is { } rejection)
+        {
+            return rejection;
+        }
+        if (state.Setup!.ProfileOf(c.Model) is not { RainingBlood: true })
+        {
+            return new(ReasonCode.NoSuchAction, "Only a model with the Raining Blood spell can cast it.", Spells.Ref);
+        }
+        if (caster!.Status != ModelStatus.Standing)
+        {
+            return new(ReasonCode.ModelNotStanding, "A Down model cannot take a Cast Spell ACTION.", Spells.Ref);
+        }
+        if (Reducer.RainRefusal(state, caster, c.Targets) is { } why)
+        {
+            return new(ReasonCode.NotACandidate, why, Spells.Ref);
+        }
+        return Reducer.SpellRefusal(state, c.Model, SpellKind.RainingBlood, c.Targets.Length) is { } spellWhy
+            ? new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref) : null;
+    }
+
     private static Rejection? ValidateSplit(MatchState state, SplitThroughTime c)
     {
         if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
@@ -351,13 +387,9 @@ public static partial class TurnSequence
         {
             return rejection;
         }
-        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (ShotLimit(state, c.Attacker, c.Weapon) is { } limited)
         {
-            return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
-        }
-        if (ActionLimits.ShootExcluded(state, c.Attacker, c.Weapon) is { } excluded)
-        {
-            return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
+            return limited;
         }
         var assessment = Board.AssessPoint(state, attacker!, c.At, c.Weapon);
         return assessment.IsLegal ? null : new(assessment.Refusal!.Value, assessment.Text, assessment.RuleRef);
@@ -531,6 +563,15 @@ public static partial class TurnSequence
     // Rules 1.1 (U142): the Bodyguard question, then the offer to spend the hit model's Blood Markers, when either is owed.
     private static void OfferBeforeInjury(Run run) => Offer(run);
 
+    // Rules 1.1 (U151): a Burning Inferno is paid for just before its attack is declared.
+    private static void CastInferno(Run run, ModelId caster, int weapon)
+    {
+        if (ModelProfile.InfernoCost(weapon) is > 0 and var cost)
+        {
+            run.Emit(new SpellCast(caster, SpellKind.BurningInferno, cost, Reducer.SinsFor(run.State, caster, cost)!.Value));
+        }
+    }
+
     // Rules 1.1 (U142, U145): whatever is asked before a roll now: a Bodyguard, the model's own Blessing Markers, then the
     // opponent's Blood Markers (Reducer.OfferOwed).
     private static void Offer(Run run)
@@ -544,8 +585,16 @@ public static partial class TurnSequence
     // Rules 1.1 (U142, U143): the friends that may take the hit now waiting, and the rule references.
     public static ImmutableArray<ModelId> Guards(MatchState state) => Reducer.Guards(state);
     public static ModelId? BlessedModel(MatchState state) => Reducer.BlessedModel(state)?.Id;
+
+    // Rules 1.1 (U151): the spell offered before the roll now waiting, the SIN MARKERS a spell would take, Glory Lost's
+    // dice and why a Raining Blood is refused, for the client.
+    public static SpellKind? OfferedSpell(MatchState state) => Reducer.OfferedSpell(state);
+    public static ImmutableArray<SinPayment>? SinsFor(MatchState state, ModelId caster, int cost) => Reducer.SinsFor(state, caster, cost);
+    public static int GloryDice(MatchState state, ModelId attacker) => Reducer.GloryDice(state, attacker);
+    public static string? SpellRefusal(MatchState state, ModelId caster, SpellKind spell, int cost) => Reducer.SpellRefusal(state, caster, spell, cost);
     internal const string RefGuard = "rules 1.1, Bodyguard";
     internal const string RefSlip = "rules 1.1, Time Slip";
+    internal const string RefSin = "rules 1.1, SIN MARKERS";
     internal const string RefBlessing = "rules 1.1, BLESSING MARKERS";
 
     // Roster stage R5k (U116): whether the model's player would be asked to use a Talisman after a failed Risky roll now.
@@ -596,6 +645,9 @@ public static partial class TurnSequence
             PullStrings c => (DecisionKind.PuppetMove, c.Seat),
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
+            PervertLaw c => (DecisionKind.Perversion, c.Seat),
+            CastSpell c => (DecisionKind.CastSpell, c.Seat),
+            DeclineSpell c => (DecisionKind.CastSpell, c.Seat),
             _ => throw new ArgumentException("Not a choice."),
         };
         if (state.Pending is not { } pending)
@@ -612,6 +664,9 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case PervertLaw c:
+                return c.Count >= 0 && c.Count <= state.PervertOwed!.Most ? null
+                    : new(ReasonCode.InvalidMarkerCount, $"At most {state.PervertOwed!.Most} SIN MARKER{(state.PervertOwed.Most == 1 ? "" : "s")} can come off instead.", RefSin);
             case SpendBlessings c:
                 return c.Count >= 0 && c.Count <= Reducer.BlessedModel(state)!.BlessingMarkers ? null
                     : new(ReasonCode.InvalidMarkerCount, "A model cannot spend more BLESSING MARKERS than it has.", RefBlessing);
@@ -754,6 +809,7 @@ public static partial class TurnSequence
             case Shoot c:
                 var attacker = state.FindModel(c.Attacker)!;
                 var facts = Board.Assess(state, attacker, state.FindModel(c.Target)!, c.Weapon);
+                CastInferno(run, c.Attacker, c.Weapon);
                 run.Emit(new RangedAttackDeclared(
                     c.Attacker,
                     c.Target,
@@ -771,6 +827,7 @@ public static partial class TurnSequence
             {
                 var aiming = state.FindModel(c.Attacker)!;
                 var point = Board.AssessPoint(state, aiming, c.At, c.Weapon);
+                CastInferno(run, c.Attacker, c.Weapon);
                 run.Emit(new PointAttackDeclared(c.Attacker, c.At, point.LongRange) { Weapon = c.Weapon });
                 Offer(run);
                 break;
@@ -840,6 +897,28 @@ public static partial class TurnSequence
                 run.Emit(new BlessingsSpent(Reducer.BlessedModel(state)!.Id, c.Count));
                 Offer(run);
                 break;
+            case PervertLaw c:
+                run.Emit(new LawPerverted(state.PervertOwed!.Model, c.Count));
+                break;
+            case CastSpell:
+            {
+                var caster = state.InProgress!.Actor;
+                var spell = Reducer.OfferedSpell(state)!.Value;
+                run.Emit(new SpellCast(caster, spell, 1, Reducer.SinsFor(state, caster, 1)!.Value));
+                Offer(run);
+                break;
+            }
+            case DeclineSpell:
+                run.Emit(new SpellDeclined(state.InProgress!.Actor, Reducer.OfferedSpell(state)!.Value));
+                Offer(run);
+                break;
+            case RainBlood c:
+            {
+                var caster = state.FindModel(c.Model)!;
+                run.Emit(new SpellCast(c.Model, SpellKind.RainingBlood, c.Targets.Length, Reducer.SinsFor(state, c.Model, c.Targets.Length)!.Value));
+                run.Emit(new BloodRained(c.Model, c.Targets, c.Targets.Where(t => Reducer.Wards(run.State, run.State.FindModel(t)!, 1)).ToImmutableArray()));
+                break;
+            }
             case ScatterAttack c:
             {
                 var scattering = state.InProgress!;
@@ -1119,6 +1198,8 @@ public static partial class TurnSequence
                     Spared = Reducer.MementoSaves(s, target, injury.Outcome),
                 };
                 rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
+                // Rules 1.1 (U150): Mortal Suffering.
+                rolled = rolled with { Suffering = !Reducer.Infects(s, progress) && Reducer.Suffers(s, progress) && rolled.PlacedMarkers > 0 };
                 run.Emit(rolled);
                 if (rolled.Result == InjuryOutcome.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, target.Seat))
                 {

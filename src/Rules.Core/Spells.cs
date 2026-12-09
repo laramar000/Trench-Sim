@@ -1,0 +1,18 @@
+using Rules.Core.State;
+
+namespace Rules.Core;
+
+// Rules 1.1 (U151): the Goetic spells' names, as the rules write them.
+public static class Spells
+{
+    public static string Name(SpellKind spell) => spell switch
+    {
+        SpellKind.BlackHeart => "Black Heart",
+        SpellKind.BloodMagic => "Blood Magic",
+        SpellKind.RainingBlood => "Raining Blood",
+        SpellKind.BurningInferno => "Burning Inferno",
+        _ => spell.ToString(),
+    };
+
+    public const string Ref = "rules 1.1, Goetic Powers";
+}

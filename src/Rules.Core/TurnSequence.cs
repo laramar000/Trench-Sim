@@ -172,6 +172,13 @@ public static partial class TurnSequence
             case DecisionKind.SpendBlessings:
                 commands.AddRange(Enumerable.Range(0, Reducer.BlessedModel(state)!.BlessingMarkers + 1).Select(n => new SpendBlessings(pending.Seat, n)));
                 break;
+            case DecisionKind.Perversion:
+                commands.AddRange(Enumerable.Range(0, state.PervertOwed!.Most + 1).Select(n => new PervertLaw(pending.Seat, n)));
+                break;
+            case DecisionKind.CastSpell:
+                commands.Add(new CastSpell(pending.Seat));
+                commands.Add(new DeclineSpell(pending.Seat));
+                break;
             case DecisionKind.PuppetMove:
                 commands.AddRange(Board.PuppetPoints(state, state.Puppet!).Select(at => new PullStrings(pending.Seat, at)));
                 break;
@@ -229,7 +236,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings)
+        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell)
         {
             return ValidateChoice(state, command);
         }
@@ -287,6 +294,7 @@ public static partial class TurnSequence
             TriggerMartyrdom c => ValidateTrigger(state, c),
             TakeSelfAction c => ValidateSelfAction(state, c),
             SplitThroughTime c => ValidateSplit(state, c),
+            RainBlood c => ValidateRain(state, c),
             ChargeModel c => ValidateCharge(state, c),
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
@@ -387,7 +395,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -467,7 +475,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood:
                 ExecuteBoard(run, command);
                 break;
             case EndActivation:
@@ -499,6 +507,13 @@ public static partial class TurnSequence
         if (s.MineStop is { } stop)
         {
             return AdvanceMine(run, s, stop, dice);
+        }
+
+        // Rules 1.1 (U150): BLOOD MARKERS just placed on a Court DEMONIC model with SIN MARKERS: its opponent chooses.
+        if (s.PervertOwed is { } pervert)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.Perversion, s.FindModel(pervert.Model)!.Seat.Opponent()));
+            return true;
         }
 
         if (s.InProgress is not null)

@@ -103,6 +103,10 @@ public static class ActionHints
         PullStrings p => $"Move the Puppet Master's model to {TablePoint.Of(p.At)}",
         SplitThroughTime s => $"{names.Of(s.Model)} splits through time to {names.Of(s.Target)}",
         SpendBlessings b => b.Count == 0 ? "Spend no Blessing Markers" : $"Spend {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}",
+        PervertLaw p => p.Count == 0 ? "Place the Blood Markers" : $"Take {p.Count} Sin Marker{(p.Count == 1 ? "" : "s")} off instead",
+        CastSpell => "Cast the spell",
+        DeclineSpell => "Do not cast the spell",
+        RainBlood r => $"Raining Blood on {string.Join(", ", r.Targets)}",
         ScatterAttack s => $"The missed attack lands {ScatterWords.Where(state, s.At)}: {ScatterWords.Hits(state, s.At, names.Of)}",
         _ => command.GetType().Name,
     };

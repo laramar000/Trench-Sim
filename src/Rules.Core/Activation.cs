@@ -67,6 +67,15 @@ public static class Activation
             {
                 attacks.Add(new FightModel(seat, active, other.Id) { Weapon = 1 });
             }
+            // Rules 1.1 (U151): Burning Inferno at the cheapest cost, and Raining Blood on one enemy.
+            if (profile.BurningInferno)
+            {
+                attacks.Add(new Shoot(seat, active, other.Id) { Weapon = ModelProfile.InfernoWeapon });
+            }
+            if (profile.RainingBlood && other.Seat != seat)
+            {
+                attacks.Add(new RainBlood(seat, active, [other.Id]));
+            }
             // Roster stage R5j (U115): the Trigger Martyrdom Device ACTION (once, not per target).
             if (profile.Martyrdom && other.Id == active)
             {

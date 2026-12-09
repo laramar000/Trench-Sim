@@ -406,6 +406,14 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.BurningInferno)),
+            (typeof(ModelProfile), nameof(ModelProfile.RainingBlood)),
+            (typeof(ModelProfile), nameof(ModelProfile.BloodMagic)),
+            (typeof(ModelProfile), nameof(ModelProfile.BlackHeart)),
+            (typeof(ModelProfile), nameof(ModelProfile.GloryLost)),
+            (typeof(ModelProfile), nameof(ModelProfile.Totemic)),
+            (typeof(ModelProfile), nameof(ModelProfile.BeaconOfCorruption)),
+            (typeof(ModelProfile), nameof(ModelProfile.MortalSuffering)),
             (typeof(ModelProfile), nameof(ModelProfile.TemporalAssassin)),
             (typeof(ModelProfile), nameof(ModelProfile.Loudspeakers)),
             (typeof(ModelProfile), nameof(ModelProfile.PuppetMaster)),
@@ -426,6 +434,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.ForwardPositions)),
             (typeof(SpendMarkers), nameof(SpendMarkers.Bloodbath)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Bloodbath)),
+            (typeof(InjuryRolled), nameof(InjuryRolled.Suffering)),
         ];
 
         // Optional numbers left out when zero, for the same reason (every match before roster stage R1's profile dice).

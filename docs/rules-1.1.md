@@ -103,7 +103,7 @@ Readings are in U135.
 | Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb built (U141); the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
 | Court: Bound Gatling Gun, Iron Maiden Flail, Jaws of Iron, Sin Vessel | New kit | Data |
 | Court: Arquebus 18"/Melee; Forked Abyssal Sword 35; Serpent Assault Gun 45; Ophidian Rifle IGNORE COVER and LONG RANGE; Restraining Muzzle; Torture Instrument 10 ducats, DEMONIC only, Torture ACTION | Data | Done |
-| Court: spells paid with SIN MARKERS, Mortal Suffering, Perversion of God's Law, Black Heart and Raining Blood for every list, Slavemaster wording | Faction rules and powers in the data; spells are not played | Not modelled |
+| Court: spells paid with SIN MARKERS, Mortal Suffering, Perversion of God's Law, Black Heart and Raining Blood for every list, Slavemaster wording | SIN MARKERS, Mortal Suffering, Perversion, Black Heart, Blood Magic, Raining Blood, Burning Inferno played (U150, U151); Serpent Moon, Slavemaster and the other spells named, not played | Partly |
 | Court: Praetor Beacon of Corruption; Sorcerer 85 ducats, LEADER for 5, Burning Inferno for every Sorcerer; Hell Knight FEAR for 5 and Infernal Challenge | Data; LEADER, FEAR and Infernal Challenge played | Done |
 | Court: Shadow Hunter cannot have shields, Bow of Lethe HELD and INNATE, Left-Hand Path reworked | Builder check and data | Done |
 | Court: Pit Locust's stingers renamed | Played as before | Done |

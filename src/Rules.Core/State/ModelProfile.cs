@@ -254,6 +254,30 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U151): the Burning Inferno spell (cost 1-3), a Cast Spell ACTION: a 36" Ranged Attack, its weapons InfernoWeapon + cost - 1.
+    public bool BurningInferno { get; init; }
+
+    // Rules 1.1 (U151): the Raining Blood spell (cost 1-3), a Cast Spell ACTION: 1 BLOOD MARKER on each of that many enemies within 18".
+    public bool RainingBlood { get; init; }
+
+    // Rules 1.1 (U151): the Blood Magic spell (cost 1): cast before its attack's Injury Rolls, +1 INJURY DICE to each.
+    public bool BloodMagic { get; init; }
+
+    // Rules 1.1 (U151): the Black Heart spell (cost 1): cast before its Success Roll, +1 DICE.
+    public bool BlackHeart { get; init; }
+
+    // Rules 1.1 (U150): +1 DICE to its Melee Attacks' Success Rolls while friendly models with Glory Lost on the battlefield hold 3 or more SIN MARKERS between them.
+    public bool GloryLost { get; init; }
+
+    // Rules 1.1 (U150): a friendly DEMONIC model activating within 1" of this model gains 1 SIN MARKER.
+    public bool Totemic { get; init; }
+
+    // Rules 1.1 (U150): the Praetor gains 1 SIN MARKER each time it activates.
+    public bool BeaconOfCorruption { get; init; }
+
+    // Rules 1.1 (U150): a Court DEMONIC model: BLOOD MARKERS it would deal an enemy become SIN MARKERS on it (Mortal Suffering), and the opponent may take a SIN MARKER off it instead of placing a BLOOD MARKER by it (Perversion of God's Law).
+    public bool MortalSuffering { get; init; }
+
     // Rules 1.1 (U149): Temporal Assassin: after its charge's Fight it may split through time to a second enemy its charge could reach and fight it with the same weapon.
     public bool TemporalAssassin { get; init; }
 
@@ -498,6 +522,7 @@ public sealed record ModelProfile
         2 => kind == AttackKind.Ranged && Grenade is not null,
         3 => kind == AttackKind.Melee && GrindsToDust,
         4 => kind == AttackKind.Melee && Tramples,
+        >= InfernoWeapon and <= InfernoWeapon + 2 => kind == AttackKind.Ranged && BurningInferno,
         _ => false,
     };
 
@@ -511,6 +536,15 @@ public sealed record ModelProfile
 
     // The Melee Attacks that are an ACTION of their own, not a Fight: Grind to Dust and Trample.
     public static bool IsActionAttack(int weapon) => weapon is GrindWeapon or TrampleWeapon;
+
+    // Rules 1.1 (U151): Burning Inferno, a Cast Spell ACTION, is a 36" Ranged Attack whose keywords depend on the SIN
+    // MARKERS paid: weapon InfernoWeapon for 1 (BLAST 1", FIRE, SCATTER), +1 for 2 (BLAST 2", ARMOUR PIERCING), +2 for 3
+    // (BLAST 3", and IGNORE ARMOUR against a model hit directly: Reducer.AttackProfile).
+    public const int InfernoWeapon = 5;
+
+    public static int InfernoCost(int weapon) => weapon is >= InfernoWeapon and <= InfernoWeapon + 2 ? weapon - InfernoWeapon + 1 : 0;
+
+    public static Weapon Inferno(int cost) => new(Length.FromInches(36), keywords: WeaponKeywords.Fire | WeaponKeywords.Scatter | (cost >= 2 ? WeaponKeywords.ArmourPiercing : WeaponKeywords.None)) { Blast = cost };
 
     // The Melee Attacks a Fight makes with a weapon: CLEAVE (X), else one.
     public int MeleeAttacksWith(int weapon) => IsActionAttack(weapon) ? 1 : Math.Max(1, weapon == 0 ? (HasMeleeWeapon ? MeleeWeaponCleave : 0) : SecondMeleeWeapon?.Cleave ?? 0);
@@ -529,7 +563,7 @@ public sealed record ModelProfile
         }
         if (kind == AttackKind.Ranged)
         {
-            var w = weapon == GrenadeWeapon ? Grenade! : SecondRangedWeapon!;
+            var w = weapon == GrenadeWeapon ? Grenade! : InfernoCost(weapon) is > 0 and var cost ? Inferno(cost) : SecondRangedWeapon!;
             return new ModelProfile(Movement, BaseRadius, w.Range, w.InjuryModifier, Armour, HasMeleeWeapon, MeleeInjuryModifier)
             {
                 RangedAlsoMelee = w.AlsoMelee,
@@ -567,6 +601,14 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurningInferno = BurningInferno,
+                RainingBlood = RainingBlood,
+                BloodMagic = BloodMagic,
+                BlackHeart = BlackHeart,
+                GloryLost = GloryLost,
+                Totemic = Totemic,
+                BeaconOfCorruption = BeaconOfCorruption,
+                MortalSuffering = MortalSuffering,
                 TemporalAssassin = TemporalAssassin,
                 Loudspeakers = Loudspeakers,
                 PuppetMaster = PuppetMaster,
@@ -643,6 +685,14 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurningInferno = BurningInferno,
+                RainingBlood = RainingBlood,
+                BloodMagic = BloodMagic,
+                BlackHeart = BlackHeart,
+                GloryLost = GloryLost,
+                Totemic = Totemic,
+                BeaconOfCorruption = BeaconOfCorruption,
+                MortalSuffering = MortalSuffering,
                 TemporalAssassin = TemporalAssassin,
                 Loudspeakers = Loudspeakers,
                 PuppetMaster = PuppetMaster,
@@ -719,6 +769,14 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurningInferno = BurningInferno,
+                RainingBlood = RainingBlood,
+                BloodMagic = BloodMagic,
+                BlackHeart = BlackHeart,
+                GloryLost = GloryLost,
+                Totemic = Totemic,
+                BeaconOfCorruption = BeaconOfCorruption,
+                MortalSuffering = MortalSuffering,
                 TemporalAssassin = TemporalAssassin,
                 Loudspeakers = Loudspeakers,
                 PuppetMaster = PuppetMaster,

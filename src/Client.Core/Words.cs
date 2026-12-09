@@ -48,6 +48,8 @@ public static class Words
         DecisionKind.CarryOnCharge => "carry the charge on round the target to within 1\" of another enemy, or stop in contact",
         DecisionKind.Bodyguard => "have a Bodyguard within 1\" take the hit, or not",
         DecisionKind.SpendBlessings => "spend Blessing Markers on the roll, or none",
+        DecisionKind.Perversion => "take Sin Markers off the demon instead of placing Blood Markers, or place them",
+        DecisionKind.CastSpell => "cast the spell before the roll, or not",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),

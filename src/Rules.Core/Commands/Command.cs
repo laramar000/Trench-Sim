@@ -136,6 +136,19 @@ public sealed record StayPut(Seat Seat) : Command;
 // DICE each on its own Success Roll, -1 INJURY DICE each on an Injury Roll against it.
 public sealed record SpendBlessings(Seat Seat, int Count) : Command;
 
+// Rules 1.1 (U150): Perversion of God's Law: of the BLOOD MARKERS just placed by a Court DEMONIC model with SIN MARKERS,
+// Count (0 to the offer's Most) take a SIN MARKER off it instead.
+public sealed record PervertLaw(Seat Seat, int Count) : Command;
+
+// Rules 1.1 (U151): before its roll, the model casts the spell it was offered (Black Heart or Blood Magic), or does not.
+public sealed record CastSpell(Seat Seat) : Command;
+
+public sealed record DeclineSpell(Seat Seat) : Command;
+
+// Rules 1.1 (U151): a Raining Blood ACTION: 1 BLOOD MARKER on each target (1 to 3 enemies within 18"), paid with as many
+// SIN MARKERS.
+public sealed record RainBlood(Seat Seat, ModelId Model, ImmutableArray<ModelId> Targets) : Command;
+
 // Roster stage R6b (U118): an ACTION the model takes on itself alone, a Risky Success Roll: Aim (+2 DICE to the roll; on
 // a Success its Ranged Attacks get +2 DICE for the rest of the activation) or Fortify (on a Success it has COVER until it
 // moves).

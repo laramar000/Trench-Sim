@@ -17,7 +17,7 @@ public static class ActionStats
         }
         var kind = mode is InteractionMode.Shoot or InteractionMode.Blast ? AttackKind.Ranged : AttackKind.Melee;
         var profile = weapon > 0 && owned.Has(kind, weapon) ? owned.Using(kind, weapon) : owned;
-        var second = ReferenceEquals(profile, owned) ? "" : weapon == ModelProfile.GrenadeWeapon ? " (grenades)" : " (2nd weapon)";
+        var second = ReferenceEquals(profile, owned) ? "" : ModelProfile.InfernoCost(weapon) is > 0 and var sins ? $" (Burning Inferno, {sins} Sin)" : weapon == ModelProfile.GrenadeWeapon ? " (grenades)" : " (2nd weapon)";
         var halved = state.MovementHalved ? " (halved after standing up)" : "";
         return mode switch
         {
@@ -41,6 +41,7 @@ public static class ActionStats
             InteractionMode.Hide => owned.Hides ? "Hide: touching terrain 1/2\" high, Risky roll at +1 DICE, then no shots or charges at it until it acts or an enemy comes within 1.5\"" : "Hide: not one of its abilities",
             InteractionMode.PuppetMaster => owned.PuppetMaster ? "Puppet Master: Risky; move another model within 12\" in sight up to D6\" in a straight line" : "Puppet Master: not one of its abilities",
             InteractionMode.Loudspeakers => owned.Loudspeakers ? "Loudspeakers: Risky, +2 DICE; friends within 8\" move up to 3\" at the nearest enemy" : "Loudspeakers: not one of its abilities",
+            InteractionMode.RainingBlood => owned.RainingBlood ? "Raining Blood: a spell, 1 to 3 Sin Markers; 1 Blood Marker on that many enemies within 18\"" : "Raining Blood: not one of its spells",
             InteractionMode.Split => owned.TemporalAssassin ? "Split Through Time: after its charge's Fight, fight a second enemy the charge could reach" : "Split Through Time: not one of its abilities",
             InteractionMode.SetMine => owned.SetsMines ? "Set Mine: touching a terrain piece up to 8\" by 8\", +2 DICE; MINED on a Success" : "Set Mine: not one of its abilities",
             InteractionMode.Defuse => owned.Defuses ? "Defuse Mine: touching a MINED piece, a Risky roll; no longer MINED on a Success" : "Defuse Mine: not one of its abilities",
