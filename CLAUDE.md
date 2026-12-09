@@ -950,3 +950,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Blessings on its own Success Roll (the opponent's Blood offer came first and closed it); `Reducer.MarkerOfferOwed` now
   asks Bodyguard, then Blessings, then Blood, as U145 says. Test `BlessingTests.BlessingsComeBeforeTheOpponentsMarkers`.
   Essentials 2,486/0.
+  Pushed de59d3f. Review pass 2: bot matches with the new abilities spread over the melee warbands (60 seeds), checked
+  by the Runner's rules, invariants and replay: all end; every new ability comes up. The bot never split through time:
+  it now does after its charge's Fight (`Bot`, first spot offered). Test `AbilitySoakTests`. Essentials 2,487/0.
+  Not covered: INFECTION MARKERS in the soak (the bot's warbands place none), and no UI check for the new actions.
