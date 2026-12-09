@@ -807,6 +807,22 @@ public class MatchReadinessTests
     [Fact]
     public void RulesOnePointOneKitIsPlayedOrNamed()
     {
+        // Living Battering Ram (U139) and Absorb (U141) travel as flags.
+        Assert.True(Loaded(Of("sultanate", "brazen-bull").MatchCheck()).BatteringRam);
+        var amalgam = Of("cult", "amalgam").MatchCheck();
+        Assert.True(Loaded(amalgam).Absorbs);
+        Assert.DoesNotContain(amalgam.PlayedWithout, w => w.Contains("Absorb", StringComparison.Ordinal));
+        // Mastery of the Elements (U140): the Alchemist needs its element; then every weapon has it.
+        var alchemist = Of("sultanate", "alchemist", "pistol", "trench-club");
+        Assert.Contains(alchemist.MatchCheck().Refused, r => r.Contains("Mastery of the Elements", StringComparison.Ordinal));
+        alchemist.ToggleUpgrade("mastery-gas");
+        var gas = alchemist.MatchCheck();
+        Assert.Empty(gas.Refused);
+        Assert.True(Loaded(gas).RangedWeaponKeywords.HasFlag(WeaponKeywords.Gas) && Loaded(gas).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Gas));
+        Assert.Contains(gas.PlayedWithout, w => w.Contains("Elemental Change", StringComparison.Ordinal));
+        alchemist.ToggleUpgrade("mastery-fire");
+        Assert.False(alchemist.MatchCheck().Ok);
+
         // Corrosive Ammunition gives its one gun ARMOUR PIERCING.
         var sapper = Of("sultanate", "sapper", "alaybozan", "corrosive-ammunition").MatchCheck();
         Assert.Empty(sapper.Refused);

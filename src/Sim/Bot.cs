@@ -182,6 +182,11 @@ public sealed class Bot(Random rng)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Hide);
         }
+        // Rules 1.1 (U139): ram right after charging when only enemies are within 1".
+        if (profile.BatteringRam && Rules.Core.TurnSequence.RamTargets(state, model.Id) is { Count: > 0 } rammed && rammed.All(t => state.FindModel(t)!.Seat != seat))
+        {
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Ram);
+        }
         // Roster stage R5j (U115): a Martyrdom Device is triggered when an enemy is within 3" (no random numbers).
         if (profile.Martyrdom && !model.MartyrdomSpent
             && Rules.Core.TurnSequence.MartyrdomHits(state, model.Id).Hit.Any(h => state.FindModel(h)!.Seat != seat))

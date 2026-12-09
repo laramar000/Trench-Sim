@@ -44,6 +44,9 @@ public enum PreviewKind
 
     // Hide ACTION (U126): the model itself, touching terrain at least 1/2" high.
     Hide,
+
+    // Rules 1.1 Living Battering Ram ACTION (U139): the model itself, right after a charge.
+    Ram,
 }
 
 // A point on the table, in inches.
@@ -123,6 +126,7 @@ public sealed record Preview(
         PreviewKind.Orthodoxy => "Enforce Orthodoxy",
         PreviewKind.LayHands => "Lay on Hands",
         PreviewKind.Hide => "Hide",
+        PreviewKind.Ram => "Battering Ram",
         _ => "Fight",
     };
 
@@ -808,6 +812,8 @@ public static class Previews
     public const string OrthodoxyFact = "Enforced Orthodoxy ACTION (Warbands p. 55): a Risky roll at +1 DICE; on a Success every Down friend within 8\" stands up; a Failure ends the activation.";
     public const string HandsFact = "Laying on of Hands ACTION (Warbands p. 53): a Success Roll; on a Success 1 Blood Marker comes off, 3 on a Critical.";
 
+    public const string RamFact = "Living Battering Ram ACTION (rules 1.1): right after a Charge, a Success Roll against every standing model within 1\", friend or foe (-1 DICE against a base of 40 mm or larger); on a Success that model is taken Down. Not Risky.";
+
     public const string HideFact = "Hide ACTION (Warbands p. 110): touching terrain at least 1/2\" high, a Risky roll at +1 DICE; on a Success " + Words.HideResult + "; a Failure ends the activation.";
 
     public static PreviewKind KindOf(SelfActionKind action) => action switch
@@ -816,6 +822,7 @@ public static class Previews
         SelfActionKind.Fortify => PreviewKind.Fortify,
         SelfActionKind.EnforcedOrthodoxy => PreviewKind.Orthodoxy,
         SelfActionKind.Hide => PreviewKind.Hide,
+        SelfActionKind.Ram => PreviewKind.Ram,
         _ => PreviewKind.LayHands,
     };
 
@@ -826,6 +833,7 @@ public static class Previews
         PreviewKind.Orthodoxy => SelfActionKind.EnforcedOrthodoxy,
         PreviewKind.LayHands => SelfActionKind.LayingOnHands,
         PreviewKind.Hide => SelfActionKind.Hide,
+        PreviewKind.Ram => SelfActionKind.Ram,
         _ => null,
     };
 
@@ -846,8 +854,13 @@ public static class Previews
                 SelfActionKind.Fortify => FortifyFact,
                 SelfActionKind.EnforcedOrthodoxy => OrthodoxyFact,
                 SelfActionKind.Hide => HideFact,
+                SelfActionKind.Ram => RamFact,
                 _ => HandsFact,
             });
+            if (action == SelfActionKind.Ram)
+            {
+                facts.Add($"Rolls against {string.Join(", ", TurnSequence.RamTargets(state, model).Select(t => t.Value))}.");
+            }
             if (action == SelfActionKind.EnforcedOrthodoxy)
             {
                 var stands = TurnSequence.OrthodoxyStands(state, model);
@@ -973,7 +986,7 @@ public static class Previews
                 }
                 return firstHands;
             }
-            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide:
+            case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram:
                 return SelfAction(state, seat, model, SelfActionOf(kind)!.Value).Refusal;
             case PreviewKind.Detonate:
                 return Detonate(state, seat, model).Refusal;

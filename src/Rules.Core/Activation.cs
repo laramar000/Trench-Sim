@@ -79,6 +79,7 @@ public static class Activation
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Fortify));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.EnforcedOrthodoxy));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Hide));
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Ram));
             }
             // Roster stage R5i (U114): Piston Legs' Grind to Dust ACTION; roster stage R6d (U120): a Trample ACTION.
             if (profile.GrindsToDust)

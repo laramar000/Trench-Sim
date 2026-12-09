@@ -16,7 +16,8 @@ public static class RosterValidator
     // Roster stage R6f (U122): the Legionnaire upgrades, and upgrades one model cannot have together (Warbands pp. 112, 84).
     private static readonly string[] Legionnaires = ["legionnaire-ranged", "legionnaire-melee"];
 
-    private static readonly (string, string)[] ExclusiveUpgrades = [("legionnaire-ranged", "legionnaire-melee"), ("kavass", "light-skirmisher")];
+    private static readonly (string, string)[] ExclusiveUpgrades = [("legionnaire-ranged", "legionnaire-melee"), ("kavass", "light-skirmisher"),
+        ("mastery-fire", "mastery-gas"), ("mastery-fire", "mastery-shrapnel"), ("mastery-gas", "mastery-shrapnel")];
 
     public static RosterCheck Check(WarbandRoster roster, Faction faction, Catalogue catalogue)
     {

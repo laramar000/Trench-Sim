@@ -406,6 +406,8 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.Absorbs)),
+            (typeof(ModelProfile), nameof(ModelProfile.BatteringRam)),
             (typeof(ModelProfile), nameof(ModelProfile.PathOfRighteousness)),
             (typeof(ModelProfile), nameof(ModelProfile.ForwardPositions)),
             (typeof(SpendMarkers), nameof(SpendMarkers.Bloodbath)),

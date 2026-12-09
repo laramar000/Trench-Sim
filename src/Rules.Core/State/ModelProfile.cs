@@ -254,6 +254,12 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Absorb (U141): each time a model within 1" is taken Out of Action, 1 BLOOD MARKER comes off it, or its TOUGH comes back when that model was on a 40 mm base or larger.
+    public bool Absorbs { get; init; }
+
+    // Rules 1.1 Living Battering Ram ACTION (U139): right after a Charge ACTION, a Success Roll against every model within 1"; on a Success it is taken Down.
+    public bool BatteringRam { get; init; }
+
     // Rules 1.1 Path of Righteousness (U138): friendly PILGRIM models starting a Dash within 6" ignore the PILGRIM Dash limit.
     public bool PathOfRighteousness { get; init; }
 
@@ -525,6 +531,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Absorbs = Absorbs,
+                BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
@@ -587,6 +595,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Absorbs = Absorbs,
+                BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
                 EnforcesOrthodoxy = EnforcesOrthodoxy,
@@ -649,6 +659,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Absorbs = Absorbs,
+                BatteringRam = BatteringRam,
                 PathOfRighteousness = PathOfRighteousness,
                 ForwardPositions = ForwardPositions,
             EnforcesOrthodoxy = EnforcesOrthodoxy,

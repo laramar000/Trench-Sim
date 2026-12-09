@@ -123,9 +123,44 @@ public static class Reducer
         next = Unhide(state, e, next);
         // Roster stage R5g (U112): BLOOD MARKERS this event owes the enemies near a Crown or Damned Pact bearer.
         next = Burns(state, e, next);
+        // Rules 1.1 Absorb (U141).
+        next = Absorbs(state, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
     }
+
+    // Rules 1.1 Absorb (U141): each model this event took Out of Action heals every model with Absorb within 1" of where it
+    // was: its TOUGH comes back when the fallen model was on a base of 40 mm or larger and its TOUGH was used (read as the
+    // better of the two, so no decision is asked), otherwise 1 BLOOD MARKER comes off. Done here, after any event, as
+    // Unhide is: no event of its own.
+    private static MatchState Absorbs(MatchState before, MatchState after)
+    {
+        if (after.Setup is not { } setup || !setup.Models.Any(m => m.Profile is { Absorbs: true }))
+        {
+            return after;
+        }
+        foreach (var fallen in before.Models)
+        {
+            if (fallen.Status == ModelStatus.OutOfAction || after.FindModel(fallen.Id) is not { Status: ModelStatus.OutOfAction } || Board.BodyOf(before, fallen) is not { } where)
+            {
+                continue;
+            }
+            var large = LargeBase(before, fallen.Id);
+            foreach (var absorber in after.Models.Where(m => m.Id != fallen.Id && m.Status != ModelStatus.OutOfAction && setup.ProfileOf(m.Id) is { Absorbs: true }).ToList())
+            {
+                if (Board.BodyOf(after, absorber) is not { } body || !Measure.IsWithin(where, body, AbsorbReach))
+                {
+                    continue;
+                }
+                var healed = large && absorber.ToughSpent ? absorber with { ToughSpent = false }
+                    : absorber.BloodMarkers > 0 ? absorber with { BloodMarkers = absorber.BloodMarkers - 1 } : absorber;
+                after = TurnRules.WithModel(after, healed);
+            }
+        }
+        return after;
+    }
+
+    private static readonly Length AbsorbReach = Length.FromInches(1);
 
     // A move that leaves the spot counts even when it ends there again.
     private static MatchState Undig(MatchState state, GameEvent e)
@@ -655,6 +690,7 @@ public static class Reducer
             Aiming = false,
             CounterCharging = false,
             MovementHalved = false,
+            ActionsAtCharge = ActionsTaken.None,
         };
         // Hateful (U125): a standing Hateful model must charge (a Down one once it has stood up: OnModelStoodUp).
         return started with { MustCharge = Board.HatefulTarget(started, started.FindModel(e.Model)!) };
@@ -679,7 +715,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -913,18 +949,24 @@ public static class Reducer
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
             : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER; no other ACTION has a target.");
         Require(e.Action != SelfActionKind.Hide || HideRefusal(state, model) is null, "A Hide ACTION needs the model in contact with terrain at least 1/2\" high.");
+        Require(e.Action != SelfActionKind.Ram || RamRefusal(state, model) is null, "A Living Battering Ram ACTION comes right after a Charge ACTION, with a model within 1\".");
         return state with
         {
             Actions = state.Actions | SelfActionFlag(e.Action),
-            InProgress = new RollInProgress(RollStage.SelfRoll, e.Model, Target: e.Target, BonusDice: SelfActionBonus(state.Setup!.ProfileOf(e.Model)!, e.Action), SelfAction: e.Action),
+            InProgress = new RollInProgress(RollStage.SelfRoll, e.Model, Target: e.Target, BonusDice: SelfActionBonus(state.Setup!.ProfileOf(e.Model)!, e.Action), SelfAction: e.Action,
+                BlastQueue: e.Action == SelfActionKind.Ram ? RamTargets(state, model) : default),
         };
     }
 
     private static MatchState OnSelfActionRolled(MatchState state, SelfActionRolled e)
     {
-        Require(state.InProgress is { Stage: RollStage.SelfRoll } p && p.Actor == e.Model && p.SelfAction == e.Action && p.Target == e.Target && state.Pending is null, "No such ACTION roll is waiting.");
+        Require(state.InProgress is { Stage: RollStage.SelfRoll } p && p.Actor == e.Model && p.SelfAction == e.Action && (p.Target == e.Target || e.Action == SelfActionKind.Ram) && state.Pending is null, "No such ACTION roll is waiting.");
         var progress = state.InProgress!;
         var model = state.FindModel(e.Model)!;
+        if (e.Action == SelfActionKind.Ram)
+        {
+            return OnRamRolled(state, e, progress);
+        }
         Require(e.Check.Risky == SelfActionRisky(state, model, e.Action) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The ACTION's Success Roll is Risky (never for Laying on of Hands), with the spent markers as penalty dice.");
         var stood = e.Succeeded && e.Action == SelfActionKind.EnforcedOrthodoxy ? OrthodoxyStands(state, model) : [];
@@ -952,9 +994,52 @@ public static class Reducer
         }
     }
 
+    // Rules 1.1 Living Battering Ram (U139): one Success Roll per model within 1" when the ACTION was declared, in the setup's
+    // order (RollInProgress.BlastQueue holds those still to roll); -1 DICE against a model on a base of 40 mm or larger, the
+    // spent BLOOD MARKERS as penalty dice on each. On a Success or a Critical the model is taken Down. Not Risky.
+    private static MatchState OnRamRolled(MatchState state, SelfActionRolled e, RollInProgress progress)
+    {
+        Require(!progress.BlastQueue.IsDefaultOrEmpty && e.Target == progress.BlastQueue[0] && e.StoodUp.IsEmpty && e.Removed == 0,
+            "The Living Battering Ram rolls against each model within 1\" in turn.");
+        var target = state.FindModel(e.Target!.Value)!;
+        Require(!e.Check.Risky && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
+            "The Living Battering Ram's roll is a plain Success Roll, -1 DICE against a base of 40 mm or larger.");
+        var rest = progress.BlastQueue.RemoveAt(0);
+        var next = state with { InProgress = rest.IsEmpty ? null : progress with { BlastQueue = rest } };
+        return e.Succeeded && target.Status == ModelStatus.Standing ? TurnRules.WithModel(next, target with { Status = ModelStatus.Down }) : next;
+    }
+
+    // Rules 1.1 (U139): why a Living Battering Ram ACTION cannot be taken now, or null: only right after this activation's
+    // Charge ACTION (no other ACTION since), and only with a Standing model within 1".
+    internal static string? RamRefusal(MatchState state, ModelState model)
+    {
+        if (!state.Actions.HasFlag(ActionsTaken.Charge) || state.Actions != state.ActionsAtCharge)
+        {
+            return "A Living Battering Ram ACTION is taken right after a Charge ACTION, before any other ACTION.";
+        }
+        return RamTargets(state, model).IsEmpty ? "There is no standing model within 1\" to ram." : null;
+    }
+
+    // The Standing models on the battlefield within 1" of the rammer, friend or foe, in the setup's order.
+    internal static ImmutableArray<ModelId> RamTargets(MatchState state, ModelState model) =>
+        Board.BodyOf(state, model) is { } from
+            ? [.. state.Models.Where(m => m.Id != model.Id && m.Status == ModelStatus.Standing && Board.BodyOf(state, m) is { } body && Measure.IsWithin(from, body, RamReach)).Select(m => m.Id)]
+            : [];
+
+    private static readonly Length RamReach = Length.FromInches(1);
+
+    // -1 DICE against a model on a base of 40 mm or larger.
+    internal static int RamPenalty(MatchState state, ModelId target) => LargeBase(state, target) ? 1 : 0;
+
+    // A base of 40 mm or larger (rules 1.1: Living Battering Ram, Absorb), by the radius content reads for 40 mm.
+    internal static bool LargeBase(MatchState state, ModelId model) => state.Setup!.ProfileOf(model)!.BaseRadius >= LargeRadius;
+
+    private static readonly Length LargeRadius = Length.FromThousandths(Length.FromMillimetres(40).Thousandths / 2);
+
     internal static ActionsTaken SelfActionFlag(SelfActionKind action) => action switch
     {
         SelfActionKind.Hide => ActionsTaken.Hide,
+        SelfActionKind.Ram => ActionsTaken.Ram,
         SelfActionKind.Aim => ActionsTaken.Aim,
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
@@ -964,6 +1049,7 @@ public static class Reducer
     internal static bool HasSelfAction(ModelProfile profile, SelfActionKind action) => action switch
     {
         SelfActionKind.Hide => profile.Hides,
+        SelfActionKind.Ram => profile.BatteringRam,
         SelfActionKind.Aim => profile.Aims,
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
@@ -984,7 +1070,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action != SelfActionKind.LayingOnHands;
+        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -1634,7 +1720,7 @@ public static class Reducer
         var charged = Board.TracksCharges(state.Setup) && !state.ChargedThisTurn.Contains(e.Model) ? state.ChargedThisTurn.Add(e.Model) : state.ChargedThisTurn;
         // Roster stage R6c (U119): Counter-Charge, when the Charge is the activation's first ACTION.
         var counter = profile.CounterCharge && state.Actions == ActionsTaken.None;
-        return state with { Actions = state.Actions | ActionsTaken.Charge, InProgress = new RollInProgress(stage, e.Model, e.Target), ChargedThisTurn = charged, CounterCharging = state.CounterCharging || counter, MustCharge = null };
+        return state with { Actions = state.Actions | ActionsTaken.Charge, InProgress = new RollInProgress(stage, e.Model, e.Target), ChargedThisTurn = charged, CounterCharging = state.CounterCharging || counter, MustCharge = null, ActionsAtCharge = state.Setup!.ProfileOf(e.Model)!.BatteringRam ? state.Actions | ActionsTaken.Charge : ActionsTaken.None };
     }
 
     // Hateful (U125): says which enemy the activating model must charge; the rules worked it out when the activation began.

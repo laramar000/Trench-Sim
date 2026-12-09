@@ -915,3 +915,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   with none in sight) and Path of Righteousness (`ModelProfile.PathOfRighteousness`, the Castigator: lifts it within 6");
   `TurnSequence.PilgrimDashRefusal` shared by the server and the preview. Tests `PilgrimDashTests`,
   `PilgrimDashPreviewTests`.
+  Pushed df7090b. Done: U139 Living Battering Ram ACTION (`SelfActionKind.Ram`, `ModelProfile.BatteringRam`,
+  `MatchState.ActionsAtCharge` set only for a rammer; one `SelfActionRolled` per model within 1", target Down on a
+  Success; action bar "Battering Ram", no key), U140 Mastery of the Elements as free roster upgrades
+  `mastery-fire/gas/shrapnel` (Elemental Change ACTION still named), U141 Absorb (`ModelProfile.Absorbs`,
+  `Reducer.Absorbs` after every event). Tests `BatteringRamTests`, `AbsorbTests`, readiness.

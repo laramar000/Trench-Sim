@@ -413,6 +413,14 @@ public static class UnitPanel
         {
             parts.Add("PILGRIM: its Dash must go towards an enemy in sight");
         }
+        if (p.Absorbs)
+        {
+            parts.Add("Absorb: a model taken Out of Action within 1\" heals 1 Blood Marker (or TOUGH back, from a 40 mm base)");
+        }
+        if (p.BatteringRam)
+        {
+            parts.Add("Living Battering Ram ACTION (action bar): right after a charge, Down each model within 1\" on a Success");
+        }
         if (p.PathOfRighteousness)
         {
             parts.Add("Path of Righteousness: PILGRIM friends dashing within 6\" go where they like");

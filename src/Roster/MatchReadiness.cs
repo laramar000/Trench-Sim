@@ -139,6 +139,12 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Absorb (U141): each time a model within 1" is taken Out of Action, 1 BLOOD MARKER comes off it, or its TOUGH comes back when that model was on a 40 mm base or larger.
+    public bool Absorbs { get; init; }
+
+    // Rules 1.1 Living Battering Ram ACTION (U139): right after a Charge ACTION, a Success Roll against every model within 1"; on a Success it is taken Down.
+    public bool BatteringRam { get; init; }
+
     // Rules 1.1 Path of Righteousness (U138): friendly PILGRIM models starting a Dash within 6" ignore the PILGRIM Dash limit.
     public bool PathOfRighteousness { get; init; }
 
@@ -227,7 +233,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -295,7 +301,7 @@ public static class MatchReadiness
     // Roster stage R6f (U122): what an upgrade the engine plays gives, beside its keywords (STRONG, FEAR): Ranged or Melee
     // DICE, a Melee Characteristic set to a number (Kavass: +0 instead of -1), +1 DICE to the Dash roll, Counter-Charge,
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
-    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false);
+    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
@@ -308,6 +314,10 @@ public static class MatchReadiness
         ["forward-position"] = new(),
         ["unseen-advance"] = new(),
         ["trench-mole"] = new(),
+        // Rules 1.1 Mastery of the Elements (U140): the Alchemist's element, chosen in the roster; all its weapons gain it.
+        ["mastery-fire"] = new(Element: "Fire"),
+        ["mastery-gas"] = new(Element: "Gas"),
+        ["mastery-shrapnel"] = new(Element: "Shrapnel"),
         ["acolyte"] = new(),
         ["cleave"] = new(Cleave: 2),
         // The Silahdar (a Wall Garrison variant, not changed by rules 1.1) keeps STRONG and Counter-Charge.
@@ -385,6 +395,7 @@ public static class MatchReadiness
             }
             var baseMm = entry.BaseWidthMm;
             var (upgradeDash, upgradeCounter, upgradeMehteran, upgradeCleave, upgradeHunts) = (false, false, false, 0, false);
+            string? element = null;
             foreach (var upgradeId in model.Upgrades)
             {
                 // Roster stage R5j (U115): the Martyrdom Device upgrade is played (its Trigger ACTION).
@@ -413,6 +424,7 @@ public static class MatchReadiness
                     upgradeMehteran |= played.Mehteran;
                     upgradeHunts |= played.Hunts;
                     upgradeCleave = Math.Max(upgradeCleave, played.Cleave);
+                    element = played.Element ?? element;
                     if (played.BaseFor == entry.Id)
                     {
                         baseMm = ZealotBaseMm;
@@ -663,9 +675,21 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                Absorbs = abilities.Contains(AbsorbAbility),
+                BatteringRam = abilities.Contains(BatteringRam),
                 PathOfRighteousness = abilities.Contains(PathOfRighteousness),
                 ForwardPositions = abilities.Contains(ForwardPositions),
             };
+            // Rules 1.1 Mastery of the Elements (U140): every weapon gains the chosen keyword (after its AMMUNITION).
+            if (abilities.Contains(MasteryOfTheElements))
+            {
+                if (element is null)
+                {
+                    refused.Add($"{who}: choose its element for Mastery of the Elements (FIRE, GAS or SHRAPNEL)");
+                    continue;
+                }
+                ready = WithElement(ready, element);
+            }
             models.Add(Unburdened(ready, abilities, grenade));
         }
         return new MatchReady(models, refused, without.Distinct().ToList(), check.Problems);
@@ -737,6 +761,9 @@ public static class MatchReadiness
     private const string Mehteran = "Mehterân";
     private const string ForwardPositions = "Forward Positions";
     private const string PathOfRighteousness = "Path of Righteousness";
+    private const string BatteringRam = "Living Battering Ram ACTION";
+    private const string MasteryOfTheElements = "Mastery of the Elements";
+    private const string AbsorbAbility = "Absorb";
     private const string Corpulent = "Corpulent";
     private const string ArtificialLife = "Artificial Life";
     // Roster stage R6d (U120).
@@ -779,7 +806,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, MasteryOfTheElements, AbsorbAbility,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
@@ -1030,6 +1057,20 @@ public static class MatchReadiness
             return (null, null);
         }
         return takers[0].i == 0 ? (ammo, null) : (null, ammo);
+    }
+
+    // Rules 1.1 Mastery of the Elements (U140): the element on every weapon the model has.
+    private static ReadyModel WithElement(ReadyModel model, string element)
+    {
+        IReadOnlyList<string> Add(IReadOnlyList<string> keywords) => keywords.Contains(element) ? keywords : [.. keywords, element];
+        return model with
+        {
+            RangedWeaponKeywords = model.RangeInches > 0 ? Add(model.RangedWeaponKeywords) : model.RangedWeaponKeywords,
+            MeleeWeaponKeywords = model.HasMeleeWeapon ? Add(model.MeleeWeaponKeywords) : model.MeleeWeaponKeywords,
+            SecondRangedWeapon = model.SecondRangedWeapon is { } r ? r with { Keywords = Add(r.Keywords) } : null,
+            SecondMeleeWeapon = model.SecondMeleeWeapon is { } m ? m with { Keywords = Add(m.Keywords) } : null,
+            Grenade = model.Grenade is { } g ? g with { Keywords = Add(g.Keywords) } : null,
+        };
     }
 
     private static IReadOnlyList<string> WithAmmunition(IReadOnlyList<string> keywords, Ammo? ammo) =>

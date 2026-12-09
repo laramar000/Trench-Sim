@@ -199,6 +199,10 @@ public static partial class TurnSequence
             return new(ReasonCode.ActionAlreadyTaken, $"A {c.Action} ACTION can be taken only once per activation.", RefActions);
         }
         // Hide ACTION (U126): only in contact with terrain at least 1/2" high.
+        if (c.Action == SelfActionKind.Ram && Reducer.RamRefusal(state, actor!) is { } ramWhy)
+        {
+            return new(ReasonCode.ActionExcluded, ramWhy, RefRam);
+        }
         if (c.Action == SelfActionKind.Hide && Reducer.HideRefusal(state, actor!) is { } hideWhy)
         {
             return new(ReasonCode.NotAgainstTerrain, hideWhy, Board.RefHide);
@@ -213,6 +217,14 @@ public static partial class TurnSequence
     }
 
     public const string RefSelfAction = "Warbands pp. 28, 33, 53, 55, 85, 110";
+    public const string RefRam = "1.1, Brazen Bull";
+
+    // Rules 1.1 (U139): the standing models a Living Battering Ram would roll against now, in order.
+    public static IReadOnlyList<ModelId> RamTargets(MatchState state, ModelId model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        return state.FindModel(model) is { } m ? Reducer.RamTargets(state, m) : [];
+    }
 
     // Roster stage R6b: the bonus dice of an Aim or Fortify roll, and what a successful Aim adds to the model's shots now.
     public static int SelfActionDice(SelfActionKind action) => action == SelfActionKind.Aim ? Reducer.AimDice : 0;
@@ -779,6 +791,14 @@ public static partial class TurnSequence
                 {
                     EndForRisky(run, progress.Actor);
                 }
+                return true;
+            }
+            case RollStage.SelfRoll when progress.SelfAction == SelfActionKind.Ram:
+            {
+                // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
+                var target = progress.BlastQueue[0];
+                var roll = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: false);
+                run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
             case RollStage.SelfRoll:

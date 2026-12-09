@@ -93,6 +93,11 @@ public static class StateHash
         {
             Line(sb, "mustCharge", mustCharge.Value);
         }
+        // Rules 1.1 (U139): set only for a model with Living Battering Ram.
+        if (state.ActionsAtCharge != ActionsTaken.None)
+        {
+            Line(sb, "actionsAtCharge", (int)state.ActionsAtCharge);
+        }
         if (!state.MarkersOwed.IsDefaultOrEmpty)
         {
             Line(sb, "markersOwed", string.Join(";", state.MarkersOwed.Select(o => $"{o.Source.Value}>{string.Join(",", o.Targets.Select(t => t.Value))}")));
@@ -284,6 +289,8 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.Absorbs ? ",absorbs=yes" : "")
+            + (p.BatteringRam ? ",batteringram=yes" : "")
             + (p.PathOfRighteousness ? ",pathofrighteousness=yes" : "")
             + (p.ForwardPositions ? ",forwardpositions=yes" : "")
             + (p.Horde ? ",horde=yes" : "")

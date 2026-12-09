@@ -93,6 +93,7 @@ public static class Words
         SelfActionKind.Fortify => "Fortify",
         SelfActionKind.EnforcedOrthodoxy => "Enforced Orthodoxy",
         SelfActionKind.Hide => "Hide",
+        SelfActionKind.Ram => "Living Battering Ram",
         _ => "Laying on of Hands",
     };
 
@@ -109,6 +110,7 @@ public static class Words
         SelfActionKind.Fortify => "FORTIFIES",
         SelfActionKind.EnforcedOrthodoxy => "ENFORCES ORTHODOXY",
         SelfActionKind.Hide => "HIDES",
+        SelfActionKind.Ram => "RAMS",
         _ => "LAYS ON HANDS",
     };
 
@@ -118,6 +120,7 @@ public static class Words
         SelfActionKind.Fortify => ("FORTIFIED", "FORTIFY FAILED"),
         SelfActionKind.EnforcedOrthodoxy => ("ORTHODOXY ENFORCED", "ORTHODOXY FAILED"),
         SelfActionKind.Hide => ("HIDDEN", "HIDE FAILED"),
+        SelfActionKind.Ram => ("KNOCKED DOWN", "STANDS FIRM"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
@@ -130,6 +133,7 @@ public static class Words
         SelfActionKind.Aim => "its Ranged Attacks get +2 DICE this activation",
         SelfActionKind.Fortify => "it has COVER until it moves",
         SelfActionKind.Hide => HideResult,
+        SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };

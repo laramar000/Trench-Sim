@@ -71,6 +71,7 @@ public enum ActionsTaken
     Orthodoxy = 4096, // roster stage R6e (U121): an Enforced Orthodoxy ACTION
     LayingOnHands = 8192, // roster stage R6e (U121): a Laying on of Hands ACTION
     Hide = 16384, // Hide ACTION (U126)
+    Ram = 32768, // rules 1.1 Living Battering Ram ACTION (U139)
 }
 
 public enum RollStage
@@ -111,6 +112,7 @@ public enum SelfActionKind
     EnforcedOrthodoxy, // roster stage R6e (U121)
     LayingOnHands,     // roster stage R6e (U121): with a Target
     Hide,              // U126: against terrain at least 1/2" high
+    Ram,               // rules 1.1 (U139): Living Battering Ram, right after a Charge ACTION
 }
 
 public enum AttackKind
@@ -276,6 +278,10 @@ public sealed record MatchState
     // Hateful (U125): the enemy the active model must take a Charge ACTION at before anything else this activation; null
     // when it need not.
     public ModelId? MustCharge { get; init; }
+
+    // Rules 1.1 (U139): the ACTIONS taken when this activation's Charge ACTION was declared, Charge included; a Living
+    // Battering Ram ACTION may follow only while no other ACTION has been taken since. None otherwise; hashed when set.
+    public ActionsTaken ActionsAtCharge { get; init; }
 
     public SeatState SeatFor(Seat seat) => seat == Seat.One ? One : Two;
 

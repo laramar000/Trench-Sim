@@ -120,7 +120,36 @@
     "page": 82
    },
    "status": "verified",
-   "naming": "rename"
+   "naming": "rename",
+   "upgrades": [
+    {
+     "id": "mastery-fire",
+     "name": "Mastery: FIRE",
+     "cost": {
+      "amount": 0,
+      "currency": "ducats"
+     },
+     "note": "Mastery of the Elements: all its weapons gain FIRE; choose one before the match (U140)"
+    },
+    {
+     "id": "mastery-gas",
+     "name": "Mastery: GAS",
+     "cost": {
+      "amount": 0,
+      "currency": "ducats"
+     },
+     "note": "Mastery of the Elements: all its weapons gain GAS; choose one before the match (U140)"
+    },
+    {
+     "id": "mastery-shrapnel",
+     "name": "Mastery: SHRAPNEL",
+     "cost": {
+      "amount": 0,
+      "currency": "ducats"
+     },
+     "note": "Mastery of the Elements: all its weapons gain SHRAPNEL; choose one before the match (U140)"
+    }
+   ]
   },
   {
    "id": "assassin",
@@ -1675,6 +1704,33 @@
         }
        ],
        "note": "+1 DICE to the warband's Morale Checks while it stands; Shaken does not make rolls Risky"
+      },
+      {
+       "id": "mastery-fire",
+       "name": "Mastery: FIRE",
+       "cost": {
+        "amount": 0,
+        "currency": "ducats"
+       },
+       "note": "Mastery of the Elements: all its weapons gain FIRE; choose one before the match (U140)"
+      },
+      {
+       "id": "mastery-gas",
+       "name": "Mastery: GAS",
+       "cost": {
+        "amount": 0,
+        "currency": "ducats"
+       },
+       "note": "Mastery of the Elements: all its weapons gain GAS; choose one before the match (U140)"
+      },
+      {
+       "id": "mastery-shrapnel",
+       "name": "Mastery: SHRAPNEL",
+       "cost": {
+        "amount": 0,
+        "currency": "ducats"
+       },
+       "note": "Mastery of the Elements: all its weapons gain SHRAPNEL; choose one before the match (U140)"
       }
      ],
      "note": "each Secret of the House at most once in the warband"

@@ -92,15 +92,15 @@ Readings are in U135.
 | Sultanate: Thunder Bombard +1 DICE | Data (the weapon is not played) | Data |
 | Sultanate: Yuzbasi 75 ducats and always STRONG; Janissary Veteran 5 ducats for Mehteran; Janissaries swap Counter-Charge for Mehteran | Played (U135) | Done |
 | Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
-| Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is named | Data |
-| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Not played | Not modelled |
+| Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is built (U139) | Done |
+| Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Temporal Assassin and Time Slip not played | Not modelled |
 | Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
 | Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Wording (Infection Markers are not built) | Not modelled |
 | Cult: Plague Knight must have armour | Already checked by the builder | Done |
 | Cult: Fly Thralls removed; Thralls take strains (Bursting Gut, Swarm Host, Leech Grip, Tapeworm Throng) | Fly Thrall gone; strains are upgrades; Swarm Host refused in matches, the others named | Data |
-| Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb and the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
+| Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb built (U141); the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
 | Court: Bound Gatling Gun, Iron Maiden Flail, Jaws of Iron, Sin Vessel | New kit | Data |
 | Court: Arquebus 18"/Melee; Forked Abyssal Sword 35; Serpent Assault Gun 45; Ophidian Rifle IGNORE COVER and LONG RANGE; Restraining Muzzle; Torture Instrument 10 ducats, DEMONIC only, Torture ACTION | Data | Done |
 | Court: spells paid with SIN MARKERS, Mortal Suffering, Perversion of God's Law, Black Heart and Raining Blood for every list, Slavemaster wording | Faction rules and powers in the data; spells are not played | Not modelled |
