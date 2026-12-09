@@ -973,4 +973,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   engine could); now "Burning Inferno at a point, N Sin" entries (no key). Test `InfernoMenuTests`. A declined Blood
   Magic is asked again on a blast's next model (left as is: the bot always casts).
   Essentials 2,502/0. UI checks (Linux, xvfb) after both passes: abilities 17 PASS, 0 FAIL, 2 NOT TESTED (dice); hotseat
-  47 PASS, 0 FAIL. No UI check drives the new Court bars or Raining Blood picking (unit tests only).
+  47 PASS, 0 FAIL. No Godot UI check drives the new Court bars or Raining Blood picking; `CourtBarsTests`
+  drives them through Interaction in bot-match states (bars offer exactly the legal answers; picks add, drop, keep 3).
+  Essentials 2,504/0.
