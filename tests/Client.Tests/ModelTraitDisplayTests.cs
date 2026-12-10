@@ -420,7 +420,7 @@ public class ModelTraitDisplayTests
                     var interaction = new Interaction();
                     interaction.Update(state, bearer.Seat);
                     Assert.Contains(InteractionMode.Detonate, interaction.Available);
-                    Assert.StartsWith($"  {t.Model} detonates its Martyrdom Device: Injury Rolls for ", EventText.Line(t), StringComparison.Ordinal);
+                    Assert.StartsWith($"  {t.Model} detonates (Martyrdom Device or Bursting Gut): Injury Rolls for ", EventText.Line(t), StringComparison.Ordinal);
                     Assert.Equal(("DETONATES", EventKind.Injury), (EventText.Compact(t).Verb, EventText.Kind(t)));
                     Assert.Equal(EventText.Describe(t), Narrator.Describe(t));
                     devices++;

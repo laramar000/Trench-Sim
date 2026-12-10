@@ -3973,7 +3973,7 @@ public partial class UiCheck : Node
         (InteractionMode.Orthodoxy, Key.Y, "Enforced Orthodoxy:", Previews.OrthodoxyFact, "Confirm orthodoxy", "declares an Enforced Orthodoxy ACTION"),
         (InteractionMode.LayHands, Key.Z, "Laying on of Hands:", Previews.HandsFact, "Confirm laying on of hands", "declares a Laying on of Hands ACTION"),
         (InteractionMode.Treat, Key.H, "Treat:", Previews.TreatFact, "Confirm treat", "declares a Treat ACTION"),
-        (InteractionMode.Detonate, Key.B, "Detonate:", Previews.MartyrdomFact, "Confirm detonation", "detonates its Martyrdom Device"),
+        (InteractionMode.Detonate, Key.B, "Detonate:", Previews.MartyrdomFact, "Confirm detonation", "detonates (Martyrdom Device or Bursting Gut)"),
     ];
 
     private readonly Dictionary<InteractionMode, string> _abilityKeyResults = [];      // the key itself: "" when right

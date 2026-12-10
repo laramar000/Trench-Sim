@@ -1018,3 +1018,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   messages at exit, an engine shutdown warning; its 15 checks passed).
   Then (Stop hook: build all, then 2 passes): U156 Bursting Gut built (Burst ACTION on the Martyrdom code, `RollInProgress.Gut`,
   `GutSpent`; tests `BurstingGutTests`); the reaction to an enemy's move is not played (page text needed). Essentials 2,519/0.
+  Review passes over U154-U156: pass 1 (code read) found only the detonation log line, now "detonates (Martyrdom Device
+  or Bursting Gut)"; pass 2 ran the ability soak at 300 seeds (its mix now gives BurstingGut and AlchemicalFire, expects
+  GutSpent), the Court soak at 200 and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Essentials
+  2,519/0. Not built yet (engine work): Abyssal Claws, Elemental Change, Oracle Beast Cloak, Flame Cannon, the gut's reaction.
