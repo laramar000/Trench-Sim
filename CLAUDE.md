@@ -1137,4 +1137,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (`DeedState.Summits`); infiltrators keep 3" from Objectives. Towers of different heights allowed more than 1" apart;
   the map check reaches a tower Objective within 1". CLI `priority <obj>`, `dive`, `jump`. Tests `HighGroundTests`,
   `HighGroundDeedTests`, `HighGroundSoakTests` (40 bot matches), `PriorityWireTests`. Essentials 2,626/0. Bots seldom
-  climb (1 dive in 120 probe matches), so the tower deeds are unit-tested. Not built: Back to the Mud. No UI check run.
+  climb (1 dive in 120 probe matches), so the tower deeds are unit-tested. Not built: Back to the Mud. Pushed b8cb1d3.
+  Review pass 1 (code read: dive bonus lasts to the next Melee Attack as p. 41 says, fresh InProgress per attack, picks
+  redacted on rejoin too): no fault. Pass 2: 400 more bot matches on the map (seeds 21-220, Runner invariants and replay):
+  all end, 4 charges down a tower, 2 falls. Hot-seat UI group with `--scenario ranged-high-ground` (Linux, xvfb): 47 PASS,
+  0 FAIL; both seats were asked for and answered the Top Priority in the window.
