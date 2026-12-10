@@ -1692,7 +1692,7 @@ public sealed class Interaction
         FightModel { Weapon: ModelProfile.GrindWeapon } g => $"Grind {g.Target.Value} to dust with {g.Model.Value}",
         FightModel { Weapon: ModelProfile.TrampleWeapon } t => $"Trample {t.Target.Value} with {t.Model.Value}",
         FightModel f => $"Fight {f.Target.Value} with {f.Model.Value}",
-        TriggerMartyrdom d => $"Detonate the Martyrdom Device of {d.Model.Value}",
+        TriggerMartyrdom d => $"Detonate {d.Model.Value} (Martyrdom Device or Bursting Gut)",
         TakeSelfAction a => a.Target is { } on ? $"{Client.Core.Words.SelfAction(a.Action)} on {on.Value} with {a.Model.Value}" : $"{Client.Core.Words.SelfAction(a.Action)} with {a.Model.Value}",
         TreatModel t => $"Treat {t.Target.Value} with {t.Model.Value} ({(t.Choice == TreatChoice.StandUp ? "stand up" : "remove 1 Blood Marker")})",
         _ => preview.Verb,

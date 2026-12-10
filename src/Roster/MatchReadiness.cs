@@ -139,6 +139,9 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U156): a Plague Thrall's Bursting Gut: a Burst ACTION (the Trigger ACTION): every other model within 3" takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS, then the Thrall is taken Out of Action.
+    public bool BurstingGut { get; init; }
+
     // Rules 1.1 (U155): the Shadow-walker spell (cost 2): before its Retreat, enemies get no free strikes.
     public bool ShadowWalker { get; init; }
 
@@ -308,7 +311,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -369,6 +372,8 @@ public static class MatchReadiness
 
     // Roster stage R5j (U115): the upgrade that gives the Trigger Martyrdom Device ACTION.
     public const string MartyrdomUpgrade = "martyrdom-device";
+    // Rules 1.1 (U156): the Plague Thrall's Bursting Gut upgrade (its Burst ACTION; the reaction to an enemy's move is not played).
+    public const string BurstingGutUpgrade = "bursting-gut";
 
     // Rules 1.1: the Thralls' flying strain, refused in matches.
     public const string SwarmHost = "swarm-host";
@@ -381,6 +386,7 @@ public static class MatchReadiness
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
         ["legionnaire-ranged"] = new(RangedDice: 1),
+        [BurstingGutUpgrade] = new(),
         ["legionnaire-melee"] = new(MeleeDice: 1),
         ["zealot-strength"] = new(BaseFor: "trench-pilgrim"),
         // Rules 1.1: the Yuzbasi is always STRONG; the upgrade gives Mehteran (U135). The Lions' CLEAVE 2 is on their attacks.
@@ -767,6 +773,7 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                BurstingGut = model.Upgrades.Contains(BurstingGutUpgrade),
                 ShadowWalker = abilities.Contains(ShadowWalkerAbility),
                 AlchemicalFire = kit.Any(k => k.Id == "alchemical-fire"),
                 ChainFiend = entry.Id == "chain-fiend",

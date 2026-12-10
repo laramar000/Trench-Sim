@@ -254,6 +254,9 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U156): a Plague Thrall's Bursting Gut: a Burst ACTION (the Trigger ACTION): every other model within 3" takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS, then the Thrall is taken Out of Action.
+    public bool BurstingGut { get; init; }
+
     // Rules 1.1 (U155): the Shadow-walker spell (cost 2): before its Retreat, enemies get no free strikes.
     public bool ShadowWalker { get; init; }
 
@@ -616,6 +619,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,
@@ -705,6 +709,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,
@@ -794,6 +799,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,

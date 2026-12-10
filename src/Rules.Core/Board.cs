@@ -1029,7 +1029,9 @@ internal static class Board
         var near = state.Models
             .Where(m => m.Id != bearer.Id && m.Status != ModelStatus.OutOfAction && BodyOf(state, m) is { } to && Measure.IsWithin(from, to, MartyrdomReach))
             .ToList();
-        var close = near.Where(m => Measure.IsWithin(from, BodyOf(state, m)!, EngagementRange)).Select(m => m.Id).ToImmutableArray();
+        // Rules 1.1 (U156): a Bursting Gut gives no +1 INJURY DICE within 1".
+        var close = state.Setup!.ProfileOf(bearer.Id)!.BurstingGut ? ImmutableArray<ModelId>.Empty
+            : near.Where(m => Measure.IsWithin(from, BodyOf(state, m)!, EngagementRange)).Select(m => m.Id).ToImmutableArray();
         return (near.Select(m => m.Id).Append(bearer.Id).ToImmutableArray(), close);
     }
 

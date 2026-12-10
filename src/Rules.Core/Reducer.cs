@@ -129,6 +129,7 @@ public static class Reducer
             FiendChosen x => OnFiendChosen(state, x),
             FiendOrdered x => OnFiendOrdered(state, x),
             CommandEnded x => OnCommandEnded(state, x),
+            GutSpent x => OnGutSpent(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -238,7 +239,11 @@ public static class Reducer
     // The weapon an attack in progress is made with (roster stage R3). A Martyrdom Device's detonation (U115) has no
     // weapon: no injury modifier or keywords of its own.
     internal static ModelProfile AttackProfile(MatchState state, RollInProgress progress) => progress.Martyrdom
-        ? new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.Zero)
+        ? progress.Gut
+            // Rules 1.1 (U156): a Bursting Gut's hits are GAS and place INFECTION MARKERS (its 3" reach as the "range").
+            ? new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.FromInches(3))
+                { RangedWeaponKeywords = WeaponKeywords.Gas | WeaponKeywords.Infection }
+            : new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.Zero)
         : InfernoDirect(state, progress)
             ? state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon) is var inferno ? inferno with { RangedWeaponKeywords = inferno.RangedWeaponKeywords | WeaponKeywords.IgnoreArmour } : null!
         : state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon);
@@ -268,13 +273,13 @@ public static class Reducer
         var (hit, close) = Board.MartyrdomHits(state, model);
         Require(hit.SequenceEqual(e.Hit) && close.SequenceEqual(e.Close), "The device hits exactly the models within 3\" (its bearer last); +1 INJURY DICE for the others within 1\".");
         var spent = TurnRules.WithModel(state, model with { MartyrdomSpent = true }) with { Actions = state.Actions | ActionsTaken.Trigger, AttacksLeft = null };
-        var progress = new RollInProgress(RollStage.InjuryRoll, e.Model, Martyrdom: true, MartyrClose: e.Close);
+        var progress = new RollInProgress(RollStage.InjuryRoll, e.Model, Martyrdom: true, MartyrClose: e.Close, Gut: state.Setup!.ProfileOf(e.Model)!.BurstingGut);
         return spent with { InProgress = NextBlastRoll(spent, progress, e.Hit) };
     }
 
     // Why the model cannot trigger its Martyrdom Device now (Decide's check, in the rules' words), or null.
     internal static string? MartyrdomRefusal(MatchState state, ModelState model) =>
-        state.Setup?.ProfileOf(model.Id)?.Martyrdom != true ? "Only a model with a Martyrdom Device can take a Trigger Martyrdom Device ACTION."
+        state.Setup?.ProfileOf(model.Id) is not ({ Martyrdom: true } or { BurstingGut: true }) ? "Only a model with a Martyrdom Device can take a Trigger Martyrdom Device ACTION."
         : model.MartyrdomSpent ? "The Martyrdom Device has already detonated; it cannot be used again."
         : model.Position is null || model.Status != ModelStatus.Standing ? "A Down model cannot take a Trigger Martyrdom Device ACTION."
         : null;
@@ -1897,6 +1902,15 @@ public static class Reducer
             || state.Actions.HasFlag(order switch { FiendOrder.Fight => ActionsTaken.Fight, FiendOrder.Move => ActionsTaken.Move, _ => ActionsTaken.Shoot })
                 && state.AttacksLeft is not { Free: false, Next.Length: > 0 });
 
+    // Rules 1.1 (U156): the Bursting Gut's own turn in its queue: no roll, the Thrall is taken Out of Action.
+    private static MatchState OnGutSpent(MatchState state, GutSpent e)
+    {
+        Require(state.InProgress is { Gut: true, Stage: RollStage.InjuryRoll } p && p.Actor == e.Model && p.Target == e.Model && p.BlastQueue.IsDefaultOrEmpty,
+            "A Bursting Gut's Thrall is taken Out of Action once every other model within 3\" is hit.");
+        var thrall = state.FindModel(e.Model)!;
+        return AttackOver(TurnRules.WithModel(state, Hurt(thrall, InjuryOutcome.OutOfAction, thrall.BloodMarkers, false)), state.InProgress!);
+    }
+
     private static MatchState OnCommandEnded(MatchState state, CommandEnded e)
     {
         var command = state.Commanded;
@@ -2342,8 +2356,9 @@ public static class Reducer
         {
             // Roster stage R5j (U115): +1 INJURY DICE within 1" and the INJURY DICE the target takes (Holy Smoke); the
             // bearer's own roll is always 4D6 added together.
+            // Rules 1.1 (U156): a Bursting Gut's hits have -1 INJURY DICE; its bearer has no roll (GutSpent).
             var (more, fewer) = victim == progress.Actor ? (0, 0)
-                : AttackDice.With(progress.MartyrClose.Contains(victim) ? 1 : 0, 0, AttackDice.TakenDice(state.Setup!.ProfileOf(victim)!, WeaponKeywords.None));
+                : AttackDice.With(progress.MartyrClose.Contains(victim) ? 1 : 0, progress.Gut ? 1 : 0, AttackDice.TakenDice(state.Setup!.ProfileOf(victim)!, progress.Gut ? WeaponKeywords.Gas : WeaponKeywords.None));
             return progress with
             {
                 Target = victim,

@@ -61,6 +61,7 @@ public static class EventModels
             FiendChosen f => [f.Caster, f.Fiend],
             FiendOrdered f => [f.Fiend],
             CommandEnded c => [c.Fiend],
+            GutSpent g => [g.Model],
             RetreatDeclared r => [r.Model],
             RetreatResolved r => [r.Model],
             MeleeAttackDeclared m => [m.Attacker, m.Target],

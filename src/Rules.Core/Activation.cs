@@ -77,7 +77,7 @@ public static class Activation
                 attacks.Add(new RainBlood(seat, active, [other.Id]));
             }
             // Roster stage R5j (U115): the Trigger Martyrdom Device ACTION (once, not per target).
-            if (profile.Martyrdom && other.Id == active)
+            if ((profile.Martyrdom || profile.BurstingGut) && other.Id == active)
             {
                 attacks.Add(new TriggerMartyrdom(seat, active));
             }

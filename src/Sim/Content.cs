@@ -91,6 +91,7 @@ public static class Content
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        BurstingGut = m.TryGetProperty("burstingGut", out var burstingGutValue) && burstingGutValue.GetBoolean(),
                         ShadowWalker = m.TryGetProperty("shadowWalker", out var shadowWalkerValue) && shadowWalkerValue.GetBoolean(),
                         AlchemicalFire = m.TryGetProperty("alchemicalFire", out var alchemicalFireValue) && alchemicalFireValue.GetBoolean(),
                         ChainFiend = m.TryGetProperty("chainFiend", out var chainFiendValue) && chainFiendValue.GetBoolean(),

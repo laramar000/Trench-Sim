@@ -180,6 +180,7 @@ public sealed record RollInProgress(
     bool TreatStandUp = false,
     bool Martyrdom = false,
     ImmutableArray<ModelId> MartyrClose = default,
+    bool Gut = false, // rules 1.1 (U156): the detonation is a Bursting Gut
     SelfActionKind SelfAction = SelfActionKind.Aim,
     bool Bloodbath = false,
     bool GuardAsked = false,

@@ -293,7 +293,7 @@ public sealed class Bot(Random rng)
             }
         }
         // Roster stage R5j (U115): a Martyrdom Device is triggered when an enemy is within 3" (no random numbers).
-        if (profile.Martyrdom && !model.MartyrdomSpent
+        if ((profile.Martyrdom || profile.BurstingGut) && !model.MartyrdomSpent
             && Rules.Core.TurnSequence.MartyrdomHits(state, model.Id).Hit.Any(h => state.FindModel(h)!.Seat != seat))
         {
             yield return new TriggerMartyrdom(seat, model.Id);

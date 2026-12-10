@@ -50,6 +50,7 @@ public static class Narrator
         FiendOrdered { Order: Rules.Core.State.FiendOrder.Sacrifice } f => $"  {f.Fiend} is sacrificed: it is taken Out of Action.",
         FiendOrdered f => $"  {f.Fiend} is ordered to {f.Order}.",
         CommandEnded c => $"  {c.Fiend}'s command ends.",
+        GutSpent g => $"  {g.Model} bursts and is taken Out of Action.",
         RetreatDeclared r => $"  {r.Model} retreats.",
         FreeFightsDeclined f => $"  {f.Seat} declines the remaining free attacks.",
         RetreatResolved { Fell: true } r => $"  {r.Model} is taken Down by the free strike and falls at {r.Path[^1]} (cost {r.Cost}).",

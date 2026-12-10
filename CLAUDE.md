@@ -1016,3 +1016,5 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   blocked on page text or prices (Left-Hand Path, variant spells, ovals, jumping, Minehelm, Al-inbiq Kit, Gas Grenade
   price, scenarios, mercenaries). Full UI runner (before these two): 447 PASS, 1 FAIL (guest window's texture-leak
   messages at exit, an engine shutdown warning; its 15 checks passed).
+  Then (Stop hook: build all, then 2 passes): U156 Bursting Gut built (Burst ACTION on the Martyrdom code, `RollInProgress.Gut`,
+  `GutSpent`; tests `BurstingGutTests`); the reaction to an enemy's move is not played (page text needed). Essentials 2,519/0.

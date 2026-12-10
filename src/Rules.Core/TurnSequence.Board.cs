@@ -386,7 +386,7 @@ public static partial class TurnSequence
         {
             return rejection;
         }
-        if (state.Setup!.ProfileOf(c.Model) is not { Martyrdom: true })
+        if (state.Setup!.ProfileOf(c.Model) is not ({ Martyrdom: true } or { BurstingGut: true }))
         {
             return new(ReasonCode.NoSuchAction, "Only a model with a Martyrdom Device can take a Trigger Martyrdom Device ACTION.", Board.RefMartyrdom);
         }
@@ -1235,6 +1235,20 @@ public static partial class TurnSequence
             case RollStage.InjuryRoll:
             {
                 var target = s.FindModel(progress.Target!.Value)!;
+                // Rules 1.1 (U156): a Bursting Gut's Thrall has no roll: it is taken Out of Action.
+                if (progress.Gut && target.Id == actor.Id)
+                {
+                    run.Emit(new GutSpent(actor.Id));
+                    if (!Reducer.HasModelOnBattlefield(run.State, actor.Seat))
+                    {
+                        run.Emit(new MatchEnded(actor.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+                    }
+                    else if (run.State.ActiveModel == actor.Id)
+                    {
+                        run.Emit(new ActivationEnded(actor.Id, ActivationEndReason.TakenDown));
+                    }
+                    return true;
+                }
                 // A blast's later models (U102): the offer to spend their Blood Markers comes before each roll; a
                 // Bodyguard's (U142) before that.
                 if (Reducer.OfferOwed(s) is { } owed)

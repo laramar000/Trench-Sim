@@ -821,6 +821,9 @@ public static class Previews
     // Roster stage R5j (U115): a Trigger Martyrdom Device ACTION: the rules' own check, who it would hit and who is within 1".
     public const string MartyrdomFact = "Martyrdom Device (Warbands p. 58), once per game: an Injury Roll for every model within 3\", friend or foe, itself included; its own roll is 4D6 added together.";
 
+    // Rules 1.1 (U156): a Bursting Gut is detonated the same way.
+    public const string GutFact = "Bursting Gut: every other model within 3\", friend or foe, takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS; then this model is taken Out of Action.";
+
     public static Preview Detonate(MatchState state, Seat seat, ModelId model)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -830,7 +833,7 @@ public static class Previews
         if (refusal is null)
         {
             var (hit, close) = TurnSequence.MartyrdomHits(state, model);
-            facts.Add(MartyrdomFact);
+            facts.Add(state.Setup?.ProfileOf(model)?.BurstingGut == true ? GutFact : MartyrdomFact);
             facts.Add($"Hits {string.Join(", ", hit.Select(h => h.Value))}.");
             if (close.Count > 0)
             {

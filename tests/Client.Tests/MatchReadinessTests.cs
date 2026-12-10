@@ -912,6 +912,12 @@ public class MatchReadinessTests
         Assert.True(Loaded(hunter).ShadowWalker);
         Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal));
         Assert.Contains(hunter.PlayedWithout, w => w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
+        // Rules 1.1 (U156): a Plague Thrall's Bursting Gut is played.
+        var thrall = Of("cult", "plague-thrall");
+        thrall.ToggleUpgrade("bursting-gut");
+        var gut = thrall.MatchCheck();
+        Assert.True(Loaded(gut).BurstingGut);
+        Assert.DoesNotContain(gut.PlayedWithout, w => w.Contains("Bursting Gut", StringComparison.Ordinal));
         // A model of another faction has no Mortal Suffering.
         Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
     }
