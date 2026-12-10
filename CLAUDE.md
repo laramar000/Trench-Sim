@@ -1076,4 +1076,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Morphean Mind (`MarkersAvailable` cap), Belly of the Beast and Eater of the Flesh (`Reducer.Gluttony`); spells What is
   Yours is Mine, Exquisite Pain, Coveted Position (`CastHex` -> `SpellCast` + `HexTaken`, `Board.HexRefusal`, action-bar
   buttons, bot casts the first two). Other sin powers flagged in U166. Tests `CourtVariantTests`; Court soak 48 seeds
-  (41-48 an Envious side). Next: jumping and falling, mercenaries, scenarios, oval bases.
+  (41-48 an Envious side). Pushed dda408f.
+  Then U167 jumping down: a downward side leg off a tower needs no roll and costs the step, not the drop
+  (`Movement.TowerRefusal`, `PathMicro` takes the cheaper of climb and jump going down); jump across, Falling, ledge falls,
+  Diving Charge flagged (no 3" ledges, no gaps on our maps). Tests in `TowerClimbTests`, `TowerMovementTests`.
+  Next: mercenaries, scenarios, oval bases.

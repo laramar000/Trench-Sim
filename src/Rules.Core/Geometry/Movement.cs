@@ -296,6 +296,12 @@ public static class Movement
                 var rect = tower.Footprint.Bounds;
                 if (!tower.Climb!.Ladders.Any(l => Climb.Foot(rect, l, radius) == ground && Climb.Top(rect, l, radius) == top))
                 {
+                    // Jumping down (rules p. 40, U167): a leg straight off a side, from the platform to the ground, needs
+                    // no roll; towers are under 3" high, so it is never a fall.
+                    if (from is not null && Towers.IsSideClimb(tower, radius, ground, top))
+                    {
+                        continue;
+                    }
                     if (!Towers.IsSideClimb(tower, radius, ground, top))
                     {
                         return Refuse(MoveRefusal.TowerNotByLadder, sideClimb ? SideClimbText : TowerNotByLadderText, RefTowers, Length.Zero, tower.Id);
@@ -378,7 +384,11 @@ public static class Movement
             // Climbing a ladder or a side costs its height only (rules 1.1: only the vertical part of a climb counts; the
             // step onto the surface reached is free; U66 changed). Only ladder and side-climb legs change level.
             var climb = towers ? Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths : 0;
-            micro += climb != 0 ? (Int128)Math.Abs(climb) * MicroPerThousandth : LegCostMicro(path[i - 1], path[i], difficult);
+            // Going down (U167): the model may jump down instead of climbing, and a jump down does not count the drop,
+            // only the step off the edge; it pays the cheaper of the two.
+            micro += climb > 0 ? (Int128)climb * MicroPerThousandth
+                : climb < 0 ? Int128.Min((Int128)(-climb) * MicroPerThousandth, LegCostMicro(path[i - 1], path[i], difficult))
+                : LegCostMicro(path[i - 1], path[i], difficult);
         }
         return micro;
     }

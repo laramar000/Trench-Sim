@@ -140,7 +140,7 @@ enough, the item is flagged, not guessed.
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Done: Burst ACTION (U156) and the reaction to an enemy ending a move within 3" (U164; chosen by the Thrall's player, our reading) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
 | Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
-| Jumping across gaps, falling | Only mentions in ability text | Blocked: page text needed (the engine has climbing, no jump or fall) |
+| Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); jumping across gaps, Falling, ledge falls and the Diving Charge Not modelled: no ledge on our tables reaches 3", towers have no gaps between them (U167) |
 | Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
 | More scenarios | None in our data beyond the built ones | Blocked: page text needed |
 | Mercenaries | Rules mention hiring with Glory; no lists or prices in our data; the roster format has no hiring | Blocked: page text and a decision on the format |

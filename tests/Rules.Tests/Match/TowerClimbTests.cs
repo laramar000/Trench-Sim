@@ -68,12 +68,12 @@ public class TowerClimbTests
     }
 
     [Fact]
-    [Trait("Rule", "Climbing Sheer Surfaces p. 39: a model may Climb up or down")]
-    public void AClimbDownTheSideIsRolledToo()
+    [Trait("Rule", "U167 Jumping down (p. 40): off any side, no roll, the drop not counted (towers are under 3\", so never a fall)")]
+    public void AJumpDownTheSideNeedsNoRoll()
     {
         var play = On("18", "7.4");
-        var result = play.Do(new MoveModel(Seat.One, A(1), Path(("17", "7.4"), ("16", "7.4"), ("15", "7.4"))), 5, 2);
-        Assert.Single(result.Events.OfType<SideClimbRolled>());
+        var result = play.Do(new MoveModel(Seat.One, A(1), Path(("17", "7.4"), ("16", "7.4"), ("15", "7.4"))));
+        Assert.Empty(result.Events.OfType<SideClimbRolled>());
         Assert.Equal(P("15", "7.4"), play.M(A(1)).Position);
         Assert.Equal(Length.Zero, Body(play, A(1)).Elevation);
     }
@@ -165,13 +165,14 @@ public class TowerClimbTests
     }
 
     [Fact]
-    [Trait("Rule", "Provisional U76: one climb up or down a side per move")]
-    public void TwoSideClimbsInOneMoveAreRefused()
+    [Trait("Rule", "Provisional U76 and U167: one climb up a side per move; a jump down is not a climb")]
+    public void AClimbUpAndAJumpDownMakeOneClimb()
     {
         var mover = new ModelBody("A1", P("15.5", "5.8"), L("0.5"));
+        // Up one side and jump down the other (U167): only the climb up is a side climb with a roll.
         var result = Movement.CheckPath(Towers.Battlefield, mover, Path(("16", "5.8"), ("17", "5.8"), ("19", "5.8"), ("20", "5.8")), L("20"), [], sideClimb: true);
-        Assert.Equal(MoveRefusal.SideClimbNotAllowed, result.Reason);
-        Assert.Equal(Movement.SideClimbOnceText, result.Text);
+        Assert.True(result.IsLegal, result.Text);
+        Assert.Equal(1, result.SideClimb);
         // One climb is fine, and the result says where the climb reaches.
         var once = Movement.CheckPath(Towers.Battlefield, mover, Path(("16", "5.8"), ("17", "5.8"), ("18", "5.8")), L("20"), [], sideClimb: true);
         Assert.True(once.IsLegal);

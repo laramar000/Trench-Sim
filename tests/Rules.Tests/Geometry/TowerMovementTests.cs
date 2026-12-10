@@ -31,10 +31,10 @@ public class TowerMovementTests
         var up = Check(At("A1", "15", "6.5"), ("16", "6.5"), ("17", "6.5"), ("18", "6.5"));
         Assert.True(up.IsLegal, up.Text);
         Assert.Equal(L("4"), up.Cost);
-        // Down the other side costs the same climb.
+        // Down the other side the model jumps down (U167): the 1" step off the edge, not the 2" drop.
         var down = Check(At("A1", "18", "6.5"), ("19", "6.5"), ("20", "6.5"), ("21", "6.5"));
         Assert.True(down.IsLegal, down.Text);
-        Assert.Equal(L("4"), down.Cost);
+        Assert.Equal(L("3"), down.Cost);
     }
 
     [Fact]
