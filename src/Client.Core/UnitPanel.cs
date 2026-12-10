@@ -457,6 +457,14 @@ public static class UnitPanel
         {
             parts.Add("Path of Righteousness: PILGRIM friends dashing within 6\" go where they like");
         }
+        if (p.Mends)
+        {
+            parts.Add("Mend ACTION (Al-inbiq Kit): Risky; up to D3 Blood or Infection Markers off an ARTIFICIAL friend within 1\"");
+        }
+        if (p.Minehelm)
+        {
+            parts.Add("Minehelm: its Martyrdom Device adds +2 INJURY DICE on enemies within 1\"; it is taken Out of Action, no roll");
+        }
         if (p.LaysOnHands)
         {
             parts.Add(p.HealingWaters ? "Laying on of Hands ACTION (Z), +1 DICE" : "Laying on of Hands ACTION (Z)");

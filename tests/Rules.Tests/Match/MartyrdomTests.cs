@@ -56,6 +56,24 @@ public class MartyrdomTests
     }
 
     [Fact]
+    [Trait("Rule", "U162 Minehelm: +2 INJURY DICE on enemies within 1\", and the bearer is taken Out of Action with no roll")]
+    public void AMinehelmHitsCloseEnemiesHarderAndSpendsTheBearer()
+    {
+        var play = Near(Bearer with { Minehelm = true });
+        var models = play.State.Models.Select(m => m.Id).ToList();
+        var order = models.Where(id => id == A(2) || id == B(1) || id == B(2)).ToList();
+        var dice = order.SelectMany(id => id == B(1) ? new[] { 1, 1, 1, 1 } : new[] { 1, 1 }).ToArray();
+        var events = play.Do(Trigger, dice).Events;
+        var injuries = events.OfType<InjuryRolled>().ToList();
+        Assert.Equal(order, injuries.Select(i => i.Target).ToList());
+        Assert.Equal(2, injuries.Single(i => i.Target == B(1)).Injury.NetDice);
+        Assert.Equal(0, injuries.Single(i => i.Target == A(2)).Injury.NetDice);
+        Assert.Equal(A(1), events.OfType<GutSpent>().Single().Model);
+        Assert.Equal(ModelStatus.OutOfAction, play.M(A(1)).Status);
+        Assert.Equal(ActivationEndReason.TakenDown, events.OfType<ActivationEnded>().Single().Reason);
+    }
+
+    [Fact]
     [Trait("Rule", "Martyrdom Device: the bearer taken Down or Out of Action by it ends its activation (p. 49)")]
     public void TheBearerMayFallToItsOwnDevice()
     {

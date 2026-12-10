@@ -145,7 +145,7 @@ public sealed record ModelProfile
     // ---- Roster stage R5b (U106): model keywords ----
 
     private const ModelTraits AllTraits = ModelTraits.Fear | ModelTraits.NegateFear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Leader
-        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined;
+        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined | ModelTraits.Artificial;
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -253,6 +253,12 @@ public sealed record ModelProfile
     // Rules 1.1 Mehteran (U135): +1 more DICE on its Dash roll while a friendly Musical Instrument is within 4" (the
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
+
+    // Rules 1.1 (U163): an Al-inbiq Kit: its Mend ACTION (Risky) removes up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model within 1" (or itself).
+    public bool Mends { get; init; }
+
+    // Rules 1.1 (U162): a Minehelm on a Martyrdom Device's bearer: +1 more INJURY DICE on its enemies within 1" (+2 in all) and the bearer is taken Out of Action, no roll (readiness also drops Feeble Flailing's -1 DICE).
+    public bool Minehelm { get; init; }
 
     // Rules 1.1 (U161): Left-Hand Path, a spell (cost 2): its Move or Dash ACTION may be a vanishing, reappearing up to 24" away and more than 1" from enemies.
     public bool LeftHandPath { get; init; }
@@ -686,6 +692,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Mends = Mends,
+                Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
@@ -780,6 +788,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Mends = Mends,
+                Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
@@ -874,6 +884,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                Mends = Mends,
+                Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,

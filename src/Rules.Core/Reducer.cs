@@ -316,6 +316,14 @@ public static class Reducer
         return spent with { InProgress = NextBlastRoll(spent, progress, e.Hit) };
     }
 
+    // Rules 1.1 (U162): a Minehelm gives +1 more INJURY DICE (+2 in all) to the detonation's hits on enemies within 1".
+    internal static int MartyrCloseDice(MatchState state, ModelId bearer, ModelId victim) =>
+        state.Setup!.ProfileOf(bearer)!.Minehelm && state.FindModel(bearer)!.Seat != state.FindModel(victim)!.Seat ? 2 : 1;
+
+    // Rules 1.1 (U162): the bearer of a Bursting Gut or a Minehelm has no Injury Roll: it is taken Out of Action (GutSpent).
+    internal static bool BearerTakenOut(MatchState state, RollInProgress progress) =>
+        progress.Gut || progress.Martyrdom && state.Setup!.ProfileOf(progress.Actor)!.Minehelm;
+
     // Why the model cannot trigger its Martyrdom Device now (Decide's check, in the rules' words), or null.
     internal static string? MartyrdomRefusal(MatchState state, ModelState model) =>
         state.Setup?.ProfileOf(model.Id) is not ({ Martyrdom: true } or { BurstingGut: true }) ? "Only a model with a Martyrdom Device can take a Trigger Martyrdom Device ACTION."
@@ -1218,6 +1226,8 @@ public static class Reducer
         Require(HasSelfAction(state.Setup!.ProfileOf(e.Model)!, e.Action), "Only a model whose unit has it can take that ACTION.");
         Require(e.Action == SelfActionKind.LayingOnHands
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
+            : e.Action == SelfActionKind.Mend
+            ? e.Target is { } mended && MendRefusal(state, model, mended) is null
             : e.Action == SelfActionKind.PuppetMaster
             ? e.Target is { } puppet && Board.PuppetRefusal(state, model, puppet) is null
             : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER, a Puppet Master another model within 12\" in sight; no other ACTION has a target.");
@@ -1249,7 +1259,10 @@ public static class Reducer
             "The ACTION's Success Roll is Risky (never for Laying on of Hands), with the spent markers as penalty dice.");
         var stood = e.Succeeded && e.Action == SelfActionKind.EnforcedOrthodoxy ? OrthodoxyStands(state, model) : [];
         var removed = e.Succeeded && e.Action == SelfActionKind.LayingOnHands ? HandsRemove(state, e.Target!.Value, e.Check) : 0;
-        Require(e.StoodUp.SequenceEqual(stood) && e.Removed == removed, "The ACTION's result must be what the rules give.");
+        // U163: a Mend removes D3 markers (the D3 is in the event), as many as the model has.
+        var mendCan = e.Succeeded && e.Action == SelfActionKind.Mend ? Math.Min(3, state.FindModel(e.Target!.Value)!.Markers) : 0;
+        Require(e.StoodUp.SequenceEqual(stood) && (e.Action == SelfActionKind.Mend ? e.Removed >= Math.Min(1, mendCan) && e.Removed <= mendCan : e.Removed == removed),
+            "The ACTION's result must be what the rules give.");
         var next = state with { InProgress = null, MustEndActivation = e.Check.RiskyFailure && RiskyEnds(state, e.Model) };
         if (!e.Succeeded)
         {
@@ -1277,6 +1290,13 @@ public static class Reducer
             case SelfActionKind.Loudspeakers:
                 // The movers named when the ACTION was declared (kept in BlastQueue), those still standing and within 8".
                 return next with { Rallying = [.. progress.BlastQueue.Where(Board.RallyCandidates(state, model).Contains)] };
+            case SelfActionKind.Mend:
+            {
+                // BLOOD MARKERS first, then INFECTION MARKERS.
+                var mended = next.FindModel(e.Target!.Value)!;
+                var blood = Math.Min(mended.BloodMarkers, e.Removed);
+                return TurnRules.WithModel(next, mended with { BloodMarkers = mended.BloodMarkers - blood, InfectionMarkers = mended.InfectionMarkers - (e.Removed - blood) });
+            }
             default:
                 var target = next.FindModel(e.Target!.Value)!;
                 return TurnRules.WithModel(next, target with { BloodMarkers = target.BloodMarkers - removed });
@@ -1337,6 +1357,7 @@ public static class Reducer
         SelfActionKind.Aim => ActionsTaken.Aim,
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
+        SelfActionKind.Mend => ActionsTaken.Mend,
         _ => ActionsTaken.LayingOnHands,
     };
 
@@ -1352,6 +1373,7 @@ public static class Reducer
         SelfActionKind.Aim => profile.Aims,
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
+        SelfActionKind.Mend => profile.Mends,
         _ => profile.LaysOnHands,
     };
 
@@ -1398,6 +1420,23 @@ public static class Reducer
     }
 
     private static readonly Length HandsReach = Length.FromInches(6);
+
+    // Rules 1.1 (U163): why a Mend on that target is not possible now, or null: the model itself or a friendly ARTIFICIAL
+    // model within 1" (the summary gives no range; the reach of a Treat, U113), with a BLOOD or INFECTION MARKER.
+    internal static string? MendRefusal(MatchState state, ModelState mender, ModelId targetId)
+    {
+        var target = state.FindModel(targetId);
+        if (target is null || target.Seat != mender.Seat || target.Position is null || target.Status == ModelStatus.OutOfAction
+            || !state.Setup!.ProfileOf(target.Id)!.Traits.HasFlag(ModelTraits.Artificial))
+        {
+            return "A Mend ACTION is taken on a friendly ARTIFICIAL model on the battlefield.";
+        }
+        if (target.Id != mender.Id && !(Board.BodyOf(state, mender) is { } from && Board.BodyOf(state, target) is { } to && Measure.IsWithin(from, to, TreatReach)))
+        {
+            return "A Mend ACTION is taken on a friendly ARTIFICIAL model within 1\".";
+        }
+        return target.Markers == 0 ? "That model has no BLOOD or INFECTION MARKER to remove." : null;
+    }
 
     // Hide ACTION (U126): why the model cannot hide here, or null. It must be in contact with a terrain piece at least 1/2"
     // high (a trench has nothing above the ground); "in contact" is its base within HideContact of the piece, as bases are
@@ -2036,7 +2075,7 @@ public static class Reducer
     // Rules 1.1 (U156): the Bursting Gut's own turn in its queue: no roll, the Thrall is taken Out of Action.
     private static MatchState OnGutSpent(MatchState state, GutSpent e)
     {
-        Require(state.InProgress is { Gut: true, Stage: RollStage.InjuryRoll } p && p.Actor == e.Model && p.Target == e.Model && p.BlastQueue.IsDefaultOrEmpty,
+        Require(state.InProgress is { Stage: RollStage.InjuryRoll } p && BearerTakenOut(state, p) && p.Actor == e.Model && p.Target == e.Model && p.BlastQueue.IsDefaultOrEmpty,
             "A Bursting Gut's Thrall is taken Out of Action once every other model within 3\" is hit.");
         var thrall = state.FindModel(e.Model)!;
         return AttackOver(TurnRules.WithModel(state, Hurt(thrall, InjuryOutcome.OutOfAction, thrall.BloodMarkers, false)), state.InProgress!);
@@ -2533,7 +2572,7 @@ public static class Reducer
             // bearer's own roll is always 4D6 added together.
             // Rules 1.1 (U156): a Bursting Gut's hits have -1 INJURY DICE; its bearer has no roll (GutSpent).
             var (more, fewer) = victim == progress.Actor ? (0, 0)
-                : AttackDice.With(progress.MartyrClose.Contains(victim) ? 1 : 0, progress.Gut ? 1 : 0, AttackDice.TakenDice(state.Setup!.ProfileOf(victim)!, progress.Gut ? WeaponKeywords.Gas : WeaponKeywords.None));
+                : AttackDice.With(progress.MartyrClose.Contains(victim) ? MartyrCloseDice(state, progress.Actor, victim) : 0, progress.Gut ? 1 : 0, AttackDice.TakenDice(state.Setup!.ProfileOf(victim)!, progress.Gut ? WeaponKeywords.Gas : WeaponKeywords.None));
             return progress with
             {
                 Target = victim,

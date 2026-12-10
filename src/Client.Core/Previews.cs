@@ -41,6 +41,7 @@ public enum PreviewKind
     // Roster stage R6e (U121): an Enforced Orthodoxy (the model itself) or a Laying on of Hands (itself or a friend).
     Orthodoxy,
     LayHands,
+    Mend, // rules 1.1 (U163)
 
     // Hide ACTION (U126): the model itself, touching terrain at least 1/2" high.
     Hide,
@@ -140,6 +141,7 @@ public sealed record Preview(
         PreviewKind.Fortify => "Fortify",
         PreviewKind.Orthodoxy => "Enforce Orthodoxy",
         PreviewKind.LayHands => "Lay on Hands",
+        PreviewKind.Mend => "Mend",
         PreviewKind.Hide => "Hide",
         PreviewKind.Ram => "Battering Ram",
         PreviewKind.SetMine => "Set Mine",
@@ -861,6 +863,7 @@ public static class Previews
     // Roster stage R6e (U121).
     public const string OrthodoxyFact = "Enforced Orthodoxy ACTION (Warbands p. 55): a Risky roll at +1 DICE; on a Success every Down friend within 8\" stands up; a Failure ends the activation.";
     public const string HandsFact = "Laying on of Hands ACTION (Warbands p. 53): a Success Roll; on a Success 1 Blood Marker comes off, 3 on a Critical.";
+    public const string MendFact = "Mend ACTION (Al-inbiq Kit, rules 1.1): a Risky Success Roll; on a Success up to D3 Blood or Infection Markers come off a friendly ARTIFICIAL model (Blood first).";
 
     public const string RamFact = "Living Battering Ram ACTION (rules 1.1): right after a Charge, a Success Roll against every standing model within 1\", friend or foe (-1 DICE against a base of 40 mm or larger); on a Success that model is taken Down. Not Risky.";
 
@@ -899,6 +902,7 @@ public static class Previews
         SelfActionKind.PuppetMaster => PreviewKind.PuppetMaster,
         SelfActionKind.Loudspeakers => PreviewKind.Loudspeakers,
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => PreviewKind.Element,
+        SelfActionKind.Mend => PreviewKind.Mend,
         _ => PreviewKind.LayHands,
     };
 
@@ -908,6 +912,7 @@ public static class Previews
         PreviewKind.Fortify => SelfActionKind.Fortify,
         PreviewKind.Orthodoxy => SelfActionKind.EnforcedOrthodoxy,
         PreviewKind.LayHands => SelfActionKind.LayingOnHands,
+        PreviewKind.Mend => SelfActionKind.Mend,
         PreviewKind.Hide => SelfActionKind.Hide,
         PreviewKind.Ram => SelfActionKind.Ram,
         PreviewKind.SetMine => SelfActionKind.SetMine,
@@ -922,7 +927,7 @@ public static class Previews
     public static Preview SelfAction(MatchState state, Seat seat, ModelId model, SelfActionKind action, ModelId? target = null)
     {
         ArgumentNullException.ThrowIfNull(state);
-        var on = action == SelfActionKind.LayingOnHands ? target ?? model : action == SelfActionKind.PuppetMaster ? target : (ModelId?)null;
+        var on = action is SelfActionKind.LayingOnHands or SelfActionKind.Mend ? target ?? model : action == SelfActionKind.PuppetMaster ? target : (ModelId?)null;
         var movers = action == SelfActionKind.Loudspeakers ? TurnSequence.RallyCandidates(state, model) : [];
         var command = new TakeSelfAction(seat, model, action) { Target = on, Movers = [.. movers] };
         var refusal = Opening(state) ?? Acting(state, seat, model, out _) ?? TurnSequence.Check(state, command);
@@ -941,6 +946,7 @@ public static class Previews
                 SelfActionKind.PuppetMaster => PuppetFact,
                 SelfActionKind.Loudspeakers => LoudspeakersFact,
                 SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => ElementFact,
+                SelfActionKind.Mend => MendFact,
                 _ => HandsFact,
             });
             if (action == SelfActionKind.Loudspeakers)
@@ -959,6 +965,10 @@ public static class Previews
             {
                 var stands = TurnSequence.OrthodoxyStands(state, model);
                 facts.Add(stands.Count == 0 ? "No Down friend is within 8\" now." : $"Stands up {string.Join(", ", stands.Select(s => s.Value))}.");
+            }
+            if (action == SelfActionKind.Mend)
+            {
+                facts.Add($"Removes up to D3 Blood or Infection Markers from {on!.Value.Value}.");
             }
             if (action == SelfActionKind.LayingOnHands)
             {
@@ -1122,6 +1132,24 @@ public static class Previews
                     firstOther ??= refusal;
                 }
                 return firstOther ?? new(ReasonCode.NotACandidate, "No other model is on the battlefield.", "1.1, Heretic Priest: Puppet Master");
+            }
+            case PreviewKind.Mend:
+            {
+                // Rules 1.1 (U163): open when the rules would take it on the model itself or some friend.
+                Rejection? firstMend = null;
+                foreach (var friend in state.Models.Where(m => m.Seat == acting!.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction))
+                {
+                    if (SelfAction(state, seat, model, SelfActionKind.Mend, friend.Id).Refusal is not { } refusal)
+                    {
+                        return null;
+                    }
+                    if (refusal.Code is ReasonCode.NoSuchAction or ReasonCode.ActionAlreadyTaken)
+                    {
+                        return refusal;
+                    }
+                    firstMend ??= refusal;
+                }
+                return firstMend;
             }
             case PreviewKind.LayHands:
             {

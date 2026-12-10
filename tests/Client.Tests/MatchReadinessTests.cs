@@ -254,7 +254,7 @@ public class MatchReadinessTests
         Assert.Equal(ModelTraits.NegateFear | ModelTraits.Principality | ModelTraits.Elite, Loaded(Of("principality", "trench-cleric", "pistol").MatchCheck()).Traits);
         Assert.Equal(ModelTraits.NegateHeavy | ModelTraits.Principality, Loaded(Of("principality", "mechanized-heavy-infantry").MatchCheck()).Traits);
         var bull = Loaded(Of("sultanate", "brazen-bull").MatchCheck());
-        Assert.Equal(ModelTraits.Fear | ModelTraits.Tough | ModelTraits.NegateHeavy, bull.Traits);
+        Assert.Equal(ModelTraits.Fear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Artificial, bull.Traits);
         // A model with none writes nothing new (a Sultanate model: its faction keyword plays no rule yet).
         var azeb = Of("sultanate", "azeb").MatchCheck();
         Assert.Equal(ModelTraits.None, Loaded(azeb).Traits);
@@ -330,7 +330,7 @@ public class MatchReadinessTests
         var artificial = lion.MatchCheck();
         Assert.Empty(artificial.Refused);
         Assert.Contains(artificial.PlayedWithout, w => w.Contains("Elixir of Life (no effect on an ARTIFICIAL model", StringComparison.Ordinal));
-        Assert.Equal(ModelTraits.None, Loaded(artificial).Traits);
+        Assert.Equal(ModelTraits.Artificial, Loaded(artificial).Traits);
     }
 
     // Roster stage R5c (U107): AMMUNITION goes on the one gun that can take it; Holy Smoke, Zealot's Draught and Grovelling
@@ -883,8 +883,19 @@ public class MatchReadinessTests
         var thrall = Of("cult", "plague-thrall");
         thrall.ToggleUpgrade("swarm-host");
         Assert.Contains(thrall.MatchCheck().Refused, r => r.Contains("Swarm Host", StringComparison.Ordinal));
-        // A Minehelm's rules are not built, so it is refused by name.
-        Assert.Contains(Of("pilgrims", "ecclesiastic-prisoner", "minehelm").MatchCheck().Refused, r => r.Contains("Minehelm", StringComparison.Ordinal));
+        // U162: a Minehelm is played on a Martyrdom Device's bearer, and its Melee Attacks lose Feeble Flailing's -1 DICE.
+        var prisoner = Of("pilgrims", "ecclesiastic-prisoner", "minehelm");
+        prisoner.ToggleUpgrade("martyrdom-device");
+        var helmed = prisoner.MatchCheck();
+        Assert.Empty(helmed.Refused);
+        Assert.True(Loaded(helmed) is { Minehelm: true, Martyrdom: true, MeleeWeaponDice: 0 });
+        // U163: an Al-inbiq Kit gives the Mend ACTION; ARTIFICIAL is a keyword the match knows.
+        var mender = Of("sultanate", "alchemist", "pistol", "trench-club", "al-inbiq-kit");
+        mender.ToggleUpgrade("mastery-fire");
+        var mending = mender.MatchCheck();
+        Assert.Empty(mending.Refused);
+        Assert.True(Loaded(mending).Mends);
+        Assert.True(Loaded(Of("sultanate", "alchemical-lion").MatchCheck()).Traits.HasFlag(ModelTraits.Artificial));
         // Infernal Challenge is +1 INJURY DICE against TOUGH, and a Sorcerer may buy LEADER.
         var knight = Of("court", "hell-knight", "trench-club");
         knight.ToggleUpgrade("infernal-challenge");

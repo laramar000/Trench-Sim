@@ -776,7 +776,7 @@
    },
    "limit": 4,
    "status": "unverified",
-   "note": "rules 1.1 adds them with Limit 4; the price is not given, 10 ducats as in the other armouries"
+   "note": "rules 1.1 adds them with Limit 4; the price is not given, 10 ducats as in every 1.0.2 armoury that sells them (three)"
   },
   {
    "kit": "trench-shield",

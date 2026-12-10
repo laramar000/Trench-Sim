@@ -147,6 +147,12 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U163): an Al-inbiq Kit: its Mend ACTION (Risky) removes up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model within 1" (or itself).
+    public bool Mends { get; init; }
+
+    // Rules 1.1 (U162): a Minehelm on a Martyrdom Device's bearer: +1 more INJURY DICE on its enemies within 1" (+2 in all) and the bearer is taken Out of Action, no roll (readiness also drops Feeble Flailing's -1 DICE).
+    public bool Minehelm { get; init; }
+
     // Rules 1.1 (U161): Left-Hand Path, a spell (cost 2): its Move or Dash ACTION may be a vanishing, reappearing up to 24" away and more than 1" from enemies.
     public bool LeftHandPath { get; init; }
 
@@ -331,7 +337,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -489,6 +495,8 @@ public static class MatchReadiness
             var (hasCover, digsIn) = (false, false);
             var (burnsAtEnd, burnsWhenOut) = (false, false);
             var (treats, healingWaters, grinds, martyrdom) = (false, false, false, false);
+            var minehelm = false;
+            var mends = false;
             var talismans = 0;
             CatalogueEntry? digger = null;
             string? diggerUse = null;
@@ -636,6 +644,8 @@ public static class MatchReadiness
                         treats |= played.Treats;
                         healingWaters |= played.HealingWaters;
                         grinds |= played.Grinds;
+                        minehelm |= played.Minehelm;
+                        mends |= played.Mends;
                         talismans += played.Talisman ? 1 : 0;
                         if (played.AsWeapon is { } use && digger is null)
                         {
@@ -690,8 +700,10 @@ public static class MatchReadiness
             // dual-purpose Pistol) its attack: no weapon DICE, INJURY DICE or modifier (U114), with the keywords the ability
             // names. With a weapon it fights with that, and the ability's attack is named.
             var horde = false;
-            if (NaturalWeapon(abilities, entry) is { } natural)
+            if (NaturalWeapon(abilities, entry) is { } found)
             {
+                // Rules 1.1 (U162): with a Minehelm its Melee Attacks lose Feeble Flailing's -1 DICE.
+                var natural = minehelm && martyrdom && found.Dice < 0 ? found with { Dice = 0 } : found;
                 if (blades.Count == 0 && !guns.Any(g => g.AlsoMelee))
                 {
                     blades.Add(natural);
@@ -801,6 +813,8 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                Mends = mends,
+                Minehelm = minehelm && martyrdom,
                 LeftHandPath = abilities.Contains(LeftHandPathAbility),
                 OracleCloak = abilities.Contains(OracleCloakAbility),
                 AbyssalClaws = melee?.Id == AbyssalClawsKit,
@@ -1128,10 +1142,12 @@ public static class MatchReadiness
         ["PILGRIM"] = "Pilgrim",
         // Rules 1.1 (U146): the Combat Engineer and the Sapper never set off a MINED piece.
         ["NEGATE MINED"] = "NegateMined",
+        // Rules 1.1 (U163): what the Al-inbiq Kit mends.
+        ["ARTIFICIAL"] = "Artificial",
     };
 
     // The engine's trait names in its order (Rules.Core ModelTraits).
-    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined"];
+    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined", "Artificial"];
 
     // What a model takes from its keywords and battlekit: NEGATE values and traits.
     private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits);
@@ -1169,7 +1185,7 @@ public static class MatchReadiness
     // Cover's -2 DICE against the model.
     private sealed record PlayedPiece(int RangedDice = 0, int MeleeDice = 0, string? Trait = null, string? NotFor = null, int InjuryDiceTaken = 0, int MeleeInjury = 0,
         bool KeepsGoing = false, int ClimbDice = 0, bool Fanfare = false, bool BlendsIn = false, bool Whispers = false, bool Warded = false,
-        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false);
+        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false);
 
     private static readonly Dictionary<string, PlayedPiece> PlayedEquipment = new(StringComparer.Ordinal)
     {
@@ -1204,6 +1220,10 @@ public static class MatchReadiness
         // Roster stage R5i (U114).
         ["piston-legs"] = new(Grinds: true),
         // Roster stage R5k (U116): a Talisman each, used once per game after a failed Risky roll.
+        // Rules 1.1 (U162): the Minehelm (ModelProfile.Minehelm).
+        ["minehelm"] = new(Minehelm: true),
+        // Rules 1.1 (U163): the Al-inbiq Kit's Mend ACTION (ModelProfile.Mends).
+        ["al-inbiq-kit"] = new(Mends: true),
         ["blessed-icon"] = new(Talisman: true),
         ["unholy-trinket"] = new(Talisman: true),
     };

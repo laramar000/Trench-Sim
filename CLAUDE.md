@@ -1060,5 +1060,13 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   all terminal; pass 2 the soaks on new seed ranges (ability 301-700, Court 201-500, all factions 31-50 = 720 matches):
   found a U130 fault, a model taken Down by a free strike while retreating past a friend fell onto the friend's base
   (seed 581, invariant "overlap"); `Board.RetreatFallPath` now moves the fall to the first clear place along the path.
-  Test `AbilitySoakTests.ARetreatFallLandsClearOfOtherBases` (fails without the fix). Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
+  Test `AbilitySoakTests.ARetreatFallLandsClearOfOtherBases` (fails without the fix).
+- 2026-12-10, Jason: seven areas (Bursting Gut reaction, Shadow Hunter/variant spells, oval bases, jumping and falling,
+  prices, scenarios, mercenaries), "make reasonable interpretations ... don't invent rules or prices, flag". Sources found:
+  the official Warbands of Trench Crusade 1.0.2 PDF (trenchcrusade.com uploads, read locally with pdftotext; not in the
+  repo) and a community quick-start sheet (jumping, falling). Done so far: U162 Minehelm (`ModelProfile.Minehelm`: +2
+  INJURY DICE on enemies within 1", bearer `GutSpent`; Feeble Flailing loses its -1) and U163 Al-inbiq Kit (`Mends`,
+  `SelfActionKind.Mend`, Risky, D3 markers off an ARTIFICIAL friend within 1", new `ModelTraits.Artificial`); both were
+  already priced in our lists (10 and 15 ducats; the audit's "no price" note was wrong). Gas Grenades: 10 ducats in all
+  three 1.0.2 armouries, kept. Tests `MendTests`, `MartyrdomTests.AMinehelm...`, readiness. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
   spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.

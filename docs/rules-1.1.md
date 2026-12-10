@@ -79,11 +79,11 @@ Readings are in U135.
 | Pilgrims: Bodyguard does not work against an attack that hits several models (Sanctified Giant, Corpse Guard) | Played (U142): not against a blast, a scattered attack or Martyrdom | Done |
 | Pilgrims: Castigator gains Path of Righteousness | Built: lifts the PILGRIM Dash limit within 6" (U138); its Whip of God part is not played | Done |
 | Pilgrims: Martyrdom Device 25 ducats, now equipment with BLAST 3", CONSUMABLE, SHRAPNEL | Price and keywords; the Trigger ACTION is played as before (U115); its SHRAPNEL marker is not added | Data |
-| Pilgrims: Minehelm (10 ducats, a Prisoner with a Martyrdom Device) | New equipment; refused in matches by name; the builder does not check the device | Data |
+| Pilgrims: Minehelm (10 ducats, a Prisoner with a Martyrdom Device) | New equipment | Done (U162) |
 | Pilgrims: Reliquary Walker loses Symphony of Slaughter | Ability removed | Done |
 | Sultanate: Alaybozan 10 ducats and SHOTGUN | Played | Done |
 | Sultanate: Alchemical Ammunition can move between models in a campaign | Wording | Done |
-| Sultanate: Alchemical Fire, Al-inbiq Kit | New equipment; refused in matches by name | Data |
+| Sultanate: Alchemical Fire, Al-inbiq Kit | New equipment | Done (U154, U163) |
 | Sultanate: Corrosive Ammunition (10 ducats, Limit 5, ARMOUR PIERCING on the four alchemical guns) | Played (U135) | Done |
 | Sultanate: Cloak of the Mountain gives -1 DICE more in Cover | Played (U135) | Done |
 | Sultanate: Flame Cannon ASSAULT and friends near its targets hit | Data, and the flame line is played (U160) | Built |
@@ -134,14 +134,14 @@ enough, the item is flagged, not guessed.
 | Shadow Hunter: Left-Hand Path | Cost 2, on a Move or Dash it reappears up to 24" away, over 1" from enemies, "closer to the target if charging" | Built (U161) except the charge clause: the summary does not say how a vanishing charge works, so a vanishing is never a charge |
 | Court variant spells (Coveted Position, What is Yours is Mine, Call of the Flesh, Exquisite Pain, Light of the Fallen, Too Proud to Fall, Charm of Acedia, Uncaring Gluttony) | One-line summaries written before 1.1's SIN MARKERS; one has none | Blocked: page text needed (costs, ranges, timing) |
 | Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Built (U157): +1 DICE from the owner's pasted text; the element in play is `ModelState.Element` |
-| Minehelm | Martyrdom Prisoner option (1.1 changelog p. 7) | Blocked: no faction list sells it and no price is given |
-| Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Blocked: the summary gives no range, and the engine has no ARTIFICIAL keyword yet |
+| Minehelm | Martyrdom Prisoner option (1.1 changelog p. 7) | Built (U162); the earlier "no price" note was wrong: the Pilgrims list sells it at 10 ducats |
+| Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Built (U163); the range is our reading (1", like a Treat); 15 ducats in the Sultanate list |
 | Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Burst ACTION Done (U156); the reaction to an enemy's move is Blocked (automatic or chosen? page text needed) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
 | Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
 | Jumping across gaps, falling | Only mentions in ability text | Blocked: page text needed (the engine has climbing, no jump or fall) |
-| Gas Grenades price (Sultanate) | 10 ducats in our data, marked unverified | Blocked: price needed |
+| Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
 | More scenarios | None in our data beyond the built ones | Blocked: page text needed |
 | Mercenaries | Rules mention hiring with Glory; no lists or prices in our data; the roster format has no hiring | Blocked: page text and a decision on the format |
 

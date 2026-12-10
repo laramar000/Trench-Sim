@@ -37,4 +37,7 @@ public enum ModelTraits
 
     // Rules 1.1 (U146): NEGATE MINED: the model never sets off a MINED terrain piece.
     NegateMined = 2048,
+
+    // Rules 1.1 (U163): ARTIFICIAL, which the Al-inbiq Kit's Mend ACTION looks for.
+    Artificial = 4096,
 }

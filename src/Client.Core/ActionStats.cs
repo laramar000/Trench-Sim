@@ -37,6 +37,7 @@ public static class ActionStats
             InteractionMode.Aim => owned.Aims ? "Aim: Risky roll at +2 DICE, then +2 DICE on its Ranged Attacks this activation" : "Aim: not one of its abilities",
             InteractionMode.Fortify => owned.Fortifies ? "Fortify: Risky roll, then COVER until it moves" : "Fortify: not one of its abilities",
             InteractionMode.Orthodoxy => owned.EnforcesOrthodoxy ? "Enforced Orthodoxy: Risky roll at +1 DICE, then every Down friend within 8\" stands up" : "Enforced Orthodoxy: not one of its abilities",
+            InteractionMode.Mend => owned.Mends ? "Mend: itself or a friendly ARTIFICIAL model within 1\", Risky roll, -D3 Blood or Infection Markers" : "Mend: no Al-inbiq Kit",
             InteractionMode.LayHands => owned.LaysOnHands ? $"Laying on of Hands: itself or a friend within 6\", Success Roll{(owned.HealingWaters ? " +1 DICE (Holy Water)" : "")}, -1 Blood Marker (-3 on a Critical)" : "Laying on of Hands: not one of its abilities",
             InteractionMode.Hide => owned.Hides ? "Hide: touching terrain 1/2\" high, Risky roll at +1 DICE, then no shots or charges at it until it acts or an enemy comes within 1.5\"" : "Hide: not one of its abilities",
             InteractionMode.PuppetMaster => owned.PuppetMaster ? "Puppet Master: Risky; move another model within 12\" in sight up to D6\" in a straight line" : "Puppet Master: not one of its abilities",

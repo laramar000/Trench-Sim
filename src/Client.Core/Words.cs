@@ -92,6 +92,7 @@ public static class Words
             // Roster stage R6e (U121): the two names that are not one word.
             ActionsTaken.Orthodoxy => "Enforced Orthodoxy",
             ActionsTaken.LayingOnHands => "Laying on of Hands",
+            ActionsTaken.Mend => "Mend",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
@@ -112,6 +113,7 @@ public static class Words
         SelfActionKind.ElementFire => "Elemental Change to FIRE",
         SelfActionKind.ElementGas => "Elemental Change to GAS",
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
+        SelfActionKind.Mend => "Mend (Al-inbiq Kit)",
         _ => "Laying on of Hands",
     };
 
@@ -135,6 +137,7 @@ public static class Words
         SelfActionKind.PuppetMaster => "PULLS THE STRINGS",
         SelfActionKind.Loudspeakers => "CALLS THE FAITHFUL",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => "CHANGES ITS ELEMENT",
+        SelfActionKind.Mend => "MENDS",
         _ => "LAYS ON HANDS",
     };
 
@@ -152,6 +155,7 @@ public static class Words
         SelfActionKind.ElementFire => ("NOW FIRE", "ELEMENT UNCHANGED"),
         SelfActionKind.ElementGas => ("NOW GAS", "ELEMENT UNCHANGED"),
         SelfActionKind.ElementShrapnel => ("NOW SHRAPNEL", "ELEMENT UNCHANGED"),
+        SelfActionKind.Mend => ("MENDED", "MEND FAILED"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 

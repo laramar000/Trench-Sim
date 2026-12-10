@@ -220,6 +220,14 @@ public sealed class Bot(Random rng)
                 yield return new TakeSelfAction(seat, model.Id, SelfActionKind.LayingOnHands) { Target = friend.Id };
             }
         }
+        // Rules 1.1 (U163): Mend an ARTIFICIAL friend with markers (the rules refuse the others).
+        if (profile.Mends && !state.Actions.HasFlag(ActionsTaken.Mend))
+        {
+            foreach (var friend in state.Models.Where(m => m.Seat == seat && m.Markers > 0))
+            {
+                yield return new TakeSelfAction(seat, model.Id, SelfActionKind.Mend) { Target = friend.Id };
+            }
+        }
         // Hide (U126): hide when it can and is not hidden yet (the rules refuse it away from terrain).
         if (profile.Hides && !model.Hidden && !state.Actions.HasFlag(ActionsTaken.Hide))
         {

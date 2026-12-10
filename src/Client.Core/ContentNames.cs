@@ -249,6 +249,8 @@ public sealed class ContentNames
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        Mends = m.TryGetProperty("mends", out var mendsValue) && mendsValue.GetBoolean(),
+                        Minehelm = m.TryGetProperty("minehelm", out var minehelmValue) && minehelmValue.GetBoolean(),
                         LeftHandPath = m.TryGetProperty("leftHandPath", out var leftHandPathValue) && leftHandPathValue.GetBoolean(),
                         OracleCloak = m.TryGetProperty("oracleCloak", out var oracleCloakValue) && oracleCloakValue.GetBoolean(),
                         AbyssalClaws = m.TryGetProperty("abyssalClaws", out var abyssalClawsValue) && abyssalClawsValue.GetBoolean(),

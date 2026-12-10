@@ -355,6 +355,8 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.Mends ? ",mends=yes" : "")
+            + (p.Minehelm ? ",minehelm=yes" : "")
             + (p.LeftHandPath ? ",lefthandpath=yes" : "")
             + (p.OracleCloak ? ",oraclecloak=yes" : "")
             + (p.AbyssalClaws ? ",abyssalclaws=yes" : "")

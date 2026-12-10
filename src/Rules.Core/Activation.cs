@@ -117,6 +117,11 @@ public static class Activation
             {
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.LayingOnHands) { Target = other.Id });
             }
+            // Rules 1.1 (U163): the Al-inbiq Kit's Mend on the model itself or a friend.
+            if (profile.Mends && other.Seat == seat)
+            {
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Mend) { Target = other.Id });
+            }
             // Rules 1.1 (U147): Puppet Master on any other model; (U149) a Temporal Assassin's split to an enemy.
             if (profile.PuppetMaster && other.Id != active)
             {

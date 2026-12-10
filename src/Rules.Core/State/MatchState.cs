@@ -92,6 +92,7 @@ public enum ActionsTaken
     Inferno = 4194304, // rules 1.1 Burning Inferno, a Cast Spell ACTION (U151)
     Slavemaster = 8388608, // rules 1.1 Slavemaster, a Cast Spell ACTION (U153)
     ElementalChange = 16777216, // rules 1.1 Elemental Change ACTION (U157)
+    Mend = 33554432, // rules 1.1 the Al-inbiq Kit's Mend ACTION (U163)
 }
 
 public enum RollStage
@@ -140,6 +141,7 @@ public enum SelfActionKind
     ElementFire,       // rules 1.1 (U157): Elemental Change ACTION, to FIRE
     ElementGas,        // rules 1.1 (U157): Elemental Change ACTION, to GAS
     ElementShrapnel,   // rules 1.1 (U157): Elemental Change ACTION, to SHRAPNEL
+    Mend,              // rules 1.1 (U163): the Al-inbiq Kit, with a Target: itself or a friendly ARTIFICIAL model within 1"
 }
 
 public enum AttackKind

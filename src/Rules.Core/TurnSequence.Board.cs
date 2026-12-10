@@ -277,6 +277,12 @@ public static partial class TurnSequence
                 : Board.PuppetRefusal(state, actor!, puppet) is { } puppetWhy ? new(ReasonCode.TargetOutOfRange, puppetWhy, Board.RefPuppet) : null;
         }
         // Roster stage R6e (U121): a Laying on of Hands is taken on a friend with a BLOOD MARKER; no other ACTION has a target.
+        // Rules 1.1 (U163): a Mend is taken on a friendly ARTIFICIAL model with markers.
+        if (c.Action == SelfActionKind.Mend)
+        {
+            return c.Target is not { } mended ? new(ReasonCode.UnknownModel, "A Mend ACTION needs a target.", RefSelfAction)
+                : Reducer.MendRefusal(state, actor!, mended) is { } mendWhy ? new(ReasonCode.NothingToTreat, mendWhy, RefSelfAction) : null;
+        }
         if (c.Action != SelfActionKind.LayingOnHands)
         {
             return c.Target is null ? null : new(ReasonCode.InvalidChoice, $"A {c.Action} ACTION has no target.", RefSelfAction);
@@ -1172,7 +1178,8 @@ public static partial class TurnSequence
                 {
                     Target = progress.Target,
                     StoodUp = helped && progress.SelfAction == SelfActionKind.EnforcedOrthodoxy ? Reducer.OrthodoxyStands(s, actor) : [],
-                    Removed = helped && progress.SelfAction == SelfActionKind.LayingOnHands ? Reducer.HandsRemove(s, progress.Target!.Value, roll) : 0,
+                    Removed = !helped ? 0 : progress.SelfAction == SelfActionKind.LayingOnHands ? Reducer.HandsRemove(s, progress.Target!.Value, roll)
+                        : progress.SelfAction == SelfActionKind.Mend ? Math.Min((dice.RollD6() + 1) / 2, s.FindModel(progress.Target!.Value)!.Markers) : 0,
                 });
                 if (run.State.MustEndActivation)
                 {
@@ -1344,7 +1351,7 @@ public static partial class TurnSequence
             {
                 var target = s.FindModel(progress.Target!.Value)!;
                 // Rules 1.1 (U156): a Bursting Gut's Thrall has no roll: it is taken Out of Action.
-                if (progress.Gut && target.Id == actor.Id)
+                if (Reducer.BearerTakenOut(s, progress) && target.Id == actor.Id)
                 {
                     run.Emit(new GutSpent(actor.Id));
                     if (!Reducer.HasModelOnBattlefield(run.State, actor.Seat))
