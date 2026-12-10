@@ -18,9 +18,9 @@ public class CourtBarsTests
         var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, BeaconOfCorruption = true };
         return (n % 3) switch
         {
-            0 => demon with { BlackHeart = true, RainingBlood = true },
-            1 => demon with { BloodMagic = true, RainingBlood = true },
-            _ => demon with { BurningInferno = true, BlackHeart = true },
+            0 => demon with { BlackHeart = true, RainingBlood = true, Slavemaster = true, SerpentMoon = true },
+            1 => demon with { BloodMagic = true, RainingBlood = true, ChainFiend = true, SerpentMoon = true },
+            _ => demon with { BurningInferno = true, BlackHeart = true, ChainFiend = true, SerpentMoon = true },
         };
     }
 
@@ -42,11 +42,58 @@ public class CourtBarsTests
         }
     }
 
+    // Rules 1.1 (U152, U153): the Serpent Moon and order bars offer exactly the rules' answers; the activation bar
+    // offers a Command button per legal Slavemaster; a commanded Chain Fiend's bar offers only its ordered action.
+    [Fact]
+    public void TheMoonSlavemasterAndOrderBarsFollowTheRules()
+    {
+        var seen = new HashSet<string>();
+        foreach (var state in States(20))
+        {
+            var interaction = new Interaction();
+            if (state.Pending is { Kind: DecisionKind.SerpentMoon or DecisionKind.FiendOrder } pending)
+            {
+                interaction.Update(state, pending.Seat);
+                var offered = interaction.Bar(null).Items.Where(i => i.Kind == BarKind.Decide).Select(i => i.Command).ToList();
+                var legal = TurnSequence.LegalCommands(state).Where(c => CommandSeats.Of(c) == pending.Seat).ToList();
+                Assert.Equal(legal.Count, offered.Count);
+                Assert.All(legal, c => Assert.Contains(c, offered));
+                seen.Add(pending.Kind.ToString());
+                continue;
+            }
+            if (state.Pending is not null || state.Phase != Phase.Activation || state.ActiveModel is not { } active || state.InProgress is not null)
+            {
+                continue;
+            }
+            var seat = state.FindModel(active)!.Seat;
+            interaction.Update(state, seat);
+            var bar = interaction.Bar(null);
+            var commands = TurnSequence.LegalCommands(state).OfType<CommandFiend>().ToList();
+            Assert.Equal(commands.Count, bar.Items.Count(i => i.Command is CommandFiend));
+            if (commands.Count > 0)
+            {
+                seen.Add("Command");
+            }
+            if (state.Commanded is { Order: { } order })
+            {
+                var modes = interaction.Available.Where(m => m != InteractionMode.Combat).ToList();
+                var expected = order switch { FiendOrder.Move => InteractionMode.Move, FiendOrder.Shoot => InteractionMode.Shoot, _ => InteractionMode.Fight };
+                Assert.Equal([expected], modes);
+                Assert.Contains(bar.Items, i => i.Label == "End command");
+                seen.Add($"Commanded{order}");
+            }
+        }
+        Assert.Contains("SerpentMoon", seen);
+        Assert.Contains("FiendOrder", seen);
+        Assert.Contains("Command", seen);
+        Assert.Contains(seen, s => s.StartsWith("Commanded", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ThePerversionAndSpellBarsOfferTheRulesAnswers()
     {
         var seen = new HashSet<DecisionKind>();
-        foreach (var state in States(12))
+        foreach (var state in States(30))
         {
             if (state.Pending is not { Kind: DecisionKind.Perversion or DecisionKind.CastSpell } pending)
             {

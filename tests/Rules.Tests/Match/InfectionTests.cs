@@ -50,6 +50,18 @@ public class InfectionTests
     }
 
     [Fact]
+    [Trait("Rule", "Rules 1.1 INFECTION MARKERS: with Blood Markers a model can hold more than 6 to spend, and all can be spent")]
+    public void MoreThanSixMarkersCanBeSpent()
+    {
+        var play = Engaged(Brawler);
+        play.Mark(B(1), 6).Infect(B(1), 2);
+        play.Do(new FightModel(Seat.One, A(1), B(1)), 4, 4);
+        Assert.Contains(new SpendMarkers(Seat.One, 8), TurnSequence.LegalCommands(play.State));
+        play.Do(new SpendMarkers(Seat.One, 8), 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        Assert.Equal(0, play.M(B(1)).InfectionMarkers);
+    }
+
+    [Fact]
     [Trait("Rule", "Rules 1.1 INFECTION MARKERS: spent as Blood Markers are, Blood first")]
     public void InfectionIsSpentAfterBlood()
     {

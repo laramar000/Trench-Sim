@@ -990,3 +990,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Essentials 2,509/0. Pushed f224262. Abilities UI run after it (Linux, xvfb): 23 PASS, 0 FAIL, 5 NOT TESTED (dice: Serpent
   Moon, Perversion, Black Heart/Blood Magic, Burning Inferno, scatter); abilities-court-slavemaster PASS (bar button sent,
   order chosen in the window, match ended).
+- 2026-12-10, review passes over U137-U153 (the Stop hook asked for full passes): pass 1 read Serpent Moon and
+  Slavemaster again (blast and Bodyguard reset the Moon per model; command start, end, Down, Risky): no fault. Pass 2 ran
+  both bot soaks at 300 seeds once (not committed; kept at 60/40): found a U144 fault, a model holding Blood and
+  Infection Markers could have more than 6 to spend and spending them crashed (`MarkersSpent` allowed 6; now 12; test
+  `InfectionTests.MoreThanSixMarkersCanBeSpent` fails without the fix). `CourtBarsTests` now also checks the Moon, order
+  and Command bars and the commanded Fiend's modes; it found that a command sent between a spell's own events (never
+  possible from a real client) reached the reducer: `TurnSequence.Validate` now refuses anything while `Casting` is set
+  or a command's order is not yet asked. Essentials 2,511/0. Still open: Shadow Hunter and variant spells (no text),
+  Windows.

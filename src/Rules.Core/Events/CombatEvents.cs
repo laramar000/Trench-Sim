@@ -125,7 +125,8 @@ public sealed record MarkersSpent : GameEvent
 {
     public MarkersSpent(Seat spender, ModelId model, int count, MarkerSpendPurpose purpose)
     {
-        if (count < 0 || count > BloodMarkers.Max || !Enum.IsDefined(purpose) || !Enum.IsDefined(spender))
+        // Rules 1.1 (U144): BLOOD and INFECTION MARKERS are spent together, up to 6 of each.
+        if (count < 0 || count > 2 * BloodMarkers.Max || !Enum.IsDefined(purpose) || !Enum.IsDefined(spender))
         {
             throw new ArgumentException("Invalid marker spend.");
         }

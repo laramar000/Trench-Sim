@@ -291,6 +291,16 @@ public static partial class TurnSequence
             return new(ReasonCode.DecisionPending, $"A decision must be made first ({waiting.Kind}).", RefTurn);
         }
 
+        // Rules 1.1 (U151): a spell paid for takes effect in the same command; nothing comes in between.
+        if (state.Casting is { } casting)
+        {
+            return new(ReasonCode.DecisionPending, $"{Spells.Name(casting.Spell)} is still taking effect.", Spells.Ref);
+        }
+        if (state.Commanded is { Order: null })
+        {
+            return new(ReasonCode.DecisionPending, "The Chain Fiend's command is chosen first.", Spells.Ref);
+        }
+
         // Hateful (U125): until it has taken its Charge ACTION, the active model's player can send only that charge.
         if (state.MustCharge is { } mustCharge && state.ActiveModel is { } hateful && ActingSeat(command) == state.FindModel(hateful)!.Seat
             && !(command is ChargeModel forced && forced.Model == hateful && forced.Target == mustCharge))
