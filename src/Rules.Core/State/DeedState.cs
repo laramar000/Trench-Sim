@@ -21,6 +21,7 @@ public enum GloriousDeed
     Reaper,                // Scenario IX: one model takes three enemy models Out of Action
     TheRealKiller,         // Scenario IX: an enemy on Dangerous or Difficult terrain is taken Out of Action
     TrenchRaider,          // Scenario IX: a warband captures a trench section 6" or longer within 8" of the enemy zone
+    RiskItAll,             // Scenario IX: a model passes two Risky Success Rolls in one activation (U169)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
@@ -60,6 +61,9 @@ public sealed record DeedState
     // Personal Revenge), and the enemy models the active model could not see when its activation began (No Escape).
     public ImmutableArray<Takedown> Takedowns { get; init; } = [];
     public ImmutableArray<ModelId> UnseenAtStart { get; init; } = [];
+
+    // U169 Risk It All: the Risky Success Rolls the active model has passed in this activation.
+    public int RiskyPassed { get; init; }
 
     public bool Done(GloriousDeed deed) => Completed.Any(c => c.Deed == deed) || Owed.Any(c => c.Deed == deed);
 }

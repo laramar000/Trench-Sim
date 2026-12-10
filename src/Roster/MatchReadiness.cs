@@ -5,7 +5,7 @@ namespace Roster;
 // Roster stage 5a: what a legal roster becomes in a match, as the rules engine can play it today. The engine's model
 // profile holds Movement, a round base, one ranged weapon (range, injury modifier, "/Melee"), Armour and one Melee
 // Weapon (injury modifier); nothing else (Rules.Core ModelProfile). So:
-// - Refused, by name: what the engine cannot hold at all (an oval base, a third ranged or melee weapon, a second type of
+// - Refused, by name: what the engine cannot hold at all (a third ranged or melee weapon, a second type of
 //   grenade, equipment whose own rule the engine does not play, and other special battlekit). The match is not created while
 //   anything is refused (Jason 2026-10-30, decision 2: the builder allows it, match creation refuses it by name).
 // - Played without, by name: what the engine leaves out of a piece or model it does play (weapon keywords, the model's
@@ -478,6 +478,9 @@ public static class MatchReadiness
     };
 
     private const int ZealotBaseMm = 32;
+
+    // U170: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm).
+    public static int OvalAsRoundMm(int width, int length) => (int)Math.Floor(Math.Sqrt((double)width * length));
     public const int MaxRangeInches = 60;
     public const int MaxModifier = 3;
     public const int MaxDice = 6;
@@ -504,9 +507,10 @@ public static class MatchReadiness
             var name = model.Name ?? entry.Name;
             var problems = refused.Count;
 
-            if (entry.BaseLengthMm is not null)
+            // U170: the rules give no way to measure an oval base; the engine plays it as the round base of the same area.
+            if (entry.BaseLengthMm is { } ovalLength)
             {
-                refused.Add($"{who}: its {entry.BaseWidthMm}x{entry.BaseLengthMm} mm oval base (the engine has round bases only)");
+                without.Add($"{who}: its {entry.BaseWidthMm}x{ovalLength} mm oval base, played as a round {OvalAsRoundMm(entry.BaseWidthMm, ovalLength)} mm base of the same area (U170)");
             }
             if (entry.BaseWidthMm > MaxBaseMm || entry.MovementInches > MaxMovementInches)
             {
@@ -541,7 +545,7 @@ public static class MatchReadiness
             {
                 without.Add($"{who}: its abilities ({string.Join(", ", skipped)})");
             }
-            var baseMm = entry.BaseWidthMm;
+            var baseMm = entry.BaseLengthMm is { } oval ? OvalAsRoundMm(entry.BaseWidthMm, oval) : entry.BaseWidthMm;
             var (upgradeDash, upgradeCounter, upgradeMehteran, upgradeCleave, upgradeHunts) = (false, false, false, 0, false);
             string? element = null;
             foreach (var upgradeId in model.Upgrades)
@@ -950,6 +954,8 @@ public static class MatchReadiness
     private const string ShockCharge = "Shock Charge";
     private const string OnwardSoldiers = "Onward Christian Soldiers!";
     private const string AssaultDrill = "Assault Drill";
+    // U168: the Mamluk Faris's Greatsword has no HEAVY and its Jezzail has ASSAULT (Warbands p. 176).
+    private const string MartialProwess = "Martial Prowess";
     private const string Demolition = "Battlefield Demolition";
     // Roster stage R6b (U118).
     private const string AimAction = "Aim ACTION";
@@ -1052,7 +1058,7 @@ public static class MatchReadiness
 
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
-        AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
+        AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, MartialProwess, Demolition, AimAction, FortifyAction,
         Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, PuppetMasterAbility, LoudspeakersAbility, TemporalAssassinAbility, MasteryOfTheElements, ElementalChangeAbility, AbsorbAbility, ShadowWalkerAbility, OracleCloakAbility, LeftHandPathAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction, IronFists, IronClawedHands,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
@@ -1076,6 +1082,14 @@ public static class MatchReadiness
             else if (model.SecondMeleeWeapon is { } second && second.Keywords.Contains(heavy))
             {
                 model = model with { SecondMeleeWeapon = second with { Keywords = [.. second.Keywords.Where(k => k != heavy)] } };
+            }
+        }
+        if (abilities.Contains(MartialProwess))
+        {
+            model = model with { MeleeWeaponKeywords = [.. model.MeleeWeaponKeywords.Where(k => k != heavy)] };
+            if (!model.RangedWeaponKeywords.Contains("Assault"))
+            {
+                model = model with { RangedWeaponKeywords = [.. model.RangedWeaponKeywords, "Assault"] };
             }
         }
         if (abilities.Contains(Demolition) && grenade?.Id == SatchelCharge && model.Grenade is { } satchel)

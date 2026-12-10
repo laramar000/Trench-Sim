@@ -1097,3 +1097,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   each seat was given by the roll-off (now `SeatState.ZoneId`; test `TheRaidIsNearTheEnemysOwnZone` fails without it).
   Pass 2 ran once (not committed): ability soak seeds 701-1000, Court soak 501-800, Fields soak 400 matches, all-factions
   1,080 matches: all end.
+  Then (Stop hook: build what is left): Risk It All (`DeedState.RiskyPassed`, every Success Roll event's Risky flag; +1 VP
+  extra), the Mamluk Faris (three loadout entries `mamluk-faris-*` in The Principality and The Sultanate, one in all via
+  `RosterValidator.OneInAll`, Martial Prowess in `MatchReadiness.Unburdened`), U170 oval bases played as the round base of
+  the same area (`MatchReadiness.OvalAsRoundMm`, 30x60 -> 42 mm; the all-factions soak now plays every unit). Still not
+  built: Death From Above (needs the Diving Charge) and Scenarios II-VIII, X-XII (each needs a new system).

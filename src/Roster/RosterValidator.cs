@@ -19,6 +19,9 @@ public static class RosterValidator
     private static readonly (string, string)[] ExclusiveUpgrades = [("legionnaire-ranged", "legionnaire-melee"), ("kavass", "light-skirmisher"),
         ("mastery-fire", "mastery-gas"), ("mastery-fire", "mastery-shrapnel"), ("mastery-gas", "mastery-shrapnel")];
 
+    // U168: entries that are one model in different loadouts, of which a warband takes at most one in all (Warbands p. 176).
+    private static readonly (string Name, string Prefix)[] OneInAll = [("Mamluk Faris", "mamluk-faris-")];
+
     public static RosterCheck Check(WarbandRoster roster, Faction faction, Catalogue catalogue)
     {
         var problems = new List<string>();
@@ -190,6 +193,12 @@ public static class RosterValidator
             foreach (var upgrade in entry.Upgrades)
                 if (upgrade.MaxPerWarband is { } most && upgradeCounts.GetValueOrDefault((entry.Id, upgrade.Id)) > most)
                     problems.Add($"at most {most} {entry.Name} can have {upgrade.Name} (it has {upgradeCounts[(entry.Id, upgrade.Id)]})");
+        }
+        foreach (var (name, prefix) in OneInAll)
+        {
+            var hired = roster.Models.Count(m => m.Entry.StartsWith(prefix, StringComparison.Ordinal));
+            if (hired > 1)
+                problems.Add($"{listName} can include at most 1 {name}, in any loadout (it has {hired})");
         }
         // Roster stage R6f (U122): never more Legionnaires than plain Heretic Troopers (Warbands p. 112).
         var troopers = roster.Models.Where(m => entries.FirstOrDefault(e => e.Id == m.Entry)?.Upgrades.Any(u => Legionnaires.Contains(u.Id)) == true).ToList();

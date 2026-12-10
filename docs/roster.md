@@ -172,7 +172,7 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   from another faction's armoury, priced as in that armoury. Still a gap: rules marked "not checked by the builder".
 - Stage 5a (done): `MatchReadiness.Check` turns a legal roster into the engine's warband (content format of
   `content/test-warbands.json`: Movement, round base, one ranged weapon's range, injury modifier and "/Melee", Armour
-  from the model plus armour and shield, one Melee Weapon's injury modifier). **Refused by name:** an oval base, a
+  from the model plus armour and shield, one Melee Weapon's injury modifier). **Refused by name:** a
   second ranged or melee weapon, grenades, equipment and other special battlekit. **Played without, by name:** weapon
   keywords, the model's keywords, abilities and upgrades; Armour past -3 is played as -3. The builder's Check lists
   both under "For a match". Tests: `MatchReadinessTests`.
@@ -304,7 +304,7 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   `MatchReadinessTests.NumberAbilitiesArePlayed`, `ModelTraitDisplayTests.NumberAbilitiesAreExplained`.
 - Roster rules stage R6d, attacks without a weapon (done 2026-11-01): Teeth & Claws, Feeble Flailing, Crushing Blows,
   Poison Stingers and Overwhelming Horde give a weaponless model its attack, and the Trample ACTION is played (U120); oval
-  bases (Plague Hound, Pit Locust) are still refused. Tests: `TrampleAndHordeTests`,
+  bases (Plague Hound, Pit Locust) play as round bases of the same area since U170. Tests: `TrampleAndHordeTests`,
   `TraitWireTests.TrampleAndHordeRoundTripAndAreLeftOutWhenFalse`, `MatchReadinessTests.AttacksWithoutAWeaponArePlayed`,
   `ModelTraitDisplayTests.TrampleAndHordeAreExplained`.
 - Roster rules stage R6e, Enforced Orthodoxy and Laying on of Hands (done 2026-11-02): both ACTIONS are played (U121).

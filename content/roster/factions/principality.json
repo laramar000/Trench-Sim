@@ -755,6 +755,182 @@
    "status": "verified",
    "note": "Mercenary hired with Glory, 0-1; its armour is in its profile, its battlekit is fixed, and the Faction Special Rules do not apply to it. Faithful; The Principality and Pilgrims warbands. Always has Reinforced Armour (in its profile).",
    "naming": "keep"
+  },
+  {
+   "id": "mamluk-faris-greatsword",
+   "name": "Mamluk Faris (Greatsword)",
+   "max": 1,
+   "cost": {
+    "amount": 4,
+    "currency": "glory"
+   },
+   "movementInches": 6,
+   "movementType": "infantry",
+   "ranged": 1,
+   "melee": 1,
+   "armour": -2,
+   "baseMm": [
+    32
+   ],
+   "keywords": [
+    {
+     "id": "MERCENARY"
+    },
+    {
+     "id": "IGNORE",
+     "value": "OFF-HAND WEAPON"
+    }
+   ],
+   "kitAccess": "none",
+   "startsWith": [
+    "combat-helmet",
+    "jezzail",
+    "alchemical-ammunition",
+    "great-sword-axe"
+   ],
+   "abilities": [
+    {
+     "name": "Automaton Destrier",
+     "summary": "Where Infiltrators may use their deployment rules, may deploy after them within 1\" of any table edge and more than 8\" from enemy models.",
+     "page": 176
+    },
+    {
+     "name": "Martial Prowess",
+     "summary": "Its Greatsword has no HEAVY; its Jezzail has ASSAULT and may be carried with a shield.",
+     "page": 176
+    },
+    {
+     "name": "Sworn Brethren",
+     "summary": "May form an extra FIRETEAM with one friendly ELITE model when hired.",
+     "page": 176
+    }
+   ],
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 176
+   },
+   "status": "verified",
+   "note": "Mercenary hired with Glory, 0-1 (one Mamluk Faris in all, whichever loadout); its armour is in its profile, its battlekit is fixed. This loadout: a Greatsword, beside Reinforced Armour (in its profile), a Combat Helmet and a Jezzail with Alchemical Ammunition. Faithful; New Antioch (The Principality) and Iron Sultanate warbands.",
+   "naming": "keep"
+  },
+  {
+   "id": "mamluk-faris-polearm",
+   "name": "Mamluk Faris (Polearm and Trench Shield)",
+   "max": 1,
+   "cost": {
+    "amount": 4,
+    "currency": "glory"
+   },
+   "movementInches": 6,
+   "movementType": "infantry",
+   "ranged": 1,
+   "melee": 1,
+   "armour": -2,
+   "baseMm": [
+    32
+   ],
+   "keywords": [
+    {
+     "id": "MERCENARY"
+    },
+    {
+     "id": "IGNORE",
+     "value": "OFF-HAND WEAPON"
+    }
+   ],
+   "kitAccess": "none",
+   "startsWith": [
+    "combat-helmet",
+    "jezzail",
+    "alchemical-ammunition",
+    "polearm",
+    "trench-shield"
+   ],
+   "abilities": [
+    {
+     "name": "Automaton Destrier",
+     "summary": "Where Infiltrators may use their deployment rules, may deploy after them within 1\" of any table edge and more than 8\" from enemy models.",
+     "page": 176
+    },
+    {
+     "name": "Martial Prowess",
+     "summary": "Its Greatsword has no HEAVY; its Jezzail has ASSAULT and may be carried with a shield.",
+     "page": 176
+    },
+    {
+     "name": "Sworn Brethren",
+     "summary": "May form an extra FIRETEAM with one friendly ELITE model when hired.",
+     "page": 176
+    }
+   ],
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 176
+   },
+   "status": "verified",
+   "note": "Mercenary hired with Glory, 0-1 (one Mamluk Faris in all, whichever loadout); its armour is in its profile, its battlekit is fixed. This loadout: a Polearm and a Trench Shield (Armour -3 with it), beside Reinforced Armour (in its profile), a Combat Helmet and a Jezzail with Alchemical Ammunition. Faithful; New Antioch (The Principality) and Iron Sultanate warbands.",
+   "naming": "keep"
+  },
+  {
+   "id": "mamluk-faris-pistol",
+   "name": "Mamluk Faris (Pistol and Sword/Axe)",
+   "max": 1,
+   "cost": {
+    "amount": 4,
+    "currency": "glory"
+   },
+   "movementInches": 6,
+   "movementType": "infantry",
+   "ranged": 1,
+   "melee": 1,
+   "armour": -2,
+   "baseMm": [
+    32
+   ],
+   "keywords": [
+    {
+     "id": "MERCENARY"
+    },
+    {
+     "id": "IGNORE",
+     "value": "OFF-HAND WEAPON"
+    }
+   ],
+   "kitAccess": "none",
+   "startsWith": [
+    "combat-helmet",
+    "jezzail",
+    "alchemical-ammunition",
+    "pistol",
+    "sword-axe"
+   ],
+   "abilities": [
+    {
+     "name": "Automaton Destrier",
+     "summary": "Where Infiltrators may use their deployment rules, may deploy after them within 1\" of any table edge and more than 8\" from enemy models.",
+     "page": 176
+    },
+    {
+     "name": "Martial Prowess",
+     "summary": "Its Greatsword has no HEAVY; its Jezzail has ASSAULT and may be carried with a shield.",
+     "page": 176
+    },
+    {
+     "name": "Sworn Brethren",
+     "summary": "May form an extra FIRETEAM with one friendly ELITE model when hired.",
+     "page": 176
+    }
+   ],
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 176
+   },
+   "status": "verified",
+   "note": "Mercenary hired with Glory, 0-1 (one Mamluk Faris in all, whichever loadout); its armour is in its profile, its battlekit is fixed. This loadout: a Pistol and a Sword/Axe, beside Reinforced Armour (in its profile), a Combat Helmet and a Jezzail with Alchemical Ammunition. Faithful; New Antioch (The Principality) and Iron Sultanate warbands.",
+   "naming": "keep"
   }
  ],
  "armoury": [

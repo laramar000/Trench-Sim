@@ -123,7 +123,7 @@ public class AllFactionsSoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         Assert.Equal(108, matches);
-        // Only the oval-based units are refused in matches (known gap).
-        Assert.All(unplayed, u => Assert.True(u.EndsWith("/plague-hound", StringComparison.Ordinal) || u.EndsWith("/pit-locust", StringComparison.Ordinal), u));
+        // Every unit of every faction plays (U170: oval bases too, as round bases of the same area).
+        Assert.Empty(unplayed);
     }
 }

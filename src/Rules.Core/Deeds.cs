@@ -20,18 +20,17 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> TrenchDeeds =
         [GloriousDeed.GoodHunting, GloriousDeed.Headshot, GloriousDeed.HoldYourGround, GloriousDeed.IntoTheTrenches, GloriousDeed.SurviveToTellTheTale];
 
-    // U169: Scenario IX, Fields of Glory (pp. 185-186). Death From Above (the Diving Charge is not built) and Risk It All
-    // (no single record of every Risky roll yet) are left out.
+    // U169: Scenario IX, Fields of Glory (pp. 185-186). Death From Above is left out: the Diving Charge is not built.
     private static readonly ImmutableArray<GloriousDeed> FieldsDeeds =
-        [GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
+        [GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
 
     public const int VictoryPoints = 1;
 
-    // The Victory Points a deed gives: 1, and 1 more for Elite Hunter and Personal Revenge and 2 more for Trench Raider
+    // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
     // (Fields of Glory, p. 186, the only scenario these deeds are in).
     public static int PointsFor(GloriousDeed deed) => deed switch
     {
-        GloriousDeed.EliteHunter or GloriousDeed.PersonalRevenge => VictoryPoints + 1,
+        GloriousDeed.EliteHunter or GloriousDeed.PersonalRevenge or GloriousDeed.RiskItAll => VictoryPoints + 1,
         GloriousDeed.TrenchRaider => VictoryPoints + 2,
         _ => VictoryPoints,
     };
@@ -59,6 +58,7 @@ public static class Deeds
         GloriousDeed.Reaper => "Reaper",
         GloriousDeed.TheRealKiller => "The Real Killer",
         GloriousDeed.TrenchRaider => "Trench Raider",
+        GloriousDeed.RiskItAll => "Risk It All",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -79,6 +79,7 @@ public static class Deeds
         GloriousDeed.PersonalRevenge => "a Bloodbath Roll takes Out of Action an enemy model that had taken a friendly model Out of Action",
         GloriousDeed.Reaper => "one model takes three enemy models Out of Action",
         GloriousDeed.TheRealKiller => "a model takes Out of Action an enemy model on Dangerous or Difficult terrain",
+        GloriousDeed.RiskItAll => "a model passes two Risky Success Rolls in the same activation",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -109,13 +110,23 @@ public static class Deeds
                 owed.Add(new CompletedDeed(deed, seat, model));
             }
         }
+        // U169 Risk It All: every Success Roll event says whether it was Risky; one the active model passes counts.
+        if (deeds.Contains(GloriousDeed.RiskItAll) && RiskyRoll(e) is { } risky && risky.Model == before.ActiveModel
+            && risky.Check.Risky && risky.Check.Outcome != Dice.SuccessOutcome.Failure)
+        {
+            d = d with { RiskyPassed = d.RiskyPassed + 1 };
+            if (d.RiskyPassed >= 2)
+            {
+                Complete(GloriousDeed.RiskItAll, after.FindModel(risky.Model)!.Seat, risky.Model);
+            }
+        }
         switch (e)
         {
             case TurnStarted:
                 d = d with { MeleeTakedowns = [] };
                 break;
             case ActivationStarted x:
-                d = d with { ActiveBeganDown = false, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null, UnseenAtStart = deeds.Contains(GloriousDeed.NoEscape) ? UnseenAtStart(before, x.Model) : [] };
+                d = d with { ActiveBeganDown = false, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null, RiskyPassed = 0, UnseenAtStart = deeds.Contains(GloriousDeed.NoEscape) ? UnseenAtStart(before, x.Model) : [] };
                 break;
             case ActivationEnded when deeds.Contains(GloriousDeed.TrenchRaider) && !d.Done(GloriousDeed.TrenchRaider):
                 if (Raider(after) is { } raider)
@@ -248,6 +259,19 @@ public static class Deeds
         }
         return ReferenceEquals(d, after.Deeds) ? after : after with { Deeds = d };
     }
+
+    // The model and roll of an event that is a model's Success Roll, or null.
+    private static (ModelId Model, Dice.SuccessRollResult Check)? RiskyRoll(GameEvent e) => e switch
+    {
+        DashRolled x => (x.Model, x.Check),
+        SideClimbRolled x => (x.Model, x.Check),
+        RangedSuccessRolled x => (x.Attacker, x.Check),
+        MeleeSuccessRolled x => (x.Attacker, x.Check),
+        PointSuccessRolled x => (x.Attacker, x.Check),
+        TreatRolled x => (x.Model, x.Check),
+        SelfActionRolled x => (x.Model, x.Check),
+        _ => null,
+    };
 
     // U169 No Escape: the enemy models on the table the model cannot see as its activation begins.
     public static ImmutableArray<ModelId> UnseenAtStart(MatchState state, ModelId model)

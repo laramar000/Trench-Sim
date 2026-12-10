@@ -40,4 +40,15 @@ public class UpgradeRuleTests
         Assert.True(Has(Check("sultanate", "house-of-wisdom", M("azeb", "kavass", "light-skirmisher")), both));
         Assert.False(Has(Check("sultanate", "house-of-wisdom", M("azeb", "kavass"), M("azeb", "light-skirmisher")), both));
     }
+
+    // U168: one Mamluk Faris in all, whichever loadout.
+    [Fact]
+    public void OnlyOneMamlukFarisInAnyLoadout()
+    {
+        const string one = "at most 1 Mamluk Faris";
+        var two = Check("sultanate", null, M("mamluk-faris-greatsword"), M("mamluk-faris-pistol"));
+        Assert.True(Has(two, one));
+        Assert.False(Has(Check("sultanate", null, M("mamluk-faris-polearm")), one));
+        Assert.False(Has(Check("principality", null, M("mamluk-faris-polearm")), "mamluk"));
+    }
 }

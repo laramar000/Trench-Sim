@@ -33,7 +33,7 @@ public class FieldsOfGloryTests
     public void TheScenarioHasItsDeedsAndPoints()
     {
         var setup = new BoardPlay(1, null, FieldsOfGlory.TurnLimit, Fields(), FieldsOfGlory.ScenarioId).Setup;
-        Assert.Equal([GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider],
+        Assert.Equal([GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider],
             Deeds.For(setup).ToArray());
         Assert.Equal(2, Deeds.PointsFor(GloriousDeed.EliteHunter));
         Assert.Equal(2, Deeds.PointsFor(GloriousDeed.PersonalRevenge));
@@ -114,6 +114,27 @@ public class FieldsOfGloryTests
         play.Put(A(1), "24", "5").Put(B(2), "26.5", "5");
         var result = play.Do(new EndActivation(Seat.One));
         Assert.DoesNotContain(result.Events, e => e is GloriousDeedCompleted);
+    }
+
+    [Fact]
+    public void TwoPassedRiskyRollsInAnActivationAreRiskItAllWorthTwo()
+    {
+        var play = Play();
+        var passed = new Rules.Core.Dice.SuccessRollResult(new Rules.Core.Dice.RollRecord([4, 3], [4, 3]), 0, risky: true);
+        var failed = new Rules.Core.Dice.SuccessRollResult(new Rules.Core.Dice.RollRecord([1, 2], [1, 2]), 0, risky: true);
+        var plain = new Rules.Core.Dice.SuccessRollResult(new Rules.Core.Dice.RollRecord([4, 3], [4, 3]), 0, risky: false);
+        var state = play.State;
+        state = Deeds.Track(state, new DashRolled(A(1), passed), state);
+        Assert.Equal(1, state.Deeds.RiskyPassed);
+        state = Deeds.Track(state, new RangedSuccessRolled(A(1), B(1), plain), state);
+        state = Deeds.Track(state, new SideClimbRolled(A(1), failed), state);
+        // Another model's roll (a free strike) is not the active model's.
+        state = Deeds.Track(state, new MeleeSuccessRolled(B(1), A(1), passed), state);
+        Assert.Equal(1, state.Deeds.RiskyPassed);
+        Assert.Empty(state.Deeds.Owed);
+        state = Deeds.Track(state, new SelfActionRolled(A(1), SelfActionKind.Aim, passed), state);
+        Assert.Equal([new CompletedDeed(GloriousDeed.RiskItAll, Seat.One, A(1))], state.Deeds.Owed.ToArray());
+        Assert.Equal(2, Deeds.PointsFor(GloriousDeed.RiskItAll));
     }
 
     [Fact]

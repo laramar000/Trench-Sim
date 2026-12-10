@@ -712,9 +712,9 @@ public class MatchReadinessTests
         Assert.Equal((true, -2), (amalgam.Tramples, amalgam.InjuryDiceTaken));
         Assert.True(Loaded(Of("sultanate", "brazen-bull").MatchCheck()).Tramples);
 
-        // Oval bases are still refused, whatever the ability.
-        Assert.Contains(Of("cult", "plague-hound").MatchCheck().Refused, r => r.Contains("oval base", StringComparison.Ordinal));
-        Assert.Contains(Of("court", "pit-locust").MatchCheck().Refused, r => r.Contains("oval base", StringComparison.Ordinal));
+        // U170: oval bases are played as round bases of the same area and named.
+        Assert.Contains(Of("cult", "plague-hound").MatchCheck().PlayedWithout, r => r.Contains("oval base", StringComparison.Ordinal));
+        Assert.Contains(Of("court", "pit-locust").MatchCheck().PlayedWithout, r => r.Contains("oval base", StringComparison.Ordinal));
 
         var plain = Of("principality", "yeoman", "pistol").MatchCheck().ToContentJson("p", "P");
         Assert.DoesNotContain("tramples", plain, StringComparison.Ordinal);
@@ -903,7 +903,7 @@ public class MatchReadinessTests
         var sorcerer = Of("court", "sorcerer", "trench-club");
         sorcerer.ToggleUpgrade("leader");
         Assert.DoesNotContain(sorcerer.MatchCheck().PlayedWithout, w => w.Contains("LEADER", StringComparison.Ordinal));
-        // The Pit Locust's renamed stingers are still its attack (the model is refused for its oval base only).
+        // The Pit Locust's renamed stingers are still its attack.
         Assert.DoesNotContain(Of("court", "pit-locust").MatchCheck().PlayedWithout, w => w.Contains("Insectile Stingers", StringComparison.Ordinal));
     }
 
@@ -919,6 +919,9 @@ public class MatchReadinessTests
     [InlineData("heretics", "goetic-warlock")]
     [InlineData("cult", "sin-eater")]
     [InlineData("court", "scripture-guardian", "great-hammer-maul")]
+    [InlineData("principality", "mamluk-faris-greatsword")]
+    [InlineData("sultanate", "mamluk-faris-polearm")]
+    [InlineData("sultanate", "mamluk-faris-pistol")]
     public void AMercenaryIsPlayed(string faction, string merc, params string[] kit)
     {
         var builder = Of(faction, merc, kit);
@@ -937,6 +940,20 @@ public class MatchReadinessTests
         Assert.Equal(2, hunter.MeleeWeaponCleave);
         var warlock = Loaded(Of("court", "goetic-warlock").MatchCheck());
         Assert.True(warlock.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Critical));
+    }
+
+    // U168: the Mamluk Faris, one model in three loadouts: its Greatsword without HEAVY, its Jezzail with ASSAULT,
+    // Armour -3 with the shield.
+    [Fact]
+    public void TheMamlukFarisLoadoutsArePlayed()
+    {
+        var great = Loaded(Of("principality", "mamluk-faris-greatsword").MatchCheck());
+        Assert.False(great.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Heavy));
+        Assert.True(great.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Critical));
+        Assert.True(great.RangedWeaponKeywords.HasFlag(WeaponKeywords.Assault));
+        var shield = Loaded(Of("sultanate", "mamluk-faris-polearm").MatchCheck());
+        Assert.True(shield.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Block));
+        Assert.Equal(great.Armour - 1, shield.Armour);
     }
 
     [Fact]
@@ -1028,13 +1045,17 @@ public class MatchReadinessTests
     }
 
     [Fact]
-    public void AnOvalBaseIsRefused()
+    public void AnOvalBaseIsPlayedAsTheRoundBaseOfItsArea()
     {
         var builder = RosterBuilder.Shipped();
         builder.ChooseFaction("court");
         builder.Add("praetor");
         builder.Add("pit-locust");
-        Assert.Contains(builder.MatchCheck().Refused, r => r.Contains("30x60 mm oval base", StringComparison.Ordinal));
+        var ready = builder.MatchCheck();
+        Assert.DoesNotContain(ready.Refused, r => r.Contains("oval", StringComparison.Ordinal));
+        Assert.Contains(ready.PlayedWithout, r => r.Contains("30x60 mm oval base, played as a round 42 mm base", StringComparison.Ordinal));
+        Assert.Equal(42, MatchReadiness.OvalAsRoundMm(30, 60));
+        Assert.Equal(42, MatchReadiness.OvalAsRoundMm(60, 30));
     }
 
     [Fact]

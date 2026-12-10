@@ -212,6 +212,7 @@ public static class StateHash
         Optional("deeds.mineSurvivals", !d.MineSurvivals.IsEmpty, Ids(d.MineSurvivals));
         Optional("deeds.takedowns", !d.Takedowns.IsEmpty, string.Join(";", d.Takedowns.Select(t => $"{t.By.Value}>{t.Of.Value}")));
         Optional("deeds.unseen", !d.UnseenAtStart.IsEmpty, Ids(d.UnseenAtStart));
+        Optional("deeds.riskyPassed", d.RiskyPassed > 0, d.RiskyPassed);
 
         foreach (var seat in new[] { state.One, state.Two })
         {

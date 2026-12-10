@@ -57,7 +57,7 @@ a rule that 1.1 changed names this file instead.
 | Trench Warfare: 5 turns, a 6th on a 3+ | Length roll at the end of Turn 5; Turn 6 on a 3+ (U134) | Done |
 | Trench Warfare: the defender chooses half ducats or half Field Strength | Forces are not built | Not modelled |
 | Victory or Death deed in every scenario | Campaign games only | Not modelled |
-| Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above and Risk It All not built | Partly |
+| Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above not built (no Diving Charge) | Partly |
 | Scenarios II, III, V to VIII, X to XII | Not built: each needs a new system (gun batteries and secret marks, relics, a train, a dragon, supply crates, tunnels, gas, high ground, a campaign finale) | Not modelled |
 
 ## Stage 4: battlekit and warbands (roster data)
@@ -140,11 +140,11 @@ enough, the item is flagged, not guessed.
 | Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Done: Burst ACTION (U156) and the reaction to an enemy ending a move within 3" (U164; chosen by the Thrall's player, our reading) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
-| Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
+| Oval bases (Plague Hound, Pit Locust) | No measuring rule in either book | Our reading (U170): played as the round base of the same area (42 mm); both models play in matches |
 | Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); jumping across gaps, Falling, ledge falls and the Diving Charge Not modelled: no ledge on our tables reaches 3", towers have no gaps between them (U167) |
 | Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
 | More scenarios | The core rulebook text was found; Fields of Glory built (U169); the rest need new systems | Partly |
-| Mercenaries | Official 1.0.2 warband book pp. 171-186 | Nine entered (U168); the Mamluk Faris not entered (a choice of three loadouts and a Greatsword the catalogue lacks) |
+| Mercenaries | Official 1.0.2 warband book pp. 171-186 | All ten entered (U168); the Mamluk Faris as three loadout entries, one in all |
 
 ## Campaigns
 
