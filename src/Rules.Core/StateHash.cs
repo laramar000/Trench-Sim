@@ -119,6 +119,10 @@ public static class StateHash
         {
             Line(sb, "foreseen", $"{seen.Target.Value}:{string.Join(",", seen.Injury.Dice.Rolled)}/{string.Join(",", seen.Injury.Dice.Kept)}:{seen.Injury.NetDice}:{seen.Injury.Modifier}:{seen.Injury.TargetAlreadyDown}:{seen.Asked}:{seen.Cloaked}");
         }
+        if (state.Vanishing is { } vanishing)
+        {
+            Line(sb, "vanishing", vanishing.Value);
+        }
         if (!state.CloaksUsed.IsDefaultOrEmpty)
         {
             Line(sb, "cloaksUsed", string.Join(";", state.CloaksUsed.Select(m => m.Value)));
@@ -351,6 +355,7 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.LeftHandPath ? ",lefthandpath=yes" : "")
             + (p.OracleCloak ? ",oraclecloak=yes" : "")
             + (p.AbyssalClaws ? ",abyssalclaws=yes" : "")
             + (p.ElementalChange ? ",elementalchange=yes" : "")

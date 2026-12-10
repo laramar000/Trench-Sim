@@ -97,6 +97,8 @@ public class ClientCoreTests
         // Rules 1.1 (U158): Abyssal Claws.
         seen.TryAdd(typeof(ClawMoved), new ClawMoved(new ModelId("a1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))) { FightsAgain = true });
         seen.TryAdd(typeof(ClawsHeld), new ClawsHeld(new ModelId("a1")));
+        seen.TryAdd(typeof(VanishDeclared), new VanishDeclared(new ModelId("a1"), false));
+        seen.TryAdd(typeof(ModelVanished), new ModelVanished(new ModelId("a1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(9), Rules.Core.Geometry.Length.FromInches(1))));
         seen.TryAdd(typeof(InjuryForeseen), new InjuryForeseen(new ModelId("a1"), new Rules.Core.Dice.InjuryRollResult(new Rules.Core.Dice.RollRecord([4, 5], [4, 5]), 0, 0, false)));
         // Rules 1.1 (U147-U149): no bot model has Puppet Master, Loudspeakers or Temporal Assassin.
         seen.TryAdd(typeof(PuppetRolled), new PuppetRolled(new ModelId("a1"), new ModelId("b1"), 3));

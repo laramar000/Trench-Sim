@@ -15,6 +15,7 @@ public static class Spells
         SpellKind.Slavemaster => "Slavemaster",
         SpellKind.ShadowWalker => "Shadow-walker",
         SpellKind.OracleCloak => "Oracle Beast Cloak",
+        SpellKind.LeftHandPath => "Left-Hand Path",
         _ => spell.ToString(),
     };
 

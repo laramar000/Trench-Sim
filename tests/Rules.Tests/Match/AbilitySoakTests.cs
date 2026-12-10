@@ -60,7 +60,7 @@ public class AbilitySoakTests
             var mixed = warbands.Select((w, wi) => w with
             {
                 // The other side's fighters have Abyssal Claws (U158), so Perversion and the claws' move meet.
-                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? (seed % 8 == 7 ? Cloaked(m.Profile) : Sinful(m.Profile, i + seed)) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
+                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? (seed % 8 == 7 ? Cloaked(m.Profile) : seed % 8 == 5 ? Vanisher(m.Profile) : Sinful(m.Profile, i + seed)) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
             }).ToList();
             var result = Runner.Run(seed, mixed);
             if (!result.Terminal)
@@ -81,7 +81,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
-            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved", "OracleCloak", "InjuryForeseen", "Cloaked"];
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved", "OracleCloak", "InjuryForeseen", "Cloaked", "ModelVanished"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -89,6 +89,9 @@ public class AbilitySoakTests
     // other spells would use them up first).
     private static ModelProfile Cloaked(ModelProfile p) =>
         p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, Totemic = true, OracleCloak = true, ShadowWalker = true };
+
+    private static ModelProfile Vanisher(ModelProfile p) =>
+        p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, Totemic = true, LeftHandPath = true, ShadowWalker = true };
 
     private static ModelProfile Sinful(ModelProfile p, int n)
     {

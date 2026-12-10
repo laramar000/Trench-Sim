@@ -918,12 +918,11 @@ public class MatchReadinessTests
         Assert.DoesNotContain(sorcererReady.PlayedWithout, w => w.Contains("Serpent Moon", StringComparison.Ordinal) || w.Contains("Slavemaster", StringComparison.Ordinal));
         Assert.False(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()) is { SerpentMoon: true } or { Slavemaster: true });
         Assert.True(Loaded(Of("court", "chain-fiend", "trench-club").MatchCheck()).ChainFiend);
-        // Rules 1.1 (U155, U159): the Shadow Hunter's Shadow-walker and Oracle Beast Cloak are played; its third spell is
-        // named as played without.
+        // Rules 1.1 (U155, U159, U161): the Shadow Hunter's three spells are played.
         var hunter = Of("court", "shadow-hunter").MatchCheck();
-        Assert.True(Loaded(hunter) is { ShadowWalker: true, OracleCloak: true });
-        Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal) || w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
-        Assert.NotEmpty(hunter.PlayedWithout);
+        Assert.True(Loaded(hunter) is { ShadowWalker: true, OracleCloak: true, LeftHandPath: true });
+        Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal) || w.Contains("Oracle Beast Cloak", StringComparison.Ordinal)
+            || w.Contains("Left-Hand Path", StringComparison.Ordinal));
         // Rules 1.1 (U160): the Brazen Bull's Flame Cannon is its first ranged weapon, and its line is played.
         var bull = Of("sultanate", "brazen-bull", "flame-cannon").MatchCheck();
         Assert.Equal(1, Loaded(bull).FlameWeapon);

@@ -739,6 +739,10 @@ public sealed record ClawsHeld(ModelId Model) : GameEvent;
 // InjuryRolled that follows has these dice.
 public sealed record InjuryForeseen(ModelId Target, InjuryRollResult Injury) : GameEvent;
 
+// Rules 1.1 (U161): Left-Hand Path is the model's Move ACTION (Dash false) or Dash ACTION; then it reappears From -> At.
+public sealed record VanishDeclared(ModelId Model, bool Dash) : GameEvent;
+public sealed record ModelVanished(ModelId Model, Point2 From, Point2 At) : GameEvent;
+
 // Rules 1.1 (U145): Model's player spends Count of its BLESSING MARKERS on the roll now waiting (0: none).
 public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;
 

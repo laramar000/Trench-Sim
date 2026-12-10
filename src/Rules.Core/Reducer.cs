@@ -127,6 +127,8 @@ public static class Reducer
             ClawMoved x => OnClawMoved(state, x),
             ClawsHeld x => OnClawsHeld(state, x),
             InjuryForeseen x => OnInjuryForeseen(state, x),
+            VanishDeclared x => OnVanishDeclared(state, x),
+            ModelVanished x => OnModelVanished(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
             LawPerverted x => OnLawPerverted(state, x),
             FiendChosen x => OnFiendChosen(state, x),
@@ -197,6 +199,7 @@ public static class Reducer
             RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
+            ModelVanished v => (v.Model, ImmutableArray.Create(v.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         bool Away(ModelState m) => m.DugInAt is { } at && (m.Position != at || walked.Item1 == m.Id && !walked.Item2.IsDefault && walked.Item2.Any(p => p != at));
@@ -397,7 +400,9 @@ public static class Reducer
         // Rules 1.1 (U151): a Cast Spell ACTION paid for: its effect comes next.
         if (state.Casting is { } casting)
         {
-            Require(casting.Spell == SpellKind.RainingBlood
+            Require(casting.Spell == SpellKind.LeftHandPath
+                    ? e is VanishDeclared vanish && vanish.Model == casting.Caster
+                    : casting.Spell == SpellKind.RainingBlood
                     ? e is BloodRained rained && rained.Caster == casting.Caster
                     : casting.Spell == SpellKind.Slavemaster
                     ? e is FiendChosen chosen && chosen.Caster == casting.Caster
@@ -769,6 +774,10 @@ public static class Reducer
             case DecisionKind.PuppetMove:
                 Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
                     "Only the Puppet Master's player is asked where the model goes, once the D6 is rolled.");
+                break;
+            case DecisionKind.VanishTo:
+                Require(state.Vanishing is { } vanisher && state.FindModel(vanisher)!.Seat == e.Seat,
+                    "Only the player of a model that cast Left-Hand Path is asked where it reappears.");
                 break;
             case DecisionKind.OracleCloak:
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
@@ -1457,6 +1466,7 @@ public static class Reducer
             RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
+            ModelVanished v => (v.Model, ImmutableArray.Create(v.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         var mover = walked.Item1 is { } id ? before.FindModel(id) : null;
@@ -1661,18 +1671,20 @@ public static class Reducer
         SpellKind.SerpentMoon => 6,
         SpellKind.ShadowWalker => 2,
         SpellKind.OracleCloak => 3,
+        SpellKind.LeftHandPath => 2,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
         SpellKind.SerpentMoon => "2, 4 or 6 SIN MARKERS",
         SpellKind.ShadowWalker => "2 SIN MARKERS",
         SpellKind.OracleCloak => "3 SIN MARKERS",
+        SpellKind.LeftHandPath => "2 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -1687,6 +1699,7 @@ public static class Reducer
         SpellKind.Slavemaster => profile.Slavemaster,
         SpellKind.ShadowWalker => profile.ShadowWalker,
         SpellKind.OracleCloak => profile.OracleCloak,
+        SpellKind.LeftHandPath => profile.LeftHandPath,
         _ => false,
     };
 
@@ -1750,6 +1763,13 @@ public static class Reducer
             Require(state.Pending is { Kind: DecisionKind.SerpentMoon } && MoonOffered(state)?.Id == e.Caster,
                 "Blessing of the Serpent Moon is cast when its model is asked, before the Injury Roll against it.");
             return paid with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true, Moon = e.Cost / 2 } };
+        }
+        if (e.Spell == SpellKind.LeftHandPath)
+        {
+            // U161: cast as the model's Move or Dash; it vanishes next (VanishDeclared).
+            Active(state, e.Caster, "Left-Hand Path");
+            Require(state.InProgress is null && state.Retreat is null && state.Pending is null, "Left-Hand Path waits for the last action to finish.");
+            return paid with { Casting = new SpellUnderway(e.Spell, e.Caster, e.Cost) };
         }
         if (e.Spell == SpellKind.OracleCloak)
         {
@@ -1908,6 +1928,24 @@ public static class Reducer
     // Whether a roll for the model may be cloaked now: it has the spell, has not cast it this Turn and can pay for it.
     internal static bool CloakReady(MatchState state, ModelId model) =>
         !state.CloaksUsed.Contains(model) && SpellRefusal(state, model, SpellKind.OracleCloak, 3) is null;
+
+    // Rules 1.1 (U161): Left-Hand Path: the Move or Dash ACTION is taken; where the model reappears is asked next.
+    private static MatchState OnVanishDeclared(MatchState state, VanishDeclared e)
+    {
+        Require(state.Casting is { Spell: SpellKind.LeftHandPath } casting && casting.Caster == e.Model, "A model vanishes once Left-Hand Path is paid for.");
+        var action = e.Dash ? ActionsTaken.Dash : ActionsTaken.Move;
+        Require(!state.Actions.HasFlag(action), "Left-Hand Path is the model's Move or Dash ACTION, once each per activation.");
+        return state with { Casting = null, Actions = state.Actions | action, Vanishing = e.Model };
+    }
+
+    private static MatchState OnModelVanished(MatchState state, ModelVanished e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.VanishTo } && state.Vanishing == e.Model, "A model reappears only when its player is asked where.");
+        var model = state.FindModel(e.Model)!;
+        Require(model.Position == e.From && Board.VanishRefusal(state, model, e.At) is null,
+            "Left-Hand Path ends within 24\" of where the model stood, set up as any model is and more than 1\" from every enemy.");
+        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with { Pending = null, Vanishing = null };
+    }
 
     private static MatchState OnInjuryForeseen(MatchState state, InjuryForeseen e)
     {

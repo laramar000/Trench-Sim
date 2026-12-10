@@ -193,6 +193,37 @@ public static partial class TurnSequence
     public const string RefTreat = "1.0.2 p. 84";
 
     // Roster stage R6b (U118): an Aim or Fortify ACTION (Warbands pp. 28, 33, 85), once per activation each.
+    // Rules 1.1 (U161): Left-Hand Path as the model's Move or Dash: its own limits on that ACTION, not engaged, and the spell.
+    private static Rejection? ValidateVanish(MatchState state, VanishModel c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var model) is { } rejection)
+        {
+            return rejection;
+        }
+        var action = c.Dash ? ActionsTaken.Dash : ActionsTaken.Move;
+        if (state.Actions.HasFlag(action))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, $"A {action} ACTION can be taken only once per activation.", RefActions);
+        }
+        if (action == ActionsTaken.Move && (state.Actions & (ActionsTaken.Charge | ActionsTaken.Retreat)) != 0)
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "A model can take a Move or a Charge or a Retreat ACTION, but not more than one.", RefActions);
+        }
+        if (ActionLimits.MoveExcluded(state, c.Model) is { } heavy)
+        {
+            return new(ReasonCode.ActionExcluded, heavy, ActionLimits.Ref);
+        }
+        if (model!.Status != ModelStatus.Standing)
+        {
+            return new(ReasonCode.ModelNotStanding, "A Down model cannot vanish.", Spells.Ref);
+        }
+        if (Board.IsEngaged(state, model))
+        {
+            return new(ReasonCode.MoveIllegal, "A model within 1\" of an enemy must Retreat; it cannot vanish.", Board.RefMove);
+        }
+        return Reducer.SpellRefusal(state, c.Model, SpellKind.LeftHandPath, 2) is { } why ? new(ReasonCode.SpellNotReady, why, Spells.Ref) : null;
+    }
+
     private static Rejection? ValidateSelfAction(MatchState state, TakeSelfAction c)
     {
         if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
@@ -707,6 +738,7 @@ public static partial class TurnSequence
             HoldClaws c => (DecisionKind.ClawMove, c.Seat),
             CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
             KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
+            VanishTo c => (DecisionKind.VanishTo, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             PervertLaw c => (DecisionKind.Perversion, c.Seat),
             CastSpell c => (DecisionKind.CastSpell, c.Seat),
@@ -729,6 +761,9 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case VanishTo c:
+                return Board.VanishRefusal(state, state.FindModel(state.Vanishing!.Value)!, c.At) is { } vanishWhy
+                    ? new(ReasonCode.MoveIllegal, vanishWhy, Spells.Ref) : null;
             case InvokeSerpentMoon c:
                 return c.Cost == 0 ? null
                     : Reducer.SpellRefusal(state, Reducer.MoonOffered(state)!.Id, SpellKind.SerpentMoon, c.Cost) is { } moonWhy
@@ -981,6 +1016,16 @@ public static partial class TurnSequence
             }
             case KeepInjury:
                 run.Emit(new SpellDeclined(state.Foreseen!.Target, SpellKind.OracleCloak));
+                break;
+            case VanishTo c:
+            {
+                var vanisher = state.FindModel(state.Vanishing!.Value)!;
+                run.Emit(new ModelVanished(vanisher.Id, vanisher.Position!.Value, c.At));
+                break;
+            }
+            case VanishModel c:
+                run.Emit(new SpellCast(c.Model, SpellKind.LeftHandPath, 2, Reducer.SinsFor(state, c.Model, 2)!.Value));
+                run.Emit(new VanishDeclared(c.Model, c.Dash));
                 break;
             case PullStrings c:
             {

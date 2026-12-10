@@ -100,6 +100,11 @@ public static partial class TurnSequence
                                 .Select(m => new CommandFiend(activeSeat, active2, m.Id))
                                 .Where(c => Validate(state, c) is null));
                         }
+                        // Rules 1.1 (U161): Left-Hand Path as its Move or as its Dash.
+                        if (state.Setup!.ProfileOf(active2) is { LeftHandPath: true })
+                        {
+                            commands.AddRange(new[] { false, true }.Select(dash => new VanishModel(activeSeat, active2, dash)).Where(c => Validate(state, c) is null));
+                        }
                         commands.Add(new EndActivation(activeSeat));
                     }
                     else if (TurnRules.NextActivator(state) is { } next)
@@ -203,6 +208,9 @@ public static partial class TurnSequence
                 commands.AddRange(Board.ClawPoints(state, state.ClawsOwed!).Select(at => new ClawStep(pending.Seat, at)));
                 commands.Add(new HoldClaws(pending.Seat));
                 break;
+            case DecisionKind.VanishTo:
+                commands.AddRange(Board.VanishPoints(state, state.FindModel(state.Vanishing!.Value)!).Select(at => new VanishTo(pending.Seat, at)));
+                break;
             case DecisionKind.OracleCloak:
                 commands.Add(new CloakInjury(pending.Seat));
                 commands.Add(new KeepInjury(pending.Seat));
@@ -261,7 +269,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend)
+        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend)
         {
             return ValidateChoice(state, command);
         }
@@ -335,6 +343,7 @@ public static partial class TurnSequence
             TreatModel c => ValidateTreat(state, c),
             TriggerMartyrdom c => ValidateTrigger(state, c),
             TakeSelfAction c => ValidateSelfAction(state, c),
+            VanishModel c => ValidateVanish(state, c),
             SplitThroughTime c => ValidateSplit(state, c),
             RainBlood c => ValidateRain(state, c),
             CommandFiend c => ValidateCommandFiend(state, c),
@@ -442,6 +451,7 @@ public static partial class TurnSequence
         TreatModel c => c.Seat,
         TriggerMartyrdom c => c.Seat,
         TakeSelfAction c => c.Seat,
+        VanishModel c => c.Seat,
         SplitThroughTime c => c.Seat,
         ChargeModel c => c.Seat,
         RetreatModel c => c.Seat,
@@ -454,7 +464,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -534,7 +544,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend:
                 ExecuteBoard(run, command);
                 break;
             // Rules 1.1 (U153): a commanded Chain Fiend's player ends its command, not the caster's activation.
@@ -615,6 +625,13 @@ public static partial class TurnSequence
             var (at, towards) = Board.RallyEnd(s, friend);
             var charged = at != friend.Position && !Board.IsEngaged(s, friend) && Board.IsEngaged(s, friend with { Position = at });
             run.Emit(new RallyMoved(friend.Id, friend.Position!.Value, at) { Towards = towards, Charged = charged });
+            return true;
+        }
+
+        // Rules 1.1 (U161): Left-Hand Path was cast: its player says where the model reappears.
+        if (s.Vanishing is { } vanisher && s.Pending is null)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.VanishTo, s.FindModel(vanisher)!.Seat));
             return true;
         }
 

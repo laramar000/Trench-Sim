@@ -1047,5 +1047,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   12" past the base edge, stopped by terrain whose top is above the firer's head; every other model it touches, plus the
   firer's friends within 1" of a hit enemy), `Board.PointHits` picks line or blast; `ModelProfile.FlameWeapon` (1/2),
   readiness for `flame-cannon`; LegalCommands and the bot aim it at models; client "Flame line" and its preview. Tests
-  `FlameCannonTests`, ability soak case 1. Essentials 2,536/0. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
+  `FlameCannonTests`, ability soak case 1. Essentials 2,536/0.
+  Then U161 Left-Hand Path (the Shadow Hunter, cost 2): `VanishModel(model, dash)` -> `SpellCast`, `VanishDeclared`, then
+  `DecisionKind.VanishTo` -> `VanishTo(at)` -> `ModelVanished` (up to 24" centre to centre, Time Slip's placement checks,
+  `Board.VanishRefusal/VanishPoints`, `MatchState.Vanishing`); the Move or Dash ACTION is taken. Not built: its charge
+  clause. Client: "Vanish (Move)/(Dash)", "Reappear ..."; bot vanishes before moving. Tests `LeftHandPathTests`, Court
+  soak side `Vanisher` (seed % 8 == 5). Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
   spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.

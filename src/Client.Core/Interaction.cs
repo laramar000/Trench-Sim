@@ -599,6 +599,12 @@ public sealed class Interaction
                 items.Add(new(BarKind.Decide, $"Command {NameOf(slave.Fiend)}",
                     $"Slavemaster, a spell (1 Sin Marker): {NameOf(slave.Fiend)} is ordered to Fight, Move, Shoot or be sacrificed.", Command: slave));
             }
+            // Rules 1.1 (U161): Left-Hand Path, as the Move or as the Dash.
+            foreach (var vanish in legal.OfType<VanishModel>())
+            {
+                items.Add(new(BarKind.Decide, vanish.Dash ? "Vanish (Dash)" : "Vanish (Move)",
+                    $"Left-Hand Path, a spell (2 Sin Markers): this is its {(vanish.Dash ? "Dash" : "Move")} ACTION; it reappears up to 24\" away, more than 1\" from enemies.", Command: vanish));
+            }
             if (legal.OfType<EndActivation>().FirstOrDefault() is { } end)
             {
                 items.Add(Chosen is null
@@ -642,6 +648,7 @@ public sealed class Interaction
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
             DecisionKind.OracleCloak => _state.Foreseen?.Target,
+            DecisionKind.VanishTo => _state.Vanishing,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             DecisionKind.Perversion => _state.PervertOwed?.Model,
@@ -696,6 +703,8 @@ public sealed class Interaction
                 $"{NameOf(holder)} moves in a straight line to {TablePoint.Of(step.At)} with its Abyssal Claws (no free strikes){(TurnSequence.ClawFightsAgainAt(_state, _state.ClawsOwed!, step.At) ? "; it may fight again there" : "")}.", Command: step),
             HoldClaws hold => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: hold),
             // Rules 1.1 (U159).
+            VanishTo vanish when _state.FindModel(holder)?.Position is { } vanishFrom => new BarItem(BarKind.Decide, $"Reappear {ScatterWords.Slip(vanishFrom, vanish.At)}",
+                $"{NameOf(holder)} reappears at {TablePoint.Of(vanish.At)} (Left-Hand Path).", Command: vanish),
             CloakInjury cloak => new BarItem(BarKind.Decide, "Cloak 3 Sin", $"{NameOf(holder)} casts Oracle Beast Cloak: the Injury Roll ({_state.Foreseen?.Injury.Outcome}) becomes No Effect.", Command: cloak),
             KeepInjury keep => new BarItem(BarKind.Decide, "No Cloak", $"The Injury Roll ({_state.Foreseen?.Injury.Outcome}) stands; keep the Sin Markers.", Command: keep),
             // Rules 1.1 (U147).

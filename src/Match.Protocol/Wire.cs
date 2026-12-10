@@ -408,6 +408,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.LeftHandPath)),
             (typeof(ModelProfile), nameof(ModelProfile.OracleCloak)),
             (typeof(ModelProfile), nameof(ModelProfile.AbyssalClaws)),
             (typeof(ModelProfile), nameof(ModelProfile.ElementalChange)),

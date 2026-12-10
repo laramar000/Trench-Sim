@@ -142,6 +142,11 @@ public sealed record HoldClaws(Seat Seat) : Command;
 public sealed record CloakInjury(Seat Seat) : Command;
 public sealed record KeepInjury(Seat Seat) : Command;
 
+// Rules 1.1 (U161): Left-Hand Path cast for the model's Move ACTION (Dash false) or Dash ACTION (true): it vanishes; then
+// its player says where it reappears (VanishTo: within 24", more than 1" from every enemy).
+public sealed record VanishModel(Seat Seat, ModelId Model, bool Dash) : Command;
+public sealed record VanishTo(Seat Seat, Point2 At) : Command;
+
 // Rules 1.1 (U145): answers the SpendBlessings decision: spend Count of the model's BLESSING MARKERS (0 for none): +1
 // DICE each on its own Success Roll, -1 INJURY DICE each on an Injury Roll against it.
 public sealed record SpendBlessings(Seat Seat, int Count) : Command;

@@ -40,6 +40,8 @@ public static class EventText
         TimeSlipDeclined t => $"  {t.Model} stays where it is.",
         ClawMoved c => $"  {c.Model} moves {c.From} to {c.At} with its Abyssal Claws (no free strikes){(c.FightsAgain ? " and may fight again" : "")}.",
         ClawsHeld c => $"  {c.Model} stays where it is (no Abyssal Claws move).",
+        VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
+        ModelVanished v => $"  {v.Model} reappears at {v.At} (from {v.From}).",
         InjuryForeseen f => $"  Injury Roll for {f.Target} rolled first: {f.Injury.Total}, {f.Injury.Outcome} (Oracle Beast Cloak may make it No Effect).",
         PuppetRolled p => $"  Puppet Master: {p.Priest} may move {p.Model} up to {p.Die}\" in a straight line.",
         PuppetMoved p => p.At == p.From ? $"  {p.Model} is left where it is." : $"  {p.Model} is moved from {p.From} to {p.At} by the Puppet Master.",
@@ -147,6 +149,8 @@ public static class EventText
         TimeSlipDeclined t => new(Id(t.Model), "STAYS", "no Time Slip"),
         ClawMoved c => new(Id(c.Model), "CLAWS ON", c.FightsAgain ? $"to {At(c.At)}, may fight again" : $"to {At(c.At)}"),
         ClawsHeld c => new(Id(c.Model), "STAYS", "no Abyssal Claws move"),
+        VanishDeclared v => new(Id(v.Model), "VANISHES", v.Dash ? "its Dash" : "its Move"),
+        ModelVanished v => new(Id(v.Model), "REAPPEARS", $"at {At(v.At)}"),
         InjuryForeseen f => new(Id(f.Target), "FORESEES", $"{f.Injury.Outcome} on {f.Injury.Total}"),
         PuppetRolled p => new(Id(p.Priest), "PULLS STRINGS", $"{Id(p.Model)} up to {p.Die}\""),
         PuppetMoved p => new(Id(p.Model), p.At == p.From ? "LEFT" : "PUSHED", p.At == p.From ? "where it is" : $"→ {At(p.At)}"),
@@ -246,7 +250,7 @@ public static class EventText
         MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid => EventKind.Setup,
         TurnStarted or TurnEnded or PhaseEntered or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
-        ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld
+        ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
             or PuppetRolled or PuppetMoved or RallyMoved or TimeSplit => EventKind.Movement,
         RangedAttackDeclared or ShootingTargetRolled or FriendlyTargetChosen or RangedSuccessRolled or BlastHit or AttackScattered or ScatterMissed
             or PointAttackDeclared or PointSuccessRolled or PointBlastHit => EventKind.Shooting,

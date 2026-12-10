@@ -145,6 +145,71 @@ internal static class Board
             : null;
     }
 
+    // Rules 1.1 (U161): Left-Hand Path: the model reappears within 24" of where it stands (centre to centre), set up as any
+    // model is and more than 1" from every enemy; it need not touch terrain. Null when it may reappear at At.
+    public static readonly Length VanishReach = Length.FromInches(24);
+
+    public static string? VanishRefusal(MatchState state, ModelState model, Point2 at)
+    {
+        if (model.Position is not { } from || ScenarioOf(state) is not { } scenario)
+        {
+            return "Only a model on the battlefield can vanish.";
+        }
+        if (!ExactMath.Near(from, at, VanishReach, strict: false))
+        {
+            return "Left-Hand Path ends within 24\" of where the model stands.";
+        }
+        var body = new ModelBody(model.Id.Value, at, state.Setup!.ProfileOf(model.Id)!.BaseRadius);
+        var placed = Placement.Check(scenario.Battlefield, body, AllBodies(state, model.Id));
+        if (!placed.IsLegal)
+        {
+            return placed.Text;
+        }
+        return OnTable(state).Any(o => o.Seat != model.Seat && Measure.IsWithin(body, BodyOf(state, o)!, EngagementRange))
+            ? "Left-Hand Path must end more than 1\" from every enemy model."
+            : null;
+    }
+
+    // The places offered: every 45 degrees at 24", 16" and 8", and towards each enemy (stopping 2" short), those allowed.
+    public static List<Point2> VanishPoints(MatchState state, ModelState model)
+    {
+        var found = new List<Point2>();
+        if (model.Position is not { } from)
+        {
+            return found;
+        }
+        foreach (var inches in new[] { 24, 16, 8 })
+        {
+            for (var degree = 0; degree < 360; degree += 45)
+            {
+                var at = Geometry.Blast.ScatterPoint(from, inches, degree);
+                if (VanishRefusal(state, model, at) is null)
+                {
+                    found.Add(at);
+                }
+            }
+        }
+        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
+        foreach (var enemy in OnTable(state).Where(o => o.Seat != model.Seat).OrderBy(o => o.Id.Value, StringComparer.Ordinal))
+        {
+            var to = enemy.Position!.Value;
+            double dx = to.X.Thousandths - from.X.Thousandths, dy = to.Y.Thousandths - from.Y.Thousandths;
+            var length = Math.Sqrt(dx * dx + dy * dy);
+            var gap = (state.Setup.ProfileOf(enemy.Id)!.BaseRadius + radius).Thousandths + 1500;
+            if (length <= gap)
+            {
+                continue;
+            }
+            var reach = Math.Min(length - gap, VanishReach.Thousandths);
+            var at = new Point2(Length.FromThousandths(from.X.Thousandths + (long)Math.Round(dx / length * reach)), Length.FromThousandths(from.Y.Thousandths + (long)Math.Round(dy / length * reach)));
+            if (!found.Contains(at) && VanishRefusal(state, model, at) is null)
+            {
+                found.Add(at);
+            }
+        }
+        return found;
+    }
+
     // The places the bot and the legal-command list offer: every 45 degrees at 6", 4" and 2", those it may slip to.
     public static List<Point2> SlipPoints(MatchState state, ModelState model)
     {

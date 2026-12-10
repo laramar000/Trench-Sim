@@ -52,6 +52,8 @@ public static class EventModels
             ClawMoved c => [c.Model],
             ClawsHeld c => [c.Model],
             InjuryForeseen f => [f.Target],
+            VanishDeclared v => [v.Model],
+            ModelVanished v => [v.Model],
             PuppetRolled p => [p.Priest, p.Model],
             PuppetMoved p => [p.Model],
             RallyMoved r => r.Towards is { } towards ? [r.Model, towards] : [r.Model],

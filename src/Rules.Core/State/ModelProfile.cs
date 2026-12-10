@@ -254,6 +254,9 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U161): Left-Hand Path, a spell (cost 2): its Move or Dash ACTION may be a vanishing, reappearing up to 24" away and more than 1" from enemies.
+    public bool LeftHandPath { get; init; }
+
     // Rules 1.1 (U159): Oracle Beast Cloak, a spell (cost 3): once per Turn, after an Injury Roll for this model, its result becomes No Effect.
     public bool OracleCloak { get; init; }
 
@@ -683,6 +686,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,
@@ -776,6 +780,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,
@@ -869,6 +874,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                LeftHandPath = LeftHandPath,
                 OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,

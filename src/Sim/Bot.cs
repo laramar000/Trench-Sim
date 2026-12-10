@@ -64,6 +64,8 @@ public sealed class Bot(Random rng)
             DecisionKind.CastSpell => legal.OrderBy(c => c is CastSpell ? 0 : 1),
             // Rules 1.1 (U152, U153): the Serpent Moon with the most it can pay; a commanded Chain Fiend fights when an
             // enemy is within 1", else shoots or moves; now and then it is sacrificed.
+            // Rules 1.1 (U161): reappear as near the nearest enemy as offered.
+            DecisionKind.VanishTo => legal.OrderBy(c => c is VanishTo v ? NearestEnemyDistance(state, v.At) : long.MaxValue),
             DecisionKind.OracleCloak => legal.OrderBy(c => c is CloakInjury ? 0 : 1),
             DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),
             DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
@@ -75,6 +77,11 @@ public sealed class Bot(Random rng)
             _ => legal.OrderBy(_ => rng.Next()),
         };
     }
+
+    private static long NearestEnemyDistance(MatchState state, Point2 at) =>
+        state.Vanishing is { } who && state.FindModel(who) is { } model
+            ? state.Models.Where(m => m.Seat != model.Seat && m.Position is not null).Select(m => Distance2(at, m.Position!.Value)).DefaultIfEmpty(long.MaxValue).Min()
+            : long.MaxValue;
 
     private int FiendPreference(MatchState state, Command command)
     {
@@ -264,6 +271,11 @@ public sealed class Bot(Random rng)
                     break;
                 }
             }
+        }
+        // Rules 1.1 (U161): Left-Hand Path as its Move (the rules refuse it when engaged or unpaid).
+        if (profile.LeftHandPath && !state.Actions.HasFlag(ActionsTaken.Move))
+        {
+            yield return new VanishModel(seat, model.Id, false);
         }
         // Rules 1.1 (U153): Slavemaster on a friendly Chain Fiend (the rules refuse one out of reach).
         if (profile.Slavemaster && !state.Actions.HasFlag(ActionsTaken.Slavemaster) && state.Commanded is null)

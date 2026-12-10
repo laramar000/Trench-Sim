@@ -28,6 +28,7 @@ public enum DecisionKind
     SerpentMoon,               // an Injury Roll against a model with Blessing of the Serpent Moon: cast it, at 2, 4 or 6? (rules 1.1, U152)
     FiendOrder,                // Slavemaster was cast on a Chain Fiend: which command it is given (rules 1.1, U153)
     ClawMove,                  // Abyssal Claws took a target Down or Out of Action: may the model move 3"? (rules 1.1, U158)
+    VanishTo,                  // Left-Hand Path was cast for a Move or Dash: where the model reappears (rules 1.1, U161)
     OracleCloak,               // an Injury Roll for a model with Oracle Beast Cloak was rolled: cast it so the result is No Effect? (rules 1.1, U159)
 }
 
@@ -225,6 +226,7 @@ public enum SpellKind
     Slavemaster, // rules 1.1 (U153)
     ShadowWalker, // rules 1.1 (U155)
     OracleCloak, // rules 1.1 (U159)
+    LeftHandPath, // rules 1.1 (U161)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
@@ -392,6 +394,10 @@ public sealed record MatchState
     public Foresight? Foreseen { get; init; }
 
     public ImmutableArray<ModelId> CloaksUsed { get; init; } = [];
+
+    // Rules 1.1 (U161): the model that cast Left-Hand Path for its Move or Dash, until its player says where it reappears.
+    // Hashed when set.
+    public ModelId? Vanishing { get; init; }
 
     // Rules 1.1 (U147): a successful Puppet Master ACTION: its model is moved Die" (0 until the D6 is rolled), then its
     // player chooses where, in a straight line.

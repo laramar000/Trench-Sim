@@ -53,6 +53,7 @@ public static class Words
         DecisionKind.SerpentMoon => "cast Blessing of the Serpent Moon before the Injury Roll, or not",
         DecisionKind.FiendOrder => "order the Chain Fiend to Fight, Move, Shoot or be sacrificed",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
+        DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
         DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
