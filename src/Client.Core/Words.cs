@@ -49,7 +49,7 @@ public static class Words
         DecisionKind.Bodyguard => "have a Bodyguard within 1\" take the hit, or not",
         DecisionKind.SpendBlessings => "spend Blessing Markers on the roll, or none",
         DecisionKind.Perversion => "take Sin Markers off the demon instead of placing Blood Markers, or place them",
-        DecisionKind.CastSpell => "cast the spell before the roll, or not",
+        DecisionKind.CastSpell => "cast the spell before the roll or Retreat, or not",
         DecisionKind.SerpentMoon => "cast Blessing of the Serpent Moon before the Injury Roll, or not",
         DecisionKind.FiendOrder => "order the Chain Fiend to Fight, Move, Shoot or be sacrificed",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",

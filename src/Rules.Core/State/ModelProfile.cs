@@ -254,6 +254,12 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U155): the Shadow-walker spell (cost 2): before its Retreat, enemies get no free strikes.
+    public bool ShadowWalker { get; init; }
+
+    // Rules 1.1 Alchemical Fire (U154): the bearer's attacks are not affected by NEGATE FIRE.
+    public bool AlchemicalFire { get; init; }
+
     // Rules 1.1 (U153): a Chain Fiend, which a Slavemaster may command.
     public bool ChainFiend { get; init; }
 
@@ -610,6 +616,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ShadowWalker = ShadowWalker,
+                AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,
                 Slavemaster = Slavemaster,
                 SerpentMoon = SerpentMoon,
@@ -697,6 +705,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ShadowWalker = ShadowWalker,
+                AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,
                 Slavemaster = Slavemaster,
                 SerpentMoon = SerpentMoon,
@@ -784,6 +794,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ShadowWalker = ShadowWalker,
+                AlchemicalFire = AlchemicalFire,
                 ChainFiend = ChainFiend,
                 Slavemaster = Slavemaster,
                 SerpentMoon = SerpentMoon,

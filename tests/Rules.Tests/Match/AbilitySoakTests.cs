@@ -78,13 +78,13 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
-            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded"];
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
     private static ModelProfile Sinful(ModelProfile p, int n)
     {
-        var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true };
+        var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, ShadowWalker = true };
         return (n % 5) switch
         {
             0 => demon with { BeaconOfCorruption = true, BlackHeart = true, Slavemaster = true },

@@ -139,6 +139,12 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U155): the Shadow-walker spell (cost 2): before its Retreat, enemies get no free strikes.
+    public bool ShadowWalker { get; init; }
+
+    // Rules 1.1 Alchemical Fire (U154): the bearer's attacks are not affected by NEGATE FIRE.
+    public bool AlchemicalFire { get; init; }
+
     // Rules 1.1 (U153): a Chain Fiend, which a Slavemaster may command.
     public bool ChainFiend { get; init; }
 
@@ -302,7 +308,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -761,6 +767,8 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                ShadowWalker = abilities.Contains(ShadowWalkerAbility),
+                AlchemicalFire = kit.Any(k => k.Id == "alchemical-fire"),
                 ChainFiend = entry.Id == "chain-fiend",
                 Slavemaster = model.Upgrades.Contains(SlavemasterUpgrade),
                 SerpentMoon = model.Upgrades.Contains(SerpentMoonUpgrade),
@@ -887,6 +895,8 @@ public static class MatchReadiness
     public const string RainingBloodUpgrade = "raining-blood";
     public const string SerpentMoonUpgrade = "blessing-of-the-serpent-moon";
     public const string SlavemasterUpgrade = "slavemaster";
+    // Rules 1.1 (U155): the Shadow Hunter's Shadow-walker spell, played by its ability name.
+    private const string ShadowWalkerAbility = "Shadow-walker (Spell, cost 2)";
     private const string LoudspeakersAbility = "Loudspeakers ACTION";
     private const string TemporalAssassinAbility = "Temporal Assassin";
     private const string MasteryOfTheElements = "Mastery of the Elements";
@@ -944,7 +954,7 @@ public static class MatchReadiness
     private static readonly HashSet<string> PlayedAbilities = new(StringComparer.Ordinal)
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
-        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, PuppetMasterAbility, LoudspeakersAbility, TemporalAssassinAbility, MasteryOfTheElements, AbsorbAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
+        Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, PuppetMasterAbility, LoudspeakersAbility, TemporalAssassinAbility, MasteryOfTheElements, AbsorbAbility, ShadowWalkerAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         BeaconAbility, TotemicAbility, GloryLostAbility, BloodMagicAbility, BurningInfernoAbility,
@@ -1144,6 +1154,8 @@ public static class MatchReadiness
         ["damned-pact"] = new(BurnsWhenOut: true),
         // Roster stage R5h (U113): the Treat ACTION, and Holy Water's +1 DICE to it.
         ["medi-kit"] = new(Treats: true),
+        // Rules 1.1 (U154): its bearer's attacks get past NEGATE FIRE (ModelProfile.AlchemicalFire).
+        ["alchemical-fire"] = new(),
         ["holy-water-of-lalibela"] = new(HealingWaters: true),
         // Roster stage R5i (U114).
         ["piston-legs"] = new(Grinds: true),

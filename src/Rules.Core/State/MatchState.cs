@@ -216,6 +216,7 @@ public enum SpellKind
     BurningInferno,
     SerpentMoon, // rules 1.1 (U152)
     Slavemaster, // rules 1.1 (U153)
+    ShadowWalker, // rules 1.1 (U155)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
@@ -247,7 +248,8 @@ public sealed record SpellUnderway(SpellKind Spell, ModelId Caster, int Cost);
 // Rules 1.1 (U151): SIN MARKERS removed from one friendly DEMONIC model to pay for a spell.
 public sealed record SinPayment(ModelId Model, int Count);
 
-public sealed record RetreatInProgress(ModelId Model, ImmutableArray<Point2> Path, ImmutableArray<ModelId> Fought, bool Closed = false);
+// Rules 1.1 (U155): SpellAsked, its player was offered Shadow-walker; Unseen, it was cast: no free strikes.
+public sealed record RetreatInProgress(ModelId Model, ImmutableArray<Point2> Path, ImmutableArray<ModelId> Fought, bool Closed = false, bool SpellAsked = false, bool Unseen = false);
 
 // A move halted by a Mine Marker (Trench Warfare, p. 162; U93), between the move event and the rest of the move. Path is
 // the move's whole path, Stops every halt on it in order, Index the halt the model is at. Revealed: the marker there has

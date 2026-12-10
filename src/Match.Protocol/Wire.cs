@@ -406,6 +406,8 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.ShadowWalker)),
+            (typeof(ModelProfile), nameof(ModelProfile.AlchemicalFire)),
             (typeof(ModelProfile), nameof(ModelProfile.ChainFiend)),
             (typeof(ModelProfile), nameof(ModelProfile.Slavemaster)),
             (typeof(ModelProfile), nameof(ModelProfile.SerpentMoon)),

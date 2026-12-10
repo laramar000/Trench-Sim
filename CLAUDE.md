@@ -1007,3 +1007,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   test pins that. It found a U143 fault: a Risky attack that missed a model with Time Slip ended the attacker's
   activation before the Time Slip was asked (an engine error in play); `EndForRisky` now leaves it to Advance (test
   `TimeSlipTests.ARiskyMissAsksTheSlipBeforeTheActivationEnds`, fails without the fix). Essentials 2,513/0.
+- 2026-12-10, Jason: fill in the missing rules and content from the newest published rules, flag what is unclear.
+  The official rules page refuses automated fetches; sources are the roster data's cited summaries. Built: U154 Alchemical
+  Fire (`ModelProfile.AlchemicalFire`: FIRE markers and burns ignore NEGATE FIRE) and U155 Shadow-walker (spell cost 2,
+  offered on the CastSpell bar after a Retreat is declared, `RetreatInProgress.SpellAsked/Unseen`, no free strikes; tests
+  `AlchemicalFireTests`, `ShadowWalkerTests`, Court soak). Everything else is in `docs/rules-1.1.md` "Missing content
+  audit": clear enough to build next (Abyssal Claws, Bursting Gut, Flame Cannon, Elemental Change, Oracle Beast Cloak),
+  blocked on page text or prices (Left-Hand Path, variant spells, ovals, jumping, Minehelm, Al-inbiq Kit, Gas Grenade
+  price, scenarios, mercenaries). Full UI runner (before these two): 447 PASS, 1 FAIL (guest window's texture-leak
+  messages at exit, an engine shutdown warning; its 15 checks passed).

@@ -825,7 +825,7 @@ internal static class Board
     public static List<ModelState> FreeFighters(MatchState state, RetreatInProgress retreat)
     {
         var retreater = state.FindModel(retreat.Model);
-        if (retreater?.Position is null || retreater.Status != ModelStatus.Standing)
+        if (retreater?.Position is null || retreater.Status != ModelStatus.Standing || retreat.Unseen)
         {
             return [];
         }

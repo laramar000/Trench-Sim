@@ -58,6 +58,8 @@ public static class StateHash
             : null);
         Line(sb, "retreat", state.Retreat is { } t
             ? $"{t.Model.Value}:{Path(t.Path)}:{string.Join(";", t.Fought.Select(f => f.Value))}:{Bool(t.Closed)}"
+                // Rules 1.1 (U155): Shadow-walker asked and cast, only when set.
+                + (t.SpellAsked ? ":spellAsked" : "") + (t.Unseen ? ":unseen" : "")
             : null);
         Line(sb, "outcome", state.Outcome is { } o ? $"{(o.Winner?.ToString() ?? "-")}:{o.Reason}" : null);
         Line(sb, "rollOff", state.RollOff is { } ro ? $"{ro.Purpose}:{ro.Winner}" : null);
@@ -329,6 +331,8 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.ShadowWalker ? ",shadowwalker=yes" : "")
+            + (p.AlchemicalFire ? ",alchemicalfire=yes" : "")
             + (p.ChainFiend ? ",chainfiend=yes" : "")
             + (p.Slavemaster ? ",slavemaster=yes" : "")
             + (p.SerpentMoon ? ",serpentmoon=yes" : "")

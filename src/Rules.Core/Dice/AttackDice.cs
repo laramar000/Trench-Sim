@@ -111,8 +111,10 @@ public static class AttackDice
 
     // Roster stage R4a (U101): the extra BLOOD MARKERS an Injury Roll's weapon puts on the target: 1 for each of
     // SHRAPNEL, GAS and FIRE that the target does not NEGATE (pp. 54-57).
+    // Alchemical Fire (rules 1.1, U154): the bearer's FIRE gets past NEGATE FIRE.
     public static int ExtraMarkers(ModelProfile attacker, AttackKind kind, ModelProfile target) =>
-        System.Numerics.BitOperations.PopCount((uint)(attacker.AttackKeywords(kind) & ModelProfile.MarkerKeywords & ~target.Negates));
+        System.Numerics.BitOperations.PopCount((uint)(attacker.AttackKeywords(kind) & ModelProfile.MarkerKeywords
+            & ~(attacker.AlchemicalFire ? target.Negates & ~WeaponKeywords.Fire : target.Negates)));
 
     // Roster stage R2: RISKY makes the attack's Success Roll Risky (p. 55). Since rules 1.1 (U127) a Shaken warband's
     // rolls are no longer Risky.

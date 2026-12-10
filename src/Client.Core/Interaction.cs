@@ -640,7 +640,7 @@ public sealed class Interaction
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             DecisionKind.Perversion => _state.PervertOwed?.Model,
-            DecisionKind.CastSpell => _state.InProgress?.Actor,
+            DecisionKind.CastSpell => _state.InProgress?.Actor ?? _state.Retreat?.Model,
             DecisionKind.SerpentMoon => _state.InProgress?.Target,
             DecisionKind.FiendOrder => _state.Commanded?.Fiend,
             _ => null,
@@ -675,7 +675,8 @@ public sealed class Interaction
             PervertLaw { Count: 0 } p => new BarItem(BarKind.Decide, "Place Blood", $"The Blood Markers stay on {NameOf(holder)}.", Command: p),
             PervertLaw p => new BarItem(BarKind.Decide, $"Take {p.Count} Sin", $"Take {p.Count} of {NameOf(holder)}'s Sin Markers off instead of as many Blood Markers (Perversion of God's Law).", Command: p),
             CastSpell cast when TurnSequence.OfferedSpell(_state) is { } spell => new BarItem(BarKind.Decide, $"Cast {Spells.Name(spell)}",
-                spell == SpellKind.BlackHeart ? $"Pay 1 Sin Marker: +1 DICE on {NameOf(holder)}'s roll." : $"Pay 1 Sin Marker: +1 INJURY DICE on each Injury Roll of {NameOf(holder)}'s attack.", Command: cast),
+                spell == SpellKind.ShadowWalker ? $"Pay 2 Sin Markers: {NameOf(holder)} Retreats with no free strikes against it."
+                : spell == SpellKind.BlackHeart ? $"Pay 1 Sin Marker: +1 DICE on {NameOf(holder)}'s roll." : $"Pay 1 Sin Marker: +1 INJURY DICE on each Injury Roll of {NameOf(holder)}'s attack.", Command: cast),
             DeclineSpell decline => new BarItem(BarKind.Decide, "No spell", "Keep the Sin Markers for later.", Command: decline),
             // Rules 1.1 (U152, U153).
             InvokeSerpentMoon { Cost: 0 } moon => new BarItem(BarKind.Decide, "No Moon", "Keep the Sin Markers for later.", Command: moon),

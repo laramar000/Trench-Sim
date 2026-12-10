@@ -857,6 +857,13 @@ public class MatchReadinessTests
         alchemist.ToggleUpgrade("mastery-fire");
         Assert.False(alchemist.MatchCheck().Ok);
 
+        // U154: Alchemical Fire is played: its bearer's FIRE is not stopped by NEGATE FIRE.
+        var burning = Of("sultanate", "alchemist", "pistol", "trench-club", "alchemical-fire");
+        burning.ToggleUpgrade("mastery-fire");
+        var fire = burning.MatchCheck();
+        Assert.Empty(fire.Refused);
+        Assert.True(Loaded(fire).AlchemicalFire);
+
         // Corrosive Ammunition gives its one gun ARMOUR PIERCING.
         var sapper = Of("sultanate", "sapper", "alaybozan", "corrosive-ammunition").MatchCheck();
         Assert.Empty(sapper.Refused);
@@ -900,6 +907,11 @@ public class MatchReadinessTests
         Assert.DoesNotContain(sorcererReady.PlayedWithout, w => w.Contains("Serpent Moon", StringComparison.Ordinal) || w.Contains("Slavemaster", StringComparison.Ordinal));
         Assert.False(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()) is { SerpentMoon: true } or { Slavemaster: true });
         Assert.True(Loaded(Of("court", "chain-fiend", "trench-club").MatchCheck()).ChainFiend);
+        // Rules 1.1 (U155): the Shadow Hunter's Shadow-walker is played; its other two spells are named as played without.
+        var hunter = Of("court", "shadow-hunter").MatchCheck();
+        Assert.True(Loaded(hunter).ShadowWalker);
+        Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal));
+        Assert.Contains(hunter.PlayedWithout, w => w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
         // A model of another faction has no Mortal Suffering.
         Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
     }

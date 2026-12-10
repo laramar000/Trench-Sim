@@ -705,8 +705,8 @@ public static class Reducer
                     "Only the opponent of a DEMONIC model just given BLOOD MARKERS is asked whether SIN MARKERS come off instead.");
                 break;
             case DecisionKind.CastSpell:
-                Require(OfferedSpell(state) is not null && state.FindModel(state.InProgress!.Actor)!.Seat == e.Seat,
-                    "Only the player of a model with Black Heart or Blood Magic it can pay for is asked, once, before its roll.");
+                Require(OfferedSpell(state) is not null && state.FindModel(OfferedCaster(state)!.Value)!.Seat == e.Seat,
+                    "Only the player of a model with Black Heart, Blood Magic or Shadow-walker it can pay for is asked, once, before its roll or Retreat.");
                 break;
             case DecisionKind.SerpentMoon:
                 Require(MoonOffered(state) is { } moonModel && moonModel.Seat == e.Seat,
@@ -1594,16 +1594,18 @@ public static class Reducer
     {
         SpellKind.RainingBlood or SpellKind.BurningInferno => 3,
         SpellKind.SerpentMoon => 6,
+        SpellKind.ShadowWalker => 2,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
         SpellKind.SerpentMoon => "2, 4 or 6 SIN MARKERS",
+        SpellKind.ShadowWalker => "2 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -1616,6 +1618,7 @@ public static class Reducer
         SpellKind.BurningInferno => profile.BurningInferno,
         SpellKind.SerpentMoon => profile.SerpentMoon,
         SpellKind.Slavemaster => profile.Slavemaster,
+        SpellKind.ShadowWalker => profile.ShadowWalker,
         _ => false,
     };
 
@@ -1632,6 +1635,12 @@ public static class Reducer
     // own Success Roll, Blood Magic before its attack's Injury Roll at an enemy.
     internal static SpellKind? OfferedSpell(MatchState state)
     {
+        // U155: Shadow-walker, offered once a Retreat is declared and before any free strike, if one could come.
+        if (state.InProgress is null && state.Retreat is { Closed: false, SpellAsked: false, Fought.IsEmpty: true } retreat)
+        {
+            return state.Setup?.ProfileOf(retreat.Model)?.ShadowWalker == true && Board.FreeFighters(state, retreat).Count > 0
+                && SpellRefusal(state, retreat.Model, SpellKind.ShadowWalker, 2) is null ? SpellKind.ShadowWalker : null;
+        }
         if (state.InProgress is not { SpellAsked: false, MarkersAsked: false } progress)
         {
             return null;
@@ -1644,6 +1653,12 @@ public static class Reducer
         };
         return spell is { } s && SpellRefusal(state, progress.Actor, s, 1) is null ? s : null;
     }
+
+    // The model offered the spell now waiting: the rolling model, or the retreating one for Shadow-walker (U155).
+    internal static ModelId? OfferedCaster(MatchState state) => state.InProgress?.Actor ?? state.Retreat?.Model;
+
+    // The cost of a spell offered: Shadow-walker 2, the others 1.
+    internal static int OfferedCost(SpellKind spell) => spell == SpellKind.ShadowWalker ? 2 : 1;
 
     // SIN MARKERS come off the models that pay.
     private static MatchState Pay(MatchState state, ImmutableArray<SinPayment> paid)
@@ -1667,6 +1682,13 @@ public static class Reducer
             Require(state.Pending is { Kind: DecisionKind.SerpentMoon } && MoonOffered(state)?.Id == e.Caster,
                 "Blessing of the Serpent Moon is cast when its model is asked, before the Injury Roll against it.");
             return paid with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true, Moon = e.Cost / 2 } };
+        }
+        if (e.Spell == SpellKind.ShadowWalker)
+        {
+            // U155: cast when its Retreat is declared, before the first free strike: none then come.
+            Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.Retreat!.Model == e.Caster,
+                "Shadow-walker is cast when its model is asked, as it Retreats.");
+            return paid with { Pending = null, Retreat = state.Retreat! with { SpellAsked = true, Unseen = true } };
         }
         if (e.Spell is SpellKind.BlackHeart or SpellKind.BloodMagic)
         {
@@ -1700,8 +1722,12 @@ public static class Reducer
                 "A model declines Blessing of the Serpent Moon only when asked.");
             return state with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true } };
         }
-        Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.InProgress!.Actor == e.Caster,
+        Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && OfferedCaster(state) == e.Caster,
             "A model declines only the spell it was offered, when asked.");
+        if (e.Spell == SpellKind.ShadowWalker)
+        {
+            return state with { Pending = null, Retreat = state.Retreat! with { SpellAsked = true } };
+        }
         return state with { Pending = null, InProgress = state.InProgress! with { SpellAsked = true } };
     }
 
@@ -2433,7 +2459,7 @@ public static class Reducer
         }
         var targets = after.Models
             .Where(m => m.Seat != source.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction
-                && !after.Setup!.ProfileOf(m.Id)!.Negates.HasFlag(WeaponKeywords.Fire)
+                && (!after.Setup!.ProfileOf(m.Id)!.Negates.HasFlag(WeaponKeywords.Fire) || after.Setup.ProfileOf(source.Id)!.AlchemicalFire)
                 && Board.BodyOf(after, m) is { } other && Measure.IsWithin(body, other, BurnReach))
             .Select(m => m.Id).ToImmutableArray();
         return targets.IsEmpty ? after : after with { MarkersOwed = after.MarkersOwed.Add(new OwedMarkers(source.Id, targets)) };

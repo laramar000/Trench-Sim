@@ -13,6 +13,7 @@ public static class Spells
         SpellKind.BurningInferno => "Burning Inferno",
         SpellKind.SerpentMoon => "Blessing of the Serpent Moon",
         SpellKind.Slavemaster => "Slavemaster",
+        SpellKind.ShadowWalker => "Shadow-walker",
         _ => spell.ToString(),
     };
 

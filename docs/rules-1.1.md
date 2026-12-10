@@ -97,7 +97,7 @@ Readings are in U135.
 | Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
-| Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Wording (Infection Markers are not built) | Not modelled |
+| Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Infection Markers are built (U144); these two wordings are not | Data |
 | Cult: Plague Knight must have armour | Already checked by the builder | Done |
 | Cult: Fly Thralls removed; Thralls take strains (Bursting Gut, Swarm Host, Leech Grip, Tapeworm Throng) | Fly Thrall gone; strains are upgrades; Swarm Host refused in matches, the others named | Data |
 | Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb built (U141); the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
@@ -117,6 +117,33 @@ Readings are in U135.
 | Change | What the build does | Status |
 |---|---|---|
 | The build plays rules 1.1 | The scenarios' rules version (in every state hash and record) and the roster files say 1.1; a roster saved under 1.0.2 still loads and is saved again as 1.1; records made before stage 1 are Unverifiable (replay version 4); simulation pins and golden records redone | Done |
+
+## Missing content audit (2026-12-10)
+
+The owner asked for the missing rules and content to be filled in from the newest published rules (the 1.1 digital
+rulebook first, then the warband books, variant lists and FAQs). The official rules page refuses automated fetches,
+and no free 1.1 rulebook text could be read, so the sources used are the summaries in our own roster data (each cites
+its book and page: the 1.0.2 warband book or the 1.1 changelog) and pages the owner pasted. Where those are not
+enough, the item is flagged, not guessed.
+
+| Item | What the sources give | Status |
+|---|---|---|
+| Alchemical Fire | Bearer's attacks not affected by NEGATE FIRE (1.1 changelog) | Done (U154) |
+| Shadow Hunter: Shadow-walker | Cost 2, before it Retreats no free strikes | Done (U155) |
+| Shadow Hunter: Oracle Beast Cloak | Cost 3, once per turn after an Injury Roll for it, the result becomes No Effect | Not built: the engine asks every decision before a roll; a choice after an Injury Roll is seen needs a new step in the roll |
+| Shadow Hunter: Left-Hand Path | Cost 2, on a Move or Dash it reappears up to 24" away, over 1" from enemies, "closer to the target if charging" | Blocked: the summary does not say what counts as the move's length or how a charge uses it; page text needed |
+| Court variant spells (Coveted Position, What is Yours is Mine, Call of the Flesh, Exquisite Pain, Light of the Fallen, Too Proud to Fall, Charm of Acedia, Uncaring Gluttony) | One-line summaries written before 1.1's SIN MARKERS; one has none | Blocked: page text needed (costs, ranges, timing) |
+| Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Not built: the engine fixes weapon keywords when the match starts; switching mid-match needs keywords that can change in play |
+| Minehelm | Martyrdom Prisoner option (1.1 changelog p. 7) | Blocked: no faction list sells it and no price is given |
+| Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Blocked: the summary gives no range, and the engine has no ARTIFICIAL keyword yet |
+| Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Not built: needs a free move inside an attack; the summary is clear enough to build next |
+| Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Not built: the ACTION fits the Martyrdom code; the reaction during the opponent's move does not yet. Clear enough to build next |
+| Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Not built: needs line-shaped attacks; mostly clear, but "touches" (base width along the line) needs the page |
+| Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
+| Jumping across gaps, falling | Only mentions in ability text | Blocked: page text needed (the engine has climbing, no jump or fall) |
+| Gas Grenades price (Sultanate) | 10 ducats in our data, marked unverified | Blocked: price needed |
+| More scenarios | None in our data beyond the built ones | Blocked: page text needed |
+| Mercenaries | Rules mention hiring with Glory; no lists or prices in our data; the roster format has no hiring | Blocked: page text and a decision on the format |
 
 ## Campaigns
 

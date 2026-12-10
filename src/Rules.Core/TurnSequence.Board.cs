@@ -941,14 +941,15 @@ public static partial class TurnSequence
                 break;
             case CastSpell:
             {
-                var caster = state.InProgress!.Actor;
+                var caster = Reducer.OfferedCaster(state)!.Value;
                 var spell = Reducer.OfferedSpell(state)!.Value;
-                run.Emit(new SpellCast(caster, spell, 1, Reducer.SinsFor(state, caster, 1)!.Value));
+                var cost = Reducer.OfferedCost(spell);
+                run.Emit(new SpellCast(caster, spell, cost, Reducer.SinsFor(state, caster, cost)!.Value));
                 Offer(run);
                 break;
             }
             case DeclineSpell:
-                run.Emit(new SpellDeclined(state.InProgress!.Actor, Reducer.OfferedSpell(state)!.Value));
+                run.Emit(new SpellDeclined(Reducer.OfferedCaster(state)!.Value, Reducer.OfferedSpell(state)!.Value));
                 Offer(run);
                 break;
             case InvokeSerpentMoon { Cost: 0 }:
@@ -1369,6 +1370,11 @@ public static partial class TurnSequence
     private static bool AdvanceRetreat(Run run, MatchState s, RetreatInProgress retreat)
     {
         var retreater = s.FindModel(retreat.Model)!;
+        if (Reducer.OfferedSpell(s) == SpellKind.ShadowWalker)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.CastSpell, retreater.Seat));
+            return true;
+        }
         if (!retreat.Closed && Board.FreeFighters(s, retreat).Count > 0)
         {
             run.Emit(new DecisionRequested(DecisionKind.FreeFight, retreater.Seat.Opponent()));

@@ -246,6 +246,8 @@ public sealed class ContentNames
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        ShadowWalker = m.TryGetProperty("shadowWalker", out var shadowWalkerValue) && shadowWalkerValue.GetBoolean(),
+                        AlchemicalFire = m.TryGetProperty("alchemicalFire", out var alchemicalFireValue) && alchemicalFireValue.GetBoolean(),
                         ChainFiend = m.TryGetProperty("chainFiend", out var chainFiendValue) && chainFiendValue.GetBoolean(),
                         Slavemaster = m.TryGetProperty("slavemaster", out var slavemasterValue) && slavemasterValue.GetBoolean(),
                         SerpentMoon = m.TryGetProperty("serpentMoon", out var serpentMoonValue) && serpentMoonValue.GetBoolean(),
