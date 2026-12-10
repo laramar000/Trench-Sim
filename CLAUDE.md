@@ -1052,5 +1052,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `DecisionKind.VanishTo` -> `VanishTo(at)` -> `ModelVanished` (up to 24" centre to centre, Time Slip's placement checks,
   `Board.VanishRefusal/VanishPoints`, `MatchState.Vanishing`); the Move or Dash ACTION is taken. Not built: its charge
   clause. Client: "Vanish (Move)/(Dash)", "Reappear ..."; bot vanishes before moving. Tests `LeftHandPathTests`, Court
-  soak side `Vanisher` (seed % 8 == 5). Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
+  soak side `Vanisher` (seed % 8 == 5).
+  Review passes over U161: pass 1 (code read) found one gap: with no legal place to reappear the bot would wait forever
+  on the VanishTo decision; `ValidateVanish` now refuses when `Board.VanishPoints` is empty. Pass 2 ran the soaks at
+  300/200 seeds and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
   spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.

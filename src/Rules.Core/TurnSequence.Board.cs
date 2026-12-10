@@ -221,6 +221,10 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.MoveIllegal, "A model within 1\" of an enemy must Retreat; it cannot vanish.", Board.RefMove);
         }
+        if (Board.VanishPoints(state, model).Count == 0)
+        {
+            return new(ReasonCode.MoveIllegal, "There is nowhere within 24\" for the model to reappear.", Spells.Ref);
+        }
         return Reducer.SpellRefusal(state, c.Model, SpellKind.LeftHandPath, 2) is { } why ? new(ReasonCode.SpellNotReady, why, Spells.Ref) : null;
     }
 
