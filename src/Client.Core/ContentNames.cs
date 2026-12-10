@@ -63,17 +63,22 @@ public sealed class ContentNames
             "melee-1v1-trench-warfare", "melee-2v2-trench-warfare", "melee-3v3-trench-warfare",
             // U169: Scenario IX, Fields of Glory, on its map.
             "ranged-fields-of-glory", "melee-fields-of-glory", "ranged-1v1-fields-of-glory", "ranged-2v2-fields-of-glory", "ranged-3v3-fields-of-glory",
-            "melee-1v1-fields-of-glory", "melee-2v2-fields-of-glory", "melee-3v3-fields-of-glory"];
+            "melee-1v1-fields-of-glory", "melee-2v2-fields-of-glory", "melee-3v3-fields-of-glory",
+            // U171: Scenario XII, Great War, on its map.
+            "ranged-great-war", "melee-great-war", "ranged-1v1-great-war", "ranged-2v2-great-war", "ranged-3v3-great-war",
+            "melee-1v1-great-war", "melee-2v2-great-war", "melee-3v3-great-war"];
 
     public const string TowersSuffix = "-towers";
     public const string TrenchWarfareSuffix = "-trench-warfare";
     public const string FieldsOfGlorySuffix = "-fields-of-glory";
+    public const string GreatWarSuffix = "-great-war";
 
     // The roster part of a scenario name and the words for its map: ("melee-2v2", " with towers").
     private static (string Roster, string Map) Split(string scenario) =>
         scenario.EndsWith(TowersSuffix, StringComparison.Ordinal) ? (scenario[..^TowersSuffix.Length], " with towers")
         : scenario.EndsWith(TrenchWarfareSuffix, StringComparison.Ordinal) ? (scenario[..^TrenchWarfareSuffix.Length], ", Trench Warfare")
         : scenario.EndsWith(FieldsOfGlorySuffix, StringComparison.Ordinal) ? (scenario[..^FieldsOfGlorySuffix.Length], ", Fields of Glory")
+        : scenario.EndsWith(GreatWarSuffix, StringComparison.Ordinal) ? (scenario[..^GreatWarSuffix.Length], ", Great War")
         : (scenario, "");
 
     // The words for a scenario in the create-match list: "ranged (normal roster)", "melee, 2 v 2 (test roster)",
@@ -231,6 +236,8 @@ public sealed class ContentNames
                         GrindsToDust = m.TryGetProperty("grindsToDust", out var grinds) && grinds.GetBoolean(),
                         Martyrdom = m.TryGetProperty("martyrdom", out var martyrdom) && martyrdom.GetBoolean(),
                         Talismans = Dice(m, "talismans"),
+                        CostDucats = Dice(m, "costDucats"),
+                        CostGlory = Dice(m, "costGlory"),
                         ShotsIgnoreMarkers = m.TryGetProperty("shotsIgnoreMarkers", out var shotsIgnoreMarkers) && shotsIgnoreMarkers.GetBoolean(),
                         ExpertMedic = m.TryGetProperty("expertMedic", out var expertMedic) && expertMedic.GetBoolean(),
                         FinishesTheFallen = m.TryGetProperty("finishesTheFallen", out var finishesTheFallen) && finishesTheFallen.GetBoolean(),

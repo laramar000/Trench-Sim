@@ -305,7 +305,8 @@ public sealed class Lobby
             }
             try
             {
-                setup = ScenarioSetups.OnMap(setup, map);
+                // U171: a roster match plays the scenario of the map chosen for it.
+                setup = create.Scenario == ScenarioCatalog.RosterScenario ? ScenarioSetups.OnMapWithItsScenario(setup, map) : ScenarioSetups.OnMap(setup, map);
                 waiting = waiting is null ? null : waiting with { Map = map };
             }
             catch (MapFormatException e)

@@ -1106,3 +1106,14 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   hexes and Gluttony, Proud Defiance, Morphean Mind, jump down, mercenaries, Fields of Glory, Risk It All, Faris, ovals):
   no new fault. Pass 2 ran once (not committed): ability soak seeds 1001-1300, Fields soak 400 matches (seeds 221-420),
   all-factions 1,080 matches with the oval-based units and the Faris: all end. Essentials 2,577/0 at 478c5bc.
+- 2026-12-10 (Stop hook: build the remaining scenarios; I took my recommended option 1): U171 Scenario XII Great War
+  (`Scenarios/GreatWar.cs`, map `content/maps/great-war.json` = Fields of Glory terrain, names `*-great-war`): no
+  Objectives or deeds, 5 Turns, no Morale Checks (`TurnRules.NeedsMoraleCheck`), VP per enemy model taken Out of Action =
+  ducats/10 + Glory/3 rounded up (`GreatWar.PointsFor`, post-hook `Reducer.WarScore`); `MapNeeds.Archetype` is now
+  nullable ("any"). Model costs in matches: `ModelProfile.CostDucats/CostGlory` (MatchReadiness, content field
+  `costDucats`/`costGlory`, wire omit-when-zero); practice warbands have none (Great War practice = elimination/draw).
+  Roster matches play the scenario of their map (`ScenarioSetups.OnMapWithItsScenario`/`DefinitionFor`, Lobby); the
+  client sends the chosen scenario's own map (`MapChoices.RosterMap`), so rosters play Trench Warfare, Fields of Glory,
+  Great War and the tower map. Tests `GreatWarTests` (+ soak), `AllFactionsSoakTests.EveryFactionPlaysGreatWar...`,
+  `RosterOnlineTests.ARosterMatchPlaysTheScenarioOfItsMap`, `MapChoiceTests.ARosterMatchGoesOnTheChosenScenariosMap`,
+  `MatchReadinessTests.AModelCarriesItsCostIntoTheMatch`. No UI check run.

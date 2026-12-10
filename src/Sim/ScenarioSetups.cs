@@ -44,6 +44,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{FieldsOfGlorySuffix}"] = Setup(path, maps[FieldsOfGloryMap], size, FieldsOfGlory.Definition);
             }
+            // U171: Scenario XII on its map ("ranged-great-war", "melee-2v2-great-war").
+            all[name + GreatWarSuffix] = Setup(path, maps[GreatWarMap], definition: GreatWar.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{GreatWarSuffix}"] = Setup(path, maps[GreatWarMap], size, GreatWar.Definition);
+            }
         }
         return all;
     }
@@ -63,7 +69,30 @@ public static class ScenarioSetups
 
     // Roster stage 5c: the two warbands of a content text (Roster.MatchReady.ContentJson) on a map, as a server builds
     // a match from the rosters the players sent.
-    public static MatchSetup FromContentText(string json, MapDefinition map) => Setup(Content.Parse(json), map, null, null);
+    // U171: the scenario is the one the map is made for (Claim No Man's Land first), so a roster match plays the
+    // scenario of the map chosen for it.
+    public static MatchSetup FromContentText(string json, MapDefinition map) => Setup(Content.Parse(json), map, null, DefinitionFor(map));
+
+    // U171: the scenario a map is made for: Claim No Man's Land when it is one of its maps, otherwise the first this
+    // build plays; null for none.
+    public static ScenarioDefinition? DefinitionFor(MapDefinition map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return map.IsFor(ClaimNoMansLand.ScenarioId) ? ClaimNoMansLand.Definition : Definitions.Values.FirstOrDefault(d => map.IsFor(d.Id));
+    }
+
+    // U171: a roster match on another map plays that map's scenario with the same models and rules profile.
+    public static MatchSetup OnMapWithItsScenario(MatchSetup setup, MapDefinition map)
+    {
+        ArgumentNullException.ThrowIfNull(setup);
+        ArgumentNullException.ThrowIfNull(map);
+        if (map.IsFor(setup.ScenarioId))
+        {
+            return OnMap(setup, map);
+        }
+        var definition = DefinitionFor(map) ?? throw new MapFormatException($"Map '{map.Id}' is not made for a scenario this build plays.");
+        return OnMap(definition, map, setup.Models, setup.Profile);
+    }
 
     private static MatchSetup Setup(IReadOnlyList<Warband> warbands, MapDefinition map, int? size, ScenarioDefinition? definition)
     {
@@ -80,6 +109,7 @@ public static class ScenarioSetups
             [ClaimNoMansLand.ScenarioId] = ClaimNoMansLand.Definition,
             [TrenchWarfare.ScenarioId] = TrenchWarfare.Definition,
             [FieldsOfGlory.ScenarioId] = FieldsOfGlory.Definition,
+            [GreatWar.ScenarioId] = GreatWar.Definition,
         };
 
     // The same match on another map: the setup's scenario, models and rules profile, with the map's battlefield.
@@ -152,4 +182,6 @@ public static class ScenarioSetups
     // U169.
     public const string FieldsOfGlorySuffix = "-fields-of-glory";
     public const string FieldsOfGloryMap = "fields-of-glory";
+    public const string GreatWarSuffix = "-great-war";
+    public const string GreatWarMap = "great-war";
 }

@@ -550,7 +550,8 @@ public partial class Main : Control
         // Roster stage 5c: on the Play screen's Online page, host with the saved roster chosen there.
         if (OnlineRoster(out var problem) is { } roster)
         {
-            CreateWithRoster(roster, map);
+            // U171: the roster plays the chosen scenario, on its own map unless another is chosen.
+            CreateWithRoster(roster, MapChoices.RosterMap(scenario, map));
             return;
         }
         if (problem is not null)
@@ -696,6 +697,8 @@ public partial class Main : Control
                 File.WriteAllText(file, prepared.Json);
                 ContentNames.RosterContent = prepared.Json;
                 serverArgs = ["--warbands", Path.GetFullPath(file)];
+                // U171: the rosters play the chosen scenario, on its own map unless another is chosen.
+                map = MapChoices.RosterMap(scenario, map);
                 scenario = ContentNames.RosterScenario;
             }
         }

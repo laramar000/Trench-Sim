@@ -53,10 +53,10 @@ public class CampaignTablesTests
     [Fact]
     public void NoTableCanBeRolledUntilEveryScenarioOnItIsBuilt()
     {
-        Assert.Equal(["claim-no-mans-land", "trench-warfare", "fields-of-glory"], CampaignTables.Built.AsEnumerable());
+        Assert.Equal(["claim-no-mans-land", "trench-warfare", "fields-of-glory", "the-great-war"], CampaignTables.Built.AsEnumerable());
         Assert.Empty(CampaignTables.Rollable);
         Assert.Equal(["hunt-for-heroes", "armoured-train", "dragon-hunt"], CampaignTables.NotBuilt(CampaignTables.All[1]).AsEnumerable());
         // Every built scenario is one this build plays.
-        Assert.All(CampaignTables.Built, s => Assert.Contains(s, new[] { ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory.ScenarioId }));
+        Assert.All(CampaignTables.Built, s => Assert.Contains(s, new[] { ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory.ScenarioId, GreatWar.ScenarioId }));
     }
 }

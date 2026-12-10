@@ -92,6 +92,24 @@ public class RosterOnlineTests
         Assert.Equal(3, created.Setup.Models.Length);
     }
 
+    // U171: a roster match plays the scenario of the map chosen for it, with the models' costs.
+    [Theory]
+    [InlineData("fields-of-glory", "fields-of-glory")]
+    [InlineData("great-war", "the-great-war")]
+    [InlineData("trench-warfare", "trench-warfare")]
+    public void ARosterMatchPlaysTheScenarioOfItsMap(string map, string scenario)
+    {
+        var harness = NewHarness();
+        var one = harness.Connect();
+        one.Send(new CreateMatch(RosterText.Scenario) { Roster = IronLine, Map = map });
+        var two = harness.Connect();
+        two.Send(new JoinMatch(one.Welcome!.Code) { Roster = MudSaints });
+        var created = Assert.IsType<MatchCreated>(harness.Lobby.LogOf(one.Welcome.Code)![0].Event);
+        Assert.Equal(scenario, created.Setup.ScenarioId);
+        Assert.Equal(RecordFormat.MapHash(ScenarioCatalog.Maps[map].ToScenario()), RecordFormat.MapHash(created.Setup.Scenario!));
+        Assert.All(created.Setup.Models, m => Assert.True(m.Profile!.CostDucats + m.Profile.CostGlory > 0));
+    }
+
     [Fact]
     public void ARosterTheServerCannotPlayIsRefusedByName()
     {

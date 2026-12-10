@@ -409,6 +409,17 @@ public sealed record ModelProfile
 
     public const int MaxTalismans = 2;
 
+    // ---- Scenario XII, Great War (U171): what the model costs ----
+
+    // The model's Cost with its Battlekit and upgrades, in ducats and in Glory, as the roster check prices it (0 when the
+    // warband has no prices, as the practice warbands). Great War scores an enemy taken Out of Action by it.
+    public int CostDucats { get => _costDucats; init => _costDucats = value < 0 ? throw new ArgumentOutOfRangeException(nameof(CostDucats), "A cost cannot be negative.") : value; }
+
+    public int CostGlory { get => _costGlory; init => _costGlory = value < 0 ? throw new ArgumentOutOfRangeException(nameof(CostGlory), "A cost cannot be negative.") : value; }
+
+    private readonly int _costDucats;
+    private readonly int _costGlory;
+
     // ---- Roster stage R6a (U117): New Antioch unit abilities ----
 
     // Absolute Faith (Sniper Priest, Warbands p. 28): the opponent cannot spend BLOOD MARKERS for -DICE on its Ranged Attacks.
@@ -760,6 +771,8 @@ public sealed record ModelProfile
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
                 Talismans = Talismans,
+                CostDucats = CostDucats,
+                CostGlory = CostGlory,
                 ShotsIgnoreMarkers = ShotsIgnoreMarkers,
                 ExpertMedic = ExpertMedic,
                 FinishesTheFallen = FinishesTheFallen,
@@ -863,6 +876,8 @@ public sealed record ModelProfile
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
                 Talismans = Talismans,
+                CostDucats = CostDucats,
+                CostGlory = CostGlory,
                 ShotsIgnoreMarkers = ShotsIgnoreMarkers,
                 ExpertMedic = ExpertMedic,
                 FinishesTheFallen = FinishesTheFallen,
@@ -966,6 +981,8 @@ public sealed record ModelProfile
             LaysOnHands = LaysOnHands,
             Martyrdom = Martyrdom,
             Talismans = Talismans,
+                CostDucats = CostDucats,
+                CostGlory = CostGlory,
             ShotsIgnoreMarkers = ShotsIgnoreMarkers,
             ExpertMedic = ExpertMedic,
             FinishesTheFallen = FinishesTheFallen,

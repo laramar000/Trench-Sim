@@ -151,6 +151,8 @@ public static class Reducer
         next = Absorbs(state, next);
         // Rules 1.1 (U164): a move that ended within 3" of an enemy Bursting Gut.
         next = GutsDue(e, next);
+        // Great War (U171): an enemy model this event took Out of Action scores its cost.
+        next = WarScore(state, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
     }
@@ -2158,6 +2160,26 @@ public static class Reducer
 
     // After every event: the Thralls still owed a question that can still burst; and, when a standing enemy has just ended
     // a move within 3" of a ready Thrall, that Thrall is owed one (each once until answered).
+    // Great War (U171, p. 195): each model this event took Out of Action scores the opponent its Cost / 10 in ducats plus
+    // its Cost / 3 in Glory, each rounded up. Done after any event, as Absorb is, since many events take models out.
+    private static MatchState WarScore(MatchState before, MatchState next)
+    {
+        if (!GreatWar.Is(next.Setup) || before.Models == next.Models)
+        {
+            return next;
+        }
+        foreach (var model in next.Models)
+        {
+            if (model.Status == ModelStatus.OutOfAction && before.FindModel(model.Id) is { Status: not ModelStatus.OutOfAction }
+                && GreatWar.PointsFor(next.Setup!.ProfileOf(model.Id)) is > 0 and var points)
+            {
+                var scorer = next.SeatFor(model.Seat.Opponent());
+                next = TurnRules.WithSeat(next, model.Seat.Opponent(), scorer with { VictoryPoints = scorer.VictoryPoints + points });
+            }
+        }
+        return next;
+    }
+
     private static MatchState GutsDue(GameEvent e, MatchState next)
     {
         if (next.Setup is null || next.Phase == Phase.Ended)

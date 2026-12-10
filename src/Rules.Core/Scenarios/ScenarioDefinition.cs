@@ -7,7 +7,8 @@ namespace Rules.Core.Scenarios;
 // Trench-maps stage S5: what a scenario needs from a map (U87). The deployment zones it names, how many Objective
 // pieces, and the battlefield archetype the book gives it. A map that names a different archetype does not fit; a
 // map that names none is a test layout and fits if the rest does.
-public sealed record MapNeeds(ImmutableArray<string> ZoneIds, int Objectives, Archetype Archetype)
+// U171: a null archetype is "any archetype" (Great War).
+public sealed record MapNeeds(ImmutableArray<string> ZoneIds, int Objectives, Archetype? Archetype)
 {
     // Trench-maps stage S6 (Trench Warfare, pp. 161-162, U88): at least this many trench sections 8" or longer, all in
     // one deployment zone (the defender's), and no other terrain in either zone. Zero: no such need.
@@ -54,7 +55,7 @@ public sealed record ScenarioDefinition(string Id, string RulesVersion, int Turn
                 }
             }
         }
-        if (archetype is { } a && a != Needs.Archetype)
+        if (archetype is { } a && Needs.Archetype is { } needed && a != needed)
         {
             unmet.Add($"{Id} is played on the {Needs.Archetype} archetype; the map is {a}.");
         }

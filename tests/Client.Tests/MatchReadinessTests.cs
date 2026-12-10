@@ -942,6 +942,18 @@ public class MatchReadinessTests
         Assert.True(warlock.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Critical));
     }
 
+    // U171: a model carries its Cost into the match (entry, special price and armoury kit), in ducats and in Glory.
+    [Fact]
+    public void AModelCarriesItsCostIntoTheMatch()
+    {
+        var yeoman = Loaded(Of("principality", "yeoman", "bolt-action-rifle", "standard-armour", "combat-helmet").MatchCheck());
+        Assert.Equal(30 + 5 + 15 + 5, yeoman.CostDucats);
+        Assert.Equal(0, yeoman.CostGlory);
+        var faris = Loaded(Of("principality", "mamluk-faris-greatsword").MatchCheck());
+        Assert.Equal(0, faris.CostDucats);
+        Assert.Equal(4, faris.CostGlory);
+    }
+
     // U168: the Mamluk Faris, one model in three loadouts: its Greatsword without HEAVY, its Jezzail with ASSAULT,
     // Armour -3 with the shield.
     [Fact]

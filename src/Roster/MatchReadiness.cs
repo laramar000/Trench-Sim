@@ -108,6 +108,9 @@ public sealed record ReadyModel(
 
     // Roster stage R5k (U116): Talismans (Blessed Icon, Unholy Trinket), each used once per game after a failed Risky roll.
     public int Talismans { get; init; }
+    // U171: the model's Cost in ducats and in Glory (Great War scores it).
+    public int CostDucats { get; init; }
+    public int CostGlory { get; init; }
 
     // Roster stage R6a (U117): New Antioch abilities (Absolute Faith, Expert Medic, Finish the Fallen, Shock Charge, Onward
     // Christian Soldiers!).
@@ -350,7 +353,7 @@ public sealed record MatchReady(
                         ("meleeWeaponInjuryDice", m.MeleeWeaponInjuryDice), ("meleeWeaponCleave", m.MeleeWeaponCleave),
                         ("imperviousArmour", m.ImperviousArmour), ("rangedWeaponBlast", m.RangedWeaponBlast),
                         ("injuryDiceTaken", m.InjuryDiceTaken), ("meleeInjuryBonus", m.MeleeInjuryBonus),
-                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
+                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("costDucats", m.CostDucats), ("costGlory", m.CostGlory), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
                     })
                     {
                         if (dice != 0)
@@ -598,6 +601,14 @@ public static class MatchReadiness
                     return Ducats((from is null ? entry.Prices.FirstOrDefault(p => p.Kit == kitId)?.Cost : null)
                         ?? armouryItems.FirstOrDefault(a => a.Kit == kitId && a.From == from)?.Cost);
                 });
+            // U171: the same in Glory.
+            var glory = Glory(entry.Cost) + model.Upgrades.Sum(u => Glory(entry.Upgrades.FirstOrDefault(x => x.Id == u)?.Cost))
+                + model.Kit.Sum(k =>
+                {
+                    var (kitId, from) = KitRef.Split(k);
+                    return Glory((from is null ? entry.Prices.FirstOrDefault(p => p.Kit == kitId)?.Cost : null)
+                        ?? armouryItems.FirstOrDefault(a => a.Kit == kitId && a.From == from)?.Cost);
+                });
             var guns = new List<CatalogueEntry>();
             var blades = new List<CatalogueEntry>();
             var armour = entry.Armour;
@@ -824,6 +835,8 @@ public static class MatchReadiness
                 GrindsToDust = grinds,
                 Martyrdom = martyrdom,
                 Talismans = Talismans(talismans, who, without),
+                CostDucats = worth,
+                CostGlory = glory,
                 ShotsIgnoreMarkers = abilities.Contains(AbsoluteFaith),
                 ExpertMedic = abilities.Contains(ExpertMedic),
                 FinishesTheFallen = abilities.Contains(FinishTheFallen),
@@ -1009,6 +1022,8 @@ public static class MatchReadiness
     private const int ValuableDucats = 150;
 
     private static int Ducats(Cost? cost) => cost is { Currency: Currency.Ducats } c ? c.Amount : 0;
+
+    private static int Glory(Cost? cost) => cost is { Currency: not Currency.Ducats } c ? c.Amount : 0;
     private const string ParasiteHostAbility = "Parasite Host";
     private const string InfectedProboscis = "Infected Proboscis";
     private const string Corpulent = "Corpulent";

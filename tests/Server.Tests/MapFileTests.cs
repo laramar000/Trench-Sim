@@ -33,9 +33,10 @@ public class MapFileTests
     {
         var all = ScenarioSetups.FromFolder(Path.Combine(Repository.Root(), "content"));
         // 16 Claim No Man's Land names, since stage S6 eight Trench Warfare ones (TrenchWarfareTests), since U169 eight
-        // Fields of Glory ones (FieldsOfGloryTests).
-        Assert.Equal(32, all.Count);
-        foreach (var (name, setup) in all.Where(s => !s.Key.EndsWith(ScenarioSetups.TrenchWarfareSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.FieldsOfGlorySuffix, StringComparison.Ordinal)))
+        // Fields of Glory ones (FieldsOfGloryTests), since U171 eight Great War ones (GreatWarTests).
+        Assert.Equal(40, all.Count);
+        foreach (var (name, setup) in all.Where(s => !s.Key.EndsWith(ScenarioSetups.TrenchWarfareSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.FieldsOfGlorySuffix, StringComparison.Ordinal)
+            && !s.Key.EndsWith(ScenarioSetups.GreatWarSuffix, StringComparison.Ordinal)))
         {
             var coded = name.EndsWith(ScenarioSetups.TowersSuffix, StringComparison.Ordinal)
                 ? ClaimNoMansLand.CreateTowersSetup(setup.Models)
@@ -52,11 +53,12 @@ public class MapFileTests
     {
         var maps = MapFiles.LoadFolder(Maps);
         // Since stage S7 with five presets (PresetMapTests).
-        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dust", "fields-of-glory", "ruined-village", "shell-holes", "trench-warfare"],
+        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dust", "fields-of-glory", "great-war", "ruined-village", "shell-holes", "trench-warfare"],
             maps.Keys.Order(StringComparer.Ordinal));
         string[] trench = [ScenarioSetups.TrenchWarfareMap, "dust", "broken-line"];
         Assert.True(maps[ScenarioSetups.FieldsOfGloryMap].IsFor(FieldsOfGlory.ScenarioId));
-        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
+        Assert.True(maps[ScenarioSetups.GreatWarMap].IsFor(GreatWar.ScenarioId));
+        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap && m.Id != ScenarioSetups.GreatWarMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
         Assert.All(trench, id => Assert.True(maps[id].IsFor(Rules.Core.Scenarios.TrenchWarfare.ScenarioId)));
     }
 

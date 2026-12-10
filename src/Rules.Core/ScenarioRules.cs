@@ -29,6 +29,10 @@ public sealed record ScenarioRules(
         {
             return FieldsOfGloryRules(setup);
         }
+        if (setup?.Scenario is not null && GreatWar.Is(setup))
+        {
+            return GreatWarRules(setup);
+        }
         if (setup?.Scenario is not { } scenario || setup.ScenarioId != ClaimNoMansLand.ScenarioId)
         {
             return null;
@@ -87,9 +91,33 @@ public sealed record ScenarioRules(
         [
             "The table and terrain are a fixed Trench Lines layout made by the map generator; the terrain roll-off is not played.",
             "Trench Raider is checked whenever an activation ends (U169).",
-            "Not built yet: the Death From Above deed (no Diving Charge) and Risk It All (no record of every Risky roll).",
+            "Not built yet: the Death From Above deed (no Diving Charge).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
+        ]);
+
+    // U171: Scenario XII.
+    private static ScenarioRules GreatWarRules(MatchSetup setup) => new(
+        GreatWar.ScenarioId,
+        "Great War (Scenario XII)",
+        "1.0.2 p. 195",
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "There are no Objectives and no Glorious Deeds.",
+            "Each enemy model taken Out of Action scores its Cost, with its Battlekit and upgrades: ducats divided by 10 plus Glory divided by 3, each rounded up.",
+            "To the death: neither side takes Morale Checks, so no warband can flee.",
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model left on the battlefield loses at once.",
+        ],
+        [
+            "The table and terrain are a fixed layout; the terrain roll-off is not played.",
+            "The practice warbands have no prices, so their models score nothing: those matches are won by elimination or drawn.",
+            "A model's Victory Points are counted when it is taken Out of Action, not at the end of the game; the final total is the same.",
+            "Equal Victory Points are a draw (p. 148, U40).",
         ]);
 
     // Trench-maps stage S6: Scenario IV.

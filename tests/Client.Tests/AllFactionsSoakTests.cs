@@ -126,4 +126,48 @@ public class AllFactionsSoakTests
         // Every unit of every faction plays (U170: oval bases too, as round bases of the same area).
         Assert.Empty(unplayed);
     }
+    // U171: the same rosters on the Great War map, one match per pair of factions: each ends, no Morale Check is taken,
+    // and each warband's Victory Points are exactly what the enemy models it took Out of Action cost.
+    [Fact]
+    public void EveryFactionPlaysGreatWarAndScoresWhatItTookOut()
+    {
+        var byFaction = PlayableProfiles(out _);
+        var template = Content.Load(Content.MeleePath());
+        var map = MapFiles.Load(Path.Combine(MapFiles.FolderNextTo(Content.MeleePath()), ScenarioSetups.GreatWarMap + ".json"));
+        var failures = new List<string>();
+        var scored = 0;
+        foreach (var one in RosterBuilder.ShippedFactions)
+        {
+            foreach (var two in RosterBuilder.ShippedFactions)
+            {
+                var warbands = template.Select((w, wi) =>
+                {
+                    var pool = byFaction[wi == 0 ? one : two];
+                    return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + wi) % pool.Count] })] };
+                }).ToList();
+                MatchSetup? setup = null;
+                var result = Runner.Run(1, warbands, setupOf: models => setup = Rules.Core.Scenarios.GreatWar.Definition.Setup(map.ToScenario(), map.ArchetypeKind, models));
+                if (!result.Terminal)
+                {
+                    failures.Add($"{one} v {two}: {result.Describe()}");
+                    continue;
+                }
+                Assert.DoesNotContain(result.Log, e => e is Rules.Core.Events.MoraleCheckRolled);
+                var state = MatchState.None;
+                foreach (var e in result.Log)
+                {
+                    state = Rules.Core.Reducer.Apply(state, e);
+                }
+                foreach (var seat in new[] { Seat.One, Seat.Two })
+                {
+                    var owed = state.Models.Where(m => m.Seat == seat.Opponent() && m.Status == ModelStatus.OutOfAction)
+                        .Sum(m => Rules.Core.Scenarios.GreatWar.PointsFor(setup!.ProfileOf(m.Id)));
+                    Assert.Equal(owed, state.SeatFor(seat).VictoryPoints);
+                    scored += owed;
+                }
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+        Assert.True(scored > 0);
+    }
 }

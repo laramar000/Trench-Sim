@@ -290,4 +290,8 @@ The server sends events in log order, one message each, to both players, through
   its answer queue (test `RosterSessionTests`; before this fix two `trench-cli --bot` players could stall).
 - Names a player gives (the roster's and its models') reach the opponent; the server refuses names over 60 characters
   or with control characters.
+- U171: a roster match (scenario `roster`, online or hot-seat) plays the scenario of its `map`: a Fields of Glory,
+  Great War or Trench Warfare map gives that scenario, any other the Claim No Man's Land one. The client sends the
+  chosen scenario's own map when no other is chosen (`MapChoices.RosterMap`). Each model's profile carries its cost
+  (`costDucats`, `costGlory`, left out when 0). No message changes.
 - Tests: `Server.Tests/RosterOnlineTests` (with `RosterSessionTests`, `RosterCliTests`), `Client.Tests/RosterHotSeatTests` (two controllers on the real server).

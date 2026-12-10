@@ -498,6 +498,8 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.MeleeInjuryBonus)),
             (typeof(ModelProfile), nameof(ModelProfile.ClimbDice)),
             (typeof(ModelProfile), nameof(ModelProfile.Talismans)),
+            (typeof(ModelProfile), nameof(ModelProfile.CostDucats)),
+            (typeof(ModelProfile), nameof(ModelProfile.CostGlory)),
             (typeof(ChargeRolled), nameof(ChargeRolled.Dropped)),
             (typeof(SelfActionRolled), nameof(SelfActionRolled.Removed)),
         ];

@@ -58,7 +58,9 @@ a rule that 1.1 changed names this file instead.
 | Trench Warfare: the defender chooses half ducats or half Field Strength | Forces are not built | Not modelled |
 | Victory or Death deed in every scenario | Campaign games only | Not modelled |
 | Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above not built (no Diving Charge) | Partly |
-| Scenarios II, III, V to VIII, X to XII | Not built: each needs a new system (gun batteries and secret marks, relics, a train, a dragon, supply crates, tunnels, gas, high ground, a campaign finale) | Not modelled |
+| Scenario XII, Great War | Built (U171): no Objectives or deeds, five Turns, no Morale Checks, VP for enemy models taken Out of Action by Cost (ducats / 10 + Glory / 3, rounded up); playable with rosters | Done |
+| Roster matches in other scenarios | Built (U171): the scenario chosen in the list (or the map's) is played with rosters: Claim No Man's Land, Trench Warfare, Fields of Glory, Great War | Done |
+| Scenarios II, III, V to VIII, X, XI | Not built: each needs a new system (gun batteries and secret marks, relics, a train, a dragon, supply crates, tunnels, gas, towers 6" tall with secret picks) | Not modelled |
 
 ## Stage 4: battlekit and warbands (roster data)
 

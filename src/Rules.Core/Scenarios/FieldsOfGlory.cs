@@ -9,8 +9,8 @@ namespace Rules.Core.Scenarios;
 // usual deployment (zone roll-off, then alternating); Victory Points only from Glorious Deeds, 1 each, 1 more for Elite
 // Hunter, Personal Revenge and Risk It All, 2 more for Trench Raider (Deeds.PointsFor); a warband with no model on the
 // battlefield, or one that flees, loses at once.
-// Not built: the Death From Above deed (the Diving Charge is not in the engine) and Risk It All (no single record of
-// every Risky roll yet); the terrain roll-off (the map is fixed or generated).
+// Not built: the Death From Above deed (the Diving Charge is not in the engine); the terrain roll-off (the map is fixed
+// or generated).
 public static class FieldsOfGlory
 {
     public const string ScenarioId = CampaignTables.FieldsOfGlory;

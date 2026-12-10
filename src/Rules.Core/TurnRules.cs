@@ -86,8 +86,10 @@ internal static class TurnRules
     // A check is needed when half the warband (rounded up) is Down or Out of Action, or the warband is
     // Shaken (pp. 21 and 50). 2 * count >= size is "half or more, rounded up".
     // Rules 1.1 Proud Defiance (U165): none while a model of the seat with it is on the battlefield (not Out of Action).
+    // Great War (U171): neither side takes Morale Checks.
     public static bool NeedsMoraleCheck(MatchState state, Seat seat) =>
-        (state.SeatFor(seat).Shaken || 2 * DownOrOut(state, seat) >= WarbandSize(state, seat))
+        !Scenarios.GreatWar.Is(state.Setup)
+        && (state.SeatFor(seat).Shaken || 2 * DownOrOut(state, seat) >= WarbandSize(state, seat))
         && !state.Models.Any(m => m.Seat == seat && m.Status != ModelStatus.OutOfAction && state.Setup?.ProfileOf(m.Id) is { ProudDefiance: true });
 
     // Seats that still have to make a Morale Check this turn.

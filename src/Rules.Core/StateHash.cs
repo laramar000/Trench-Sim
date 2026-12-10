@@ -338,6 +338,9 @@ public static class StateHash
             + (p.Martyrdom ? ",martyrdom=yes" : "")
             // Roster stage R5k: Talismans, only when present.
             + (p.Talismans == 0 ? "" : $",talismans={p.Talismans}")
+            // U171: the model's cost, only when present.
+            + (p.CostDucats == 0 ? "" : $",costDucats={p.CostDucats}")
+            + (p.CostGlory == 0 ? "" : $",costGlory={p.CostGlory}")
             // Roster stage R6a: New Antioch abilities, only when present.
             + (p.ShotsIgnoreMarkers ? ",shotsIgnoreMarkers=yes" : "")
             + (p.ExpertMedic ? ",expertMedic=yes" : "")

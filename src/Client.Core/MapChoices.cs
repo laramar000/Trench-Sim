@@ -10,6 +10,7 @@ public static class MapChoices
     public const string ClaimNoMansLand = "claim-no-mans-land";
     public const string TrenchWarfare = "trench-warfare";
     public const string FieldsOfGlory = "fields-of-glory";
+    public const string GreatWar = "the-great-war";
 
     public static IReadOnlyList<MapChoice> All { get; } =
     [
@@ -30,6 +31,7 @@ public static class MapChoices
     public static string ScenarioIdOf(string scenario) =>
         scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? TrenchWarfare
         : scenario.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) ? FieldsOfGlory
+        : scenario.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal) ? GreatWar
         : ClaimNoMansLand;
 
     // The presets that fit the scenario of a create-match name, in list order.
@@ -41,4 +43,17 @@ public static class MapChoices
     }
 
     public const string DefaultLabel = "The scenario's own map";
+
+    // U171: the map a roster match is created on, which also picks its scenario on the server: the map chosen, or else
+    // the own map of the scenario chosen in the list (null: the plain Claim No Man's Land map).
+    public static string? RosterMap(string scenario, string? chosen)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        return chosen
+            ?? (scenario.EndsWith(ContentNames.TowersSuffix, StringComparison.Ordinal) ? "claim-no-mans-land-towers"
+            : scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? "trench-warfare"
+            : scenario.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) ? "fields-of-glory"
+            : scenario.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal) ? "great-war"
+            : null);
+    }
 }
