@@ -62,6 +62,9 @@ public sealed record ReadyModel(
     public string? Element { get; init; }
     public int ElementSlots { get; init; }
 
+    // Rules 1.1 (U160): which ranged weapon is the Flame Cannon (1 or 2; 0 none).
+    public int FlameWeapon { get; init; }
+
     // Roster stage R4b: BLAST (X") of the ranged weapon, in inches (0: none).
     public int RangedWeaponBlast { get; init; }
 
@@ -317,7 +320,7 @@ public sealed record MatchReady(
                         ("meleeWeaponInjuryDice", m.MeleeWeaponInjuryDice), ("meleeWeaponCleave", m.MeleeWeaponCleave),
                         ("imperviousArmour", m.ImperviousArmour), ("rangedWeaponBlast", m.RangedWeaponBlast),
                         ("injuryDiceTaken", m.InjuryDiceTaken), ("meleeInjuryBonus", m.MeleeInjuryBonus),
-                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("elementSlots", m.ElementSlots),
+                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
                     })
                     {
                         if (dice != 0)
@@ -561,7 +564,8 @@ public static class MatchReadiness
                 {
                     case KitCategory.Ranged when guns.Count < 2 && piece.RangeInches is { } range && range <= MaxRangeInches:
                         guns.Add(piece);
-                        Without(who, piece, without);
+                        // Rules 1.1 (U160): the Flame Cannon's line is played.
+                        Without(who, piece, without, ruleToo: piece.Id != FlameCannonKit);
                         break;
                     case KitCategory.Melee when blades.Count < 2:
                         blades.Add(piece);
@@ -745,6 +749,7 @@ public static class MatchReadiness
                 MeleeWeaponCleave = melee is null ? 0 : Math.Max(upgradeCleave, Cleave(melee, who, without)),
                 RangedWeaponBlast = ranged is null ? 0 : BlastOf(ranged, who, without),
                 ImperviousArmour = impervious,
+                FlameWeapon = guns.FindIndex(g => g.Id == FlameCannonKit) + 1,
                 SecondRangedWeapon = guns.Count > 1 ? Loaded(Ready(guns[1], ranged: true, who, without), ammoSecond, who, without) : null,
                 // A dual-purpose gun used as the second Melee Weapon keeps its AMMUNITION (the weapon gains the keyword).
                 SecondMeleeWeapon = offHand is null || entry.Melee is null || (melee is null && ranged?.AlsoMelee != true) ? null
@@ -928,6 +933,7 @@ public static class MatchReadiness
     // Rules 1.1 (U155): the Shadow Hunter's Shadow-walker spell, played by its ability name.
     private const string ShadowWalkerAbility = "Shadow-walker (Spell, cost 2)";
     private const string OracleCloakAbility = "Oracle Beast Cloak (Spell, cost 3)";
+    public const string FlameCannonKit = "flame-cannon";
     private const string LoudspeakersAbility = "Loudspeakers ACTION";
     private const string TemporalAssassinAbility = "Temporal Assassin";
     private const string MasteryOfTheElements = "Mastery of the Elements";

@@ -63,6 +63,11 @@ public static class Activation
             {
                 attacks.Add(new Shoot(seat, active, other.Id) { Weapon = ModelProfile.GrenadeWeapon });
             }
+            // Rules 1.1 (U160): the Flame Cannon's line, aimed at each other model.
+            if (profile.FlameWeapon > 0 && other.Id != active && other.Position is { } flameAt)
+            {
+                attacks.Add(new ShootPoint(seat, active, flameAt) { Weapon = profile.FlameWeapon - 1 });
+            }
             if (profile.Weapons(AttackKind.Melee) == 2)
             {
                 attacks.Add(new FightModel(seat, active, other.Id) { Weapon = 1 });

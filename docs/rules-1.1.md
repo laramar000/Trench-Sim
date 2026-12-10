@@ -86,7 +86,7 @@ Readings are in U135.
 | Sultanate: Alchemical Fire, Al-inbiq Kit | New equipment; refused in matches by name | Data |
 | Sultanate: Corrosive Ammunition (10 ducats, Limit 5, ARMOUR PIERCING on the four alchemical guns) | Played (U135) | Done |
 | Sultanate: Cloak of the Mountain gives -1 DICE more in Cover | Played (U135) | Done |
-| Sultanate: Flame Cannon ASSAULT and friends near its targets hit | Data (the flame line is not played) | Data |
+| Sultanate: Flame Cannon ASSAULT and friends near its targets hit | Data, and the flame line is played (U160) | Built |
 | Sultanate: Gas Grenades in the armoury, Limit 4 | Added at 10 ducats, marked unverified: the changelog gives no price | Data |
 | Sultanate: Halberd-Gun 30 ducats, ELITE, Limit 2, Shield Combo, +1 INJURY DICE, HEAVY | Played (Envy's copy too) | Done |
 | Sultanate: Thunder Bombard +1 DICE | Data (the weapon is not played) | Data |
@@ -138,7 +138,7 @@ enough, the item is flagged, not guessed.
 | Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Blocked: the summary gives no range, and the engine has no ARTIFICIAL keyword yet |
 | Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Burst ACTION Done (U156); the reaction to an enemy's move is Blocked (automatic or chosen? page text needed) |
-| Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Not built: needs line-shaped attacks; mostly clear, but "touches" (base width along the line) needs the page |
+| Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
 | Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
 | Jumping across gaps, falling | Only mentions in ability text | Blocked: page text needed (the engine has climbing, no jump or fall) |
 | Gas Grenades price (Sultanate) | 10 ducats in our data, marked unverified | Blocked: price needed |

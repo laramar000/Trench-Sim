@@ -1343,7 +1343,7 @@ public sealed class Interaction
             }
             if (mode == InteractionMode.Blast)
             {
-                var blastLabel = ModelProfile.InfernoCost(weapon) is > 0 and var pointSins ? $"Burning Inferno at a point, {pointSins} Sin" : weapon == 0 ? "Blast a point" : weapon == ModelProfile.GrenadeWeapon ? "Grenade at a point" : "2nd weapon at a point";
+                var blastLabel = ModelProfile.InfernoCost(weapon) is > 0 and var pointSins ? $"Burning Inferno at a point, {pointSins} Sin" : _state.Setup?.ProfileOf(actor)?.Flames(weapon) == true ? "Flame line" : weapon == 0 ? "Blast a point" : weapon == ModelProfile.GrenadeWeapon ? "Grenade at a point" : "2nd weapon at a point";
                 entries.Add(ActionOpen(seat, actor, PreviewKind.Point, weapon) is { } shut
                     ? new CombatEntry(mode, blastLabel, key, false, $"{shut.Text} ({shut.RuleRef})", 0, weapon)
                     : new CombatEntry(mode, blastLabel, key, true, null, 0, weapon));

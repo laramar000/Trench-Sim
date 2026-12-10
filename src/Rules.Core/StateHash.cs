@@ -296,6 +296,7 @@ public static class StateHash
             + (p.Grenade is { } g ? $",grenade={WeaponText(g)}" : "")
             + (p.Negates == WeaponKeywords.None ? "" : $",negates={p.Negates}")
             + (p.Element == WeaponKeywords.None ? "" : $",element={p.Element},elementSlots={p.ElementSlots}")
+            + (p.FlameWeapon == 0 ? "" : $",flameWeapon={p.FlameWeapon}")
             // Roster stage R4b: BLAST, only when present.
             + (p.RangedWeaponBlast == 0 ? "" : $",blast={p.RangedWeaponBlast}")
             // Roster stage R5b: FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY and LEADER, only when present.

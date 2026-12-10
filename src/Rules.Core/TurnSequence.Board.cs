@@ -329,6 +329,14 @@ public static partial class TurnSequence
 
     public static WeaponKeywords ElementOf(SelfActionKind action) => Reducer.ElementOf(action);
 
+    // Rules 1.1 (U160): the Flame Cannon's line aimed at a point (from, to; null when it cannot be drawn) and the models it
+    // would hit, for previews and the bot.
+    public static (Point2 From, Point2 To)? FlameLineAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
+        state.FindModel(attacker) is { } model ? Board.FlameLine(state, model, at, weapon) : null;
+
+    public static IReadOnlyList<ModelId> FlameHitsAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
+        state.FindModel(attacker) is { } model ? Board.FlameHits(state, model, at, weapon) : [];
+
     // Rules 1.1 (U158): whether Abyssal Claws' move to At would end within 1" of another enemy (it may fight again).
     public static bool ClawFightsAgainAt(MatchState state, ClawsDue due, Point2 at)
     {
@@ -1204,7 +1212,7 @@ public static partial class TurnSequence
                 {
                     // Roster stage R5a (U105): an attack aimed at a point hits what is around the point.
                     var point = progress.BlastAt!.Value;
-                    run.Emit(new PointBlastHit(actor.Id, point, Board.BlastHitsAt(s, actor, point, progress.Weapon).ToImmutableArray()));
+                    run.Emit(new PointBlastHit(actor.Id, point, Board.PointHits(s, actor, point, progress.Weapon).ToImmutableArray()));
                     return true;
                 }
                 var aimedAt = s.FindModel(aimed)!;

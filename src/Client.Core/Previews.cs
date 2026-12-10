@@ -1204,7 +1204,7 @@ public static class Previews
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.Setup?.ProfileOf(model) is { } profile
-            ? [.. new[] { 0, 1 }.Where(w => profile.Has(AttackKind.Ranged, w) && profile.Using(AttackKind.Ranged, w).RangedWeaponBlast > 0)]
+            ? [.. new[] { 0, 1 }.Where(w => profile.Has(AttackKind.Ranged, w) && (profile.Using(AttackKind.Ranged, w).RangedWeaponBlast > 0 || profile.Flames(w)))]
             : [];
     }
 
@@ -1221,7 +1221,15 @@ public static class Previews
         var facts = new List<string> { $"Aimed at {TablePoint.Of(at)}." };
         var refusal = Opening(state) ?? TurnSequence.Check(state, command);
         bool? longRange = null;
-        if (refusal is null)
+        if (refusal is null && state.Setup!.ProfileOf(model)!.Flames(weapon))
+        {
+            // Rules 1.1 (U160): the Flame Cannon's line, no Success Roll.
+            var burnt = TurnSequence.FlameHitsAt(state, model, at, weapon);
+            var own = state.FindModel(model)?.Seat;
+            facts.Add("Flame Cannon: no Success Roll; a straight line towards the point, stopped by terrain taller than the firer.");
+            facts.Add($"Hits {(burnt.Count == 0 ? "nobody" : string.Join(", ", burnt.Select(h => h.Value + (state.FindModel(h)?.Seat == own ? " (yours)" : ""))))}.");
+        }
+        else if (refusal is null)
         {
             longRange = TurnSequence.CheckPoint(state, model, at, weapon).LongRange;
             facts.Add(longRange == true ? "Long range: -1 DICE." : "Short range.");

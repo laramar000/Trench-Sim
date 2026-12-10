@@ -54,6 +54,7 @@ public static class Content
                         Negates = Keywords(m, "negates"),
                         Element = Keywords(m, "element"),
                         ElementSlots = m.TryGetProperty("elementSlots", out var elementSlots) ? elementSlots.GetInt32() : 0,
+                        FlameWeapon = m.TryGetProperty("flameWeapon", out var flameWeapon) ? flameWeapon.GetInt32() : 0,
                         Traits = Traits(m),
                         InjuryDiceTaken = Dice(m, "injuryDiceTaken"),
                         MeleeInjuryBonus = Dice(m, "meleeInjuryBonus"),

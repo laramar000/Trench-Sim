@@ -42,7 +42,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["PuppetMoved", "RallyMoved", "TimeSplit", "TimeSlipped", "HitTakenByGuard", "BlessingsSpent", "MineExploded",
-            "Ram", "SetMine", "Defuse", "Hide", "SecondFight", "GutSpent", "ElementGas", "ClawMoved"];
+            "Ram", "SetMine", "Defuse", "Hide", "SecondFight", "GutSpent", "ElementGas", "ClawMoved", "PointBlastHit"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -109,7 +109,8 @@ public class AbilitySoakTests
         return (n % 6) switch
         {
             0 => p with { PuppetMaster = true, Guards = true, Traits = keywords },
-            1 => p with { Loudspeakers = true, Absorbs = true, Traits = keywords },
+            // The Flame Cannon's line (U160) on its ranged weapon.
+            1 => p with { Loudspeakers = true, Absorbs = true, Traits = keywords, FlameWeapon = p.RangedRange > Length.Zero ? 1 : 0 },
             2 => p with { TemporalAssassin = true, TimeSlip = true, Traits = keywords },
             3 => p with { SetsMines = true, Defuses = true, BatteringRam = true, AbyssalClaws = p.HasMeleeWeapon, Traits = keywords },
             // NEGATE FIRE: an Alchemist with FIRE switches to another element (U157).

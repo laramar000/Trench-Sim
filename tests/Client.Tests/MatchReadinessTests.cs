@@ -924,6 +924,10 @@ public class MatchReadinessTests
         Assert.True(Loaded(hunter) is { ShadowWalker: true, OracleCloak: true });
         Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal) || w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
         Assert.NotEmpty(hunter.PlayedWithout);
+        // Rules 1.1 (U160): the Brazen Bull's Flame Cannon is its first ranged weapon, and its line is played.
+        var bull = Of("sultanate", "brazen-bull", "flame-cannon").MatchCheck();
+        Assert.Equal(1, Loaded(bull).FlameWeapon);
+        Assert.DoesNotContain(bull.PlayedWithout, w => w.Contains("Flame Cannon", StringComparison.Ordinal) && w.Contains("line", StringComparison.Ordinal));
         // Rules 1.1 (U156): a Plague Thrall's Bursting Gut is played.
         var thrall = Of("cult", "plague-thrall");
         thrall.ToggleUpgrade("bursting-gut");

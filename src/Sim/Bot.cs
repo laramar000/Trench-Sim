@@ -415,6 +415,13 @@ public sealed class Bot(Random rng)
                         {
                             yield return new Shoot(seat, model.Id, target.Id) { Weapon = ModelProfile.GrenadeWeapon };
                         }
+                        // Rules 1.1 (U160): the Flame Cannon's line, aimed at the target.
+                        if (profile.FlameWeapon > 0 && target.Position is { } flameAt
+                            && Rules.Core.TurnSequence.FlameHitsAt(state, model.Id, flameAt, profile.FlameWeapon - 1) is var burnt
+                            && burnt.Count(h => state.FindModel(h)?.Seat != seat) > burnt.Count(h => state.FindModel(h)?.Seat == seat))
+                        {
+                            yield return new ShootPoint(seat, model.Id, flameAt) { Weapon = profile.FlameWeapon - 1 };
+                        }
                     }
                     break;
             }

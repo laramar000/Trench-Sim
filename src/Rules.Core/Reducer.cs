@@ -2356,12 +2356,16 @@ public static class Reducer
         Require(facts.IsLegal, "The attack is not legal here.");
         Require(facts.LongRange == e.LongRange, "The declared Long Range does not match the positions.");
         var (bonus, penalty, later) = AttackDice.Shot(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon), e.LongRange, false, false, aim: AimedDice(state, e.Attacker));
+        // Rules 1.1 (U160): the Flame Cannon makes no Success Roll: its line hits next.
+        var flame = state.Setup!.ProfileOf(e.Attacker)!.Flames(e.Weapon);
         return state with
         {
             Actions = state.Actions | ShotAction(e.Weapon),
             Casting = null,
             ShotWeapon = e.Weapon,
-            InProgress = new RollInProgress(RollStage.ShotRoll, e.Attacker, null, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon) { BlastAt = e.At },
+            InProgress = flame
+                ? new RollInProgress(RollStage.Blast, e.Attacker, null, InjuryDiceLater: later, Weapon: e.Weapon) { BlastAt = e.At }
+                : new RollInProgress(RollStage.ShotRoll, e.Attacker, null, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon) { BlastAt = e.At },
         };
     }
 
@@ -2379,7 +2383,7 @@ public static class Reducer
         Require(state.InProgress is { Stage: RollStage.Blast, Target: null } p && p.Actor == e.Attacker && p.BlastAt == e.At && state.Pending is null,
             "No blast at that point is waiting.");
         var progress = state.InProgress!;
-        Require(Board.BlastHitsAt(state, state.FindModel(e.Attacker)!, e.At, progress.Weapon).SequenceEqual(e.Hit),
+        Require(Board.PointHits(state, state.FindModel(e.Attacker)!, e.At, progress.Weapon).SequenceEqual(e.Hit),
             "The blast must hit exactly the models within its radius of the point that see it, and the friends of those beside them.");
         return e.Hit.IsEmpty
             ? AttackOver(state, progress)

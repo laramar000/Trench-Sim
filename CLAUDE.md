@@ -1042,3 +1042,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `InjuryRolled { Cloaked }` = No Effect) / `KeepInjury`; once per Turn per model (`CloaksUsed`, not the activation's
   SpellsCast). Client bar "Cloak 3 Sin"/"No Cloak"; bot cloaks. Tests `OracleCloakTests`; Court soak has a cloak-only side
   (seed % 8 == 7). Essentials 2,533/0; Godot client compiles; no UI check run.
+  Then (Stop hook again): U160 Flame Cannon (the Brazen Bull): aimed with `ShootPoint` (direction only), no Success Roll
+  (`OnPointAttackDeclared` goes straight to the Blast stage), `Board.FlameLine`/`FlameHits` (line from the base centre,
+  12" past the base edge, stopped by terrain whose top is above the firer's head; every other model it touches, plus the
+  firer's friends within 1" of a hit enemy), `Board.PointHits` picks line or blast; `ModelProfile.FlameWeapon` (1/2),
+  readiness for `flame-cannon`; LegalCommands and the bot aim it at models; client "Flame line" and its preview. Tests
+  `FlameCannonTests`, ability soak case 1. Essentials 2,536/0. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
+  spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.

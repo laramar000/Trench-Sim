@@ -524,6 +524,19 @@ public sealed record ModelProfile
 
     private readonly WeaponKeywords _element;
 
+    // Rules 1.1 (U160): the ranged weapon that is a Flame Cannon (1 the first, 2 the second; 0 none): its attacks are a
+    // straight line aimed at a point, with no Success Roll.
+    public int FlameWeapon
+    {
+        get => _flameWeapon;
+        init => _flameWeapon = value is >= 0 and <= 2 ? value : throw new ArgumentOutOfRangeException(nameof(FlameWeapon), "The Flame Cannon is ranged weapon 1 or 2 (0: none).");
+    }
+
+    private readonly int _flameWeapon;
+
+    // Whether that ranged weapon is the Flame Cannon.
+    public bool Flames(int weapon) => weapon is 0 or 1 && FlameWeapon == weapon + 1;
+
     public int ElementSlots
     {
         get => _elementSlots;

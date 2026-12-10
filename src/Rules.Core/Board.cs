@@ -193,6 +193,10 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoRangedWeapon, NoSuchGun(weapon));
         }
+        if (owned.Flames(weapon))
+        {
+            return Refuse(ReasonCode.NotACandidate, "The Flame Cannon fires a line: aim it at a point (it hits every model the line touches).", RefFlame);
+        }
         if (InfernoUnpaid(state, attacker.Id, weapon) is { } spellWhy)
         {
             return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
@@ -272,6 +276,98 @@ internal static class Board
         var point = new ModelBody("point", at, HeightSight.PointRadius);
         var height = SightHeights.StandingHeight(battlefield, point, Elevation.Of(battlefield, point));
         return Caught(state, attacker, at, height, radius, null, body => HeightSight.SeesPoint(battlefield, body, at));
+    }
+
+    public const string RefFlame = "Warbands p. 77";
+
+    // What an attack at a point hits: the Flame Cannon's line (U160), or the blast around the point.
+    public static List<ModelId> PointHits(MatchState state, ModelState attacker, Point2 at, int weapon) =>
+        state.Setup!.ProfileOf(attacker.Id)!.Flames(weapon) ? FlameHits(state, attacker, at, weapon) : BlastHitsAt(state, attacker, at, weapon);
+
+    // Rules 1.1 (U160): the Flame Cannon's line, aimed at a point: a straight line from the firer's base centre towards
+    // the point, reaching the weapon's range beyond the base edge (12"), stopped where it first meets a terrain piece
+    // taller than the firer (its top above the firer's head, 1.1" over where it stands; not the platform it stands on)
+    // or the battlefield's edge. Null when the firer is not on the battlefield or the point is its centre.
+    public static (Point2 From, Point2 To)? FlameLine(MatchState state, ModelState attacker, Point2 at, int weapon)
+    {
+        if (ScenarioOf(state) is not { } scenario || BodyOf(state, attacker) is not { } from || at == from.Centre)
+        {
+            return null;
+        }
+        var battlefield = scenario.Battlefield;
+        var reach = (double)(from.Radius + state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon).RangedRange).Thousandths;
+        double x0 = from.Centre.X.Thousandths, y0 = from.Centre.Y.Thousandths;
+        double dx = at.X.Thousandths - x0, dy = at.Y.Thousandths - y0;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        dx /= length;
+        dy /= length;
+        var t = Math.Min(reach, Exit(x0, y0, dx, dy, 0, 0, battlefield.Width.Thousandths, battlefield.Height.Thousandths));
+        var head = from.Elevation + SightHeights.Eye;
+        var platform = Elevation.Of(battlefield, from).PlatformId;
+        foreach (var piece in battlefield.Terrain.Where(p => !p.Smoke && p.Id != platform && SightHeights.TopOf(p) > head))
+        {
+            foreach (var rect in piece.Footprint.Parts)
+            {
+                if (Entry(x0, y0, dx, dy, rect.Min.X.Thousandths, rect.Min.Y.Thousandths, rect.Max.X.Thousandths, rect.Max.Y.Thousandths) is { } enters && enters < t)
+                {
+                    t = enters;
+                }
+            }
+        }
+        var end = new Point2(Length.FromThousandths((long)Math.Round(x0 + dx * t)), Length.FromThousandths((long)Math.Round(y0 + dy * t)));
+        return (from.Centre, end);
+    }
+
+    // Where a ray from (x, y) along the unit direction first enters the rectangle (0 when it starts inside), or null.
+    private static double? Entry(double x, double y, double dx, double dy, double minX, double minY, double maxX, double maxY)
+    {
+        var (lo, hi) = (0.0, double.MaxValue);
+        foreach (var (p, d, min, max) in new[] { (x, dx, minX, maxX), (y, dy, minY, maxY) })
+        {
+            if (Math.Abs(d) < 1e-12)
+            {
+                if (p < min || p > max)
+                {
+                    return null;
+                }
+                continue;
+            }
+            var (a, b) = ((min - p) / d, (max - p) / d);
+            lo = Math.Max(lo, Math.Min(a, b));
+            hi = Math.Min(hi, Math.Max(a, b));
+        }
+        return lo <= hi ? lo : null;
+    }
+
+    // How far a ray from inside the rectangle goes before leaving it.
+    private static double Exit(double x, double y, double dx, double dy, double minX, double minY, double maxX, double maxY)
+    {
+        var t = double.MaxValue;
+        foreach (var (p, d, min, max) in new[] { (x, dx, minX, maxX), (y, dy, minY, maxY) })
+        {
+            if (Math.Abs(d) >= 1e-12)
+            {
+                t = Math.Min(t, Math.Max((min - p) / d, (max - p) / d));
+            }
+        }
+        return Math.Max(0, t);
+    }
+
+    // Rules 1.1 (U160): the models the Flame Cannon's line hits: every other model on the table whose base the line touches,
+    // then the firer's own models within 1" of an enemy it hit (as with BLAST); in the setup's order. It may hit nobody.
+    public static List<ModelId> FlameHits(MatchState state, ModelState attacker, Point2 at, int weapon)
+    {
+        if (FlameLine(state, attacker, at, weapon) is not { } line)
+        {
+            return [];
+        }
+        var others = OnTable(state).Where(m => m.Id != attacker.Id).ToList();
+        var hit = others.Where(o => BodyOf(state, o) is { } body && Shapes.PointNearSegment(body.Centre, line.From, line.To, body.Radius, strict: false)).ToList();
+        var enemies = hit.Where(h => h.Seat != attacker.Seat).Select(h => BodyOf(state, h)!).ToList();
+        var near = others.Where(o => o.Seat == attacker.Seat && !hit.Contains(o)
+            && enemies.Any(e => Measure.IsWithin(e, BodyOf(state, o)!, EngagementRange))).ToList();
+        var order = state.Models.Select(m => m.Id).ToList();
+        return hit.Concat(near).OrderBy(m => order.IndexOf(m.Id)).Select(m => m.Id).ToList();
     }
 
     private static int BlastRadius(MatchState state, ModelState attacker, int weapon)
@@ -374,9 +470,11 @@ internal static class Board
             return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
         }
         var profile = owned.Using(AttackKind.Ranged, weapon);
-        if (profile.RangedWeaponBlast == 0)
+        // Rules 1.1 (U160): the Flame Cannon is aimed at a point too: the point gives the line's direction.
+        var flame = owned.Flames(weapon);
+        if (profile.RangedWeaponBlast == 0 && !flame)
         {
-            return Refuse(ReasonCode.NotACandidate, "Only a BLAST weapon may be aimed at a point.", RefBlast);
+            return Refuse(ReasonCode.NotACandidate, "Only a BLAST weapon (or the Flame Cannon) may be aimed at a point.", RefBlast);
         }
         // Rules 1.1 (U105 changed): grenades with BLAST can no longer target a point on the battlefield or on terrain.
         if (weapon == ModelProfile.GrenadeWeapon)
@@ -391,6 +489,13 @@ internal static class Board
         if (!OnBattlefield(battlefield, at))
         {
             return Refuse(ReasonCode.NotACandidate, "The point must be on the battlefield.", RefBlast);
+        }
+        if (flame)
+        {
+            return at == from.Centre
+                ? Refuse(ReasonCode.NotACandidate, "Aim the Flame Cannon at a point away from its model: the line runs that way.", RefFlame)
+                : new AttackAssessment(null, "", RefFlame, LongRange: false, InCover: false, CoverTerrainId: null,
+                    AttackerLevel: Elevation.Of(battlefield, from).Level, TargetLevel: ModelLevel.Ground, IntoMelee: false, Elevated: false);
         }
         if (!HeightSight.SeesPoint(battlefield, from, at))
         {

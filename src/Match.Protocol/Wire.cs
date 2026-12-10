@@ -477,6 +477,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Negates)),
             (typeof(ModelProfile), nameof(ModelProfile.Element)),
             (typeof(ModelProfile), nameof(ModelProfile.ElementSlots)),
+            (typeof(ModelProfile), nameof(ModelProfile.FlameWeapon)),
             (typeof(InjuryRolled), nameof(InjuryRolled.ExtraMarkers)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedWeaponBlast)),
             (typeof(Weapon), nameof(Weapon.Blast)),
