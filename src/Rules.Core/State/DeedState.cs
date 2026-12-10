@@ -15,10 +15,19 @@ public enum GloriousDeed
     IntoTheTrenches,       // Scenario IV: a model charges an enemy in a trench section, then takes it Out of Action in melee
     SurviveToTellTheTale,  // Scenario IV: a model has two mine Injury Rolls and is taken Out of Action by neither
     SuicidalBravery,       // Scenario I: a model successfully charges two models with the same charge move (U124)
+    EliteHunter,           // Scenario IX: one model takes two enemy ELITE models Out of Action (U169)
+    NoEscape,              // Scenario IX: a successful charge at an enemy not in sight when the activation began
+    PersonalRevenge,       // Scenario IX: a Bloodbath Roll takes Out of Action an enemy that had taken a friend Out of Action
+    Reaper,                // Scenario IX: one model takes three enemy models Out of Action
+    TheRealKiller,         // Scenario IX: an enemy on Dangerous or Difficult terrain is taken Out of Action
+    TrenchRaider,          // Scenario IX: a warband captures a trench section 6" or longer within 8" of the enemy zone
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
 public sealed record CompletedDeed(GloriousDeed Deed, Seat Seat, ModelId? Model);
+
+// U169: an attack by By took enemy model Of Out of Action.
+public sealed record Takedown(ModelId By, ModelId Of);
 
 // What the deeds need to know beyond the rest of the state, kept by the reducer from the events (Deeds.Track).
 // Owed: deeds the last event completed, each announced by the next events (GloriousDeedCompleted), in order.
@@ -46,6 +55,11 @@ public sealed record DeedState
 
     // One entry per mine Injury Roll a model came through without being taken Out of Action (Survive to Tell the Tale).
     public ImmutableArray<ModelId> MineSurvivals { get; init; } = [];
+
+    // U169 (Scenario IX): every enemy taken Out of Action by an attack, with who did it (Elite Hunter, Reaper,
+    // Personal Revenge), and the enemy models the active model could not see when its activation began (No Escape).
+    public ImmutableArray<Takedown> Takedowns { get; init; } = [];
+    public ImmutableArray<ModelId> UnseenAtStart { get; init; } = [];
 
     public bool Done(GloriousDeed deed) => Completed.Any(c => c.Deed == deed) || Owed.Any(c => c.Deed == deed);
 }

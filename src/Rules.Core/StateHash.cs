@@ -210,6 +210,8 @@ public static class StateHash
         Optional("deeds.retreatedFrom", !d.RetreatedFrom.IsEmpty, Ids(d.RetreatedFrom));
         Optional("deeds.chargedInTrench", d.ChargedInTrench is not null, d.ChargedInTrench?.Value ?? "-");
         Optional("deeds.mineSurvivals", !d.MineSurvivals.IsEmpty, Ids(d.MineSurvivals));
+        Optional("deeds.takedowns", !d.Takedowns.IsEmpty, string.Join(";", d.Takedowns.Select(t => $"{t.By.Value}>{t.Of.Value}")));
+        Optional("deeds.unseen", !d.UnseenAtStart.IsEmpty, Ids(d.UnseenAtStart));
 
         foreach (var seat in new[] { state.One, state.Two })
         {

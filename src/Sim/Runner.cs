@@ -80,14 +80,15 @@ public static class Runner
         };
     }
 
-    public static SimResult Run(int seed, IReadOnlyList<Warband> warbands, int maxCommands = DefaultMaxCommands)
+    // setupOf: the match setup for the seated models (U169: another scenario); Claim No Man's Land when null.
+    public static SimResult Run(int seed, IReadOnlyList<Warband> warbands, int maxCommands = DefaultMaxCommands, Func<IEnumerable<SetupModel>, MatchSetup>? setupOf = null)
     {
         // Alternate which warband sits in which seat so both orders are exercised.
         var one = warbands[seed % 2 == 0 ? 0 : 1];
         var two = warbands[seed % 2 == 0 ? 1 : 0];
         var models = one.Models.Select((m, i) => new SetupModel(new ModelId($"a{i + 1}"), Seat.One, m.Profile))
             .Concat(two.Models.Select((m, i) => new SetupModel(new ModelId($"b{i + 1}"), Seat.Two, m.Profile)));
-        var setup = ClaimNoMansLand.CreateSetup(models);
+        var setup = setupOf is null ? ClaimNoMansLand.CreateSetup(models) : setupOf(models);
 
         var created = new MatchCreated(setup);
         var state = Reducer.Apply(MatchState.None, created);

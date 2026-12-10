@@ -9,6 +9,7 @@ public static class MapChoices
 {
     public const string ClaimNoMansLand = "claim-no-mans-land";
     public const string TrenchWarfare = "trench-warfare";
+    public const string FieldsOfGlory = "fields-of-glory";
 
     public static IReadOnlyList<MapChoice> All { get; } =
     [
@@ -27,7 +28,9 @@ public static class MapChoices
 
     // The scenario a create-match name plays ("melee-2v2-trench-warfare" is Trench Warfare).
     public static string ScenarioIdOf(string scenario) =>
-        scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? TrenchWarfare : ClaimNoMansLand;
+        scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? TrenchWarfare
+        : scenario.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) ? FieldsOfGlory
+        : ClaimNoMansLand;
 
     // The presets that fit the scenario of a create-match name, in list order.
     public static IReadOnlyList<MapChoice> For(string scenario)

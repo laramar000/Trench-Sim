@@ -345,7 +345,7 @@ public static class Reducer
     {
         Require(state.Deeds.Owed is [var owed, ..] && owed == new CompletedDeed(e.Deed, e.Seat, e.Model), "No such Glorious Deed was just completed.");
         var seat = state.SeatFor(e.Seat);
-        var next = TurnRules.WithSeat(state, e.Seat, seat with { VictoryPoints = seat.VictoryPoints + Deeds.VictoryPoints });
+        var next = TurnRules.WithSeat(state, e.Seat, seat with { VictoryPoints = seat.VictoryPoints + Deeds.PointsFor(e.Deed) });
         return next with { Deeds = state.Deeds with { Owed = state.Deeds.Owed.RemoveAt(0), Completed = state.Deeds.Completed.Add(state.Deeds.Owed[0]) } };
     }
 

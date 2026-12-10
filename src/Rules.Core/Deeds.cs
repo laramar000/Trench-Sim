@@ -20,7 +20,26 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> TrenchDeeds =
         [GloriousDeed.GoodHunting, GloriousDeed.Headshot, GloriousDeed.HoldYourGround, GloriousDeed.IntoTheTrenches, GloriousDeed.SurviveToTellTheTale];
 
+    // U169: Scenario IX, Fields of Glory (pp. 185-186). Death From Above (the Diving Charge is not built) and Risk It All
+    // (no single record of every Risky roll yet) are left out.
+    private static readonly ImmutableArray<GloriousDeed> FieldsDeeds =
+        [GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
+
     public const int VictoryPoints = 1;
+
+    // The Victory Points a deed gives: 1, and 1 more for Elite Hunter and Personal Revenge and 2 more for Trench Raider
+    // (Fields of Glory, p. 186, the only scenario these deeds are in).
+    public static int PointsFor(GloriousDeed deed) => deed switch
+    {
+        GloriousDeed.EliteHunter or GloriousDeed.PersonalRevenge => VictoryPoints + 1,
+        GloriousDeed.TrenchRaider => VictoryPoints + 2,
+        _ => VictoryPoints,
+    };
+
+    // U169: a trench section a warband can capture for Trench Raider: at least this long, wholly within this distance of
+    // the enemy deployment zone; captured with a friendly model in it and no enemy model within 1" of it.
+    public static readonly Length RaidLength = Length.FromInches(6);
+    public static readonly Length RaidReach = Length.FromInches(8);
 
     // The deed's title as the book prints it.
     public static string Name(GloriousDeed deed) => deed switch
@@ -34,6 +53,12 @@ public static class Deeds
         GloriousDeed.IntoTheTrenches => "Into the Trenches!",
         GloriousDeed.SurviveToTellTheTale => "Survive to Tell the Tale",
         GloriousDeed.SuicidalBravery => "Suicidal Bravery",
+        GloriousDeed.EliteHunter => "Elite Hunter",
+        GloriousDeed.NoEscape => "No Escape",
+        GloriousDeed.PersonalRevenge => "Personal Revenge",
+        GloriousDeed.Reaper => "Reaper",
+        GloriousDeed.TheRealKiller => "The Real Killer",
+        GloriousDeed.TrenchRaider => "Trench Raider",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -49,6 +74,12 @@ public static class Deeds
         GloriousDeed.IntoTheTrenches => "a model charges an enemy model in a trench and takes it Out of Action in melee in that activation",
         GloriousDeed.SurviveToTellTheTale => "a model makes two Injury Rolls from mines and neither takes it Out of Action",
         GloriousDeed.SuicidalBravery => "a model successfully charges two enemy models with the same charge move",
+        GloriousDeed.EliteHunter => "one model takes two enemy ELITE models Out of Action",
+        GloriousDeed.NoEscape => "a model successfully charges an enemy model it could not see when its activation began",
+        GloriousDeed.PersonalRevenge => "a Bloodbath Roll takes Out of Action an enemy model that had taken a friendly model Out of Action",
+        GloriousDeed.Reaper => "one model takes three enemy models Out of Action",
+        GloriousDeed.TheRealKiller => "a model takes Out of Action an enemy model on Dangerous or Difficult terrain",
+        GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -57,6 +88,7 @@ public static class Deeds
     {
         ClaimNoMansLand.ScenarioId => ClaimDeeds,
         TrenchWarfare.ScenarioId => TrenchDeeds,
+        FieldsOfGlory.ScenarioId => FieldsDeeds,
         _ => [],
     };
 
@@ -82,8 +114,14 @@ public static class Deeds
             case TurnStarted:
                 d = d with { MeleeTakedowns = [] };
                 break;
-            case ActivationStarted:
-                d = d with { ActiveBeganDown = false, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null };
+            case ActivationStarted x:
+                d = d with { ActiveBeganDown = false, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null, UnseenAtStart = deeds.Contains(GloriousDeed.NoEscape) ? UnseenAtStart(before, x.Model) : [] };
+                break;
+            case ActivationEnded when deeds.Contains(GloriousDeed.TrenchRaider) && !d.Done(GloriousDeed.TrenchRaider):
+                if (Raider(after) is { } raider)
+                {
+                    Complete(GloriousDeed.TrenchRaider, raider, null);
+                }
                 break;
             case ModelStoodUp:
                 d = d with { ActiveBeganDown = true };
@@ -110,6 +148,10 @@ public static class Deeds
                 break;
             case ChargeMoved { Reached: true } x:
                 var target = after.FindModel(x.Target)!;
+                if (d.UnseenAtStart.Contains(x.Target) && after.MineStop is null)
+                {
+                    Complete(GloriousDeed.NoEscape, after.FindModel(x.Model)!.Seat, x.Model);
+                }
                 if (Board.ScenarioOf(after) is { } scenario && Board.BodyOf(after, target) is { } body && Trenches.Of(scenario.Battlefield, body) is not null)
                 {
                     d = d with { ChargedInTrench = x.Target };
@@ -160,6 +202,28 @@ public static class Deeds
                     {
                         Complete(GloriousDeed.IntoTheTrenches, attacker.Seat, attacker.Id);
                     }
+                    if (deeds.Contains(GloriousDeed.Reaper))
+                    {
+                        var avenged = x.Bloodbath && d.Takedowns.Any(t => t.By == x.Target);
+                        d = d with { Takedowns = d.Takedowns.Add(new Takedown(attacker.Id, x.Target)) };
+                        var mine = d.Takedowns.Where(t => t.By == attacker.Id).ToList();
+                        if (mine.Count >= 3)
+                        {
+                            Complete(GloriousDeed.Reaper, attacker.Seat, attacker.Id);
+                        }
+                        if (mine.Count(t => after.Setup!.ProfileOf(t.Of)!.Traits.HasFlag(ModelTraits.Elite)) >= 2)
+                        {
+                            Complete(GloriousDeed.EliteHunter, attacker.Seat, attacker.Id);
+                        }
+                        if (avenged)
+                        {
+                            Complete(GloriousDeed.PersonalRevenge, attacker.Seat, attacker.Id);
+                        }
+                        if (OnRoughGround(before, x.Target))
+                        {
+                            Complete(GloriousDeed.TheRealKiller, attacker.Seat, attacker.Id);
+                        }
+                    }
                 }
                 break;
             // Rules 1.1 (U146): a MINED terrain piece is not one of the scenario's Mine Markers.
@@ -183,6 +247,71 @@ public static class Deeds
             d = d with { Owed = d.Owed.AddRange(owed) };
         }
         return ReferenceEquals(d, after.Deeds) ? after : after with { Deeds = d };
+    }
+
+    // U169 No Escape: the enemy models on the table the model cannot see as its activation begins.
+    public static ImmutableArray<ModelId> UnseenAtStart(MatchState state, ModelId model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        if (Board.ScenarioOf(state) is not { } scenario || state.FindModel(model) is not { } me || Board.BodyOf(state, me) is not { } from)
+        {
+            return [];
+        }
+        return [.. Board.OnTable(state)
+            .Where(e => e.Seat != me.Seat && Cover.Of(scenario.Battlefield, from, Board.BodyOf(state, e)!).Sight.Visibility == Visibility.None)
+            .Select(e => e.Id)];
+    }
+
+    // U169 The Real Killer: the model's base touches Dangerous or Difficult terrain.
+    private static bool OnRoughGround(MatchState state, ModelId model)
+    {
+        if (Board.ScenarioOf(state) is not { } scenario || state.FindModel(model) is not { } m || Board.BodyOf(state, m) is not { } body)
+        {
+            return false;
+        }
+        return scenario.Battlefield.Terrain.Any(t => (t.Kind & (TerrainKind.Difficult | TerrainKind.Dangerous)) != 0
+            && t.Footprint.Parts.Any(p => Near(body.Centre, p, body.Radius, strict: true)));
+    }
+
+    // U169 Trench Raider: the seat that has captured a raidable trench section, or null (Seat One checked first).
+    private static Seat? Raider(MatchState state)
+    {
+        if (Board.ScenarioOf(state) is not { } scenario)
+        {
+            return null;
+        }
+        var field = scenario.Battlefield;
+        foreach (var seat in new[] { Seat.One, Seat.Two })
+        {
+            var zoneId = state.Setup!.ZoneIds[seat == Seat.One ? 1 : 0];
+            if (field.Zones.FirstOrDefault(z => z.ZoneId == zoneId) is not { } zone)
+            {
+                continue;
+            }
+            var z = zone.Area.Bounds;
+            var reach = new Rect(new Point2(z.Min.X - RaidReach, z.Min.Y - RaidReach), new Point2(z.Max.X + RaidReach, z.Max.Y + RaidReach));
+            foreach (var trench in field.Terrain.Where(t => t.IsTrench && TrenchWarfare.LengthOf(t) >= RaidLength && t.Footprint.Parts.All(p => TrenchWarfare.Within(p, reach))))
+            {
+                var held = Board.OnTable(state).Any(m => m.Seat == seat && Trenches.Of(field, Board.BodyOf(state, m)!) is { } t && t.Id == trench.Id);
+                var threatened = Board.OnTable(state).Any(m => m.Seat != seat && trench.Footprint.Parts.Any(p => Near(Board.BodyOf(state, m)!.Centre, p, Board.BodyOf(state, m)!.Radius + Length.Inch, strict: false)));
+                if (held && !threatened)
+                {
+                    return seat;
+                }
+            }
+        }
+        return null;
+    }
+
+    // The point lies within distance of the rectangle (strictly closer when strict).
+    private static bool Near(Point2 c, Rect r, Length distance, bool strict)
+    {
+        static long Gap(long v, long lo, long hi) => v < lo ? lo - v : v > hi ? v - hi : 0;
+        var dx = Gap(c.X.Thousandths, r.Min.X.Thousandths, r.Max.X.Thousandths);
+        var dy = Gap(c.Y.Thousandths, r.Min.Y.Thousandths, r.Max.Y.Thousandths);
+        var d2 = (Int128)dx * dx + (Int128)dy * dy;
+        var r2 = (Int128)distance.Thousandths * distance.Thousandths;
+        return strict ? d2 < r2 : d2 <= r2;
     }
 
     // U124: the charger is within 1" (the engagement range) of an enemy model other than its target.

@@ -1084,4 +1084,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `kitAccess` none, fixed kit in `startsWith`, armour in the profile) in each faction that may hire them; catalogue adds
   Vivisector, Tenderiser Maul, Gavel of Justice; readiness plays MERCENARY as nothing and Iron Fists/Iron-Clawed Hands as
   natural weapons. Mamluk Faris not entered. Tests `MatchReadinessTests.AMercenaryIsPlayed` (9), `...FistsAndClaws...`.
-  Next: scenarios, oval bases.
+  Then U169 Scenario IX, Fields of Glory, from the official core rulebook 1.0.2 (downloaded, read locally, not in the repo):
+  `Scenarios/FieldsOfGlory.cs`, map `content/maps/fields-of-glory.json` (trench-lines generator seed 1), names
+  `ranged/melee[-NvN]-fields-of-glory`; deeds Elite Hunter, No Escape, Personal Revenge, Reaper, The Real Killer, Trench
+  Raider (`DeedState.Takedowns/UnseenAtStart`, `Deeds.PointsFor`: +1 Elite Hunter/Personal Revenge, +2 Trench Raider;
+  Trench Raider checked at each ActivationEnded). Not built: Death From Above (no Diving Charge), Risk It All. `Runner.Run`
+  takes `setupOf`; tests `FieldsOfGloryTests` (8) and `FieldsOfGlorySoakTests` (40 bot matches; every deed came up).
+  The other scenarios each need a new system (flagged in docs/rules-1.1.md). U167 now cites the official jumping/falling
+  text (gaps, falls, ledge falls, Diving Charge: none can come up on our tables). Oval bases: no measuring rule in the
+  rulebook, so the Plague Hound and Pit Locust stay refused. Next: two review passes over U164-U169.

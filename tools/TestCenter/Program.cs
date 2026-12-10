@@ -186,7 +186,9 @@ public static class Program
     private static readonly string[] Scenarios = ["ranged", "melee", "ranged-1v1", "ranged-2v2", "ranged-3v3", "melee-1v1", "melee-2v2", "melee-3v3", "ranged-towers", "melee-towers",
         "ranged-1v1-towers", "ranged-2v2-towers", "ranged-3v3-towers", "melee-1v1-towers", "melee-2v2-towers", "melee-3v3-towers",
         "ranged-trench-warfare", "melee-trench-warfare", "ranged-1v1-trench-warfare", "ranged-2v2-trench-warfare", "ranged-3v3-trench-warfare",
-        "melee-1v1-trench-warfare", "melee-2v2-trench-warfare", "melee-3v3-trench-warfare"];
+        "melee-1v1-trench-warfare", "melee-2v2-trench-warfare", "melee-3v3-trench-warfare",
+        "ranged-fields-of-glory", "melee-fields-of-glory", "ranged-1v1-fields-of-glory", "ranged-2v2-fields-of-glory", "ranged-3v3-fields-of-glory",
+        "melee-1v1-fields-of-glory", "melee-2v2-fields-of-glory", "melee-3v3-fields-of-glory"];
 
     private static bool Takes(string option) => option is "--godot" or "--client-args-a" or "--client-args-b";
 

@@ -1298,7 +1298,7 @@ public static class Previews
         var models = state.Models.Select(m => m.Id == model ? activated : m).ToImmutableArray();
         // What the Glorious Deeds keep for an activation starts afresh, and notes a model that began it Down (U96).
         var deeds = Rules.Core.Deeds.For(state.Setup).IsEmpty ? state.Deeds
-            : state.Deeds with { ActiveBeganDown = standsUp, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null };
+            : state.Deeds with { ActiveBeganDown = standsUp, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null, UnseenAtStart = Rules.Core.Deeds.For(state.Setup).Contains(Rules.Core.State.GloriousDeed.NoEscape) ? Rules.Core.Deeds.UnseenAtStart(state, model) : [] };
         // ModelStoodUp (U30): a Down model stands up as its activation starts, with its Movement halved.
         return state with { Models = models, ActiveModel = model, LastActivator = seat, Actions = ActionsTaken.None, MovementHalved = standsUp, Deeds = deeds };
     }

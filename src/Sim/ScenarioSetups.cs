@@ -38,6 +38,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{TrenchWarfareSuffix}"] = Setup(path, maps[TrenchWarfareMap], size, TrenchWarfare.Definition);
             }
+            // U169: Scenario IX on its map ("ranged-fields-of-glory", "melee-2v2-fields-of-glory").
+            all[name + FieldsOfGlorySuffix] = Setup(path, maps[FieldsOfGloryMap], definition: FieldsOfGlory.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{FieldsOfGlorySuffix}"] = Setup(path, maps[FieldsOfGloryMap], size, FieldsOfGlory.Definition);
+            }
         }
         return all;
     }
@@ -73,6 +79,7 @@ public static class ScenarioSetups
         {
             [ClaimNoMansLand.ScenarioId] = ClaimNoMansLand.Definition,
             [TrenchWarfare.ScenarioId] = TrenchWarfare.Definition,
+            [FieldsOfGlory.ScenarioId] = FieldsOfGlory.Definition,
         };
 
     // The same match on another map: the setup's scenario, models and rules profile, with the map's battlefield.
@@ -141,4 +148,8 @@ public static class ScenarioSetups
     // Trench-maps stage S6.
     public const string TrenchWarfareSuffix = "-trench-warfare";
     public const string TrenchWarfareMap = "trench-warfare";
+
+    // U169.
+    public const string FieldsOfGlorySuffix = "-fields-of-glory";
+    public const string FieldsOfGloryMap = "fields-of-glory";
 }

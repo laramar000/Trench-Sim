@@ -11,7 +11,7 @@ public class MapChoiceTests
     public void TheListMatchesTheServersPresetMaps()
     {
         var maps = MapFiles.LoadFolder(Path.Combine(Repository.Root, "content", MapFiles.Folder));
-        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap };
+        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap };
         var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
@@ -34,6 +34,8 @@ public class MapChoiceTests
     {
         Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
         Assert.Equal(["dust", "broken-line", "generated-trench-warfare"], MapChoices.For("ranged-trench-warfare").Select(m => m.Id));
-        Assert.All(ContentNames.Choices, c => Assert.NotEmpty(MapChoices.For(c)));
+        // U169: Fields of Glory has only its own map so far (no other presets, no random map).
+        Assert.All(ContentNames.Choices.Where(c => !c.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal)), c => Assert.NotEmpty(MapChoices.For(c)));
+        Assert.Empty(MapChoices.For("melee-fields-of-glory"));
     }
 }

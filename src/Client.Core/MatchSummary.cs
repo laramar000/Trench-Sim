@@ -31,7 +31,7 @@ public sealed record MatchSummary(
     // The Glorious Deeds line (U96), or null when none was completed. For the UI check too, which may not touch the
     // state's immutable collections itself.
     public static string? DeedsLine(IReadOnlyList<CompletedDeed>? deeds) => deeds is not { Count: > 0 } ? null
-        : $"Glorious Deeds (+{Rules.Core.Deeds.VictoryPoints} VP each): {string.Join(" · ", deeds.Select(d => $"{(d.Seat == Seat.One ? "A" : "B")} {Rules.Core.Deeds.Name(d.Deed)}{(d.Model is { } m ? $" ({m.Value.ToUpperInvariant()})" : "")}"))}";
+        : $"Glorious Deeds (+{Rules.Core.Deeds.VictoryPoints} VP each{(deeds.Any(d => Rules.Core.Deeds.PointsFor(d.Deed) > Rules.Core.Deeds.VictoryPoints) ? ", some more" : "")}): {string.Join(" · ", deeds.Select(d => $"{(d.Seat == Seat.One ? "A" : "B")} {Rules.Core.Deeds.Name(d.Deed)}{(d.Model is { } m ? $" ({m.Value.ToUpperInvariant()})" : "")}"))}";
 
     public static string? DeedsLine(MatchState state) => DeedsLine(state.Deeds.Completed.ToList());
 }

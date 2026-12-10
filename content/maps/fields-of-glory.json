@@ -1,0 +1,185 @@
+{
+  "format": 1,
+  "id": "fields-of-glory",
+  "name": "Fields of Glory",
+  "notes": "Layout for Scenario IX, Fields of Glory (1.0.2 pp. 185-186, U169): the Trench Lines archetype, zones 24\u0022 apart. Made by the map generator (trench-lines seed 1); raidable trench sections lie within 8\u0022 of each zone (Trench Raider).",
+  "width": "36",
+  "height": "36",
+  "archetype": "trench-lines",
+  "supports": [
+    "fields-of-glory"
+  ],
+  "zones": [
+    {
+      "id": "east",
+      "rect": [
+        "30",
+        "0",
+        "36",
+        "36"
+      ]
+    },
+    {
+      "id": "west",
+      "rect": [
+        "0",
+        "0",
+        "6",
+        "36"
+      ]
+    }
+  ],
+  "objectives": [],
+  "terrain": [
+    {
+      "id": "corner-1",
+      "parts": [
+        [
+          "9.5",
+          "23.5",
+          "13",
+          "24"
+        ],
+        [
+          "9.5",
+          "24",
+          "10",
+          "27"
+        ]
+      ],
+      "profile": "wall",
+      "ruin": true
+    },
+    {
+      "id": "corner-2",
+      "parts": [
+        [
+          "12.5",
+          "6.5",
+          "17",
+          "7"
+        ],
+        [
+          "12.5",
+          "7",
+          "13",
+          "9.5"
+        ]
+      ],
+      "profile": "wall",
+      "ruin": true
+    },
+    {
+      "id": "crater-1",
+      "rect": [
+        "30.5",
+        "29",
+        "32.5",
+        "32.5"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "crater-2",
+      "rect": [
+        "26.5",
+        "1",
+        "30.5",
+        "5"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "landmark-1",
+      "rect": [
+        "19",
+        "33",
+        "22",
+        "34.5"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "landmark-2",
+      "rect": [
+        "7",
+        "5.5",
+        "8.5",
+        "8.5"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "trench-1",
+      "rect": [
+        "0",
+        "10.5",
+        "10.5",
+        "13.5"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-2",
+      "rect": [
+        "7.5",
+        "13.5",
+        "10.5",
+        "19"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-3",
+      "rect": [
+        "10.5",
+        "16",
+        "17",
+        "19"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-4",
+      "rect": [
+        "17",
+        "16",
+        "23.5",
+        "19"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-5",
+      "rect": [
+        "23.5",
+        "16",
+        "31.5",
+        "19"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-6",
+      "rect": [
+        "31.5",
+        "16",
+        "36",
+        "19"
+      ],
+      "profile": "low",
+      "depth": "1"
+    }
+  ]
+}

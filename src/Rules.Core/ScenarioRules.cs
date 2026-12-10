@@ -25,6 +25,10 @@ public sealed record ScenarioRules(
         {
             return TrenchWarfareRules(setup, trenches);
         }
+        if (setup?.Scenario is not null && FieldsOfGlory.Is(setup))
+        {
+            return FieldsOfGloryRules(setup);
+        }
         if (setup?.Scenario is not { } scenario || setup.ScenarioId != ClaimNoMansLand.ScenarioId)
         {
             return null;
@@ -61,6 +65,32 @@ public sealed record ScenarioRules(
         $"Glorious Deeds: each scores {Deeds.VictoryPoints} VP for the warband that completes it first, once per game: {string.Join(", ", Deeds.For(setup).Select(Deeds.Name))}.";
 
     private const string DeedsCounted = "A Glorious Deed's Victory Point is counted when the deed is completed, not at the end of the game; the final total is the same (U96).";
+
+    // U169: Scenario IX.
+    private static ScenarioRules FieldsOfGloryRules(MatchSetup setup) => new(
+        FieldsOfGlory.ScenarioId,
+        "Fields of Glory (Scenario IX)",
+        "1.0.2 pp. 185-186",
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "There are no Objectives: Victory Points come only from Glorious Deeds.",
+            $"Each deed scores 1 VP for the warband that completes it first, once per game; Elite Hunter and Personal Revenge score 1 more, Trench Raider 2 more: {string.Join(", ", Deeds.For(setup).Select(Deeds.Name))}.",
+            $"Trench Raider: a trench section at least {Deeds.RaidLength} long and wholly within {Deeds.RaidReach} of the enemy deployment zone is captured with a friendly model in it and no enemy model within 1\" of it.",
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model left on the battlefield loses at once.",
+            "A warband that flees (a failed Morale test while Shaken, or choosing to Sound the Retreat) loses at once (p. 50).",
+        ],
+        [
+            "The table and terrain are a fixed Trench Lines layout made by the map generator; the terrain roll-off is not played.",
+            "Trench Raider is checked whenever an activation ends (U169).",
+            "Not built yet: the Death From Above deed (no Diving Charge) and Risk It All (no record of every Risky roll).",
+            "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
 
     // Trench-maps stage S6: Scenario IV.
     private static ScenarioRules TrenchWarfareRules(MatchSetup setup, Scenario scenario)
