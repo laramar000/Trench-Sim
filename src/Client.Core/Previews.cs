@@ -56,6 +56,8 @@ public enum PreviewKind
     // to an enemy.
     PuppetMaster,
     Loudspeakers,
+    // Rules 1.1 (U157): an Elemental Change on the model itself; weapon 0 or 1 picks which of the other two elements.
+    Element,
     Split,
 
     // Rules 1.1 (U151): Raining Blood on the enemies picked.
@@ -144,6 +146,7 @@ public sealed record Preview(
         PreviewKind.Defuse => "Defuse Mine",
         PreviewKind.PuppetMaster => "Puppet Master",
         PreviewKind.Loudspeakers => "Loudspeakers",
+        PreviewKind.Element => "Elemental Change",
         PreviewKind.Split => "Split Through Time",
         PreviewKind.RainingBlood => "Raining Blood",
         _ => "Fight",
@@ -443,6 +446,10 @@ public static class Previews
         if (SelfActionOf(kind) is { } self)
         {
             return SelfAction(state, seat, model, self, target);
+        }
+        if (kind == PreviewKind.Element)
+        {
+            return SelfAction(state, seat, model, ElementChoices(state, model)[Math.Clamp(weapon, 0, 1)]);
         }
         if (kind == PreviewKind.Detonate)
         {
@@ -868,6 +875,18 @@ public static class Previews
 
     public const string HideFact = "Hide ACTION (Warbands p. 110): touching terrain at least 1/2\" high, a Risky roll at +1 DICE; on a Success " + Words.HideResult + "; a Failure ends the activation.";
 
+    // Rules 1.1 (U157): the two Elemental Changes open to the model, the other two elements in the order FIRE, GAS,
+    // SHRAPNEL (its own element left out; with no element yet, the first two).
+    public static IReadOnlyList<SelfActionKind> ElementChoices(MatchState state, ModelId model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        var now = TurnSequence.ElementNow(state, model);
+        var all = new[] { SelfActionKind.ElementFire, SelfActionKind.ElementGas, SelfActionKind.ElementShrapnel };
+        return [.. all.Where(a => TurnSequence.ElementOf(a) != now).Take(2)];
+    }
+
+    public const string ElementFact = "Elemental Change: a Risky roll at +1 DICE; on a Success its weapons' FIRE, GAS or SHRAPNEL becomes the element named. Choose the ACTION again to switch to the other one.";
+
     public static PreviewKind KindOf(SelfActionKind action) => action switch
     {
         SelfActionKind.Aim => PreviewKind.Aim,
@@ -879,6 +898,7 @@ public static class Previews
         SelfActionKind.Defuse => PreviewKind.Defuse,
         SelfActionKind.PuppetMaster => PreviewKind.PuppetMaster,
         SelfActionKind.Loudspeakers => PreviewKind.Loudspeakers,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => PreviewKind.Element,
         _ => PreviewKind.LayHands,
     };
 
@@ -920,6 +940,7 @@ public static class Previews
                 SelfActionKind.Defuse => DefuseFact,
                 SelfActionKind.PuppetMaster => PuppetFact,
                 SelfActionKind.Loudspeakers => LoudspeakersFact,
+                SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => ElementFact,
                 _ => HandsFact,
             });
             if (action == SelfActionKind.Loudspeakers)
@@ -1122,6 +1143,8 @@ public static class Previews
             }
             case PreviewKind.Aim or PreviewKind.Fortify or PreviewKind.Orthodoxy or PreviewKind.Hide or PreviewKind.Ram or PreviewKind.SetMine or PreviewKind.Defuse or PreviewKind.Loudspeakers:
                 return SelfAction(state, seat, model, SelfActionOf(kind)!.Value).Refusal;
+            case PreviewKind.Element:
+                return SelfAction(state, seat, model, ElementChoices(state, model)[0]).Refusal;
             case PreviewKind.Detonate:
                 return Detonate(state, seat, model).Refusal;
             case PreviewKind.Treat:

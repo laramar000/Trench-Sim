@@ -404,6 +404,10 @@ public sealed class ResolutionLog
                 action.Steps.Add($"{Id(g.Guard)} takes the hit (Bodyguard)");
                 action.Outcome.Add($"Bodyguard {Id(g.Guard)}");
                 break;
+            case ClawMoved c:
+                // Rules 1.1 (U158).
+                action.Steps.Add($"{Id(c.Model)} moves on with its Abyssal Claws{(c.FightsAgain ? " and may fight again" : "")}");
+                break;
             case TimeSlipped t:
                 // Rules 1.1 (U143).
                 action.Steps.Add($"{Id(t.Model)} slips through time");

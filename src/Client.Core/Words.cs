@@ -53,6 +53,7 @@ public static class Words
         DecisionKind.SerpentMoon => "cast Blessing of the Serpent Moon before the Injury Roll, or not",
         DecisionKind.FiendOrder => "order the Chain Fiend to Fight, Move, Shoot or be sacrificed",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
+        DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),
     };
@@ -106,6 +107,9 @@ public static class Words
         SelfActionKind.Defuse => "Defuse Mine",
         SelfActionKind.PuppetMaster => "Puppet Master",
         SelfActionKind.Loudspeakers => "Loudspeakers",
+        SelfActionKind.ElementFire => "Elemental Change to FIRE",
+        SelfActionKind.ElementGas => "Elemental Change to GAS",
+        SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         _ => "Laying on of Hands",
     };
 
@@ -113,6 +117,7 @@ public static class Words
     {
         SelfActionKind.Aim => "an Aim",
         SelfActionKind.EnforcedOrthodoxy => "an Enforced Orthodoxy",
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"an {SelfAction(action)}",
         _ => $"a {SelfAction(action)}",
     };
 
@@ -127,6 +132,7 @@ public static class Words
         SelfActionKind.Defuse => "DEFUSES",
         SelfActionKind.PuppetMaster => "PULLS THE STRINGS",
         SelfActionKind.Loudspeakers => "CALLS THE FAITHFUL",
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => "CHANGES ITS ELEMENT",
         _ => "LAYS ON HANDS",
     };
 
@@ -141,6 +147,9 @@ public static class Words
         SelfActionKind.Defuse => ("DEFUSED", "DEFUSE FAILED"),
         SelfActionKind.PuppetMaster => ("STRINGS PULLED", "STRINGS SNAP"),
         SelfActionKind.Loudspeakers => ("THE FAITHFUL ANSWER", "UNHEARD"),
+        SelfActionKind.ElementFire => ("NOW FIRE", "ELEMENT UNCHANGED"),
+        SelfActionKind.ElementGas => ("NOW GAS", "ELEMENT UNCHANGED"),
+        SelfActionKind.ElementShrapnel => ("NOW SHRAPNEL", "ELEMENT UNCHANGED"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
@@ -156,6 +165,7 @@ public static class Words
     {
         SelfActionKind.Aim => "its Ranged Attacks get +2 DICE this activation",
         SelfActionKind.Fortify => "it has COVER until it moves",
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"its weapons are {SelfAction(rolled.Action)["Elemental Change to ".Length..]} instead",
         SelfActionKind.Hide => HideResult,
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => MineSet,

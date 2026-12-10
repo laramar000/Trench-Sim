@@ -132,6 +132,11 @@ public sealed record DeclineGuard(Seat Seat) : Command;
 public sealed record SlipAway(Seat Seat, Point2 At) : Command;
 public sealed record StayPut(Seat Seat) : Command;
 
+// Rules 1.1 (U158): answers the ClawMove decision: the model moves in a straight line to At, up to 3" (no free strikes);
+// HoldClaws: it stays.
+public sealed record ClawStep(Seat Seat, Point2 At) : Command;
+public sealed record HoldClaws(Seat Seat) : Command;
+
 // Rules 1.1 (U145): answers the SpendBlessings decision: spend Count of the model's BLESSING MARKERS (0 for none): +1
 // DICE each on its own Success Roll, -1 INJURY DICE each on an Injury Roll against it.
 public sealed record SpendBlessings(Seat Seat, int Count) : Command;

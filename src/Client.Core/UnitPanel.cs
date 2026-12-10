@@ -270,7 +270,9 @@ public static class UnitPanel
             (infection > 0 ? $" · {infection} Infection Marker{(infection == 1 ? "" : "s")} (+1 each activation)" : "") +
             (blessing > 0 ? $" · {blessing} Blessing Marker{(blessing == 1 ? "" : "s")}" : "") +
             (sin > 0 ? $" · {sin} Sin Marker{(sin == 1 ? "" : "s")}" : "") +
-            (hidden ? " · Hidden (no shots or charges at it)" : "");
+            (hidden ? " · Hidden (no shots or charges at it)" : "") +
+            // Rules 1.1 (U157): the element an Elemental Change switched its weapons to.
+            (state.FindModel(unit.Id)?.Element is { } element && element != WeaponKeywords.None ? $" · Weapons now {element.ToString().ToUpperInvariant()}" : "");
     }
 
     // QoL H3: the unit's values as the rules hold them (its profile in the match setup): "Move 6.0" · Range 24.0" ·

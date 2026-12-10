@@ -220,6 +220,11 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.NotAgainstTerrain, mineWhy, Board.RefMine);
         }
+        // Rules 1.1 (U157): an Elemental Change switches to one of the other two elements.
+        if (Reducer.IsElementChange(c.Action) && Reducer.ElementRefusal(state, actor!, c.Action) is { } elementWhy)
+        {
+            return new(ReasonCode.InvalidChoice, elementWhy, RefElement);
+        }
         if (c.Action == SelfActionKind.Hide && Reducer.HideRefusal(state, actor!) is { } hideWhy)
         {
             return new(ReasonCode.NotAgainstTerrain, hideWhy, Board.RefHide);
@@ -244,6 +249,9 @@ public static partial class TurnSequence
         return c.Target is not { } target ? new(ReasonCode.UnknownModel, "A Laying on of Hands ACTION needs a target.", RefSelfAction)
             : Reducer.HandsRefusal(state, actor!, target) is { } why ? new(ReasonCode.NothingToTreat, why, RefSelfAction) : null;
     }
+
+    public const string RefElement = "Warbands p. 82";
+    public const string RefClaws = "Warbands p. 108";
 
     public const string RefSelfAction = "Warbands pp. 28, 33, 53, 55, 85, 110";
 
@@ -315,6 +323,20 @@ public static partial class TurnSequence
     }
 
     // Rules 1.1 (U148): the friends a Loudspeakers ACTION by that model would call now, in order.
+    // Rules 1.1 (U157): the element a model's weapons have now (FIRE, GAS or SHRAPNEL; none without Mastery of the
+    // Elements), and the one an Elemental Change ACTION switches to.
+    public static WeaponKeywords ElementNow(MatchState state, ModelId model) => Reducer.ElementNow(state, model);
+
+    public static WeaponKeywords ElementOf(SelfActionKind action) => Reducer.ElementOf(action);
+
+    // Rules 1.1 (U158): whether Abyssal Claws' move to At would end within 1" of another enemy (it may fight again).
+    public static bool ClawFightsAgainAt(MatchState state, ClawsDue due, Point2 at)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(due);
+        return state.FindModel(due.Model) is { } model && Board.ClawFightsAgain(TurnRules.WithModel(state, model with { Position = at }), due.Model, due.Target);
+    }
+
     public static IReadOnlyList<ModelId> RallyCandidates(MatchState state, ModelId model)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -673,6 +695,8 @@ public static partial class TurnSequence
             SlipAway c => (DecisionKind.TimeSlip, c.Seat),
             PullStrings c => (DecisionKind.PuppetMove, c.Seat),
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
+            ClawStep c => (DecisionKind.ClawMove, c.Seat),
+            HoldClaws c => (DecisionKind.ClawMove, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             PervertLaw c => (DecisionKind.Perversion, c.Seat),
             CastSpell c => (DecisionKind.CastSpell, c.Seat),
@@ -715,6 +739,12 @@ public static partial class TurnSequence
             case PullStrings c:
                 return Board.StraightRefusal(state, state.FindModel(state.Puppet!.Model)!, c.At, Length.FromInches(state.Puppet.Die)) is { } pullText
                     ? new(ReasonCode.MoveIllegal, pullText, Board.RefPuppet) : null;
+            case ClawStep c:
+            {
+                var clawer = state.FindModel(state.ClawsOwed!.Model)!;
+                return c.At == clawer.Position ? new(ReasonCode.MoveIllegal, "Abyssal Claws' move goes somewhere: answer Stay to keep the model where it is.", RefClaws)
+                    : Board.StraightRefusal(state, clawer, c.At, Board.ClawReach) is { } clawText ? new(ReasonCode.MoveIllegal, clawText, RefClaws) : null;
+            }
             case SlipAway c:
                 return Board.SlipRefusal(state, state.FindModel(state.SlipOwed!.Value)!, c.At) is { } slipText
                     ? new(ReasonCode.PlacementIllegal, slipText, RefSlip) : null;
@@ -922,6 +952,16 @@ public static partial class TurnSequence
             }
             case StayPut:
                 run.Emit(new TimeSlipDeclined(state.SlipOwed!.Value));
+                break;
+            case ClawStep c:
+            {
+                var clawer = state.FindModel(state.ClawsOwed!.Model)!;
+                var moved = TurnRules.WithModel(state, clawer with { Position = c.At });
+                run.Emit(new ClawMoved(clawer.Id, clawer.Position!.Value, c.At) { FightsAgain = Board.ClawFightsAgain(moved, clawer.Id, state.ClawsOwed.Target) });
+                break;
+            }
+            case HoldClaws:
+                run.Emit(new ClawsHeld(state.ClawsOwed!.Model));
                 break;
             case PullStrings c:
             {

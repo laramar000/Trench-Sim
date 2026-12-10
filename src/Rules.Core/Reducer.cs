@@ -83,7 +83,7 @@ public static class Reducer
             PointAttackDeclared x => OnPointAttackDeclared(state, x),
             PointSuccessRolled x => OnPointSuccessRolled(state, x),
             PointBlastHit x => OnPointBlastHit(state, x),
-            InjuryRolled x => OnInjuryRolled(state, x),
+            InjuryRolled x => Claws(state, OnInjuryRolled(state, x), x),
             ObjectivesScored x => OnObjectivesScored(state, x),
             ChargeDeclared x => OnChargeDeclared(state, x),
             ChargeCompelled x => OnChargeCompelled(state, x),
@@ -124,6 +124,8 @@ public static class Reducer
             RallyMoved x => OnRallyMoved(state, x),
             TimeSplit x => OnTimeSplit(state, x),
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
+            ClawMoved x => OnClawMoved(state, x),
+            ClawsHeld x => OnClawsHeld(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
             LawPerverted x => OnLawPerverted(state, x),
             FiendChosen x => OnFiendChosen(state, x),
@@ -193,6 +195,7 @@ public static class Reducer
             PuppetMoved p when p.At != p.From => (p.Model, ImmutableArray.Create(p.At)),
             RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
+            ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         bool Away(ModelState m) => m.DugInAt is { } at && (m.Position != at || walked.Item1 == m.Id && !walked.Item2.IsDefault && walked.Item2.Any(p => p != at));
@@ -246,7 +249,34 @@ public static class Reducer
             : new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.Zero)
         : InfernoDirect(state, progress)
             ? state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon) is var inferno ? inferno with { RangedWeaponKeywords = inferno.RangedWeaponKeywords | WeaponKeywords.IgnoreArmour } : null!
-        : state.Setup!.ProfileOf(progress.Actor)!.Using(progress.Kind, progress.Weapon);
+        : Elemental(state, progress.Actor, progress.Kind, progress.Weapon);
+
+    // Rules 1.1 Elemental Change (U157): the attacker's weapon as the attack uses it, with the element it switched to.
+    internal static ModelProfile Elemental(MatchState state, ModelId attacker, AttackKind kind, int weapon)
+    {
+        var owned = state.Setup!.ProfileOf(attacker)!;
+        var armed = owned.Using(kind, weapon);
+        return state.FindModel(attacker) is { Element: not WeaponKeywords.None and var now } ? owned.Switched(armed, now, kind, weapon) : armed;
+    }
+
+    // The element a model's weapons have now (FIRE, GAS or SHRAPNEL), or none without Mastery of the Elements.
+    internal static WeaponKeywords ElementNow(MatchState state, ModelId model) =>
+        state.FindModel(model) is { Element: not WeaponKeywords.None and var now } ? now : state.Setup?.ProfileOf(model)?.Element ?? WeaponKeywords.None;
+
+    // The element an Elemental Change ACTION switches to.
+    internal static WeaponKeywords ElementOf(SelfActionKind action) => action switch
+    {
+        SelfActionKind.ElementFire => WeaponKeywords.Fire,
+        SelfActionKind.ElementGas => WeaponKeywords.Gas,
+        SelfActionKind.ElementShrapnel => WeaponKeywords.Shrapnel,
+        _ => WeaponKeywords.None,
+    };
+
+    internal static bool IsElementChange(SelfActionKind action) => ElementOf(action) != WeaponKeywords.None;
+
+    // Why the model cannot switch to that element now, or null: only to one of the other two.
+    internal static string? ElementRefusal(MatchState state, ModelState model, SelfActionKind action) =>
+        ElementNow(state, model.Id) == ElementOf(action) ? $"Its weapons are {ElementOf(action).ToString().ToUpperInvariant()} already: an Elemental Change switches to one of the other two." : null;
 
     // Rules 1.1 (U151): a Burning Inferno cast with 3 SIN MARKERS gives IGNORE ARMOUR against the model it hits directly:
     // the target of an attack that hit, or a model whose base the attack's point (aimed at, or scattered to) lies on.
@@ -417,6 +447,15 @@ public static class Reducer
         if (!state.Rallying.IsEmpty)
         {
             Require(e is RallyMoved rally && rally.Model == state.Rallying[0], "The friends answering the Loudspeakers move in turn.");
+            return;
+        }
+
+        // Rules 1.1 (U158): Abyssal Claws' player has been asked whether the model moves: that answer comes next. (What
+        // the rules settle first, such as burns and Perversion of God's Law, comes before the question: Advance.)
+        if (state.ClawsOwed is { } clawing && state.Pending is { Kind: DecisionKind.ClawMove })
+        {
+            Require(e is ClawMoved moved && moved.Model == clawing.Model || e is ClawsHeld held && held.Model == clawing.Model,
+                "The model with Abyssal Claws either moves or stays.");
             return;
         }
 
@@ -725,6 +764,10 @@ public static class Reducer
                 Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
                     "Only the Puppet Master's player is asked where the model goes, once the D6 is rolled.");
                 break;
+            case DecisionKind.ClawMove:
+                Require(state.ClawsOwed is { } clawer && state.FindModel(clawer.Model)!.Seat == e.Seat,
+                    "Only the player of a model whose Abyssal Claws just took a target Down or Out of Action is asked.");
+                break;
             case DecisionKind.TimeSlip:
                 Require(state.SlipOwed is { } slipper && state.FindModel(slipper)!.Seat == e.Seat,
                     "Only the player of a model with Time Slip is asked, once an attack at it failed.");
@@ -924,7 +967,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [] };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -1003,7 +1046,7 @@ public static class Reducer
             "The turn cannot end yet.");
         Require(Board.ScenarioOf(state) is not { ObjectiveIds.Length: > 0 } || state.ScoredTurn == state.Turn, "The turn's Objectives have not been scored.");
         Require(!TrenchWarfare.Is(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
-        return state with { TurnEnded = true, ChargedThisTurn = [] };
+        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [] };
     }
 
     private static MatchState OnMatchEnded(MatchState state, MatchEnded e)
@@ -1161,6 +1204,7 @@ public static class Reducer
             : e.Target is null, "A Laying on of Hands needs a friend within 6\" with a BLOOD MARKER, a Puppet Master another model within 12\" in sight; no other ACTION has a target.");
         Require(e.Movers.IsEmpty || e.Action == SelfActionKind.Loudspeakers && e.Movers.Distinct().Count() == e.Movers.Length && e.Movers.All(Board.RallyCandidates(state, model).Contains),
             "Only Loudspeakers names movers: standing friends within 8\" of the model, each once.");
+        Require(!IsElementChange(e.Action) || ElementRefusal(state, model, e.Action) is null, "An Elemental Change switches to one of the other two elements.");
         Require(e.Action != SelfActionKind.Hide || HideRefusal(state, model) is null, "A Hide ACTION needs the model in contact with terrain at least 1/2\" high.");
         Require(e.Action != SelfActionKind.Ram || RamRefusal(state, model) is null, "A Living Battering Ram ACTION comes right after a Charge ACTION, with a model within 1\".");
         Require(e.Action is not (SelfActionKind.SetMine or SelfActionKind.Defuse) || MineRefusal(state, model, e.Action) is null,
@@ -1209,6 +1253,8 @@ public static class Reducer
                 return next with { Mined = next.Mined.Remove(MinePiece(state, model, e.Action)!) };
             case SelfActionKind.PuppetMaster:
                 return next with { Puppet = new PuppetPull(model.Id, e.Target!.Value) };
+            case SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel:
+                return TurnRules.WithModel(next, model with { Element = ElementOf(e.Action) });
             case SelfActionKind.Loudspeakers:
                 // The movers named when the ACTION was declared (kept in BlastQueue), those still standing and within 8".
                 return next with { Rallying = [.. progress.BlastQueue.Where(Board.RallyCandidates(state, model).Contains)] };
@@ -1268,6 +1314,7 @@ public static class Reducer
         SelfActionKind.Defuse => ActionsTaken.Defuse,
         SelfActionKind.PuppetMaster => ActionsTaken.PuppetMaster,
         SelfActionKind.Loudspeakers => ActionsTaken.Loudspeakers,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => ActionsTaken.ElementalChange,
         SelfActionKind.Aim => ActionsTaken.Aim,
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
@@ -1282,6 +1329,7 @@ public static class Reducer
         SelfActionKind.Defuse => profile.Defuses,
         SelfActionKind.PuppetMaster => profile.PuppetMaster,
         SelfActionKind.Loudspeakers => profile.Loudspeakers,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => profile.ElementalChange,
         SelfActionKind.Aim => profile.Aims,
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
@@ -1298,6 +1346,7 @@ public static class Reducer
         SelfActionKind.Hide => 1,
         SelfActionKind.SetMine => 2,
         SelfActionKind.Loudspeakers => 2,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => 1,
         _ => 0,
     };
 
@@ -1397,6 +1446,7 @@ public static class Reducer
             PuppetMoved p when p.At != p.From => (p.Model, ImmutableArray.Create(p.At)),
             RallyMoved r when r.At != r.From => (r.Model, ImmutableArray.Create(r.At)),
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
+            ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
         var mover = walked.Item1 is { } id ? before.FindModel(id) : null;
@@ -1975,6 +2025,46 @@ public static class Reducer
         Require(model.Position == e.From, "The slip starts where the model stands.");
         Require(Board.SlipRefusal(state, model, e.At) is null, "The model must slip to within 6\" of where it stood, onto open ground more than 1\" from every enemy.");
         return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with { Pending = null, SlipOwed = null };
+    }
+
+    // Rules 1.1 Abyssal Claws (U158): an attack with the claws (weapon 0) in the model's own activation, not a free strike,
+    // that took its target from Standing to Down or from Standing or Down to Out of Action, once per Turn: the move is owed.
+    private static MatchState Claws(MatchState before, MatchState after, InjuryRolled e)
+    {
+        if (before.InProgress is not { Kind: AttackKind.Melee, FreeFight: false, Weapon: 0 } progress || progress.Actor != e.Attacker
+            || before.Setup?.ProfileOf(e.Attacker) is not { AbyssalClaws: true } || after.ActiveModel != e.Attacker
+            || !after.ClawsUsed.IsDefaultOrEmpty && after.ClawsUsed.Contains(e.Attacker)
+            || after.FindModel(e.Attacker) is not { Status: ModelStatus.Standing, Position: not null }
+            || before.FindModel(e.Target) is not { } was || after.FindModel(e.Target) is not { } now
+            || now.Status == was.Status || now.Status == ModelStatus.Standing || after.MustEndActivation || after.ReloadEnds)
+        {
+            return after;
+        }
+        return after with { ClawsOwed = new ClawsDue(e.Attacker, e.Target) };
+    }
+
+    private static MatchState OnClawMoved(MatchState state, ClawMoved e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.ClawMove } && state.ClawsOwed is { } due && due.Model == e.Model, "Abyssal Claws move only when their player is asked.");
+        var model = state.FindModel(e.Model)!;
+        Require(model.Position == e.From && e.At != e.From, "The move starts where the model stands and goes somewhere.");
+        Require(Board.StraightRefusal(state, model, e.At, Board.ClawReach) is null, "Abyssal Claws move the model up to 3\" in a straight line.");
+        var moved = TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null });
+        Require(e.FightsAgain == Board.ClawFightsAgain(moved, e.Model, state.ClawsOwed!.Target), "It fights again only when it ends within 1\" of another enemy.");
+        return moved with
+        {
+            Pending = null,
+            ClawsOwed = null,
+            ClawsUsed = state.ClawsUsed.Add(e.Model),
+            AttacksLeft = null,
+            Actions = e.FightsAgain ? state.Actions & ~ActionsTaken.Fight : state.Actions,
+        };
+    }
+
+    private static MatchState OnClawsHeld(MatchState state, ClawsHeld e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.ClawMove } && state.ClawsOwed is { } due && due.Model == e.Model, "A model stays put only when its player is asked about Abyssal Claws.");
+        return state with { Pending = null, ClawsOwed = null };
     }
 
     private static MatchState OnTimeSlipDeclined(MatchState state, TimeSlipDeclined e)

@@ -27,6 +27,7 @@ public enum DecisionKind
     CastSpell,                 // a model with Black Heart or Blood Magic may cast it before its roll (rules 1.1, U151)
     SerpentMoon,               // an Injury Roll against a model with Blessing of the Serpent Moon: cast it, at 2, 4 or 6? (rules 1.1, U152)
     FiendOrder,                // Slavemaster was cast on a Chain Fiend: which command it is given (rules 1.1, U153)
+    ClawMove,                  // Abyssal Claws took a target Down or Out of Action: may the model move 3"? (rules 1.1, U158)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -88,6 +89,7 @@ public enum ActionsTaken
     RainingBlood = 2097152, // rules 1.1 Raining Blood, a Cast Spell ACTION (U151)
     Inferno = 4194304, // rules 1.1 Burning Inferno, a Cast Spell ACTION (U151)
     Slavemaster = 8388608, // rules 1.1 Slavemaster, a Cast Spell ACTION (U153)
+    ElementalChange = 16777216, // rules 1.1 Elemental Change ACTION (U157)
 }
 
 public enum RollStage
@@ -133,6 +135,9 @@ public enum SelfActionKind
     Defuse,            // rules 1.1 (U146): Defuse Mine, against a MINED piece it touches
     PuppetMaster,      // rules 1.1 (U147): with a Target, another model within 12" in sight
     Loudspeakers,      // rules 1.1 (U148): with Movers, the friends within 8" that answer the call
+    ElementFire,       // rules 1.1 (U157): Elemental Change ACTION, to FIRE
+    ElementGas,        // rules 1.1 (U157): Elemental Change ACTION, to GAS
+    ElementShrapnel,   // rules 1.1 (U157): Elemental Change ACTION, to SHRAPNEL
 }
 
 public enum AttackKind
@@ -259,6 +264,9 @@ public sealed record RetreatInProgress(ModelId Model, ImmutableArray<Point2> Pat
 // Rules 1.1 (U147): the model a Puppet Master ACTION moves, by the Priest, and the D6 rolled (0 before it is rolled).
 public sealed record PuppetPull(ModelId Priest, ModelId Model, int Die = 0);
 
+// Rules 1.1 (U158): Abyssal Claws' Model took Target Down or Out of Action; its player is asked whether it moves.
+public sealed record ClawsDue(ModelId Model, ModelId Target);
+
 // Rules 1.1 (U149): see MatchState.Split. Weapon is -1 and First null until the first Fight is declared.
 public sealed record TimeSplitState(ModelId Model, Point2 From, Length Reach, int Weapon = -1, ModelId? First = null, ModelId? Second = null);
 
@@ -369,6 +377,12 @@ public sealed record MatchState
     // Rules 1.1 (U143): an attack at this model with Time Slip just failed its Success Roll: its player is asked next
     // whether it slips away. Null otherwise; hashed when set.
     public ModelId? SlipOwed { get; init; }
+
+    // Rules 1.1 (U158): Abyssal Claws just took a target Down or Out of Action: its player is asked next whether the model
+    // moves up to 3". ClawsUsed: the models that have made that move this Turn (once per Turn). Hashed when set.
+    public ClawsDue? ClawsOwed { get; init; }
+
+    public ImmutableArray<ModelId> ClawsUsed { get; init; } = [];
 
     // Rules 1.1 (U147): a successful Puppet Master ACTION: its model is moved Die" (0 until the D6 is rolled), then its
     // player chooses where, in a straight line.

@@ -853,9 +853,20 @@ public class MatchReadinessTests
         var gas = alchemist.MatchCheck();
         Assert.Empty(gas.Refused);
         Assert.True(Loaded(gas).RangedWeaponKeywords.HasFlag(WeaponKeywords.Gas) && Loaded(gas).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Gas));
-        Assert.Contains(gas.PlayedWithout, w => w.Contains("Elemental Change", StringComparison.Ordinal));
+        // U157: the Elemental Change ACTION is played: the element and the weapons Mastery gave it to (pistol 1 and 2 as its
+        // melee use, club 8 as the second melee weapon).
+        Assert.DoesNotContain(gas.PlayedWithout, w => w.Contains("Elemental Change", StringComparison.Ordinal));
+        Assert.True(Loaded(gas).ElementalChange);
+        Assert.Equal((WeaponKeywords.Gas, 11), (Loaded(gas).Element, Loaded(gas).ElementSlots));
         alchemist.ToggleUpgrade("mastery-fire");
         Assert.False(alchemist.MatchCheck().Ok);
+
+        // U158: a Night Commando's Abyssal Claws are played (its first Melee Weapon), not named as played without.
+        var commando = Of("heretics", "night-commando", "abyssal-claws").MatchCheck();
+        Assert.Empty(commando.Refused);
+        Assert.True(Loaded(commando).AbyssalClaws);
+        Assert.DoesNotContain(commando.PlayedWithout, w => w.Contains("Abyssal Claws's own rule", StringComparison.Ordinal));
+        Assert.Contains(commando.PlayedWithout, w => w.Contains("Abyssal Claws' move after a free strike", StringComparison.Ordinal));
 
         // U154: Alchemical Fire is played: its bearer's FIRE is not stopped by NEGATE FIRE.
         var burning = Of("sultanate", "alchemist", "pistol", "trench-club", "alchemical-fire");

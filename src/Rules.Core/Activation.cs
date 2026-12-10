@@ -91,6 +91,10 @@ public static class Activation
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Ram));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.SetMine));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Defuse));
+                // Rules 1.1 (U157): an Elemental Change to each element.
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementFire));
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementGas));
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementShrapnel));
                 // Rules 1.1 (U148): Loudspeakers calls every friend it can.
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Loudspeakers) { Movers = [.. TurnSequence.RallyCandidates(state, active)] });
             }

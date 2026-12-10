@@ -49,6 +49,8 @@ public static class EventModels
             ChargeStopped c => [c.Model],
             HitTakenByGuard g => [g.Guard, g.Target],
             TimeSlipped t => [t.Model],
+            ClawMoved c => [c.Model],
+            ClawsHeld c => [c.Model],
             PuppetRolled p => [p.Priest, p.Model],
             PuppetMoved p => [p.Model],
             RallyMoved r => r.Towards is { } towards ? [r.Model, towards] : [r.Model],

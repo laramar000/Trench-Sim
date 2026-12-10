@@ -720,6 +720,15 @@ public sealed record GuardDeclined(ModelId Target) : GameEvent;
 public sealed record TimeSlipped(ModelId Model, Point2 From, Point2 At) : GameEvent;
 public sealed record TimeSlipDeclined(ModelId Model) : GameEvent;
 
+// Rules 1.1 (U158): Abyssal Claws' move from From to At after taking a target Down or Out of Action; FightsAgain when it
+// ends within 1" of another enemy (it may make another Fight ACTION). ClawsHeld: it stays.
+public sealed record ClawMoved(ModelId Model, Point2 From, Point2 At) : GameEvent
+{
+    public bool FightsAgain { get; init; }
+}
+
+public sealed record ClawsHeld(ModelId Model) : GameEvent;
+
 // Rules 1.1 (U145): Model's player spends Count of its BLESSING MARKERS on the roll now waiting (0: none).
 public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;
 

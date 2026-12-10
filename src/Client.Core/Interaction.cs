@@ -54,6 +54,8 @@ public enum InteractionMode
     // Rules 1.1 Set Mine ACTION and Defuse Mine (U146): click the model itself, then Confirm (no key).
     SetMine,
     Defuse,
+    // Rules 1.1 (U157): an Elemental Change ACTION; choosing it again switches between the other two elements.
+    Element,
 
     // Rules 1.1 (U147-U149): Puppet Master (click another model), Loudspeakers (the model itself), a Temporal Assassin's
     // split (click an enemy); then Confirm (no keys).
@@ -155,7 +157,7 @@ public sealed class Interaction
     public const double BigStep = 2.0;
 
     private static readonly InteractionMode[] ActionModes =
-        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.Split, InteractionMode.RainingBlood];
+        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.Element, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.Split, InteractionMode.RainingBlood];
 
     private readonly List<TablePoint> _waypoints = [];
 
@@ -282,7 +284,7 @@ public sealed class Interaction
     public bool IsPath => Mode is InteractionMode.Move or InteractionMode.Dash or InteractionMode.Retreat;
 
     // Stage U1: Combat itself chooses no target (it lists the attacks); Shoot, Charge and Fight do.
-    public bool IsTarget => Mode is InteractionMode.RainingBlood or InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split;
+    public bool IsTarget => Mode is InteractionMode.RainingBlood or InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split;
 
     // Stage U1: the attack being chosen was picked from the Combat menu, so Esc goes back to the menu first.
     public bool FromCombat { get; private set; }
@@ -477,6 +479,7 @@ public sealed class Interaction
                     InteractionMode.Ram => kit is { BatteringRam: true },
                     InteractionMode.SetMine => kit is { SetsMines: true },
                     InteractionMode.Defuse => kit is { Defuses: true },
+                    InteractionMode.Element => kit is { ElementalChange: true },
                     InteractionMode.PuppetMaster => kit is { PuppetMaster: true },
                     InteractionMode.Loudspeakers => kit is { Loudspeakers: true },
                     InteractionMode.Split => kit is { TemporalAssassin: true },
@@ -637,6 +640,7 @@ public sealed class Interaction
             DecisionKind.CarryOnCharge => _state.InProgress?.Actor,
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
+            DecisionKind.ClawMove => _state.ClawsOwed?.Model,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             DecisionKind.Perversion => _state.PervertOwed?.Model,
@@ -686,6 +690,10 @@ public sealed class Interaction
             OrderFiend order => new BarItem(BarKind.Decide, order.Order.ToString(),
                 $"{NameOf(holder)} makes a {order.Order} ACTION now{(order.Order == FiendOrder.Move ? " (no Charge or Retreat)" : "")}; then its master's activation goes on.", Command: order),
             StayPut stay => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: stay),
+            // Rules 1.1 (U158).
+            ClawStep step when _state.FindModel(holder)?.Position is { } clawFrom => new BarItem(BarKind.Decide, $"Claws {ScatterWords.Slip(clawFrom, step.At)}",
+                $"{NameOf(holder)} moves in a straight line to {TablePoint.Of(step.At)} with its Abyssal Claws (no free strikes){(TurnSequence.ClawFightsAgainAt(_state, _state.ClawsOwed!, step.At) ? "; it may fight again there" : "")}.", Command: step),
+            HoldClaws hold => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: hold),
             // Rules 1.1 (U147).
             PullStrings pull when _state.FindModel(holder)?.Position is { } puppetAt => pull.At == puppetAt
                 ? new BarItem(BarKind.Decide, "Leave it", $"{NameOf(holder)} stays where it is.", Command: pull)
@@ -720,7 +728,7 @@ public sealed class Interaction
     public IReadOnlyList<TargetSight> TargetSights()
     {
         // A Treat (roster stage R5h) and a detonation (R5j) need no sight of the enemies.
-        if (!IsTarget || Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Loudspeakers || Actor is not { } actor)
+        if (!IsTarget || Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.Loudspeakers || Actor is not { } actor)
         {
             return [];
         }
@@ -859,7 +867,7 @@ public sealed class Interaction
     // model already chosen. Nothing is chosen or sent.
     public Preview? PreviewOf(ModelId target)
     {
-        if (!IsTarget || _seat is not { } seat || Actor is not { } actor || target == Target || target == actor && Mode is not (InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Loudspeakers))
+        if (!IsTarget || _seat is not { } seat || Actor is not { } actor || target == Target || target == actor && Mode is not (InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.Loudspeakers))
         {
             return null;
         }
@@ -980,6 +988,7 @@ public sealed class Interaction
         InteractionMode.Ram => "Battering Ram",
         InteractionMode.SetMine => "Set Mine",
         InteractionMode.Defuse => "Defuse Mine",
+        InteractionMode.Element => "Elemental Change",
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
         InteractionMode.Split => "Split Through Time",
@@ -1008,6 +1017,7 @@ public sealed class Interaction
         InteractionMode.Ram => "Living Battering Ram: right after a Charge, a Success Roll against every standing model within 1\" (-1 DICE against a 40 mm base or larger); each one rolled against with a Success is taken Down. Click the model, then Confirm.",
         InteractionMode.SetMine => "Set Mine: touching a terrain piece up to 8\" by 8\", a roll at +2 DICE; on a Success the piece is MINED and goes off under the next model without NEGATE MINED that touches it. Click the model, then Confirm.",
         InteractionMode.Defuse => "Defuse Mine: touching a MINED piece, a Risky roll; on a Success it is no longer MINED. Click the model, then Confirm.",
+        InteractionMode.Element => "Elemental Change: a Risky roll at +1 DICE; on a Success its weapons' element becomes the one named. Choose it again for the other element. Click the model, then Confirm.",
         InteractionMode.PuppetMaster => "Puppet Master: a Risky roll; on a Success another model within 12\" in sight is moved up to a D6\" in a straight line, where you choose. Click the model, then Confirm.",
         InteractionMode.Loudspeakers => "Loudspeakers: a Risky roll at +2 DICE; on a Success every friend within 8\" moves up to 3\" at the nearest enemy it can see. Click the model, then Confirm.",
         InteractionMode.RainingBlood => "Raining Blood, a spell: click 1 to 3 enemies within 18\" (a click again drops one), then Confirm; it costs a Sin Marker for each, and each gets a Blood Marker.",
@@ -1142,8 +1152,11 @@ public sealed class Interaction
             Changed();
             return false;
         }
+        // Rules 1.1 (U157): choosing Elemental Change again switches to the other element (kept as the "weapon", 0 or 1).
+        var element = Mode == InteractionMode.Element && mode == InteractionMode.Element ? 1 - Weapon : 0;
         Clear();
         Mode = mode;
+        Weapon = element;
         if (mode == InteractionMode.Place)
         {
             _placeDismissed = false;
@@ -1463,7 +1476,7 @@ public sealed class Interaction
             return [];
         }
         // Roster stage R5j/R6b: a detonation's, an Aim's and a Fortify's only choice is the model itself.
-        if (Mode is InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Loudspeakers)
+        if (Mode is InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.Loudspeakers)
         {
             return [actor];
         }
@@ -1760,6 +1773,7 @@ public sealed class Interaction
         InteractionMode.Ram => "Battering Ram",
         InteractionMode.SetMine => "Set Mine",
         InteractionMode.Defuse => "Defuse Mine",
+        InteractionMode.Element => "Elemental Change",
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
         InteractionMode.Split => "Split Through Time",
@@ -1815,7 +1829,7 @@ public sealed class Interaction
                 var points = PathPoints();
                 // Towers proposal, stage T4: a point on another level is reached by a ladder (Previews.Route).
                 return points.Count == 0 ? null : Previews.Path(_state, seat, Kind(Mode), actor, Previews.Route(_state, actor, [.. points.Select(p => Previews.PointAt(p.X, p.Y))], Sides));
-            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood:
+            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood:
                 return Target is { } target ? TargetPreview(seat, Kind(Mode), actor, target, Weapon) : null;
             case InteractionMode.Blast:
                 return Previews.Point(_state, seat, actor, Previews.PointAt(Cursor.X, Cursor.Y), Weapon);
@@ -1843,6 +1857,7 @@ public sealed class Interaction
         InteractionMode.Ram => PreviewKind.Ram,
         InteractionMode.SetMine => PreviewKind.SetMine,
         InteractionMode.Defuse => PreviewKind.Defuse,
+        InteractionMode.Element => PreviewKind.Element,
         InteractionMode.PuppetMaster => PreviewKind.PuppetMaster,
         InteractionMode.Loudspeakers => PreviewKind.Loudspeakers,
         InteractionMode.Split => PreviewKind.Split,

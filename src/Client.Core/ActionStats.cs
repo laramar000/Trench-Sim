@@ -45,6 +45,7 @@ public static class ActionStats
             InteractionMode.Split => owned.TemporalAssassin ? "Split Through Time: after its charge's Fight, fight a second enemy the charge could reach" : "Split Through Time: not one of its abilities",
             InteractionMode.SetMine => owned.SetsMines ? "Set Mine: touching a terrain piece up to 8\" by 8\", +2 DICE; MINED on a Success" : "Set Mine: not one of its abilities",
             InteractionMode.Defuse => owned.Defuses ? "Defuse Mine: touching a MINED piece, a Risky roll; no longer MINED on a Success" : "Defuse Mine: not one of its abilities",
+            InteractionMode.Element => owned.ElementalChange ? $"Elemental Change: Risky roll at +1 DICE; its weapons' {owned.Element.ToString().ToUpperInvariant()} becomes one of the other two" : "Elemental Change: not one of its abilities",
             InteractionMode.Ram => owned.BatteringRam ? "Living Battering Ram: right after a Charge, a Success Roll against each standing model within 1\" (-1 DICE against 40 mm or larger); Down on a Success" : "Living Battering Ram: not one of its abilities",
             InteractionMode.Treat => owned.Treats ? $"Treat: itself or a friend within 1\", Risky roll{(owned.HealingWaters ? " +1 DICE (Holy Water)" : "")}" : "Treat: no Medi-kit",
             _ => null,

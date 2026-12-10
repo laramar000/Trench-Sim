@@ -1021,4 +1021,14 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Review passes over U154-U156: pass 1 (code read) found only the detonation log line, now "detonates (Martyrdom Device
   or Bursting Gut)"; pass 2 ran the ability soak at 300 seeds (its mix now gives BurstingGut and AlchemicalFire, expects
   GutSpent), the Court soak at 200 and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Essentials
-  2,519/0. Not built yet (engine work): Abyssal Claws, Elemental Change, Oracle Beast Cloak, Flame Cannon, the gut's reaction.
+  2,519/0.
+  Then (Stop hook: build the rest): U157 Elemental Change (`SelfActionKind.ElementFire/Gas/Shrapnel`, +1 DICE, Risky;
+  `ModelState.Element`, `ModelProfile.Element/ElementSlots`/`Switched`, `Reducer.Elemental` in `AttackProfile`; client mode
+  "Elemental Change", choose again for the other element) and U158 Abyssal Claws (`DecisionKind.ClawMove`, `ClawStep`/
+  `HoldClaws`, `ClawMoved{FightsAgain}`/`ClawsHeld`, `MatchState.ClawsOwed/ClawsUsed`, one straight leg up to 3", Fight open
+  again within 1" of another enemy; not after a free strike). Tests `ElementalChangeTests`, `AbyssalClawsTests`, both soaks.
+  Found while building: a claws move owed when the match had ended was still asked (soak; fixed), and the claws question
+  blocked a Perversion offer that the rules settle first (code read; fixed, Court soak now gives the other side claws).
+  Still not built: Oracle Beast Cloak (needs a decision after an Injury Roll), Flame Cannon (line width needs the page),
+  the gut's reaction to an enemy's move (automatic or chosen?), and everything blocked on text or prices. Essentials 2,527/0;
+  Godot client compiles; no UI check run.

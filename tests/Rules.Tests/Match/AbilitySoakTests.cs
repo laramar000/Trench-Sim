@@ -1,4 +1,5 @@
 using Rules.Core.Events;
+using Rules.Core.Geometry;
 using Rules.Core.State;
 using Sim;
 
@@ -41,7 +42,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["PuppetMoved", "RallyMoved", "TimeSplit", "TimeSlipped", "HitTakenByGuard", "BlessingsSpent", "MineExploded",
-            "Ram", "SetMine", "Defuse", "Hide", "SecondFight", "GutSpent"];
+            "Ram", "SetMine", "Defuse", "Hide", "SecondFight", "GutSpent", "ElementGas", "ClawMoved"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -58,7 +59,8 @@ public class AbilitySoakTests
         {
             var mixed = warbands.Select((w, wi) => w with
             {
-                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? Sinful(m.Profile, i + seed) : m.Profile })],
+                // The other side's fighters have Abyssal Claws (U158), so Perversion and the claws' move meet.
+                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? Sinful(m.Profile, i + seed) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
             }).ToList();
             var result = Runner.Run(seed, mixed);
             if (!result.Terminal)
@@ -78,7 +80,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
-            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker"];
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -103,8 +105,15 @@ public class AbilitySoakTests
             0 => p with { PuppetMaster = true, Guards = true, Traits = keywords },
             1 => p with { Loudspeakers = true, Absorbs = true, Traits = keywords },
             2 => p with { TemporalAssassin = true, TimeSlip = true, Traits = keywords },
-            3 => p with { SetsMines = true, Defuses = true, BatteringRam = true, Traits = keywords },
-            4 => p with { FlyLord = true, ParasiteHost = true, GreedyHearts = true, Valuable = true, Traits = keywords },
+            3 => p with { SetsMines = true, Defuses = true, BatteringRam = true, AbyssalClaws = p.HasMeleeWeapon, Traits = keywords },
+            // NEGATE FIRE: an Alchemist with FIRE switches to another element (U157).
+            4 => p with { FlyLord = true, ParasiteHost = true, GreedyHearts = true, Valuable = true, Negates = WeaponKeywords.Fire, Traits = keywords },
+            _ when p.RangedRange > Length.Zero => p with
+            {
+                Hides = true, Valuable = true, PathOfRighteousness = true, BurstingGut = true, AlchemicalFire = true, Traits = keywords,
+                RangedWeaponKeywords = p.RangedWeaponKeywords | WeaponKeywords.Fire, Element = WeaponKeywords.Fire,
+                ElementSlots = p.RangedWeaponKeywords.HasFlag(WeaponKeywords.Fire) ? 0 : 1, ElementalChange = true,
+            },
             _ => p with { Hides = true, Valuable = true, PathOfRighteousness = true, BurstingGut = true, AlchemicalFire = true, Traits = keywords },
         };
     }

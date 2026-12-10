@@ -667,6 +667,41 @@ internal static class Board
 
     // Rules 1.1 (U147): the ends the Puppet Master's player is offered: the furthest legal straight move every 22.5
     // degrees (whole degrees, rounded down) up to the D6, then the model's own place.
+    // Rules 1.1 (U158): Abyssal Claws' move: up to 3" in a straight line (as the other decision moves), no free strikes.
+    public static readonly Length ClawReach = Length.FromInches(3);
+
+    // Whether the model stands within 1" of a standing or Down enemy other than the one its claws took Down.
+    public static bool ClawFightsAgain(MatchState state, ModelId model, ModelId target) =>
+        state.FindModel(model) is { } clawer && BodyOf(state, clawer) is { } body
+        && OnTable(state).Any(m => m.Seat != clawer.Seat && m.Id != target && m.Status != ModelStatus.OutOfAction && Measure.IsWithin(body, BodyOf(state, m)!, Length.FromInches(1)));
+
+    // The points offered for Abyssal Claws' move: the furthest in 16 directions and towards each other enemy within 4".
+    public static List<Point2> ClawPoints(MatchState state, ClawsDue due)
+    {
+        var found = new List<Point2>();
+        if (state.FindModel(due.Model) is not { Position: { } from } model)
+        {
+            return found;
+        }
+        for (var i = 0; i < 16; i++)
+        {
+            if (FurthestStraight(state, model, i * 45 / 2, ClawReach) is { } at && at != from && !found.Contains(at))
+            {
+                found.Add(at);
+            }
+        }
+        foreach (var enemy in OnTable(state).Where(m => m.Seat != model.Seat && m.Id != due.Target && m.Status != ModelStatus.OutOfAction))
+        {
+            var to = enemy.Position!.Value;
+            var degrees = ((int)Math.Round(Math.Atan2((to.Y - from.Y).Thousandths, (to.X - from.X).Thousandths) * 180 / Math.PI) % 360 + 360) % 360;
+            if (ExactMath.Near(from, to, Length.FromInches(5), strict: false) && FurthestStraight(state, model, degrees, ClawReach) is { } at && at != from && !found.Contains(at))
+            {
+                found.Add(at);
+            }
+        }
+        return found;
+    }
+
     public static List<Point2> PuppetPoints(MatchState state, PuppetPull pull)
     {
         var found = new List<Point2>();

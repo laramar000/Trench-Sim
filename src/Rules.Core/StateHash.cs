@@ -105,6 +105,15 @@ public static class StateHash
         {
             Line(sb, "slipOwed", slip.Value);
         }
+        // Rules 1.1 (U158): only while set.
+        if (state.ClawsOwed is { } claws)
+        {
+            Line(sb, "clawsOwed", $"{claws.Model.Value}:{claws.Target.Value}");
+        }
+        if (!state.ClawsUsed.IsDefaultOrEmpty)
+        {
+            Line(sb, "clawsUsed", string.Join(";", state.ClawsUsed.Select(m => m.Value)));
+        }
         // Rules 1.1 (U147-U149): only while they last.
         if (state.Puppet is { } pull)
         {
@@ -208,7 +217,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}"));
         }
         return sb.ToString();
     }
@@ -277,6 +286,7 @@ public static class StateHash
             // Roster stage R4a: grenades and NEGATE, only when present.
             + (p.Grenade is { } g ? $",grenade={WeaponText(g)}" : "")
             + (p.Negates == WeaponKeywords.None ? "" : $",negates={p.Negates}")
+            + (p.Element == WeaponKeywords.None ? "" : $",element={p.Element},elementSlots={p.ElementSlots}")
             // Roster stage R4b: BLAST, only when present.
             + (p.RangedWeaponBlast == 0 ? "" : $",blast={p.RangedWeaponBlast}")
             // Roster stage R5b: FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY and LEADER, only when present.
@@ -331,6 +341,8 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.AbyssalClaws ? ",abyssalclaws=yes" : "")
+            + (p.ElementalChange ? ",elementalchange=yes" : "")
             + (p.BurstingGut ? ",burstinggut=yes" : "")
             + (p.ShadowWalker ? ",shadowwalker=yes" : "")
             + (p.AlchemicalFire ? ",alchemicalfire=yes" : "")

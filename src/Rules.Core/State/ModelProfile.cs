@@ -254,6 +254,12 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Abyssal Claws (U158): its Melee Weapon (weapon 0) is the claws: once per Turn, after an attack with them takes a target Down or Out of Action in its own activation, it may move up to 3" with no free strikes, and fight again within 1" of another enemy.
+    public bool AbyssalClaws { get; init; }
+
+    // Rules 1.1 Elemental Change ACTION (U157): a Risky Success Roll at +1 DICE; on a Success its Mastery of the Elements keyword becomes one of the other two (ModelState.Element).
+    public bool ElementalChange { get; init; }
+
     // Rules 1.1 (U156): a Plague Thrall's Bursting Gut: a Burst ACTION (the Trigger ACTION): every other model within 3" takes a hit with -1 INJURY DICE, GAS and INFECTION MARKERS, then the Thrall is taken Out of Action.
     public bool BurstingGut { get; init; }
 
@@ -502,6 +508,48 @@ public sealed record ModelProfile
         init => _negates = (value & ~MarkerKeywords) != 0 ? throw new ArgumentOutOfRangeException(nameof(Negates), "Only SHRAPNEL, GAS and FIRE can be negated.") : value;
     }
 
+    // Rules 1.1 Mastery of the Elements and Elemental Change (U140, U157): the element chosen in the roster (FIRE, GAS or
+    // SHRAPNEL; none without Mastery) and the weapons Mastery gave it to (ElementSlots: 1 the ranged weapon, 2 the melee
+    // weapon, 4 the second ranged weapon, 8 the second melee weapon, 16 the grenade). A weapon that had the keyword
+    // itself keeps it when an Elemental Change switches the element (Switched).
+    public WeaponKeywords Element
+    {
+        get => _element;
+        init => _element = value is WeaponKeywords.None or WeaponKeywords.Fire or WeaponKeywords.Gas or WeaponKeywords.Shrapnel
+            ? value : throw new ArgumentOutOfRangeException(nameof(Element), "The element is FIRE, GAS or SHRAPNEL.");
+    }
+
+    private readonly WeaponKeywords _element;
+
+    public int ElementSlots
+    {
+        get => _elementSlots;
+        init => _elementSlots = value is >= 0 and <= 31 ? value : throw new ArgumentOutOfRangeException(nameof(ElementSlots), "The element's weapons are slots 1, 2, 4, 8 and 16.");
+    }
+
+    private readonly int _elementSlots;
+
+    // An attack's profile (armed: this profile's Using(kind, weapon)) once an Elemental Change made the element now:
+    // each of the model's weapons that had the old element has the new one instead (one that had it itself keeps both).
+    // The Burning Inferno, a grenade-less slot and the ACTION attacks (Grind, Trample) have no element and are unchanged.
+    public ModelProfile Switched(ModelProfile armed, WeaponKeywords now, AttackKind kind, int weapon)
+    {
+        ArgumentNullException.ThrowIfNull(armed);
+        if (Element == WeaponKeywords.None || now == WeaponKeywords.None || now == Element)
+        {
+            return armed;
+        }
+        var rangedSlot = kind == AttackKind.Ranged ? weapon switch { 0 => 1, 1 => 4, GrenadeWeapon => 16, _ => 0 } : 1;
+        var meleeSlot = kind == AttackKind.Melee ? weapon switch { 0 => 2, 1 => 8, _ => 0 } : 2;
+        WeaponKeywords Swap(WeaponKeywords k, int slot) =>
+            slot == 0 || !k.HasFlag(Element) ? k : (ElementSlots & slot) != 0 ? (k & ~Element) | now : k | now;
+        return armed with
+        {
+            RangedWeaponKeywords = armed.RangedRange > Length.Zero ? Swap(armed.RangedWeaponKeywords, rangedSlot) : armed.RangedWeaponKeywords,
+            MeleeWeaponKeywords = armed.HasMeleeWeapon ? Swap(armed.MeleeWeaponKeywords, meleeSlot) : armed.MeleeWeaponKeywords,
+        };
+    }
+
     // ---- Roster stage R4b (U102): BLAST ----
 
     public const int MaxBlast = 6;
@@ -619,6 +667,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                AbyssalClaws = AbyssalClaws,
+                ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,
@@ -709,6 +759,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                AbyssalClaws = AbyssalClaws,
+                ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,
@@ -799,6 +851,8 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                AbyssalClaws = AbyssalClaws,
+                ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,
                 ShadowWalker = ShadowWalker,
                 AlchemicalFire = AlchemicalFire,

@@ -27,12 +27,16 @@ public sealed record ModelState(
     bool Hidden = false,
     int InfectionMarkers = 0,
     int BlessingMarkers = 0,
-    int SinMarkers = 0)
+    int SinMarkers = 0,
+    WeaponKeywords Element = WeaponKeywords.None)
 {
     // Rules 1.1 (U144): INFECTION MARKERS are spent as BLOOD MARKERS are (Blood Markers first, then Infection); these are
     // all the markers that can be spent on its rolls.
     public int Markers => BloodMarkers + InfectionMarkers;
 }
+
+// Rules 1.1 Elemental Change (U157): Element, the element a successful Elemental Change switched its weapons to (none:
+// still the one chosen in the roster, ModelProfile.Element).
 
 // Rules 1.1 (U150): SinMarkers, the Court's SIN MARKERS on the model (0-6), removed to pay for Goetic spells.
 

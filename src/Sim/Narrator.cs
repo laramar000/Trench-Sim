@@ -36,6 +36,8 @@ public static class Narrator
         GuardDeclined g => $"  The hit stays on {g.Target}.",
         TimeSlipped t => $"  {t.Model} slips through time from {t.From} to {t.At}.",
         TimeSlipDeclined t => $"  {t.Model} stays where it is.",
+        ClawMoved c => $"  {c.Model} moves {c.From} to {c.At} with its Abyssal Claws (no free strikes){(c.FightsAgain ? " and may fight again" : "")}.",
+        ClawsHeld c => $"  {c.Model} stays where it is (no Abyssal Claws move).",
         PuppetRolled p => $"  Puppet Master: {p.Priest} may move {p.Model} up to {p.Die}\" in a straight line.",
         PuppetMoved p => p.At == p.From ? $"  {p.Model} is left where it is." : $"  {p.Model} is moved from {p.From} to {p.At} by the Puppet Master.",
         RallyMoved r => r.Towards is not { } towards ? $"  {r.Model} sees no enemy and stays where it is." : $"  {r.Model} answers the Loudspeakers: it moves to {r.At}, towards {towards}{(r.Charged ? ", and counts as having charged" : "")}.",
@@ -102,6 +104,9 @@ public static class Narrator
         SelfActionKind.Defuse => "Defuse Mine",
         SelfActionKind.PuppetMaster => "Puppet Master",
         SelfActionKind.Loudspeakers => "Loudspeakers",
+        SelfActionKind.ElementFire => "Elemental Change to FIRE",
+        SelfActionKind.ElementGas => "Elemental Change to GAS",
+        SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         _ => "Laying on of Hands",
     };
 
@@ -109,6 +114,7 @@ public static class Narrator
     {
         SelfActionKind.Aim => "its Ranged Attacks get +2 DICE this activation",
         SelfActionKind.Fortify => "it has COVER until it moves",
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"its weapons are {SelfAction(rolled.Action)["Elemental Change to ".Length..]} instead",
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => "the terrain piece it touches is MINED",
         SelfActionKind.Defuse => "the terrain piece it touches is no longer MINED",

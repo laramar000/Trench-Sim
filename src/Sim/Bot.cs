@@ -67,6 +67,8 @@ public sealed class Bot(Random rng)
             DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),
             DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
+            // Rules 1.1 (U158): a claw move that lets it fight again first, then any move, else stay.
+            DecisionKind.ClawMove => legal.OrderBy(c => c is ClawStep step && Rules.Core.TurnSequence.ClawFightsAgainAt(state, state.ClawsOwed!, step.At) ? 0 : c is ClawStep ? 1 : 2),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
             _ => legal.OrderBy(_ => rng.Next()),
@@ -228,6 +230,19 @@ public sealed class Bot(Random rng)
         if (profile.SetsMines && !state.Actions.HasFlag(ActionsTaken.SetMine) && Rules.Core.TurnSequence.MinePiece(state, model.Id, SelfActionKind.SetMine) is not null)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.SetMine);
+        }
+        // Rules 1.1 (U157): switch the element when another is NEGATEd by fewer enemies on the table.
+        if (profile.ElementalChange && !state.Actions.HasFlag(ActionsTaken.ElementalChange))
+        {
+            int Negating(WeaponKeywords element) => state.Models.Count(m => m.Seat != seat && m.Position is not null && m.Status != ModelStatus.OutOfAction
+                && state.Setup!.ProfileOf(m.Id)!.Negates.HasFlag(element));
+            var now = Rules.Core.TurnSequence.ElementNow(state, model.Id);
+            var best = new[] { SelfActionKind.ElementFire, SelfActionKind.ElementGas, SelfActionKind.ElementShrapnel }
+                .Where(a => Rules.Core.TurnSequence.ElementOf(a) != now).OrderBy(a => Negating(Rules.Core.TurnSequence.ElementOf(a))).First();
+            if (Negating(Rules.Core.TurnSequence.ElementOf(best)) < Negating(now))
+            {
+                yield return new TakeSelfAction(seat, model.Id, best);
+            }
         }
         // Rules 1.1 (U148): Loudspeakers when friends are in reach to rally.
         if (profile.Loudspeakers && !state.Actions.HasFlag(ActionsTaken.Loudspeakers)

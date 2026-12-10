@@ -353,6 +353,7 @@ public static class Wire
         private static readonly HashSet<(Type, string)> OmitWhenFalse =
         [
             (typeof(TerrainBlock), nameof(TerrainBlock.Smoke)),
+            (typeof(ClawMoved), nameof(ClawMoved.FightsAgain)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedAlsoMelee)),
             (typeof(RangedAttackDeclared), nameof(RangedAttackDeclared.Elevated)),
             (typeof(FriendlyTargetChosen), nameof(FriendlyTargetChosen.Elevated)),
@@ -406,6 +407,8 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hateful)),
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
+            (typeof(ModelProfile), nameof(ModelProfile.AbyssalClaws)),
+            (typeof(ModelProfile), nameof(ModelProfile.ElementalChange)),
             (typeof(ModelProfile), nameof(ModelProfile.BurstingGut)),
             (typeof(ModelProfile), nameof(ModelProfile.ShadowWalker)),
             (typeof(ModelProfile), nameof(ModelProfile.AlchemicalFire)),
@@ -470,6 +473,8 @@ public static class Wire
             (typeof(RangedAttackDeclared), nameof(RangedAttackDeclared.Weapon)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Weapon)),
             (typeof(ModelProfile), nameof(ModelProfile.Negates)),
+            (typeof(ModelProfile), nameof(ModelProfile.Element)),
+            (typeof(ModelProfile), nameof(ModelProfile.ElementSlots)),
             (typeof(InjuryRolled), nameof(InjuryRolled.ExtraMarkers)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedWeaponBlast)),
             (typeof(Weapon), nameof(Weapon.Blast)),

@@ -94,7 +94,7 @@ Readings are in U135.
 | Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
 | Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is built (U139) | Done |
 | Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Time Slip played (U143); Temporal Assassin played (U149) | Not modelled |
-| Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Wording; not played | Data |
+| Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Built (U158), not after a free strike | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
 | Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Infection Markers are built (U144); these two wordings are not | Data |
@@ -133,10 +133,10 @@ enough, the item is flagged, not guessed.
 | Shadow Hunter: Oracle Beast Cloak | Cost 3, once per turn after an Injury Roll for it, the result becomes No Effect | Not built: the engine asks every decision before a roll; a choice after an Injury Roll is seen needs a new step in the roll |
 | Shadow Hunter: Left-Hand Path | Cost 2, on a Move or Dash it reappears up to 24" away, over 1" from enemies, "closer to the target if charging" | Blocked: the summary does not say what counts as the move's length or how a charge uses it; page text needed |
 | Court variant spells (Coveted Position, What is Yours is Mine, Call of the Flesh, Exquisite Pain, Light of the Fallen, Too Proud to Fall, Charm of Acedia, Uncaring Gluttony) | One-line summaries written before 1.1's SIN MARKERS; one has none | Blocked: page text needed (costs, ranges, timing) |
-| Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Not built: the engine fixes weapon keywords when the match starts; switching mid-match needs keywords that can change in play |
+| Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Built (U157): +1 DICE from the owner's pasted text; the element in play is `ModelState.Element` |
 | Minehelm | Martyrdom Prisoner option (1.1 changelog p. 7) | Blocked: no faction list sells it and no price is given |
 | Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Blocked: the summary gives no range, and the engine has no ARTIFICIAL keyword yet |
-| Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Not built: needs a free move inside an attack; the summary is clear enough to build next |
+| Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Burst ACTION Done (U156); the reaction to an enemy's move is Blocked (automatic or chosen? page text needed) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Not built: needs line-shaped attacks; mostly clear, but "touches" (base width along the line) needs the page |
 | Oval bases (Plague Hound, Pit Locust) | Nothing in our data on how ovals measure or turn | Blocked: page text needed; both models stay refused in matches |
