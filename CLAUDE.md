@@ -1117,3 +1117,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Great War and the tower map. Tests `GreatWarTests` (+ soak), `AllFactionsSoakTests.EveryFactionPlaysGreatWar...`,
   `RosterOnlineTests.ARosterMatchPlaysTheScenarioOfItsMap`, `MapChoiceTests.ARosterMatchGoesOnTheChosenScenariosMap`,
   `MatchReadinessTests.AModelCarriesItsCostIntoTheMatch`. No UI check run.
+  Pushed 0b93c50 (essentials 2,597/0; Godot client builds). Review pass 1 (code read of the U171 diff): no fault. Pass 2
+  (run once, not committed): Great War practice soak seeds 21-220 (400 matches) and the all-factions Great War soak
+  with seeds 2-11 (360 roster matches): all end, VP equal the cost of what each side took out. Hotseat UI group (Linux,
+  xvfb, Godot 4.7.2 mono re-downloaded to the scratchpad, SHA-512 checked): 47 PASS, 0 FAIL. No UI check drives a roster
+  match in another scenario. Still not built: Death From Above (Diving Charge, 3"+ ledges, Falling) and Scenarios II,
+  III, V-VIII, X, XI (each needs a new system).
