@@ -102,10 +102,14 @@ internal static class Board
 
     // Where a move along this path from the model's place would halt for Mine Markers still on the table (p. 162).
     // Rules 1.1 (U146): and where it first touches a MINED terrain piece, unless it has NEGATE MINED.
-    public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path) =>
-        (state.Mines.IsEmpty && state.Mined.IsEmpty) || ScenarioOf(state) is not { } scenario || BodyOf(state, mover) is not { } body
+    // U172: and where a jump down of 3" or more lands (a Fall).
+    public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path, bool falls = true) =>
+        ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
             ? []
-            : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover));
+            : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
+
+    // U172: a tower 3" or taller, so a jump down can be a Fall.
+    public static bool HasFallHeights(Battlefield battlefield) => battlefield.Terrain.Any(t => t.Climb is { } c && c.Height >= Towers.FallHeight);
 
     private static IEnumerable<TerrainBlock> MinedPieces(MatchState state, Scenario scenario, ModelState mover) =>
         state.Mined.IsEmpty || state.Setup?.ProfileOf(mover.Id)?.Traits.HasFlag(ModelTraits.NegateMined) == true
@@ -731,7 +735,11 @@ internal static class Board
         }
         if (from.Elevation != to.Elevation)
         {
-            return new(ReasonCode.ChargeRouteBlocked, Charging.CrossLevelText, Charging.RefCrossLevel);
+            // U173: from a tower at least 3" above a target on the ground, the charge is a straight jump down into
+            // contact (a Diving Charge when its player chooses, p. 41); any other charge between heights is refused.
+            return DiveLanding(state, charger, target) is null
+                ? new(ReasonCode.ChargeRouteBlocked, Charging.CrossLevelText, Charging.RefCrossLevel)
+                : null;
         }
         var route = Charging.CheckRoute(ScenarioOf(state)!.Battlefield, from, to, ChargeObstaclesFor(state, charger, from));
         return route.IsLegal ? null : new(ReasonCode.ChargeRouteBlocked, route.Text, route.RuleRef);
@@ -774,7 +782,85 @@ internal static class Board
         return state.MovementHalved ? Length.FromThousandths(total.Thousandths / 2) : total;
     }
 
-    public static ChargePlan PlanCharge(MatchState state, ModelState charger, ModelState target, int bonus) =>
+    public static ChargePlan PlanCharge(MatchState state, ModelState charger, ModelState target, int bonus)
+    {
+        if (DiveLanding(state, charger, target) is { } dive)
+        {
+            // U173: a charge down from a tower jumps straight into contact, or, falling short, does not jump at all.
+            return dive.Cost <= ChargeReach(state, charger, bonus) ? new ChargePlan(dive.Path, dive.Cost, true) : new ChargePlan([], Length.Zero, false);
+        }
+        return ChargePlanSameLevel(state, charger, target, bonus);
+    }
+
+    // U173 (core rules pp. 40-41): a charge from a tower's platform at a model on the ground at least 3" below: across the
+    // platform to the edge facing the target, straight off that side (a jump down, never a ladder), then straight into
+    // base contact; clear of every base and of terrain it cannot cross. Null when there is no such charge.
+    public static (ImmutableArray<Point2> Path, Length Cost, Length Drop)? DiveLanding(MatchState state, ModelState charger, ModelState target)
+    {
+        if (ScenarioOf(state) is not { } scenario || BodyOf(state, charger) is not { } from || BodyOf(state, target) is not { } to
+            || to.Elevation != Length.Zero || from.Elevation - to.Elevation < Towers.FallHeight
+            || Towers.TowerAt(scenario.Battlefield, from.Centre) is not { } tower)
+        {
+            return null;
+        }
+        var field = scenario.Battlefield;
+        var rect = tower.Footprint.Bounds;
+        var r = from.Radius;
+        long Clamp(long v, long lo, long hi) => Math.Max(lo, Math.Min(hi, v));
+        // The side facing the target: the one it is furthest beyond.
+        var beyond = new[]
+        {
+            (Side: 0, By: rect.Min.X.Thousandths - to.Centre.X.Thousandths),
+            (Side: 1, By: to.Centre.X.Thousandths - rect.Max.X.Thousandths),
+            (Side: 2, By: rect.Min.Y.Thousandths - to.Centre.Y.Thousandths),
+            (Side: 3, By: to.Centre.Y.Thousandths - rect.Max.Y.Thousandths),
+        }.MaxBy(b => b.By);
+        if (beyond.By <= 0)
+        {
+            return null;
+        }
+        Point2 top, ground;
+        if (beyond.Side < 2)
+        {
+            var y = Length.FromThousandths(Clamp(to.Centre.Y.Thousandths, (rect.Min.Y + r).Thousandths + 1, (rect.Max.Y - r).Thousandths - 1));
+            (top, ground) = beyond.Side == 0
+                ? (new Point2(rect.Min.X + r, y), new Point2(rect.Min.X - r, y))
+                : (new Point2(rect.Max.X - r, y), new Point2(rect.Max.X + r, y));
+        }
+        else
+        {
+            var x = Length.FromThousandths(Clamp(to.Centre.X.Thousandths, (rect.Min.X + r).Thousandths + 1, (rect.Max.X - r).Thousandths - 1));
+            (top, ground) = beyond.Side == 2
+                ? (new Point2(x, rect.Min.Y + r), new Point2(x, rect.Min.Y - r))
+                : (new Point2(x, rect.Max.Y - r), new Point2(x, rect.Max.Y + r));
+        }
+        var whole = (long)ExactMath.FloorSqrt(ExactMath.DistanceSquared(to.Centre, ground));
+        var d = (to.Radius + r).Thousandths + 2;
+        if (whole < d)
+        {
+            return null;
+        }
+        var landing = Lerp(to.Centre, ground, d, whole);
+        var path = new List<Point2>();
+        foreach (var p in new[] { top, ground, landing })
+        {
+            if (p != (path.Count > 0 ? path[^1] : from.Centre))
+            {
+                path.Add(p);
+            }
+        }
+        var drop = Towers.JumpDrop(field, r, top, ground);
+        var landed = BodyAt(state, charger, landing)!;
+        if (drop < Towers.FallHeight || Measure.Overlap(landed, to) || !Measure.IsWithin(landed, to, Length.Inch))
+        {
+            return null;
+        }
+        var others = OnTable(state).Where(m => m.Id != charger.Id).Select(m => new Obstacle(BodyOf(state, m)!, Relation.Friendly));
+        var check = Movement.CheckPath(field, from, path, Length.FromInches(1000), others);
+        return check.IsLegal ? ([.. path], check.Cost, drop) : null;
+    }
+
+    private static ChargePlan ChargePlanSameLevel(MatchState state, ModelState charger, ModelState target, int bonus) =>
         Charging.Plan(ScenarioOf(state)!.Battlefield, BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, BodyOf(state, charger)!));
 
     // ---- Moves made by another model's rule (rules 1.1, U147-U149) ----

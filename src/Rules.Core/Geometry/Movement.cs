@@ -98,7 +98,7 @@ public static class Movement
         path.AddRange(waypoints);
 
         // Cost of the whole path, so a refusal can report it.
-        var micro = PathMicro(battlefield, path);
+        var micro = PathMicro(battlefield, path, mover.Radius);
         var cost = ToLength(micro);
 
         foreach (var waypoint in waypoints)
@@ -297,7 +297,7 @@ public static class Movement
                 if (!tower.Climb!.Ladders.Any(l => Climb.Foot(rect, l, radius) == ground && Climb.Top(rect, l, radius) == top))
                 {
                     // Jumping down (rules p. 40, U167): a leg straight off a side, from the platform to the ground, needs
-                    // no roll; towers are under 3" high, so it is never a fall.
+                    // no roll; from 3" it is a Fall (U172), made where the move lands.
                     if (from is not null && Towers.IsSideClimb(tower, radius, ground, top))
                     {
                         continue;
@@ -369,12 +369,12 @@ public static class Movement
     {
         var path = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         path.AddRange(waypoints);
-        return PathCost(battlefield, path);
+        return PathCost(battlefield, path, mover.Radius);
     }
 
-    private static Length PathCost(Battlefield battlefield, IReadOnlyList<Point2> path) => ToLength(PathMicro(battlefield, path));
+    private static Length PathCost(Battlefield battlefield, IReadOnlyList<Point2> path, Length radius) => ToLength(PathMicro(battlefield, path, radius));
 
-    private static Int128 PathMicro(Battlefield battlefield, IReadOnlyList<Point2> path)
+    private static Int128 PathMicro(Battlefield battlefield, IReadOnlyList<Point2> path, Length radius)
     {
         var difficult = battlefield.Terrain.Where(t => t.IsDifficult).Select(t => t.Footprint).ToList();
         var towers = battlefield.Terrain.Any(t => t.IsTower);
@@ -386,7 +386,11 @@ public static class Movement
             var climb = towers ? Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths : 0;
             // Going down (U167): the model may jump down instead of climbing, and a jump down does not count the drop,
             // only the step off the edge; it pays the cheaper of the two.
+            // U172: from 3" the two differ: a ladder leg is a climb down and costs the height; any other leg off the
+            // tower is a jump down (a Fall) and costs the step.
             micro += climb > 0 ? (Int128)climb * MicroPerThousandth
+                : climb < 0 && -climb >= Towers.FallHeight.Thousandths
+                    ? (Towers.JumpDrop(battlefield, radius, path[i - 1], path[i]) > Length.Zero ? LegCostMicro(path[i - 1], path[i], difficult) : (Int128)(-climb) * MicroPerThousandth)
                 : climb < 0 ? Int128.Min((Int128)(-climb) * MicroPerThousandth, LegCostMicro(path[i - 1], path[i], difficult))
                 : LegCostMicro(path[i - 1], path[i], difficult);
         }

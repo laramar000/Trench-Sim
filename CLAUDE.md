@@ -1123,3 +1123,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   xvfb, Godot 4.7.2 mono re-downloaded to the scratchpad, SHA-512 checked): 47 PASS, 0 FAIL. No UI check drives a roster
   match in another scenario. Still not built: Death From Above (Diving Charge, 3"+ ledges, Falling) and Scenarios II,
   III, V-VIII, X, XI (each needs a new system).
+- 2026-12-10, Jason chose "2" (tall towers, falling, diving charges; unlocks Death From Above and The High Ground). Done:
+  U172 Falling (towers up to 12"; a tower-side jump of 3"+ halts on landing for an Injury Roll +1 INJURY DICE per full
+  3", `MineStopPoint.Fall`, `ModelFell`, via the mine halt machinery) and U173 Diving Charge (`Board.DiveLanding`,
+  `DecisionKind.DivingCharge`, `DiveCharge`/`JumpCharge`, `DiveDeclared/Declined/Rolled`, `RollStage.DiveRoll`,
+  `MatchState.DiveBonus`, `RollInProgress.DiveAttack`). Tests `FallTests`, `DivingChargeTests`. Essentials 2,611/0.
+  Next: Scenario XI The High Ground with Death From Above.

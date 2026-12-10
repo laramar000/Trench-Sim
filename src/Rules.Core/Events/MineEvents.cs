@@ -116,6 +116,46 @@ public sealed record MineExploded : GameEvent
     public int PlacedMarkers => ResultMarkers + ExtraMarkers() - (Warded ? 1 : 0);
 }
 
+// U172 (core rules p. 41): Model jumped down Drop (3" or more) from Tower and Falls: an Injury Roll with +1 INJURY DICE
+// for every full 3", its armour as usual, no Blood Markers spent (there is no attacker). If it stays standing it carries
+// on with its move (MoveResumed).
+public sealed record ModelFell : GameEvent
+{
+    public ModelFell(ModelId model, string tower, Length drop, InjuryRollResult injury)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tower);
+        ArgumentNullException.ThrowIfNull(injury);
+        Model = model;
+        Tower = tower;
+        Drop = drop;
+        Injury = injury;
+    }
+
+    public ModelId Model { get; }
+    public string Tower { get; }
+    public Length Drop { get; }
+    public InjuryRollResult Injury { get; }
+
+    // TOUGH turned this Out of Action result into Down; left out when false.
+    public bool Tough { get => _tough; init => _tough = value && Injury.Outcome != InjuryOutcome.OutOfAction ? throw new ArgumentException("TOUGH turns only an Out of Action result into Down.", nameof(Tough)) : value; }
+
+    private readonly bool _tough;
+
+    // Memento Mori turned this first Out of Action result into No Effect; left out when false.
+    public bool Spared { get => _spared; init => _spared = value && Injury.Outcome != InjuryOutcome.OutOfAction ? throw new ArgumentException("Memento Mori turns only an Out of Action result into No Effect.", nameof(Spared)) : value; }
+
+    private readonly bool _spared;
+
+    public InjuryOutcome Result => Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Result, Injury.TargetAlreadyDown);
+
+    // The Sacrificial Lamb's blood kept off the first BLOOD MARKER; left out when false.
+    public bool Warded { get; init; }
+
+    public int PlacedMarkers => ResultMarkers - (Warded ? 1 : 0);
+}
+
 // The model carries on along its move after a halt, to the next halt or the end: Path is what it walks (may be empty).
 public sealed record MoveResumed : GameEvent
 {

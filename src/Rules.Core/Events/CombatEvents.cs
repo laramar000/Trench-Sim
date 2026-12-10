@@ -789,6 +789,16 @@ public sealed record GutSpent(ModelId Model) : GameEvent;
 // Rules 1.1 (U164): a Bursting Gut kept when an enemy ended a move within 3" (a burst is a MartyrdomTriggered).
 public sealed record GutHeld(ModelId Model) : GameEvent;
 
+// U173 (core rules p. 41): the charging model's player made its charge a Diving Charge (DiveDeclared: its Risky Success Roll
+// follows) or not (DiveDeclined: the jump is a Fall where it lands).
+public sealed record DiveDeclared(ModelId Model) : GameEvent;
+
+public sealed record DiveDeclined(ModelId Model) : GameEvent;
+
+// U173: the Diving Charge's Risky Success Roll. A Failure: the model lands Down and makes the Falling Injury Roll. A
+// Success: no Falling Injury Roll, and +1 DICE to its next Melee Attack.
+public sealed record DiveRolled(ModelId Model, SuccessRollResult Check) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.

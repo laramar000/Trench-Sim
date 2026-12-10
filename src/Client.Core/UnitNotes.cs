@@ -34,6 +34,7 @@ public static class UnitNotes
             SelfActionRolled s => [s.Succeeded ? new(s.Action is SelfActionKind.LayingOnHands or SelfActionKind.Mend ? s.Target!.Value : s.Model, s.Action switch { SelfActionKind.Aim => "AIMED +2", SelfActionKind.LayingOnHands => s.Removed == 0 ? "NOTHING TO REMOVE" : $"-{s.Removed} BLOOD", SelfActionKind.Mend => s.Removed == 0 ? "NOTHING TO REMOVE" : $"-{s.Removed} MARKERS", _ => Words.SelfActionVerdicts(s.Action).Pass }, NoteTone.Success)
                 : new(s.Model, Words.SelfActionVerdicts(s.Action).Fail, NoteTone.Failure)],
             DashRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DASH FAILED", NoteTone.Failure) : new(d.Model, "DASH", NoteTone.Success)],
+            DiveRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DIVE FAILED", NoteTone.Failure) : new(d.Model, "DIVE", NoteTone.Success)],
             SideClimbRolled c => [c.Check.Outcome == SuccessOutcome.Failure ? new(c.Model, "CLIMB FAILED", NoteTone.Failure) : new(c.Model, "CLIMB", NoteTone.Success)],
             RangedSuccessRolled r => [Hit(r.Attacker, r.Check)],
             PointSuccessRolled r => [Hit(r.Attacker, r.Check)],

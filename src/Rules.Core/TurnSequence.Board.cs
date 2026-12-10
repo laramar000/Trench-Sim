@@ -475,6 +475,8 @@ public static partial class TurnSequence
 
     public static int CounterDice(MatchState state, ModelId attacker) => Reducer.CounterDice(state, attacker);
 
+    public static int DiveDice(MatchState state, ModelId attacker) => Reducer.DiveDice(state, attacker);
+
     // Roster stage R6d (U120): Overwhelming Horde's DICE on a Melee Attack with that weapon now.
     public static int HordeDice(MatchState state, ModelId attacker, int weapon) => Reducer.HordeDice(state, attacker, weapon);
 
@@ -776,6 +778,8 @@ public static partial class TurnSequence
             HoldClaws c => (DecisionKind.ClawMove, c.Seat),
             BurstGut c => (DecisionKind.Burst, c.Seat),
             HoldGut c => (DecisionKind.Burst, c.Seat),
+            DiveCharge c => (DecisionKind.DivingCharge, c.Seat),
+            JumpCharge c => (DecisionKind.DivingCharge, c.Seat),
             CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
             KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
             VanishTo c => (DecisionKind.VanishTo, c.Seat),
@@ -1059,6 +1063,12 @@ public static partial class TurnSequence
             }
             case HoldGut:
                 run.Emit(new GutHeld(state.GutsOwed[0]));
+                break;
+            case DiveCharge:
+                run.Emit(new DiveDeclared(state.InProgress!.Actor));
+                break;
+            case JumpCharge:
+                run.Emit(new DiveDeclined(state.InProgress!.Actor));
                 break;
             case CloakInjury:
             {
@@ -1386,9 +1396,19 @@ public static partial class TurnSequence
             case RollStage.ChargeMove:
             {
                 var plan = Board.PlanCharge(s, actor, s.FindModel(progress.Target!.Value)!, progress.ChargeDie);
+                if (!progress.DiveAsked && plan.Reached && Board.DiveLanding(s, actor, s.FindModel(progress.Target.Value)!) is not null)
+                {
+                    // U173: a charge jumping down 3" or more into contact: its player chooses whether it is a Diving Charge.
+                    run.Emit(new DecisionRequested(DecisionKind.DivingCharge, actor.Seat));
+                    return true;
+                }
                 run.Emit(new ChargeMoved(progress.Actor, progress.Target.Value, plan.Path, plan.Cost, plan.Reached));
                 return true;
             }
+            case RollStage.DiveRoll:
+                // U173: a Diving Charge is a Risky Success Roll (p. 41); spent markers are penalty dice.
+                run.Emit(new DiveRolled(progress.Actor, SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
+                return true;
             case RollStage.ChargeCarryOn:
                 // U124: the charging model's player chooses whether it carries on.
                 run.Emit(new DecisionRequested(DecisionKind.CarryOnCharge, actor.Seat));
@@ -1507,6 +1527,20 @@ public static partial class TurnSequence
             run.Emit(new MineRevealed(stop.Current.Marker, stop.Model, live: !s.Duds.Contains(stop.Current.Marker)));
             return true;
         }
+        if (stop.Live && stop.Current.Fall > Length.Zero)
+        {
+            // U172: the Fall where a jump down of 3" or more lands.
+            var fallArmour = s.Setup!.ProfileOf(model.Id)!.Armour;
+            var fallInjury = InjuryRoll.Roll(dice, Towers.FallDice(stop.Current.Fall), 0, [fallArmour], model.Status == ModelStatus.Down);
+            var fell = new ModelFell(model.Id, stop.Current.Marker, stop.Current.Fall, fallInjury)
+            {
+                Tough = Reducer.ToughSaves(s, model, fallInjury.Outcome),
+                Spared = Reducer.MementoSaves(s, model, fallInjury.Outcome),
+            };
+            run.Emit(fell with { Warded = Reducer.Wards(s, model, fell.ResultMarkers) });
+            EndIfFallen(run, model);
+            return true;
+        }
         if (stop.Live)
         {
             var armour = s.Setup!.ProfileOf(model.Id)!.Armour;
@@ -1540,6 +1574,21 @@ public static partial class TurnSequence
             EndForRisky(run, model.Id);
         }
         return true;
+    }
+
+    // After a mid-move injury: the match ends when the warband has no model left, or the activation ends when the model
+    // was taken Down or Out of Action (p. 49).
+    private static void EndIfFallen(Run run, ModelState model)
+    {
+        var hurt = run.State.FindModel(model.Id)!;
+        if (hurt.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, model.Seat))
+        {
+            run.Emit(new MatchEnded(model.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+        }
+        else if (hurt.Status != ModelStatus.Standing)
+        {
+            run.Emit(new ActivationEnded(model.Id, ActivationEndReason.TakenDown));
+        }
     }
 
     // A Move or Dash that climbs a tower's side: the roll waits for the opponent's Blood Marker decision, as a Dash does.

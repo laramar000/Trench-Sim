@@ -64,15 +64,17 @@ public class TowerTests
     [Theory]
     [InlineData("1")]
     [InlineData("0.5")]
-    [InlineData("3")]
-    [InlineData("3.5")]
-    public void HeightsOfOneInchOrLessOrThreeOrMoreAreRefused(string height) =>
+    [InlineData("13")]
+    [InlineData("20")]
+    public void HeightsOfOneInchOrLessOrOverTwelveAreRefused(string height) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Climb(Length.Parse(height), [new Ladder("l", P("10", "11"))]));
 
     [Theory]
     [InlineData("1.001")]
     [InlineData("2")]
     [InlineData("2.999")]
+    [InlineData("6")]
+    [InlineData("12")]
     public void HeightsBetweenAreAccepted(string height) =>
         Assert.Equal(Length.Parse(height), new Climb(Length.Parse(height), [new Ladder("l", P("10", "11"))]).Height);
 

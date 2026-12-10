@@ -31,6 +31,7 @@ public enum DecisionKind
     Burst,                     // an enemy ended a move within 3" of a Bursting Gut: its player chooses whether it bursts (rules 1.1, U164)
     VanishTo,                  // Left-Hand Path was cast for a Move or Dash: where the model reappears (rules 1.1, U161)
     OracleCloak,               // an Injury Roll for a model with Oracle Beast Cloak was rolled: cast it so the result is No Effect? (rules 1.1, U159)
+    DivingCharge,              // a charge jumping down 3" or more into contact: make it a Diving Charge? (U173)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -118,6 +119,7 @@ public enum RollStage
     SelfRoll,    // the Risky Success Roll of an Aim or Fortify ACTION (roster stage R6b); SelfAction says which
     Scatter,     // a SCATTER attack missed: the opponent picks where it lands, or it is a miss after all (roster stage R4c)
     ChargeCarryOn, // the charge stopped in contact and may carry on (p. 37, U124); DashPath holds the legs, its player chooses
+    DiveRoll,    // the Risky Success Roll of a Diving Charge (U173); the charge move follows
 }
 
 // Roster stage R5h (U113): what a successful Treat ACTION does (p. 84).
@@ -201,7 +203,11 @@ public sealed record RollInProgress(
     bool SpellAsked = false,
     bool BloodMagic = false,
     bool MoonAsked = false,
-    int Moon = 0);
+    int Moon = 0,
+    bool DiveAsked = false, // U173: the charge's player was asked whether it is a Diving Charge
+    bool Diving = false,    // U173: it is one
+    bool DiveFailed = false, // U173: its Risky Success Roll failed
+    bool DiveAttack = false); // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -400,6 +406,9 @@ public sealed record MatchState
     // Rules 1.1 (U164): an enemy just ended a move within 3" of these Thralls with an unspent Bursting Gut: each one's
     // player is asked, in order, whether it bursts. Hashed when set.
     public ImmutableArray<ModelId> GutsOwed { get; init; } = [];
+
+    // U173: models whose Diving Charge succeeded: +1 DICE to the Success Roll of their next Melee Attack. Hashed when set.
+    public ImmutableArray<ModelId> DiveBonus { get; init; } = [];
 
     // Rules 1.1 (U159): an Injury Roll already rolled for a model with Oracle Beast Cloak, waiting for its player to cast
     // the spell or not (InjuryForeseen); the InjuryRolled that follows keeps these dice. CloaksUsed: the models that cast

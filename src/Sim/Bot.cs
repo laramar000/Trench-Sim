@@ -73,6 +73,7 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U158): a claw move that lets it fight again first, then any move, else stay.
             // Rules 1.1 (U164): burst when it would hit more enemies than friends.
             DecisionKind.Burst => legal.OrderBy(c => c is BurstGut == GutPays(state) ? 0 : 1),
+            DecisionKind.DivingCharge => legal.OrderBy(c => c is DiveCharge ? 0 : 1),
             DecisionKind.ClawMove => legal.OrderBy(c => c is ClawStep step && Rules.Core.TurnSequence.ClawFightsAgainAt(state, state.ClawsOwed!, step.At) ? 0 : c is ClawStep ? 1 : 2),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),

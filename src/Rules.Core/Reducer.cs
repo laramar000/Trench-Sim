@@ -107,6 +107,7 @@ public static class Reducer
             MinesLaid x => OnMinesLaid(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
+            ModelFell x => OnModelFell(state, x),
             MoveResumed x => OnMoveResumed(state, x),
             GloriousDeedCompleted x => OnDeedCompleted(state, x),
             BloodMarkersPlaced x => OnBloodMarkersPlaced(state, x),
@@ -136,6 +137,9 @@ public static class Reducer
             CommandEnded x => OnCommandEnded(state, x),
             GutSpent x => OnGutSpent(state, x),
             GutHeld x => OnGutHeld(state, x),
+            DiveDeclared x => OnDiveDeclared(state, x),
+            DiveDeclined x => OnDiveDeclined(state, x),
+            DiveRolled x => OnDiveRolled(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -398,7 +402,8 @@ public static class Reducer
         if (state.MineStop is { } stop)
         {
             // A halted move: the marker is revealed, a live one detonates, then the model carries on (p. 162).
-            var next = !stop.Revealed ? e is MineRevealed : stop.Live ? e is MineExploded : e is MoveResumed;
+            // U172: a Fall where a jump down lands is rolled the same way.
+            var next = !stop.Revealed ? e is MineRevealed : stop.Live ? (stop.Current.Fall > Length.Zero ? e is ModelFell : e is MineExploded) : e is MoveResumed;
             Require(next, "A move halted at a Mine Marker: the marker is revealed, a live mine detonates, and the model carries on.");
             return;
         }
@@ -656,7 +661,7 @@ public static class Reducer
         {
             return new PendingDecision(DecisionKind.SerpentMoon, moonlit.Seat);
         }
-        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
+        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
@@ -734,7 +739,7 @@ public static class Reducer
                 break;
             case DecisionKind.SpendMarkersOnSuccessRoll:
                 var rolling = state.InProgress;
-                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
+                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
                     && state.FindModel(rolling.Actor) is { Markers: > 0 } holder
                     && holder.Seat.Opponent() == e.Seat, "Only the rolling model's opponent may spend its markers, once, before a Success Roll.");
                 Require(!(rolling!.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, rolling.Actor)), "No BLOOD MARKERS are spent on the Ranged Attacks of a model with Absolute Faith.");
@@ -802,6 +807,10 @@ public static class Reducer
             case DecisionKind.OracleCloak:
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
                     "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
+                break;
+            case DecisionKind.DivingCharge:
+                Require(state.InProgress is { Stage: RollStage.ChargeMove, DiveAsked: false } diving && state.FindModel(diving.Actor) is { } diver && diver.Seat == e.Seat
+                    && DiveOffered(state), "Only the player of a charge jumping down 3\" or more into contact is asked whether it is a Diving Charge.");
                 break;
             case DecisionKind.Burst:
                 Require(!state.GutsOwed.IsDefaultOrEmpty && state.FindModel(state.GutsOwed[0])!.Seat == e.Seat,
@@ -1665,7 +1674,7 @@ public static class Reducer
         }
         var holder = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
             RollStage.InjuryRoll => progress.Target,
             _ => null,
         };
@@ -1789,7 +1798,7 @@ public static class Reducer
         }
         SpellKind? spell = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
             RollStage.InjuryRoll when !progress.FriendlyFire && !progress.Martyrdom && progress.Target != progress.Actor => SpellKind.BloodMagic,
             _ => null,
         };
@@ -2833,6 +2842,7 @@ public static class Reducer
             ActivationEnded a when after.Setup?.ProfileOf(a.Model)?.BurnsAtActivationEnd == true => after.FindModel(a.Model),
             InjuryRolled { Result: InjuryOutcome.OutOfAction } i => TakenOut(before, i.Target),
             MineExploded { Result: InjuryOutcome.OutOfAction } m => TakenOut(before, m.Model),
+            ModelFell { Result: InjuryOutcome.OutOfAction } f => TakenOut(before, f.Model),
             _ => null,
         };
         if (source is null || Board.BodyOf(before, source) is not { } body)
@@ -2976,15 +2986,64 @@ public static class Reducer
         var plan = Board.PlanCharge(state, charger, state.FindModel(e.Target)!, progress.ChargeDie);
         Require(plan.Path.SequenceEqual(e.Path) && plan.Cost == e.Cost && plan.Reached == e.Reached, "The charge move must be the one the rules plan from the Charge Bonus.");
         var moved = e.Path.IsEmpty ? charger : charger with { Position = e.Path[^1] };
+        // U173: a failed Diving Charge lands Down (with its BLOOD MARKER) and then Falls; a successful one does not Fall.
+        var dove = progress.Diving && !progress.DiveFailed;
+        var warded = false;
+        if (progress.Diving && progress.DiveFailed)
+        {
+            warded = Wards(state, charger, 1);
+            moved = Hurt(moved, InjuryOutcome.Down, Math.Min(BloodMarkers.Max, charger.BloodMarkers + (warded ? 0 : 1)), false) with { WardSpent = charger.WardSpent || warded };
+        }
         // Rules 1.1 (U149): a Temporal Assassin keeps where its charge started and how far it reached.
         var split = state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && charger.Position is { } start
             ? new TimeSplitState(e.Model, start, Board.ChargeReach(state, charger, progress.ChargeDie)) : state.Split;
-        var after = HaltAtMine(state, TurnRules.WithModel(state, moved) with { InProgress = null, Split = split }, e.Model, e.Path);
+        var after = HaltAtMine(state, TurnRules.WithModel(state, moved) with
+        {
+            InProgress = null,
+            Split = split,
+            DiveBonus = dove ? state.DiveBonus.Add(e.Model) : state.DiveBonus,
+        }, e.Model, e.Path, falls: !dove);
         // U124: a charge that stopped in contact and can carry on to within 1" of another enemy waits for its player's
         // choice, keeping the legs (not if a Mine Marker halted it on the way).
         return plan.CarryOn.IsEmpty || after.MineStop is not null
             ? after
             : after with { InProgress = progress with { Stage = RollStage.ChargeCarryOn, DashPath = plan.CarryOn } };
+    }
+
+    // U173: the charge in progress reaches its target by a jump down of 3" or more, and its player has not been asked yet.
+    private static bool DiveOffered(MatchState state) =>
+        state.InProgress is { Stage: RollStage.ChargeMove, DiveAsked: false } p && state.FindModel(p.Actor) is { } charger && state.FindModel(p.Target!.Value) is { } target
+        && Board.PlanCharge(state, charger, target, p.ChargeDie).Reached && Board.DiveLanding(state, charger, target) is not null;
+
+    private static MatchState OnDiveDeclared(MatchState state, DiveDeclared e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.DivingCharge } && DiveOffered(state) && state.InProgress!.Actor == e.Model,
+            "A charge becomes a Diving Charge only when its player chooses so, once it reaches its target by a jump down of 3\" or more.");
+        var agile = state.Setup!.ProfileOf(e.Model)!.Agile ? 1 : 0;
+        return state with
+        {
+            Pending = null,
+            InProgress = state.InProgress! with
+            {
+                Stage = RollStage.DiveRoll, DiveAsked = true, Diving = true, BonusDice = agile, PenaltyDice = 0,
+                MarkersAsked = false, GuardAsked = false, BlessingsAsked = false, SpellAsked = false,
+            },
+        };
+    }
+
+    private static MatchState OnDiveDeclined(MatchState state, DiveDeclined e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.DivingCharge } && DiveOffered(state) && state.InProgress!.Actor == e.Model,
+            "Only a charge whose player is asked about a Diving Charge can be made a plain jump.");
+        return state with { Pending = null, InProgress = state.InProgress! with { DiveAsked = true } };
+    }
+
+    private static MatchState OnDiveRolled(MatchState state, DiveRolled e)
+    {
+        Require(state.InProgress is { Stage: RollStage.DiveRoll } p && p.Actor == e.Model && state.Pending is null, "No Diving Charge roll is waiting.");
+        var progress = state.InProgress!;
+        Require(e.Check.Risky && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice, "A Diving Charge is a Risky Success Roll with the spent markers as penalty dice.");
+        return state with { InProgress = progress with { Stage = RollStage.ChargeMove, MarkersAsked = true, DiveFailed = e.Check.Outcome == SuccessOutcome.Failure } };
     }
 
     private static MatchState OnChargeCarriedOn(MatchState state, ChargeCarriedOn e)
@@ -3052,7 +3111,22 @@ public static class Reducer
         return TurnRules.WithModel(state, retreater) with { Retreat = null };
     }
 
+    // U173: the attack uses up a Diving Charge's +1 DICE.
     private static MatchState OnMeleeAttackDeclared(MatchState state, MeleeAttackDeclared e)
+    {
+        var next = MeleeAttackDeclaredCore(state, e);
+        if (!next.DiveBonus.Contains(e.Attacker))
+        {
+            return next;
+        }
+        return next with
+        {
+            DiveBonus = next.DiveBonus.Remove(e.Attacker),
+            InProgress = next.InProgress is { Stage: RollStage.FightRoll } p && p.Actor == e.Attacker ? p with { DiveAttack = true } : next.InProgress,
+        };
+    }
+
+    private static MatchState MeleeAttackDeclaredCore(MatchState state, MeleeAttackDeclared e)
     {
         var attacker = state.FindModel(e.Attacker);
         var target = state.FindModel(e.Target);
@@ -3138,10 +3212,13 @@ public static class Reducer
     // A Melee Attack's Success Roll dice: the declared penalty and the attacker's own dice with that weapon (roster
     // stages R1, R3).
     private static (int Bonus, int Penalty) MeleeDice(MatchState state, MeleeAttackDeclared e) =>
-        AttackDice.With(CounterDice(state, e.Attacker) + HordeDice(state, e.Attacker, e.Weapon) + GloryDice(state, e.Attacker), e.PenaltyDice, AttackDice.OwnDice(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Melee, e.Weapon), AttackKind.Melee));
+        AttackDice.With(CounterDice(state, e.Attacker) + DiveDice(state, e.Attacker) + HordeDice(state, e.Attacker, e.Weapon) + GloryDice(state, e.Attacker), e.PenaltyDice, AttackDice.OwnDice(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Melee, e.Weapon), AttackKind.Melee));
 
     // Roster stage R6c (U119): +1 DICE to the active model's Melee Attacks after a Counter-Charge this activation.
     internal static int CounterDice(MatchState state, ModelId attacker) => state.CounterCharging && state.ActiveModel == attacker ? 1 : 0;
+
+    // U173: +1 DICE to the next Melee Attack of a model whose Diving Charge succeeded (used up by that attack).
+    internal static int DiveDice(MatchState state, ModelId attacker) => state.DiveBonus.Contains(attacker) ? 1 : 0;
 
     // Roster stage R6d (U120): the ACTIONS taken by a Grind to Dust or a Trample attack.
     internal static ActionsTaken ActionAttackFlag(int weapon) => weapon == ModelProfile.TrampleWeapon ? ActionsTaken.Trample : ActionsTaken.Grind;
@@ -3306,13 +3383,13 @@ public static class Reducer
 
     // A move event halted by a Mine Marker: the model stops at the first halt instead of the end of its path, and the
     // rest of the move waits in MineStop. Before is the state the move started from.
-    private static MatchState HaltAtMine(MatchState before, MatchState after, ModelId id, ImmutableArray<Point2> path)
+    private static MatchState HaltAtMine(MatchState before, MatchState after, ModelId id, ImmutableArray<Point2> path, bool falls = true)
     {
-        if ((after.Mines.IsEmpty && after.Mined.IsEmpty) || path.IsDefaultOrEmpty)
+        if (path.IsDefaultOrEmpty)
         {
             return after;
         }
-        var stops = Board.MineStops(before, before.FindModel(id)!, path);
+        var stops = Board.MineStops(before, before.FindModel(id)!, path, falls);
         if (stops.IsEmpty)
         {
             return after;
@@ -3321,7 +3398,7 @@ public static class Reducer
         return TurnRules.WithModel(after, moved with { Position = stops[0].At }) with
         {
             // Rules 1.1 (U146): a MINED terrain piece needs no revealing: it is live.
-            MineStop = new MineStop(id, path, stops, Revealed: stops[0].Terrain, Live: stops[0].Terrain, EndsActivation: after.MustEndActivation),
+            MineStop = new MineStop(id, path, stops, Revealed: stops[0].Known, Live: stops[0].Known, EndsActivation: after.MustEndActivation),
             MustEndActivation = false,
         };
     }
@@ -3361,6 +3438,28 @@ public static class Reducer
         };
     }
 
+    // U172 (core rules p. 41): a jump down of 3" or more: an Injury Roll with +1 INJURY DICE for every full 3", the
+    // model's armour as usual, no Blood Markers spent (there is no attacker).
+    private static MatchState OnModelFell(MatchState state, ModelFell e)
+    {
+        Require(state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Fall > Length.Zero
+            && stop.Current.Marker == e.Tower && stop.Current.Fall == e.Drop && state.Pending is null,
+            "Only the model that just jumped down 3\" or more Falls.");
+        var model = state.FindModel(e.Model)!;
+        var armour = state.Setup!.ProfileOf(e.Model)!.Armour;
+        Require(e.Injury.NetDice == Towers.FallDice(e.Drop) && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([armour]) && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down),
+            "A Fall's Injury Roll has +1 INJURY DICE for every full 3\" and only the model's armour.");
+        Require(e.Tough == ToughSaves(state, model, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Spared == MementoSaves(state, model, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
+        Require(e.Warded == Wards(state, model, e.ResultMarkers), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
+        var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
+        var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        return TurnRules.WithModel(state, hurt) with
+        {
+            MineStop = hurt.Status == ModelStatus.Standing ? state.MineStop! with { Live = false } : null,
+        };
+    }
+
     private static MatchState OnMoveResumed(MatchState state, MoveResumed e)
     {
         Require(state.MineStop is { Revealed: true, Live: false } stop && stop.Model == e.Model && state.Pending is null && state.Phase == Phase.Activation,
@@ -3373,7 +3472,7 @@ public static class Reducer
         var at = next?.At ?? halted.Path[^1];
         return TurnRules.WithModel(state, model with { Position = at }) with
         {
-            MineStop = next is null ? null : halted with { Index = halted.Index + 1, Revealed = next.Terrain, Live = next.Terrain },
+            MineStop = next is null ? null : halted with { Index = halted.Index + 1, Revealed = next.Known, Live = next.Known },
             MustEndActivation = next is null && halted.EndsActivation,
         };
     }

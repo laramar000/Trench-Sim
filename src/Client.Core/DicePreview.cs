@@ -32,7 +32,7 @@ public sealed record DicePreview(
     public int TargetInjuryDice { get; init; }
 
     // The Success Roll's dice before markers, as the server rolls them: +DICE and -DICE cancel in pairs (p. 15).
-    public int HitNetDice => HitBonus + AimDice + CounterDice + HordeDice - HitPenalty + OwnHitDice;
+    public int HitNetDice => HitBonus + AimDice + CounterDice + DiveDice + HordeDice - HitPenalty + OwnHitDice;
 
     // Roster stage R6d (U120): Overwhelming Horde's +1 DICE per friend within 3".
     public int HordeDice { get; init; }
@@ -46,6 +46,9 @@ public sealed record DicePreview(
     // Roster stage R6c (U119): Mubarizun's +1 INJURY DICE against a TOUGH target, and Counter-Charge's +1 DICE on the hit roll.
     public int HuntDice { get; init; }
     public int CounterDice { get; init; }
+
+    // U173: +1 DICE on the next Melee Attack after a successful Diving Charge.
+    public int DiveDice { get; init; }
 
     // Roster stage R6a (U117): Finish the Fallen's +1 INJURY DICE at a Down target that is neither CULT nor DEMONIC.
     public int FinishDice { get; init; }
@@ -88,6 +91,7 @@ public sealed record DicePreview(
             TargetInjuryDice = AttackDice.TakenDice(setup.ProfileOf(target.Id)!, profile.AttackKeywords(kind)),
             HuntDice = AttackDice.HuntDice(profile, setup.ProfileOf(target.Id)!),
             CounterDice = kind == AttackKind.Melee ? TurnSequence.CounterDice(state, attacker.Id) : 0,
+            DiveDice = kind == AttackKind.Melee ? TurnSequence.DiveDice(state, attacker.Id) : 0,
             HordeDice = kind == AttackKind.Melee ? TurnSequence.HordeDice(state, attacker.Id, weapon) : 0,
             FinishDice = kind == AttackKind.Melee && profile.FinishesTheFallen && target.Status == ModelStatus.Down
                 && (setup.ProfileOf(target.Id)!.Traits & (ModelTraits.Cult | ModelTraits.Demonic)) == 0 ? 1 : 0,
@@ -192,6 +196,10 @@ public sealed record DicePreview(
         if (CounterDice > 0)
         {
             lines.Insert(0, $"Hit roll: +{CounterDice} DICE (Counter-Charge this activation, Warbands p. 87)");
+        }
+        if (DiveDice > 0)
+        {
+            lines.Insert(0, $"Hit roll: +{DiveDice} DICE (Diving Charge, core rules p. 41)");
         }
         if (HordeDice > 0)
         {

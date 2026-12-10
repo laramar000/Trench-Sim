@@ -652,6 +652,7 @@ public sealed class Interaction
             DecisionKind.FreeFight => _state.Retreat?.Model,
             DecisionKind.UseTalisman => _state.ActiveModel,
             DecisionKind.CarryOnCharge => _state.InProgress?.Actor,
+            DecisionKind.DivingCharge => _state.InProgress?.Actor,
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
@@ -714,6 +715,9 @@ public sealed class Interaction
             // Rules 1.1 (U164).
             BurstGut burst => new BarItem(BarKind.Decide, "Burst", $"{NameOf(holder)} bursts: an Injury Roll with -1 INJURY DICE and GAS for every other model within 3\", then it is taken Out of Action.", Command: burst),
             HoldGut hold => new BarItem(BarKind.Decide, "Hold", $"{NameOf(holder)} keeps its Bursting Gut for now.", Command: hold),
+            // U173.
+            DiveCharge dive => new BarItem(BarKind.Decide, "Diving Charge", $"{NameOf(holder)} dives: a Risky Success Roll. Pass: no Fall and +1 DICE on its next Melee Attack. Fail: Down, then the Fall.", Command: dive),
+            JumpCharge jump => new BarItem(BarKind.Decide, "Just jump", $"{NameOf(holder)} jumps down and makes the Falling Injury Roll where it lands.", Command: jump),
             // Rules 1.1 (U159).
             VanishTo vanish when _state.FindModel(holder)?.Position is { } vanishFrom => new BarItem(BarKind.Decide, $"Reappear {ScatterWords.Slip(vanishFrom, vanish.At)}",
                 $"{NameOf(holder)} reappears at {TablePoint.Of(vanish.At)} (Left-Hand Path).", Command: vanish),

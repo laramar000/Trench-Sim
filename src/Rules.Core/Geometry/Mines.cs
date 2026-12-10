@@ -20,9 +20,15 @@ public sealed record MineMarker
 // Where a move halts for a Mine Marker: the marker, the point, and the index in the move's waypoints of the first
 // waypoint still to go after it (the rest of the path is Waypoints[Next..]).
 // Rules 1.1 (U146): Terrain is true for a halt where the base first touches a MINED terrain piece (Marker is its id).
+// U172: Fall is the drop for a halt where a jump down of 3" or more lands (Marker is the tower's id); zero otherwise.
 public sealed record MineStopPoint(string Marker, Point2 At, int Next)
 {
     public bool Terrain { get; init; }
+
+    public Length Fall { get; init; }
+
+    // Needs no revealing: a MINED piece is live and a Fall always happens.
+    public bool Known => Terrain || Fall > Length.Zero;
 }
 
 // Mine Markers and Slaughter Mines (Trench Warfare, p. 162; U93). Integer arithmetic only.
@@ -151,7 +157,8 @@ public static class Mines
         IReadOnlyList<Point2> waypoints,
         IEnumerable<MineMarker> markers,
         IEnumerable<ModelBody> others,
-        IEnumerable<TerrainBlock>? mined = null)
+        IEnumerable<TerrainBlock>? mined = null,
+        bool falls = false)
     {
         ArgumentNullException.ThrowIfNull(battlefield);
         ArgumentNullException.ThrowIfNull(mover);
@@ -163,7 +170,7 @@ public static class Mines
         var reach = (Int128)(mover.Radius + MarkerRadius + TriggerRange).Thousandths;
 
         // Each marker's first entry: the leg (1-based, ending at points[leg]) and a fraction no later than the exact one.
-        var entries = new List<(int Leg, ExactMath.Ratio T, string Id, bool Terrain)>();
+        var entries = new List<(int Leg, ExactMath.Ratio T, string Id, bool Terrain, Length Fall)>();
         foreach (var marker in markers)
         {
             var inside = IsWithin(points[0], mover.Radius, marker.At);
@@ -171,7 +178,7 @@ public static class Mines
             {
                 if (!inside && Entry(points[leg - 1], points[leg], marker.At, reach) is { } t)
                 {
-                    entries.Add((leg, t, marker.Id, false));
+                    entries.Add((leg, t, marker.Id, false, Length.Zero));
                     break;
                 }
                 inside = IsWithin(points[leg], mover.Radius, marker.At);
@@ -185,10 +192,21 @@ public static class Mines
             {
                 if (!touching && TouchEntry(points[leg - 1], points[leg], piece, mover.Radius) is { } t)
                 {
-                    entries.Add((leg, t, piece.Id, true));
+                    entries.Add((leg, t, piece.Id, true, Length.Zero));
                     break;
                 }
                 touching = Touches(piece, points[leg], mover.Radius);
+            }
+        }
+        // U172: a jump down of 3" or more halts where it lands (the end of its leg) for the Fall.
+        if (falls)
+        {
+            for (var leg = 1; leg < points.Count; leg++)
+            {
+                if (Towers.JumpDrop(battlefield, mover.Radius, points[leg - 1], points[leg]) is var drop && drop >= Towers.FallHeight)
+                {
+                    entries.Add((leg, ExactMath.Ratio.Of(1, 1), Towers.TowerAt(battlefield, points[leg - 1])!.Id, false, drop));
+                }
             }
         }
         entries.Sort((a, b) =>
@@ -207,14 +225,14 @@ public static class Mines
         (int Leg, ExactMath.Ratio T) last = (0, ExactMath.Ratio.Of(1, 1));
         var lastAt = points[0];
         var lastNext = 0;
-        foreach (var (leg, t, id, terrain) in entries)
+        foreach (var (leg, t, id, terrain, fall) in entries)
         {
             var (at, key, next) = StopFor(battlefield, mover.Radius, points, bodies, leg, t);
             if (Compare(key, last) < 0)
             {
                 (at, key, next) = (lastAt, last, lastNext);
             }
-            stops.Add(new MineStopPoint(id, at, next) { Terrain = terrain });
+            stops.Add(new MineStopPoint(id, at, next) { Terrain = terrain, Fall = fall });
             (last, lastAt, lastNext) = (key, at, next);
         }
         return stops.MoveToImmutable();
@@ -267,6 +285,11 @@ public static class Mines
         var b = points[leg];
         var level = Towers.ElevationAt(battlefield, a) == Towers.ElevationAt(battlefield, b);
         var at = PointAt(a, b, t);
+        if (!level && t == ExactMath.Ratio.Of(1, 1) && CanStand(battlefield, radius, b, others))
+        {
+            // U172: a Fall halts where the jump down lands, the end of its leg.
+            return (b, (leg, t), leg);
+        }
         if (level && CanStand(battlefield, radius, at, others))
         {
             // At the leg's start the remaining waypoints are the same as part-way along it.

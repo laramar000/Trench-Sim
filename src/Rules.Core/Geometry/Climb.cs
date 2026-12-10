@@ -32,19 +32,20 @@ public sealed record Ladder
 // What makes a walkable High platform a tower: its height and its ladders (towers proposal, stage T1). A model reaches
 // or leaves the platform by a ladder, or since stage T6 by climbing straight up or down a side with a Risky Success Roll
 // (p. 39, U75); jumping down is not built (U68). It stands either wholly on the platform or wholly off
-// it (U67). Heights must be over 1" (lower terrain is Open, p. 39) and under 3" (from 3" the Elevated position bonus,
-// p. 43, and Falling, p. 41, would apply, and neither is built; U69).
+// it (U67). Heights must be over 1" (lower terrain is Open, p. 39) and at most 12" (U172: a jump down of 3" or more
+// is a Fall, p. 41, an Injury Roll with +1 INJURY DICE per full 3").
 public sealed record Climb
 {
     public static readonly Length MinHeightExclusive = Length.Inch;
-    public static readonly Length MaxHeightExclusive = Length.FromInches(3);
+    // U172: towers up to 12" (The High Ground asks for 6" and more); from 3" a jump down is a Fall.
+    public static readonly Length MaxHeightExclusive = Length.FromInches(13);
 
     public Climb(Length height, IEnumerable<Ladder> ladders)
     {
         ArgumentNullException.ThrowIfNull(ladders);
         if (height <= MinHeightExclusive || height >= MaxHeightExclusive)
         {
-            throw new ArgumentOutOfRangeException(nameof(height), "A tower must be over 1\" high (lower terrain is Open, p. 39) and under 3\" (the Elevated position and Falling rules for 3\" or more are not built).");
+            throw new ArgumentOutOfRangeException(nameof(height), "A tower must be over 1\" high (lower terrain is Open, p. 39) and at most 12\" (U172).");
         }
         Height = height;
         Ladders = ladders.OrderBy(l => l.Id, StringComparer.Ordinal).ToImmutableArray();
@@ -147,6 +148,25 @@ public static class Towers
         }
         return false;
     }
+
+    // U172 (Jumping Down and Falling, core rules p. 41): a jump down of 3" or more is a Fall.
+    public static readonly Length FallHeight = Length.FromInches(3);
+
+    // U172: the drop of a leg from a tower's platform to the ground that is a jump down (not the leg of one of its
+    // ladders); zero for any other leg.
+    public static Length JumpDrop(Battlefield battlefield, Length radius, Point2 from, Point2 to)
+    {
+        ArgumentNullException.ThrowIfNull(battlefield);
+        if (TowerAt(battlefield, from) is not { Climb: { } climb } tower || TowerAt(battlefield, to) is not null)
+        {
+            return Length.Zero;
+        }
+        var rect = tower.Footprint.Bounds;
+        return climb.Ladders.Any(l => Climb.Foot(rect, l, radius) == to && Climb.Top(rect, l, radius) == from) ? Length.Zero : climb.Height;
+    }
+
+    // U172: the INJURY DICE a Fall adds: +1 for every full 3".
+    public static int FallDice(Length drop) => (int)(drop.Thousandths / FallHeight.Thousandths);
 
     // The tower whose platform holds the centre strictly inside, if any.
     public static TerrainBlock? TowerAt(Battlefield battlefield, Point2 centre)

@@ -104,6 +104,8 @@ public static class ActionHints
         HoldClaws => "Stay where it is",
         BurstGut => "Burst the Bursting Gut now",
         HoldGut => "Keep the Bursting Gut",
+        DiveCharge => "Make it a Diving Charge",
+        JumpCharge => "Just jump down",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",
         VanishModel v => $"Vanish by the Left-Hand Path ({(v.Dash ? "Dash" : "Move")})",
         CloakInjury => "Cast Oracle Beast Cloak: the Injury Roll is No Effect",

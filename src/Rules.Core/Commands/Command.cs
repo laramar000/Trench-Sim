@@ -139,6 +139,12 @@ public sealed record HoldClaws(Seat Seat) : Command;
 
 // Rules 1.1 (U164): an enemy ended a move within 3" of a Bursting Gut: BurstGut bursts it now, HoldGut keeps it.
 public sealed record BurstGut(Seat Seat) : Command;
+
+// U173: a charge jumping down 3" or more into contact: DiveCharge makes it a Diving Charge (a Risky Success Roll), JumpCharge
+// a plain jump (the Falling Injury Roll where it lands).
+public sealed record DiveCharge(Seat Seat) : Command;
+
+public sealed record JumpCharge(Seat Seat) : Command;
 public sealed record HoldGut(Seat Seat) : Command;
 
 // Rules 1.1 (U159): an Injury Roll for a model with Oracle Beast Cloak was rolled; its player casts the spell (the result

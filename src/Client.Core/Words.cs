@@ -55,6 +55,7 @@ public static class Words
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
+        DecisionKind.DivingCharge => "make the charge a Diving Charge (a Risky roll instead of the Fall), or just jump down",
         DecisionKind.Burst => "burst the Bursting Gut now that an enemy ended a move within 3\", or hold it",
         DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",

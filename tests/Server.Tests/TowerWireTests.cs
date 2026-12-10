@@ -49,8 +49,8 @@ public class TowerWireTests
     [Fact]
     public void ABadTowerOnTheWireIsAnInvalidValue()
     {
-        var text = Encoded(ClaimNoMansLand.CreateTowersSetup(Plain().Models)).Replace("\"height\":2000", "\"height\":3000", StringComparison.Ordinal);
-        Assert.Contains("\"height\":3000", text, StringComparison.Ordinal);
+        var text = Encoded(ClaimNoMansLand.CreateTowersSetup(Plain().Models)).Replace("\"height\":2000", "\"height\":13000", StringComparison.Ordinal);
+        Assert.Contains("\"height\":13000", text, StringComparison.Ordinal);
         Assert.Null(Codec.ParseServer(Encoding.UTF8.GetBytes(text), out var failure));
         Assert.NotNull(failure);
     }
