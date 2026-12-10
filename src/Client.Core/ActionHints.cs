@@ -102,6 +102,8 @@ public static class ActionHints
         StayPut => "Stay where it is",
         ClawStep c => $"Move on with the Abyssal Claws to {TablePoint.Of(c.At)}",
         HoldClaws => "Stay where it is",
+        BurstGut => "Burst the Bursting Gut now",
+        HoldGut => "Keep the Bursting Gut",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",
         VanishModel v => $"Vanish by the Left-Hand Path ({(v.Dash ? "Dash" : "Move")})",
         CloakInjury => "Cast Oracle Beast Cloak: the Injury Roll is No Effect",

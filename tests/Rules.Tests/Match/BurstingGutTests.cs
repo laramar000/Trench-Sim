@@ -62,4 +62,45 @@ public class BurstingGutTests
         var injuries = masked.Do(new TriggerMartyrdom(Seat.One, A(1)), [.. hitOrder.SelectMany(_ => new[] { 2, 2, 6 })]).Events.OfType<InjuryRolled>().ToList();
         Assert.Equal(0, injuries.Single(i => i.Target == B(1)).ExtraMarkers);
     }
+    // U164: Seat Two's B1 (18, 10) is activated; the Thrall A1 (10, 10) waits; A2 and the rest are far off.
+    private static BoardPlay Waiting()
+    {
+        var play = new BoardPlay(2, id => id == A(1) ? Thrall : Brawler).ToActivation(Seat.Two);
+        play.Put(A(1), "10", "10").Put(B(1), "18", "10").Put(A(2), "2", "30").Put(B(2), "30", "30");
+        play.Do(new ActivateModel(Seat.Two, B(1)));
+        return play;
+    }
+
+    [Fact]
+    [Trait("Rule", "U164 Bursting Gut: an enemy that ends a move within 3\" lets the Thrall's player burst it then")]
+    public void AnEnemyEndingAMoveCloseCanBeBurstOn()
+    {
+        var play = Waiting();
+        var moved = play.Do(new MoveModel(Seat.Two, B(1), Path(("12.5", "10")))).Events;
+        Assert.Equal(new DecisionRequested(DecisionKind.Burst, Seat.One), moved.Last());
+        play.Refused(new BurstGut(Seat.Two), ReasonCode.NotYourTurn);
+        // B1's roll: 3 dice, -1 INJURY DICE: 6, 6, 1 keeps 1 and 6 = 7, Down.
+        var events = play.Do(new BurstGut(Seat.One), 6, 6, 1).Events;
+        Assert.Equal(A(1), events.OfType<MartyrdomTriggered>().Single().Model);
+        Assert.Equal(B(1), events.OfType<InjuryRolled>().Single().Target);
+        Assert.Equal(A(1), events.OfType<GutSpent>().Single().Model);
+        Assert.Equal((ModelStatus.OutOfAction, ModelStatus.Down), (play.M(A(1)).Status, play.M(B(1)).Status));
+        Assert.Contains(events, e => e is ActivationEnded { Model: var m, Reason: ActivationEndReason.TakenDown } && m == B(1));
+    }
+
+    [Fact]
+    [Trait("Rule", "U164 Bursting Gut: the Thrall's player may hold it; a move that ends further away asks nothing")]
+    public void TheGutCanBeHeld()
+    {
+        var play = Waiting();
+        play.Do(new MoveModel(Seat.Two, B(1), Path(("16", "10"))));
+        Assert.Null(play.State.Pending);
+        var dashed = play.Do(new DashModel(Seat.Two, B(1), Path(("12.5", "10"))), 6, 6).Events;
+        Assert.Equal(new DecisionRequested(DecisionKind.Burst, Seat.One), dashed.Last());
+        var held = play.Do(new HoldGut(Seat.One)).Events;
+        Assert.Equal(new GutHeld(A(1)), held.OfType<GutHeld>().Single());
+        Assert.Null(play.State.Pending);
+        Assert.Equal((ModelStatus.Standing, (ModelId?)B(1)), (play.M(A(1)).Status, play.State.ActiveModel));
+    }
 }
+

@@ -110,6 +110,10 @@ public static class StateHash
         {
             Line(sb, "clawsOwed", $"{claws.Model.Value}:{claws.Target.Value}");
         }
+        if (!state.GutsOwed.IsDefaultOrEmpty)
+        {
+            Line(sb, "gutsOwed", string.Join(";", state.GutsOwed.Select(m => m.Value)));
+        }
         if (!state.ClawsUsed.IsDefaultOrEmpty)
         {
             Line(sb, "clawsUsed", string.Join(";", state.ClawsUsed.Select(m => m.Value)));

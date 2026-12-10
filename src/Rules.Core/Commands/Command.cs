@@ -137,6 +137,10 @@ public sealed record StayPut(Seat Seat) : Command;
 public sealed record ClawStep(Seat Seat, Point2 At) : Command;
 public sealed record HoldClaws(Seat Seat) : Command;
 
+// Rules 1.1 (U164): an enemy ended a move within 3" of a Bursting Gut: BurstGut bursts it now, HoldGut keeps it.
+public sealed record BurstGut(Seat Seat) : Command;
+public sealed record HoldGut(Seat Seat) : Command;
+
 // Rules 1.1 (U159): an Injury Roll for a model with Oracle Beast Cloak was rolled; its player casts the spell (the result
 // becomes No Effect, 3 SIN MARKERS) or keeps the roll.
 public sealed record CloakInjury(Seat Seat) : Command;

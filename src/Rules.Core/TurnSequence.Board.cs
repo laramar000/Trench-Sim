@@ -746,6 +746,8 @@ public static partial class TurnSequence
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
             ClawStep c => (DecisionKind.ClawMove, c.Seat),
             HoldClaws c => (DecisionKind.ClawMove, c.Seat),
+            BurstGut c => (DecisionKind.Burst, c.Seat),
+            HoldGut c => (DecisionKind.Burst, c.Seat),
             CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
             KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
             VanishTo c => (DecisionKind.VanishTo, c.Seat),
@@ -1017,6 +1019,15 @@ public static partial class TurnSequence
             }
             case HoldClaws:
                 run.Emit(new ClawsHeld(state.ClawsOwed!.Model));
+                break;
+            case BurstGut:
+            {
+                var (hit, close) = Board.MartyrdomHits(state, state.FindModel(state.GutsOwed[0])!);
+                run.Emit(new MartyrdomTriggered(state.GutsOwed[0], hit, close));
+                break;
+            }
+            case HoldGut:
+                run.Emit(new GutHeld(state.GutsOwed[0]));
                 break;
             case CloakInjury:
             {

@@ -135,6 +135,7 @@ public static class Reducer
             FiendOrdered x => OnFiendOrdered(state, x),
             CommandEnded x => OnCommandEnded(state, x),
             GutSpent x => OnGutSpent(state, x),
+            GutHeld x => OnGutHeld(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -147,6 +148,8 @@ public static class Reducer
         next = Burns(state, e, next);
         // Rules 1.1 Absorb (U141).
         next = Absorbs(state, next);
+        // Rules 1.1 (U164): a move that ended within 3" of an enemy Bursting Gut.
+        next = GutsDue(e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
     }
@@ -304,14 +307,18 @@ public static class Reducer
 
     // Roster stage R5j (U115): a Trigger Martyrdom Device ACTION, once per game: the models within 3" (itself last) and
     // the others within 1", worked out again from the positions; then the first one's Injury Roll.
+    // Rules 1.1 (U164): a Bursting Gut may also burst when its player is asked after an enemy's move (not its ACTION).
     private static MatchState OnMartyrdomTriggered(MatchState state, MartyrdomTriggered e)
     {
-        var model = Active(state, e.Model, "A Martyrdom Device");
+        var reacting = state.Pending is { Kind: DecisionKind.Burst } && !state.GutsOwed.IsDefaultOrEmpty && state.GutsOwed[0] == e.Model;
+        var model = reacting ? state.FindModel(e.Model)! : Active(state, e.Model, "A Martyrdom Device");
         Require(state.InProgress is null && state.Retreat is null, "A Martyrdom Device waits for the last action to finish.");
         Require(MartyrdomRefusal(state, model) is null, "Only a model with a Martyrdom Device not yet detonated can trigger it, standing on the battlefield.");
         var (hit, close) = Board.MartyrdomHits(state, model);
         Require(hit.SequenceEqual(e.Hit) && close.SequenceEqual(e.Close), "The device hits exactly the models within 3\" (its bearer last); +1 INJURY DICE for the others within 1\".");
-        var spent = TurnRules.WithModel(state, model with { MartyrdomSpent = true }) with { Actions = state.Actions | ActionsTaken.Trigger, AttacksLeft = null };
+        var spent = reacting
+            ? TurnRules.WithModel(state, model with { MartyrdomSpent = true }) with { Pending = null, GutsOwed = state.GutsOwed.RemoveAt(0) }
+            : TurnRules.WithModel(state, model with { MartyrdomSpent = true }) with { Actions = state.Actions | ActionsTaken.Trigger, AttacksLeft = null };
         var progress = new RollInProgress(RollStage.InjuryRoll, e.Model, Martyrdom: true, MartyrClose: e.Close, Gut: state.Setup!.ProfileOf(e.Model)!.BurstingGut);
         return spent with { InProgress = NextBlastRoll(spent, progress, e.Hit) };
     }
@@ -790,6 +797,10 @@ public static class Reducer
             case DecisionKind.OracleCloak:
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
                     "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
+                break;
+            case DecisionKind.Burst:
+                Require(!state.GutsOwed.IsDefaultOrEmpty && state.FindModel(state.GutsOwed[0])!.Seat == e.Seat,
+                    "Only the player of a Bursting Gut an enemy just ended a move within 3\" of is asked.");
                 break;
             case DecisionKind.ClawMove:
                 Require(state.ClawsOwed is { } clawer && state.FindModel(clawer.Model)!.Seat == e.Seat,
@@ -2073,6 +2084,56 @@ public static class Reducer
                 && state.AttacksLeft is not { Free: false, Next.Length: > 0 });
 
     // Rules 1.1 (U156): the Bursting Gut's own turn in its queue: no roll, the Thrall is taken Out of Action.
+    // Rules 1.1 (U164): the Thrall's player keeps its Bursting Gut this time.
+    private static MatchState OnGutHeld(MatchState state, GutHeld e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.Burst } && !state.GutsOwed.IsDefaultOrEmpty && state.GutsOwed[0] == e.Model,
+            "A Bursting Gut is kept only when its player is asked.");
+        return state with { Pending = null, GutsOwed = state.GutsOwed.RemoveAt(0) };
+    }
+
+    // Rules 1.1 (U164): the model whose move an event ends, or null.
+    internal static ModelId? MoverOf(GameEvent e) => e switch
+    {
+        ModelMoved m => m.Model,
+        ChargeMoved c => c.Model,
+        RetreatResolved { Moved: true } r => r.Model,
+        ChargeCarriedOn c => c.Model,
+        TimeSlipped t => t.Model,
+        ClawMoved c => c.Model,
+        ModelVanished v => v.Model,
+        PuppetMoved p => p.Model,
+        RallyMoved r => r.Model,
+        TimeSplit t => t.Model,
+        _ => null,
+    };
+
+    // Rules 1.1 (U164): a Thrall whose Bursting Gut its player may burst now: unspent, standing on the battlefield.
+    internal static bool GutReady(MatchState state, ModelState thrall) =>
+        state.Setup?.ProfileOf(thrall.Id) is { BurstingGut: true } && !thrall.MartyrdomSpent && thrall.Status == ModelStatus.Standing && thrall.Position is not null;
+
+    // After every event: the Thralls still owed a question that can still burst; and, when a standing enemy has just ended
+    // a move within 3" of a ready Thrall, that Thrall is owed one (each once until answered).
+    private static MatchState GutsDue(GameEvent e, MatchState next)
+    {
+        if (next.Setup is null || next.Phase == Phase.Ended)
+        {
+            return next.GutsOwed.IsDefaultOrEmpty ? next : next with { GutsOwed = [] };
+        }
+        var owed = next.GutsOwed.IsDefaultOrEmpty ? [] : next.GutsOwed.Where(t => next.FindModel(t) is { } m && GutReady(next, m)).ToImmutableArray();
+        if (MoverOf(e) is { } mover && next.FindModel(mover) is { Status: ModelStatus.Standing } moved && Board.BodyOf(next, moved) is { } body)
+        {
+            foreach (var thrall in next.Models.Where(m => m.Seat != moved.Seat && GutReady(next, m) && !owed.Contains(m.Id)
+                && Board.BodyOf(next, m) is { } gut && Measure.IsWithin(gut, body, GutReach)))
+            {
+                owed = owed.Add(thrall.Id);
+            }
+        }
+        return owed.SequenceEqual(next.GutsOwed.IsDefault ? [] : next.GutsOwed) ? next : next with { GutsOwed = owed };
+    }
+
+    private static readonly Length GutReach = Length.FromInches(3);
+
     private static MatchState OnGutSpent(MatchState state, GutSpent e)
     {
         Require(state.InProgress is { Stage: RollStage.InjuryRoll } p && BearerTakenOut(state, p) && p.Actor == e.Model && p.Target == e.Model && p.BlastQueue.IsDefaultOrEmpty,

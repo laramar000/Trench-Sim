@@ -1068,5 +1068,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   INJURY DICE on enemies within 1", bearer `GutSpent`; Feeble Flailing loses its -1) and U163 Al-inbiq Kit (`Mends`,
   `SelfActionKind.Mend`, Risky, D3 markers off an ARTIFICIAL friend within 1", new `ModelTraits.Artificial`); both were
   already priced in our lists (10 and 15 ducats; the audit's "no price" note was wrong). Gas Grenades: 10 ducats in all
-  three 1.0.2 armouries, kept. Tests `MendTests`, `MartyrdomTests.AMinehelm...`, readiness. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
-  spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.
+  three 1.0.2 armouries, kept. Tests `MendTests`, `MartyrdomTests.AMinehelm...`, readiness.   Then U164 Bursting Gut reaction: an enemy ending any move within 3" of a standing Thrall gives its player
+  `DecisionKind.Burst` (`BurstGut`/`HoldGut`, `GutHeld`, `MatchState.GutsOwed`, `Reducer.GutsDue` after every event);
+  the burst uses no ACTION; player's choice is our reading. Tests `BurstingGutTests` (+2). The Shadow Hunter's three
+  spells were already built (U155, U159, U161). Next: Court Sin variant spells, jumping and falling, mercenaries,
+  scenarios, oval bases.

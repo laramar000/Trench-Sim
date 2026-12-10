@@ -71,11 +71,22 @@ public sealed class Bot(Random rng)
             DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
             // Rules 1.1 (U158): a claw move that lets it fight again first, then any move, else stay.
+            // Rules 1.1 (U164): burst when it would hit more enemies than friends.
+            DecisionKind.Burst => legal.OrderBy(c => c is BurstGut == GutPays(state) ? 0 : 1),
             DecisionKind.ClawMove => legal.OrderBy(c => c is ClawStep step && Rules.Core.TurnSequence.ClawFightsAgainAt(state, state.ClawsOwed!, step.At) ? 0 : c is ClawStep ? 1 : 2),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
             _ => legal.OrderBy(_ => rng.Next()),
         };
+    }
+
+    // Rules 1.1 (U164): a burst now would hit more enemies than friends (the Thrall itself not counted).
+    private static bool GutPays(MatchState state)
+    {
+        var thrall = state.FindModel(state.GutsOwed[0])!;
+        var (hit, _) = Rules.Core.TurnSequence.MartyrdomHits(state, thrall.Id);
+        var others = hit.Where(h => h != thrall.Id).Select(h => state.FindModel(h)!).ToList();
+        return others.Count(m => m.Seat != thrall.Seat) > others.Count(m => m.Seat == thrall.Seat);
     }
 
     private static long NearestEnemyDistance(MatchState state, Point2 at) =>

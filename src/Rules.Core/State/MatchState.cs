@@ -28,6 +28,7 @@ public enum DecisionKind
     SerpentMoon,               // an Injury Roll against a model with Blessing of the Serpent Moon: cast it, at 2, 4 or 6? (rules 1.1, U152)
     FiendOrder,                // Slavemaster was cast on a Chain Fiend: which command it is given (rules 1.1, U153)
     ClawMove,                  // Abyssal Claws took a target Down or Out of Action: may the model move 3"? (rules 1.1, U158)
+    Burst,                     // an enemy ended a move within 3" of a Bursting Gut: its player chooses whether it bursts (rules 1.1, U164)
     VanishTo,                  // Left-Hand Path was cast for a Move or Dash: where the model reappears (rules 1.1, U161)
     OracleCloak,               // an Injury Roll for a model with Oracle Beast Cloak was rolled: cast it so the result is No Effect? (rules 1.1, U159)
 }
@@ -389,6 +390,10 @@ public sealed record MatchState
     public ClawsDue? ClawsOwed { get; init; }
 
     public ImmutableArray<ModelId> ClawsUsed { get; init; } = [];
+
+    // Rules 1.1 (U164): an enemy just ended a move within 3" of these Thralls with an unspent Bursting Gut: each one's
+    // player is asked, in order, whether it bursts. Hashed when set.
+    public ImmutableArray<ModelId> GutsOwed { get; init; } = [];
 
     // Rules 1.1 (U159): an Injury Roll already rolled for a model with Oracle Beast Cloak, waiting for its player to cast
     // the spell or not (InjuryForeseen); the InjuryRolled that follows keeps these dice. CloaksUsed: the models that cast

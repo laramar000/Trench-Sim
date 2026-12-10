@@ -38,6 +38,7 @@ public static class Narrator
         TimeSlipDeclined t => $"  {t.Model} stays where it is.",
         ClawMoved c => $"  {c.Model} moves {c.From} to {c.At} with its Abyssal Claws (no free strikes){(c.FightsAgain ? " and may fight again" : "")}.",
         ClawsHeld c => $"  {c.Model} stays where it is (no Abyssal Claws move).",
+        GutHeld g => $"  {g.Model} keeps its Bursting Gut.",
         VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
         ModelVanished v => $"  {v.Model} reappears at {v.At} (from {v.From}).",
         InjuryForeseen f => $"  Injury Roll for {f.Target} rolled first: {f.Injury.Total}, {f.Injury.Outcome} (Oracle Beast Cloak may make it No Effect).",

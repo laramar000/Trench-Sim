@@ -786,6 +786,9 @@ public sealed record CommandEnded(ModelId Fiend) : GameEvent;
 // Rules 1.1 (U156): a Bursting Gut has hit every other model within 3": its Thrall is taken Out of Action.
 public sealed record GutSpent(ModelId Model) : GameEvent;
 
+// Rules 1.1 (U164): a Bursting Gut kept when an enemy ended a move within 3" (a burst is a MartyrdomTriggered).
+public sealed record GutHeld(ModelId Model) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.

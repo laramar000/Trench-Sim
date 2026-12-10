@@ -650,6 +650,7 @@ public sealed class Interaction
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
+            DecisionKind.Burst => _state.GutsOwed.IsDefaultOrEmpty ? null : _state.GutsOwed[0],
             DecisionKind.OracleCloak => _state.Foreseen?.Target,
             DecisionKind.VanishTo => _state.Vanishing,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
@@ -705,6 +706,9 @@ public sealed class Interaction
             ClawStep step when _state.FindModel(holder)?.Position is { } clawFrom => new BarItem(BarKind.Decide, $"Claws {ScatterWords.Slip(clawFrom, step.At)}",
                 $"{NameOf(holder)} moves in a straight line to {TablePoint.Of(step.At)} with its Abyssal Claws (no free strikes){(TurnSequence.ClawFightsAgainAt(_state, _state.ClawsOwed!, step.At) ? "; it may fight again there" : "")}.", Command: step),
             HoldClaws hold => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: hold),
+            // Rules 1.1 (U164).
+            BurstGut burst => new BarItem(BarKind.Decide, "Burst", $"{NameOf(holder)} bursts: an Injury Roll with -1 INJURY DICE and GAS for every other model within 3\", then it is taken Out of Action.", Command: burst),
+            HoldGut hold => new BarItem(BarKind.Decide, "Hold", $"{NameOf(holder)} keeps its Bursting Gut for now.", Command: hold),
             // Rules 1.1 (U159).
             VanishTo vanish when _state.FindModel(holder)?.Position is { } vanishFrom => new BarItem(BarKind.Decide, $"Reappear {ScatterWords.Slip(vanishFrom, vanish.At)}",
                 $"{NameOf(holder)} reappears at {TablePoint.Of(vanish.At)} (Left-Hand Path).", Command: vanish),

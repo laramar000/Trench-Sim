@@ -51,6 +51,7 @@ public static class EventModels
             TimeSlipped t => [t.Model],
             ClawMoved c => [c.Model],
             ClawsHeld c => [c.Model],
+            GutHeld g => [g.Model],
             InjuryForeseen f => [f.Target],
             VanishDeclared v => [v.Model],
             ModelVanished v => [v.Model],
