@@ -102,6 +102,8 @@ public static class ActionHints
         StayPut => "Stay where it is",
         ClawStep c => $"Move on with the Abyssal Claws to {TablePoint.Of(c.At)}",
         HoldClaws => "Stay where it is",
+        CloakInjury => "Cast Oracle Beast Cloak: the Injury Roll is No Effect",
+        KeepInjury => "Keep the Injury Roll",
         PullStrings p => $"Move the Puppet Master's model to {TablePoint.Of(p.At)}",
         SplitThroughTime s => $"{names.Of(s.Model)} splits through time to {names.Of(s.Target)}",
         SpendBlessings b => b.Count == 0 ? "Spend no Blessing Markers" : $"Spend {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}",

@@ -137,6 +137,11 @@ public sealed record StayPut(Seat Seat) : Command;
 public sealed record ClawStep(Seat Seat, Point2 At) : Command;
 public sealed record HoldClaws(Seat Seat) : Command;
 
+// Rules 1.1 (U159): an Injury Roll for a model with Oracle Beast Cloak was rolled; its player casts the spell (the result
+// becomes No Effect, 3 SIN MARKERS) or keeps the roll.
+public sealed record CloakInjury(Seat Seat) : Command;
+public sealed record KeepInjury(Seat Seat) : Command;
+
 // Rules 1.1 (U145): answers the SpendBlessings decision: spend Count of the model's BLESSING MARKERS (0 for none): +1
 // DICE each on its own Success Roll, -1 INJURY DICE each on an Injury Roll against it.
 public sealed record SpendBlessings(Seat Seat, int Count) : Command;

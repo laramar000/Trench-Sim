@@ -254,6 +254,9 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U159): Oracle Beast Cloak, a spell (cost 3): once per Turn, after an Injury Roll for this model, its result becomes No Effect.
+    public bool OracleCloak { get; init; }
+
     // Rules 1.1 Abyssal Claws (U158): its Melee Weapon (weapon 0) is the claws: once per Turn, after an attack with them takes a target Down or Out of Action in its own activation, it may move up to 3" with no free strikes, and fight again within 1" of another enemy.
     public bool AbyssalClaws { get; init; }
 
@@ -667,6 +670,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,
@@ -759,6 +763,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,
@@ -851,6 +856,7 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                OracleCloak = OracleCloak,
                 AbyssalClaws = AbyssalClaws,
                 ElementalChange = ElementalChange,
                 BurstingGut = BurstingGut,

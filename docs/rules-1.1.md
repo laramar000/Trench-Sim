@@ -130,7 +130,7 @@ enough, the item is flagged, not guessed.
 |---|---|---|
 | Alchemical Fire | Bearer's attacks not affected by NEGATE FIRE (1.1 changelog) | Done (U154) |
 | Shadow Hunter: Shadow-walker | Cost 2, before it Retreats no free strikes | Done (U155) |
-| Shadow Hunter: Oracle Beast Cloak | Cost 3, once per turn after an Injury Roll for it, the result becomes No Effect | Not built: the engine asks every decision before a roll; a choice after an Injury Roll is seen needs a new step in the roll |
+| Shadow Hunter: Oracle Beast Cloak | Cost 3, once per turn after an Injury Roll for it, the result becomes No Effect | Built (U159): the roll is shown first (`InjuryForeseen`), then its player casts or keeps it; not after a mine (no Injury Roll event there) |
 | Shadow Hunter: Left-Hand Path | Cost 2, on a Move or Dash it reappears up to 24" away, over 1" from enemies, "closer to the target if charging" | Blocked: the summary does not say what counts as the move's length or how a charge uses it; page text needed |
 | Court variant spells (Coveted Position, What is Yours is Mine, Call of the Flesh, Exquisite Pain, Light of the Fallen, Too Proud to Fall, Charm of Acedia, Uncaring Gluttony) | One-line summaries written before 1.1's SIN MARKERS; one has none | Blocked: page text needed (costs, ranges, timing) |
 | Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Built (U157): +1 DICE from the owner's pasted text; the element in play is `ModelState.Element` |

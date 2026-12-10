@@ -697,6 +697,8 @@ public static partial class TurnSequence
             StayPut c => (DecisionKind.TimeSlip, c.Seat),
             ClawStep c => (DecisionKind.ClawMove, c.Seat),
             HoldClaws c => (DecisionKind.ClawMove, c.Seat),
+            CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
+            KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             PervertLaw c => (DecisionKind.Perversion, c.Seat),
             CastSpell c => (DecisionKind.CastSpell, c.Seat),
@@ -962,6 +964,15 @@ public static partial class TurnSequence
             }
             case HoldClaws:
                 run.Emit(new ClawsHeld(state.ClawsOwed!.Model));
+                break;
+            case CloakInjury:
+            {
+                var cloaked = state.Foreseen!.Target;
+                run.Emit(new SpellCast(cloaked, SpellKind.OracleCloak, 3, Reducer.SinsFor(state, cloaked, 3)!.Value));
+                break;
+            }
+            case KeepInjury:
+                run.Emit(new SpellDeclined(state.Foreseen!.Target, SpellKind.OracleCloak));
                 break;
             case PullStrings c:
             {
@@ -1299,15 +1310,24 @@ public static partial class TurnSequence
                 var weapon = Reducer.AttackProfile(s, progress);
                 var modifiers = Reducer.InjuryModifiers(s, progress, target.Id);
                 // Roster stage R5j (U115): a Martyrdom Device's bearer rolls 4D6 added together.
-                var injury = InjuryRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
+                // Rules 1.1 (U159): a roll already shown for Oracle Beast Cloak keeps its dice.
+                var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
                     deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
                     bloodbath: progress.Bloodbath);
+                if (s.Foreseen is null && injury.Outcome != InjuryOutcome.NoEffect && Reducer.CloakReady(s, target.Id))
+                {
+                    run.Emit(new InjuryForeseen(target.Id, injury));
+                    run.Emit(new DecisionRequested(DecisionKind.OracleCloak, target.Seat));
+                    return true;
+                }
+                var cloak = s.Foreseen is { Cloaked: true };
                 var rolled = new InjuryRolled(actor.Id, target.Id, injury)
                 {
                     Bloodbath = progress.Bloodbath,
                     ExtraMarkers = AttackDice.ExtraMarkers(weapon, progress.Kind, s.Setup!.ProfileOf(target.Id)!),
-                    Tough = Reducer.ToughSaves(s, target, injury.Outcome),
-                    Spared = Reducer.MementoSaves(s, target, injury.Outcome),
+                    Tough = !cloak && Reducer.ToughSaves(s, target, injury.Outcome),
+                    Spared = !cloak && Reducer.MementoSaves(s, target, injury.Outcome),
+                    Cloaked = cloak,
                 };
                 rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
                 // Rules 1.1 (U150): Mortal Suffering.

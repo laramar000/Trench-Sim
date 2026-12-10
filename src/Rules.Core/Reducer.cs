@@ -83,7 +83,7 @@ public static class Reducer
             PointAttackDeclared x => OnPointAttackDeclared(state, x),
             PointSuccessRolled x => OnPointSuccessRolled(state, x),
             PointBlastHit x => OnPointBlastHit(state, x),
-            InjuryRolled x => Claws(state, OnInjuryRolled(state, x), x),
+            InjuryRolled x => Claws(state, OnInjuryRolled(state, x) with { Foreseen = null }, x),
             ObjectivesScored x => OnObjectivesScored(state, x),
             ChargeDeclared x => OnChargeDeclared(state, x),
             ChargeCompelled x => OnChargeCompelled(state, x),
@@ -126,6 +126,7 @@ public static class Reducer
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             ClawMoved x => OnClawMoved(state, x),
             ClawsHeld x => OnClawsHeld(state, x),
+            InjuryForeseen x => OnInjuryForeseen(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
             LawPerverted x => OnLawPerverted(state, x),
             FiendChosen x => OnFiendChosen(state, x),
@@ -211,7 +212,7 @@ public static class Reducer
     // are part of the attack and keep them.
     private static MatchState ForgoAttacks(MatchState state, GameEvent e) =>
         state.AttacksLeft is not null && e is not (MeleeAttackDeclared or MeleeSuccessRolled or InjuryRolled or MarkersSpent or DecisionRequested or GloriousDeedCompleted or BloodMarkersPlaced or MatchEnded
-            or BlessingsSpent or SpellDeclined or HitTakenByGuard or GuardDeclined or LawPerverted or TimeSlipDeclined or ClawsHeld)
+            or BlessingsSpent or SpellDeclined or HitTakenByGuard or GuardDeclined or LawPerverted or TimeSlipDeclined or ClawsHeld or InjuryForeseen)
             && !(e is SpellCast && state.InProgress is not null)
             ? state with { AttacksLeft = null }
             : state;
@@ -605,7 +606,7 @@ public static class Reducer
 
     private static PendingDecision? MarkerOfferOwed(MatchState state)
     {
-        if (state.Pending is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor)
+        if (state.Pending is not null || state.Foreseen is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor)
         {
             return null;
         }
@@ -768,6 +769,10 @@ public static class Reducer
             case DecisionKind.PuppetMove:
                 Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
                     "Only the Puppet Master's player is asked where the model goes, once the D6 is rolled.");
+                break;
+            case DecisionKind.OracleCloak:
+                Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
+                    "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
                 break;
             case DecisionKind.ClawMove:
                 Require(state.ClawsOwed is { } clawer && state.FindModel(clawer.Model)!.Seat == e.Seat,
@@ -1051,7 +1056,7 @@ public static class Reducer
             "The turn cannot end yet.");
         Require(Board.ScenarioOf(state) is not { ObjectiveIds.Length: > 0 } || state.ScoredTurn == state.Turn, "The turn's Objectives have not been scored.");
         Require(!TrenchWarfare.Is(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
-        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [] };
+        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [] };
     }
 
     private static MatchState OnMatchEnded(MatchState state, MatchEnded e)
@@ -1655,17 +1660,19 @@ public static class Reducer
         SpellKind.RainingBlood or SpellKind.BurningInferno => 3,
         SpellKind.SerpentMoon => 6,
         SpellKind.ShadowWalker => 2,
+        SpellKind.OracleCloak => 3,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
         SpellKind.SerpentMoon => "2, 4 or 6 SIN MARKERS",
         SpellKind.ShadowWalker => "2 SIN MARKERS",
+        SpellKind.OracleCloak => "3 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -1679,15 +1686,16 @@ public static class Reducer
         SpellKind.SerpentMoon => profile.SerpentMoon,
         SpellKind.Slavemaster => profile.Slavemaster,
         SpellKind.ShadowWalker => profile.ShadowWalker,
+        SpellKind.OracleCloak => profile.OracleCloak,
         _ => false,
     };
 
     // Why the model cannot cast the spell at that cost now, or null: it must have the spell, not have cast it this
-    // activation, and the friendly DEMONIC models must hold the SIN MARKERS.
+    // activation (Oracle Beast Cloak: once per Turn per model instead, CloaksUsed, U159), and the friendly DEMONIC models must hold the SIN MARKERS.
     internal static string? SpellRefusal(MatchState state, ModelId caster, SpellKind spell, int cost) =>
         state.Setup?.ProfileOf(caster) is not { } profile || !HasSpell(profile, spell) ? $"That model does not have the {Spells.Name(spell)} spell."
         : !CostAllowed(spell, cost) ? $"{Spells.Name(spell)} costs {CostText(spell)}."
-        : state.SpellsCast.Contains(spell) ? $"{Spells.Name(spell)} has already been cast this activation."
+        : spell != SpellKind.OracleCloak && state.SpellsCast.Contains(spell) ? $"{Spells.Name(spell)} has already been cast this activation."
         : SinsFor(state, caster, cost) is null ? $"Friendly DEMONIC models on the battlefield hold fewer than {cost} SIN MARKER{(cost == 1 ? "" : "s")}."
         : null;
 
@@ -1743,6 +1751,13 @@ public static class Reducer
                 "Blessing of the Serpent Moon is cast when its model is asked, before the Injury Roll against it.");
             return paid with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true, Moon = e.Cost / 2 } };
         }
+        if (e.Spell == SpellKind.OracleCloak)
+        {
+            // U159: cast once its roll is rolled; the InjuryRolled that follows is No Effect.
+            Require(state.Pending is { Kind: DecisionKind.OracleCloak } && CloakOffered(state)?.Id == e.Caster,
+                "Oracle Beast Cloak is cast when its model is asked, once a roll for it is rolled.");
+            return paid with { Pending = null, Foreseen = state.Foreseen! with { Asked = true, Cloaked = true }, CloaksUsed = state.CloaksUsed.Add(e.Caster) };
+        }
         if (e.Spell == SpellKind.ShadowWalker)
         {
             // U155: cast when its Retreat is declared, before the first free strike: none then come.
@@ -1781,6 +1796,12 @@ public static class Reducer
             Require(state.Pending is { Kind: DecisionKind.SerpentMoon } && MoonOffered(state)?.Id == e.Caster,
                 "A model declines Blessing of the Serpent Moon only when asked.");
             return state with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true } };
+        }
+        if (e.Spell == SpellKind.OracleCloak)
+        {
+            Require(state.Pending is { Kind: DecisionKind.OracleCloak } && CloakOffered(state)?.Id == e.Caster,
+                "A model declines Oracle Beast Cloak only when asked.");
+            return state with { Pending = null, Foreseen = state.Foreseen! with { Asked = true } };
         }
         Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && OfferedCaster(state) == e.Caster,
             "A model declines only the spell it was offered, when asked.");
@@ -1877,6 +1898,23 @@ public static class Reducer
     {
         var modifiers = AttackDice.InjuryModifiers(AttackProfile(state, progress), state.Setup!.ProfileOf(target)!, progress.Kind);
         return progress.Moon > 0 ? [.. modifiers, -progress.Moon] : [.. modifiers];
+    }
+
+    // Rules 1.1 (U159): the model an Injury Roll was just rolled for, if its player is still to be asked about Oracle Beast
+    // Cloak (it has the spell, has not cast it this Turn, and the SIN MARKERS are there).
+    internal static ModelState? CloakOffered(MatchState state) =>
+        state.Foreseen is { Asked: false } foreseen && state.FindModel(foreseen.Target) is { } model && CloakReady(state, model.Id) ? model : null;
+
+    // Whether a roll for the model may be cloaked now: it has the spell, has not cast it this Turn and can pay for it.
+    internal static bool CloakReady(MatchState state, ModelId model) =>
+        !state.CloaksUsed.Contains(model) && SpellRefusal(state, model, SpellKind.OracleCloak, 3) is null;
+
+    private static MatchState OnInjuryForeseen(MatchState state, InjuryForeseen e)
+    {
+        Require(state.InProgress is { Stage: RollStage.InjuryRoll, Target: { } target } && target == e.Target && state.Pending is null && state.Foreseen is null
+            && CloakReady(state, e.Target) && e.Injury.Outcome != InjuryOutcome.NoEffect,
+            "An Injury Roll is shown before it takes effect only for a model that can cast Oracle Beast Cloak, and only when it would do something.");
+        return state with { Foreseen = new Foresight(e.Target, e.Injury) };
     }
 
     // Rules 1.1 (U152): the model an Injury Roll is about to be made against, if it may cast Blessing of the Serpent Moon
@@ -2500,8 +2538,11 @@ public static class Reducer
 
         // Roster stage R4a: SHRAPNEL, GAS and FIRE put extra BLOOD MARKERS on the target (U101).
         Require(e.ExtraMarkers == AttackDice.ExtraMarkers(profile, progress.Kind, state.Setup!.ProfileOf(e.Target)!), "The extra BLOOD MARKERS must be the weapon's SHRAPNEL, GAS and FIRE.");
-        Require(e.Tough == ToughSaves(state, target, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
-        Require(e.Spared == MementoSaves(state, target, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
+        // Rules 1.1 (U159): a roll shown first for Oracle Beast Cloak keeps its dice, and is No Effect when the spell was cast.
+        Require(state.Foreseen is null ? !e.Cloaked : state.Foreseen.Asked && state.Foreseen.Target == e.Target && state.Foreseen.Injury.Equals(e.Injury) && e.Cloaked == state.Foreseen.Cloaked,
+            "A roll shown for Oracle Beast Cloak is the one that takes effect, once its player has answered, and is No Effect only when the spell was cast.");
+        Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Spared == (!e.Cloaked && MementoSaves(state, target, e.Injury.Outcome)), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
         var infects = Infects(state, progress);

@@ -1037,3 +1037,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (`Reducer.ForgoAttacks` now keeps them for those answers and for `ClawsHeld`; tests `CleaveOfferTests`, one fails
   without the fix), and ClawMoved now ends Hidden and dug-in like other moves. Pass 2 ran the ability soak at 300/200
   seeds and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Essentials 2,529/0.
+  Then (Stop hook again: build the rest): U159 Oracle Beast Cloak (the Shadow Hunter): the Injury Roll for it is shown
+  first (`InjuryForeseen`, `MatchState.Foreseen`), `DecisionKind.OracleCloak`, `CloakInjury` (SpellCast, then
+  `InjuryRolled { Cloaked }` = No Effect) / `KeepInjury`; once per Turn per model (`CloaksUsed`, not the activation's
+  SpellsCast). Client bar "Cloak 3 Sin"/"No Cloak"; bot cloaks. Tests `OracleCloakTests`; Court soak has a cloak-only side
+  (seed % 8 == 7). Essentials 2,533/0; Godot client compiles; no UI check run.

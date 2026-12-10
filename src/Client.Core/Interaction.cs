@@ -641,6 +641,7 @@ public sealed class Interaction
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
+            DecisionKind.OracleCloak => _state.Foreseen?.Target,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             DecisionKind.Perversion => _state.PervertOwed?.Model,
@@ -694,6 +695,9 @@ public sealed class Interaction
             ClawStep step when _state.FindModel(holder)?.Position is { } clawFrom => new BarItem(BarKind.Decide, $"Claws {ScatterWords.Slip(clawFrom, step.At)}",
                 $"{NameOf(holder)} moves in a straight line to {TablePoint.Of(step.At)} with its Abyssal Claws (no free strikes){(TurnSequence.ClawFightsAgainAt(_state, _state.ClawsOwed!, step.At) ? "; it may fight again there" : "")}.", Command: step),
             HoldClaws hold => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: hold),
+            // Rules 1.1 (U159).
+            CloakInjury cloak => new BarItem(BarKind.Decide, "Cloak 3 Sin", $"{NameOf(holder)} casts Oracle Beast Cloak: the Injury Roll ({_state.Foreseen?.Injury.Outcome}) becomes No Effect.", Command: cloak),
+            KeepInjury keep => new BarItem(BarKind.Decide, "No Cloak", $"The Injury Roll ({_state.Foreseen?.Injury.Outcome}) stands; keep the Sin Markers.", Command: keep),
             // Rules 1.1 (U147).
             PullStrings pull when _state.FindModel(holder)?.Position is { } puppetAt => pull.At == puppetAt
                 ? new BarItem(BarKind.Decide, "Leave it", $"{NameOf(holder)} stays where it is.", Command: pull)

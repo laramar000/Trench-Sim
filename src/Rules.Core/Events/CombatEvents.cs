@@ -252,7 +252,13 @@ public sealed record InjuryRolled : GameEvent
 
     // The result the model takes, and the BLOOD MARKERS it gives (TOUGH's Down or Memento Mori's No Effect instead of
     // Out of Action).
-    public InjuryOutcome Result => Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+    public InjuryOutcome Result => Cloaked || Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    // Rules 1.1 (U159): Oracle Beast Cloak was cast after the roll: its result is No Effect (TOUGH and Memento Mori then do
+    // nothing); left out when false.
+    public bool Cloaked { get => _cloaked; init => _cloaked = value && (Tough || Spared) ? throw new ArgumentException("A cloaked roll is No Effect already.", nameof(Cloaked)) : value; }
+
+    private readonly bool _cloaked;
 
     public int ResultMarkers => InjuryRoll.BloodMarkersFor(Result, Injury.TargetAlreadyDown);
 
@@ -728,6 +734,10 @@ public sealed record ClawMoved(ModelId Model, Point2 From, Point2 At) : GameEven
 }
 
 public sealed record ClawsHeld(ModelId Model) : GameEvent;
+
+// Rules 1.1 (U159): the Injury Roll for Target with Oracle Beast Cloak, rolled and shown before its player decides; the
+// InjuryRolled that follows has these dice.
+public sealed record InjuryForeseen(ModelId Target, InjuryRollResult Injury) : GameEvent;
 
 // Rules 1.1 (U145): Model's player spends Count of its BLESSING MARKERS on the roll now waiting (0: none).
 public sealed record BlessingsSpent(ModelId Model, int Count) : GameEvent;

@@ -93,6 +93,7 @@ public static class Content
                         Hateful = m.TryGetProperty("hateful", out var hateful) && hateful.GetBoolean(),
                         Hides = m.TryGetProperty("hides", out var hides) && hides.GetBoolean(),
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
+                        OracleCloak = m.TryGetProperty("oracleCloak", out var oracleCloakValue) && oracleCloakValue.GetBoolean(),
                         AbyssalClaws = m.TryGetProperty("abyssalClaws", out var abyssalClawsValue) && abyssalClawsValue.GetBoolean(),
                         ElementalChange = m.TryGetProperty("elementalChange", out var elementalChangeValue) && elementalChangeValue.GetBoolean(),
                         BurstingGut = m.TryGetProperty("burstingGut", out var burstingGutValue) && burstingGutValue.GetBoolean(),

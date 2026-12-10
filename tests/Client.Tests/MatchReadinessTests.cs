@@ -918,11 +918,12 @@ public class MatchReadinessTests
         Assert.DoesNotContain(sorcererReady.PlayedWithout, w => w.Contains("Serpent Moon", StringComparison.Ordinal) || w.Contains("Slavemaster", StringComparison.Ordinal));
         Assert.False(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()) is { SerpentMoon: true } or { Slavemaster: true });
         Assert.True(Loaded(Of("court", "chain-fiend", "trench-club").MatchCheck()).ChainFiend);
-        // Rules 1.1 (U155): the Shadow Hunter's Shadow-walker is played; its other two spells are named as played without.
+        // Rules 1.1 (U155, U159): the Shadow Hunter's Shadow-walker and Oracle Beast Cloak are played; its third spell is
+        // named as played without.
         var hunter = Of("court", "shadow-hunter").MatchCheck();
-        Assert.True(Loaded(hunter).ShadowWalker);
-        Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal));
-        Assert.Contains(hunter.PlayedWithout, w => w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
+        Assert.True(Loaded(hunter) is { ShadowWalker: true, OracleCloak: true });
+        Assert.DoesNotContain(hunter.PlayedWithout, w => w.Contains("Shadow-walker", StringComparison.Ordinal) || w.Contains("Oracle Beast Cloak", StringComparison.Ordinal));
+        Assert.NotEmpty(hunter.PlayedWithout);
         // Rules 1.1 (U156): a Plague Thrall's Bursting Gut is played.
         var thrall = Of("cult", "plague-thrall");
         thrall.ToggleUpgrade("bursting-gut");

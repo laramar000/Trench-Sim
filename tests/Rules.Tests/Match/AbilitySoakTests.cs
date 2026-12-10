@@ -60,7 +60,7 @@ public class AbilitySoakTests
             var mixed = warbands.Select((w, wi) => w with
             {
                 // The other side's fighters have Abyssal Claws (U158), so Perversion and the claws' move meet.
-                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? Sinful(m.Profile, i + seed) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
+                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? (seed % 8 == 7 ? Cloaked(m.Profile) : Sinful(m.Profile, i + seed)) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
             }).ToList();
             var result = Runner.Run(seed, mixed);
             if (!result.Terminal)
@@ -73,6 +73,7 @@ public class AbilitySoakTests
                 {
                     SpellCast cast => $"{cast.Spell}",
                     InjuryRolled { Suffering: true } => "Suffering",
+                    InjuryRolled { Cloaked: true } => "Cloaked",
                     FiendOrdered f => $"Order{f.Order}",
                     _ => e.GetType().Name,
                 });
@@ -80,9 +81,14 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
-            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved"];
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved", "OracleCloak", "InjuryForeseen", "Cloaked"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
+
+    // Rules 1.1 (U159): a side that gathers SIN MARKERS and spends them only on Oracle Beast Cloak and Shadow-walker (the
+    // other spells would use them up first).
+    private static ModelProfile Cloaked(ModelProfile p) =>
+        p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, Totemic = true, OracleCloak = true, ShadowWalker = true };
 
     private static ModelProfile Sinful(ModelProfile p, int n)
     {

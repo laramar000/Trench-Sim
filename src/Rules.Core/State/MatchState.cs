@@ -28,6 +28,7 @@ public enum DecisionKind
     SerpentMoon,               // an Injury Roll against a model with Blessing of the Serpent Moon: cast it, at 2, 4 or 6? (rules 1.1, U152)
     FiendOrder,                // Slavemaster was cast on a Chain Fiend: which command it is given (rules 1.1, U153)
     ClawMove,                  // Abyssal Claws took a target Down or Out of Action: may the model move 3"? (rules 1.1, U158)
+    OracleCloak,               // an Injury Roll for a model with Oracle Beast Cloak was rolled: cast it so the result is No Effect? (rules 1.1, U159)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -223,6 +224,7 @@ public enum SpellKind
     SerpentMoon, // rules 1.1 (U152)
     Slavemaster, // rules 1.1 (U153)
     ShadowWalker, // rules 1.1 (U155)
+    OracleCloak, // rules 1.1 (U159)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
@@ -384,6 +386,13 @@ public sealed record MatchState
 
     public ImmutableArray<ModelId> ClawsUsed { get; init; } = [];
 
+    // Rules 1.1 (U159): an Injury Roll already rolled for a model with Oracle Beast Cloak, waiting for its player to cast
+    // the spell or not (InjuryForeseen); the InjuryRolled that follows keeps these dice. CloaksUsed: the models that cast
+    // it this Turn (once per Turn). Hashed when set.
+    public Foresight? Foreseen { get; init; }
+
+    public ImmutableArray<ModelId> CloaksUsed { get; init; } = [];
+
     // Rules 1.1 (U147): a successful Puppet Master ACTION: its model is moved Die" (0 until the D6 is rolled), then its
     // player chooses where, in a straight line.
     public PuppetPull? Puppet { get; init; }
@@ -427,3 +436,7 @@ public sealed record MatchState
     // Success Rolls for a Shaken warband are Risky (p. 50); M4 reads this when it rolls for a model.
     public bool IsShaken(Seat seat) => SeatFor(seat).Shaken;
 }
+
+// Rules 1.1 (U159): the Injury Roll rolled for Target before its player answers the Oracle Beast Cloak question; Asked
+// once answered, Cloaked when the spell was cast (the result becomes No Effect).
+public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false);

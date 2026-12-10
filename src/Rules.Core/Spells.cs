@@ -14,6 +14,7 @@ public static class Spells
         SpellKind.SerpentMoon => "Blessing of the Serpent Moon",
         SpellKind.Slavemaster => "Slavemaster",
         SpellKind.ShadowWalker => "Shadow-walker",
+        SpellKind.OracleCloak => "Oracle Beast Cloak",
         _ => spell.ToString(),
     };
 

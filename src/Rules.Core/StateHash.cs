@@ -114,6 +114,15 @@ public static class StateHash
         {
             Line(sb, "clawsUsed", string.Join(";", state.ClawsUsed.Select(m => m.Value)));
         }
+        // Rules 1.1 (U159): only while set.
+        if (state.Foreseen is { } seen)
+        {
+            Line(sb, "foreseen", $"{seen.Target.Value}:{string.Join(",", seen.Injury.Dice.Rolled)}/{string.Join(",", seen.Injury.Dice.Kept)}:{seen.Injury.NetDice}:{seen.Injury.Modifier}:{seen.Injury.TargetAlreadyDown}:{seen.Asked}:{seen.Cloaked}");
+        }
+        if (!state.CloaksUsed.IsDefaultOrEmpty)
+        {
+            Line(sb, "cloaksUsed", string.Join(";", state.CloaksUsed.Select(m => m.Value)));
+        }
         // Rules 1.1 (U147-U149): only while they last.
         if (state.Puppet is { } pull)
         {
@@ -341,6 +350,7 @@ public static class StateHash
             + (p.Hateful ? ",hateful=yes" : "")
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
+            + (p.OracleCloak ? ",oraclecloak=yes" : "")
             + (p.AbyssalClaws ? ",abyssalclaws=yes" : "")
             + (p.ElementalChange ? ",elementalchange=yes" : "")
             + (p.BurstingGut ? ",burstinggut=yes" : "")

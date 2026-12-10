@@ -64,6 +64,7 @@ public sealed class Bot(Random rng)
             DecisionKind.CastSpell => legal.OrderBy(c => c is CastSpell ? 0 : 1),
             // Rules 1.1 (U152, U153): the Serpent Moon with the most it can pay; a commanded Chain Fiend fights when an
             // enemy is within 1", else shoots or moves; now and then it is sacrificed.
+            DecisionKind.OracleCloak => legal.OrderBy(c => c is CloakInjury ? 0 : 1),
             DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),
             DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
