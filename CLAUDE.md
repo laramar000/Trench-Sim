@@ -1032,3 +1032,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Still not built: Oracle Beast Cloak (needs a decision after an Injury Roll), Flame Cannon (line width needs the page),
   the gut's reaction to an enemy's move (automatic or chosen?), and everything blocked on text or prices. Essentials 2,527/0;
   Godot client compiles; no UI check run.
+  Review passes over U157-U158: pass 1 (code read) found a fault older than this work: answering a pre-roll offer
+  (Blessings, a spell, Bodyguard, Perversion, a declined Time Slip) dropped a CLEAVE model's remaining attacks
+  (`Reducer.ForgoAttacks` now keeps them for those answers and for `ClawsHeld`; tests `CleaveOfferTests`, one fails
+  without the fix), and ClawMoved now ends Hidden and dug-in like other moves. Pass 2 ran the ability soak at 300/200
+  seeds and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Essentials 2,529/0.

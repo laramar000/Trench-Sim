@@ -206,8 +206,13 @@ public static class Reducer
 
     // Roster stage R3 (U100): the Melee Attacks still to come of a Fight or free attack are made one after another;
     // anything else that happens ends them (the active model chose to do something else, or the action is over).
+    // Rules 1.1: the answers to the offers made before a roll (Bodyguard, Blessings, a spell or the Serpent Moon, U142,
+    // U145, U151, U152), Perversion of God's Law (U150), a declined Time Slip (U143) and a held Abyssal Claws move (U158)
+    // are part of the attack and keep them.
     private static MatchState ForgoAttacks(MatchState state, GameEvent e) =>
-        state.AttacksLeft is not null && e is not (MeleeAttackDeclared or MeleeSuccessRolled or InjuryRolled or MarkersSpent or DecisionRequested or GloriousDeedCompleted or BloodMarkersPlaced or MatchEnded)
+        state.AttacksLeft is not null && e is not (MeleeAttackDeclared or MeleeSuccessRolled or InjuryRolled or MarkersSpent or DecisionRequested or GloriousDeedCompleted or BloodMarkersPlaced or MatchEnded
+            or BlessingsSpent or SpellDeclined or HitTakenByGuard or GuardDeclined or LawPerverted or TimeSlipDeclined or ClawsHeld)
+            && !(e is SpellCast && state.InProgress is not null)
             ? state with { AttacksLeft = null }
             : state;
 
