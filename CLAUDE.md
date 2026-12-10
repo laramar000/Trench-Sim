@@ -999,3 +999,11 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   possible from a real client) reached the reducer: `TurnSequence.Validate` now refuses anything while `Casting` is set
   or a command's order is not yet asked. Essentials 2,511/0. Still open: Shadow Hunter and variant spells (no text),
   Windows.
+- 2026-12-10, wider pass over the whole game (Stop hook: "everything"): plain simulator 1,000 ranged + 1,000 melee seeds,
+  all terminal and repeatable. New `AllFactionsSoakTests`: every unit entry of every faction and variant made legal
+  with the first kit that works (alone and with each upgrade; the Alchemist only with an element), turned into
+  profiles by MatchReadiness, played in bot matches between every pair of factions (108 matches committed; run once
+  at 1,080 and once at 4,320 more seeds, all end). Only Plague Hound and Pit Locust are left out (oval bases), and the
+  test pins that. It found a U143 fault: a Risky attack that missed a model with Time Slip ended the attacker's
+  activation before the Time Slip was asked (an engine error in play); `EndForRisky` now leaves it to Advance (test
+  `TimeSlipTests.ARiskyMissAsksTheSlipBeforeTheActivationEnds`, fails without the fix). Essentials 2,513/0.

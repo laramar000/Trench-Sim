@@ -629,6 +629,12 @@ public static partial class TurnSequence
     // A failed Risky roll ends the activation, unless the model has a Talisman left: then its player is asked first.
     private static void EndForRisky(Run run, ModelId model)
     {
+        // Rules 1.1 (U143): a missed attack at a model with Time Slip asks its player first; the activation still has to
+        // end (MustEndActivation), and Advance ends it once that is answered.
+        if (run.State.SlipOwed is not null)
+        {
+            return;
+        }
         if (Reducer.TalismanReady(run.State, model))
         {
             run.Emit(new DecisionRequested(DecisionKind.UseTalisman, run.State.FindModel(model)!.Seat));

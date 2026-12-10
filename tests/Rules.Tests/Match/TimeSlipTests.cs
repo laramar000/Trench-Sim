@@ -39,6 +39,21 @@ public class TimeSlipTests
     }
 
     [Fact]
+    [Trait("Rule", "Rules 1.1 Time Slip: a Risky attack that misses asks the Time Slip first, then the attacker's activation ends")]
+    public void ARiskyMissAsksTheSlipBeforeTheActivationEnds()
+    {
+        var play = new BoardPlay(2, id => id == B(1) ? Assassin : id == A(1) ? Rifleman with { RangedWeaponKeywords = WeaponKeywords.Risky } : Rifleman).ToActivation();
+        play.Put(A(1), "4", "2").Put(B(1), "10", "10").Put(B(2), "30", "30").Put(A(2), "4", "30");
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        var shot = play.Do(new Shoot(Seat.One, A(1), B(1)), 1, 1).Events;
+        Assert.True(shot.OfType<RangedSuccessRolled>().Single().Check.RiskyFailure);
+        Assert.DoesNotContain(shot, e => e is ActivationEnded);
+        Assert.Equal(new PendingDecision(DecisionKind.TimeSlip, Seat.Two), play.State.Pending);
+        var events = play.Do(new StayPut(Seat.Two)).Events;
+        Assert.Equal(new ActivationEnded(A(1), ActivationEndReason.RiskyFailure), events.OfType<ActivationEnded>().Single());
+    }
+
+    [Fact]
     [Trait("Rule", "Rules 1.1 Time Slip: not within 1\" of an enemy")]
     public void ItSlipsClearOfEnemies()
     {
