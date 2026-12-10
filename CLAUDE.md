@@ -1102,3 +1102,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `RosterValidator.OneInAll`, Martial Prowess in `MatchReadiness.Unburdened`), U170 oval bases played as the round base of
   the same area (`MatchReadiness.OvalAsRoundMm`, 30x60 -> 42 mm; the all-factions soak now plays every unit). Still not
   built: Death From Above (needs the Diving Charge) and Scenarios II-VIII, X-XII (each needs a new system).
+  Two passes over the whole change set (fb47226..478c5bc): pass 1 read every code change (Bursting Gut reaction, Court
+  hexes and Gluttony, Proud Defiance, Morphean Mind, jump down, mercenaries, Fields of Glory, Risk It All, Faris, ovals):
+  no new fault. Pass 2 ran once (not committed): ability soak seeds 1001-1300, Fields soak 400 matches (seeds 221-420),
+  all-factions 1,080 matches with the oval-based units and the Faris: all end. Essentials 2,577/0 at 478c5bc.
