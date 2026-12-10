@@ -987,4 +987,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Court soak now expects both spells and all four orders (all came up), readiness. UI check: the R6 Court sorcerer
   buys both; optional `abilities-decision-serpent-moon`, `abilities-court-slavemaster`; `abilities-court-inferno`
   failed in the run before (preview legal, answer not DONE): it now prints the server's answer.
-  Essentials 2,509/0.
+  Essentials 2,509/0. Pushed f224262. Abilities UI run after it (Linux, xvfb): 23 PASS, 0 FAIL, 5 NOT TESTED (dice: Serpent
+  Moon, Perversion, Black Heart/Blood Magic, Burning Inferno, scatter); abilities-court-slavemaster PASS (bar button sent,
+  order chosen in the window, match ended).
