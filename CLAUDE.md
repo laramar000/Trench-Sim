@@ -1080,4 +1080,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Then U167 jumping down: a downward side leg off a tower needs no roll and costs the step, not the drop
   (`Movement.TowerRefusal`, `PathMicro` takes the cheaper of climb and jump going down); jump across, Falling, ledge falls,
   Diving Charge flagged (no 3" ledges, no gaps on our maps). Tests in `TowerClimbTests`, `TowerMovementTests`.
-  Next: mercenaries, scenarios, oval bases.
+  Pushed 6f3d768. Then U168 mercenaries: nine 1.0.2 mercenaries entered as Glory-priced 0-1 entries (MERCENARY,
+  `kitAccess` none, fixed kit in `startsWith`, armour in the profile) in each faction that may hire them; catalogue adds
+  Vivisector, Tenderiser Maul, Gavel of Justice; readiness plays MERCENARY as nothing and Iron Fists/Iron-Clawed Hands as
+  natural weapons. Mamluk Faris not entered. Tests `MatchReadinessTests.AMercenaryIsPlayed` (9), `...FistsAndClaws...`.
+  Next: scenarios, oval bases.

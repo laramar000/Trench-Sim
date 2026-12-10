@@ -4551,6 +4551,79 @@
    "status": "verified",
    "naming": "rename",
    "cost": null
+  },
+  {
+   "id": "vivisector",
+   "name": "Vivisector",
+   "category": "melee",
+   "hands": 2,
+   "keywords": [
+    {
+     "id": "BLOCK"
+    },
+    {
+     "id": "CUMBERSOME"
+    }
+   ],
+   "rule": {
+    "summary": "Mercenary weapon. Pain Amplifier: a Critical Success needs 1 less per BLOOD MARKER on the target. Inflict Pain: a Critical Success that does not take the target Out of Action drives a target on 40 mm or smaller (not ARTIFICIAL) D3\" away, with free attacks first. Neither rule is played in matches yet.",
+    "page": 174
+   },
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 174
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "tenderiser-maul",
+   "name": "Tenderiser Maul",
+   "category": "melee",
+   "hands": 2,
+   "keywords": [
+    {
+     "id": "HEAVY"
+    }
+   ],
+   "injuryModifier": 1,
+   "rule": {
+    "summary": "Mercenary weapon. Swinging Blow: a Fight ACTION may attack every enemy within 1\", one at a time (not played in matches yet).",
+    "page": 184
+   },
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 184
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
+  },
+  {
+   "id": "gavel-of-justice",
+   "name": "Gavel of Justice",
+   "category": "melee",
+   "hands": 1,
+   "keywords": [
+    {
+     "id": "CRITICAL"
+    }
+   ],
+   "rule": {
+    "summary": "Mercenary weapon. Found Guilty: after its Injury Roll, 1 extra BLOOD MARKER on the target (2 on a BLACK GRAIL, DEMONIC or HERETIC target), even on No Effect (not played in matches yet).",
+    "page": 186
+   },
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 186
+   },
+   "status": "verified",
+   "naming": "keep",
+   "cost": null
   }
  ]
 }

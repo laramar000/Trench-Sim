@@ -160,7 +160,7 @@ it does not check itself, and the totals in ducats and Glory. It checks:
 - Notes: unverified entries and kit, campaign-only kit, and each upgrade's `note` (conditions the validator cannot
   check, such as a limit that depends on the warband's total cost).
 
-Not checked yet: Mercenaries (hired with Glory, alignment), and special conditions written in notes.
+Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glory"`), `max` 1, keyword MERCENARY, `kitAccess` `none` with their fixed kit in `startsWith` (armour left out: it is already in the profile), entered in each faction that may hire them (the Scripture Guardian in all six, buying its melee weapons). Not checked yet: special conditions written in notes.
 
 ## Later stages
 

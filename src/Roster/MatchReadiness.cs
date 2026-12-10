@@ -1015,6 +1015,9 @@ public static class MatchReadiness
     // Rules 1.1 renamed Poison Stingers (mechanically unchanged).
     private const string PoisonStingers = "Insectile Stingers";
     private const string OverwhelmingHorde = "Overwhelming Horde";
+    // Mercenaries (U168): fists and claws that attack without a Melee Weapon.
+    private const string IronFists = "Iron Fists";
+    private const string IronClawedHands = "Iron-Clawed Hands";
     private const string TrampleAction = "Trample ACTION";
     // Roster stage R6e (U121).
     private const string EnforcedOrthodoxy = "Enforced Orthodoxy ACTION";
@@ -1028,7 +1031,7 @@ public static class MatchReadiness
     // Feeble Flailing -1 DICE, Teeth & Claws and Overwhelming Horde (its DICE come in the match) plain; null without one.
     private static CatalogueEntry? NaturalWeapon(HashSet<string> abilities, ModelEntry entry)
     {
-        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde, InfectedProboscis }.FirstOrDefault(abilities.Contains);
+        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde, InfectedProboscis, IronFists, IronClawedHands }.FirstOrDefault(abilities.Contains);
         if (name is null)
         {
             return null;
@@ -1036,7 +1039,8 @@ public static class MatchReadiness
         IReadOnlyList<KeywordUse> keywords = name switch
         {
             PoisonStingers => [new("CLEAVE", 2, null), new("SHRAPNEL", null, null)],
-            CrushingBlows => [new("CLEAVE", 2, null)],
+            CrushingBlows or IronFists => [new("CLEAVE", 2, null)],
+            IronClawedHands => [new("CLEAVE", 2, null), new("CRITICAL", null, null)],
             // Rules 1.1 (U144): the Fly Herald's attack places INFECTION MARKERS.
             InfectedProboscis => [new("INFECTION MARKERS", null, null)],
             _ => [],
@@ -1050,7 +1054,7 @@ public static class MatchReadiness
     {
         AbsoluteFaith, ExpertMedic, FinishTheFallen, ShockCharge, OnwardSoldiers, AssaultDrill, Demolition, AimAction, FortifyAction,
         Agile, FrighteningSpeed, LopingDash, MadDash, UndeadFortitude, AbioticLife, StealthGenerator, Mubarizun, CounterCharge, MementoMori, Corpulent, ArtificialLife, Mehteran, ForwardPositions, PathOfRighteousness, BatteringRam, SetMineAbility, DefuseMineAbility, PuppetMasterAbility, LoudspeakersAbility, TemporalAssassinAbility, MasteryOfTheElements, ElementalChangeAbility, AbsorbAbility, ShadowWalkerAbility, OracleCloakAbility, LeftHandPathAbility, BodyguardAbility, TimeSlipAbility, FlyLordAbility, ParasiteHostAbility, InfectedProboscis,
-        TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction,
+        TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction, IronFists, IronClawedHands,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         BeaconAbility, TotemicAbility, GloryLostAbility, BloodMagicAbility, BurningInfernoAbility,
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
@@ -1207,7 +1211,8 @@ public static class MatchReadiness
             gains.Traits.Add(trait);
             return true;
         }
-        return k.Id is "HELD" or "CONSUMABLE" or "INNATE";
+        // MERCENARY (U168) changes nothing in a match: the Faction Special Rules go by faction keywords it lacks.
+        return k.Id is "HELD" or "CONSUMABLE" or "INNATE" or "MERCENARY";
     }
 
     // Roster stage R5b (U106): equipment whose own rule the engine plays, by catalogue id: dice added to the model's

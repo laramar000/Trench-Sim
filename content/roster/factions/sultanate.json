@@ -511,6 +511,117 @@
    },
    "status": "verified",
    "naming": "keep"
+  },
+  {
+   "id": "combat-biologist",
+   "name": "Combat Biologist",
+   "max": 1,
+   "cost": {
+    "amount": 3,
+    "currency": "glory"
+   },
+   "movementInches": 6,
+   "movementType": "infantry",
+   "ranged": 0,
+   "melee": 1,
+   "armour": -1,
+   "baseMm": [
+    32
+   ],
+   "keywords": [
+    {
+     "id": "MERCENARY"
+    },
+    {
+     "id": "NEGATE",
+     "value": "FEAR"
+    }
+   ],
+   "kitAccess": "none",
+   "startsWith": [
+    "gas-grenades",
+    "gas-mask",
+    "vivisector"
+   ],
+   "abilities": [
+    {
+     "name": "Battlefield Vivisection",
+     "summary": "Adds the Gather Knowledge Glorious Deed: 3 or more enemies taken Out of Action within 1\" of it.",
+     "page": 173
+    },
+    {
+     "name": "Prize Specimens",
+     "summary": "Taking a DEMONIC or BLACK GRAIL enemy Out of Action in melee gives it 1 BLESSING MARKER.",
+     "page": 173
+    }
+   ],
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 173
+   },
+   "status": "verified",
+   "note": "Mercenary hired with Glory, 0-1; its armour is in its profile, its battlekit is fixed, and the Faction Special Rules do not apply to it. Faithful; New Antioch (The Principality) and Iron Sultanate warbands.",
+   "naming": "keep"
+  },
+  {
+   "id": "scripture-guardian",
+   "name": "Scripture Guardian",
+   "max": 1,
+   "cost": {
+    "amount": 7,
+    "currency": "glory"
+   },
+   "movementInches": 6,
+   "movementType": "infantry",
+   "ranged": null,
+   "melee": 1,
+   "armour": -2,
+   "baseMm": [
+    40
+   ],
+   "keywords": [
+    {
+     "id": "MERCENARY"
+    },
+    {
+     "id": "GOLEM"
+    }
+   ],
+   "kitAccess": "armoury",
+   "startsWith": [
+    "combat-helmet"
+   ],
+   "kitRules": {
+    "noCategories": [
+     "ranged",
+     "armour",
+     "grenade",
+     "equipment"
+    ],
+    "mustHaveWeapon": true,
+    "note": "Melee Weapons from the armoury only."
+   },
+   "abilities": [
+    {
+     "name": "Slow",
+     "summary": "Dashes as if its Movement were 3\".",
+     "page": 182
+    },
+    {
+     "name": "Vengeful Scripture ACTION",
+     "summary": "An enemy within 18\" in sight: Success Roll (+2 DICE within 9\", else +1); on a Success an Injury Roll with +1 per BLOOD MARKER on it, IGNORE ARMOUR and +1 INJURY DICE on a Critical.",
+     "page": 182
+    }
+   ],
+   "source": {
+    "book": "Warbands of Trench Crusade",
+    "version": "1.0.2",
+    "page": 182
+   },
+   "status": "verified",
+   "note": "Mercenary hired with Glory, 0-1; its armour is in its profile, its battlekit is fixed, and the Faction Special Rules do not apply to it. Any warband, of its alignment. Always has Reinforced Armour (in its profile); it must buy two 1-handed or one 2-handed Melee Weapon from the faction's armoury at normal cost, and nothing else.",
+   "naming": "keep"
   }
  ],
  "armoury": [

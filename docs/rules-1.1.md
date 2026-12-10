@@ -110,7 +110,7 @@ Readings are in U135.
 | Court: Chain Fiend 35 ducats, Glory Lost instead of Hateful and Torturer | Data (Hateful is no longer on any entry; the engine keeps it, U125) | Done |
 | Court: Wretched of the Court, Goaded Forth | Renamed (the figure follows); ability named | Done |
 | Court: Fallen Saint Melee +2, NEGATE CUMBERSOME and DIFFICULT TERRAIN, a Tormentor Chain in one arm, Relentless, Totemic, Aura of Sin in place of the sin auras | Data; the chain is allowed by the builder | Data |
-| Mercenaries (MERCENARY, INNATE kit, Witchburner, Ammo Monk, Observer, Scripture Guardian, Goetic Warlock) | The roster format has no hiring | Not modelled |
+| Mercenaries (MERCENARY, INNATE kit, Witchburner, Ammo Monk, Observer, Scripture Guardian, Goetic Warlock) | Nine of the ten 1.0.2 mercenaries entered as Glory-priced entries (U168) | Done in the builder and in matches (stats, fixed kit, natural attacks); most of their own abilities are played without (U168) |
 
 ## Stage 5: version and records
 
@@ -143,7 +143,7 @@ enough, the item is flagged, not guessed.
 | Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); jumping across gaps, Falling, ledge falls and the Diving Charge Not modelled: no ledge on our tables reaches 3", towers have no gaps between them (U167) |
 | Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
 | More scenarios | None in our data beyond the built ones | Blocked: page text needed |
-| Mercenaries | Rules mention hiring with Glory; no lists or prices in our data; the roster format has no hiring | Blocked: page text and a decision on the format |
+| Mercenaries | Official 1.0.2 warband book pp. 171-186 | Nine entered (U168); the Mamluk Faris not entered (a choice of three loadouts and a Greatsword the catalogue lacks) |
 
 ## Campaigns
 

@@ -908,6 +908,37 @@ public class MatchReadinessTests
     }
 
     // Rules 1.1 (U150, U151): the Court's SIN MARKER abilities and the four built spells are played.
+    // Mercenaries (U168): hired with Glory, fixed kit, armour in the profile; each is played in a match.
+    [Theory]
+    [InlineData("principality", "combat-biologist")]
+    [InlineData("principality", "anti-tank-hunter")]
+    [InlineData("pilgrims", "ammunition-monk")]
+    [InlineData("pilgrims", "observer")]
+    [InlineData("pilgrims", "battlefield-sister")]
+    [InlineData("pilgrims", "witchburner")]
+    [InlineData("heretics", "goetic-warlock")]
+    [InlineData("cult", "sin-eater")]
+    [InlineData("court", "scripture-guardian", "great-hammer-maul")]
+    public void AMercenaryIsPlayed(string faction, string merc, params string[] kit)
+    {
+        var builder = Of(faction, merc, kit);
+        var ready = builder.MatchCheck();
+        Assert.True(ready.Refused.Count == 0, string.Join("; ", ready.Refused));
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("MERCENARY", StringComparison.Ordinal));
+        var profile = Loaded(ready);
+        Assert.True(profile.BaseRadius.Thousandths > 0);
+    }
+
+    [Fact]
+    public void MercenaryFistsAndClawsAreItsMeleeWeapon()
+    {
+        var hunter = Loaded(Of("pilgrims", "anti-tank-hunter").MatchCheck());
+        Assert.True(hunter.HasMeleeWeapon);
+        Assert.Equal(2, hunter.MeleeWeaponCleave);
+        var warlock = Loaded(Of("court", "goetic-warlock").MatchCheck());
+        Assert.True(warlock.MeleeWeaponKeywords.HasFlag(WeaponKeywords.Critical));
+    }
+
     [Fact]
     public void TheCourtsSinAndSpellsArePlayed()
     {
