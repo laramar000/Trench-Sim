@@ -46,6 +46,22 @@ public class AbilitySoakTests
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
+    // Rules 1.1 (U130): a model taken Down by a free strike while retreating past a friend fell where it left the striker's
+    // 1", on the friend's base (found by this soak at seed 581); it now falls at the first clear place along its path.
+    [Fact]
+    [Trait("Rule", "U130 a retreating model taken Down never falls onto another base")]
+    public void ARetreatFallLandsClearOfOtherBases()
+    {
+        const int seed = 581;
+        var mixed = Content.Load(Content.MeleePath()).Select((w, wi) => w with
+        {
+            Models = [.. w.Models.Select((m, i) => m with { Profile = Mix(m.Profile, i + seed + wi) })],
+        }).ToList();
+        var result = Runner.Run(seed, mixed);
+        Assert.True(result.Terminal, result.Describe());
+        Assert.Contains(result.Log, e => e is RetreatResolved { Fell: true });
+    }
+
     // Rules 1.1 (U150, U151): one warband (which one by seed) is Court DEMONIC models with Mortal Suffering, spread over the
     // SIN abilities and the four spells; the other places BLOOD MARKERS on them, so Perversion of God's Law comes up.
     [Fact]

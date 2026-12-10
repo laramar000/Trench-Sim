@@ -1055,5 +1055,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   soak side `Vanisher` (seed % 8 == 5).
   Review passes over U161: pass 1 (code read) found one gap: with no legal place to reappear the bot would wait forever
   on the VanishTo decision; `ValidateVanish` now refuses when `Board.VanishPoints` is empty. Pass 2 ran the soaks at
-  300/200 seeds and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end. Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
+  300/200 seeds and the all-factions soak at 1,080 matches once (kept at 60/40/108): all end.
+  Then two passes over everything together (the Stop hook): pass 1 the plain simulator, 1,000 ranged + 1,000 melee seeds,
+  all terminal; pass 2 the soaks on new seed ranges (ability 301-700, Court 201-500, all factions 31-50 = 720 matches):
+  found a U130 fault, a model taken Down by a free strike while retreating past a friend fell onto the friend's base
+  (seed 581, invariant "overlap"); `Board.RetreatFallPath` now moves the fall to the first clear place along the path.
+  Test `AbilitySoakTests.ARetreatFallLandsClearOfOtherBases` (fails without the fix). Still blocked on text or a decision: the gut's reaction, Shadow Hunter's third
   spell, variant spells, ovals, jumping and falling, Minehelm, Al-inbiq Kit, gas grenade price, scenarios, mercenaries.

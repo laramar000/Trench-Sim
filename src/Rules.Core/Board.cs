@@ -1098,7 +1098,33 @@ internal static class Board
         {
             return [];
         }
-        return [.. retreat.Path.Take(leaves.Leg), leaves.At];
+        // A model cannot lie on another base: where it would leave the striker's 1" over a model it was passing, it falls
+        // at the first clear place further along its path (the path's end was clear when the Retreat was declared).
+        var radius = state.Setup!.ProfileOf(retreater.Id)!.BaseRadius;
+        var others = AllBodies(state, retreater.Id);
+        var battlefield = ScenarioOf(state)?.Battlefield;
+        bool Clear(Point2 at) => battlefield is null || Placement.Check(battlefield, new ModelBody(retreater.Id.Value, at, radius), others).IsLegal;
+        if (Clear(leaves.At))
+        {
+            return [.. retreat.Path.Take(leaves.Leg), leaves.At];
+        }
+        var from = leaves.At;
+        for (var leg = leaves.Leg; leg < retreat.Path.Length; leg++)
+        {
+            var to = retreat.Path[leg];
+            long dx = to.X.Thousandths - from.X.Thousandths, dy = to.Y.Thousandths - from.Y.Thousandths;
+            var steps = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy)) / 50);
+            for (var t = 1; t <= steps; t++)
+            {
+                var at = t == steps ? to : new Point2(Length.FromThousandths(from.X.Thousandths + dx * t / steps), Length.FromThousandths(from.Y.Thousandths + dy * t / steps));
+                if (Clear(at))
+                {
+                    return [.. retreat.Path.Take(leg), at];
+                }
+            }
+            from = to;
+        }
+        return retreat.Path;
     }
 
     // ---- Melee Attacks (pp. 45-46) ----
