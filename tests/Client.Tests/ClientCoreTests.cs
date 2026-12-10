@@ -78,6 +78,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(DiveDeclared), new DiveDeclared(new ModelId("a1")));
         seen.TryAdd(typeof(DiveDeclined), new DiveDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(DiveRolled), new DiveRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
+        // The High Ground (U174): no bot match plays it here.
+        seen.TryAdd(typeof(PriorityChosen), new PriorityChosen(Seat.One, "obj-5"));
+        seen.TryAdd(typeof(PrioritiesScored), new PrioritiesScored("obj-5", "obj-1", 6, 0));
         // No bot warband has a BLAST or SCATTER weapon (roster stages R4b, R4c).
         seen.TryAdd(typeof(BlastHit), new BlastHit(new ModelId("a1"), new ModelId("b1"), [new ModelId("b1"), new ModelId("b2")]));
         seen.TryAdd(typeof(AttackScattered), new AttackScattered(new ModelId("a1"), new ModelId("b1"), Previews.PointAt(20, 8), 3, [new ModelId("b2")]));

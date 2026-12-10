@@ -213,3 +213,6 @@ public sealed record PullStrings(Seat Seat, Point2 At) : Command;
 // Rules 1.1 (U149): a Temporal Assassin that charged and has made its Fight splits through time to At, within 1" of Target
 // (another enemy its charge could have reached), for a second Fight with the same weapon.
 public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, Point2 At) : Command;
+
+// The High Ground (U174): the seat's secret Top Priority Objective, picked after deployment.
+public sealed record ChoosePriority(Seat Seat, string Objective) : Command;

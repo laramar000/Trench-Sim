@@ -260,12 +260,20 @@ public sealed record Battlefield
                 }
             }
         }
-        // Towers (towers proposal, stage T2): one height for all, so two models at different elevations are always
-        // more than 1" apart (U69, U70); and no other terrain on a tower's footprint, so its platform and sides are plain.
+        // Towers (towers proposal, stage T2): towers of different heights stand more than 1" apart (U174; before, one height
+        // for all), so two models at different elevations are always more than 1" apart (U69, U70); and no other terrain on
+        // a tower's footprint, so its platform and sides are plain.
         var towers = Terrain.Where(t => t.IsTower).ToList();
-        if (towers.Select(t => t.Climb!.Height).Distinct().Count() > 1)
+        for (var i = 0; i < towers.Count; i++)
         {
-            throw new ArgumentException("All towers on a battlefield must have the same height.");
+            for (var j = i + 1; j < towers.Count; j++)
+            {
+                if (towers[i].Climb!.Height != towers[j].Climb!.Height
+                    && towers[i].Footprint.Parts.Any(p => towers[j].Footprint.Parts.Any(q => WithinAnInch(p, q))))
+                {
+                    throw new ArgumentException("Towers of different heights must stand more than 1\" apart.");
+                }
+            }
         }
         foreach (var tower in towers)
         {
@@ -304,4 +312,13 @@ public sealed record Battlefield
     internal ImmutableArray<(string Id, Rect Part)> TrenchParts { get; }
 
     public DeploymentZone? Zone(string zoneId) => Zones.FirstOrDefault(z => z.ZoneId == zoneId);
+
+    // Two rectangles whose nearest points are 1" apart or closer.
+    private static bool WithinAnInch(Rect a, Rect b)
+    {
+        static long Gap(long aMin, long aMax, long bMin, long bMax) => Math.Max(0, Math.Max(bMin - aMax, aMin - bMax));
+        var dx = Gap(a.Min.X.Thousandths, a.Max.X.Thousandths, b.Min.X.Thousandths, b.Max.X.Thousandths);
+        var dy = Gap(a.Min.Y.Thousandths, a.Max.Y.Thousandths, b.Min.Y.Thousandths, b.Max.Y.Thousandths);
+        return (Int128)dx * dx + (Int128)dy * dy <= (Int128)Length.Inch.Thousandths * Length.Inch.Thousandths;
+    }
 }

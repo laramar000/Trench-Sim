@@ -665,6 +665,8 @@ public sealed class Interaction
             DecisionKind.CastSpell => _state.InProgress?.Actor ?? _state.Retreat?.Model,
             DecisionKind.SerpentMoon => _state.InProgress?.Target,
             DecisionKind.FiendOrder => _state.Commanded?.Fiend,
+            // U174: the pick is the warband's; the bar sits at its first model.
+            DecisionKind.TopPriority => _state.Models.FirstOrDefault(m => m.Seat == seat)?.Id,
             _ => null,
         };
         if (anchor is not { } holder)
@@ -715,6 +717,9 @@ public sealed class Interaction
             // Rules 1.1 (U164).
             BurstGut burst => new BarItem(BarKind.Decide, "Burst", $"{NameOf(holder)} bursts: an Injury Roll with -1 INJURY DICE and GAS for every other model within 3\", then it is taken Out of Action.", Command: burst),
             HoldGut hold => new BarItem(BarKind.Decide, "Hold", $"{NameOf(holder)} keeps its Bursting Gut for now.", Command: hold),
+            // U174.
+            ChoosePriority pick => new BarItem(BarKind.Decide, $"Priority {pick.Objective}",
+                $"Secretly make {pick.Objective} your Top Priority Objective: control it at the end of the game for {Rules.Core.Scenarios.HighGround.PriorityBonus} VP (and your opponent scores {Rules.Core.Scenarios.HighGround.PriorityBonus} if they control it).", Command: pick),
             // U173.
             DiveCharge dive => new BarItem(BarKind.Decide, "Diving Charge", $"{NameOf(holder)} dives: a Risky Success Roll. Pass: no Fall and +1 DICE on its next Melee Attack. Fail: Down, then the Fall.", Command: dive),
             JumpCharge jump => new BarItem(BarKind.Decide, "Just jump", $"{NameOf(holder)} jumps down and makes the Falling Injury Roll where it lands.", Command: jump),

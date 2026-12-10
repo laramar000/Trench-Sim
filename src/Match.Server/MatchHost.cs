@@ -465,8 +465,13 @@ internal sealed class MatchHost
 
     // Trench Warfare's duds are the defender's secret (p. 162, U93): every other seat is sent MinesLaid without them. The
     // hash is the same either way, since the state hash leaves the duds out. The log and the record keep them.
-    internal static EventPublished ViewFor(Seat seat, EventPublished published) =>
-        published.Event is MinesLaid { Duds.IsEmpty: false } laid && laid.Seat != seat ? published with { Event = laid.Secret() } : published;
+    // The High Ground's Top Priority picks (U174) are secret the same way until PrioritiesScored reveals them.
+    internal static EventPublished ViewFor(Seat seat, EventPublished published) => published.Event switch
+    {
+        MinesLaid { Duds.IsEmpty: false } laid when laid.Seat != seat => published with { Event = laid.Secret() },
+        PriorityChosen { Objective: not null } pick when pick.Seat != seat => published with { Event = pick.Secret() },
+        _ => published,
+    };
 
     private static List<ServerMessage> ViewOf(Seat seat, IEnumerable<EventPublished> log) => [.. log.Select(p => ViewFor(seat, p))];
 

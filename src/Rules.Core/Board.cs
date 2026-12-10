@@ -121,7 +121,7 @@ internal static class Board
         var scenario = ScenarioOf(state)!;
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
-        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile);
+        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state));
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -1434,8 +1434,16 @@ internal static class Board
     // The seat that controls the Objective piece, if any: more of its models on or in the piece than enemy models
     // (rules 1.1, U134: being within 1" no longer counts). "On" is read as more than half the base on the piece (U36);
     // Down models count, Out of Action ones are off the table. Equal numbers, none included, control nothing.
+    // U174: the Objectives a model set up by its own rule outside its zone must keep 3" from (The High Ground only).
+    public static IReadOnlyCollection<string>? DeployClearOf(MatchState state) =>
+        Scenarios.HighGround.Is(state.Setup) && ScenarioOf(state) is { } scenario ? scenario.ObjectiveIds : null;
+
     public static Seat? Controller(MatchState state, string objectiveId)
     {
+        if (Scenarios.HighGround.Is(state.Setup))
+        {
+            return Scenarios.HighGround.Controller(state, objectiveId);
+        }
         var piece = ScenarioOf(state)!.Battlefield.Terrain.First(t => t.Id == objectiveId);
         var on = new int[2];
         foreach (var model in OnTable(state))

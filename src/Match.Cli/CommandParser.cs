@@ -23,6 +23,8 @@ public static class CommandParser
         bloodbath <n>             spend n Blood Markers (6, or 3 if Down) for a Bloodbath Roll
         carry / stop              carry a charge on to within 1" of another enemy, or stop in contact
         blast <model> <x,y>       aim a BLAST weapon at a point
+        dive / jump               a charge down 3" or more: Diving Charge, or just jump (and Fall)
+        priority <objective>      The High Ground: secretly pick a Top Priority Objective
         """;
 
     public static Command Parse(string line, Seat seat)
@@ -74,6 +76,9 @@ public static class CommandParser
             "rain" => new RainBlood(seat, Model(Arg(args, 0)), [.. Arg(args, 1).Split(',').Select(t => Model(t))]),
             "bless" => new SpendBlessings(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "blast" => new ShootPoint(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
+            "priority" => new ChoosePriority(seat, One(args)),
+            "dive" => new DiveCharge(seat),
+            "jump" => new JumpCharge(seat),
             "morale" => new ResolveFailedMorale(seat, Enum.Parse<MoraleFailureChoice>(One(args))),
             _ => throw new FormatException($"Unknown command '{words[0]}'. Type 'help'."),
         };

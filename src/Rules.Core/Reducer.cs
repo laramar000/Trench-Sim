@@ -105,6 +105,8 @@ public static class Reducer
             TrenchesScored x => OnTrenchesScored(state, x),
             GameLengthRolled x => OnGameLengthRolled(state, x),
             MinesLaid x => OnMinesLaid(state, x),
+            PriorityChosen x => OnPriorityChosen(state, x),
+            PrioritiesScored x => OnPrioritiesScored(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
             ModelFell x => OnModelFell(state, x),
@@ -157,6 +159,8 @@ public static class Reducer
         next = GutsDue(e, next);
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
         next = WarScore(state, next);
+        // The High Ground (U174): an enemy taken Out of Action by a Diving Charge's Melee Attack scores 1.
+        next = DiveScore(state, e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
     }
@@ -808,6 +812,11 @@ public static class Reducer
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
                     "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
                 break;
+            case DecisionKind.TopPriority:
+                Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && state.Models.All(m => m.Deployed)
+                    && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
+                    "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
             case DecisionKind.DivingCharge:
                 Require(state.InProgress is { Stage: RollStage.ChargeMove, DiveAsked: false } diving && state.FindModel(diving.Actor) is { } diver && diver.Seat == e.Seat
                     && DiveOffered(state), "Only the player of a charge jumping down 3\" or more into contact is asked whether it is a Diving Charge.");
@@ -925,6 +934,7 @@ public static class Reducer
         if (state.Phase == Phase.Deployment)
         {
             Require(state.Turn == 0 && state.Models.All(m => m.Deployed) && state.Pending is null, "Deployment is not finished.");
+            Require(!HighGround.Is(state.Setup) || (state.One.PriorityChosen && state.Two.PriorityChosen), "Both Top Priority Objectives are picked before the first Turn.");
         }
         else
         {
@@ -3361,6 +3371,47 @@ public static class Reducer
         Require(e.LastTurn == (e.Die <= TrenchWarfare.EndsOnOrBelow ? TrenchWarfare.LengthRollTurn : TrenchWarfare.TurnLimit),
             $"On a 1 or 2 the game ends now; on a 3 or more it ends after Turn {TrenchWarfare.TurnLimit}.");
         return state with { LastTurn = e.LastTurn };
+    }
+
+    // ---- The High Ground's Top Priority Objectives (p. 193, U174) ----
+
+    private static MatchState OnPriorityChosen(MatchState state, PriorityChosen e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.TopPriority, e.Seat), "No Top Priority pick is waiting on that seat.");
+        Require(e.Objective is null || Board.ScenarioOf(state)!.ObjectiveIds.Contains(e.Objective), "A Top Priority is one of the scenario's Objectives.");
+        var seat = state.SeatFor(e.Seat) with { PriorityChosen = true, Priority = e.Objective };
+        return TurnRules.WithSeat(state with { Pending = null }, e.Seat, seat);
+    }
+
+    private static MatchState OnPrioritiesScored(MatchState state, PrioritiesScored e)
+    {
+        var objectives = Board.ScenarioOf(state)?.ObjectiveIds ?? [];
+        Require(HighGround.Is(state.Setup) && !state.PrioritiesRevealed && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null
+            && state.Turn >= state.FinalTurn && state.ScoredTurn == state.Turn, "The Top Priority Objectives are scored once, at the end of the last Turn.");
+        Require(objectives.Contains(e.OnePick) && objectives.Contains(e.TwoPick)
+            && (state.One.Priority is null || state.One.Priority == e.OnePick) && (state.Two.Priority is null || state.Two.Priority == e.TwoPick),
+            "The revealed picks are the ones each player made.");
+        Require(HighGround.PriorityPoints(state, e.OnePick, e.TwoPick) == (e.OnePoints, e.TwoPoints), "The points must match who controls each pick.");
+        return state with
+        {
+            PrioritiesRevealed = true,
+            One = state.One with { Priority = e.OnePick, VictoryPoints = state.One.VictoryPoints + e.OnePoints },
+            Two = state.Two with { Priority = e.TwoPick, VictoryPoints = state.Two.VictoryPoints + e.TwoPoints },
+        };
+    }
+
+    // The High Ground (p. 194): 1 VP each time a model takes an enemy model Out of Action with a Melee Attack that has
+    // the Diving Charge modifier.
+    private static MatchState DiveScore(MatchState before, GameEvent e, MatchState next)
+    {
+        if (!HighGround.Is(next.Setup) || e is not InjuryRolled x || before.InProgress is not { DiveAttack: true, FriendlyFire: false }
+            || next.FindModel(x.Target) is not { Status: ModelStatus.OutOfAction } || before.FindModel(x.Target) is { Status: ModelStatus.OutOfAction }
+            || before.FindModel(x.Attacker) is not { } attacker)
+        {
+            return next;
+        }
+        var scorer = next.SeatFor(attacker.Seat);
+        return TurnRules.WithSeat(next, attacker.Seat, scorer with { VictoryPoints = scorer.VictoryPoints + 1 });
     }
 
     // ---- Trench Warfare's Mine Markers (p. 162, U93) ----

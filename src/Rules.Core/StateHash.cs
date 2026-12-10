@@ -217,6 +217,11 @@ public static class StateHash
         Optional("deeds.takedowns", !d.Takedowns.IsEmpty, string.Join(";", d.Takedowns.Select(t => $"{t.By.Value}>{t.Of.Value}")));
         Optional("deeds.unseen", !d.UnseenAtStart.IsEmpty, Ids(d.UnseenAtStart));
         Optional("deeds.riskyPassed", d.RiskyPassed > 0, d.RiskyPassed);
+        Optional("deeds.summits", !d.Summits.IsEmpty, string.Join(",", d.Summits));
+        // U174: a Top Priority pick is secret, so only whether it was made is written (every view hashes the same).
+        Optional("priority.one", state.One.PriorityChosen, true);
+        Optional("priority.two", state.Two.PriorityChosen, true);
+        Optional("priorities.revealed", state.PrioritiesRevealed, true);
 
         foreach (var seat in new[] { state.One, state.Two })
         {

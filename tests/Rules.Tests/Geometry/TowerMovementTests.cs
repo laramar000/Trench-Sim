@@ -187,9 +187,11 @@ public class TowerMovementTests
     }
 
     [Fact]
-    public void TowersShareOneHeightAndNothingStandsOnThem()
+    public void TowersOfDifferentHeightsStandApartAndNothingStandsOnThem()
     {
-        Assert.Throws<ArgumentException>(() => Geo.Field("24", TowerAt("a", "2", "2"), TowerAt("b", "10", "2.5")));
+        // U174: different heights are allowed more than 1" apart, not closer.
+        Assert.NotNull(Geo.Field("24", TowerAt("a", "2", "2"), TowerAt("b", "10", "2.5")));
+        Assert.Throws<ArgumentException>(() => Geo.Field("24", TowerAt("a", "2", "2"), TowerAt("b", "5.5", "2.5")));
         Assert.NotNull(Geo.Field("24", TowerAt("a", "2", "2"), TowerAt("b", "10", "2")));
         Assert.Throws<ArgumentException>(() => Geo.Field("24", TowerAt("a", "2", "2"), Rough("r", "4", "4", "6", "11")));
     }

@@ -33,10 +33,11 @@ public class MapFileTests
     {
         var all = ScenarioSetups.FromFolder(Path.Combine(Repository.Root(), "content"));
         // 16 Claim No Man's Land names, since stage S6 eight Trench Warfare ones (TrenchWarfareTests), since U169 eight
-        // Fields of Glory ones (FieldsOfGloryTests), since U171 eight Great War ones (GreatWarTests).
-        Assert.Equal(40, all.Count);
+        // Fields of Glory ones (FieldsOfGloryTests), since U171 eight Great War ones (GreatWarTests), since U174 eight
+        // High Ground ones (HighGroundTests).
+        Assert.Equal(48, all.Count);
         foreach (var (name, setup) in all.Where(s => !s.Key.EndsWith(ScenarioSetups.TrenchWarfareSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.FieldsOfGlorySuffix, StringComparison.Ordinal)
-            && !s.Key.EndsWith(ScenarioSetups.GreatWarSuffix, StringComparison.Ordinal)))
+            && !s.Key.EndsWith(ScenarioSetups.GreatWarSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.HighGroundSuffix, StringComparison.Ordinal)))
         {
             var coded = name.EndsWith(ScenarioSetups.TowersSuffix, StringComparison.Ordinal)
                 ? ClaimNoMansLand.CreateTowersSetup(setup.Models)
@@ -53,12 +54,13 @@ public class MapFileTests
     {
         var maps = MapFiles.LoadFolder(Maps);
         // Since stage S7 with five presets (PresetMapTests).
-        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dust", "fields-of-glory", "great-war", "ruined-village", "shell-holes", "trench-warfare"],
+        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dust", "fields-of-glory", "great-war", "high-ground", "ruined-village", "shell-holes", "trench-warfare"],
             maps.Keys.Order(StringComparer.Ordinal));
         string[] trench = [ScenarioSetups.TrenchWarfareMap, "dust", "broken-line"];
         Assert.True(maps[ScenarioSetups.FieldsOfGloryMap].IsFor(FieldsOfGlory.ScenarioId));
         Assert.True(maps[ScenarioSetups.GreatWarMap].IsFor(GreatWar.ScenarioId));
-        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap && m.Id != ScenarioSetups.GreatWarMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
+        Assert.True(maps[ScenarioSetups.HighGroundMap].IsFor(HighGround.ScenarioId));
+        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap && m.Id != ScenarioSetups.GreatWarMap && m.Id != ScenarioSetups.HighGroundMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
         Assert.All(trench, id => Assert.True(maps[id].IsFor(Rules.Core.Scenarios.TrenchWarfare.ScenarioId)));
     }
 
@@ -234,9 +236,10 @@ public class MapFileTests
     [Fact]
     public void ATowerMapKeepsItsTowerRules()
     {
-        // A second tower of a different height breaks the battlefield's one-height rule, and the loader says so.
+        // U174: a second tower of a different height, far from the first, is allowed; one over 12" is refused by the loader.
         var text = File.ReadAllText(Path.Combine(Maps, "claim-no-mans-land-towers.json"));
-        var broken = text[..text.LastIndexOf("\"height\": \"2\"", StringComparison.Ordinal)] + "\"height\": \"2.5\"" + text[(text.LastIndexOf("\"height\": \"2\"", StringComparison.Ordinal) + "\"height\": \"2\"".Length)..];
-        Assert.Contains("same height", Assert.Throws<MapFormatException>(() => MapFiles.Parse(broken, "t.json")).Message);
+        string WithLast(string height) => text[..text.LastIndexOf("\"height\": \"2\"", StringComparison.Ordinal)] + $"\"height\": \"{height}\"" + text[(text.LastIndexOf("\"height\": \"2\"", StringComparison.Ordinal) + "\"height\": \"2\"".Length)..];
+        Assert.NotNull(MapFiles.Parse(WithLast("2.5"), "t.json"));
+        Assert.Throws<MapFormatException>(() => MapFiles.Parse(WithLast("13"), "t.json"));
     }
 }

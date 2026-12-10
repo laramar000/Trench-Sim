@@ -33,6 +33,10 @@ public sealed record ScenarioRules(
         {
             return GreatWarRules(setup);
         }
+        if (setup?.Scenario is { } heights && HighGround.Is(setup))
+        {
+            return HighGroundRules(setup, heights);
+        }
         if (setup?.Scenario is not { } scenario || setup.ScenarioId != ClaimNoMansLand.ScenarioId)
         {
             return null;
@@ -91,7 +95,35 @@ public sealed record ScenarioRules(
         [
             "The table and terrain are a fixed Trench Lines layout made by the map generator; the terrain roll-off is not played.",
             "Trench Raider is checked whenever an activation ends (U169).",
-            "Not built yet: the Death From Above deed (no Diving Charge).",
+            "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U174: Scenario XI.
+    private static ScenarioRules HighGroundRules(MatchSetup setup, Scenario scenario) => new(
+        HighGround.ScenarioId,
+        "The High Ground (Scenario XI)",
+        "1.0.2 pp. 192-194",
+        [.. scenario.ObjectiveIds],
+        Rules.Core.Scoring.PointsPerObjective,
+        setup.TurnLimit,
+        [
+            $"At the end of each Turn, each Objective a warband controls scores {Rules.Core.Scoring.PointsPerObjective} Victory Points. Each Objective is a whole tower.",
+            "A warband controls an Objective when more of its models than enemy models are on it or within 1\" of it; a warband with models on the tower beats one with none on it. Down models count; Out of Action models do not.",
+            "Each time a model takes an enemy model Out of Action with a Melee Attack that has the Diving Charge modifier, its warband scores 1 VP.",
+            $"After deployment each player secretly picks a Top Priority Objective. At the end of the game each warband scores {HighGround.PriorityBonus} VP if it controls its opponent's pick and {HighGround.PriorityBonus} VP if it controls its own.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model left on the battlefield loses at once.",
+            "A warband that flees (a failed Morale test while Shaken, or choosing to Sound the Retreat) loses at once (p. 50).",
+        ],
+        [
+            "The table, zones and towers are a fixed layout; the terrain roll-off is not played (U174).",
+            "INFILTRATORS set up outside their zone by their own rule may not be within 3\" of an Objective.",
+            "When both players pick the same Top Priority, the warband that controls it scores both bonuses (U174).",
+            "Not built: Back to the Mud (nothing in the game makes an enemy fall) and Victory or Death (campaigns only).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
         ]);

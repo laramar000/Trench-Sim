@@ -1,0 +1,261 @@
+{
+  "format": 1,
+  "id": "high-ground",
+  "name": "The High Ground",
+  "notes": "Layout for Scenario XI, The High Ground (1.0.2 pp. 192-194, U174): five Objective towers at least 6\" tall and 3\" or more apart, the central one the tallest (8\"), each with ladders on its west and east sides; zones 24\" apart. The book's diagram prints no exact places, so these are chosen; no archetype is named (the book allows No Man's Land or Decimated Ruins).",
+  "width": "36",
+  "height": "36",
+  "supports": [
+    "the-high-ground"
+  ],
+  "zones": [
+    {
+      "id": "west",
+      "rect": [
+        "0",
+        "0",
+        "6",
+        "36"
+      ]
+    },
+    {
+      "id": "east",
+      "rect": [
+        "30",
+        "0",
+        "36",
+        "36"
+      ]
+    }
+  ],
+  "objectives": [
+    "obj-1",
+    "obj-2",
+    "obj-3",
+    "obj-4",
+    "obj-5"
+  ],
+  "terrain": [
+    {
+      "id": "obj-1",
+      "rect": [
+        "11",
+        "5",
+        "15",
+        "9"
+      ],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "6",
+        "ladders": [
+          {
+            "id": "obj-1-west",
+            "at": [
+              "11",
+              "7"
+            ]
+          },
+          {
+            "id": "obj-1-east",
+            "at": [
+              "15",
+              "7"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "obj-2",
+      "rect": [
+        "21",
+        "5",
+        "25",
+        "9"
+      ],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "6",
+        "ladders": [
+          {
+            "id": "obj-2-west",
+            "at": [
+              "21",
+              "7"
+            ]
+          },
+          {
+            "id": "obj-2-east",
+            "at": [
+              "25",
+              "7"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "obj-3",
+      "rect": [
+        "11",
+        "27",
+        "15",
+        "31"
+      ],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "6",
+        "ladders": [
+          {
+            "id": "obj-3-west",
+            "at": [
+              "11",
+              "29"
+            ]
+          },
+          {
+            "id": "obj-3-east",
+            "at": [
+              "15",
+              "29"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "obj-4",
+      "rect": [
+        "21",
+        "27",
+        "25",
+        "31"
+      ],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "6",
+        "ladders": [
+          {
+            "id": "obj-4-west",
+            "at": [
+              "21",
+              "29"
+            ]
+          },
+          {
+            "id": "obj-4-east",
+            "at": [
+              "25",
+              "29"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "obj-5",
+      "rect": [
+        "16",
+        "16",
+        "20",
+        "20"
+      ],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "8",
+        "ladders": [
+          {
+            "id": "obj-5-west",
+            "at": [
+              "16",
+              "18"
+            ]
+          },
+          {
+            "id": "obj-5-east",
+            "at": [
+              "20",
+              "18"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "wall-1",
+      "rect": [
+        "17",
+        "12",
+        "19",
+        "13"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "wall-2",
+      "rect": [
+        "17",
+        "23",
+        "19",
+        "24"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "wall-3",
+      "rect": [
+        "8",
+        "16",
+        "9",
+        "20"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "wall-4",
+      "rect": [
+        "27",
+        "16",
+        "28",
+        "20"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "rough-1",
+      "rect": [
+        "7",
+        "28",
+        "10",
+        "32"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "rough-2",
+      "rect": [
+        "26",
+        "4",
+        "29",
+        "8"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    }
+  ]
+}

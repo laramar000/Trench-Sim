@@ -212,6 +212,9 @@ public static partial class TurnSequence
                 commands.Add(new BurstGut(pending.Seat));
                 commands.Add(new HoldGut(pending.Seat));
                 break;
+            case DecisionKind.TopPriority:
+                commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
+                break;
             case DecisionKind.DivingCharge:
                 commands.Add(new DiveCharge(pending.Seat));
                 commands.Add(new JumpCharge(pending.Seat));
@@ -304,6 +307,10 @@ public static partial class TurnSequence
             if (command is LayMines mines)
             {
                 return ValidateMines(state, mines);
+            }
+            if (command is ChoosePriority priority && !Board.ScenarioOf(state)!.ObjectiveIds.Contains(priority.Objective))
+            {
+                return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
             }
             return command is ChooseDeploymentZone z && !state.Setup!.ZoneIds.Contains(z.ZoneId)
                 ? new(ReasonCode.UnknownZone, "That is not one of the scenario's deployment zones.", RefDeployment)
@@ -473,7 +480,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -490,6 +497,7 @@ public static partial class TurnSequence
         ChooseDeploymentZone => DecisionKind.ChooseDeploymentZone,
         ChooseAttacker => DecisionKind.ChooseAttacker,
         LayMines => DecisionKind.LayMines,
+        ChoosePriority => DecisionKind.TopPriority,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
         ChooseMoraleOrder => DecisionKind.ChooseMoraleOrder,
         ResolveFailedMorale => DecisionKind.FailedMorale,
@@ -501,6 +509,7 @@ public static partial class TurnSequence
         ChooseDeploymentZone c => c.Seat,
         ChooseAttacker c => c.Seat,
         LayMines c => c.Seat,
+        ChoosePriority c => c.Seat,
         ChooseFirstActivation c => c.Seat,
         ChooseMoraleOrder c => c.Seat,
         ResolveFailedMorale c => c.Seat,
@@ -534,6 +543,9 @@ public static partial class TurnSequence
                 break;
             case LayMines c:
                 run.Emit(new MinesLaid(c.Seat, [.. c.Markers.Select((at, i) => new MineMarker(Mines.IdOf(i), at))], c.Duds));
+                break;
+            case ChoosePriority c:
+                run.Emit(new PriorityChosen(c.Seat, c.Objective));
                 break;
             case DeployModel c:
                 run.Emit(new ModelDeployed(c.Seat, c.Model));
@@ -752,6 +764,12 @@ public static partial class TurnSequence
             }
             return true;
         }
+        if (s.Models.All(m => m.Deployed) && Scenarios.HighGround.Is(s.Setup) && (!s.One.PriorityChosen || !s.Two.PriorityChosen))
+        {
+            // The High Ground (p. 193): after deployment each player secretly picks a Top Priority Objective.
+            run.Emit(new DecisionRequested(DecisionKind.TopPriority, s.One.PriorityChosen ? Seat.Two : Seat.One));
+            return true;
+        }
         if (s.Models.All(m => m.Deployed))
         {
             run.Emit(new TurnStarted(1));
@@ -833,6 +851,14 @@ public static partial class TurnSequence
                     var controller = Board.Controller(s, id);
                     return new ObjectiveResult(id, controller, controller is null ? 0 : Scoring.PointsPerObjective);
                 })));
+                return true;
+            }
+            // The High Ground (p. 194): at the end of the game the Top Priority picks are revealed and scored.
+            if (Scenarios.HighGround.Is(s.Setup) && !s.PrioritiesRevealed && s.Turn >= s.FinalTurn
+                && s.One.Priority is { } onePick && s.Two.Priority is { } twoPick)
+            {
+                var (onePoints, twoPoints) = Scenarios.HighGround.PriorityPoints(s, onePick, twoPick);
+                run.Emit(new PrioritiesScored(onePick, twoPick, onePoints, twoPoints));
                 return true;
             }
             run.Emit(new TurnEnded(s.Turn));

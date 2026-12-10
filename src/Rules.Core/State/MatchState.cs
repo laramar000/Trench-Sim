@@ -32,6 +32,8 @@ public enum DecisionKind
     VanishTo,                  // Left-Hand Path was cast for a Move or Dash: where the model reappears (rules 1.1, U161)
     OracleCloak,               // an Injury Roll for a model with Oracle Beast Cloak was rolled: cast it so the result is No Effect? (rules 1.1, U159)
     DivingCharge,              // a charge jumping down 3" or more into contact: make it a Diving Charge? (U173)
+    // The High Ground (U174): after deployment the seat secretly picks its Top Priority Objective.
+    TopPriority,
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -59,7 +61,9 @@ public sealed record SeatState(
     bool MoraleChecked = false,
     SuccessOutcome? MoraleOutcome = null,
     int VictoryPoints = 0,
-    bool MustFlee = false);
+    bool MustFlee = false,
+    bool PriorityChosen = false,
+    string? Priority = null);
 
 // The result of a roll-off, kept until the event it decides has used it: the zone choice, the deployment order or
 // the Initiative. The winner is worked out from the recorded dice, never taken from the event.
@@ -342,6 +346,9 @@ public sealed record MatchState
     // Rules 1.1 (U146): the terrain pieces (by id) that have the MINED keyword from a Set Mine ACTION, in the order they got it.
     public ImmutableArray<string> Mined { get; init; } = [];
     public bool MinesLaid { get; init; }
+
+    // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
+    public bool PrioritiesRevealed { get; init; }
     public ImmutableArray<string> Duds { get; init; } = [];
     public bool DudsKnown { get; init; }
     public MineStop? MineStop { get; init; }

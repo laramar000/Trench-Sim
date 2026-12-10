@@ -104,6 +104,7 @@ public static class ActionHints
         HoldClaws => "Stay where it is",
         BurstGut => "Burst the Bursting Gut now",
         HoldGut => "Keep the Bursting Gut",
+        ChoosePriority p => $"Make {p.Objective} your secret Top Priority Objective",
         DiveCharge => "Make it a Diving Charge",
         JumpCharge => "Just jump down",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",

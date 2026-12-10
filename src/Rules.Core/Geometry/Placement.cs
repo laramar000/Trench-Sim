@@ -76,7 +76,9 @@ public static class Placement
 
     // Deployment: Check, then (rules 1.1, U137) an INFILTRATOR or a model with Forward Positions that only the zone refused
     // is checked against CheckForward. The server and the client's preview both use this.
-    public static PlacementResult CheckDeployment(Battlefield battlefield, ModelBody body, IEnumerable<ModelBody> others, string? deploymentZoneId, ModelProfile profile)
+    // KeepClearOf (The High Ground, U174): terrain a model set up outside its zone by its own rule must be more than 3" from.
+    public static PlacementResult CheckDeployment(Battlefield battlefield, ModelBody body, IEnumerable<ModelBody> others, string? deploymentZoneId, ModelProfile profile,
+        IReadOnlyCollection<string>? keepClearOf = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
         var result = Check(battlefield, body, others, deploymentZoneId);
@@ -85,8 +87,17 @@ public static class Placement
         {
             return result;
         }
-        return CheckForward(battlefield, body, deploymentZoneId, needsCover: !infiltrator);
+        var forward = CheckForward(battlefield, body, deploymentZoneId, needsCover: !infiltrator);
+        if (forward.Reason is null && keepClearOf is { Count: > 0 }
+            && battlefield.Terrain.Any(t => keepClearOf.Contains(t.Id) && t.Footprint.CircleTouches(body.Centre, body.Radius + ObjectiveGap)))
+        {
+            return PlacementResult.Refuse(PlacementRefusal.OutsideZone, ObjectiveGapText, "1.0.2 p. 193", deploymentZoneId);
+        }
+        return forward;
     }
+
+    public static readonly Length ObjectiveGap = Length.FromInches(3);
+    public const string ObjectiveGapText = "In The High Ground, a model set up outside its deployment zone by its own rule cannot be within 3\" of an Objective.";
 
     public static readonly Length ForwardReach = Length.FromInches(6);
 

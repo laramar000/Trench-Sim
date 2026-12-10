@@ -892,3 +892,14 @@ public sealed record ChargeCompelled(ModelId Model, ModelId Target) : GameEvent;
 // marker (a BLESSING MARKER when Blessing) from Target to Caster; Exquisite Pain puts as many BLOOD MARKERS on Target as
 // SIN MARKERS were paid; Coveted Position swaps the two models' places.
 public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent;
+
+// The High Ground (U174): the seat picked its Top Priority Objective. Objective is null in the copy sent to the other
+// seat, which may not know it until the end of the game.
+public sealed record PriorityChosen(Seat Seat, string? Objective) : GameEvent
+{
+    public PriorityChosen Secret() => this with { Objective = null };
+}
+
+// The High Ground (U174): at the end of the game both Top Priority picks are revealed, and each seat scores 3 VP for
+// controlling the opponent's and 3 for controlling its own.
+public sealed record PrioritiesScored(string OnePick, string TwoPick, int OnePoints, int TwoPoints) : GameEvent;

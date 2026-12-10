@@ -50,6 +50,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{GreatWarSuffix}"] = Setup(path, maps[GreatWarMap], size, GreatWar.Definition);
             }
+            // U174: Scenario XI on its map ("ranged-high-ground", "melee-2v2-high-ground").
+            all[name + HighGroundSuffix] = Setup(path, maps[HighGroundMap], definition: HighGround.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{HighGroundSuffix}"] = Setup(path, maps[HighGroundMap], size, HighGround.Definition);
+            }
         }
         return all;
     }
@@ -110,6 +116,7 @@ public static class ScenarioSetups
             [TrenchWarfare.ScenarioId] = TrenchWarfare.Definition,
             [FieldsOfGlory.ScenarioId] = FieldsOfGlory.Definition,
             [GreatWar.ScenarioId] = GreatWar.Definition,
+            [HighGround.ScenarioId] = HighGround.Definition,
         };
 
     // The same match on another map: the setup's scenario, models and rules profile, with the map's battlefield.
@@ -184,4 +191,6 @@ public static class ScenarioSetups
     public const string FieldsOfGloryMap = "fields-of-glory";
     public const string GreatWarSuffix = "-great-war";
     public const string GreatWarMap = "great-war";
+    public const string HighGroundSuffix = "-high-ground";
+    public const string HighGroundMap = "high-ground";
 }

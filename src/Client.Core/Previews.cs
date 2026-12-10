@@ -237,7 +237,7 @@ public static class Previews
         }
         var profile = state.Setup.ProfileOf(id)!;
         var body = new ModelBody(id.Value, at, profile.BaseRadius);
-        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile);
+        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.HighGround.Is(state.Setup) ? scenario.ObjectiveIds : null);
         return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 

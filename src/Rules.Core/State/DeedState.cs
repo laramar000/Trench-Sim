@@ -22,6 +22,9 @@ public enum GloriousDeed
     TheRealKiller,         // Scenario IX: an enemy on Dangerous or Difficult terrain is taken Out of Action
     TrenchRaider,          // Scenario IX: a warband captures a trench section 6" or longer within 8" of the enemy zone
     RiskItAll,             // Scenario IX: a model passes two Risky Success Rolls in one activation (U169)
+    DeathFromAbove,        // Scenarios IX and XI: a Melee Attack with the Diving Charge modifier takes an enemy Out of Action (U174)
+    DownWithYou,           // Scenario XI: a model on an Objective shoots Out of Action an enemy on a different, higher one (U174)
+    KingOfTheHill,         // Scenario XI: a model has stood on all five Objectives (U174)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
@@ -64,6 +67,9 @@ public sealed record DeedState
 
     // U169 Risk It All: the Risky Success Rolls the active model has passed in this activation.
     public int RiskyPassed { get; init; }
+
+    // U174 King of the Hill: each Objective a model has stood on, as "model>objective".
+    public ImmutableArray<string> Summits { get; init; } = [];
 
     public bool Done(GloriousDeed deed) => Completed.Any(c => c.Deed == deed) || Owed.Any(c => c.Deed == deed);
 }

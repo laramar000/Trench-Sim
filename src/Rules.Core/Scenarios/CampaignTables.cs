@@ -50,7 +50,7 @@ public static class CampaignTables
     ];
 
     // The scenarios this build plays.
-    public static readonly ImmutableArray<string> Built = [ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory, GreatWar];
+    public static readonly ImmutableArray<string> Built = [ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory, GreatWar, HighGround];
 
     // The table for the next game: count the games each player has played so far and use the greater number (p. 96).
     // Null after the Final Battle.

@@ -33,7 +33,7 @@ public class FieldsOfGloryTests
     public void TheScenarioHasItsDeedsAndPoints()
     {
         var setup = new BoardPlay(1, null, FieldsOfGlory.TurnLimit, Fields(), FieldsOfGlory.ScenarioId).Setup;
-        Assert.Equal([GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider],
+        Assert.Equal([GloriousDeed.DeathFromAbove, GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider],
             Deeds.For(setup).ToArray());
         Assert.Equal(2, Deeds.PointsFor(GloriousDeed.EliteHunter));
         Assert.Equal(2, Deeds.PointsFor(GloriousDeed.PersonalRevenge));

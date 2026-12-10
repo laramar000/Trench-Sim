@@ -99,6 +99,8 @@ public static class EventText
         BloodMarkersPlaced b => $"  Flames from {b.Source} put 1 Blood Marker on each enemy within 1\": {string.Join(", ", b.Targets)}.{(b.Warded.IsEmpty ? "" : $" The Sacrificial Lamb's blood keeps it off {string.Join(", ", b.Warded)}.")}",
         GloriousDeedCompleted d => $"{d.Seat} completes the Glorious Deed {Rules.Core.Deeds.Name(d.Deed)}{(d.Model is { } m ? $" ({m})" : "")}: +{Rules.Core.Deeds.PointsFor(d.Deed)} VP.",
         GameLengthRolled g => $"{g.Seat} rolls {g.Die} for the game's length: {(g.LastTurn == Rules.Core.Scenarios.TrenchWarfare.LengthRollTurn ? "the game ends now" : $"the game ends after Turn {g.LastTurn}")}.",
+        PriorityChosen p => p.Objective is null ? $"{p.Seat} secretly picks a Top Priority Objective." : $"{p.Seat} secretly picks {p.Objective} as its Top Priority Objective.",
+        PrioritiesScored p => $"Top Priorities revealed: One picked {p.OnePick}, Two picked {p.TwoPick}. One scores {p.OnePoints} VP, Two scores {p.TwoPoints} VP.",
         MinesLaid l => $"{l.Seat} sets up {l.Markers.Length} Mine Markers; {Rules.Core.Geometry.Mines.Duds} of them are secret duds.",
         MineRevealed r => $"  {r.Model} halts by {r.Marker}: {(r.Live ? "a live mine" : "a dud")}.",
         ModelFell x => $"  {x.Model} jumps {x.Drop} down from {x.Tower} and falls: Injury Roll {x.Injury.Total}: {x.Injury.Outcome}{(x.Tough ? " (TOUGH: Down instead)" : "")}{(x.Spared ? " (Memento Mori: No Effect instead)" : "")}{(x.Warded ? Warded : "")}",
@@ -265,7 +267,7 @@ public static class EventText
     // What kind of event it is, for the event list's tag and colour (QoL stage D). Display only.
     public static EventKind Kind(GameEvent e) => e switch
     {
-        MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid => EventKind.Setup,
+        MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid or PriorityChosen => EventKind.Setup,
         TurnStarted or TurnEnded or PhaseEntered or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
         ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
@@ -278,7 +280,7 @@ public static class EventText
             or LawPerverted or SpellCast or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
         TreatDeclared or TreatRolled or SelfActionDeclared or SelfActionRolled or ModelStoodUp or MoraleCheckRolled or WarbandShaken or WarbandRecovered or WarbandFled => EventKind.Status,
         DecisionRequested => EventKind.Decision,
-        ObjectivesScored or TrenchesScored or GloriousDeedCompleted => EventKind.Scoring,
+        ObjectivesScored or TrenchesScored or GloriousDeedCompleted or PrioritiesScored => EventKind.Scoring,
         GameLengthRolled => EventKind.Turn,
         MatchEnded => EventKind.MatchEnd,
         _ => EventKind.Other,

@@ -263,7 +263,11 @@ public static class MapLayout
                 {
                     for (var j = 0; j < ny; j++)
                     {
-                        if (free[i, j] && Near(objective.Footprint.Bounds, i * step, j * step, i * step, j * step) && objective.Footprint.CircleOverlaps(At(i, j), radius))
+                        // U174: a tower Objective (The High Ground) is reached from the ground within 1" of it, where its
+                        // control counts and its ladders and sides are climbed.
+                        if (free[i, j] && (objective.IsTower
+                            ? objective.Footprint.CircleTouches(At(i, j), radius + Length.Inch)
+                            : Near(objective.Footprint.Bounds, i * step, j * step, i * step, j * step) && objective.Footprint.CircleOverlaps(At(i, j), radius)))
                         {
                             reached.Add(label[i, j]);
                         }

@@ -69,6 +69,21 @@ public class TowerTests
     public void HeightsOfOneInchOrLessOrOverTwelveAreRefused(string height) =>
         Assert.Throws<ArgumentOutOfRangeException>(() => new Climb(Length.Parse(height), [new Ladder("l", P("10", "11"))]));
 
+    // U174: towers of different heights must stand more than 1" apart, so models at different heights never come within 1".
+    [Fact]
+    public void TowersOfDifferentHeightsMustStandMoreThanAnInchApart()
+    {
+        TerrainBlock Tower(string id, string x0, string x1, string height) =>
+            new(id, Footprint.Of(new Rect(P(x0, "5"), P(x1, "8"))), TerrainProfile.Wall, surface: SurfaceLevel.High, walkable: true)
+            {
+                Climb = new Climb(Length.Parse(height), [new Ladder(id + "-l", P(x0, "6.5"))]),
+            };
+        Battlefield Field(params TerrainBlock[] t) => new(Length.FromInches(36), Length.FromInches(36), t, []);
+        Assert.Throws<ArgumentException>(() => Field(Tower("a", "10", "13", "2"), Tower("b", "14", "17", "6")));
+        Assert.NotNull(Field(Tower("a", "10", "13", "2"), Tower("b", "14.001", "17", "6")));
+        Assert.NotNull(Field(Tower("a", "10", "13", "6"), Tower("b", "14", "17", "6")));
+    }
+
     [Theory]
     [InlineData("1.001")]
     [InlineData("2")]

@@ -1129,3 +1129,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `DecisionKind.DivingCharge`, `DiveCharge`/`JumpCharge`, `DiveDeclared/Declined/Rolled`, `RollStage.DiveRoll`,
   `MatchState.DiveBonus`, `RollInProgress.DiveAttack`). Tests `FallTests`, `DivingChargeTests`. Essentials 2,611/0.
   Next: Scenario XI The High Ground with Death From Above.
+  Done: U174 Scenario XI The High Ground (`Scenarios/HighGround.cs`, map `content/maps/high-ground.json`: four 6" towers
+  and an 8" centre tower as the Objectives, names `*-high-ground`): control by models on the tower or within 1" (models
+  on top win), secret Top Priority picks (`DecisionKind.TopPriority`, `ChoosePriority`, `PriorityChosen` redacted for the
+  other seat in `MatchHost.ViewFor`, `PrioritiesScored` +3/+3 at the end), 1 VP per Diving Charge kill
+  (`Reducer.DiveScore`), deeds Death From Above (also Fields of Glory), Down with You, King of the Hill
+  (`DeedState.Summits`); infiltrators keep 3" from Objectives. Towers of different heights allowed more than 1" apart;
+  the map check reaches a tower Objective within 1". CLI `priority <obj>`, `dive`, `jump`. Tests `HighGroundTests`,
+  `HighGroundDeedTests`, `HighGroundSoakTests` (40 bot matches), `PriorityWireTests`. Essentials 2,626/0. Bots seldom
+  climb (1 dive in 120 probe matches), so the tower deeds are unit-tested. Not built: Back to the Mud. No UI check run.

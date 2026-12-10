@@ -97,6 +97,8 @@ public static class Narrator
         BloodMarkersPlaced b => $"  Flames from {b.Source} put 1 Blood Marker on each enemy within 1\": {string.Join(", ", b.Targets)}.{(b.Warded.IsEmpty ? "" : $" The Sacrificial Lamb's blood keeps it off {string.Join(", ", b.Warded)}.")}",
         GloriousDeedCompleted d => $"{d.Seat} completes the Glorious Deed {Rules.Core.Deeds.Name(d.Deed)}{(d.Model is { } m ? $" ({m})" : "")}: +{Rules.Core.Deeds.PointsFor(d.Deed)} VP.",
         GameLengthRolled g => $"{g.Seat} rolls {g.Die} for the game's length: {(g.LastTurn == Rules.Core.Scenarios.TrenchWarfare.LengthRollTurn ? "the game ends now" : $"the game ends after Turn {g.LastTurn}")}.",
+        PriorityChosen p => p.Objective is null ? $"{p.Seat} secretly picks a Top Priority Objective." : $"{p.Seat} secretly picks {p.Objective} as its Top Priority Objective.",
+        PrioritiesScored p => $"Top Priorities revealed: One picked {p.OnePick}, Two picked {p.TwoPick}. One scores {p.OnePoints} VP, Two scores {p.TwoPoints} VP.",
         MinesLaid l => $"{l.Seat} sets up {l.Markers.Length} Mine Markers; {Rules.Core.Geometry.Mines.Duds} of them are secret duds.",
         MineRevealed r => $"  {r.Model} halts by {r.Marker}: {(r.Live ? "a live mine" : "a dud")}.",
         ModelFell x => $"  {x.Model} jumps {x.Drop} down from {x.Tower} and falls: Injury Roll {x.Injury.Total}: {x.Injury.Outcome}{(x.Tough ? " (TOUGH: Down instead)" : "")}{(x.Spared ? " (Memento Mori: No Effect instead)" : "")}",

@@ -20,9 +20,13 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> TrenchDeeds =
         [GloriousDeed.GoodHunting, GloriousDeed.Headshot, GloriousDeed.HoldYourGround, GloriousDeed.IntoTheTrenches, GloriousDeed.SurviveToTellTheTale];
 
-    // U169: Scenario IX, Fields of Glory (pp. 185-186). Death From Above is left out: the Diving Charge is not built.
+    // U169: Scenario IX, Fields of Glory (pp. 185-186); Death From Above since the Diving Charge (U173).
     private static readonly ImmutableArray<GloriousDeed> FieldsDeeds =
-        [GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
+        [GloriousDeed.DeathFromAbove, GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
+
+    // U174: Scenario XI, The High Ground (p. 194). Back to the Mud is left out: nothing in the engine makes an enemy fall.
+    private static readonly ImmutableArray<GloriousDeed> HighGroundDeeds =
+        [GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill];
 
     public const int VictoryPoints = 1;
 
@@ -59,6 +63,9 @@ public static class Deeds
         GloriousDeed.TheRealKiller => "The Real Killer",
         GloriousDeed.TrenchRaider => "Trench Raider",
         GloriousDeed.RiskItAll => "Risk It All",
+        GloriousDeed.DeathFromAbove => "Death From Above",
+        GloriousDeed.DownWithYou => "Down with You",
+        GloriousDeed.KingOfTheHill => "King of the Hill",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -80,6 +87,9 @@ public static class Deeds
         GloriousDeed.Reaper => "one model takes three enemy models Out of Action",
         GloriousDeed.TheRealKiller => "a model takes Out of Action an enemy model on Dangerous or Difficult terrain",
         GloriousDeed.RiskItAll => "a model passes two Risky Success Rolls in the same activation",
+        GloriousDeed.DeathFromAbove => "a model takes an enemy model Out of Action with a Melee Attack that has the Diving Charge modifier",
+        GloriousDeed.DownWithYou => "a model on an Objective takes Out of Action, with a Ranged Attack, an enemy model on a different, higher Objective",
+        GloriousDeed.KingOfTheHill => "a model has stood on all five Objectives",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -90,6 +100,7 @@ public static class Deeds
         ClaimNoMansLand.ScenarioId => ClaimDeeds,
         TrenchWarfare.ScenarioId => TrenchDeeds,
         FieldsOfGlory.ScenarioId => FieldsDeeds,
+        HighGround.ScenarioId => HighGroundDeeds,
         _ => [],
     };
 
@@ -197,6 +208,16 @@ public static class Deeds
                             Complete(GloriousDeed.LordOfWar, attacker.Seat, attacker.Id);
                         }
                     }
+                    if (attack.Kind == AttackKind.Melee && attack.DiveAttack)
+                    {
+                        Complete(GloriousDeed.DeathFromAbove, attacker.Seat, attacker.Id);
+                    }
+                    if (attack.Kind == AttackKind.Ranged && deeds.Contains(GloriousDeed.DownWithYou)
+                        && HighGround.ObjectiveUnder(before, attacker) is { } from && before.FindModel(x.Target) is { } shot
+                        && HighGround.ObjectiveUnder(before, shot) is { } to && to.Id != from.Id && to.Climb!.Height > from.Climb!.Height)
+                    {
+                        Complete(GloriousDeed.DownWithYou, attacker.Seat, attacker.Id);
+                    }
                     if (attack.Kind == AttackKind.Ranged && d.ShotAtLongRange)
                     {
                         Complete(GloriousDeed.GoodHunting, attacker.Seat, attacker.Id);
@@ -252,6 +273,22 @@ public static class Deeds
             case MoraleCheckRolled x when x.Check.Outcome != Dice.SuccessOutcome.Failure:
                 Complete(GloriousDeed.HoldYourGround, x.Seat, null);
                 break;
+        }
+        // U174 King of the Hill: every Objective each model has stood on; all five completes it.
+        if (deeds.Contains(GloriousDeed.KingOfTheHill) && !d.Done(GloriousDeed.KingOfTheHill) && before.Models != after.Models)
+        {
+            foreach (var model in Board.OnTable(after))
+            {
+                if (HighGround.ObjectiveUnder(after, model) is { } top && !d.Summits.Contains($"{model.Id.Value}>{top.Id}"))
+                {
+                    d = d with { Summits = d.Summits.Add($"{model.Id.Value}>{top.Id}") };
+                    var count = Board.ScenarioOf(after)!.ObjectiveIds.Length;
+                    if (d.Summits.Count(v => v.StartsWith(model.Id.Value + ">", StringComparison.Ordinal)) >= count)
+                    {
+                        Complete(GloriousDeed.KingOfTheHill, model.Seat, model.Id);
+                    }
+                }
+            }
         }
         if (owed.Count > 0)
         {
@@ -328,7 +365,7 @@ public static class Deeds
     }
 
     // The point lies within distance of the rectangle (strictly closer when strict).
-    private static bool Near(Point2 c, Rect r, Length distance, bool strict)
+    internal static bool Near(Point2 c, Rect r, Length distance, bool strict)
     {
         static long Gap(long v, long lo, long hi) => v < lo ? lo - v : v > hi ? v - hi : 0;
         var dx = Gap(c.X.Thousandths, r.Min.X.Thousandths, r.Max.X.Thousandths);

@@ -11,6 +11,7 @@ public static class MapChoices
     public const string TrenchWarfare = "trench-warfare";
     public const string FieldsOfGlory = "fields-of-glory";
     public const string GreatWar = "the-great-war";
+    public const string HighGround = "the-high-ground";
 
     public static IReadOnlyList<MapChoice> All { get; } =
     [
@@ -32,6 +33,7 @@ public static class MapChoices
         scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? TrenchWarfare
         : scenario.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) ? FieldsOfGlory
         : scenario.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal) ? GreatWar
+        : scenario.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) ? HighGround
         : ClaimNoMansLand;
 
     // The presets that fit the scenario of a create-match name, in list order.
@@ -54,6 +56,7 @@ public static class MapChoices
             : scenario.EndsWith(ContentNames.TrenchWarfareSuffix, StringComparison.Ordinal) ? "trench-warfare"
             : scenario.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) ? "fields-of-glory"
             : scenario.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal) ? "great-war"
+            : scenario.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) ? "high-ground"
             : null);
     }
 }
