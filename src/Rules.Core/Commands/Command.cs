@@ -149,6 +149,16 @@ public sealed record DeclineSpell(Seat Seat) : Command;
 // SIN MARKERS.
 public sealed record RainBlood(Seat Seat, ModelId Model, ImmutableArray<ModelId> Targets) : Command;
 
+// Rules 1.1 (U152): Blessing of the Serpent Moon, cast before the Injury Roll against the model at 2, 4 or 6 SIN MARKERS
+// (0: not cast).
+public sealed record InvokeSerpentMoon(Seat Seat, int Cost) : Command;
+
+// Rules 1.1 (U153): a Slavemaster Cast Spell ACTION by Caster, on a friendly Chain Fiend within 18".
+public sealed record CommandFiend(Seat Seat, ModelId Caster, ModelId Fiend) : Command;
+
+// Rules 1.1 (U153): the command the Chain Fiend is given.
+public sealed record OrderFiend(Seat Seat, FiendOrder Order) : Command;
+
 // Roster stage R6b (U118): an ACTION the model takes on itself alone, a Risky Success Roll: Aim (+2 DICE to the roll; on
 // a Success its Ranged Attacks get +2 DICE for the rest of the activation) or Fortify (on a Success it has COVER until it
 // moves).

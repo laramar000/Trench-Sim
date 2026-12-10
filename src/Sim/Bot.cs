@@ -62,10 +62,34 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U150, U151): Sin Markers are taken off whenever possible; a spell offered is cast.
             DecisionKind.Perversion => legal.OrderByDescending(c => c is PervertLaw p ? p.Count : 0),
             DecisionKind.CastSpell => legal.OrderBy(c => c is CastSpell ? 0 : 1),
+            // Rules 1.1 (U152, U153): the Serpent Moon with the most it can pay; a commanded Chain Fiend fights when an
+            // enemy is within 1", else shoots or moves; now and then it is sacrificed.
+            DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),
+            DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
             _ => legal.OrderBy(_ => rng.Next()),
+        };
+    }
+
+    private int FiendPreference(MatchState state, Command command)
+    {
+        if (command is not OrderFiend order || state.Commanded is not { } commanded || state.FindModel(commanded.Fiend) is not { } fiend)
+        {
+            return 9;
+        }
+        if (rng.Next(100) < 10)
+        {
+            return order.Order == FiendOrder.Sacrifice ? 0 : 5;
+        }
+        var engaged = fiend.Position is not null && NearestEnemy(state, fiend) is { } near && Gap(state, fiend, near) <= Length.Inch;
+        return order.Order switch
+        {
+            FiendOrder.Fight => engaged ? 1 : 4,
+            FiendOrder.Shoot => engaged ? 4 : 2,
+            FiendOrder.Move => engaged ? 5 : 3,
+            _ => 6,
         };
     }
 
@@ -223,6 +247,14 @@ public sealed class Bot(Random rng)
                     yield return new RainBlood(seat, model.Id, [.. near]);
                     break;
                 }
+            }
+        }
+        // Rules 1.1 (U153): Slavemaster on a friendly Chain Fiend (the rules refuse one out of reach).
+        if (profile.Slavemaster && !state.Actions.HasFlag(ActionsTaken.Slavemaster) && state.Commanded is null)
+        {
+            foreach (var fiend in state.Models.Where(m => m.Seat == seat && m.Id != model.Id && m.Position is not null && state.Setup.ProfileOf(m.Id) is { ChainFiend: true }))
+            {
+                yield return new CommandFiend(seat, model.Id, fiend.Id);
             }
         }
         if (profile.BurningInferno && !state.Actions.HasFlag(ActionsTaken.Inferno))

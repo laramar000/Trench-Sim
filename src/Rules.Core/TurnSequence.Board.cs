@@ -271,6 +271,29 @@ public static partial class TurnSequence
             ? new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref) : null;
     }
 
+    // Rules 1.1 (U153): a Slavemaster Cast Spell ACTION, once per activation, on a friendly Chain Fiend within 18".
+    private static Rejection? ValidateCommandFiend(MatchState state, CommandFiend c)
+    {
+        if (ValidateActing(state, c.Seat, c.Caster, out var caster) is { } rejection)
+        {
+            return rejection;
+        }
+        if (state.Setup!.ProfileOf(c.Caster) is not { Slavemaster: true })
+        {
+            return new(ReasonCode.NoSuchAction, "Only a model with the Slavemaster spell can cast it.", Spells.Ref);
+        }
+        if (state.Actions.HasFlag(ActionsTaken.Slavemaster))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "Slavemaster is cast once per activation.", Spells.Ref);
+        }
+        if (Reducer.FiendRefusal(state, caster!, c.Fiend) is { } why)
+        {
+            return new(ReasonCode.NotACandidate, why, Spells.Ref);
+        }
+        return Reducer.SpellRefusal(state, c.Caster, SpellKind.Slavemaster, 1) is { } spellWhy
+            ? new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref) : null;
+    }
+
     private static Rejection? ValidateSplit(MatchState state, SplitThroughTime c)
     {
         if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
@@ -648,6 +671,8 @@ public static partial class TurnSequence
             PervertLaw c => (DecisionKind.Perversion, c.Seat),
             CastSpell c => (DecisionKind.CastSpell, c.Seat),
             DeclineSpell c => (DecisionKind.CastSpell, c.Seat),
+            InvokeSerpentMoon c => (DecisionKind.SerpentMoon, c.Seat),
+            OrderFiend c => (DecisionKind.FiendOrder, c.Seat),
             _ => throw new ArgumentException("Not a choice."),
         };
         if (state.Pending is not { } pending)
@@ -664,6 +689,14 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case InvokeSerpentMoon c:
+                return c.Cost == 0 ? null
+                    : Reducer.SpellRefusal(state, Reducer.MoonOffered(state)!.Id, SpellKind.SerpentMoon, c.Cost) is { } moonWhy
+                        ? new(ReasonCode.SpellNotReady, moonWhy, Spells.Ref) : null;
+            case OrderFiend c:
+                return !Enum.IsDefined(c.Order) ? new(ReasonCode.InvalidChoice, "That is not one of the Slavemaster's commands.", Spells.Ref)
+                    : c.Order != FiendOrder.Sacrifice && state.FindModel(state.Commanded!.Fiend) is not { Status: ModelStatus.Standing }
+                        ? new(ReasonCode.ModelNotStanding, "A Down Chain Fiend can only be sacrificed.", Spells.Ref) : null;
             case PervertLaw c:
                 return c.Count >= 0 && c.Count <= state.PervertOwed!.Most ? null
                     : new(ReasonCode.InvalidMarkerCount, $"At most {state.PervertOwed!.Most} SIN MARKER{(state.PervertOwed.Most == 1 ? "" : "s")} can come off instead.", RefSin);
@@ -911,6 +944,24 @@ public static partial class TurnSequence
             case DeclineSpell:
                 run.Emit(new SpellDeclined(state.InProgress!.Actor, Reducer.OfferedSpell(state)!.Value));
                 Offer(run);
+                break;
+            case InvokeSerpentMoon { Cost: 0 }:
+                run.Emit(new SpellDeclined(Reducer.MoonOffered(state)!.Id, SpellKind.SerpentMoon));
+                Offer(run);
+                break;
+            case InvokeSerpentMoon c:
+            {
+                var moonlit = Reducer.MoonOffered(state)!.Id;
+                run.Emit(new SpellCast(moonlit, SpellKind.SerpentMoon, c.Cost, Reducer.SinsFor(state, moonlit, c.Cost)!.Value));
+                Offer(run);
+                break;
+            }
+            case CommandFiend c:
+                run.Emit(new SpellCast(c.Caster, SpellKind.Slavemaster, 1, Reducer.SinsFor(state, c.Caster, 1)!.Value));
+                run.Emit(new FiendChosen(c.Caster, c.Fiend));
+                break;
+            case OrderFiend c:
+                run.Emit(new FiendOrdered(state.Commanded!.Fiend, c.Order));
                 break;
             case RainBlood c:
             {
@@ -1185,7 +1236,7 @@ public static partial class TurnSequence
                     return true;
                 }
                 var weapon = Reducer.AttackProfile(s, progress);
-                var modifiers = AttackDice.InjuryModifiers(weapon, s.Setup!.ProfileOf(target.Id)!, progress.Kind);
+                var modifiers = Reducer.InjuryModifiers(s, progress, target.Id);
                 // Roster stage R5j (U115): a Martyrdom Device's bearer rolls 4D6 added together.
                 var injury = InjuryRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
                     deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
@@ -1193,7 +1244,7 @@ public static partial class TurnSequence
                 var rolled = new InjuryRolled(actor.Id, target.Id, injury)
                 {
                     Bloodbath = progress.Bloodbath,
-                    ExtraMarkers = AttackDice.ExtraMarkers(weapon, progress.Kind, s.Setup.ProfileOf(target.Id)!),
+                    ExtraMarkers = AttackDice.ExtraMarkers(weapon, progress.Kind, s.Setup!.ProfileOf(target.Id)!),
                     Tough = Reducer.ToughSaves(s, target, injury.Outcome),
                     Spared = Reducer.MementoSaves(s, target, injury.Outcome),
                 };

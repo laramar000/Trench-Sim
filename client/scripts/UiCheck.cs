@@ -3986,6 +3986,7 @@ public partial class UiCheck : Node
     private readonly SortedDictionary<int, LogLine> _abilityLog = [];   // this match's rows by number
     private readonly List<LogLine> _abilityAll = [];                     // every match's rows, in order
     private int _talismanAnswers;
+    private int _fiendOrders;
 
     private async Task AbilitiesPlay()
     {
@@ -4073,7 +4074,13 @@ public partial class UiCheck : Node
             ("brazen-bull", [], []),
             ("sapper", ["pistol"], []),
             ("alchemical-lion", [], ["fear"]));
-        return [(faith, iron, "match-1"), (monastery, brass, "match-2")];
+        // Rules 1.1 (U150, U151): the Court's SIN MARKERS and spells, against the Principality's guns (so Perversion comes up).
+        var court = Save("R6 Court", "court", null,
+            ("praetor", ["trench-club"], ["black-heart", "raining-blood"]),
+            ("sorcerer", ["trench-club"], ["blessing-of-the-serpent-moon", "slavemaster"]),
+            ("hell-knight", ["pistol", "trench-club"], []),
+            ("chain-fiend", ["pistol", "trench-club"], []));
+        return [(faith, iron, "match-1"), (monastery, brass, "match-2"), (court, iron, "match-3")];
     }
 
     private async Task<string> AbilitiesMatch(string label)
@@ -4209,6 +4216,11 @@ public partial class UiCheck : Node
                 state = moved;
                 await AbilityKeyTry(board, AbilityKeys.First(k => k.Mode == mode));
             }
+        }
+        // Rules 1.1 (U151): the Court's Raining Blood (action bar) and Burning Inferno (Combat menu), once each.
+        if (await CourtSpells(board, state, active))
+        {
+            return;
         }
         // One ACTION of each kind is sent. Each step below first checks the activation goes on with nothing waiting: a
         // failed roll's decision (a Talisman, Blood Markers) is answered by the match loop, never by this step's keys.
@@ -4430,6 +4442,119 @@ public partial class UiCheck : Node
         return (await AnswerAfter(before, events)).StartsWith("DONE:", StringComparison.Ordinal);
     }
 
+    // Rules 1.1 (U151): what Raining Blood and Burning Inferno did ("... sent" once one went through).
+    private readonly Dictionary<string, string> _courtSpells = [];
+
+    // Raining Blood from the action bar: enemies picked one by one (one that makes the preview refuse is dropped again,
+    // at most 3), then the bar's own Confirm. Burning Inferno: the Combat menu's dearest open entry, then N through the
+    // targets until the preview accepts, Space. Each once a run, recorded for the optional checks.
+    private static readonly string[] FiendOrderWords = ["to Shoot", "to Move", "to Fight", "Sacrifice the Chain Fiend"];
+
+    private async Task<bool> CourtSpells(BoardView board, Rules.Core.State.MatchState state, Rules.Core.State.ModelId active)
+    {
+        var interaction = board.Interaction;
+        // Rules 1.1 (U153): Slavemaster through its bar button, once in a while (its order is the decision bar's).
+        if (_courtSpells.GetValueOrDefault("slave", "").Split(';').Length < 4 && board.BarLabels.FirstOrDefault(l => l.StartsWith("Command ", StringComparison.Ordinal)) is { } slave
+            && await Going(active))
+        {
+            var before = Section("LAST COMMAND");
+            var events = Lines(LogText()).Count;
+            board.PressBar(slave);
+            var answer = await AnswerAfter(before, events);
+            _courtSpells["slave"] = $"{_courtSpells.GetValueOrDefault("slave", "")}{active.Value} \"{slave}\": {(answer.StartsWith("DONE:", StringComparison.Ordinal) ? "sent" : answer)};";
+            if (answer.StartsWith("DONE:", StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+        var rain = Interaction.Words(InteractionMode.RainingBlood);
+        if (!_courtSpells.GetValueOrDefault("rain", "").EndsWith("; sent", StringComparison.Ordinal) && board.BarLabels.Contains(rain) && board.Scene is { } scene && await Going(active))
+        {
+            board.PressBar(rain);
+            await Frames(3);
+            if (interaction.Mode == InteractionMode.RainingBlood)
+            {
+                foreach (var enemy in scene.Models.Where(m => !m.Yours && m.Status != Rules.Core.State.ModelStatus.OutOfAction))
+                {
+                    interaction.SetTarget(enemy.Id);
+                    await Frames(1);
+                    if (interaction.Preview is not { Legal: true })
+                    {
+                        interaction.SetTarget(enemy.Id);
+                        await Frames(1);
+                    }
+                    if (interaction.RainTargets.Count == 3)
+                    {
+                        break;
+                    }
+                }
+                var picked = string.Join(",", interaction.RainTargets.Select(t => t.Value));
+                if (interaction.Preview is { Legal: true } && interaction.RainTargets.Count > 0 && board.BarLabels.Contains(rain))
+                {
+                    var before = Section("LAST COMMAND");
+                    var events = Lines(LogText()).Count;
+                    board.PressBar(rain);
+                    var sent = (await AnswerAfter(before, events)).StartsWith("DONE:", StringComparison.Ordinal);
+                    _courtSpells["rain"] = $"{active.Value} picked {picked} through the bar{(sent ? "; sent" : "; not taken")}";
+                    if (sent)
+                    {
+                        return true;
+                    }
+                }
+                else
+                {
+                    _courtSpells["rain"] = $"{active.Value}: no legal pick ({picked})";
+                }
+                for (var i = 0; i < 2 && interaction.Mode != InteractionMode.None; i++)
+                {
+                    await KeyPress(Key.Escape);
+                }
+            }
+        }
+        if (!_courtSpells.GetValueOrDefault("inferno", "").EndsWith("; sent", StringComparison.Ordinal) && state.Setup!.ProfileOf(active) is { BurningInferno: true }
+            && interaction.Available.Contains(InteractionMode.Combat) && await Going(active))
+        {
+            await KeyPress(Key.C);
+            await Frames(2);
+            var entry = interaction.CombatEntries().Where(e => e.Mode == InteractionMode.Shoot && Rules.Core.State.ModelProfile.InfernoCost(e.Weapon) > 0 && e.Enabled).OrderByDescending(e => e.Weapon).FirstOrDefault();
+            if (entry is null)
+            {
+                await KeyPress(Key.Escape);
+                _courtSpells["inferno"] = $"{active.Value}: no Burning Inferno entry open";
+                return false;
+            }
+            board.PickCombat(InteractionMode.Shoot, weapon: entry.Weapon);
+            await Frames(2);
+            var count = interaction.Targets().Count;
+            for (var i = 0; i < count && interaction.Preview is not { Legal: true }; i++)
+            {
+                await KeyPress(Key.N);
+            }
+            if (interaction.Preview is { Legal: true })
+            {
+                var before = Section("LAST COMMAND");
+                var events = Lines(LogText()).Count;
+                await KeyPress(Key.Space);
+                var sent = (await AnswerAfter(before, events)).StartsWith("DONE:", StringComparison.Ordinal);
+                var answer = Section("LAST COMMAND");
+                _courtSpells["inferno"] = $"{active.Value} \"{entry.Label}\" from the Combat menu{(sent ? "; sent" : $"; not taken: {answer}")}";
+                if (sent)
+                {
+                    return true;
+                }
+            }
+            else
+            {
+                _courtSpells["inferno"] = $"{active.Value} \"{entry.Label}\": no target the preview accepts";
+            }
+            for (var i = 0; i < 3 && interaction.Mode != InteractionMode.None; i++)
+            {
+                await KeyPress(Key.Escape);
+            }
+        }
+        return false;
+    }
+
     // X, C (with 2) or S, then N through the targets until the preview looks legal; Space sends it.
     private async Task<bool> SendFirstLegalAttack(BoardView board, Key action)
     {
@@ -4464,7 +4589,7 @@ public partial class UiCheck : Node
         var interaction = board.Interaction;
         await KeyPress(Key.C);
         await Frames(2);
-        var entry = interaction.CombatEntries().FirstOrDefault(e => e.Mode == InteractionMode.Blast && e.Enabled);
+        var entry = interaction.CombatEntries().FirstOrDefault(e => e.Mode == InteractionMode.Blast && e.Enabled && e.Key.Length > 0);
         if (entry is null)
         {
             await KeyPress(Key.Escape);
@@ -4520,6 +4645,12 @@ public partial class UiCheck : Node
         {
             Rules.Core.State.DecisionKind.UseTalisman => buttons.FirstOrDefault(b => b.Text.StartsWith(talismanWord, StringComparison.Ordinal)),
             Rules.Core.State.DecisionKind.SpendMarkersOnSuccessRoll or Rules.Core.State.DecisionKind.SpendMarkersOnInjuryRoll => buttons.LastOrDefault(),
+            // Rules 1.1 (U150, U151): take the most Sin off; cast the spell offered.
+            Rules.Core.State.DecisionKind.Perversion => buttons.LastOrDefault(),
+            Rules.Core.State.DecisionKind.CastSpell => buttons.FirstOrDefault(b => b.Text.StartsWith("Cast ", StringComparison.Ordinal)),
+            // Rules 1.1 (U152, U153): the most Sin on the Serpent Moon; a Chain Fiend's orders in turn.
+            Rules.Core.State.DecisionKind.SerpentMoon => buttons.LastOrDefault(),
+            Rules.Core.State.DecisionKind.FiendOrder => buttons.FirstOrDefault(b => b.Text.EndsWith(FiendOrderWords[_fiendOrders++ % FiendOrderWords.Length], StringComparison.Ordinal)),
             _ => buttons.FirstOrDefault(),
         };
         if (choice is null)
@@ -4544,7 +4675,7 @@ public partial class UiCheck : Node
 
     private void AbilityChecks(List<string> ended)
     {
-        Check("abilities-rosters-play-to-the-end", ended.Count == 2 && ended.All(e => e.Length > 0), string.Join(" | ", ended));
+        Check("abilities-rosters-play-to-the-end", ended.Count == 3 && ended.All(e => e.Length > 0), string.Join(" | ", ended));
         // Animation stage A4: these rosters throw grenades and fire BLAST guns.
         if (Controls<BoardView>().FirstOrDefault() is { } fxBoard)
         {
@@ -4594,6 +4725,23 @@ public partial class UiCheck : Node
         OptionalCheck("abilities-decision-markers-injury-roll", Met(Rules.Core.State.DecisionKind.SpendMarkersOnInjuryRoll), spent > 0, $"{Met(Rules.Core.State.DecisionKind.SpendMarkersOnInjuryRoll)}; {spent} spend rows");
         OptionalCheck("abilities-decision-morale", Met(Rules.Core.State.DecisionKind.FailedMorale), lines.Any(l => l.Text.Contains("Shaken", StringComparison.Ordinal) || l.Text.Contains("flee", StringComparison.OrdinalIgnoreCase)),
             Met(Rules.Core.State.DecisionKind.FailedMorale));
+        // Rules 1.1 (U150, U151): the Court's choices and spells, through the window's buttons.
+        OptionalCheck("abilities-decision-perversion", Met(Rules.Core.State.DecisionKind.Perversion),
+            lines.Any(l => l.Text.Contains("Perversion of God's Law:", StringComparison.Ordinal)), Met(Rules.Core.State.DecisionKind.Perversion));
+        OptionalCheck("abilities-decision-spell", Met(Rules.Core.State.DecisionKind.CastSpell),
+            lines.Any(l => l.Text.Contains("casts Black Heart", StringComparison.Ordinal) || l.Text.Contains("casts Blood Magic", StringComparison.Ordinal)), Met(Rules.Core.State.DecisionKind.CastSpell));
+        OptionalCheck("abilities-court-raining-blood", _courtSpells.GetValueOrDefault("rain", ""),
+            _courtSpells.GetValueOrDefault("rain", "").EndsWith("; sent", StringComparison.Ordinal) && lines.Any(l => l.Text.Contains("Raining Blood: 1 BLOOD MARKER on", StringComparison.Ordinal)),
+            _courtSpells.GetValueOrDefault("rain", ""));
+        OptionalCheck("abilities-court-inferno", _courtSpells.GetValueOrDefault("inferno", ""),
+            _courtSpells.GetValueOrDefault("inferno", "").EndsWith("; sent", StringComparison.Ordinal) && lines.Any(l => l.Text.Contains("casts Burning Inferno", StringComparison.Ordinal)),
+            _courtSpells.GetValueOrDefault("inferno", ""));
+        // Rules 1.1 (U152, U153).
+        OptionalCheck("abilities-decision-serpent-moon", Met(Rules.Core.State.DecisionKind.SerpentMoon),
+            lines.Any(l => l.Text.Contains("casts Blessing of the Serpent Moon", StringComparison.Ordinal)), Met(Rules.Core.State.DecisionKind.SerpentMoon));
+        var slaved = _courtSpells.GetValueOrDefault("slave", "");
+        OptionalCheck("abilities-court-slavemaster", slaved, slaved.Contains(": sent;", StringComparison.Ordinal) && lines.Any(l => l.Text.Contains("Slavemaster: ", StringComparison.Ordinal))
+            && lines.Any(l => l.Text.Contains(" is ordered to ", StringComparison.Ordinal) || l.Text.Contains(" is sacrificed", StringComparison.Ordinal)), $"{slaved} {Met(Rules.Core.State.DecisionKind.FiendOrder)}");
         OptionalCheck("abilities-decision-scatter", Met(Rules.Core.State.DecisionKind.ChooseScatterPoint), lines.Any(l => l.Text.Contains("scatters", StringComparison.Ordinal)),
             Met(Rules.Core.State.DecisionKind.ChooseScatterPoint));
     }

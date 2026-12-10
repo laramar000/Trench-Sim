@@ -278,6 +278,8 @@ optional abilities: abilities-switch-keeps-playback
 abilities: abilities-match-1-to-the-end
 abilities: abilities-match-2-started
 abilities: abilities-match-2-to-the-end
+abilities: abilities-match-3-started
+abilities: abilities-match-3-to-the-end
 abilities: abilities-rosters-play-to-the-end
 abilities: abilities-action-keys
 abilities: abilities-action-previews
@@ -289,6 +291,12 @@ optional abilities: abilities-decision-talisman
 optional abilities: abilities-decision-markers-success-roll
 optional abilities: abilities-decision-markers-injury-roll
 optional abilities: abilities-decision-morale
+optional abilities: abilities-decision-perversion
+optional abilities: abilities-decision-spell
+optional abilities: abilities-court-raining-blood
+optional abilities: abilities-court-inferno
+optional abilities: abilities-decision-serpent-moon
+optional abilities: abilities-court-slavemaster
 optional abilities: abilities-decision-scatter
 godot-abilities: engine errors
 abilities-no-server-left

@@ -139,6 +139,15 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U153): a Chain Fiend, which a Slavemaster may command.
+    public bool ChainFiend { get; init; }
+
+    // Rules 1.1 (U153): the Slavemaster spell, a Cast Spell ACTION commanding a Chain Fiend within 18".
+    public bool Slavemaster { get; init; }
+
+    // Rules 1.1 (U152): Blessing of the Serpent Moon, cast before an Injury Roll against the model.
+    public bool SerpentMoon { get; init; }
+
     // Rules 1.1 (U151): the Burning Inferno spell (cost 1-3), a Cast Spell ACTION: a 36" Ranged Attack, its weapons InfernoWeapon + cost - 1.
     public bool BurningInferno { get; init; }
 
@@ -293,7 +302,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -393,6 +402,9 @@ public static class MatchReadiness
         // Rules 1.1 (U151): Goetic spells the engine plays, through their flags.
         ["black-heart"] = new(),
         ["raining-blood"] = new(),
+        // Rules 1.1 (U152, U153).
+        ["blessing-of-the-serpent-moon"] = new(),
+        ["slavemaster"] = new(),
         ["blind-rage"] = new(Dash: true),
         ["kavass"] = new(MeleeTo: 0),
     };
@@ -749,6 +761,9 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                ChainFiend = entry.Id == "chain-fiend",
+                Slavemaster = model.Upgrades.Contains(SlavemasterUpgrade),
+                SerpentMoon = model.Upgrades.Contains(SerpentMoonUpgrade),
                 BurningInferno = abilities.Contains(BurningInfernoAbility),
                 RainingBlood = model.Upgrades.Contains(RainingBloodUpgrade),
                 BloodMagic = abilities.Contains(BloodMagicAbility),
@@ -870,6 +885,8 @@ public static class MatchReadiness
     private const string BurningInfernoAbility = "Burning Inferno (Spell, cost 1-3)";
     public const string BlackHeartUpgrade = "black-heart";
     public const string RainingBloodUpgrade = "raining-blood";
+    public const string SerpentMoonUpgrade = "blessing-of-the-serpent-moon";
+    public const string SlavemasterUpgrade = "slavemaster";
     private const string LoudspeakersAbility = "Loudspeakers ACTION";
     private const string TemporalAssassinAbility = "Temporal Assassin";
     private const string MasteryOfTheElements = "Mastery of the Elements";

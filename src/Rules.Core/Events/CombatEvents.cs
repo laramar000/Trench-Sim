@@ -748,6 +748,17 @@ public sealed record BloodRained(ModelId Caster, ImmutableArray<ModelId> Targets
     public override int GetHashCode() => HashCode.Combine(Caster, Targets.Length, Warded.Length);
 }
 
+// Rules 1.1 (U153): Slavemaster: the Chain Fiend it was cast on; its command comes next.
+public sealed record FiendChosen(ModelId Caster, ModelId Fiend) : GameEvent;
+
+// Rules 1.1 (U153): the command given. Sacrifice takes the Fiend Out of Action; Fight, Move and Shoot make it the active
+// model for that one ACTION.
+public sealed record FiendOrdered(ModelId Fiend, FiendOrder Order) : GameEvent;
+
+// Rules 1.1 (U153): the Chain Fiend's commanded ACTION is over (or its player ended it): the caster is the active model
+// again.
+public sealed record CommandEnded(ModelId Fiend) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.

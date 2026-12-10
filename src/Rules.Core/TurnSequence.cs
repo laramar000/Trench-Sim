@@ -92,7 +92,15 @@ public static partial class TurnSequence
                     }
                     else if (state.ActiveModel is { } active2)
                     {
-                        commands.Add(new EndActivation(state.FindModel(active2)!.Seat));
+                        var activeSeat = state.FindModel(active2)!.Seat;
+                        // Rules 1.1 (U153): Slavemaster on each Chain Fiend in reach.
+                        if (state.Commanded is null && state.Setup!.ProfileOf(active2) is { Slavemaster: true })
+                        {
+                            commands.AddRange(state.Models.Where(m => m.Seat == activeSeat && m.Id != active2)
+                                .Select(m => new CommandFiend(activeSeat, active2, m.Id))
+                                .Where(c => Validate(state, c) is null));
+                        }
+                        commands.Add(new EndActivation(activeSeat));
                     }
                     else if (TurnRules.NextActivator(state) is { } next)
                     {
@@ -179,6 +187,15 @@ public static partial class TurnSequence
                 commands.Add(new CastSpell(pending.Seat));
                 commands.Add(new DeclineSpell(pending.Seat));
                 break;
+            case DecisionKind.SerpentMoon:
+                commands.Add(new InvokeSerpentMoon(pending.Seat, 0));
+                commands.AddRange(new[] { 2, 4, 6 }.Where(cost => Reducer.SpellRefusal(state, Reducer.MoonOffered(state)!.Id, SpellKind.SerpentMoon, cost) is null)
+                    .Select(cost => new InvokeSerpentMoon(pending.Seat, cost)));
+                break;
+            case DecisionKind.FiendOrder:
+                commands.AddRange(Enum.GetValues<FiendOrder>().Where(o => o == FiendOrder.Sacrifice || state.FindModel(state.Commanded!.Fiend) is { Status: ModelStatus.Standing })
+                    .Select(o => new OrderFiend(pending.Seat, o)));
+                break;
             case DecisionKind.PuppetMove:
                 commands.AddRange(Board.PuppetPoints(state, state.Puppet!).Select(at => new PullStrings(pending.Seat, at)));
                 break;
@@ -236,7 +253,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell)
+        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend)
         {
             return ValidateChoice(state, command);
         }
@@ -281,6 +298,13 @@ public static partial class TurnSequence
             return new(ReasonCode.MustCharge, $"Hateful: {hateful} must first take a Charge ACTION at {mustCharge}, the closest enemy it can charge.", Board.RefHateful);
         }
 
+        // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given (or its player ends the command).
+        if (state.Commanded is { Order: { } order } commanded && ActingSeat(command) == state.FindModel(commanded.Fiend)!.Seat
+            && CommandRefusal(command, commanded.Fiend, order) is { } notCommanded)
+        {
+            return notCommanded;
+        }
+
         return command switch
         {
             DeployModel c when state.Setup!.Scenario is not null => new(ReasonCode.PositionRequired, "This scenario has a battlefield: set a model up with PlaceModel at a point.", RefDeployment),
@@ -295,6 +319,7 @@ public static partial class TurnSequence
             TakeSelfAction c => ValidateSelfAction(state, c),
             SplitThroughTime c => ValidateSplit(state, c),
             RainBlood c => ValidateRain(state, c),
+            CommandFiend c => ValidateCommandFiend(state, c),
             ChargeModel c => ValidateCharge(state, c),
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
@@ -358,6 +383,22 @@ public static partial class TurnSequence
             : null;
     }
 
+    // Rules 1.1 (U153): what a commanded Chain Fiend's player may send: the commanded ACTION by the Fiend, or EndActivation
+    // (which ends the command).
+    private static Rejection? CommandRefusal(Command command, ModelId fiend, FiendOrder order)
+    {
+        var fits = command switch
+        {
+            EndActivation => true,
+            MoveModel c => order == FiendOrder.Move && c.Model == fiend,
+            Shoot c => order == FiendOrder.Shoot && c.Attacker == fiend && ModelProfile.InfernoCost(c.Weapon) == 0,
+            ShootPoint c => order == FiendOrder.Shoot && c.Attacker == fiend && ModelProfile.InfernoCost(c.Weapon) == 0,
+            FightModel c => order == FiendOrder.Fight && c.Model == fiend && !ModelProfile.IsActionAttack(c.Weapon),
+            _ => false,
+        };
+        return fits ? null : new(ReasonCode.NotCommanded, $"The Chain Fiend was commanded to {order}: it takes only that ACTION (or End ends the command).", Spells.Ref);
+    }
+
     private static Rejection? ValidateEnd(MatchState state, EndActivation c)
     {
         if (state.Phase != Phase.Activation)
@@ -395,7 +436,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -475,8 +516,12 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or SplitThroughTime or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or InvokeSerpentMoon or CommandFiend or OrderFiend:
                 ExecuteBoard(run, command);
+                break;
+            // Rules 1.1 (U153): a commanded Chain Fiend's player ends its command, not the caster's activation.
+            case EndActivation when run.State.Commanded is { Order: not null } commanding:
+                run.Emit(new CommandEnded(commanding.Fiend));
                 break;
             case EndActivation:
                 run.Emit(new ActivationEnded(run.State.ActiveModel!.Value, ActivationEndReason.Voluntary));
@@ -559,6 +604,19 @@ public static partial class TurnSequence
         if (s.SlipOwed is { } slipping)
         {
             run.Emit(new DecisionRequested(DecisionKind.TimeSlip, s.FindModel(slipping)!.Seat));
+            return true;
+        }
+
+        // Rules 1.1 (U153): Slavemaster cast: its player commands the Chain Fiend; once the Fiend's ACTION is over, the
+        // caster goes on.
+        if (s.Commanded is { Order: null } chosen)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.FiendOrder, s.FindModel(chosen.Caster)!.Seat));
+            return true;
+        }
+        if (Reducer.CommandDone(s))
+        {
+            run.Emit(new CommandEnded(s.Commanded!.Fiend));
             return true;
         }
 

@@ -50,6 +50,8 @@ public static class Words
         DecisionKind.SpendBlessings => "spend Blessing Markers on the roll, or none",
         DecisionKind.Perversion => "take Sin Markers off the demon instead of placing Blood Markers, or place them",
         DecisionKind.CastSpell => "cast the spell before the roll, or not",
+        DecisionKind.SerpentMoon => "cast Blessing of the Serpent Moon before the Injury Roll, or not",
+        DecisionKind.FiendOrder => "order the Chain Fiend to Fight, Move, Shoot or be sacrificed",
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),

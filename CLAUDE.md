@@ -963,8 +963,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `SpellCast.Paid`), each once per activation (`MatchState.SpellsCast`): Black Heart and Blood Magic offered before a
   roll (`DecisionKind.CastSpell`, `CastSpell`/`DeclineSpell`, after Blessings, before Blood), Raining Blood ACTION
   (`RainBlood`, `BloodRained`, client mode `RainingBlood`), Burning Inferno = Ranged Attack with weapons 5-7 (cost 1-3,
-  `ModelProfile.Inferno`, `MatchState.Casting`, `ActionsTaken.Inferno`). Not built: Serpent Moon, Slavemaster, Shadow
-  Hunter and variant spells (no text). CLI `pervert <n>`, `spell`, `nospell`, `rain <model> <t1,t2>`. Tests `SinTests`,
+  `ModelProfile.Inferno`, `MatchState.Casting`, `ActionsTaken.Inferno`). Not built then: Serpent Moon, Slavemaster (built
+  later, U152/U153), Shadow Hunter and variant spells (no text). CLI `pervert <n>`, `spell`, `nospell`, `rain <model> <t1,t2>`. Tests `SinTests`,
   `AbilitySoakTests.BotMatchesWithSinAndSpellsEnd` (40 bot matches, one side Court: every spell and Perversion come
   up), readiness `TheCourtsSinAndSpellsArePlayed`. No UI check for them. Essentials
   2,501/0; Godot client compiles.
@@ -976,3 +976,15 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   47 PASS, 0 FAIL. No Godot UI check drives the new Court bars or Raining Blood picking; `CourtBarsTests`
   drives them through Interaction in bot-match states (bars offer exactly the legal answers; picks add, drop, keep 3).
   Essentials 2,504/0.
+- 2026-12-10, Jason pasted Blessing of the Serpent Moon and Slavemaster. Built: U152 Serpent Moon (`DecisionKind.SerpentMoon`,
+  `InvokeSerpentMoon(seat, cost)` 0/2/4/6, -1 INJURY MODIFIER per 2 Sin, floored with the others, `RollInProgress.Moon`;
+  any time an Injury Roll is made against the Sorcerer, not for mines) and U153 Slavemaster (`CommandFiend` ->
+  `SpellCast` + `FiendChosen`; `DecisionKind.FiendOrder`, `OrderFiend` -> `FiendOrdered`; Fight/Move/Shoot hand the
+  activation to the Chain Fiend (`MatchState.Commanded`, `FiendCommand` keeps the caster's state), only that ACTION or
+  End; `CommandEnded` gives it back; Sacrifice = Out of Action). Flags `SerpentMoon`, `Slavemaster`, `ChainFiend`;
+  roster note for Slavemaster now lists Move. Client: bars "Moon N Sin", "Command <Fiend>", the four orders, "End
+  command"; CLI `moon <n>`, `slave <caster> <fiend>`, `command <order>`. Bot casts both. Tests `CourtCommandTests` (5),
+  Court soak now expects both spells and all four orders (all came up), readiness. UI check: the R6 Court sorcerer
+  buys both; optional `abilities-decision-serpent-moon`, `abilities-court-slavemaster`; `abilities-court-inferno`
+  failed in the run before (preview legal, answer not DONE): it now prints the server's answer.
+  Essentials 2,509/0.

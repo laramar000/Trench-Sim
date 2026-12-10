@@ -71,12 +71,14 @@ public class AbilitySoakTests
                 {
                     SpellCast cast => $"{cast.Spell}",
                     InjuryRolled { Suffering: true } => "Suffering",
+                    FiendOrdered f => $"Order{f.Order}",
                     _ => e.GetType().Name,
                 });
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
-        string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained"];
+        string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -85,11 +87,11 @@ public class AbilitySoakTests
         var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true };
         return (n % 5) switch
         {
-            0 => demon with { BeaconOfCorruption = true, BlackHeart = true },
-            1 => demon with { BloodMagic = true, GloryLost = true },
-            2 => demon with { RainingBlood = true, Totemic = true },
-            3 => demon with { BurningInferno = true, BeaconOfCorruption = true },
-            _ => demon with { BlackHeart = true, RainingBlood = true, Totemic = true },
+            0 => demon with { BeaconOfCorruption = true, BlackHeart = true, Slavemaster = true },
+            1 => demon with { BloodMagic = true, GloryLost = true, ChainFiend = true, SerpentMoon = true },
+            2 => demon with { RainingBlood = true, Totemic = true, ChainFiend = true },
+            3 => demon with { BurningInferno = true, BeaconOfCorruption = true, SerpentMoon = true },
+            _ => demon with { BlackHeart = true, RainingBlood = true, Totemic = true, Slavemaster = true },
         };
     }
 

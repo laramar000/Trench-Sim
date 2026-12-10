@@ -454,6 +454,17 @@ public sealed class Interaction
                 // Roster stage R5h/R5j: Treat only for a model with a Medi-kit and Detonate only for one with a Martyrdom
                 // Device, so other models keep their six actions.
                 var kit = _state.Setup.ProfileOf(active);
+                // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was ordered to.
+                if (_state.Commanded is { Order: { } order })
+                {
+                    return order switch
+                    {
+                        FiendOrder.Move => [InteractionMode.Move],
+                        FiendOrder.Shoot => [InteractionMode.Shoot, InteractionMode.Combat],
+                        FiendOrder.Fight => [InteractionMode.Fight, InteractionMode.Combat],
+                        _ => [],
+                    };
+                }
                 return [.. ActionModes.Where(m => m switch
                 {
                     InteractionMode.Treat => kit is { Treats: true },
@@ -579,10 +590,18 @@ public sealed class Interaction
         if (_state.Phase == Phase.Activation && _state.ActiveModel is { } active && _state.FindModel(active)?.Seat == seat)
         {
             var items = BarOffered.Select(m => new BarItem(BarKind.Start, Words(m), Tip(m), Mode: m)).ToList();
+            // Rules 1.1 (U153): Slavemaster, one button per Chain Fiend the caster can command.
+            foreach (var slave in legal.OfType<CommandFiend>())
+            {
+                items.Add(new(BarKind.Decide, $"Command {NameOf(slave.Fiend)}",
+                    $"Slavemaster, a spell (1 Sin Marker): {NameOf(slave.Fiend)} is ordered to Fight, Move, Shoot or be sacrificed.", Command: slave));
+            }
             if (legal.OfType<EndActivation>().FirstOrDefault() is { } end)
             {
                 items.Add(Chosen is null
-                    ? new(BarKind.EndActivation, "End activation", "Finish this model's activation; then the next activation begins.", Command: end)
+                    ? _state.Commanded is not null
+                        ? new(BarKind.EndActivation, "End command", "The Chain Fiend's command ends; its master's activation goes on.", Command: end)
+                        : new(BarKind.EndActivation, "End activation", "Finish this model's activation; then the next activation begins.", Command: end)
                     : new(BarKind.EndActivation, "Take no action", "Activate this unit and end its activation at once, without acting.", Command: end));
             }
             if (Chosen is not null)
@@ -622,6 +641,8 @@ public sealed class Interaction
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
             DecisionKind.Perversion => _state.PervertOwed?.Model,
             DecisionKind.CastSpell => _state.InProgress?.Actor,
+            DecisionKind.SerpentMoon => _state.InProgress?.Target,
+            DecisionKind.FiendOrder => _state.Commanded?.Fiend,
             _ => null,
         };
         if (anchor is not { } holder)
@@ -656,6 +677,13 @@ public sealed class Interaction
             CastSpell cast when TurnSequence.OfferedSpell(_state) is { } spell => new BarItem(BarKind.Decide, $"Cast {Spells.Name(spell)}",
                 spell == SpellKind.BlackHeart ? $"Pay 1 Sin Marker: +1 DICE on {NameOf(holder)}'s roll." : $"Pay 1 Sin Marker: +1 INJURY DICE on each Injury Roll of {NameOf(holder)}'s attack.", Command: cast),
             DeclineSpell decline => new BarItem(BarKind.Decide, "No spell", "Keep the Sin Markers for later.", Command: decline),
+            // Rules 1.1 (U152, U153).
+            InvokeSerpentMoon { Cost: 0 } moon => new BarItem(BarKind.Decide, "No Moon", "Keep the Sin Markers for later.", Command: moon),
+            InvokeSerpentMoon moon => new BarItem(BarKind.Decide, $"Moon {moon.Cost} Sin",
+                $"Blessing of the Serpent Moon: pay {moon.Cost} Sin Markers for -{moon.Cost / 2} on the Injury Roll against {NameOf(holder)}.", Command: moon),
+            OrderFiend { Order: FiendOrder.Sacrifice } order => new BarItem(BarKind.Decide, "Sacrifice", $"{NameOf(holder)} is taken Out of Action.", Command: order),
+            OrderFiend order => new BarItem(BarKind.Decide, order.Order.ToString(),
+                $"{NameOf(holder)} makes a {order.Order} ACTION now{(order.Order == FiendOrder.Move ? " (no Charge or Retreat)" : "")}; then its master's activation goes on.", Command: order),
             StayPut stay => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: stay),
             // Rules 1.1 (U147).
             PullStrings pull when _state.FindModel(holder)?.Position is { } puppetAt => pull.At == puppetAt

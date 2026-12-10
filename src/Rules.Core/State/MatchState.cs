@@ -25,6 +25,8 @@ public enum DecisionKind
     PuppetMove,                // a Puppet Master ACTION succeeded: its player picks where the model goes (rules 1.1, U147)
     Perversion,                // BLOOD MARKERS were placed by a Court DEMONIC model with SIN MARKERS: SIN off instead? (rules 1.1, U150)
     CastSpell,                 // a model with Black Heart or Blood Magic may cast it before its roll (rules 1.1, U151)
+    SerpentMoon,               // an Injury Roll against a model with Blessing of the Serpent Moon: cast it, at 2, 4 or 6? (rules 1.1, U152)
+    FiendOrder,                // Slavemaster was cast on a Chain Fiend: which command it is given (rules 1.1, U153)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -85,6 +87,7 @@ public enum ActionsTaken
     Split = 1048576, // rules 1.1 Temporal Assassin (U149): it has split through time this activation
     RainingBlood = 2097152, // rules 1.1 Raining Blood, a Cast Spell ACTION (U151)
     Inferno = 4194304, // rules 1.1 Burning Inferno, a Cast Spell ACTION (U151)
+    Slavemaster = 8388608, // rules 1.1 Slavemaster, a Cast Spell ACTION (U153)
 }
 
 public enum RollStage
@@ -182,7 +185,9 @@ public sealed record RollInProgress(
     bool GuardAsked = false,
     bool BlessingsAsked = false,
     bool SpellAsked = false,
-    bool BloodMagic = false);
+    bool BloodMagic = false,
+    bool MoonAsked = false,
+    int Moon = 0);
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -209,6 +214,31 @@ public enum SpellKind
     BloodMagic,
     RainingBlood,
     BurningInferno,
+    SerpentMoon, // rules 1.1 (U152)
+    Slavemaster, // rules 1.1 (U153)
+}
+
+// Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
+public enum FiendOrder
+{
+    Fight,
+    Move,
+    Shoot,
+    Sacrifice,
+}
+
+// Rules 1.1 (U153): a Slavemaster spell under way. Order is null until its player chooses; then (not Sacrifice) the Fiend
+// is the active model for that one ACTION and the caster's activation state waits here to be given back.
+public sealed record FiendCommand(ModelId Caster, ModelId Fiend, FiendOrder? Order = null)
+{
+    public ActionsTaken Actions { get; init; }
+    public bool Aiming { get; init; }
+    public bool CounterCharging { get; init; }
+    public bool MovementHalved { get; init; }
+    public ActionsTaken ActionsAtCharge { get; init; }
+    public TimeSplitState? Split { get; init; }
+    public ModelId? MustCharge { get; init; }
+    public int ShotWeapon { get; init; }
 }
 
 // Rules 1.1 (U151): a spell paid for, whose effect is the next event.
@@ -359,6 +389,9 @@ public sealed record MatchState
     public ImmutableArray<SpellKind> SpellsCast { get; init; } = [];
 
     public SpellUnderway? Casting { get; init; }
+
+    // Rules 1.1 (U153): a Slavemaster spell under way; hashed when set.
+    public FiendCommand? Commanded { get; init; }
 
     public SeatState SeatFor(Seat seat) => seat == Seat.One ? One : Two;
 

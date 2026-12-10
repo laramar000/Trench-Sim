@@ -79,7 +79,7 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
     },
     {
      "id": "black-heart",
@@ -172,7 +172,7 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
     },
     {
      "id": "black-heart",
@@ -333,7 +333,7 @@
       "amount": 10,
       "currency": "ducats"
      },
-     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+     "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
     },
     {
      "id": "black-heart",
@@ -1277,7 +1277,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1400,7 +1400,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1525,7 +1525,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "blind-rage",
@@ -1816,7 +1816,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "coveted-position",
@@ -1936,7 +1936,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "coveted-position",
@@ -2058,7 +2058,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "what-is-yours-is-mine",
@@ -4000,7 +4000,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "call-of-the-flesh",
@@ -4120,7 +4120,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "call-of-the-flesh",
@@ -4242,7 +4242,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "exquisite-pain",
@@ -4507,7 +4507,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "light-of-samael",
@@ -4627,7 +4627,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "light-of-samael",
@@ -4749,7 +4749,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "proud-defiance",
@@ -5014,7 +5014,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -5136,7 +5136,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -5260,7 +5260,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "charm-of-acedia",
@@ -5545,7 +5545,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -5667,7 +5667,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -5791,7 +5791,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "belly-of-the-beast",
@@ -6066,7 +6066,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",
@@ -6184,7 +6184,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",
@@ -6304,7 +6304,7 @@
         "amount": 10,
         "currency": "ducats"
        },
-       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight or Shoot Command lets it take a Fight or Shoot ACTION; the Sacrifice Command takes it Out of Action (it stays on the roster)."
+       "note": "Cast Spell ACTION: a Chain Fiend within 18\" is commanded: the Fight, Move or Shoot Command lets it take that ACTION (a Move with no Charge or Retreat); the Sacrifice Command takes it Out of Action (it stays on the roster)."
       },
       {
        "id": "black-heart",

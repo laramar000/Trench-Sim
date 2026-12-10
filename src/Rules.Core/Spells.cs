@@ -11,6 +11,8 @@ public static class Spells
         SpellKind.BloodMagic => "Blood Magic",
         SpellKind.RainingBlood => "Raining Blood",
         SpellKind.BurningInferno => "Burning Inferno",
+        SpellKind.SerpentMoon => "Blessing of the Serpent Moon",
+        SpellKind.Slavemaster => "Slavemaster",
         _ => spell.ToString(),
     };
 

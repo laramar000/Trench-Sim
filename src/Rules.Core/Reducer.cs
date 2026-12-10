@@ -126,6 +126,9 @@ public static class Reducer
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
             LawPerverted x => OnLawPerverted(state, x),
+            FiendChosen x => OnFiendChosen(state, x),
+            FiendOrdered x => OnFiendOrdered(state, x),
+            CommandEnded x => OnCommandEnded(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -355,10 +358,45 @@ public static class Reducer
         {
             Require(casting.Spell == SpellKind.RainingBlood
                     ? e is BloodRained rained && rained.Caster == casting.Caster
+                    : casting.Spell == SpellKind.Slavemaster
+                    ? e is FiendChosen chosen && chosen.Caster == casting.Caster
                     : e is RangedAttackDeclared ranged && ranged.Attacker == casting.Caster && ModelProfile.InfernoCost(ranged.Weapon) == casting.Cost
                         || e is PointAttackDeclared point && point.Attacker == casting.Caster && ModelProfile.InfernoCost(point.Weapon) == casting.Cost,
                 "A Cast Spell ACTION's effect follows as soon as the spell is paid for.");
             return;
+        }
+
+        // Rules 1.1 (U153): Slavemaster cast on a Chain Fiend: its player gives the command next.
+        if (state.Commanded is { Order: null } waiting)
+        {
+            Require(state.Pending is { Kind: DecisionKind.FiendOrder }
+                    ? e is FiendOrdered ordered && ordered.Fiend == waiting.Fiend
+                    : e is DecisionRequested { Kind: DecisionKind.FiendOrder } askedOrder && askedOrder.Seat == state.FindModel(waiting.Caster)!.Seat,
+                "Once Slavemaster is cast on a Chain Fiend, its player chooses the command.");
+            return;
+        }
+
+        // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given.
+        if (state.Commanded is { Order: { } order } command)
+        {
+            var fiend = command.Fiend;
+            var fits = e switch
+            {
+                ModelMoved m when m.Model == fiend => order == FiendOrder.Move && m.Kind == MoveKind.Move,
+                SideClimbDeclared c when c.Model == fiend => order == FiendOrder.Move && c.Kind == MoveKind.Move,
+                RangedAttackDeclared r when r.Attacker == fiend => order == FiendOrder.Shoot,
+                PointAttackDeclared p when p.Attacker == fiend => order == FiendOrder.Shoot,
+                MeleeAttackDeclared m when m.Attacker == fiend && !m.FreeFight => order == FiendOrder.Fight && !ModelProfile.IsActionAttack(m.Weapon),
+                DashDeclared d when d.Model == fiend => false,
+                ChargeDeclared c when c.Model == fiend => false,
+                RetreatDeclared r when r.Model == fiend => false,
+                SelfActionDeclared a when a.Model == fiend => false,
+                TreatDeclared t when t.Model == fiend => false,
+                ModelStoodUp u when u.Model == fiend => false,
+                ActivationEnded => false,
+                _ => true,
+            };
+            Require(fits, $"A commanded Chain Fiend takes only the {order} ACTION it was given, then the caster goes on.");
         }
 
         // Rules 1.1 (U147): a successful Puppet Master: the D6, its player's choice, then the move.
@@ -452,6 +490,12 @@ public static class Reducer
         if (state.Phase == Phase.Activation && state.ActiveModel is { } active && state.Pending is null && state.InProgress is null
             && state.Retreat is null && state.MineStop is null && Board.ScenarioOf(state) is not null && state.FindModel(active) is { } model && model.Status != ModelStatus.Standing)
         {
+            // Rules 1.1 (U153): a commanded Chain Fiend taken Down: the caster goes on.
+            if (state.Commanded is { Order: not null } fallen && fallen.Fiend == active)
+            {
+                Require(e is CommandEnded ended && ended.Fiend == active, "A commanded Chain Fiend taken Down gives the activation back to its caster.");
+                return;
+            }
             if (state.Actions == ActionsTaken.None && !state.MovementHalved)
             {
                 // U30: a Down model stands up as soon as its activation starts.
@@ -531,6 +575,11 @@ public static class Reducer
         if (OfferedSpell(state) is not null)
         {
             return new PendingDecision(DecisionKind.CastSpell, actor.Seat);
+        }
+        // Rules 1.1 (U152): then Blessing of the Serpent Moon, by the model an Injury Roll is against.
+        if (MoonOffered(state) is { } moonlit)
+        {
+            return new PendingDecision(DecisionKind.SerpentMoon, moonlit.Seat);
         }
         if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
@@ -658,6 +707,14 @@ public static class Reducer
             case DecisionKind.CastSpell:
                 Require(OfferedSpell(state) is not null && state.FindModel(state.InProgress!.Actor)!.Seat == e.Seat,
                     "Only the player of a model with Black Heart or Blood Magic it can pay for is asked, once, before its roll.");
+                break;
+            case DecisionKind.SerpentMoon:
+                Require(MoonOffered(state) is { } moonModel && moonModel.Seat == e.Seat,
+                    "Only the player of a model with Blessing of the Serpent Moon it can pay for is asked, once, before an Injury Roll against it.");
+                break;
+            case DecisionKind.FiendOrder:
+                Require(state.Commanded is { Order: null } commanding && state.FindModel(commanding.Caster)!.Seat == e.Seat,
+                    "Only the Slavemaster's player is asked for the Chain Fiend's command, once the spell is cast.");
                 break;
             case DecisionKind.PuppetMove:
                 Require(state.Puppet is { Die: > 0 } puppet && state.FindModel(puppet.Priest)!.Seat == e.Seat,
@@ -1533,7 +1590,23 @@ public static class Reducer
     }
 
     // The highest cost a spell may have: Raining Blood and Burning Inferno 1 to 3, the others 1.
-    internal static int MostCost(SpellKind spell) => spell is SpellKind.RainingBlood or SpellKind.BurningInferno ? 3 : 1;
+    internal static int MostCost(SpellKind spell) => spell switch
+    {
+        SpellKind.RainingBlood or SpellKind.BurningInferno => 3,
+        SpellKind.SerpentMoon => 6,
+        _ => 1,
+    };
+
+    // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
+    internal static bool CostAllowed(SpellKind spell, int cost) =>
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : cost >= 1 && cost <= MostCost(spell);
+
+    internal static string CostText(SpellKind spell) => spell switch
+    {
+        SpellKind.SerpentMoon => "2, 4 or 6 SIN MARKERS",
+        _ when MostCost(spell) == 1 => "1 SIN MARKER",
+        _ => $"1 to {MostCost(spell)} SIN MARKERS",
+    };
 
     internal static bool HasSpell(ModelProfile profile, SpellKind spell) => spell switch
     {
@@ -1541,6 +1614,8 @@ public static class Reducer
         SpellKind.BloodMagic => profile.BloodMagic,
         SpellKind.RainingBlood => profile.RainingBlood,
         SpellKind.BurningInferno => profile.BurningInferno,
+        SpellKind.SerpentMoon => profile.SerpentMoon,
+        SpellKind.Slavemaster => profile.Slavemaster,
         _ => false,
     };
 
@@ -1548,7 +1623,7 @@ public static class Reducer
     // activation, and the friendly DEMONIC models must hold the SIN MARKERS.
     internal static string? SpellRefusal(MatchState state, ModelId caster, SpellKind spell, int cost) =>
         state.Setup?.ProfileOf(caster) is not { } profile || !HasSpell(profile, spell) ? $"That model does not have the {Spells.Name(spell)} spell."
-        : cost < 1 || cost > MostCost(spell) ? $"{Spells.Name(spell)} costs {(MostCost(spell) == 1 ? "1 SIN MARKER" : $"1 to {MostCost(spell)} SIN MARKERS")}."
+        : !CostAllowed(spell, cost) ? $"{Spells.Name(spell)} costs {CostText(spell)}."
         : state.SpellsCast.Contains(spell) ? $"{Spells.Name(spell)} has already been cast this activation."
         : SinsFor(state, caster, cost) is null ? $"Friendly DEMONIC models on the battlefield hold fewer than {cost} SIN MARKER{(cost == 1 ? "" : "s")}."
         : null;
@@ -1587,6 +1662,12 @@ public static class Reducer
         Require(SpellRefusal(state, e.Caster, e.Spell, e.Cost) is null, "A spell is cast by a model that has it, at its cost, once per activation, while friendly DEMONIC models hold the SIN MARKERS.");
         Require(SinsFor(state, e.Caster, e.Cost) is { } owed && owed.SequenceEqual(e.Paid), "The SIN MARKERS are paid by the caster first, then by the other friendly DEMONIC models in order.");
         var paid = Pay(state, e.Paid) with { SpellsCast = state.SpellsCast.Add(e.Spell) };
+        if (e.Spell == SpellKind.SerpentMoon)
+        {
+            Require(state.Pending is { Kind: DecisionKind.SerpentMoon } && MoonOffered(state)?.Id == e.Caster,
+                "Blessing of the Serpent Moon is cast when its model is asked, before the Injury Roll against it.");
+            return paid with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true, Moon = e.Cost / 2 } };
+        }
         if (e.Spell is SpellKind.BlackHeart or SpellKind.BloodMagic)
         {
             Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.InProgress!.Actor == e.Caster,
@@ -1604,10 +1685,21 @@ public static class Reducer
         return paid with { Casting = new SpellUnderway(e.Spell, e.Caster, e.Cost) };
     }
 
-    internal static ActionsTaken SpellAction(SpellKind spell) => spell == SpellKind.RainingBlood ? ActionsTaken.RainingBlood : ActionsTaken.Inferno;
+    internal static ActionsTaken SpellAction(SpellKind spell) => spell switch
+    {
+        SpellKind.RainingBlood => ActionsTaken.RainingBlood,
+        SpellKind.Slavemaster => ActionsTaken.Slavemaster,
+        _ => ActionsTaken.Inferno,
+    };
 
     private static MatchState OnSpellDeclined(MatchState state, SpellDeclined e)
     {
+        if (e.Spell == SpellKind.SerpentMoon)
+        {
+            Require(state.Pending is { Kind: DecisionKind.SerpentMoon } && MoonOffered(state)?.Id == e.Caster,
+                "A model declines Blessing of the Serpent Moon only when asked.");
+            return state with { Pending = null, InProgress = state.InProgress! with { MoonAsked = true } };
+        }
         Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && state.InProgress!.Actor == e.Caster,
             "A model declines only the spell it was offered, when asked.");
         return state with { Pending = null, InProgress = state.InProgress! with { SpellAsked = true } };
@@ -1693,6 +1785,116 @@ public static class Reducer
 
     private static readonly Length TotemReach = Length.FromInches(1);
 
+    // The Injury Roll's modifiers: the weapon's and the target's, and (U152) -1 for every 2 SIN MARKERS paid for Blessing
+    // of the Serpent Moon, all added up and floored together (U128).
+    internal static int[] InjuryModifiers(MatchState state, RollInProgress progress, ModelId target)
+    {
+        var modifiers = AttackDice.InjuryModifiers(AttackProfile(state, progress), state.Setup!.ProfileOf(target)!, progress.Kind);
+        return progress.Moon > 0 ? [.. modifiers, -progress.Moon] : [.. modifiers];
+    }
+
+    // Rules 1.1 (U152): the model an Injury Roll is about to be made against, if it may cast Blessing of the Serpent Moon
+    // and has not been asked for this roll.
+    internal static ModelState? MoonOffered(MatchState state) =>
+        state.InProgress is { Stage: RollStage.InjuryRoll, MoonAsked: false, MarkersAsked: false, Target: { } target }
+        && state.FindModel(target) is { } model && SpellRefusal(state, target, SpellKind.SerpentMoon, 2) is null
+            ? model : null;
+
+    // Rules 1.1 (U153): why Slavemaster cannot command that model, or null: a friendly Chain Fiend on the battlefield within
+    // 18" of the caster.
+    internal static string? FiendRefusal(MatchState state, ModelState caster, ModelId fiendId) =>
+        state.FindModel(fiendId) is not { } fiend || fiend.Seat != caster.Seat || state.Setup!.ProfileOf(fiendId) is not { ChainFiend: true }
+            ? "Slavemaster commands a friendly Chain Fiend."
+        : fiend.Status == ModelStatus.OutOfAction || Board.BodyOf(state, fiend) is not { } body || Board.BodyOf(state, caster) is not { } from
+            ? "That Chain Fiend is not on the battlefield."
+        : !Measure.IsWithin(from, body, FiendReach) ? "That Chain Fiend is more than 18\" from the caster."
+        : null;
+
+    private static readonly Length FiendReach = Length.FromInches(18);
+
+    private static MatchState OnFiendChosen(MatchState state, FiendChosen e)
+    {
+        Require(state.Casting is { Spell: SpellKind.Slavemaster } casting && casting.Caster == e.Caster, "Slavemaster's Chain Fiend is named as the spell is paid for.");
+        Require(FiendRefusal(state, state.FindModel(e.Caster)!, e.Fiend) is null, "Slavemaster commands a friendly Chain Fiend on the battlefield within 18\".");
+        return state with { Casting = null, Commanded = new FiendCommand(e.Caster, e.Fiend) };
+    }
+
+    private static MatchState OnFiendOrdered(MatchState state, FiendOrdered e)
+    {
+        var command = state.Commanded;
+        Require(state.Pending is { Kind: DecisionKind.FiendOrder } && command is { Order: null } && command.Fiend == e.Fiend && Enum.IsDefined(e.Order),
+            "The Chain Fiend's command is given when its player is asked.");
+        var fiend = state.FindModel(e.Fiend)!;
+        if (e.Order == FiendOrder.Sacrifice)
+        {
+            return TurnRules.WithModel(state, Hurt(fiend, InjuryOutcome.OutOfAction, fiend.BloodMarkers, false)) with
+            {
+                Pending = null,
+                Commanded = null,
+                Actions = state.Actions | ActionsTaken.Slavemaster,
+            };
+        }
+        Require(fiend.Status == ModelStatus.Standing && fiend.Position is not null, "Only a standing Chain Fiend can Fight, Move or Shoot.");
+        return state with
+        {
+            Pending = null,
+            Commanded = command! with
+            {
+                Order = e.Order,
+                Actions = state.Actions | ActionsTaken.Slavemaster,
+                Aiming = state.Aiming,
+                CounterCharging = state.CounterCharging,
+                MovementHalved = state.MovementHalved,
+                ActionsAtCharge = state.ActionsAtCharge,
+                Split = state.Split,
+                MustCharge = state.MustCharge,
+                ShotWeapon = state.ShotWeapon,
+            },
+            ActiveModel = e.Fiend,
+            Actions = ActionsTaken.None,
+            Aiming = false,
+            CounterCharging = false,
+            MovementHalved = false,
+            ActionsAtCharge = ActionsTaken.None,
+            Split = null,
+            MustCharge = null,
+            ShotWeapon = 0,
+        };
+    }
+
+    // Whether the commanded Chain Fiend's ACTION is over: it is no longer standing, a roll ended it, or it has taken its
+    // ACTION (a Fight's further CLEAVE attacks wait for its player).
+    internal static bool CommandDone(MatchState state) =>
+        state.Commanded is { Order: { } order } command && order != FiendOrder.Sacrifice
+        && state.InProgress is null && state.Retreat is null && state.Pending is null && state.MineStop is null
+        && (state.FindModel(command.Fiend) is not { Status: ModelStatus.Standing, Position: not null } || state.MustEndActivation || state.ReloadEnds
+            || state.Actions.HasFlag(order switch { FiendOrder.Fight => ActionsTaken.Fight, FiendOrder.Move => ActionsTaken.Move, _ => ActionsTaken.Shoot })
+                && state.AttacksLeft is not { Free: false, Next.Length: > 0 });
+
+    private static MatchState OnCommandEnded(MatchState state, CommandEnded e)
+    {
+        var command = state.Commanded;
+        Require(command is { Order: { } order } && order != FiendOrder.Sacrifice && command.Fiend == e.Fiend && state.ActiveModel == e.Fiend
+                && state.InProgress is null && state.Retreat is null && state.Pending is null && state.MineStop is null,
+            "A Chain Fiend's command ends once its ACTION is resolved.");
+        return state with
+        {
+            ActiveModel = command!.Caster,
+            Actions = command.Actions,
+            Aiming = command.Aiming,
+            CounterCharging = command.CounterCharging,
+            MovementHalved = command.MovementHalved,
+            ActionsAtCharge = command.ActionsAtCharge,
+            Split = command.Split,
+            MustCharge = command.MustCharge,
+            ShotWeapon = command.ShotWeapon,
+            MustEndActivation = false,
+            ReloadEnds = false,
+            AttacksLeft = state.AttacksLeft is { Free: false } left && left.Attacker == e.Fiend ? null : state.AttacksLeft,
+            Commanded = null,
+        };
+    }
+
     private const ModelTraits GuardKeywords = ModelTraits.Pilgrim | ModelTraits.Cult;
 
     private static MatchState OnHitTakenByGuard(MatchState state, HitTakenByGuard e)
@@ -1708,7 +1910,7 @@ public static class Reducer
         return state with
         {
             Pending = null,
-            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false },
+            InProgress = progress with { Target = e.Guard, BonusDice = bonus, PenaltyDice = penalty, GuardAsked = true, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0 },
         };
     }
 
@@ -1957,7 +2159,7 @@ public static class Reducer
             Target = progress.Actor,
             Critical = false,
             RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
-            MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
+            MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0,
         };
         if (profile.RangedWeaponBlast > 0)
         {
@@ -2032,7 +2234,7 @@ public static class Reducer
                     RiskyEnds = check.RiskyFailure && RiskyEnds(state, progress.Actor),
                     BonusDice = 0,
                     PenaltyDice = 0,
-                    MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
+                    MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0,
                 },
             };
         }
@@ -2047,12 +2249,12 @@ public static class Reducer
         if (profile.RangedWeaponBlast > 0)
         {
             // Roster stage R4b (U102): a BLAST attack: who it hits comes next (BlastHit), then their Injury Rolls.
-            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false } };
+            return state with { InProgress = progress with { Stage = RollStage.Blast, BonusDice = 0, PenaltyDice = 0, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0 } };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(profile, AttackKind.Ranged, critical, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(progress.Target!.Value)!);
         return state with
         {
-            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false },
+            InProgress = progress with { Stage = RollStage.InjuryRoll, BonusDice = bonus, PenaltyDice = penalty, Critical = critical, MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0 },
         };
     }
 
@@ -2123,7 +2325,7 @@ public static class Reducer
                 FriendlyFire = state.FindModel(victim)!.Seat == state.FindModel(progress.Actor)!.Seat,
                 BonusDice = more,
                 PenaltyDice = fewer,
-                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0,
             };
         }
         var (bonus, penalty) = AttackDice.InjuryDice(AttackProfile(state, progress), AttackKind.Ranged, progress.Critical && victim == progress.Aimed, meleeOnDownTarget: false, progress.InjuryDiceLater, state.Setup!.ProfileOf(victim)!);
@@ -2136,7 +2338,7 @@ public static class Reducer
             // Rules 1.1 (U151): Blood Magic, once cast, adds to every Injury Roll of the attack.
             BonusDice = bonus + (progress.BloodMagic ? 1 : 0),
             PenaltyDice = penalty,
-            MarkersAsked = false, BlessingsAsked = false, SpellAsked = progress.BloodMagic,
+            MarkersAsked = false, BlessingsAsked = false, SpellAsked = progress.BloodMagic, MoonAsked = false, Moon = 0,
         };
     }
 
@@ -2152,7 +2354,7 @@ public static class Reducer
         Require(e.Bloodbath == progress.Bloodbath, "A Bloodbath Roll is made only when its Blood Markers were spent for it.");
         var profile = AttackProfile(state, progress);
         Require(e.Injury.NetDice == progress.BonusDice - progress.PenaltyDice
-            && e.Injury.Modifier == InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(profile, state.Setup!.ProfileOf(e.Target)!, progress.Kind))
+            && e.Injury.Modifier == InjuryRoll.CombineModifiers(InjuryModifiers(state, progress, e.Target))
             && e.Injury.TargetAlreadyDown == (target.Status == ModelStatus.Down), "The Injury Roll must match the dice, modifiers and state of the target.");
         // Roster stage R5 (U104): a DEADLY weapon's Injury Rolls keep three dice, every other one two; a Martyrdom Device's
         // bearer rolls 4D6 added together (U115); a Bloodbath Roll keeps one more (U123).
@@ -2576,7 +2778,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 Critical = critical,
-                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0,
             },
         };
     }
@@ -2610,7 +2812,7 @@ public static class Reducer
                 BonusDice = bonus,
                 PenaltyDice = penalty,
                 InjuryDiceLater = later,
-                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false,
+                MarkersAsked = false, BlessingsAsked = false, SpellAsked = false, MoonAsked = false, Moon = 0,
             },
         };
     }

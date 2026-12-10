@@ -891,6 +891,15 @@ public class MatchReadinessTests
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Beacon of Corruption", StringComparison.Ordinal) || w.Contains("Black Heart", StringComparison.Ordinal) || w.Contains("Raining Blood", StringComparison.Ordinal));
         Assert.True(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()).BurningInferno);
         Assert.True(Loaded(Of("court", "hell-knight", "trench-club").MatchCheck()).BloodMagic);
+        // Rules 1.1 (U152, U153): Blessing of the Serpent Moon and Slavemaster as bought; the Chain Fiend is commanded.
+        var sorcerer = Of("court", "sorcerer", "trench-club");
+        sorcerer.ToggleUpgrade("blessing-of-the-serpent-moon");
+        sorcerer.ToggleUpgrade("slavemaster");
+        var sorcererReady = sorcerer.MatchCheck();
+        Assert.True(Loaded(sorcererReady) is { SerpentMoon: true, Slavemaster: true });
+        Assert.DoesNotContain(sorcererReady.PlayedWithout, w => w.Contains("Serpent Moon", StringComparison.Ordinal) || w.Contains("Slavemaster", StringComparison.Ordinal));
+        Assert.False(Loaded(Of("court", "sorcerer", "trench-club").MatchCheck()) is { SerpentMoon: true } or { Slavemaster: true });
+        Assert.True(Loaded(Of("court", "chain-fiend", "trench-club").MatchCheck()).ChainFiend);
         // A model of another faction has no Mortal Suffering.
         Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
     }

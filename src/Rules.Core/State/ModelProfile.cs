@@ -254,6 +254,15 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 (U153): a Chain Fiend, which a Slavemaster may command.
+    public bool ChainFiend { get; init; }
+
+    // Rules 1.1 (U153): the Slavemaster spell, a Cast Spell ACTION commanding a Chain Fiend within 18".
+    public bool Slavemaster { get; init; }
+
+    // Rules 1.1 (U152): Blessing of the Serpent Moon, cast before an Injury Roll against the model.
+    public bool SerpentMoon { get; init; }
+
     // Rules 1.1 (U151): the Burning Inferno spell (cost 1-3), a Cast Spell ACTION: a 36" Ranged Attack, its weapons InfernoWeapon + cost - 1.
     public bool BurningInferno { get; init; }
 
@@ -601,6 +610,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ChainFiend = ChainFiend,
+                Slavemaster = Slavemaster,
+                SerpentMoon = SerpentMoon,
                 BurningInferno = BurningInferno,
                 RainingBlood = RainingBlood,
                 BloodMagic = BloodMagic,
@@ -685,6 +697,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ChainFiend = ChainFiend,
+                Slavemaster = Slavemaster,
+                SerpentMoon = SerpentMoon,
                 BurningInferno = BurningInferno,
                 RainingBlood = RainingBlood,
                 BloodMagic = BloodMagic,
@@ -769,6 +784,9 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                ChainFiend = ChainFiend,
+                Slavemaster = Slavemaster,
+                SerpentMoon = SerpentMoon,
                 BurningInferno = BurningInferno,
                 RainingBlood = RainingBlood,
                 BloodMagic = BloodMagic,

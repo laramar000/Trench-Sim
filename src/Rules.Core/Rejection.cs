@@ -60,7 +60,8 @@ public enum ReasonCode
     MustCharge, // Hateful (U125): the activation must begin with its Charge ACTION
     TargetHidden, // Hide ACTION (U126): the target is hidden
     NotAgainstTerrain, // Hide ACTION (U126): not in contact with terrain at least 1/2" high
-    SpellNotReady, // rules 1.1 (U151): a spell already cast this activation, or too few SIN MARKERS to pay for it
+    SpellNotReady,
+    NotCommanded, // rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given // rules 1.1 (U151): a spell already cast this activation, or too few SIN MARKERS to pay for it
 }
 
 // Why a command was refused, in a form a player can read, with the rulebook reference behind it.
