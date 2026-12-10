@@ -602,6 +602,11 @@ public sealed class Interaction
                 items.Add(new(BarKind.Decide, $"Command {NameOf(slave.Fiend)}",
                     $"Slavemaster, a spell (1 Sin Marker): {NameOf(slave.Fiend)} is ordered to Fight, Move, Shoot or be sacrificed.", Command: slave));
             }
+            // Rules 1.1 Court variant spells (U166): one button per model each hex can be cast at.
+            foreach (var hex in legal.OfType<CastHex>())
+            {
+                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, NameOf(hex.Target)), Client.Core.Words.HexTip(hex, NameOf(hex.Target)), Command: hex));
+            }
             // Rules 1.1 (U161): Left-Hand Path, as the Move or as the Dash.
             foreach (var vanish in legal.OfType<VanishModel>())
             {

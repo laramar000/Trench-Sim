@@ -53,6 +53,12 @@ public static class EventText
         LawPerverted l => $"  Perversion of God's Law: {l.Count} SIN MARKER{(l.Count == 1 ? "" : "s")} come{(l.Count == 1 ? "s" : "")} off {l.Model} instead of as many BLOOD MARKERS.",
         SpellCast s => $"  {s.Caster} casts {Rules.Core.Spells.Name(s.Spell)} for {s.Cost} SIN MARKER{(s.Cost == 1 ? "" : "s")} ({string.Join(", ", s.Paid.Select(p => $"{p.Count} from {p.Model}"))}).",
         SpellDeclined s => $"  {s.Caster} does not cast {Rules.Core.Spells.Name(s.Spell)}.",
+        HexTaken h => h.Spell switch
+        {
+            SpellKind.WhatIsYours => $"  What is Yours is Mine: {h.Caster} takes a {(h.Blessing ? "BLESSING" : "BLOOD")} MARKER from {h.Target}.",
+            SpellKind.ExquisitePain => $"  Exquisite Pain: BLOOD MARKERS on {h.Target}.",
+            _ => $"  Coveted Position: {h.Caster} and {h.Target} swap places.",
+        },
         BloodRained r => $"  Raining Blood: 1 BLOOD MARKER on {string.Join(", ", r.Targets)}{(r.Warded.IsDefaultOrEmpty ? "" : $" (the Sacrificial Lamb keeps it off {string.Join(", ", r.Warded)})")}.",
         FiendChosen f => $"  Slavemaster: {f.Caster} commands {f.Fiend}.",
         FiendOrdered { Order: Rules.Core.State.FiendOrder.Sacrifice } f => $"  {f.Fiend} is sacrificed: it is taken Out of Action.",
@@ -162,6 +168,7 @@ public static class EventText
         LawPerverted l => new(Id(l.Model), l.Count == 0 ? "KEEPS ITS SIN" : "LOSES SIN", l.Count == 0 ? "the BLOOD MARKERS stay" : $"{l.Count} instead of BLOOD MARKERS"),
         SpellCast s => new(Id(s.Caster), "CASTS", $"{Rules.Core.Spells.Name(s.Spell)} ({s.Cost} SIN)"),
         SpellDeclined s => new(Id(s.Caster), "HOLDS", $"no {Rules.Core.Spells.Name(s.Spell)}"),
+        HexTaken h => new(Id(h.Caster), h.Spell == SpellKind.CovetedPosition ? "SWAPS" : "HEXES", Id(h.Target)),
         BloodRained r => new(Id(r.Caster), "RAINS BLOOD", string.Join(", ", r.Targets.Select(Id))),
         FiendChosen f => new(Id(f.Caster), "COMMANDS", Id(f.Fiend)),
         FiendOrdered { Order: FiendOrder.Sacrifice } f => new(Id(f.Fiend), "SACRIFICED", "Out of Action"),
@@ -259,7 +266,7 @@ public static class EventText
         ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped => EventKind.Charge,
         MeleeAttackDeclared or MeleeSuccessRolled or FreeFightsDeclined => EventKind.Fight,
         InjuryRolled or MarkersSpent or MineExploded or BloodMarkersPlaced or MartyrdomTriggered or HitTakenByGuard or GuardDeclined or BlessingsSpent
-            or LawPerverted or SpellCast or SpellDeclined or InjuryForeseen or BloodRained or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
+            or LawPerverted or SpellCast or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
         TreatDeclared or TreatRolled or SelfActionDeclared or SelfActionRolled or ModelStoodUp or MoraleCheckRolled or WarbandShaken or WarbandRecovered or WarbandFled => EventKind.Status,
         DecisionRequested => EventKind.Decision,
         ObjectivesScored or TrenchesScored or GloriousDeedCompleted => EventKind.Scoring,

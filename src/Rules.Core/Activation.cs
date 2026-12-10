@@ -81,6 +81,21 @@ public static class Activation
             {
                 attacks.Add(new RainBlood(seat, active, [other.Id]));
             }
+            // Rules 1.1 Court variant spells (U166): each hex at the model, at its cheapest cost.
+            if (profile.StealsMarkers && other.Id != active)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id));
+                attacks.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id, Blessing: true));
+            }
+            if (profile.ExquisitePain && other.Id != active)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id));
+                attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id, 2));
+            }
+            if (profile.CovetedPosition && other.Id != active)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.CovetedPosition, other.Id, 2));
+            }
             // Roster stage R5j (U115): the Trigger Martyrdom Device ACTION (once, not per target).
             if ((profile.Martyrdom || profile.BurstingGut) && other.Id == active)
             {

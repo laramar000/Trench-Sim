@@ -182,4 +182,21 @@ public static class Words
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };
+
+    // Rules 1.1 Court variant spells (U166): the action bar's button and tip for a hex.
+    public static string Hex(CastHex hex, string target) => hex.Spell switch
+    {
+        SpellKind.WhatIsYours => $"Take {(hex.Blessing ? "Blessing" : "Blood")} from {target}",
+        SpellKind.ExquisitePain => $"Exquisite Pain {target}, {hex.Cost} Sin",
+        SpellKind.CovetedPosition => $"Swap with {target}",
+        _ => Rules.Core.Spells.Name(hex.Spell),
+    };
+
+    public static string HexTip(CastHex hex, string target) => hex.Spell switch
+    {
+        SpellKind.WhatIsYours => $"What is Yours is Mine, a spell (1 Sin Marker): move 1 {(hex.Blessing ? "Blessing" : "Blood")} Marker from {target} to the caster.",
+        SpellKind.ExquisitePain => $"Exquisite Pain, a spell ({hex.Cost} Sin Marker{(hex.Cost == 1 ? "" : "s")}): {target} gets {hex.Cost} Blood Marker{(hex.Cost == 1 ? "" : "s")}.",
+        SpellKind.CovetedPosition => $"Coveted Position, a spell (2 Sin Markers): the caster and {target} swap places.",
+        _ => Rules.Core.Spells.Name(hex.Spell),
+    };
 }

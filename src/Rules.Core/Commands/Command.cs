@@ -168,6 +168,10 @@ public sealed record DeclineSpell(Seat Seat) : Command;
 // SIN MARKERS.
 public sealed record RainBlood(Seat Seat, ModelId Model, ImmutableArray<ModelId> Targets) : Command;
 
+// Rules 1.1 Court variant spells (U166): a Cast Spell ACTION aimed at one model: What is Yours is Mine (Blessing: take a
+// BLESSING MARKER, else a BLOOD MARKER), Exquisite Pain (Cost 1 or 2) or Coveted Position.
+public sealed record CastHex(Seat Seat, ModelId Caster, SpellKind Spell, ModelId Target, int Cost = 1, bool Blessing = false) : Command;
+
 // Rules 1.1 (U152): Blessing of the Serpent Moon, cast before the Injury Roll against the model at 2, 4 or 6 SIN MARKERS
 // (0: not cast).
 public sealed record InvokeSerpentMoon(Seat Seat, int Cost) : Command;

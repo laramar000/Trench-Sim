@@ -139,6 +139,7 @@ public static class Reducer
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
+            HexTaken x => OnHexTaken(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
@@ -421,6 +422,8 @@ public static class Reducer
                     ? e is BloodRained rained && rained.Caster == casting.Caster
                     : casting.Spell == SpellKind.Slavemaster
                     ? e is FiendChosen chosen && chosen.Caster == casting.Caster
+                    : casting.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition
+                    ? e is HexTaken hex && hex.Caster == casting.Caster
                     : e is RangedAttackDeclared ranged && ranged.Attacker == casting.Caster && ModelProfile.InfernoCost(ranged.Weapon) == casting.Cost
                         || e is PointAttackDeclared point && point.Attacker == casting.Caster && ModelProfile.InfernoCost(point.Weapon) == casting.Cost,
                 "A Cast Spell ACTION's effect follows as soon as the spell is paid for.");
@@ -1722,12 +1725,14 @@ public static class Reducer
         SpellKind.ShadowWalker => 2,
         SpellKind.OracleCloak => 3,
         SpellKind.LeftHandPath => 2,
+        SpellKind.ExquisitePain => 2,
+        SpellKind.CovetedPosition => 2,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : spell == SpellKind.CovetedPosition ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
@@ -1735,6 +1740,7 @@ public static class Reducer
         SpellKind.ShadowWalker => "2 SIN MARKERS",
         SpellKind.OracleCloak => "3 SIN MARKERS",
         SpellKind.LeftHandPath => "2 SIN MARKERS",
+        SpellKind.CovetedPosition => "2 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -1750,6 +1756,9 @@ public static class Reducer
         SpellKind.ShadowWalker => profile.ShadowWalker,
         SpellKind.OracleCloak => profile.OracleCloak,
         SpellKind.LeftHandPath => profile.LeftHandPath,
+        SpellKind.WhatIsYours => profile.StealsMarkers,
+        SpellKind.ExquisitePain => profile.ExquisitePain,
+        SpellKind.CovetedPosition => profile.CovetedPosition,
         _ => false,
     };
 
@@ -1856,6 +1865,9 @@ public static class Reducer
     {
         SpellKind.RainingBlood => ActionsTaken.RainingBlood,
         SpellKind.Slavemaster => ActionsTaken.Slavemaster,
+        SpellKind.WhatIsYours => ActionsTaken.WhatIsYours,
+        SpellKind.ExquisitePain => ActionsTaken.ExquisitePain,
+        SpellKind.CovetedPosition => ActionsTaken.CovetedPosition,
         _ => ActionsTaken.Inferno,
     };
 
@@ -1905,6 +1917,38 @@ public static class Reducer
     }
 
     private static readonly Length RainReach = Length.FromInches(18);
+
+    private static MatchState OnHexTaken(MatchState state, HexTaken e)
+    {
+        Require(state.Casting is { } casting && casting.Spell == e.Spell && casting.Caster == e.Caster && e.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition,
+            "A hex takes effect after its own SpellCast.");
+        Require(Board.HexRefusal(state, state.FindModel(e.Caster)!, e.Spell, e.Target, e.Blessing) is null, "The hex's target must still be one it may take.");
+        var next = state with { Casting = null, Actions = state.Actions | SpellAction(e.Spell) };
+        var caster = next.FindModel(e.Caster)!;
+        var target = next.FindModel(e.Target)!;
+        switch (e.Spell)
+        {
+            case SpellKind.WhatIsYours:
+                next = TurnRules.WithModel(next, e.Blessing ? target with { BlessingMarkers = target.BlessingMarkers - 1 } : target with { BloodMarkers = target.BloodMarkers - 1 });
+                caster = next.FindModel(e.Caster)!;
+                return TurnRules.WithModel(next, e.Blessing
+                    ? caster with { BlessingMarkers = Math.Min(BloodMarkers.Max, caster.BlessingMarkers + 1) }
+                    : caster with { BloodMarkers = Math.Min(BloodMarkers.Max, caster.BloodMarkers + 1) });
+            case SpellKind.ExquisitePain:
+            {
+                var placed = state.Casting!.Cost;
+                var warded = Wards(next, target, placed);
+                return TurnRules.WithModel(next, target with
+                {
+                    WardSpent = target.WardSpent || warded,
+                    BloodMarkers = Math.Min(BloodMarkers.Max, target.BloodMarkers + placed - (warded ? 1 : 0)),
+                });
+            }
+            default:
+                next = TurnRules.WithModel(next, caster with { Position = target.Position, Hidden = false });
+                return TurnRules.WithModel(next, target with { Position = caster.Position, Hidden = false });
+        }
+    }
 
     private static MatchState OnBloodRained(MatchState state, BloodRained e)
     {
@@ -2705,6 +2749,7 @@ public static class Reducer
             var sinner = state.FindModel(attacker.Id)!;
             state = TurnRules.WithModel(state, sinner with { SinMarkers = Math.Min(BloodMarkers.Max, sinner.SinMarkers + e.PlacedMarkers) });
         }
+        state = Gluttony(state, progress, attacker.Id, target, markers - target.BloodMarkers + infection, e.PlacedMarkers);
         // Rules 1.1 (U150): Perversion of God's Law: BLOOD MARKERS placed by an enemy on a Court DEMONIC model with SIN
         // MARKERS that stays on the battlefield: its opponent may take SIN MARKERS off instead.
         var added = hurt.BloodMarkers - target.BloodMarkers;
@@ -2722,6 +2767,28 @@ public static class Reducer
         // RELOAD: the attacker's activation ends now its ACTION is done (not after a free attack, which is not its own); a
         // scattered attack's failed Risky roll ends it instead (U103).
         return AttackOver(TurnRules.WithModel(state, hurt), progress);
+    }
+
+    // Rules 1.1 Court, Gluttony (U165), after a Melee Attack's Injury Roll: Belly of the Beast puts 1 BLOOD MARKER on an
+    // attacker that put markers on it; Eater of the Flesh takes 1 BLOOD MARKER off the attacker for each marker its roll
+    // gave a target that is neither CULT nor DEMONIC (counted before Mortal Suffering turns them into SIN MARKERS).
+    private static MatchState Gluttony(MatchState state, RollInProgress progress, ModelId attackerId, ModelState target, int onTarget, int given)
+    {
+        if (progress.Kind != AttackKind.Melee || progress.FriendlyFire || progress.Martyrdom || progress.BlastAt is not null || attackerId == target.Id)
+        {
+            return state;
+        }
+        var setup = state.Setup!;
+        if (onTarget > 0 && setup.ProfileOf(target.Id) is { BellyOfTheBeast: true } && state.FindModel(attackerId) is { } fed)
+        {
+            state = TurnRules.WithModel(state, fed with { BloodMarkers = Math.Min(BloodMarkers.Max, fed.BloodMarkers + 1) });
+        }
+        if (given > 0 && setup.ProfileOf(attackerId) is { EaterOfTheFlesh: true }
+            && (setup.ProfileOf(target.Id)!.Traits & (ModelTraits.Cult | ModelTraits.Demonic)) == 0 && state.FindModel(attackerId) is { } eater)
+        {
+            state = TurnRules.WithModel(state, eater with { BloodMarkers = Math.Max(0, eater.BloodMarkers - given) });
+        }
+        return state;
     }
 
     // Roster stage R5b (U106): TOUGH turns the first Out of Action result a model suffers into a Down result (p. 57).

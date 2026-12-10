@@ -819,6 +819,51 @@ internal static class Board
 
     public static readonly Length PuppetReach = Length.FromInches(12);
 
+    // Rules 1.1 Court variant spells (U166): why the caster cannot aim that hex at the model, or null. Every target is
+    // another model on the battlefield in the caster's sight, friend or foe. What is Yours is Mine needs a marker of the
+    // kind taken on it; Coveted Position needs it within 12" and more than 1" from every other model, and both models
+    // set up legally at each other's centre (Placement.Check, the other models where they stand).
+    public static string? HexRefusal(MatchState state, ModelState caster, SpellKind spell, ModelId targetId, bool blessing)
+    {
+        var name = Spells.Name(spell);
+        if (targetId == caster.Id || state.FindModel(targetId) is not { } target || target.Status == ModelStatus.OutOfAction
+            || BodyOf(state, target) is not { } to || BodyOf(state, caster) is not { } from || ScenarioOf(state) is not { } scenario)
+        {
+            return $"{name} is aimed at another model on the battlefield.";
+        }
+        if (Cover.Of(scenario.Battlefield, from, to).Sight.Visibility == Visibility.None)
+        {
+            return $"{name} needs the model in the caster's sight.";
+        }
+        switch (spell)
+        {
+            case SpellKind.WhatIsYours:
+                return (blessing ? target.BlessingMarkers : target.BloodMarkers) > 0 ? null
+                    : $"{targetId} has no {(blessing ? "BLESSING" : "BLOOD")} MARKER to take.";
+            case SpellKind.ExquisitePain:
+                return null;
+            case SpellKind.CovetedPosition:
+            {
+                if (!Measure.IsWithin(from, to, PuppetReach))
+                {
+                    return "Coveted Position reaches a model within 12\".";
+                }
+                if (OnTable(state).Any(m => m.Id != target.Id && m.Status != ModelStatus.OutOfAction && Measure.IsWithin(to, BodyOf(state, m)!, EngagementRange)))
+                {
+                    return "Coveted Position picks a model more than 1\" from every other model.";
+                }
+                var others = AllBodies(state).Where(b => b.Id != caster.Id.Value && b.Id != target.Id.Value).ToList();
+                var casterThere = BodyAt(state, caster, to.Centre)!;
+                var targetThere = BodyAt(state, target, from.Centre)!;
+                var placedCaster = Placement.Check(scenario.Battlefield, casterThere, others.Append(targetThere));
+                var placedTarget = Placement.Check(scenario.Battlefield, targetThere, others.Append(casterThere));
+                return !placedCaster.IsLegal ? placedCaster.Text : !placedTarget.IsLegal ? placedTarget.Text : null;
+            }
+            default:
+                return $"{name} is not aimed at a model.";
+        }
+    }
+
     // Rules 1.1 (U147): why the Puppet Master cannot move that model, or null: another model (friend or foe) on the
     // battlefield and not Out of Action, within 12" of the Priest and in its sight.
     public static string? PuppetRefusal(MatchState state, ModelState priest, ModelId targetId)

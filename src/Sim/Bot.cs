@@ -291,6 +291,24 @@ public sealed class Bot(Random rng)
                 }
             }
         }
+        // Rules 1.1 Court variant spells (U166): take a BLESSING MARKER from an enemy, else a BLOOD MARKER off a friend;
+        // Exquisite Pain on the nearest enemy at the most it can pay; Coveted Position is not cast (the rules refuse what
+        // is out of sight or unpaid).
+        if (profile.StealsMarkers && !state.Actions.HasFlag(ActionsTaken.WhatIsYours))
+        {
+            foreach (var other in state.Models.Where(m => m.Id != model.Id && m.Status != ModelStatus.OutOfAction && m.Position is not null))
+            {
+                if (other.Seat != seat && other.BlessingMarkers > 0)
+                {
+                    yield return new CastHex(seat, model.Id, SpellKind.WhatIsYours, other.Id, Blessing: true);
+                }
+            }
+        }
+        if (profile.ExquisitePain && !state.Actions.HasFlag(ActionsTaken.ExquisitePain) && Targets(state, model).FirstOrDefault() is { } pained)
+        {
+            yield return new CastHex(seat, model.Id, SpellKind.ExquisitePain, pained.Id, 2);
+            yield return new CastHex(seat, model.Id, SpellKind.ExquisitePain, pained.Id, 1);
+        }
         // Rules 1.1 (U161): Left-Hand Path as its Move (the rules refuse it when engaged or unpaid).
         if (profile.LeftHandPath && !state.Actions.HasFlag(ActionsTaken.Move))
         {

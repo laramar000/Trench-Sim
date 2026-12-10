@@ -115,6 +115,7 @@ public class ClientCoreTests
         seen.TryAdd(typeof(CommandEnded), new CommandEnded(new ModelId("a2")));
         seen.TryAdd(typeof(GutSpent), new GutSpent(new ModelId("a2")));
         seen.TryAdd(typeof(GutHeld), new GutHeld(new ModelId("a2")));
+        seen.TryAdd(typeof(HexTaken), new HexTaken(new ModelId("a1"), SpellKind.WhatIsYours, new ModelId("b1"), true));
         seen.TryAdd(typeof(MartyrdomTriggered), new MartyrdomTriggered(new ModelId("a1"), [new ModelId("b1"), new ModelId("a1")], [new ModelId("b1")]));
         // Roster stage R6b: no bot model has Aim or Fortify.
         seen.TryAdd(typeof(SelfActionDeclared), new SelfActionDeclared(new ModelId("a1"), SelfActionKind.Fortify));

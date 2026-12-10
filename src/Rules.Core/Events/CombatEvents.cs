@@ -877,3 +877,8 @@ public sealed record ChargeStopped(ModelId Model) : GameEvent;
 // Hateful (U125): the activating model must take a Charge ACTION at this enemy (the closest it can charge that has neither
 // CULT nor DEMONIC) before anything else this activation.
 public sealed record ChargeCompelled(ModelId Model, ModelId Target) : GameEvent;
+
+// Rules 1.1 Court variant spells (U166): the effect of a CastHex, after its SpellCast. What is Yours is Mine moves one
+// marker (a BLESSING MARKER when Blessing) from Target to Caster; Exquisite Pain puts as many BLOOD MARKERS on Target as
+// SIN MARKERS were paid; Coveted Position swaps the two models' places.
+public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent;

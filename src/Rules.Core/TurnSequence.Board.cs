@@ -320,6 +320,34 @@ public static partial class TurnSequence
             ? new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref) : null;
     }
 
+    // Rules 1.1 Court variant spells (U166): a Cast Spell ACTION aimed at one model, once per activation each.
+    private static Rejection? ValidateHex(MatchState state, CastHex c)
+    {
+        if (ValidateActing(state, c.Seat, c.Caster, out var caster) is { } rejection)
+        {
+            return rejection;
+        }
+        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition))
+        {
+            return new(ReasonCode.NoSuchAction, "That spell is not cast at a model this way.", Spells.Ref);
+        }
+        if (caster!.Status != ModelStatus.Standing)
+        {
+            return new(ReasonCode.ModelNotStanding, "A Down model cannot take a Cast Spell ACTION.", Spells.Ref);
+        }
+        if (Reducer.SpellRefusal(state, c.Caster, c.Spell, c.Cost) is { } spellWhy)
+        {
+            return new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
+        }
+        if (state.Actions.HasFlag(Reducer.SpellAction(c.Spell)))
+        {
+            return new(ReasonCode.SpellNotReady, $"{Spells.Name(c.Spell)} has already been cast this activation.", Spells.Ref);
+        }
+        return c.Blessing && c.Spell != SpellKind.WhatIsYours
+            ? new(ReasonCode.NotACandidate, "Only What is Yours is Mine takes a BLESSING MARKER.", Spells.Ref)
+            : Board.HexRefusal(state, caster, c.Spell, c.Target, c.Blessing) is { } why ? new(ReasonCode.NotACandidate, why, Spells.Ref) : null;
+    }
+
     // Rules 1.1 (U153): a Slavemaster Cast Spell ACTION, once per activation, on a friendly Chain Fiend within 18".
     private static Rejection? ValidateCommandFiend(MatchState state, CommandFiend c)
     {
@@ -843,7 +871,10 @@ public static partial class TurnSequence
             return 0;
         }
         var holder = kind == DecisionKind.SpendMarkersOnSuccessRoll ? progress.Actor : progress.Target;
-        return holder is { } id ? state.FindModel(id)?.Markers ?? 0 : 0;
+        var markers = holder is { } id ? state.FindModel(id)?.Markers ?? 0 : 0;
+        // Rules 1.1 Morphean Mind (U165): at most 1 against its Success Rolls.
+        return kind == DecisionKind.SpendMarkersOnSuccessRoll && holder is { } actor && state.Setup?.ProfileOf(actor) is { MorpheanMind: true }
+            ? Math.Min(markers, 1) : markers;
     }
 
     private static Rejection? ValidateSpend(MatchState state, SpendMarkers c)
@@ -1094,6 +1125,10 @@ public static partial class TurnSequence
                 break;
             case OrderFiend c:
                 run.Emit(new FiendOrdered(state.Commanded!.Fiend, c.Order));
+                break;
+            case CastHex c:
+                run.Emit(new SpellCast(c.Caster, c.Spell, c.Cost, Reducer.SinsFor(state, c.Caster, c.Cost)!.Value));
+                run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing));
                 break;
             case RainBlood c:
             {

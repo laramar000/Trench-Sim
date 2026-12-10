@@ -119,6 +119,7 @@ public static class ActionHints
         CommandFiend => "Command the Chain Fiend",
         OrderFiend o => o.Order == FiendOrder.Sacrifice ? "Sacrifice the Chain Fiend" : $"Order the Chain Fiend to {o.Order}",
         RainBlood r => $"Raining Blood on {string.Join(", ", r.Targets)}",
+        CastHex h => Words.HexTip(h, h.Target.Value),
         ScatterAttack s => $"The missed attack lands {ScatterWords.Where(state, s.At)}: {ScatterWords.Hits(state, s.At, names.Of)}",
         _ => command.GetType().Name,
     };

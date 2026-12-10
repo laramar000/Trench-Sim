@@ -64,6 +64,7 @@ public static class EventModels
             SpellCast s => [s.Caster, .. s.Paid.Select(p => p.Model).Where(m => m != s.Caster)],
             SpellDeclined s => [s.Caster],
             BloodRained r => [r.Caster, .. r.Targets],
+            HexTaken h => [h.Caster, h.Target],
             FiendChosen f => [f.Caster, f.Fiend],
             FiendOrdered f => [f.Fiend],
             CommandEnded c => [c.Fiend],

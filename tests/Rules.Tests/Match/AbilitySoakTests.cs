@@ -71,12 +71,12 @@ public class AbilitySoakTests
         var warbands = Content.Load(Content.MeleePath());
         var failures = new List<string>();
         var seen = new HashSet<string>();
-        for (var seed = 1; seed <= 40; seed++)
+        for (var seed = 1; seed <= 48; seed++)
         {
             var mixed = warbands.Select((w, wi) => w with
             {
                 // The other side's fighters have Abyssal Claws (U158), so Perversion and the claws' move meet.
-                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? (seed % 8 == 7 ? Cloaked(m.Profile) : seed % 8 == 5 ? Vanisher(m.Profile) : Sinful(m.Profile, i + seed)) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
+                Models = [.. w.Models.Select((m, i) => m with { Profile = (seed + wi) % 2 == 0 ? (seed % 8 == 7 ? Cloaked(m.Profile) : seed % 8 == 5 ? Vanisher(m.Profile) : seed > 40 ? Envious(m.Profile, i) : Sinful(m.Profile, i + seed)) : m.Profile with { AbyssalClaws = m.Profile.HasMeleeWeapon } })],
             }).ToList();
             var result = Runner.Run(seed, mixed);
             if (!result.Terminal)
@@ -97,7 +97,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["Suffering", "LawPerverted", "BlackHeart", "BloodMagic", "RainingBlood", "BurningInferno", "BloodRained",
-            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved", "OracleCloak", "InjuryForeseen", "Cloaked", "ModelVanished"];
+            "SerpentMoon", "Slavemaster", "OrderFight", "OrderMove", "OrderShoot", "OrderSacrifice", "CommandEnded", "ShadowWalker", "ClawMoved", "OracleCloak", "InjuryForeseen", "Cloaked", "ModelVanished", "ExquisitePain", "HexTaken"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
@@ -108,6 +108,18 @@ public class AbilitySoakTests
 
     private static ModelProfile Vanisher(ModelProfile p) =>
         p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, Totemic = true, LeftHandPath = true, ShadowWalker = true };
+
+    // Rules 1.1 Court variant powers (U165, U166).
+    private static ModelProfile Envious(ModelProfile p, int n)
+    {
+        var demon = p with { Traits = p.Traits | ModelTraits.Demonic, MortalSuffering = true, Totemic = true, ShadowWalker = true, ProudDefiance = n == 0 };
+        return (n % 3) switch
+        {
+            0 => demon with { ExquisitePain = true, MorpheanMind = true },
+            1 => demon with { StealsMarkers = true, CovetedPosition = true, BellyOfTheBeast = true },
+            _ => demon with { EaterOfTheFlesh = true, ExquisitePain = true },
+        };
+    }
 
     private static ModelProfile Sinful(ModelProfile p, int n)
     {

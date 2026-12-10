@@ -147,6 +147,27 @@ public sealed record ReadyModel(
     // Rules 1.1 Mehteran (U135).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Court, Envy (U166): the Coveted Position spell (cost 2).
+    public bool CovetedPosition { get; init; }
+
+    // Rules 1.1 Court, Lust (U166): the Exquisite Pain spell (cost 1-2).
+    public bool ExquisitePain { get; init; }
+
+    // Rules 1.1 Court, Envy (U166): the What is Yours is Mine spell (cost 1).
+    public bool StealsMarkers { get; init; }
+
+    // Rules 1.1 Court, Gluttony (U165): after its Melee Attack it sheds 1 BLOOD MARKER per marker the attack put on a non-CULT, non-DEMONIC target.
+    public bool EaterOfTheFlesh { get; init; }
+
+    // Rules 1.1 Court, Gluttony (U165): a Melee Attack that puts markers on it puts 1 BLOOD MARKER on the attacker.
+    public bool BellyOfTheBeast { get; init; }
+
+    // Rules 1.1 Court, Sloth (U165): the opponent spends at most 1 BLOOD MARKER against its Success Rolls.
+    public bool MorpheanMind { get; init; }
+
+    // Rules 1.1 Court, Pride (U165): its warband takes no Morale Checks while it is on the battlefield.
+    public bool ProudDefiance { get; init; }
+
     // Rules 1.1 (U163): an Al-inbiq Kit: its Mend ACTION (Risky) removes up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model within 1" (or itself).
     public bool Mends { get; init; }
 
@@ -337,7 +358,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -444,6 +465,15 @@ public static class MatchReadiness
         ["blessing-of-the-serpent-moon"] = new(),
         ["slavemaster"] = new(),
         ["blind-rage"] = new(Dash: true),
+        // Rules 1.1 Court variant powers (U165, U166): played through their flags; Lesser Mark of Cain through InjuryDiceTaken.
+        ["lesser-mark-of-cain"] = new(),
+        ["proud-defiance"] = new(),
+        ["morphean-mind"] = new(),
+        ["belly-of-the-beast"] = new(),
+        ["eater-of-the-flesh"] = new(),
+        ["what-is-yours-is-mine"] = new(),
+        ["exquisite-pain"] = new(),
+        ["coveted-position"] = new(),
         ["kavass"] = new(MeleeTo: 0),
     };
 
@@ -773,7 +803,7 @@ public static class MatchReadiness
                 Negates = [.. NegateNames.Where(n => negates.Contains(n.Key)).Select(n => n.Value)],
                 // Roster stage R6c (U119): a model with Memento Mori can never be TOUGH.
                 Traits = [.. TraitNames.Where(t => traits.Contains(t) && !(t == "Tough" && abilities.Contains(MementoMori)))],
-                InjuryDiceTaken = Dice(injuryTaken + (abilities.Contains(Corpulent) ? -2 : 0) + (abilities.Contains(ArtificialLife) ? -1 : 0), who, "INJURY DICE against it", without),
+                InjuryDiceTaken = Dice(injuryTaken + (abilities.Contains(Corpulent) ? -2 : 0) + (abilities.Contains(ArtificialLife) ? -1 : 0) + (model.Upgrades.Contains("lesser-mark-of-cain") ? -1 : 0), who, "INJURY DICE against it", without),
                 MeleeInjuryBonus = MeleeInjury(meleeInjury, who, without),
                 KeepsGoingAfterRisky = keepsGoing,
                 ClimbDice = Dice(climbDice, who, "climb DICE", without),
@@ -813,6 +843,13 @@ public static class MatchReadiness
                 Hateful = abilities.Contains(HatefulAbility),
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
+                CovetedPosition = model.Upgrades.Contains("coveted-position"),
+                ExquisitePain = model.Upgrades.Contains("exquisite-pain"),
+                StealsMarkers = model.Upgrades.Contains("what-is-yours-is-mine"),
+                EaterOfTheFlesh = model.Upgrades.Contains("eater-of-the-flesh"),
+                BellyOfTheBeast = model.Upgrades.Contains("belly-of-the-beast"),
+                MorpheanMind = model.Upgrades.Contains("morphean-mind"),
+                ProudDefiance = model.Upgrades.Contains("proud-defiance"),
                 Mends = mends,
                 Minehelm = minehelm && martyrdom,
                 LeftHandPath = abilities.Contains(LeftHandPathAbility),

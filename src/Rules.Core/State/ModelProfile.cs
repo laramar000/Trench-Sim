@@ -254,6 +254,27 @@ public sealed record ModelProfile
     // instrument's own +1 still counts).
     public bool Mehteran { get; init; }
 
+    // Rules 1.1 Court, Envy (U166): the Coveted Position spell (cost 2).
+    public bool CovetedPosition { get; init; }
+
+    // Rules 1.1 Court, Lust (U166): the Exquisite Pain spell (cost 1-2).
+    public bool ExquisitePain { get; init; }
+
+    // Rules 1.1 Court, Envy (U166): the What is Yours is Mine spell (cost 1).
+    public bool StealsMarkers { get; init; }
+
+    // Rules 1.1 Court, Gluttony (U165): after its Melee Attack it sheds 1 BLOOD MARKER per marker the attack put on a non-CULT, non-DEMONIC target.
+    public bool EaterOfTheFlesh { get; init; }
+
+    // Rules 1.1 Court, Gluttony (U165): a Melee Attack that puts markers on it puts 1 BLOOD MARKER on the attacker.
+    public bool BellyOfTheBeast { get; init; }
+
+    // Rules 1.1 Court, Sloth (U165): the opponent spends at most 1 BLOOD MARKER against its Success Rolls.
+    public bool MorpheanMind { get; init; }
+
+    // Rules 1.1 Court, Pride (U165): its warband takes no Morale Checks while it is on the battlefield.
+    public bool ProudDefiance { get; init; }
+
     // Rules 1.1 (U163): an Al-inbiq Kit: its Mend ACTION (Risky) removes up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model within 1" (or itself).
     public bool Mends { get; init; }
 
@@ -692,6 +713,13 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                CovetedPosition = CovetedPosition,
+                ExquisitePain = ExquisitePain,
+                StealsMarkers = StealsMarkers,
+                EaterOfTheFlesh = EaterOfTheFlesh,
+                BellyOfTheBeast = BellyOfTheBeast,
+                MorpheanMind = MorpheanMind,
+                ProudDefiance = ProudDefiance,
                 Mends = Mends,
                 Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,
@@ -788,6 +816,13 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                CovetedPosition = CovetedPosition,
+                ExquisitePain = ExquisitePain,
+                StealsMarkers = StealsMarkers,
+                EaterOfTheFlesh = EaterOfTheFlesh,
+                BellyOfTheBeast = BellyOfTheBeast,
+                MorpheanMind = MorpheanMind,
+                ProudDefiance = ProudDefiance,
                 Mends = Mends,
                 Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,
@@ -884,6 +919,13 @@ public sealed record ModelProfile
                 Hateful = Hateful,
                 Hides = Hides,
                 Mehteran = Mehteran,
+                CovetedPosition = CovetedPosition,
+                ExquisitePain = ExquisitePain,
+                StealsMarkers = StealsMarkers,
+                EaterOfTheFlesh = EaterOfTheFlesh,
+                BellyOfTheBeast = BellyOfTheBeast,
+                MorpheanMind = MorpheanMind,
+                ProudDefiance = ProudDefiance,
                 Mends = Mends,
                 Minehelm = Minehelm,
                 LeftHandPath = LeftHandPath,

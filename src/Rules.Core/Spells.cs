@@ -16,6 +16,9 @@ public static class Spells
         SpellKind.ShadowWalker => "Shadow-walker",
         SpellKind.OracleCloak => "Oracle Beast Cloak",
         SpellKind.LeftHandPath => "Left-Hand Path",
+        SpellKind.WhatIsYours => "What is Yours is Mine",
+        SpellKind.ExquisitePain => "Exquisite Pain",
+        SpellKind.CovetedPosition => "Coveted Position",
         _ => spell.ToString(),
     };
 

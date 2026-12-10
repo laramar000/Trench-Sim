@@ -94,6 +94,9 @@ public enum ActionsTaken
     Slavemaster = 8388608, // rules 1.1 Slavemaster, a Cast Spell ACTION (U153)
     ElementalChange = 16777216, // rules 1.1 Elemental Change ACTION (U157)
     Mend = 33554432, // rules 1.1 the Al-inbiq Kit's Mend ACTION (U163)
+    WhatIsYours = 67108864, // rules 1.1 What is Yours is Mine, a Cast Spell ACTION (U166)
+    ExquisitePain = 134217728, // rules 1.1 Exquisite Pain, a Cast Spell ACTION (U166)
+    CovetedPosition = 268435456, // rules 1.1 Coveted Position, a Cast Spell ACTION (U166)
 }
 
 public enum RollStage
@@ -230,6 +233,9 @@ public enum SpellKind
     ShadowWalker, // rules 1.1 (U155)
     OracleCloak, // rules 1.1 (U159)
     LeftHandPath, // rules 1.1 (U161)
+    WhatIsYours, // rules 1.1 Envy (U166)
+    ExquisitePain, // rules 1.1 Lust (U166)
+    CovetedPosition, // rules 1.1 Envy (U166)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.

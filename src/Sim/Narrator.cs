@@ -51,6 +51,12 @@ public static class Narrator
         LawPerverted l => $"  Perversion of God's Law: {l.Count} SIN MARKER{(l.Count == 1 ? "" : "s")} come{(l.Count == 1 ? "s" : "")} off {l.Model} instead of as many BLOOD MARKERS.",
         SpellCast s => $"  {s.Caster} casts {Rules.Core.Spells.Name(s.Spell)} for {s.Cost} SIN MARKER{(s.Cost == 1 ? "" : "s")} ({string.Join(", ", s.Paid.Select(p => $"{p.Count} from {p.Model}"))}).",
         SpellDeclined s => $"  {s.Caster} does not cast {Rules.Core.Spells.Name(s.Spell)}.",
+        HexTaken h => h.Spell switch
+        {
+            SpellKind.WhatIsYours => $"  What is Yours is Mine: {h.Caster} takes a {(h.Blessing ? "BLESSING" : "BLOOD")} MARKER from {h.Target}.",
+            SpellKind.ExquisitePain => $"  Exquisite Pain: BLOOD MARKERS on {h.Target}.",
+            _ => $"  Coveted Position: {h.Caster} and {h.Target} swap places.",
+        },
         BloodRained r => $"  Raining Blood: 1 BLOOD MARKER on {string.Join(", ", r.Targets)}{(r.Warded.IsDefaultOrEmpty ? "" : $" (the Sacrificial Lamb keeps it off {string.Join(", ", r.Warded)})")}.",
         FiendChosen f => $"  Slavemaster: {f.Caster} commands {f.Fiend}.",
         FiendOrdered { Order: Rules.Core.State.FiendOrder.Sacrifice } f => $"  {f.Fiend} is sacrificed: it is taken Out of Action.",

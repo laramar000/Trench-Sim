@@ -1071,5 +1071,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   three 1.0.2 armouries, kept. Tests `MendTests`, `MartyrdomTests.AMinehelm...`, readiness.   Then U164 Bursting Gut reaction: an enemy ending any move within 3" of a standing Thrall gives its player
   `DecisionKind.Burst` (`BurstGut`/`HoldGut`, `GutHeld`, `MatchState.GutsOwed`, `Reducer.GutsDue` after every event);
   the burst uses no ACTION; player's choice is our reading. Tests `BurstingGutTests` (+2). The Shadow Hunter's three
-  spells were already built (U155, U159, U161). Next: Court Sin variant spells, jumping and falling, mercenaries,
-  scenarios, oval bases.
+  spells were already built (U155, U159, U161). Pushed fb47226.
+  Then U165/U166 from the official 1.0.2 warband book (costs read as SIN): abilities Lesser Mark of Cain, Proud Defiance,
+  Morphean Mind (`MarkersAvailable` cap), Belly of the Beast and Eater of the Flesh (`Reducer.Gluttony`); spells What is
+  Yours is Mine, Exquisite Pain, Coveted Position (`CastHex` -> `SpellCast` + `HexTaken`, `Board.HexRefusal`, action-bar
+  buttons, bot casts the first two). Other sin powers flagged in U166. Tests `CourtVariantTests`; Court soak 48 seeds
+  (41-48 an Envious side). Next: jumping and falling, mercenaries, scenarios, oval bases.
