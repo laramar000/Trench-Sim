@@ -1092,4 +1092,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   takes `setupOf`; tests `FieldsOfGloryTests` (8) and `FieldsOfGlorySoakTests` (40 bot matches; every deed came up).
   The other scenarios each need a new system (flagged in docs/rules-1.1.md). U167 now cites the official jumping/falling
   text (gaps, falls, ledge falls, Diving Charge: none can come up on our tables). Oval bases: no measuring rule in the
-  rulebook, so the Plague Hound and Pit Locust stay refused. Next: two review passes over U164-U169.
+  rulebook, so the Plague Hound and Pit Locust stay refused.
+  Review passes over U164-U169: pass 1 (code read) found Trench Raider measured from the setup's zone order, not the zone
+  each seat was given by the roll-off (now `SeatState.ZoneId`; test `TheRaidIsNearTheEnemysOwnZone` fails without it).
+  Pass 2 ran once (not committed): ability soak seeds 701-1000, Court soak 501-800, Fields soak 400 matches, all-factions
+  1,080 matches: all end.

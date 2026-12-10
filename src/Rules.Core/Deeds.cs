@@ -283,8 +283,8 @@ public static class Deeds
         var field = scenario.Battlefield;
         foreach (var seat in new[] { Seat.One, Seat.Two })
         {
-            var zoneId = state.Setup!.ZoneIds[seat == Seat.One ? 1 : 0];
-            if (field.Zones.FirstOrDefault(z => z.ZoneId == zoneId) is not { } zone)
+            // The enemy's own zone, as the zone roll-off gave it.
+            if (state.SeatFor(seat.Opponent()).ZoneId is not { } zoneId || field.Zones.FirstOrDefault(z => z.ZoneId == zoneId) is not { } zone)
             {
                 continue;
             }

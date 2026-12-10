@@ -97,6 +97,17 @@ public class FieldsOfGloryTests
     }
 
     [Fact]
+    public void TheRaidIsNearTheEnemysOwnZone()
+    {
+        // Had the roll-off given Seat One the east zone, the trench by it is its own side's: no raid there.
+        var play = Play();
+        play.State = play.State with { One = play.State.One with { ZoneId = "east" }, Two = play.State.Two with { ZoneId = "west" } };
+        play.Put(A(1), "24", "5");
+        var result = play.Do(new EndActivation(Seat.One));
+        Assert.DoesNotContain(result.Events, e => e is GloriousDeedCompleted { Deed: GloriousDeed.TrenchRaider });
+    }
+
+    [Fact]
     public void AnEnemyWithinAnInchOfTheTrenchStopsTheRaid()
     {
         var play = Play();
