@@ -33,6 +33,10 @@ public sealed record ScenarioRules(
         {
             return GreatWarRules(setup);
         }
+        if (setup?.Scenario is { } hunt && HuntForHeroes.Is(setup))
+        {
+            return HuntForHeroesRules(setup, hunt);
+        }
         if (setup?.Scenario is not null && RelicHunt.Is(setup))
         {
             return RelicHuntRules(setup);
@@ -163,6 +167,36 @@ public sealed record ScenarioRules(
         [
             "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U177).",
             "A Reliquary is a point; within 1\" is measured from the model's base (U177).",
+            "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U178: Scenario II.
+    private static ScenarioRules HuntForHeroesRules(MatchSetup setup, Scenario scenario) => new(
+        HuntForHeroes.ScenarioId,
+        "Hunt for Heroes (Scenario II)",
+        HuntForHeroes.Ref,
+        [.. scenario.ObjectiveIds],
+        0,
+        setup.TurnLimit,
+        [
+            "Four Objectives, each a whole ruined building. A warband controls one with more of its models on, in or within 1\" of it than enemy models.",
+            "INFILTRATORS set up by their own rule cannot be within 8\" of an Objective.",
+            $"After deployment each player secretly names up to {HuntForHeroes.MaxMarks} enemy ELITE models as Marks and one friendly ELITE model as its Asset.",
+            "At the start of each Turn after the first, a D6: on a 5 or 6 a D3 picks an Unforeseen Event. 1 Rising Fog: Ranged Weapons have their Range halved this Turn and the next. 2 Rain, Mud and Guts: -2 DICE to Melee Attacks this Turn and the next. 3 Deep Craters (not built).",
+            "At the end of each Turn: 1 VP for each Objective with one of your models within 1\" of it, and 1 VP for each Objective you control.",
+            $"At the end of the game the picks are revealed: {HuntForHeroes.MarkPoints} VP for each enemy Mark taken Out of Action, {HuntForHeroes.AssetPoints} VP if your Asset was not.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield, or one that flees, loses at once.",
+        ],
+        [
+            "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U178).",
+            "The Gun Battery and Machine Gun Emplacement defence works are plain ruins: their weapons are not built (U178).",
+            "Deep Craters is rolled and named but places no craters, so Dangerous Fall cannot be completed (U178).",
+            "Sharp Shooter's \"in cover\" is read as: a shot from the target back at the model would have the Cover modifier (U178).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
         ]);

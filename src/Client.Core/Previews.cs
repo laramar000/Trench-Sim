@@ -237,8 +237,8 @@ public static class Previews
         }
         var profile = state.Setup.ProfileOf(id)!;
         var body = new ModelBody(id.Value, at, profile.BaseRadius);
-        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.HighGround.Is(state.Setup) ? scenario.ObjectiveIds : null,
-            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup));
+        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.HighGround.Is(state.Setup) || Rules.Core.Scenarios.HuntForHeroes.Is(state.Setup) ? scenario.ObjectiveIds : null,
+            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup), clearGap: Rules.Core.Scenarios.HuntForHeroes.Is(state.Setup) ? Rules.Core.Scenarios.HuntForHeroes.InfiltratorGap : null);
         return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 
@@ -546,7 +546,7 @@ public static class Previews
         {
             return new(ReasonCode.TargetNotOnTable, "The target is not on the battlefield.", RefAttack);
         }
-        facts.Add($"Distance {Inch(Measure.Gap(from, to))}, weapon range {Inch(profile.RangedRange)}.");
+        facts.Add($"Distance {Inch(Measure.Gap(from, to))}, weapon range {Inch(Rules.Core.Scenarios.HuntForHeroes.RangeOf(state, profile))}.");
         if (IsEngaged(state, attacker))
         {
             return new(ReasonCode.AttackerEngaged, "A model within 1\" of an enemy cannot make a Ranged Attack.", RefAttack);
@@ -556,11 +556,11 @@ public static class Previews
         {
             return new(ReasonCode.NoLineOfSight, "The target is not in the attacker's Line of Sight.", "1.0.2 p. 30");
         }
-        if (!Measure.IsWithin(from, to, profile.RangedRange))
+        if (!Measure.IsWithin(from, to, Rules.Core.Scenarios.HuntForHeroes.RangeOf(state, profile)))
         {
             return new(ReasonCode.TargetOutOfRange, "The target is beyond the weapon's range.", RefAttack);
         }
-        var longRange = !Measure.IsWithin(from, to, Length.FromThousandths(profile.RangedRange.Thousandths / 2));
+        var longRange = !Measure.IsWithin(from, to, Length.FromThousandths(Rules.Core.Scenarios.HuntForHeroes.RangeOf(state, profile).Thousandths / 2));
         isLong = longRange;
         facts.Add(longRange ? "Long range: beyond half the weapon's range (1 penalty die)." : "Short range: within half the weapon's range.");
         var intoMelee = OnTable(state).Any(o => o.Seat == attacker.Seat && o.Id != attacker.Id && Measure.IsWithin(to, BodyOf(state, o)!, Engagement));
@@ -797,9 +797,10 @@ public static class Previews
             facts.Add(KeywordCoverFact);
         }
         var defended = cover.InCover || keyword;
-        var reasons = new[] { cover.InCover ? "Defended Obstacle, p. 45" : keyword ? "Defended Obstacle from its COVER keyword, p. 54" : null, offHand ? "Off-Hand weapon, p. 45" : null, block ? "BLOCK after a charge, p. 53" : null, fear ? "FEAR, p. 54" : null }.OfType<string>().ToList();
+        var mud = Rules.Core.Scenarios.HuntForHeroes.Muddy(state);
+        var reasons = new[] { cover.InCover ? "Defended Obstacle, p. 45" : keyword ? "Defended Obstacle from its COVER keyword, p. 54" : null, offHand ? "Off-Hand weapon, p. 45" : null, block ? "BLOCK after a charge, p. 53" : null, fear ? "FEAR, p. 54" : null, mud ? "Rain, Mud and Guts (-2), p. 155" : null }.OfType<string>().ToList();
         dice = DicePreview.Of(state, attacker, target, AttackKind.Melee,
-            AttackDice.FightPenalty(defended) + AttackDice.FightPenalty(offHand) + AttackDice.FightPenalty(block) + AttackDice.FightPenalty(fear), reasons, weapon: weapon);
+            AttackDice.FightPenalty(defended) + AttackDice.FightPenalty(offHand) + AttackDice.FightPenalty(block) + AttackDice.FightPenalty(fear) + (mud ? Rules.Core.Scenarios.HuntForHeroes.MudPenalty : 0), reasons, weapon: weapon);
         if (next is not null)
         {
             facts.Add(offHand ? "The Fight goes on with the Off-Hand weapon (p. 45)." : "The Fight goes on with the weapon's next CLEAVE attack (p. 53).");

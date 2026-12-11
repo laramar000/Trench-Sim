@@ -36,6 +36,10 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> RelicDeeds =
         [GloriousDeed.BloodSacrifice, GloriousDeed.CastThemDown, GloriousDeed.ProtectTheRelic, GloriousDeed.RelicHunter, GloriousDeed.ResistAndBite, GloriousDeed.Sniper];
 
+    // U178: Scenario II, Hunt for Heroes (p. 156). Dangerous Fall is not built (no craters).
+    private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
+        [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot];
+
     public const int VictoryPoints = 1;
 
     // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
@@ -84,6 +88,9 @@ public static class Deeds
         GloriousDeed.ProtectTheRelic => "Protect the Relic",
         GloriousDeed.RelicHunter => "Relic Hunter",
         GloriousDeed.Sniper => "Sniper",
+        GloriousDeed.LongShot => "Sharp Shooter",
+        GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
+        GloriousDeed.KillTheirLeaders => "Kill their Leaders",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -118,6 +125,9 @@ public static class Deeds
         GloriousDeed.ProtectTheRelic => "a model takes Out of Action an enemy model within 1\" of a Reliquary",
         GloriousDeed.RelicHunter => "one model claims two different Reliquaries",
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
+        GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
+        GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
+        GloriousDeed.KillTheirLeaders => "all of a warband's enemy Marks are taken Out of Action (claimed when the picks are revealed at the end)",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -131,6 +141,7 @@ public static class Deeds
         HighGround.ScenarioId => HighGroundDeeds,
         SupplyRaid.ScenarioId => RaidDeeds,
         RelicHunt.ScenarioId => RelicDeeds,
+        HuntForHeroes.ScenarioId => HuntDeeds,
         _ => [],
     };
 
@@ -180,6 +191,45 @@ public static class Deeds
                         Complete(GloriousDeed.StopThem, raid.Defender, killer);
                     }
                 }
+            }
+        }
+        // U178 High Risk, High Reward and Kill their Leaders, worked out when the picks are revealed. Each deed goes to the
+        // seat that completed it first, by the order of the takedowns; a Mark taken Out of Action other than by an attack
+        // (a mine, a fall) counts as after every takedown, credited to no model.
+        if (e is MarksScored)
+        {
+            (Seat Seat, int When, ModelId Model)? risk = null;
+            (Seat Seat, int When, ModelId? Model)? leaders = null;
+            foreach (var side in new[] { Seat.One, Seat.Two })
+            {
+                var seat = after.SeatFor(side);
+                var marks = HuntForHeroes.MarksOf(seat);
+                if (seat.Asset is { } asset)
+                {
+                    var at = d.Takedowns.IndexOf(d.Takedowns.FirstOrDefault(t => t.By == asset && marks.Contains(t.Of))!);
+                    if (at >= 0 && (risk is null || at < risk.Value.When))
+                    {
+                        risk = (side, at, asset);
+                    }
+                }
+                if (!marks.IsEmpty && marks.All(m => after.FindModel(m)?.Status == ModelStatus.OutOfAction))
+                {
+                    var times = marks.Select(m => d.Takedowns.Select((t, i) => (t, i)).Where(p => p.t.Of == m).Select(p => p.i).DefaultIfEmpty(int.MaxValue).Min()).ToList();
+                    var last = times.Max();
+                    ModelId? by = last == int.MaxValue ? null : d.Takedowns[last].By;
+                    if (leaders is null || last < leaders.Value.When)
+                    {
+                        leaders = (side, last, by);
+                    }
+                }
+            }
+            if (risk is { } r)
+            {
+                Complete(GloriousDeed.HighRiskHighReward, r.Seat, r.Model);
+            }
+            if (leaders is { } l)
+            {
+                Complete(GloriousDeed.KillTheirLeaders, l.Seat, l.Model);
             }
         }
         // U169 Risk It All: every Success Roll event says whether it was Risky; one the active model passes counts.
@@ -235,13 +285,13 @@ public static class Deeds
                 d = d with { ActiveBeganDown = true };
                 break;
             case RangedAttackDeclared x:
-                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = x.InCover && deeds.Contains(GloriousDeed.Sniper) };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = x.InCover && deeds.Contains(GloriousDeed.Sniper), ShooterInCover = deeds.Contains(GloriousDeed.LongShot) && ShooterCovered(before, x.Attacker, x.Target) };
                 break;
             case FriendlyTargetChosen x:
-                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false, ShooterInCover = false };
                 break;
             case PointAttackDeclared x:
-                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false, ShooterInCover = false };
                 break;
             case RetreatDeclared x:
                 var engaged = Engagement.Pairs(before).Where(p => p.One == x.Model || p.Two == x.Model).Select(p => p.One == x.Model ? p.Two : p.One);
@@ -313,6 +363,11 @@ public static class Deeds
                     {
                         Complete(GloriousDeed.Sniper, attacker.Seat, attacker.Id);
                     }
+                    // U178 Sharp Shooter: an ELITE target, the shot at Long Range, the shooter in cover from it.
+                    if (attack.Kind == AttackKind.Ranged && d.ShotAtLongRange && d.ShooterInCover && after.Setup!.ProfileOf(x.Target)!.Traits.HasFlag(ModelTraits.Elite))
+                    {
+                        Complete(GloriousDeed.LongShot, attacker.Seat, attacker.Id);
+                    }
                     // U177 Protect the Relic: the enemy was within 1" of a Reliquary.
                     if (deeds.Contains(GloriousDeed.ProtectTheRelic) && before.FindModel(x.Target) is { } guarded && RelicHunt.NearRelic(before, guarded))
                     {
@@ -330,7 +385,7 @@ public static class Deeds
                     {
                         Complete(GloriousDeed.IntoTheTrenches, attacker.Seat, attacker.Id);
                     }
-                    if (deeds.Contains(GloriousDeed.Reaper) || deeds.Contains(GloriousDeed.BloodSacrifice))
+                    if (deeds.Contains(GloriousDeed.Reaper) || deeds.Contains(GloriousDeed.BloodSacrifice) || deeds.Contains(GloriousDeed.KillTheirLeaders))
                     {
                         var avenged = x.Bloodbath && d.Takedowns.Any(t => t.By == x.Target);
                         d = d with { Takedowns = d.Takedowns.Add(new Takedown(attacker.Id, x.Target)) };
@@ -408,6 +463,11 @@ public static class Deeds
     };
 
     // U169 No Escape: the enemy models on the table the model cannot see as its activation begins.
+    // U178 Sharp Shooter: the shooter is in cover from its target (a shot from the target back at it would have Cover).
+    private static bool ShooterCovered(MatchState state, ModelId shooter, ModelId target) =>
+        Board.ScenarioOf(state) is { } scenario && state.FindModel(shooter) is { } s && state.FindModel(target) is { } t
+        && Board.BodyOf(state, s) is { } from && Board.BodyOf(state, t) is { } to && Cover.Of(scenario.Battlefield, to, from).InCover;
+
     public static ImmutableArray<ModelId> UnseenAtStart(MatchState state, ModelId model)
     {
         ArgumentNullException.ThrowIfNull(state);

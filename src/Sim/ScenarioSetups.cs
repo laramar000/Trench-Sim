@@ -62,6 +62,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{RelicHuntSuffix}"] = Setup(path, maps[RelicHuntMap], size, RelicHunt.Definition);
             }
+            // U178: Scenario II on its map ("ranged-hunt-for-heroes", "melee-2v2-hunt-for-heroes").
+            all[name + HuntForHeroesSuffix] = Setup(path, maps[HuntForHeroesMap], definition: HuntForHeroes.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{HuntForHeroesSuffix}"] = Setup(path, maps[HuntForHeroesMap], size, HuntForHeroes.Definition);
+            }
             // U174: Scenario XI on its map ("ranged-high-ground", "melee-2v2-high-ground").
             all[name + HighGroundSuffix] = Setup(path, maps[HighGroundMap], definition: HighGround.Definition);
             foreach (var size in TestSizes)
@@ -131,6 +137,7 @@ public static class ScenarioSetups
             [HighGround.ScenarioId] = HighGround.Definition,
             [SupplyRaid.ScenarioId] = SupplyRaid.Definition,
             [RelicHunt.ScenarioId] = RelicHunt.Definition,
+            [HuntForHeroes.ScenarioId] = HuntForHeroes.Definition,
         };
 
     // The same match on another map: the setup's scenario, models and rules profile, with the map's battlefield.
@@ -211,4 +218,6 @@ public static class ScenarioSetups
     public const string SupplyRaidMap = "supply-raid";
     public const string RelicHuntSuffix = "-relic-hunt";
     public const string RelicHuntMap = "relic-hunt";
+    public const string HuntForHeroesSuffix = "-hunt-for-heroes";
+    public const string HuntForHeroesMap = "hunt-for-heroes";
 }

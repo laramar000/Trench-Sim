@@ -122,7 +122,7 @@ internal static class Board
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
         return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state),
-            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup));
+            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup), clearGap: DeployClearGap(state));
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -334,11 +334,11 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoLineOfSight, "The target is not in the attacker's Line of Sight.", "1.0.2 p. 30");
         }
-        if (!Measure.IsWithin(from, to, profile.RangedRange))
+        if (!Measure.IsWithin(from, to, RangeOf(state, profile)))
         {
             return Refuse(ReasonCode.TargetOutOfRange, "The target is beyond the weapon's range.");
         }
-        var half = Length.FromThousandths(profile.RangedRange.Thousandths / 2);
+        var half = Length.FromThousandths(RangeOf(state, profile).Thousandths / 2);
         return new AttackAssessment(
             null,
             "",
@@ -403,7 +403,7 @@ internal static class Board
             return null;
         }
         var battlefield = scenario.Battlefield;
-        var reach = (double)(from.Radius + state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon).RangedRange).Thousandths;
+        var reach = (double)(from.Radius + RangeOf(state, state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon))).Thousandths;
         double x0 = from.Centre.X.Thousandths, y0 = from.Centre.Y.Thousandths;
         double dx = at.X.Thousandths - x0, dy = at.Y.Thousandths - y0;
         var length = Math.Sqrt(dx * dx + dy * dy);
@@ -609,13 +609,16 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoLineOfSight, "The point is not in the attacker's Line of Sight.", RefBlast);
         }
-        if (!Reaches(from, at, profile.RangedRange))
+        if (!Reaches(from, at, RangeOf(state, profile)))
         {
             return Refuse(ReasonCode.TargetOutOfRange, "The point is beyond the weapon's range.");
         }
-        return new AttackAssessment(null, "", RefBlast, LongRange: !Reaches(from, at, Length.FromThousandths(profile.RangedRange.Thousandths / 2)),
+        return new AttackAssessment(null, "", RefBlast, LongRange: !Reaches(from, at, Length.FromThousandths(RangeOf(state, profile).Thousandths / 2)),
             InCover: false, CoverTerrainId: null, AttackerLevel: Elevation.Of(battlefield, from).Level, TargetLevel: ModelLevel.Ground, IntoMelee: false, Elevated: false);
     }
+
+    // A ranged weapon's Range: halved while Hunt for Heroes' Rising Fog lasts (U178; Long Range is then half of that).
+    public static Length RangeOf(MatchState state, ModelProfile profile) => Scenarios.HuntForHeroes.RangeOf(state, profile);
 
     // Whether a point is within that distance of a base: its centre within the distance plus the radius. Exact.
     private static bool Reaches(ModelBody from, Point2 at, Length distance)
@@ -642,7 +645,7 @@ internal static class Board
         var to = BodyOf(state, victim)!;
         var profile = state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon);
         var cover = Cover.Of(ScenarioOf(state)!.Battlefield, from, to);
-        var half = Length.FromThousandths(profile.RangedRange.Thousandths / 2);
+        var half = Length.FromThousandths(RangeOf(state, profile).Thousandths / 2);
         var inCover = cover.InCover && cover.Sight.Visibility != Visibility.None;
         var keyword = !inCover && HasCover(state, victim);
         return (!Measure.IsWithin(from, to, half), inCover || keyword, inCover ? cover.TerrainId : keyword ? CoverKeyword : null, SightHeights.IsElevated(ScenarioOf(state)!.Battlefield, from, to));
@@ -1474,14 +1477,21 @@ internal static class Board
     // (rules 1.1, U134: being within 1" no longer counts). "On" is read as more than half the base on the piece (U36);
     // Down models count, Out of Action ones are off the table. Equal numbers, none included, control nothing.
     // U174: the Objectives a model set up by its own rule outside its zone must keep 3" from (The High Ground only).
+    // U178: Hunt for Heroes keeps them 8" from its Objectives.
     public static IReadOnlyCollection<string>? DeployClearOf(MatchState state) =>
-        Scenarios.HighGround.Is(state.Setup) && ScenarioOf(state) is { } scenario ? scenario.ObjectiveIds : null;
+        (Scenarios.HighGround.Is(state.Setup) || Scenarios.HuntForHeroes.Is(state.Setup)) && ScenarioOf(state) is { } scenario ? scenario.ObjectiveIds : null;
+
+    public static Length? DeployClearGap(MatchState state) => Scenarios.HuntForHeroes.Is(state.Setup) ? Scenarios.HuntForHeroes.InfiltratorGap : null;
 
     public static Seat? Controller(MatchState state, string objectiveId)
     {
         if (Scenarios.HighGround.Is(state.Setup))
         {
             return Scenarios.HighGround.Controller(state, objectiveId);
+        }
+        if (Scenarios.HuntForHeroes.Is(state.Setup))
+        {
+            return Scenarios.HuntForHeroes.Controller(state, objectiveId);
         }
         var piece = ScenarioOf(state)!.Battlefield.Terrain.First(t => t.Id == objectiveId);
         var on = new int[2];

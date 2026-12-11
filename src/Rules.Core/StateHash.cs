@@ -227,6 +227,7 @@ public static class StateHash
         Optional("deeds.riskyPassed", d.RiskyPassed > 0, d.RiskyPassed);
         Optional("deeds.summits", !d.Summits.IsEmpty, string.Join(",", d.Summits));
         Optional("deeds.inCover", d.ShotInCover, true);
+        Optional("deeds.shooterCover", d.ShooterInCover, true);
         Optional("deeds.relics", !d.RelicsClaimed.IsEmpty, string.Join(",", d.RelicsClaimed));
         // U174: a Top Priority pick is secret, so only whether it was made is written (every view hashes the same).
         Optional("priority.one", state.One.PriorityChosen, true);
@@ -246,6 +247,15 @@ public static class StateHash
         }
         Optional("relics", !state.RelicClaims.IsEmpty, string.Join(";", state.RelicClaims.Select(c => $"{c.Relic}:{c.Seat}:{c.Model.Value}")));
         Optional("relics.scored", state.RelicsScoredTurn > 0, state.RelicsScoredTurn);
+        // U178: Hunt for Heroes. The Marks and Assets are secret until revealed, so only how many were named is written.
+        if (Scenarios.HuntForHeroes.Is(state.Setup))
+        {
+            Line(sb, "hunt", $"{state.One.HuntPicked}:{state.One.MarkCount};{state.Two.HuntPicked}:{state.Two.MarkCount};{state.UnforeseenTurn};{state.FogUntil};{state.MudUntil};{state.MarksRevealed}");
+            if (state.MarksRevealed)
+            {
+                Line(sb, "hunt.picks", $"{Ids(Scenarios.HuntForHeroes.MarksOf(state.One))}>{state.One.Asset?.Value ?? "-"};{Ids(Scenarios.HuntForHeroes.MarksOf(state.Two))}>{state.Two.Asset?.Value ?? "-"}");
+            }
+        }
 
         foreach (var seat in new[] { state.One, state.Two })
         {

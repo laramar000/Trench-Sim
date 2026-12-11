@@ -77,6 +77,8 @@ public static class CommandParser
             "bless" => new SpendBlessings(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "blast" => new ShootPoint(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "priority" => new ChoosePriority(seat, One(args)),
+            "mark" => new ChooseMark(seat, Model(One(args))),
+            "asset" => new ChooseAsset(seat, One(args) == "none" ? null : Model(One(args))),
             "cache" => new PlaceCache(seat, Point(One(args))),
             "claim" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.ClaimRelic),
             "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),

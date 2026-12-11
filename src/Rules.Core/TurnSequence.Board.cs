@@ -1244,6 +1244,7 @@ public static partial class TurnSequence
             OffHand = offHand,
             Block = Board.Blocks(state, attacker.Id, target.Id, weapon),
             Fear = Board.Fears(state, attacker.Id, target.Id, weapon),
+            Mud = Scenarios.HuntForHeroes.Muddy(state),
         });
         Offer(run);
     }

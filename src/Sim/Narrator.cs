@@ -107,6 +107,11 @@ public static class Narrator
         CacheAttacked c => $"  {c.Model} attacks Supply Cache {c.Cache} ({(c.Kind == AttackKind.Melee ? "melee" : "a HEAVY shot")}): roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Destroyed ? ", the cache is destroyed" : ", it holds")}.",
         CachesScored c => $"Supply Caches scored: the attacker scores {c.AttackerPoints} VP, the defender {c.DefenderPoints} VP.",
         RelicsScored r => $"Reliquaries scored in Turn {r.Turn}: One scores {r.One} VP, Two {r.Two} VP.",
+        MarkChosen m => m.Model is null ? $"{m.Seat} secretly names a Mark." : $"{m.Seat} secretly names {m.Model} as a Mark.",
+        AssetChosen a => a.Model is null ? $"{a.Seat} has named its Marks and its Asset in secret." : $"{a.Seat} secretly names {a.Model} as its Asset.",
+        UnforeseenRolled u => u.Event is { } happening ? $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, then {u.Table}: {Rules.Core.Scenarios.HuntForHeroes.Name(happening)}{UnforeseenEffect(happening)}" : $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, nothing happens.",
+        HeroesScored h => $"Objectives scored in Turn {h.Turn}: One scores {h.One} VP, Two {h.Two} VP.",
+        MarksScored m => $"Marks and Assets revealed: One marked {Names(m.OneMarks)} with Asset {m.OneAsset?.Value ?? "none"}, Two marked {Names(m.TwoMarks)} with Asset {m.TwoAsset?.Value ?? "none"}. One scores {m.OnePoints} VP, Two {m.TwoPoints} VP.",
         PriorityChosen p => p.Objective is null ? $"{p.Seat} secretly picks a Top Priority Objective." : $"{p.Seat} secretly picks {p.Objective} as its Top Priority Objective.",
         PrioritiesScored p => $"Top Priorities revealed: One picked {p.OnePick}, Two picked {p.TwoPick}. One scores {p.OnePoints} VP, Two scores {p.TwoPoints} VP.",
         MinesLaid l => $"{l.Seat} sets up {l.Markers.Length} Mine Markers; {Rules.Core.Geometry.Mines.Duds} of them are secret duds.",
@@ -150,4 +155,14 @@ public static class Narrator
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };
+
+    // U178: what an Unforeseen Event does in this build.
+    private static string UnforeseenEffect(Rules.Core.Scenarios.UnforeseenEvent e) => e switch
+    {
+        Rules.Core.Scenarios.UnforeseenEvent.RisingFog => ": Ranged Weapons have their Range halved this Turn and the next.",
+        Rules.Core.Scenarios.UnforeseenEvent.RainMudAndGuts => ": -2 DICE to Melee Attacks this Turn and the next.",
+        _ => " (craters are not built yet: nothing changes on the table).",
+    };
+
+    private static string Names(System.Collections.Immutable.ImmutableArray<ModelId> ids) => ids.IsDefaultOrEmpty ? "no models" : string.Join(", ", ids.Select(i => i.Value));
 }

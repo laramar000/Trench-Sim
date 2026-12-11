@@ -56,6 +56,7 @@ public static class Words
         DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
         DecisionKind.TopPriority => "secretly pick a Top Priority Objective",
+        DecisionKind.HuntPicks => "secretly name your Marks and your Asset",
         DecisionKind.PlaceCache => "place a Supply Cache (click a legal spot on the battlefield)",
         DecisionKind.Reinforce => "set up a reinforcement touching the battlefield edge in your zone",
         DecisionKind.DivingCharge => "make the charge a Diving Charge (a Risky roll instead of the Fall), or just jump down",

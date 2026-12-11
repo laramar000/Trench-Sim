@@ -106,6 +106,8 @@ public static class ActionHints
         BurstGut => "Burst the Bursting Gut now",
         HoldGut => "Keep the Bursting Gut",
         ChoosePriority p => $"Make {p.Objective} your secret Top Priority Objective",
+        ChooseMark m => $"Secretly name {m.Model} as one of your Marks",
+        ChooseAsset a => a.Model is { } asset ? $"Secretly name {asset} as your Asset" : "You have no ELITE model to name as your Asset",
         PlaceCache c => $"Place a Supply Cache at {TablePoint.Of(c.At)}",
         Reinforce r => $"Set up {names.Of(r.Model)} as a reinforcement at {TablePoint.Of(r.At)}",
         AttackCache c => $"{names.Of(c.Model)} attacks Supply Cache {c.Cache}",

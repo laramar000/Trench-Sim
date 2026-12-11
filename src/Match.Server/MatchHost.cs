@@ -470,6 +470,9 @@ internal sealed class MatchHost
     {
         MinesLaid { Duds.IsEmpty: false } laid when laid.Seat != seat => published with { Event = laid.Secret() },
         PriorityChosen { Objective: not null } pick when pick.Seat != seat => published with { Event = pick.Secret() },
+        // U178: Hunt for Heroes' Marks and Assets the same way until MarksScored.
+        MarkChosen { Model: not null } mark when mark.Seat != seat => published with { Event = mark.Secret() },
+        AssetChosen { Model: not null } asset when asset.Seat != seat => published with { Event = asset.Secret() },
         _ => published,
     };
 

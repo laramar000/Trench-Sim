@@ -430,7 +430,11 @@ public sealed record MeleeAttackDeclared : GameEvent
 
     private readonly int _weapon;
 
-    public int PenaltyDice => AttackDice.FightPenalty(DefendedObstacleId is not null) + AttackDice.FightPenalty(OffHand) + AttackDice.FightPenalty(Block) + AttackDice.FightPenalty(Fear);
+    // Hunt for Heroes (U178): Rain, Mud and Guts, -2 DICE. Left off the wire when false.
+    public bool Mud { get; init; }
+
+    public int PenaltyDice => AttackDice.FightPenalty(DefendedObstacleId is not null) + AttackDice.FightPenalty(OffHand) + AttackDice.FightPenalty(Block) + AttackDice.FightPenalty(Fear)
+        + (Mud ? Scenarios.HuntForHeroes.MudPenalty : 0);
 }
 
 public sealed record MeleeSuccessRolled : GameEvent

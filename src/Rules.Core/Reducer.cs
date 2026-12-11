@@ -116,6 +116,11 @@ public static class Reducer
             CacheAttacked x => OnCacheAttacked(state, x),
             CachesScored x => OnCachesScored(state, x),
             RelicsScored x => OnRelicsScored(state, x),
+            MarkChosen x => OnMarkChosen(state, x),
+            AssetChosen x => OnAssetChosen(state, x),
+            UnforeseenRolled x => OnUnforeseenRolled(state, x),
+            HeroesScored x => OnHeroesScored(state, x),
+            MarksScored x => OnMarksScored(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
             ModelFell x => OnModelFell(state, x),
@@ -853,6 +858,11 @@ public static class Reducer
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
                 break;
+            case DecisionKind.HuntPicks:
+                Require(HuntForHeroes.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
+                    && !state.SeatFor(e.Seat).HuntPicked && (e.Seat == Seat.One || state.One.HuntPicked),
+                    "After deployment each player, seat One first, secretly names its Marks and its Asset.");
+                break;
             case DecisionKind.DivingCharge:
                 Require(state.InProgress is { Stage: RollStage.ChargeMove, DiveAsked: false } diving && state.FindModel(diving.Actor) is { } diver && diver.Seat == e.Seat
                     && DiveOffered(state), "Only the player of a charge jumping down 3\" or more into contact is asked whether it is a Diving Charge.");
@@ -973,6 +983,7 @@ public static class Reducer
         {
             Require(state.Turn == 0 && TurnRules.DeploymentDone(state) && state.Pending is null, "Deployment is not finished.");
             Require(!HighGround.Is(state.Setup) || (state.One.PriorityChosen && state.Two.PriorityChosen), "Both Top Priority Objectives are picked before the first Turn.");
+            Require(!HuntForHeroes.Is(state.Setup) || (state.One.HuntPicked && state.Two.HuntPicked), "Both players name their Marks and Asset before the first Turn.");
         }
         else
         {
@@ -3272,6 +3283,7 @@ public static class Reducer
         Require(ModelProfile.IsActionAttack(e.Weapon) ? owned.Has(AttackKind.Melee, e.Weapon) && !e.FreeFight && !e.OffHand : e.Weapon < owned.Weapons(AttackKind.Melee), "The model has no such Melee Weapon.");
         Require(e.Block == Board.Blocks(state, e.Attacker, e.Target, e.Weapon), "BLOCK applies exactly when the target has it and the attacker charged this turn.");
         Require(e.Fear == Board.Fears(state, e.Attacker, e.Target, e.Weapon), "FEAR applies exactly when the target has it and the attacker has neither FEAR nor NEGATE FEAR.");
+        Require(e.Mud == HuntForHeroes.Muddy(state), "Rain, Mud and Guts gives -2 DICE to every Melee Attack while it lasts, and only then.");
         var left = state.AttacksLeft is { Next.Length: > 0 } l && l.Attacker == e.Attacker && l.Free == e.FreeFight ? l : null;
         ImmutableArray<MeleeAttackSlot> rest;
         if (!e.FreeFight)
@@ -3772,6 +3784,75 @@ public static class Reducer
         var next = TurnRules.WithSeat(state, Seat.One, state.One with { VictoryPoints = state.One.VictoryPoints + e.One });
         next = TurnRules.WithSeat(next, Seat.Two, next.Two with { VictoryPoints = next.Two.VictoryPoints + e.Two });
         return next with { RelicsScoredTurn = e.Turn };
+    }
+
+    // ---- Hunt for Heroes (pp. 154-156, U178) ----
+
+    private static MatchState OnMarkChosen(MatchState state, MarkChosen e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && state.Pending == new PendingDecision(DecisionKind.HuntPicks, e.Seat), "No Mark is waiting to be named by that seat.");
+        var seat = state.SeatFor(e.Seat);
+        Require(seat.MarkCount < HuntForHeroes.MaxMarks, $"At most {HuntForHeroes.MaxMarks} Marks are named.");
+        // The other seat's copy carries no model (MatchHost); the full log names it, and it must be a legal Mark.
+        Require(e.Model is null || HuntForHeroes.MarkCandidates(state, e.Seat).Contains(e.Model.Value), "A Mark is an enemy ELITE model not already named.");
+        var marks = HuntForHeroes.MarksOf(seat);
+        seat = seat with { MarkCount = seat.MarkCount + 1, Marks = e.Model is { } m ? marks.Add(m) : marks };
+        return TurnRules.WithSeat(state with { Pending = null }, e.Seat, seat);
+    }
+
+    private static MatchState OnAssetChosen(MatchState state, AssetChosen e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && state.Pending == new PendingDecision(DecisionKind.HuntPicks, e.Seat), "No Asset is waiting to be named by that seat.");
+        Require(e.Model is null || HuntForHeroes.AssetCandidates(state, e.Seat).Contains(e.Model.Value), "The Asset is one of the seat's ELITE models.");
+        var seat = state.SeatFor(e.Seat) with { HuntPicked = true, Asset = e.Model, Marks = HuntForHeroes.MarksOf(state.SeatFor(e.Seat)) };
+        return TurnRules.WithSeat(state with { Pending = null }, e.Seat, seat);
+    }
+
+    private static MatchState OnUnforeseenRolled(MatchState state, UnforeseenRolled e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && state.Phase == Phase.Initiative && state.InitiativeHolder is null && state.Pending is null
+            && e.Turn == state.Turn && state.Turn >= 2 && state.UnforeseenTurn < state.Turn, "The Unforeseen Event roll is made once, at the start of each Turn after the first.");
+        Require(e.Roll is >= 1 and <= 6 && (e.Roll < HuntForHeroes.EventFrom ? e.Table is null : e.Table is >= 1 and <= 3), "A D6, and on a 5 or 6 a D3.");
+        return e.Event switch
+        {
+            UnforeseenEvent.RisingFog => state with { UnforeseenTurn = e.Turn, FogUntil = e.Turn + 1 },
+            UnforeseenEvent.RainMudAndGuts => state with { UnforeseenTurn = e.Turn, MudUntil = e.Turn + 1 },
+            _ => state with { UnforeseenTurn = e.Turn },
+        };
+    }
+
+    private static MatchState OnHeroesScored(MatchState state, HeroesScored e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null && e.Turn == state.Turn
+            && state.ScoredTurn < state.Turn && TurnRules.MoraleRemaining(state).Count == 0, "The Objectives score once, at the end of each Turn.");
+        Require(e.One == HuntForHeroes.TurnPoints(state, Seat.One) && e.Two == HuntForHeroes.TurnPoints(state, Seat.Two), "The points must match who is near and who controls each Objective.");
+        var next = TurnRules.WithSeat(state, Seat.One, state.One with { VictoryPoints = state.One.VictoryPoints + e.One });
+        next = TurnRules.WithSeat(next, Seat.Two, next.Two with { VictoryPoints = next.Two.VictoryPoints + e.Two });
+        return next with { ScoredTurn = e.Turn };
+    }
+
+    private static MatchState OnMarksScored(MatchState state, MarksScored e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && !state.MarksRevealed && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null
+            && state.Turn >= state.FinalTurn && state.ScoredTurn == state.Turn, "The Marks and Assets are revealed once, at the end of the last Turn.");
+        bool Fits(Seat side, ImmutableArray<ModelId> marks, ModelId? asset)
+        {
+            var seat = state.SeatFor(side);
+            return !marks.IsDefault && marks.Length == seat.MarkCount && marks.Distinct().Count() == marks.Length
+                && marks.All(m => HuntForHeroes.IsElite(state, m) && state.FindModel(m) is { } x && x.Seat != side)
+                && (HuntForHeroes.MarksOf(seat).IsEmpty || HuntForHeroes.MarksOf(seat).SequenceEqual(marks))
+                && (asset is null || HuntForHeroes.IsElite(state, asset.Value) && state.FindModel(asset.Value)?.Seat == side)
+                && (seat.Asset is null || seat.Asset == asset);
+        }
+        Require(Fits(Seat.One, e.OneMarks, e.OneAsset) && Fits(Seat.Two, e.TwoMarks, e.TwoAsset), "The revealed picks are the ones each player made.");
+        Require(e.OnePoints == HuntForHeroes.EndPoints(state, e.OneMarks, e.OneAsset) && e.TwoPoints == HuntForHeroes.EndPoints(state, e.TwoMarks, e.TwoAsset),
+            "The points must match the Marks taken Out of Action and the Assets that were not.");
+        return state with
+        {
+            MarksRevealed = true,
+            One = state.One with { Marks = e.OneMarks, Asset = e.OneAsset, VictoryPoints = state.One.VictoryPoints + e.OnePoints },
+            Two = state.Two with { Marks = e.TwoMarks, Asset = e.TwoAsset, VictoryPoints = state.Two.VictoryPoints + e.TwoPoints },
+        };
     }
 
     // 1 VP to the opponent for each model this event took Out of Action.

@@ -1188,3 +1188,19 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   is a deed, so other scenarios' hashes are unchanged; `RelicsClaimed`). Client: relic shrines (`BoardScene.Relics`), bar
   button "Claim relic-N"; CLI `claim <model>`. Tests `RelicHuntTests` (10), `RelicHuntSoakTests` (40 bot matches: 134
   claims, 42 reinforcements, 31 deeds). Essentials 2,657/0; Godot client builds; no UI check run yet.
+  Pushed 90f50c3. Hot-seat UI group with `--scenario ranged-relic-hunt` (Linux, xvfb): 1 FAIL, the known flaky
+  hotseat-turn-banner (a banner stayed 1.97 s); everything else PASS.
+  U178 Scenario II Hunt for Heroes (`Scenarios/HuntForHeroes.cs`, map `content/maps/hunt-for-heroes.json`: four ruin
+  Objectives on the printed places, four defence-works ruins, names `*-hunt-for-heroes`): control = more models on, in or
+  within 1" (`HuntForHeroes.Controller`, also `Board.Controller`); each Turn `HeroesScored` (1 near + 1 control per
+  Objective, uses ScoredTurn); secret picks `DecisionKind.HuntPicks`, `ChooseMark`/`ChooseAsset` -> `MarkChosen`/`AssetChosen`
+  (redacted for the other seat in `MatchHost.ViewFor`; `SeatState.HuntPicked/MarkCount/Marks/Asset`, hash counts only),
+  `MarksScored` at the end (2 per Mark out, 3 for a living Asset); `UnforeseenRolled` at each Turn >= 2 before the
+  Initiative (`FogUntil` -> `Board.RangeOf`/`HuntForHeroes.RangeOf` halves Range; `MudUntil` -> `MeleeAttackDeclared.Mud`
+  -2 DICE); INFILTRATORS 8" from Objectives (`Placement.CheckDeployment(..., clearGap)`). Deeds `LongShot` (shown "Sharp
+  Shooter": the engine source may not contain the practice model name), Death From Above, `HighRiskHighReward` and
+  `KillTheirLeaders` (on `MarksScored`, from `DeedState.Takedowns`, now kept in this scenario too). The Early Campaign
+  table is now rollable (all five built). Not built: Gun Battery, MG Emplacement, Deep Craters, Dangerous Fall. CLI `mark`,
+  `asset`. Tests `HuntForHeroesTests` (12), `HuntForHeroesSoakTests` (40 bot matches, each seat's redacted view hashed
+  against the full state every event: 160 marks, 34 marks out, fog 26, mud 15), `HuntWireTests`. Essentials 2,673/1
+  (AClientThatStopsReading, known flaky; rerun 3/3 PASS); Godot client builds; no UI check run yet.

@@ -17,6 +17,7 @@ public class MapChoiceTests
     [InlineData("ranged-great-war", "crossfire", "crossfire")]
     [InlineData("melee-supply-raid", null, "supply-raid")]
     [InlineData("ranged-2v2-relic-hunt", null, "relic-hunt")]
+    [InlineData("melee-hunt-for-heroes", null, "hunt-for-heroes")]
     public void ARosterMatchGoesOnTheChosenScenariosMap(string scenario, string? chosen, string? map)
     {
         Assert.Equal(map, MapChoices.RosterMap(scenario, chosen));
@@ -30,7 +31,7 @@ public class MapChoiceTests
     public void TheListMatchesTheServersPresetMaps()
     {
         var maps = MapFiles.LoadFolder(Path.Combine(Repository.Root, "content", MapFiles.Folder));
-        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap, ScenarioSetups.RelicHuntMap };
+        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap, ScenarioSetups.RelicHuntMap, ScenarioSetups.HuntForHeroesMap };
         var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
@@ -57,12 +58,13 @@ public class MapChoiceTests
         // (no other presets, no random map).
         Assert.All(ContentNames.Choices.Where(c => !c.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal)
             && !c.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal)),
+            && !c.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.HuntForHeroesSuffix, StringComparison.Ordinal)),
             c => Assert.NotEmpty(MapChoices.For(c)));
         Assert.Empty(MapChoices.For("melee-fields-of-glory"));
         Assert.Empty(MapChoices.For("ranged-great-war"));
         Assert.Empty(MapChoices.For("melee-high-ground"));
         Assert.Empty(MapChoices.For("ranged-supply-raid"));
         Assert.Empty(MapChoices.For("melee-relic-hunt"));
+        Assert.Empty(MapChoices.For("ranged-hunt-for-heroes"));
     }
 }

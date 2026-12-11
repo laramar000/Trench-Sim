@@ -1,0 +1,148 @@
+{
+  "format": 1,
+  "id": "hunt-for-heroes",
+  "name": "Hunt for Heroes",
+  "notes": "Layout for Scenario II, Hunt for Heroes (1.0.2 pp. 154-156, U178): No Man's Land, zones 24\" apart; the four Objectives are ruined buildings on the printed marker places (the midpoint plus or minus 10\" along the zones and 7\" across); the four defence works are smaller ruins 5\" from the side Objectives (their Gun Battery and Machine Gun Emplacement are not built). Two broken walls give cover in the middle.",
+  "width": "36",
+  "height": "36",
+  "archetype": "no-mans-land",
+  "supports": [
+    "hunt-for-heroes"
+  ],
+  "zones": [
+    {
+      "id": "west",
+      "rect": [
+        "0",
+        "0",
+        "6",
+        "36"
+      ]
+    },
+    {
+      "id": "east",
+      "rect": [
+        "30",
+        "0",
+        "36",
+        "36"
+      ]
+    }
+  ],
+  "objectives": [
+    "obj-1",
+    "obj-2",
+    "obj-3",
+    "obj-4"
+  ],
+  "terrain": [
+    {
+      "id": "obj-1",
+      "rect": [
+        "16",
+        "6",
+        "20",
+        "10"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "obj-2",
+      "rect": [
+        "16",
+        "26",
+        "20",
+        "30"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "obj-3",
+      "rect": [
+        "9",
+        "16",
+        "13",
+        "20"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "obj-4",
+      "rect": [
+        "23",
+        "16",
+        "27",
+        "20"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "works-m-west",
+      "rect": [
+        "9.5",
+        "11.5",
+        "12.5",
+        "14.5"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "works-g-west",
+      "rect": [
+        "9.5",
+        "21.5",
+        "12.5",
+        "24.5"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "works-m-east",
+      "rect": [
+        "23.5",
+        "11.5",
+        "26.5",
+        "14.5"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "works-g-east",
+      "rect": [
+        "23.5",
+        "21.5",
+        "26.5",
+        "24.5"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "wall-1",
+      "rect": [
+        "17",
+        "14",
+        "19",
+        "15"
+      ],
+      "profile": "wall"
+    },
+    {
+      "id": "wall-2",
+      "rect": [
+        "17",
+        "21",
+        "19",
+        "22"
+      ],
+      "profile": "wall"
+    }
+  ]
+}

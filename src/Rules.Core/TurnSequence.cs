@@ -215,6 +215,14 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.HuntPicks:
+            {
+                // Hunt for Heroes (U178): a Mark while fewer than three are named, or the Asset, which ends the picks.
+                commands.AddRange(Scenarios.HuntForHeroes.MarkCandidates(state, pending.Seat).Select(m => new ChooseMark(pending.Seat, m)));
+                var assets = Scenarios.HuntForHeroes.AssetCandidates(state, pending.Seat);
+                commands.AddRange(assets.IsEmpty ? [new ChooseAsset(pending.Seat, null)] : assets.Select(a => (Command)new ChooseAsset(pending.Seat, a)));
+                break;
+            }
             case DecisionKind.PlaceCache:
                 // Supply Raid (U176): the first legal points of a 1/2" grid; any other legal point may be sent.
                 commands.AddRange(Scenarios.SupplyRaid.CachePoints(state).Take(8).Select(at => new PlaceCache(pending.Seat, at)));
@@ -321,6 +329,19 @@ public static partial class TurnSequence
             if (command is ChoosePriority priority && !Board.ScenarioOf(state)!.ObjectiveIds.Contains(priority.Objective))
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
+            }
+            // Hunt for Heroes (U178).
+            if (command is ChooseMark mark && !Scenarios.HuntForHeroes.MarkCandidates(state, mark.Seat).Contains(mark.Model))
+            {
+                return new(ReasonCode.InvalidChoice, $"A Mark is an enemy ELITE model not already named, and at most {Scenarios.HuntForHeroes.MaxMarks} are named.", Scenarios.HuntForHeroes.Ref);
+            }
+            if (command is ChooseAsset asset)
+            {
+                var assets = Scenarios.HuntForHeroes.AssetCandidates(state, asset.Seat);
+                if (asset.Model is { } named ? !assets.Contains(named) : !assets.IsEmpty)
+                {
+                    return new(ReasonCode.InvalidChoice, "The Asset is one of your ELITE models (none only when you have no ELITE model).", Scenarios.HuntForHeroes.Ref);
+                }
             }
             // Supply Raid (U176).
             if (command is PlaceCache cache)
@@ -507,7 +528,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or PlaceCache or Reinforce or AttackCache;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -525,6 +546,7 @@ public static partial class TurnSequence
         ChooseAttacker => DecisionKind.ChooseAttacker,
         LayMines => DecisionKind.LayMines,
         ChoosePriority => DecisionKind.TopPriority,
+        ChooseMark or ChooseAsset => DecisionKind.HuntPicks,
         PlaceCache => DecisionKind.PlaceCache,
         Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
@@ -539,6 +561,8 @@ public static partial class TurnSequence
         ChooseAttacker c => c.Seat,
         LayMines c => c.Seat,
         ChoosePriority c => c.Seat,
+        ChooseMark c => c.Seat,
+        ChooseAsset c => c.Seat,
         PlaceCache c => c.Seat,
         Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
@@ -589,6 +613,12 @@ public static partial class TurnSequence
                 break;
             case ChoosePriority c:
                 run.Emit(new PriorityChosen(c.Seat, c.Objective));
+                break;
+            case ChooseMark c:
+                run.Emit(new MarkChosen(c.Seat, c.Model));
+                break;
+            case ChooseAsset c:
+                run.Emit(new AssetChosen(c.Seat, c.Model));
                 break;
             case DeployModel c:
                 run.Emit(new ModelDeployed(c.Seat, c.Model));
@@ -825,6 +855,12 @@ public static partial class TurnSequence
             run.Emit(new DecisionRequested(DecisionKind.TopPriority, s.One.PriorityChosen ? Seat.Two : Seat.One));
             return true;
         }
+        if (TurnRules.DeploymentDone(s) && Scenarios.HuntForHeroes.Is(s.Setup) && (!s.One.HuntPicked || !s.Two.HuntPicked))
+        {
+            // Hunt for Heroes (p. 155): after deployment each player secretly names its Marks and its Asset, seat One first.
+            run.Emit(new DecisionRequested(DecisionKind.HuntPicks, s.One.HuntPicked ? Seat.Two : Seat.One));
+            return true;
+        }
         if (TurnRules.DeploymentDone(s))
         {
             run.Emit(new TurnStarted(1));
@@ -905,6 +941,13 @@ public static partial class TurnSequence
 
     private static bool AdvanceInitiative(Run run, MatchState s, IDiceSource dice)
     {
+        // Hunt for Heroes (p. 155): at the start of each Turn after the first, a D6; on a 5 or 6 a D3 for the Unforeseen Event.
+        if (Scenarios.HuntForHeroes.Is(s.Setup) && s.Turn >= 2 && s.UnforeseenTurn < s.Turn && s.InitiativeHolder is null)
+        {
+            var roll = Roll(dice);
+            run.Emit(new UnforeseenRolled(s.Turn, roll, roll >= Scenarios.HuntForHeroes.EventFrom ? D3(dice) : null));
+            return true;
+        }
         if (Scenarios.Reinforcements.Owed(s))
         {
             return AdvanceReinforcements(run, s, dice);
@@ -973,6 +1016,12 @@ public static partial class TurnSequence
                 return true;
             }
             // End-of-turn tasks (p. 50): in a scenario with Objectives, score them (p. 153).
+            // Hunt for Heroes (p. 156): 1 VP per Objective within 1" of a friendly model and 1 per Objective controlled.
+            if (Scenarios.HuntForHeroes.Is(s.Setup) && s.ScoredTurn < s.Turn)
+            {
+                run.Emit(new HeroesScored(s.Turn, Scenarios.HuntForHeroes.TurnPoints(s, Seat.One), Scenarios.HuntForHeroes.TurnPoints(s, Seat.Two)));
+                return true;
+            }
             if (s.Setup!.Scenario is { ObjectiveIds.Length: > 0 } scenario && s.ScoredTurn < s.Turn)
             {
                 run.Emit(new ObjectivesScored(s.Turn, scenario.ObjectiveIds.Select(id =>
@@ -993,6 +1042,15 @@ public static partial class TurnSequence
             {
                 var (attackerPoints, defenderPoints) = Scenarios.SupplyRaid.EndPoints(scoring);
                 run.Emit(new CachesScored(attackerPoints, defenderPoints));
+                return true;
+            }
+            // Hunt for Heroes (p. 156): at the end of the game the Marks and Assets are revealed and scored.
+            if (Scenarios.HuntForHeroes.Is(s.Setup) && !s.MarksRevealed && s.Turn >= s.FinalTurn)
+            {
+                var oneMarks = Scenarios.HuntForHeroes.MarksOf(s.One);
+                var twoMarks = Scenarios.HuntForHeroes.MarksOf(s.Two);
+                run.Emit(new MarksScored(oneMarks, s.One.Asset, twoMarks, s.Two.Asset,
+                    Scenarios.HuntForHeroes.EndPoints(s, oneMarks, s.One.Asset), Scenarios.HuntForHeroes.EndPoints(s, twoMarks, s.Two.Asset)));
                 return true;
             }
             // The High Ground (p. 194): at the end of the game the Top Priority picks are revealed and scored.

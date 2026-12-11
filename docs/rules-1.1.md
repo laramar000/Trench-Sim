@@ -60,10 +60,11 @@ a rule that 1.1 changed names this file instead.
 | Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above built with the Diving Charge (U173, U174) | Done |
 | Scenario XII, Great War | Built (U171): no Objectives or deeds, five Turns, no Morale Checks, VP for enemy models taken Out of Action by Cost (ducats / 10 + Glory / 3, rounded up); playable with rosters | Done |
 | Scenario XI, The High Ground | Built (U174): five Objective towers (centre tallest), control by models on or within 1" (models on top win), secret Top Priority picks worth 3 + 3 at the end, 1 VP per Diving Charge kill, deeds Death From Above, Down with You, King of the Hill, and Back to the Mud (U175, the ledge Fall). Not built: Victory or Death (campaign). |
-| Roster matches in other scenarios | Built (U171): the scenario chosen in the list (or the map's) is played with rosters: Claim No Man's Land, Trench Warfare, Fields of Glory, Great War, The High Ground, Supply Raid, Relic Hunt | Done |
+| Roster matches in other scenarios | Built (U171): the scenario chosen in the list (or the map's) is played with rosters: Claim No Man's Land, Trench Warfare, Fields of Glory, Great War, The High Ground, Supply Raid, Relic Hunt, Hunt for Heroes | Done |
 | Scenario VII Supply Raid | Built (U176): caches, deployment caps, reinforcements each Turn, cache attacks, its deeds | Done |
 | Scenario III Relic Hunt | Built (U177): six Reliquaries (two leave after Turn 1, two after Turn 2), Claim Reliquary ACTION, deployment cap 6 (a 40 mm base counts 2) with reinforcements each Turn, no Morale Checks, VP per claim each Turn, its six deeds | Done |
-| Scenarios II, V, VI, VIII, X | Not built: each needs a new system (gun batteries and secret marks, a train, a dragon, tunnels, gas) | Not modelled |
+| Scenario II Hunt for Heroes | Built (U178): four ruin Objectives (near and control points each Turn), secret Marks and Asset, Unforeseen Events (fog halves Range, mud -2 DICE in melee), INFILTRATORS 8" from Objectives, deeds Sharp Shooter, Death From Above, High Risk High Reward, Kill their Leaders. Not built: the Gun Battery and Machine Gun Emplacement, Deep Craters and Dangerous Fall | Partly |
+| Scenarios V, VI, VIII, X | Not built: each needs a new system (a train, a dragon, tunnels, gas) | Not modelled |
 
 ## Stage 4: battlekit and warbands (roster data)
 
@@ -148,7 +149,7 @@ enough, the item is flagged, not guessed.
 | Oval bases (Plague Hound, Pit Locust) | No measuring rule in either book | Our reading (U170): played as the round base of the same area (42 mm); both models play in matches |
 | Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); Falling Done (U172, towers up to 12"); Diving Charge Done (U173); jumping across gaps and ledge falls Not modelled: no gaps on our tables, nothing pushes a model off a ledge |
 | Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
-| More scenarios | The core rulebook text was found; Fields of Glory (U169), Great War (U171), The High Ground (U174), Supply Raid (U176) and Relic Hunt (U177) built; the rest need new systems | Partly |
+| More scenarios | The core rulebook text was found; Fields of Glory (U169), Great War (U171), The High Ground (U174), Supply Raid (U176), Relic Hunt (U177) and Hunt for Heroes (U178) built; the rest need new systems | Partly |
 | Mercenaries | Official 1.0.2 warband book pp. 171-186 | All ten entered (U168); the Mamluk Faris as three loadout entries, one in all |
 
 ## Campaigns

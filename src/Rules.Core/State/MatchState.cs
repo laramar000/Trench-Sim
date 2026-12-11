@@ -36,6 +36,7 @@ public enum DecisionKind
     TopPriority,
     PlaceCache,                // Supply Raid (U176): the seat sets up the next Supply Cache Marker
     Reinforce,                 // Supply Raid (U176): the seat sets up its next reinforcement this Turn
+    HuntPicks,                 // Hunt for Heroes (U178): after deployment the seat secretly names its Marks, then its Asset
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -65,7 +66,11 @@ public sealed record SeatState(
     int VictoryPoints = 0,
     bool MustFlee = false,
     bool PriorityChosen = false,
-    string? Priority = null);
+    string? Priority = null,
+    bool HuntPicked = false,
+    int MarkCount = 0,
+    ImmutableArray<ModelId> Marks = default,
+    ModelId? Asset = null);
 
 // The result of a roll-off, kept until the event it decides has used it: the zone choice, the deployment order or
 // the Initiative. The winner is worked out from the recorded dice, never taken from the event.
@@ -362,6 +367,13 @@ public sealed record MatchState
     // whose claims have scored.
     public ImmutableArray<RelicClaim> RelicClaims { get; init; } = [];
     public int RelicsScoredTurn { get; init; }
+
+    // Hunt for Heroes (U178): the last Turn whose Unforeseen Event roll was made; the last Turn Rising Fog and Rain, Mud
+    // and Guts last; whether the Marks and Assets have been revealed and scored.
+    public int UnforeseenTurn { get; init; }
+    public int FogUntil { get; init; }
+    public int MudUntil { get; init; }
+    public bool MarksRevealed { get; init; }
 
     // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
     public bool PrioritiesRevealed { get; init; }

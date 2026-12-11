@@ -217,6 +217,13 @@ public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, 
 // The High Ground (U174): the seat's secret Top Priority Objective, picked after deployment.
 public sealed record ChoosePriority(Seat Seat, string Objective) : Command;
 
+// Hunt for Heroes (U178): name an enemy ELITE model as one of the seat's secret Marks (up to three).
+public sealed record ChooseMark(Seat Seat, ModelId Model) : Command;
+
+// Hunt for Heroes (U178): name a friendly ELITE model as the seat's secret Asset (null only with no ELITE model), which
+// ends its picks.
+public sealed record ChooseAsset(Seat Seat, ModelId? Model) : Command;
+
 // Supply Raid (U176): set up the next Supply Cache Marker at a point.
 public sealed record PlaceCache(Seat Seat, Point2 At) : Command;
 

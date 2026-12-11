@@ -706,6 +706,8 @@ public sealed class Interaction
             DecisionKind.FiendOrder => _state.Commanded?.Fiend,
             // U174: the pick is the warband's; the bar sits at its first model.
             DecisionKind.TopPriority => _state.Models.FirstOrDefault(m => m.Seat == seat)?.Id,
+            // U178: the picks are the warband's; the bar sits at its first model on the table.
+            DecisionKind.HuntPicks => (_state.Models.FirstOrDefault(m => m.Seat == seat && m.Position is not null) ?? _state.Models.FirstOrDefault(m => m.Seat == seat))?.Id,
             // U176: Supply Raid set-up; the bar sits at the seat's first model on the table (any model before set-up ends).
             DecisionKind.PlaceCache or DecisionKind.Reinforce => (_state.Models.FirstOrDefault(m => m.Seat == seat && m.Position is not null)
                 ?? _state.Models.FirstOrDefault(m => m.Seat == seat))?.Id,
@@ -762,6 +764,12 @@ public sealed class Interaction
             // U174.
             ChoosePriority pick => new BarItem(BarKind.Decide, $"Priority {pick.Objective}",
                 $"Secretly make {pick.Objective} your Top Priority Objective: control it at the end of the game for {Rules.Core.Scenarios.HighGround.PriorityBonus} VP (and your opponent scores {Rules.Core.Scenarios.HighGround.PriorityBonus} if they control it).", Command: pick),
+            // U178.
+            ChooseMark mark => new BarItem(BarKind.Decide, $"Mark {NameOf(mark.Model)}",
+                $"Secretly name {NameOf(mark.Model)} as a Mark: {Rules.Core.Scenarios.HuntForHeroes.MarkPoints} VP at the end if it is Out of Action. Up to {Rules.Core.Scenarios.HuntForHeroes.MaxMarks} Marks; naming your Asset ends the picks.", Command: mark),
+            ChooseAsset asset => asset.Model is { } chosen
+                ? new BarItem(BarKind.Decide, $"Asset {NameOf(chosen)}", $"Secretly name {NameOf(chosen)} as your Asset: {Rules.Core.Scenarios.HuntForHeroes.AssetPoints} VP at the end if it is not Out of Action. This ends your picks.", Command: asset)
+                : new BarItem(BarKind.Decide, "No Asset", "You have no ELITE model to name as your Asset. This ends your picks.", Command: asset),
             // U176.
             PlaceCache cache => new BarItem(BarKind.Decide, $"Cache at {TablePoint.Of(cache.At)}",
                 $"Place a Supply Cache at {TablePoint.Of(cache.At)} (or click any legal spot on the battlefield).", Command: cache),

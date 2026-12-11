@@ -35,6 +35,9 @@ public enum GloriousDeed
     ProtectTheRelic,       // Scenario III: an enemy within 1" of a Reliquary is taken Out of Action
     RelicHunter,           // Scenario III: one model claims two different Reliquaries
     Sniper,                // Scenario III: an enemy ELITE model taken Out of Action by a shot with Long Range and Cover
+    LongShot,              // Scenario II (the book's Sharp Shooter): a model in cover takes an enemy ELITE model Out of Action with a Long Range shot (U178)
+    HighRiskHighReward,    // Scenario II: a seat's Asset takes one of its enemy Marks Out of Action (scored when the picks are revealed)
+    KillTheirLeaders,      // Scenario II: all of a seat's enemy Marks are taken Out of Action (scored when the picks are revealed)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
@@ -80,6 +83,9 @@ public sealed record DeedState
 
     // U177: the Ranged Attack being made has the Cover modifier (Sniper); each Reliquary a model has claimed, as
     // "model>relic" (Relic Hunter).
+    // U178 Sharp Shooter: the shooter of the last Ranged Attack was in cover from its target (only kept in Hunt for Heroes).
+    public bool ShooterInCover { get; init; }
+
     public bool ShotInCover { get; init; }
     public ImmutableArray<string> RelicsClaimed { get; init; } = [];
 

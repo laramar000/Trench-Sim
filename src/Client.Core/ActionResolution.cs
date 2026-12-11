@@ -231,6 +231,11 @@ public sealed class ResolutionLog
                 {
                     _current!.Dice.Add(new("target has FEAR", -AttackDice.FightPenalty(true)));
                 }
+                // U178: Hunt for Heroes' Rain, Mud and Guts.
+                if (m.Mud)
+                {
+                    _current!.Dice.Add(new("Rain, Mud and Guts", -Rules.Core.Scenarios.HuntForHeroes.MudPenalty));
+                }
                 break;
             case ChargeDeclared c:
                 Start(seq, c.Model, $"{Id(c.Model)} CHARGES {Id(c.Target)}", null, c.Target);

@@ -109,6 +109,11 @@ public static class EventText
         CacheAttacked c => $"  {c.Model} attacks Supply Cache {c.Cache} ({(c.Kind == AttackKind.Melee ? "melee" : "a HEAVY shot")}): roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Destroyed ? ", the cache is destroyed" : ", it holds")}.",
         CachesScored c => $"Supply Caches scored: the attacker scores {c.AttackerPoints} VP, the defender {c.DefenderPoints} VP.",
         RelicsScored r => $"Reliquaries scored in Turn {r.Turn}: One scores {r.One} VP, Two {r.Two} VP.",
+        MarkChosen m => m.Model is null ? $"{m.Seat} secretly names a Mark." : $"{m.Seat} secretly names {m.Model} as a Mark.",
+        AssetChosen a => a.Model is null ? $"{a.Seat} has named its Marks and its Asset in secret." : $"{a.Seat} secretly names {a.Model} as its Asset.",
+        UnforeseenRolled u => u.Event is { } happening ? $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, then {u.Table}: {Rules.Core.Scenarios.HuntForHeroes.Name(happening)}{UnforeseenEffect(happening)}" : $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, nothing happens.",
+        HeroesScored h => $"Objectives scored in Turn {h.Turn}: One scores {h.One} VP, Two {h.Two} VP.",
+        MarksScored m => $"Marks and Assets revealed: One marked {Names(m.OneMarks)} with Asset {m.OneAsset?.Value ?? "none"}, Two marked {Names(m.TwoMarks)} with Asset {m.TwoAsset?.Value ?? "none"}. One scores {m.OnePoints} VP, Two {m.TwoPoints} VP.",
         PriorityChosen p => p.Objective is null ? $"{p.Seat} secretly picks a Top Priority Objective." : $"{p.Seat} secretly picks {p.Objective} as its Top Priority Objective.",
         PrioritiesScored p => $"Top Priorities revealed: One picked {p.OnePick}, Two picked {p.TwoPick}. One scores {p.OnePoints} VP, Two scores {p.TwoPoints} VP.",
         MinesLaid l => $"{l.Seat} sets up {l.Markers.Length} Mine Markers; {Rules.Core.Geometry.Mines.Duds} of them are secret duds.",
@@ -282,8 +287,8 @@ public static class EventText
     // What kind of event it is, for the event list's tag and colour (QoL stage D). Display only.
     public static EventKind Kind(GameEvent e) => e switch
     {
-        MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid or PriorityChosen or RaidRolesSet or CachePlaced or RaidCapRolled => EventKind.Setup,
-        TurnStarted or TurnEnded or PhaseEntered or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
+        MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid or PriorityChosen or MarkChosen or AssetChosen or RaidRolesSet or CachePlaced or RaidCapRolled => EventKind.Setup,
+        TurnStarted or TurnEnded or PhaseEntered or UnforeseenRolled or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
         ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
             or PuppetRolled or PuppetMoved or RallyMoved or TimeSplit or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
@@ -295,7 +300,7 @@ public static class EventText
             or LawPerverted or SpellCast or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
         TreatDeclared or TreatRolled or SelfActionDeclared or SelfActionRolled or ModelStoodUp or MoraleCheckRolled or WarbandShaken or WarbandRecovered or WarbandFled => EventKind.Status,
         DecisionRequested => EventKind.Decision,
-        ObjectivesScored or TrenchesScored or GloriousDeedCompleted or PrioritiesScored or CachesScored or RelicsScored => EventKind.Scoring,
+        ObjectivesScored or TrenchesScored or GloriousDeedCompleted or PrioritiesScored or CachesScored or RelicsScored or HeroesScored or MarksScored => EventKind.Scoring,
         GameLengthRolled => EventKind.Turn,
         MatchEnded => EventKind.MatchEnd,
         _ => EventKind.Other,
@@ -348,6 +353,16 @@ public static class EventText
         var which = netDice > 0 ? "highest" : netDice < 0 ? "lowest" : "both";
         return $"Dice: rolled {string.Join(", ", dice.Rolled)}; kept {string.Join(", ", dice.Kept)} ({which}), total {dice.Total}";
     }
+
+    // U178: what an Unforeseen Event does in this build.
+    private static string UnforeseenEffect(Rules.Core.Scenarios.UnforeseenEvent e) => e switch
+    {
+        Rules.Core.Scenarios.UnforeseenEvent.RisingFog => ": Ranged Weapons have their Range halved this Turn and the next.",
+        Rules.Core.Scenarios.UnforeseenEvent.RainMudAndGuts => ": -2 DICE to Melee Attacks this Turn and the next.",
+        _ => " (craters are not built yet: nothing changes on the table).",
+    };
+
+    private static string Names(System.Collections.Immutable.ImmutableArray<ModelId> ids) => ids.IsDefaultOrEmpty ? "no models" : string.Join(", ", ids.Select(i => i.Value));
 }
 
 // One combat log row in short: the actor's short id, a verb in capitals (null for events without an actor) and the rest.
@@ -361,6 +376,7 @@ public enum RowOutcome
     None,
     Success,
     Failure,
+
 }
 
 public enum EventKind
