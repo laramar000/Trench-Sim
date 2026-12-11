@@ -288,4 +288,20 @@ public class DontBreatheTests
         Assert.True(play.M(BoardPlay.B(1)).Status == ModelStatus.OutOfAction, string.Join("\n", play.Log.TakeLast(8)));
         Assert.Contains(play.Log, e => e is GloriousDeedCompleted { Deed: GloriousDeed.PoisonousRage, Seat: Seat.One });
     }
+
+    [Fact]
+    public void NothingMoreExplodesOnceAnExplosionHasEndedTheMatch()
+    {
+        // Two clouds caught in one blast: the first takes seat Two's only two models Out of Action, so the match ends and
+        // the second cloud is left as it is.
+        var play = ToActivation(Play(4, 2, id => id == BoardPlay.A(1) ? Mortar : null));
+        play.Put(BoardPlay.A(1), "11", "27").Put(BoardPlay.A(2), "2", "40").Put(BoardPlay.A(3), "2", "44").Put(BoardPlay.A(4), "2", "47")
+            .Put(BoardPlay.B(1), "26.5", "24.5").Put(BoardPlay.B(2), "26.5", "29.5");
+        play.State = play.State with { GasClouds = [new GasCloud("gas-mine-8", P("26.5", "27")), new GasCloud("gas-mine-9", P("25", "27"))] };
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        var result = Loose(play, new ShootPoint(Seat.One, BoardPlay.A(1), P("24", "27")), [4, 4, 4, .. Enumerable.Repeat(6, 20)]);
+        Assert.Equal(Phase.Ended, play.State.Phase);
+        Assert.IsType<MatchEnded>(result.Events[^1]);
+        Assert.Single(result.Events.OfType<GasExploded>());
+    }
 }

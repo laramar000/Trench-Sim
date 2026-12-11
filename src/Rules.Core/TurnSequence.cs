@@ -728,7 +728,8 @@ public static partial class TurnSequence
 
         // Don't Breathe (U179): Gas Clouds caught in a blast explode once the attack is over, and a Demo Charge's
         // explosion; each model hit makes its Injury Roll in turn.
-        if (!s.Explosions.IsEmpty && s.InProgress is null && s.Pending is null)
+        // Once the match has ended (an explosion took a side's last model) nothing more goes off.
+        if (!s.Explosions.IsEmpty && s.InProgress is null && s.Pending is null && s.Phase != Phase.Ended)
         {
             AdvanceExplosion(run, s, dice);
             return true;

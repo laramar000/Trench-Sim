@@ -1229,3 +1229,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Poisonous Rage. Not built: FIRE attack aimed at a cloud, Deep Breaths (cannot complete). Client: action-bar "Place/
   Detonate Demo Charge", log lines, blast effects; CLI `demo`, `detonate`; bot heads ELITE chargers to Bunkers. Tests
   `DontBreatheTests` (13), soak (5 explosions, 6 detonations). Essentials 2,687/0. No UI check yet.
+  Review passes over Supply Raid, Relic Hunt, Hunt for Heroes and Don't Breathe: pass 1 (code read of stage B: deeds at
+  the last Turn, explosion order, Down active model, blasts and scatter): no fault. Pass 2 (each soak once at seeds
+  1001-1200, 400 matches each, not committed): Supply Raid, Relic Hunt, Hunt for Heroes all end; Don't Breathe found a
+  fault: an explosion that ended the match left the queue going (an engine error); `Advance` now stops explosions once
+  the match has ended (test `NothingMoreExplodesOnceAnExplosionHasEndedTheMatch`, fails without the fix). Rerun: 400
+  matches end, 32 explosions, 75 demolitions. Essentials 2,688/0.
