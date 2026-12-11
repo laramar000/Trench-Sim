@@ -3094,6 +3094,20 @@ public partial class BoardView : SubViewportContainer
             _content.AddChild(label);
             _fixedLabels.Add(label);
         }
+        // Relic Hunt (U177): each Reliquary as a small gilt shrine with its mark ("R5", "R5 One" once claimed this Turn).
+        foreach (var relic in scene.Relics)
+        {
+            var level = (float)LevelAt(relic.X, relic.Y);
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = 0.25f, BottomRadius = 0.35f, Height = 0.5f },
+                Position = new Vector3((float)relic.X, level + 0.25f, (float)relic.Y),
+                MaterialOverride = Paint(_highContrast ? Colors.Yellow : relic.ClaimedBy is null ? new Color(0.72f, 0.58f, 0.22f) : new Color(0.42f, 0.34f, 0.14f)),
+            });
+            var label = MakeLabel(relic.Mark, new Vector3((float)relic.X, level + 0.9f, (float)relic.Y), 0.5f);
+            _content.AddChild(label);
+            _fixedLabels.Add(label);
+        }
         foreach (var model in scene.Models)
         {
             if (_drawnModels.ContainsKey(model.Id))

@@ -150,6 +150,14 @@ public enum MineKnown
     Live,
 }
 
+// Relic Hunt (U177): a Reliquary still on the table, and the seat that claimed it this Turn (or null). Drawn only.
+public sealed record RelicShape(string Id, double X, double Y, Seat? ClaimedBy)
+{
+    public string Mark => $"R{Id[(Id.LastIndexOf('-') + 1)..]}{(ClaimedBy is { } seat ? $" {seat}" : "")}";
+
+    public string Text => $"Reliquary {Id} at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}){(ClaimedBy is { } seat ? $", claimed by {seat} this Turn" : "")}.";
+}
+
 // Supply Raid (U176): a Supply Cache on the table, intact or destroyed. Drawn only; the server decides attacks on it.
 public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
 {
@@ -189,6 +197,9 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
 
     // Supply Raid (U176): the Supply Caches placed so far.
     public IReadOnlyList<CacheShape> Caches { get; init; } = [];
+
+    // Relic Hunt (U177): the Reliquaries still on the table this Turn.
+    public IReadOnlyList<RelicShape> Relics { get; init; } = [];
 
     // Bodies (Jason, 2026-11-23): the models Out of Action, each at the last place the table had it (given by the caller's
     // StatusTracker: the server clears it), drawn lying where they fell. Never on the table: nothing selects, blocks or sees
@@ -255,6 +266,10 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
             Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
+            Relics = Rules.Core.Scenarios.RelicHunt.Is(state.Setup)
+                ? [.. Rules.Core.Scenarios.RelicHunt.Active(Math.Max(1, state.Turn)).Select(r => new RelicShape(r.Id, TableRect.Inches(r.At.X), TableRect.Inches(r.At.Y),
+                    state.RelicClaims.FirstOrDefault(c => c.Relic == r.Id)?.Seat))]
+                : [],
             MineArea = state.Pending is { Kind: DecisionKind.LayMines } && state.Attacker is { } attacker
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
                 && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking) is { } area ? TableRect.Of(area) : null,

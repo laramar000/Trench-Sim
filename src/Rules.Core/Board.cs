@@ -121,7 +121,8 @@ internal static class Board
         var scenario = ScenarioOf(state)!;
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
-        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state));
+        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state),
+            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup));
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model

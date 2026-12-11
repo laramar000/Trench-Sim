@@ -1,0 +1,131 @@
+{
+  "format": 1,
+  "id": "relic-hunt",
+  "name": "Relic Hunt",
+  "notes": "Layout for Scenario III, Relic Hunt (1.0.2 pp. 158-159, U177): the No Man's Land archetype, zones 24\" apart; the six Reliquary Markers are the scenario's own points, not terrain. The terrain of the Claim No Man's Land map with no Objectives, its two walls moved 2\" away from Reliquaries 5 and 6.",
+  "width": "36",
+  "height": "36",
+  "archetype": "no-mans-land",
+  "supports": [
+    "relic-hunt"
+  ],
+  "zones": [
+    {
+      "id": "west",
+      "rect": [
+        "0",
+        "0",
+        "6",
+        "36"
+      ]
+    },
+    {
+      "id": "east",
+      "rect": [
+        "30",
+        "0",
+        "36",
+        "36"
+      ]
+    }
+  ],
+  "objectives": [],
+  "terrain": [
+    {
+      "id": "obj-1",
+      "rect": [
+        "10",
+        "4",
+        "14",
+        "8"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-2",
+      "rect": [
+        "10",
+        "28",
+        "14",
+        "32"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-3",
+      "rect": [
+        "22",
+        "4",
+        "26",
+        "8"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-4",
+      "rect": [
+        "22",
+        "28",
+        "26",
+        "32"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-5",
+      "rect": [
+        "16",
+        "16",
+        "20",
+        "20"
+      ],
+      "profile": "cover"
+    },
+    {
+      "id": "wall-1",
+      "rect": [
+        "14",
+        "9",
+        "20",
+        "10"
+      ],
+      "profile": "wall"
+    },
+    {
+      "id": "wall-2",
+      "rect": [
+        "16",
+        "26",
+        "22",
+        "27"
+      ],
+      "profile": "wall"
+    },
+    {
+      "id": "rough-1",
+      "rect": [
+        "7",
+        "14",
+        "11",
+        "22"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "rough-2",
+      "rect": [
+        "25",
+        "14",
+        "29",
+        "22"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    }
+  ]
+}

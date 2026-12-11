@@ -72,7 +72,9 @@ public sealed class ContentNames
             "melee-1v1-high-ground", "melee-2v2-high-ground", "melee-3v3-high-ground",
             // U176: Scenario VII, Supply Raid, on its map.
             "ranged-supply-raid", "melee-supply-raid", "ranged-1v1-supply-raid", "ranged-2v2-supply-raid", "ranged-3v3-supply-raid",
-            "melee-1v1-supply-raid", "melee-2v2-supply-raid", "melee-3v3-supply-raid"];
+            "melee-1v1-supply-raid", "melee-2v2-supply-raid", "melee-3v3-supply-raid",
+            "ranged-relic-hunt", "melee-relic-hunt", "ranged-1v1-relic-hunt", "ranged-2v2-relic-hunt", "ranged-3v3-relic-hunt",
+            "melee-1v1-relic-hunt", "melee-2v2-relic-hunt", "melee-3v3-relic-hunt"];
 
     public const string TowersSuffix = "-towers";
     public const string TrenchWarfareSuffix = "-trench-warfare";
@@ -80,6 +82,7 @@ public sealed class ContentNames
     public const string GreatWarSuffix = "-great-war";
     public const string HighGroundSuffix = "-high-ground";
     public const string SupplyRaidSuffix = "-supply-raid";
+    public const string RelicHuntSuffix = "-relic-hunt";
 
     // The roster part of a scenario name and the words for its map: ("melee-2v2", " with towers").
     private static (string Roster, string Map) Split(string scenario) =>
@@ -89,6 +92,7 @@ public sealed class ContentNames
         : scenario.EndsWith(GreatWarSuffix, StringComparison.Ordinal) ? (scenario[..^GreatWarSuffix.Length], ", Great War")
         : scenario.EndsWith(HighGroundSuffix, StringComparison.Ordinal) ? (scenario[..^HighGroundSuffix.Length], ", The High Ground")
         : scenario.EndsWith(SupplyRaidSuffix, StringComparison.Ordinal) ? (scenario[..^SupplyRaidSuffix.Length], ", Supply Raid")
+        : scenario.EndsWith(RelicHuntSuffix, StringComparison.Ordinal) ? (scenario[..^RelicHuntSuffix.Length], ", Relic Hunt")
         : (scenario, "");
 
     // The words for a scenario in the create-match list: "ranged (normal roster)", "melee, 2 v 2 (test roster)",

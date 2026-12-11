@@ -78,6 +78,7 @@ public static class CommandParser
             "blast" => new ShootPoint(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "priority" => new ChoosePriority(seat, One(args)),
             "cache" => new PlaceCache(seat, Point(One(args))),
+            "claim" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.ClaimRelic),
             "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "raid" => new AttackCache(seat, Model(Arg(args, 0)), Arg(args, 1), Arg(args, 2).ToLowerInvariant() switch
             {

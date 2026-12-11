@@ -1174,3 +1174,17 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   reserves, not committed; the soak now gives both seats extras): the bot and the client worked out the next deployer
   themselves, ignoring the caps, and stalled; both now ask the rules (`TurnSequence.NextDeployer`). Rerun: all end, 480
   reinforcements, 114 caches destroyed. Essentials 2,645/0.
+  Hot-seat UI group with `--scenario ranged-supply-raid` (Linux, xvfb): 46 PASS, 1 FAIL (hotseat-turn-banner, the known
+  flaky timing check, a banner stayed 1.88 s); the full match ended on Victory Points, both seats placed caches in the window.
+- 2026-12-11 (Stop hook: build Relic Hunt and the other scenarios, then two passes over everything): U177 Scenario III Relic
+  Hunt (`Scenarios/RelicHunt.cs`, map `content/maps/relic-hunt.json` = the Supply Raid terrain with the walls moved off
+  Reliquaries 5 and 6, names `*-relic-hunt`). Reinforcements now shared (`Scenarios/Reinforcements.cs`,
+  `MatchState.Reinforcing` = `ReinforcementState(ReinforcedTurn, Wave)`, moved out of `RaidState`); the deployment cap counts
+  slots (`Reinforcements.MayDeploy/Weight/Used`: a 40 mm base is 2 in Relic Hunt), checked in ValidatePlace, the reducer,
+  the bot and the client's place list. `Placement.CheckDeployment(..., forwardAllowed)` false in Relic Hunt. Claim Reliquary =
+  `SelfActionKind.ClaimRelic` (`ActionsTaken.ClaimRelic`, `Reducer.MayTakeSelfAction`, plain roll), `MatchState.RelicClaims`
+  (cleared at TurnStarted), `RelicsScored(turn, one, two)` at each Turn's end (`RelicsScoredTurn`); no Morale Checks. Deeds
+  Blood Sacrifice, Cast Them Down, Protect the Relic, Relic Hunter, Sniper (`DeedState.ShotInCover` only tracked when Sniper
+  is a deed, so other scenarios' hashes are unchanged; `RelicsClaimed`). Client: relic shrines (`BoardScene.Relics`), bar
+  button "Claim relic-N"; CLI `claim <model>`. Tests `RelicHuntTests` (10), `RelicHuntSoakTests` (40 bot matches: 134
+  claims, 42 reinforcements, 31 deeds). Essentials 2,657/0; Godot client builds; no UI check run yet.

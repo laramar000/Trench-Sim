@@ -111,6 +111,7 @@ public static class Activation
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Ram));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.SetMine));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Defuse));
+                attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ClaimRelic));
                 // Rules 1.1 (U157): an Elemental Change to each element.
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementFire));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementGas));

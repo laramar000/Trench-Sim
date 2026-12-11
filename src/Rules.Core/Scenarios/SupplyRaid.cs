@@ -114,89 +114,12 @@ public static class SupplyRaid
         }
     }
 
-    // How many models the seat may set up during Deployment (the rest are reinforcements). Null outside Supply Raid,
-    // or before the attacker's D3 is rolled.
+    // How many models the seat may set up during Deployment (the rest are reinforcements). Null before the attacker's
+    // D3 is rolled.
     public static int? DeployCap(MatchState state, Seat seat) =>
-        state.Raid is not { } raid || !Is(state.Setup) ? null
+        state.Raid is not { } raid ? null
         : seat == raid.Defender ? DefenderCap
         : raid.AttackerExtra is > 0 and var extra ? AttackerBaseCap + extra : null;
-
-    public static IEnumerable<ModelState> Reserves(MatchState state, Seat seat) =>
-        state.Models.Where(m => m.Seat == seat && !m.Deployed && m.Status != ModelStatus.OutOfAction);
-
-    // Why a reinforcement may not be set up at that point; null when it may.
-    public static string? ReinforcementRefusal(MatchState state, Seat seat, ModelState model, Point2 at)
-    {
-        if (Board.ScenarioOf(state) is not { } scenario || state.SeatFor(seat).ZoneId is not { } zoneId || scenario.Battlefield.Zone(zoneId) is not { } zone)
-        {
-            return "There is no deployment zone to bring reinforcements into.";
-        }
-        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
-        var field = scenario.Battlefield;
-        if (at.X != radius && at.Y != radius && at.X != field.Width - radius && at.Y != field.Height - radius)
-        {
-            return "A reinforcement must be set up touching the edge of the battlefield.";
-        }
-        var body = new ModelBody(model.Id.Value, at, radius);
-        var placed = Placement.Check(field, body, Board.AllBodies(state, model.Id), zoneId);
-        if (!placed.IsLegal)
-        {
-            return placed.Text;
-        }
-        if (!zone.Area.CircleInside(at, radius))
-        {
-            return "A reinforcement must be set up wholly within its deployment zone.";
-        }
-        return Board.OnTable(state).Any(o => o.Seat != seat && Measure.IsWithin(body, Board.BodyOf(state, o)!, ReinforcementGap))
-            ? "A reinforcement must be set up more than 8\" from every enemy model."
-            : null;
-    }
-
-    // Legal reinforcement points for the model along the table edge in its zone, every 1/4".
-    public static IEnumerable<Point2> ReinforcementPoints(MatchState state, Seat seat, ModelState model)
-    {
-        if (Board.ScenarioOf(state) is not { } scenario || state.SeatFor(seat).ZoneId is not { } zoneId || scenario.Battlefield.Zone(zoneId) is not { } zone)
-        {
-            yield break;
-        }
-        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
-        var field = scenario.Battlefield;
-        var box = zone.Area.Bounds;
-        var step = 250L;
-        var candidates = new List<Point2>();
-        for (var x = box.Min.X.Thousandths + radius.Thousandths; x <= box.Max.X.Thousandths - radius.Thousandths; x += step)
-        {
-            candidates.Add(new Point2(Length.FromThousandths(x), radius));
-            candidates.Add(new Point2(Length.FromThousandths(x), field.Height - radius));
-        }
-        for (var y = box.Min.Y.Thousandths + radius.Thousandths; y <= box.Max.Y.Thousandths - radius.Thousandths; y += step)
-        {
-            candidates.Add(new Point2(radius, Length.FromThousandths(y)));
-            candidates.Add(new Point2(field.Width - radius, Length.FromThousandths(y)));
-        }
-        foreach (var at in candidates.Distinct())
-        {
-            if (ReinforcementRefusal(state, seat, model, at) is null)
-            {
-                yield return at;
-            }
-        }
-    }
-
-    public static bool CanReinforce(MatchState state, Seat seat) =>
-        Reserves(state, seat).GroupBy(m => state.Setup!.ProfileOf(m.Id)!.BaseRadius).Any(g => ReinforcementPoints(state, seat, g.First()).Any());
-
-    // Who sets up the next reinforcement of this Turn's wave; null when the wave is over.
-    public static Seat? NextReinforcer(MatchState state)
-    {
-        if (state.Raid?.Wave is not { } wave)
-        {
-            return null;
-        }
-        bool May(Seat s) => wave.Placed(s) < wave.Limit && CanReinforce(state, s);
-        var turn = wave.Last is { } last ? last.Opponent() : wave.First;
-        return May(turn) ? turn : May(turn.Opponent()) ? turn.Opponent() : null;
-    }
 
     // Why the model may not attack the cache with that weapon; null when it may. The ACTION limits are checked by the
     // caller (a Shoot or Fight ACTION).

@@ -45,6 +45,10 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.ModelAlreadyDeployed, "That model is already deployed.", RefDeployment);
         }
+        if (!Scenarios.Reinforcements.MayDeploy(state, model))
+        {
+            return new(ReasonCode.PlacementIllegal, "That would set up more models than the scenario allows; it comes later as a reinforcement.", Scenarios.RelicHunt.Ref);
+        }
         var placement = Board.CheckPlacement(state, c.Seat, model, c.At);
         return placement.IsLegal ? null : new(ReasonCode.PlacementIllegal, placement.Text, placement.RuleRef);
     }
@@ -238,13 +242,18 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.InvalidChoice, "That is not one of the choices on offer.", RefSelfAction);
         }
-        if (!Reducer.HasSelfAction(state.Setup!.ProfileOf(c.Model)!, c.Action))
+        if (!Reducer.MayTakeSelfAction(state, c.Model, c.Action))
         {
             return new(ReasonCode.NoSuchAction, $"Only a model whose unit has the {c.Action} ACTION can take it.", RefSelfAction);
         }
         if (state.Actions.HasFlag(Reducer.SelfActionFlag(c.Action)))
         {
             return new(ReasonCode.ActionAlreadyTaken, $"A {c.Action} ACTION can be taken only once per activation.", RefActions);
+        }
+        // U177: Claim Reliquary, by a standing model within 1" of a Reliquary nobody has claimed this Turn.
+        if (c.Action == SelfActionKind.ClaimRelic && Scenarios.RelicHunt.ClaimRefusal(state, actor!) is { } relicWhy)
+        {
+            return new(ReasonCode.NotACandidate, relicWhy, Scenarios.RelicHunt.Ref);
         }
         // Hide ACTION (U126): only in contact with terrain at least 1/2" high.
         if (c.Action == SelfActionKind.Ram && Reducer.RamRefusal(state, actor!) is { } ramWhy)

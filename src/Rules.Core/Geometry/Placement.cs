@@ -78,12 +78,13 @@ public static class Placement
     // is checked against CheckForward. The server and the client's preview both use this.
     // KeepClearOf (The High Ground, U174): terrain a model set up outside its zone by its own rule must be more than 3" from.
     public static PlacementResult CheckDeployment(Battlefield battlefield, ModelBody body, IEnumerable<ModelBody> others, string? deploymentZoneId, ModelProfile profile,
-        IReadOnlyCollection<string>? keepClearOf = null)
+        IReadOnlyCollection<string>? keepClearOf = null, bool forwardAllowed = true)
     {
         ArgumentNullException.ThrowIfNull(profile);
         var result = Check(battlefield, body, others, deploymentZoneId);
         var infiltrator = profile.Traits.HasFlag(ModelTraits.Infiltrator);
-        if (result.Reason != PlacementRefusal.OutsideZone || deploymentZoneId is null || !(infiltrator || profile.ForwardPositions))
+        // Relic Hunt (U177): infiltrators deploy normally (forwardAllowed false).
+        if (!forwardAllowed || result.Reason != PlacementRefusal.OutsideZone || deploymentZoneId is null || !(infiltrator || profile.ForwardPositions))
         {
             return result;
         }

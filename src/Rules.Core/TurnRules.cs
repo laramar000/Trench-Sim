@@ -32,10 +32,9 @@ internal static class TurnRules
         });
     }
 
-    // Supply Raid (U176): during Deployment a seat that has set up its cap of models has nothing more to deploy.
+    // Supply Raid (U176), Relic Hunt (U177): during Deployment only models within the seat's cap may still be set up.
     public static bool HasUndeployed(MatchState state, Seat seat) =>
-        ModelsOf(state, seat).Any(m => !m.Deployed)
-        && (state.Phase != Phase.Deployment || Scenarios.SupplyRaid.DeployCap(state, seat) is not { } cap || ModelsOf(state, seat).Count(m => m.Deployed) < cap);
+        ModelsOf(state, seat).Any(m => !m.Deployed && (state.Phase != Phase.Deployment || Scenarios.Reinforcements.MayDeploy(state, m)));
 
     // Deployment is over: the order is set and neither seat has a model left to set up.
     public static bool DeploymentDone(MatchState state) =>
@@ -92,9 +91,9 @@ internal static class TurnRules
     // A check is needed when half the warband (rounded up) is Down or Out of Action, or the warband is
     // Shaken (pp. 21 and 50). 2 * count >= size is "half or more, rounded up".
     // Rules 1.1 Proud Defiance (U165): none while a model of the seat with it is on the battlefield (not Out of Action).
-    // Great War (U171): neither side takes Morale Checks.
+    // Great War (U171) and Relic Hunt (U177): neither side takes Morale Checks.
     public static bool NeedsMoraleCheck(MatchState state, Seat seat) =>
-        !Scenarios.GreatWar.Is(state.Setup)
+        !Scenarios.GreatWar.Is(state.Setup) && !Scenarios.RelicHunt.Is(state.Setup)
         && (state.SeatFor(seat).Shaken || 2 * DownOrOut(state, seat) >= WarbandSize(state, seat))
         && !state.Models.Any(m => m.Seat == seat && m.Status != ModelStatus.OutOfAction && state.Setup?.ProfileOf(m.Id) is { ProudDefiance: true });
 

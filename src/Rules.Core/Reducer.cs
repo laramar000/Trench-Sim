@@ -115,6 +115,7 @@ public static class Reducer
             ReinforcementsDone x => OnReinforcementsDone(state, x),
             CacheAttacked x => OnCacheAttacked(state, x),
             CachesScored x => OnCachesScored(state, x),
+            RelicsScored x => OnRelicsScored(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
             ModelFell x => OnModelFell(state, x),
@@ -712,8 +713,8 @@ public static class Reducer
                     && SupplyRaid.AttackerBySize(state) is null, "In Supply Raid equal warbands roll off for the roles, after the zones are chosen.");
                 break;
             case RollOffPurpose.Reinforcements:
-                Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && state.InitiativeHolder is null
-                    && state.Raid is { Wave: null } raid && raid.ReinforcedTurn < state.Turn, "The reinforcements roll-off is made once, at the start of each Turn.");
+                Require(state.Phase == Phase.Initiative && state.Pending is null && Reinforcements.Owed(state) && state.Reinforcing.Wave is null,
+                    "The reinforcements roll-off is made once, at the start of each Turn.");
                 break;
             case RollOffPurpose.Roles:
                 Require(state.Phase == Phase.PreGame && state.Pending is null && TrenchWarfare.Is(state.Setup) && state.Attacker is null,
@@ -844,7 +845,7 @@ public static class Reducer
                     && SupplyRaid.NextCachePlacer(placing) == e.Seat, "The Supply Caches are set up alternately, the defender first, before deployment.");
                 break;
             case DecisionKind.Reinforce:
-                Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && SupplyRaid.NextReinforcer(state) == e.Seat,
+                Require(Reinforcements.Uses(state.Setup) && state.Phase == Phase.Initiative && Reinforcements.NextReinforcer(state) == e.Seat,
                     "Reinforcements are set up alternately at the start of the Turn, the roll-off winner first.");
                 break;
             case DecisionKind.TopPriority:
@@ -925,6 +926,7 @@ public static class Reducer
         Require(TurnRules.NextDeployer(state) == e.Seat, "It is not that seat's turn to deploy.");
         var model = state.FindModel(e.Model);
         Require(model is not null && model.Seat == e.Seat && !model.Deployed, "That model cannot be deployed by that seat.");
+        Require(Reinforcements.MayDeploy(state, model!), "The scenario's deployment cap leaves that model for the reinforcements.");
         if (Board.ScenarioOf(state) is null)
         {
             Require(e.Position is null, "Without a battlefield a model has no position.");
@@ -982,6 +984,7 @@ public static class Reducer
         {
             Turn = e.Turn,
             TurnEnded = false,
+            RelicClaims = [],
             Models = models.Select(m => m with { ActivatedThisTurn = false }).ToImmutableArray(),
             One = state.One with { MoraleChecked = false, MoraleOutcome = null },
             Two = state.Two with { MoraleChecked = false, MoraleOutcome = null },
@@ -1160,9 +1163,9 @@ public static class Reducer
                 Require(scenario is null && e.Winner is null && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == state.Setup!.TurnLimit,
                     "The final turn is not complete.");
                 break;
-            case OutcomeReason.AllEnemiesOutOfAction when state.Phase == Phase.Initiative && SupplyRaid.Is(state.Setup):
-                // Supply Raid (U176): checked once the Turn's reinforcements are in.
-                Require(e.Winner is { } raider && state.Raid is { Wave: null } over && over.ReinforcedTurn == state.Turn && state.InitiativeHolder is null
+            case OutcomeReason.AllEnemiesOutOfAction when state.Phase == Phase.Initiative && Reinforcements.Uses(state.Setup):
+                // Supply Raid (U176), Relic Hunt (U177): checked once the Turn's reinforcements are in.
+                Require(e.Winner is { } raider && state.Reinforcing is { Wave: null } over && over.ReinforcedTurn == state.Turn && state.InitiativeHolder is null
                     && !OnBattlefieldNow(state, raider.Opponent()) && OnBattlefieldNow(state, raider),
                     "A winner by elimination needs a warband with no models on the battlefield once the reinforcements are in.");
                 break;
@@ -1184,7 +1187,7 @@ public static class Reducer
 
     // Supply Raid (U176): a warband with reinforcements still to come is not beaten while they wait.
     internal static bool HasModelOnBattlefield(MatchState state, Seat seat) =>
-        OnBattlefieldNow(state, seat) || (SupplyRaid.Is(state.Setup) && SupplyRaid.Reserves(state, seat).Any());
+        OnBattlefieldNow(state, seat) || (Reinforcements.Uses(state.Setup) && Reinforcements.Reserves(state, seat).Any());
 
     internal static bool OnBattlefieldNow(MatchState state, Seat seat) =>
         state.Models.Any(m => m.Seat == seat && m.Deployed && m.Status != ModelStatus.OutOfAction);
@@ -1304,7 +1307,8 @@ public static class Reducer
         var model = Active(state, e.Model, "That ACTION");
         Require(Enum.IsDefined(e.Action), "Unknown ACTION.");
         Require(state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(SelfActionFlag(e.Action)), "That ACTION can be taken once per activation.");
-        Require(HasSelfAction(state.Setup!.ProfileOf(e.Model)!, e.Action), "Only a model whose unit has it can take that ACTION.");
+        Require(MayTakeSelfAction(state, e.Model, e.Action), "Only a model whose unit has it can take that ACTION.");
+        Require(e.Action != SelfActionKind.ClaimRelic || RelicHunt.ClaimRefusal(state, model) is null, "A Claim Reliquary ACTION needs an unclaimed Reliquary within 1\".");
         Require(e.Action == SelfActionKind.LayingOnHands
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
             : e.Action == SelfActionKind.Mend
@@ -1360,6 +1364,9 @@ public static class Reducer
                 return next with { Models = [.. next.Models.Select(m => stood.Contains(m.Id) ? m with { Status = ModelStatus.Standing } : m)] };
             case SelfActionKind.Hide:
                 return TurnRules.WithModel(next, model with { Hidden = true });
+            case SelfActionKind.ClaimRelic:
+                // U177: claimed for the side for the rest of the Turn.
+                return next with { RelicClaims = next.RelicClaims.Add(new RelicClaim(RelicHunt.ClaimableBy(state, model)!, model.Seat, model.Id)) };
             case SelfActionKind.SetMine:
                 return next with { Mined = next.Mined.Add(MinePiece(state, model, e.Action)!) };
             case SelfActionKind.Defuse:
@@ -1439,8 +1446,13 @@ public static class Reducer
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
         SelfActionKind.Mend => ActionsTaken.Mend,
+        SelfActionKind.ClaimRelic => ActionsTaken.ClaimRelic,
         _ => ActionsTaken.LayingOnHands,
     };
+
+    // U177: any model in Relic Hunt may take a Claim Reliquary ACTION; the others need the unit's own rule.
+    internal static bool MayTakeSelfAction(MatchState state, ModelId model, SelfActionKind action) =>
+        action == SelfActionKind.ClaimRelic ? RelicHunt.Is(state.Setup) : HasSelfAction(state.Setup!.ProfileOf(model)!, action);
 
     internal static bool HasSelfAction(ModelProfile profile, SelfActionKind action) => action switch
     {
@@ -1455,6 +1467,7 @@ public static class Reducer
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
         SelfActionKind.Mend => profile.Mends,
+        SelfActionKind.ClaimRelic => false,
         _ => profile.LaysOnHands,
     };
 
@@ -1475,7 +1488,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine);
+        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -3695,12 +3708,11 @@ public static class Reducer
 
     private static MatchState OnReinforcementsRolled(MatchState state, ReinforcementsRolled e)
     {
-        var raid = state.Raid;
-        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn
-            && raid is { Wave: null } && raid.ReinforcedTurn < state.Turn, "The reinforcements are rolled once, at the start of each Turn.");
+        Require(state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn && Reinforcements.Owed(state)
+            && state.Reinforcing.Wave is null, "The reinforcements are rolled once, at the start of each Turn.");
         Require(state.RollOff == new RollOffResult(RollOffPurpose.Reinforcements, e.First), "The winner of the reinforcements roll-off rolls and sets up first.");
         Require(e.Limit is >= 1 and <= 3, "A D3 is 1 to 3.");
-        return state with { RollOff = null, Raid = raid! with { Wave = new ReinforcementWave(e.Limit, e.First) } };
+        return state with { RollOff = null, Reinforcing = state.Reinforcing with { Wave = new ReinforcementWave(e.Limit, e.First) } };
     }
 
     private static MatchState OnReinforcementPlaced(MatchState state, ReinforcementPlaced e)
@@ -3708,22 +3720,20 @@ public static class Reducer
         Require(state.Pending == new PendingDecision(DecisionKind.Reinforce, e.Seat), "No reinforcement is waiting on that seat.");
         var model = state.FindModel(e.Model);
         Require(model is not null && model.Seat == e.Seat && !model.Deployed && model.Status != ModelStatus.OutOfAction, "That is not one of the seat's reinforcements.");
-        Require(SupplyRaid.ReinforcementRefusal(state, e.Seat, model!, e.At) is null, "A reinforcement must be set up at a legal point.");
-        var raid = state.Raid!;
-        var wave = raid.Wave!;
+        Require(Reinforcements.Refusal(state, e.Seat, model!, e.At) is null, "A reinforcement must be set up at a legal point.");
+        var wave = state.Reinforcing.Wave!;
         wave = e.Seat == Seat.One ? wave with { One = wave.One + 1, Last = e.Seat } : wave with { Two = wave.Two + 1, Last = e.Seat };
-        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.At }) with { Pending = null, Raid = raid with { Wave = wave } };
+        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.At }) with { Pending = null, Reinforcing = state.Reinforcing with { Wave = wave } };
     }
 
     private static MatchState OnReinforcementsDone(MatchState state, ReinforcementsDone e)
     {
-        var raid = state.Raid;
-        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn && raid is not null
-            && raid.ReinforcedTurn < state.Turn, "The reinforcements end once per Turn.");
-        Require(raid!.Wave is null
-            ? !SupplyRaid.CanReinforce(state, Seat.One) && !SupplyRaid.CanReinforce(state, Seat.Two)
-            : SupplyRaid.NextReinforcer(state) is null, "The reinforcements are over only when nobody may set up another.");
-        return state with { Raid = raid with { Wave = null, ReinforcedTurn = state.Turn } };
+        Require(state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn && Reinforcements.Owed(state),
+            "The reinforcements end once per Turn.");
+        Require(state.Reinforcing.Wave is null
+            ? !Reinforcements.CanReinforce(state, Seat.One) && !Reinforcements.CanReinforce(state, Seat.Two)
+            : Reinforcements.NextReinforcer(state) is null, "The reinforcements are over only when nobody may set up another.");
+        return state with { Reinforcing = new ReinforcementState(state.Turn) };
     }
 
     private static MatchState OnCacheAttacked(MatchState state, CacheAttacked e)
@@ -3751,6 +3761,17 @@ public static class Reducer
         var next = TurnRules.WithSeat(state, raid!.Attacker, state.SeatFor(raid.Attacker) with { VictoryPoints = state.SeatFor(raid.Attacker).VictoryPoints + e.AttackerPoints });
         next = TurnRules.WithSeat(next, raid.Defender, next.SeatFor(raid.Defender) with { VictoryPoints = next.SeatFor(raid.Defender).VictoryPoints + e.DefenderPoints });
         return next with { Raid = raid with { Scored = true } };
+    }
+
+    // Relic Hunt (U177): each Turn's claims score once, at its end.
+    private static MatchState OnRelicsScored(MatchState state, RelicsScored e)
+    {
+        Require(RelicHunt.Is(state.Setup) && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null && e.Turn == state.Turn
+            && state.RelicsScoredTurn < state.Turn && TurnRules.MoraleRemaining(state).Count == 0, "The Reliquaries score once, at the end of each Turn.");
+        Require(e.One == RelicHunt.PointsFor(state, Seat.One) && e.Two == RelicHunt.PointsFor(state, Seat.Two), "The points must match the Reliquaries claimed.");
+        var next = TurnRules.WithSeat(state, Seat.One, state.One with { VictoryPoints = state.One.VictoryPoints + e.One });
+        next = TurnRules.WithSeat(next, Seat.Two, next.Two with { VictoryPoints = next.Two.VictoryPoints + e.Two });
+        return next with { RelicsScoredTurn = e.Turn };
     }
 
     // 1 VP to the opponent for each model this event took Out of Action.

@@ -613,6 +613,13 @@ public sealed class Interaction
                 items.Add(new(BarKind.Decide, vanish.Dash ? "Vanish (Dash)" : "Vanish (Move)",
                     $"Left-Hand Path, a spell (2 Sin Markers): this is its {(vanish.Dash ? "Dash" : "Move")} ACTION; it reappears up to 24\" away, more than 1\" from enemies.", Command: vanish));
             }
+            // U177: Relic Hunt, a Claim Reliquary ACTION when the model is within 1" of an unclaimed Reliquary.
+            if (_state.Pending is null && legal.OfType<EndActivation>().Any() && _state.FindModel(active) is { } claimer
+                && Rules.Core.Scenarios.RelicHunt.ClaimableBy(_state, claimer) is { } relic
+                && new TakeSelfAction(seat, active, SelfActionKind.ClaimRelic) is var claim && TurnSequence.Check(_state, claim) is null)
+            {
+                items.Add(new(BarKind.Decide, $"Claim {relic}", $"Claim Reliquary ACTION: a Success Roll; on a Success {relic} is your side's for the rest of the Turn.", Command: claim));
+            }
             // U176: Supply Raid, the attacker's model attacks a Supply Cache it can reach.
             foreach (var raid in RaidAttacks(seat, active))
             {
@@ -1298,13 +1305,13 @@ public sealed class Interaction
         {
             return null;
         }
-        var reserve = Rules.Core.Scenarios.SupplyRaid.Reserves(_state, seat).FirstOrDefault();
+        var reserve = Rules.Core.Scenarios.Reinforcements.Reserves(_state, seat).FirstOrDefault();
         if (reserve is null)
         {
             return null;
         }
         double Far(Point2 p) => Math.Sqrt(Math.Pow(p.X.Thousandths / 1000.0 - x, 2) + Math.Pow(p.Y.Thousandths / 1000.0 - y, 2));
-        var best = Rules.Core.Scenarios.SupplyRaid.ReinforcementPoints(_state, seat, reserve)
+        var best = Rules.Core.Scenarios.Reinforcements.Points(_state, seat, reserve)
             .OrderBy(Far).Cast<Point2?>().FirstOrDefault();
         if (best is not { } point || Far(point) > 3)
         {
@@ -1991,7 +1998,8 @@ public sealed class Interaction
     }
 
     private List<ModelState> Undeployed() =>
-        _seat is { } seat ? _state.Models.Where(m => m.Seat == seat && !m.Deployed).OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToList() : [];
+        _seat is { } seat ? _state.Models.Where(m => m.Seat == seat && !m.Deployed
+            && (_state.Phase != Phase.Deployment || Rules.Core.Scenarios.Reinforcements.MayDeploy(_state, m))).OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToList() : [];
 
     private TablePoint ZoneCentre()
     {

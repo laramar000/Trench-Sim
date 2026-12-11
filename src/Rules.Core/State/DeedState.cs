@@ -30,6 +30,11 @@ public enum GloriousDeed
     Rampage,               // Scenario VII: the attacker destroys a second Supply Cache
     SaveTheSupplies,       // Scenario VII: the defender has four or more caches intact at the end
     StopThem,              // Scenario VII: the defender takes Out of Action an enemy partly or wholly in the defender's zone
+    BloodSacrifice,        // Scenario III: one model takes three enemy models Out of Action (U177)
+    CastThemDown,          // Scenario III: a model takes an enemy Down by a ledge and it Falls 3" or more
+    ProtectTheRelic,       // Scenario III: an enemy within 1" of a Reliquary is taken Out of Action
+    RelicHunter,           // Scenario III: one model claims two different Reliquaries
+    Sniper,                // Scenario III: an enemy ELITE model taken Out of Action by a shot with Long Range and Cover
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
@@ -72,6 +77,11 @@ public sealed record DeedState
 
     // U169 Risk It All: the Risky Success Rolls the active model has passed in this activation.
     public int RiskyPassed { get; init; }
+
+    // U177: the Ranged Attack being made has the Cover modifier (Sniper); each Reliquary a model has claimed, as
+    // "model>relic" (Relic Hunter).
+    public bool ShotInCover { get; init; }
+    public ImmutableArray<string> RelicsClaimed { get; init; } = [];
 
     // U174 King of the Hill: each Objective a model has stood on, as "model>objective".
     public ImmutableArray<string> Summits { get; init; } = [];

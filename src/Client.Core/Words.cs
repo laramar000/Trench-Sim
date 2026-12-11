@@ -119,6 +119,7 @@ public static class Words
         SelfActionKind.ElementGas => "Elemental Change to GAS",
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         SelfActionKind.Mend => "Mend (Al-inbiq Kit)",
+        SelfActionKind.ClaimRelic => "Claim Reliquary",
         _ => "Laying on of Hands",
     };
 
@@ -143,6 +144,7 @@ public static class Words
         SelfActionKind.Loudspeakers => "CALLS THE FAITHFUL",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => "CHANGES ITS ELEMENT",
         SelfActionKind.Mend => "MENDS",
+        SelfActionKind.ClaimRelic => "CLAIMS",
         _ => "LAYS ON HANDS",
     };
 
@@ -161,6 +163,7 @@ public static class Words
         SelfActionKind.ElementGas => ("NOW GAS", "ELEMENT UNCHANGED"),
         SelfActionKind.ElementShrapnel => ("NOW SHRAPNEL", "ELEMENT UNCHANGED"),
         SelfActionKind.Mend => ("MENDED", "MEND FAILED"),
+        SelfActionKind.ClaimRelic => ("CLAIMED", "CLAIM FAILED"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 

@@ -32,6 +32,10 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> RaidDeeds =
         [GloriousDeed.DaringRaid, GloriousDeed.HoldYourGround, GloriousDeed.Rampage, GloriousDeed.SaveTheSupplies, GloriousDeed.StopThem];
 
+    // U177: Scenario III, Relic Hunt (p. 159).
+    private static readonly ImmutableArray<GloriousDeed> RelicDeeds =
+        [GloriousDeed.BloodSacrifice, GloriousDeed.CastThemDown, GloriousDeed.ProtectTheRelic, GloriousDeed.RelicHunter, GloriousDeed.ResistAndBite, GloriousDeed.Sniper];
+
     public const int VictoryPoints = 1;
 
     // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
@@ -75,6 +79,11 @@ public static class Deeds
         GloriousDeed.Rampage => "Rampage",
         GloriousDeed.SaveTheSupplies => "Save the Supplies!",
         GloriousDeed.StopThem => "Stop Them!",
+        GloriousDeed.BloodSacrifice => "Blood Sacrifice",
+        GloriousDeed.CastThemDown => "Cast Them Down",
+        GloriousDeed.ProtectTheRelic => "Protect the Relic",
+        GloriousDeed.RelicHunter => "Relic Hunter",
+        GloriousDeed.Sniper => "Sniper",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -104,6 +113,11 @@ public static class Deeds
         GloriousDeed.Rampage => "(attacker only) a model destroys a second Supply Cache",
         GloriousDeed.SaveTheSupplies => "(defender only) four or more Supply Caches are intact at the end of the game",
         GloriousDeed.StopThem => "(defender only) a model takes Out of Action an enemy model partly or wholly within the defender's deployment zone",
+        GloriousDeed.BloodSacrifice => "one model takes three enemy models Out of Action",
+        GloriousDeed.CastThemDown => "a model takes an enemy model Down by a ledge and it Falls 3\" or more",
+        GloriousDeed.ProtectTheRelic => "a model takes Out of Action an enemy model within 1\" of a Reliquary",
+        GloriousDeed.RelicHunter => "one model claims two different Reliquaries",
+        GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -116,6 +130,7 @@ public static class Deeds
         FieldsOfGlory.ScenarioId => FieldsDeeds,
         HighGround.ScenarioId => HighGroundDeeds,
         SupplyRaid.ScenarioId => RaidDeeds,
+        RelicHunt.ScenarioId => RelicDeeds,
         _ => [],
     };
 
@@ -177,6 +192,25 @@ public static class Deeds
                 Complete(GloriousDeed.RiskItAll, after.FindModel(risky.Model)!.Seat, risky.Model);
             }
         }
+        // U177 Cast Them Down: a ledge Fall (3" or more) that an enemy model caused.
+        if (e is ModelFell dropped && before.LedgeFall is { Cause: { } pusher } fall && fall.Model == dropped.Model && after.FindModel(pusher) is { } thrower
+            && thrower.Seat != after.FindModel(dropped.Model)!.Seat)
+        {
+            Complete(GloriousDeed.CastThemDown, thrower.Seat, pusher);
+        }
+        // U177 Relic Hunter: a model's second different Reliquary.
+        if (e is SelfActionRolled { Action: SelfActionKind.ClaimRelic, Succeeded: true } claim && after.RelicClaims.LastOrDefault() is { } claimed && claimed.Model == claim.Model)
+        {
+            var key = $"{claim.Model.Value}>{claimed.Relic}";
+            if (!d.RelicsClaimed.Contains(key))
+            {
+                d = d with { RelicsClaimed = d.RelicsClaimed.Add(key) };
+                if (d.RelicsClaimed.Count(k => k.StartsWith(claim.Model.Value + ">", StringComparison.Ordinal)) >= 2)
+                {
+                    Complete(GloriousDeed.RelicHunter, claimed.Seat, claim.Model);
+                }
+            }
+        }
         // U175 Back to the Mud: the Fall off an Objective's ledge that an enemy model caused took the model Out of Action.
         if (e is ModelFell fell && before.LedgeFall is { OnObjective: true, Cause: { } cause } ledge && ledge.Model == fell.Model
             && after.FindModel(fell.Model) is { Status: ModelStatus.OutOfAction } && after.FindModel(cause) is { } causer)
@@ -201,13 +235,13 @@ public static class Deeds
                 d = d with { ActiveBeganDown = true };
                 break;
             case RangedAttackDeclared x:
-                d = d with { ShotAtLongRange = x.LongRange };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = x.InCover && deeds.Contains(GloriousDeed.Sniper) };
                 break;
             case FriendlyTargetChosen x:
-                d = d with { ShotAtLongRange = x.LongRange };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false };
                 break;
             case PointAttackDeclared x:
-                d = d with { ShotAtLongRange = x.LongRange };
+                d = d with { ShotAtLongRange = x.LongRange, ShotInCover = false };
                 break;
             case RetreatDeclared x:
                 var engaged = Engagement.Pairs(before).Where(p => p.One == x.Model || p.Two == x.Model).Select(p => p.One == x.Model ? p.Two : p.One);
@@ -274,6 +308,16 @@ public static class Deeds
                     {
                         Complete(GloriousDeed.GoodHunting, attacker.Seat, attacker.Id);
                     }
+                    // U177 Sniper: an ELITE target, the shot at Long Range and in Cover.
+                    if (attack.Kind == AttackKind.Ranged && d.ShotAtLongRange && d.ShotInCover && after.Setup!.ProfileOf(x.Target)!.Traits.HasFlag(ModelTraits.Elite))
+                    {
+                        Complete(GloriousDeed.Sniper, attacker.Seat, attacker.Id);
+                    }
+                    // U177 Protect the Relic: the enemy was within 1" of a Reliquary.
+                    if (deeds.Contains(GloriousDeed.ProtectTheRelic) && before.FindModel(x.Target) is { } guarded && RelicHunt.NearRelic(before, guarded))
+                    {
+                        Complete(GloriousDeed.ProtectTheRelic, attacker.Seat, attacker.Id);
+                    }
                     if (active && d.ActiveBeganDown)
                     {
                         Complete(GloriousDeed.ResistAndBite, attacker.Seat, attacker.Id);
@@ -286,7 +330,7 @@ public static class Deeds
                     {
                         Complete(GloriousDeed.IntoTheTrenches, attacker.Seat, attacker.Id);
                     }
-                    if (deeds.Contains(GloriousDeed.Reaper))
+                    if (deeds.Contains(GloriousDeed.Reaper) || deeds.Contains(GloriousDeed.BloodSacrifice))
                     {
                         var avenged = x.Bloodbath && d.Takedowns.Any(t => t.By == x.Target);
                         d = d with { Takedowns = d.Takedowns.Add(new Takedown(attacker.Id, x.Target)) };
@@ -294,6 +338,7 @@ public static class Deeds
                         if (mine.Count >= 3)
                         {
                             Complete(GloriousDeed.Reaper, attacker.Seat, attacker.Id);
+                            Complete(GloriousDeed.BloodSacrifice, attacker.Seat, attacker.Id);
                         }
                         if (mine.Count(t => after.Setup!.ProfileOf(t.Of)!.Traits.HasFlag(ModelTraits.Elite)) >= 2)
                         {

@@ -220,9 +220,9 @@ public static partial class TurnSequence
                 commands.AddRange(Scenarios.SupplyRaid.CachePoints(state).Take(8).Select(at => new PlaceCache(pending.Seat, at)));
                 break;
             case DecisionKind.Reinforce:
-                foreach (var reserve in Scenarios.SupplyRaid.Reserves(state, pending.Seat))
+                foreach (var reserve in Scenarios.Reinforcements.Reserves(state, pending.Seat))
                 {
-                    commands.AddRange(Scenarios.SupplyRaid.ReinforcementPoints(state, pending.Seat, reserve).Take(4).Select(at => new Reinforce(pending.Seat, reserve.Id, at)));
+                    commands.AddRange(Scenarios.Reinforcements.Points(state, pending.Seat, reserve).Take(4).Select(at => new Reinforce(pending.Seat, reserve.Id, at)));
                 }
                 break;
             case DecisionKind.DivingCharge:
@@ -334,7 +334,7 @@ public static partial class TurnSequence
                 {
                     return new(ReasonCode.InvalidChoice, "That is not one of the seat's reinforcements.", Scenarios.SupplyRaid.Ref);
                 }
-                return Scenarios.SupplyRaid.ReinforcementRefusal(state, reinforce.Seat, reserve, reinforce.At) is { } refused
+                return Scenarios.Reinforcements.Refusal(state, reinforce.Seat, reserve, reinforce.At) is { } refused
                     ? new(ReasonCode.PlacementIllegal, refused, Scenarios.SupplyRaid.Ref) : null;
             }
             return command is ChooseDeploymentZone z && !state.Setup!.ZoneIds.Contains(z.ZoneId)
@@ -865,13 +865,12 @@ public static partial class TurnSequence
 
     private static int D3(IDiceSource dice) => (Roll(dice) + 1) / 2;
 
-    // Supply Raid (U176), at the start of each Turn before Initiative: the reinforcements.
+    // Supply Raid (U176) and Relic Hunt (U177), at the start of each Turn before Initiative: the reinforcements.
     private static bool AdvanceReinforcements(Run run, MatchState s, IDiceSource dice)
     {
-        var raid = s.Raid!;
-        if (raid.Wave is null)
+        if (s.Reinforcing.Wave is null)
         {
-            if (!Scenarios.SupplyRaid.CanReinforce(s, Seat.One) && !Scenarios.SupplyRaid.CanReinforce(s, Seat.Two))
+            if (!Scenarios.Reinforcements.CanReinforce(s, Seat.One) && !Scenarios.Reinforcements.CanReinforce(s, Seat.Two))
             {
                 EndReinforcements(run, s.Turn);
                 return true;
@@ -881,7 +880,7 @@ public static partial class TurnSequence
             run.Emit(new ReinforcementsRolled(s.Turn, roll.Winner, D3(dice)));
             return true;
         }
-        if (Scenarios.SupplyRaid.NextReinforcer(s) is { } next)
+        if (Scenarios.Reinforcements.NextReinforcer(s) is { } next)
         {
             run.Emit(new DecisionRequested(DecisionKind.Reinforce, next));
             return true;
@@ -906,7 +905,7 @@ public static partial class TurnSequence
 
     private static bool AdvanceInitiative(Run run, MatchState s, IDiceSource dice)
     {
-        if (s.InitiativeHolder is null && Scenarios.SupplyRaid.Is(s.Setup) && s.Raid is { } raid && raid.ReinforcedTurn < s.Turn)
+        if (Scenarios.Reinforcements.Owed(s))
         {
             return AdvanceReinforcements(run, s, dice);
         }
@@ -981,6 +980,12 @@ public static partial class TurnSequence
                     var controller = Board.Controller(s, id);
                     return new ObjectiveResult(id, controller, controller is null ? 0 : Scoring.PointsPerObjective);
                 })));
+                return true;
+            }
+            // Relic Hunt (p. 159): each Turn's Reliquary claims score.
+            if (Scenarios.RelicHunt.Is(s.Setup) && s.RelicsScoredTurn < s.Turn)
+            {
+                run.Emit(new RelicsScored(s.Turn, Scenarios.RelicHunt.PointsFor(s, Seat.One), Scenarios.RelicHunt.PointsFor(s, Seat.Two)));
                 return true;
             }
             // Supply Raid (p. 180): at the end of the game the caches score.

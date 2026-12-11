@@ -104,6 +104,7 @@ public enum ActionsTaken
     WhatIsYours = 67108864, // rules 1.1 What is Yours is Mine, a Cast Spell ACTION (U166)
     ExquisitePain = 134217728, // rules 1.1 Exquisite Pain, a Cast Spell ACTION (U166)
     CovetedPosition = 268435456, // rules 1.1 Coveted Position, a Cast Spell ACTION (U166)
+    ClaimRelic = 536870912, // Relic Hunt Claim Reliquary ACTION (U177)
 }
 
 public enum RollStage
@@ -154,6 +155,7 @@ public enum SelfActionKind
     ElementGas,        // rules 1.1 (U157): Elemental Change ACTION, to GAS
     ElementShrapnel,   // rules 1.1 (U157): Elemental Change ACTION, to SHRAPNEL
     Mend,              // rules 1.1 (U163): the Al-inbiq Kit, with a Target: itself or a friendly ARTIFICIAL model within 1"
+    ClaimRelic,        // Relic Hunt (U177): Claim Reliquary ACTION, any model within 1" of a Reliquary
 }
 
 public enum AttackKind
@@ -353,6 +355,14 @@ public sealed record MatchState
     // every other scenario, and before the roles are known.
     public RaidState? Raid { get; init; }
 
+    // Reinforcements (U176, U177): whose Turn's reinforcements are over, and this Turn's wave.
+    public ReinforcementState Reinforcing { get; init; } = new();
+
+    // Relic Hunt (U177): the Reliquaries claimed this Turn (cleared when a Turn starts); RelicsScoredTurn the last Turn
+    // whose claims have scored.
+    public ImmutableArray<RelicClaim> RelicClaims { get; init; } = [];
+    public int RelicsScoredTurn { get; init; }
+
     // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
     public bool PrioritiesRevealed { get; init; }
     public ImmutableArray<string> Duds { get; init; } = [];
@@ -496,17 +506,21 @@ public sealed record LedgeOwed(ModelId Model, ModelId? Cause);
 // Mud).
 public sealed record LedgeFall(ModelId Model, string Tower, Length Drop, ModelId? Cause, bool OnObjective);
 
-// Supply Raid (U176). AttackerExtra is the attacker's D3 of extra models at deployment (0 until rolled);
-// ReinforcedTurn the last Turn whose reinforcements are over; Wave this Turn's reinforcements while they are set up.
+// Supply Raid (U176). AttackerExtra is the attacker's D3 of extra models at deployment (0 until rolled).
 public sealed record RaidState(Seat Attacker)
 {
     public Seat Defender => Attacker.Opponent();
     public ImmutableArray<SupplyCache> Caches { get; init; } = [];
     public int AttackerExtra { get; init; }
-    public int ReinforcedTurn { get; init; }
-    public ReinforcementWave? Wave { get; init; }
     public bool Scored { get; init; }
 }
+
+// Reinforcements (Supply Raid U176, Relic Hunt U177): ReinforcedTurn the last Turn whose reinforcements are over; Wave
+// this Turn's reinforcements while they are set up.
+public sealed record ReinforcementState(int ReinforcedTurn = 0, ReinforcementWave? Wave = null);
+
+// Relic Hunt (U177): a Reliquary claimed this Turn, by which seat and model.
+public sealed record RelicClaim(string Relic, Seat Seat, ModelId Model);
 
 public sealed record SupplyCache(string Id, Point2 At, bool Destroyed = false);
 

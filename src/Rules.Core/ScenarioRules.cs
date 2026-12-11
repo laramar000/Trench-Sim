@@ -33,6 +33,10 @@ public sealed record ScenarioRules(
         {
             return GreatWarRules(setup);
         }
+        if (setup?.Scenario is not null && RelicHunt.Is(setup))
+        {
+            return RelicHuntRules(setup);
+        }
         if (setup?.Scenario is not null && SupplyRaid.Is(setup))
         {
             return SupplyRaidRules(setup);
@@ -131,6 +135,34 @@ public sealed record ScenarioRules(
             "A cache is a point. Its attack's Success Roll uses the model's and the weapon's own DICE and Long Range for a shot; no Blood Markers are offered and it is not Risky (U176).",
             "Rampage is the attacker's second destroyed cache; Stop Them! counts an enemy partly or wholly in the defender's zone (U176).",
             "Not built: Victory or Death (campaigns only).",
+            "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U177: Scenario III.
+    private static ScenarioRules RelicHuntRules(MatchSetup setup) => new(
+        RelicHunt.ScenarioId,
+        "Relic Hunt (Scenario III)",
+        RelicHunt.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "Six Reliquary Markers: Reliquaries 1 and 2 are removed at the end of Turn 1, 3 and 4 at the end of Turn 2.",
+            "Claim Reliquary ACTION: a model within 1\" of a Reliquary makes a Success Roll; on a Success it is claimed for its side for the rest of the Turn, and no one may claim it again that Turn.",
+            $"Each player sets up at most {RelicHunt.DeployCap} models (a base of 40 mm or larger counts as 2); the rest are reinforcements. INFILTRATORS deploy normally.",
+            "At the start of each Turn the roll-off winner rolls a D3: each player may set up that many reinforcements, alternately, the winner first, touching the table edge, wholly within its zone and more than 8\" from every enemy model.",
+            "To the Death: neither side takes Morale Checks or may flee.",
+            $"At the end of Turns 1 to 3 each Reliquary claimed scores 1 VP (at most {RelicHunt.MaxEarlyPoints} a Turn); at the end of Turn 4, {RelicHunt.LatePoints} VP each.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield once the Turn's reinforcements are in loses at once.",
+        ],
+        [
+            "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U177).",
+            "A Reliquary is a point; within 1\" is measured from the model's base (U177).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
         ]);

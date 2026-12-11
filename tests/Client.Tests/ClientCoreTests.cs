@@ -91,6 +91,7 @@ public class ClientCoreTests
         seen.TryAdd(typeof(ReinforcementsDone), new ReinforcementsDone(2));
         seen.TryAdd(typeof(CacheAttacked), new CacheAttacked(new ModelId("a1"), "cache-1", AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));
         seen.TryAdd(typeof(CachesScored), new CachesScored(2, 8));
+        seen.TryAdd(typeof(RelicsScored), new RelicsScored(2, 3, 1));
         // No bot warband has a BLAST or SCATTER weapon (roster stages R4b, R4c).
         seen.TryAdd(typeof(BlastHit), new BlastHit(new ModelId("a1"), new ModelId("b1"), [new ModelId("b1"), new ModelId("b2")]));
         seen.TryAdd(typeof(AttackScattered), new AttackScattered(new ModelId("a1"), new ModelId("b1"), Previews.PointAt(20, 8), 3, [new ModelId("b2")]));

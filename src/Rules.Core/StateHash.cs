@@ -226,6 +226,8 @@ public static class StateHash
         Optional("deeds.unseen", !d.UnseenAtStart.IsEmpty, Ids(d.UnseenAtStart));
         Optional("deeds.riskyPassed", d.RiskyPassed > 0, d.RiskyPassed);
         Optional("deeds.summits", !d.Summits.IsEmpty, string.Join(",", d.Summits));
+        Optional("deeds.inCover", d.ShotInCover, true);
+        Optional("deeds.relics", !d.RelicsClaimed.IsEmpty, string.Join(",", d.RelicsClaimed));
         // U174: a Top Priority pick is secret, so only whether it was made is written (every view hashes the same).
         Optional("priority.one", state.One.PriorityChosen, true);
         Optional("priority.two", state.Two.PriorityChosen, true);
@@ -233,10 +235,17 @@ public static class StateHash
         // U176: Supply Raid.
         if (state.Raid is { } raid)
         {
-            Line(sb, "raid", $"{raid.Attacker};{raid.AttackerExtra};{raid.ReinforcedTurn};{raid.Scored};"
-                + (raid.Wave is { } w ? $"{w.Limit}:{w.First}:{w.One}:{w.Two}:{w.Last?.ToString() ?? "-"}" : "-"));
+            Line(sb, "raid", $"{raid.Attacker};{raid.AttackerExtra};{raid.Scored}");
             Optional("raid.caches", !raid.Caches.IsEmpty, string.Join(";", raid.Caches.Select(c => $"{c.Id}@{Point(c.At)}:{c.Destroyed}")));
         }
+        // U176, U177: reinforcements; U177: Relic Hunt's claims.
+        if (Scenarios.Reinforcements.Uses(state.Setup))
+        {
+            var rf = state.Reinforcing;
+            Line(sb, "reinforcing", $"{rf.ReinforcedTurn};" + (rf.Wave is { } w ? $"{w.Limit}:{w.First}:{w.One}:{w.Two}:{w.Last?.ToString() ?? "-"}" : "-"));
+        }
+        Optional("relics", !state.RelicClaims.IsEmpty, string.Join(";", state.RelicClaims.Select(c => $"{c.Relic}:{c.Seat}:{c.Model.Value}")));
+        Optional("relics.scored", state.RelicsScoredTurn > 0, state.RelicsScoredTurn);
 
         foreach (var seat in new[] { state.One, state.Two })
         {

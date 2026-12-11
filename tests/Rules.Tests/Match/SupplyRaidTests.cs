@@ -114,7 +114,7 @@ public class SupplyRaidTests
         Deploy(play, 6, 1, 6); // Turn 1: seat One wins the reinforcements roll-off, D3 = 3
         Assert.Equal(7, play.State.Models.Count(m => m.Seat == Seat.One && m.Deployed));
         Assert.Equal(6, play.State.Models.Count(m => m.Seat == Seat.Two && m.Deployed));
-        Assert.Equal(new ReinforcementWave(3, Seat.One), play.State.Raid!.Wave);
+        Assert.Equal(new ReinforcementWave(3, Seat.One), play.State.Reinforcing.Wave);
         Assert.Equal(new PendingDecision(DecisionKind.Reinforce, Seat.One), play.State.Pending);
 
         // Touching the edge, wholly in the zone, more than 8" from every enemy.
@@ -125,7 +125,7 @@ public class SupplyRaidTests
         // Seat One has run out; seat Two goes on to the limit.
         play.Do(new Reinforce(Seat.Two, new ModelId("B8"), P("35.5", "35.5")));
         Assert.Contains(play.Log, e => e is ReinforcementsDone { Turn: 1 });
-        Assert.Null(play.State.Raid!.Wave);
+        Assert.Null(play.State.Reinforcing.Wave);
         Assert.Equal(Phase.Initiative, play.State.Phase);
         Assert.True(play.State.Models.All(m => m.Deployed));
     }

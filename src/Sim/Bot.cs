@@ -151,7 +151,7 @@ public sealed class Bot(Random rng)
     {
         var scenario = state.Setup!.Scenario!;
         var seat = NextDeployer(state);
-        var model = state.Models.First(m => m.Seat == seat && !m.Deployed);
+        var model = state.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(state, m));
         var zone = scenario.Battlefield.Zone(state.SeatFor(seat).ZoneId!)!.Area.Bounds;
         var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius.Thousandths;
         var lowX = zone.Min.X.Thousandths + radius;
@@ -198,6 +198,11 @@ public sealed class Bot(Random rng)
             }
         }
         var profile = state.Setup!.ProfileOf(model.Id)!;
+        // Relic Hunt (U177): claim a Reliquary within reach first (the rules refuse it elsewhere).
+        if (Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !state.Actions.HasFlag(ActionsTaken.ClaimRelic))
+        {
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.ClaimRelic);
+        }
         // Roster stage R5h (U113): a model with a Medi-kit treats itself or a friend first, when it can (no random
         // numbers are drawn here, so setups without one play as before).
         if (profile.Treats && !state.Actions.HasFlag(ActionsTaken.Treat))
@@ -557,6 +562,12 @@ public sealed class Bot(Random rng)
     private Point2 Goal(MatchState state, ModelState model)
     {
         var scenario = state.Setup!.Scenario!;
+        // Relic Hunt (U177): most of the time, the nearest Reliquary nobody has claimed this Turn.
+        if (Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && rng.Next(100) < 60
+            && Rules.Core.Scenarios.RelicHunt.Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id)).Select(r => r.At).ToList() is { Count: > 0 } relics)
+        {
+            return relics.OrderBy(r => Distance2(r, model.Position!.Value)).First();
+        }
         // Supply Raid (U176): the attacker heads for the nearest intact cache most of the time.
         if (state.Raid is { } raid && raid.Attacker == model.Seat && raid.Caches.Any(c => !c.Destroyed) && rng.Next(100) < 60)
         {
