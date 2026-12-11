@@ -11,10 +11,9 @@ namespace Rules.Core.Scenarios;
 // Objective (DecisionKind.TopPriority). Victory Points: 2 for each Objective controlled at the end of each Turn; 1 each
 // time a model takes an enemy Out of Action with a Melee Attack that has the Diving Charge modifier; at the end of the
 // game 3 for controlling the opponent's Top Priority and 3 for controlling one's own (PrioritiesScored); 1 per
-// Glorious Deed (Death From Above, Down with You, King of the Hill). INFILTRATORS set up by their own rule not within
-// 3" of an Objective.
-// Not built: Back to the Mud (nothing in the engine makes an enemy fall), Victory or Death (campaigns only), the
-// terrain roll-off (the map is fixed).
+// Glorious Deed (Back to the Mud via the ledge Fall, U175; Death From Above, Down with You, King of the Hill). INFILTRATORS
+// set up by their own rule not within 3" of an Objective.
+// Not built: Victory or Death (campaigns only), the terrain roll-off (the map is fixed).
 public static class HighGround
 {
     public const string ScenarioId = CampaignTables.HighGround;

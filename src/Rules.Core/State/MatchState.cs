@@ -414,6 +414,13 @@ public sealed record MatchState
     // player is asked, in order, whether it bursts. Hashed when set.
     public ImmutableArray<ModelId> GutsOwed { get; init; } = [];
 
+    // U175: models just taken Down by a ledge, in order, each with the enemy model that took it Down (if one did); each
+    // makes its ledge Success Roll next. LedgeFall: a model that failed it and dropped 3" or more, whose Fall's Injury
+    // Roll comes next.
+    public ImmutableArray<LedgeOwed> LedgesOwed { get; init; } = [];
+
+    public LedgeFall? LedgeFall { get; init; }
+
     // U173: models whose Diving Charge succeeded: +1 DICE to the Success Roll of their next Melee Attack. Hashed when set.
     public ImmutableArray<ModelId> DiveBonus { get; init; } = [];
 
@@ -475,3 +482,10 @@ public sealed record MatchState
 // Rules 1.1 (U159): the Injury Roll rolled for Target before its player answers the Oracle Beast Cloak question; Asked
 // once answered, Cloaked when the spell was cast (the result becomes No Effect).
 public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false);
+
+// U175: a model taken Down within 1" of a ledge, owed its ledge Success Roll; Cause is the enemy model that took it Down.
+public sealed record LedgeOwed(ModelId Model, ModelId? Cause);
+
+// U175: a ledge Fall of 3" or more, owed its Injury Roll. OnObjective: the tower it fell from is an Objective (Back to the
+// Mud).
+public sealed record LedgeFall(ModelId Model, string Tower, Length Drop, ModelId? Cause, bool OnObjective);

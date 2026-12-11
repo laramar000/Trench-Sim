@@ -55,6 +55,7 @@ public static class EventModels
             DiveDeclared d => [d.Model],
             DiveDeclined d => [d.Model],
             DiveRolled d => [d.Model],
+            LedgeRolled l => [l.Model],
             ModelFell f => [f.Model],
             InjuryForeseen f => [f.Target],
             VanishDeclared v => [v.Model],

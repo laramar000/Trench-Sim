@@ -75,6 +75,7 @@ public class ClientCoreTests
         seen.TryAdd(typeof(MineExploded), new MineExploded(new ModelId("a1"), "mine-3", Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2))));
         // Falls and Diving Charges (U172, U173): no bot map has a tower 3" or taller.
         seen.TryAdd(typeof(ModelFell), new ModelFell(new ModelId("a1"), "tower-s", Rules.Core.Geometry.Length.FromInches(6), Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2), 2)));
+        seen.TryAdd(typeof(LedgeRolled), new LedgeRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));
         seen.TryAdd(typeof(DiveDeclared), new DiveDeclared(new ModelId("a1")));
         seen.TryAdd(typeof(DiveDeclined), new DiveDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(DiveRolled), new DiveRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));

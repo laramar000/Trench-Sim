@@ -1578,6 +1578,36 @@ public static partial class TurnSequence
 
     // After a mid-move injury: the match ends when the warband has no model left, or the activation ends when the model
     // was taken Down or Out of Action (p. 49).
+    // U175 (core rules p. 42): the ledge Success Roll of the next model owed one, or the Injury Roll of a ledge Fall of 3"
+    // or more (made as against a model not yet Down: it Falls, then is Down).
+    private static void AdvanceLedge(Run run, MatchState s, IDiceSource dice)
+    {
+        if (s.LedgeFall is { } falling)
+        {
+            var faller = s.FindModel(falling.Model)!;
+            var armour = s.Setup!.ProfileOf(faller.Id)!.Armour;
+            var injury = InjuryRoll.Roll(dice, Towers.FallDice(falling.Drop), 0, [armour], targetAlreadyDown: false);
+            var fell = new ModelFell(faller.Id, falling.Tower, falling.Drop, injury)
+            {
+                Tough = Reducer.ToughSaves(s, faller, injury.Outcome),
+                Spared = Reducer.MementoSaves(s, faller, injury.Outcome),
+            };
+            run.Emit(fell with { Warded = Reducer.Wards(s, faller, fell.ResultMarkers) });
+            if (run.State.FindModel(faller.Id)!.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, faller.Seat)
+                && run.State.Phase != Phase.Ended)
+            {
+                run.Emit(new MatchEnded(faller.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+            }
+            return;
+        }
+        var model = s.FindModel(s.LedgesOwed[0].Model)!;
+        var check = SuccessRoll.Roll(dice);
+        run.Emit(new LedgeRolled(model.Id, check)
+        {
+            Landing = check.Outcome == SuccessOutcome.Failure ? Board.LedgeOf(s, model)?.Landing : null,
+        });
+    }
+
     private static void EndIfFallen(Run run, ModelState model)
     {
         var hurt = run.State.FindModel(model.Id)!;

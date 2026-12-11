@@ -83,7 +83,9 @@ public class ShotGuideTests
                 Assert.Equal(declared.PenaltyDice, preview.Dice!.HitPenalty);
                 Assert.Equal(declared.BonusDice, preview.Dice.HitBonus);
                 Assert.Equal(declared.LongRange, preview.Facts.Any(f => f.StartsWith("Long range", StringComparison.Ordinal)));
-                Assert.Equal(9, preview.Rays.Count);
+                // The nine rays, and (U95) the gap search's extra rays only when all nine are blocked.
+                Assert.True(preview.Rays.Count == 9 || (preview.Rays.Count > 9 && preview.Rays.Take(9).All(r => r.BlockedBy is not null)),
+                    $"{preview.Rays.Count} rays, {preview.Rays.Take(9).Count(r => r.BlockedBy is null)} of the nine clear");
                 shots++;
             }
         }

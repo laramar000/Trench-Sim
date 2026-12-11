@@ -57,11 +57,11 @@ a rule that 1.1 changed names this file instead.
 | Trench Warfare: 5 turns, a 6th on a 3+ | Length roll at the end of Turn 5; Turn 6 on a 3+ (U134) | Done |
 | Trench Warfare: the defender chooses half ducats or half Field Strength | Forces are not built | Not modelled |
 | Victory or Death deed in every scenario | Campaign games only | Not modelled |
-| Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above not built (no Diving Charge) | Partly |
+| Scenario IX, Fields of Glory | Built (U169): its own map, deeds and points; Death From Above built with the Diving Charge (U173, U174) | Done |
 | Scenario XII, Great War | Built (U171): no Objectives or deeds, five Turns, no Morale Checks, VP for enemy models taken Out of Action by Cost (ducats / 10 + Glory / 3, rounded up); playable with rosters | Done |
-| Scenario XI, The High Ground | Built (U174): five Objective towers (centre tallest), control by models on or within 1" (models on top win), secret Top Priority picks worth 3 + 3 at the end, 1 VP per Diving Charge kill, deeds Death From Above, Down with You, King of the Hill. Not built: Back to the Mud, Victory or Death (campaign). |
+| Scenario XI, The High Ground | Built (U174): five Objective towers (centre tallest), control by models on or within 1" (models on top win), secret Top Priority picks worth 3 + 3 at the end, 1 VP per Diving Charge kill, deeds Death From Above, Down with You, King of the Hill, and Back to the Mud (U175, the ledge Fall). Not built: Victory or Death (campaign). |
 | Roster matches in other scenarios | Built (U171): the scenario chosen in the list (or the map's) is played with rosters: Claim No Man's Land, Trench Warfare, Fields of Glory, Great War | Done |
-| Scenarios II, III, V to VIII, X, XI | Not built: each needs a new system (gun batteries and secret marks, relics, a train, a dragon, supply crates, tunnels, gas, towers 6" tall with secret picks) | Not modelled |
+| Scenarios II, III, V to VIII, X | Not built: each needs a new system (gun batteries and secret marks, relics, a train, a dragon, supply crates, tunnels, gas) | Not modelled |
 
 ## Stage 4: battlekit and warbands (roster data)
 

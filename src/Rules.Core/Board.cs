@@ -149,6 +149,44 @@ internal static class Board
             : null;
     }
 
+    // U175 (core rules p. 42, Down Results): a model on a tower's platform with its base within 1" of the platform's edge
+    // stands by a ledge. Its Fall lands it on the ground just outside the nearest side, square to it (the first flat
+    // surface beneath where it fell from); a nearer side that is blocked gives way to the next one, and with every side
+    // blocked there is nowhere to fall to (Landing null). Null when the model is not by a ledge.
+    public static readonly Length LedgeReach = Length.Inch;
+
+    public static (TerrainBlock Tower, Point2? Landing)? LedgeOf(MatchState state, ModelState model)
+    {
+        if (model.Position is not { } at || ScenarioOf(state) is not { } scenario || Towers.TowerAt(scenario.Battlefield, at) is not { } tower
+            || state.Setup!.ProfileOf(model.Id) is not { } profile)
+        {
+            return null;
+        }
+        var r = tower.Footprint.Bounds;
+        var radius = profile.BaseRadius;
+        var sides = new (Length Gap, Point2 Landing)[]
+        {
+            (at.X - r.Min.X - radius, new Point2(r.Min.X - radius, at.Y)),
+            (r.Max.X - at.X - radius, new Point2(r.Max.X + radius, at.Y)),
+            (at.Y - r.Min.Y - radius, new Point2(at.X, r.Min.Y - radius)),
+            (r.Max.Y - at.Y - radius, new Point2(at.X, r.Max.Y + radius)),
+        };
+        if (sides.Min(s => s.Gap) > LedgeReach)
+        {
+            return null;
+        }
+        var others = AllBodies(state, model.Id);
+        foreach (var side in sides.OrderBy(s => s.Gap.Thousandths))
+        {
+            var body = new ModelBody(model.Id.Value, side.Landing, radius);
+            if (Placement.Check(scenario.Battlefield, body, others).IsLegal)
+            {
+                return (tower, side.Landing);
+            }
+        }
+        return (tower, null);
+    }
+
     // Rules 1.1 (U161): Left-Hand Path: the model reappears within 24" of where it stands (centre to centre), set up as any
     // model is and more than 1" from every enemy; it need not touch terrain. Null when it may reappear at At.
     public static readonly Length VanishReach = Length.FromInches(24);

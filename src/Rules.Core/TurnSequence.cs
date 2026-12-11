@@ -598,6 +598,13 @@ public static partial class TurnSequence
             return false;
         }
 
+        // U175: a model taken Down within 1" of a ledge rolls before anything else goes on; a failure Falls.
+        if (s.LedgeFall is not null || !s.LedgesOwed.IsDefaultOrEmpty)
+        {
+            AdvanceLedge(run, s, dice);
+            return true;
+        }
+
         if (s.MineStop is { } stop)
         {
             return AdvanceMine(run, s, stop, dice);

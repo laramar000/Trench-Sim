@@ -123,7 +123,8 @@ public sealed record ScenarioRules(
             "The table, zones and towers are a fixed layout; the terrain roll-off is not played (U174).",
             "INFILTRATORS set up outside their zone by their own rule may not be within 3\" of an Objective.",
             "When both players pick the same Top Priority, the warband that controls it scores both bonuses (U174).",
-            "Not built: Back to the Mud (nothing in the game makes an enemy fall) and Victory or Death (campaigns only).",
+            "A model taken Down within 1\" of a tower's edge rolls first; on a failure it falls to the ground beside it (U175).",
+            "Not built: Victory or Death (campaigns only).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
         ]);

@@ -168,3 +168,11 @@ public sealed record MoveResumed : GameEvent
     public ModelId Model { get; }
     public ImmutableArray<Point2> Path { get; }
 }
+
+// U175 (core rules p. 42): the Success Roll for a model taken Down within 1" of a ledge. On a Failure it Falls from the
+// nearest ledge to Landing (the ground beside it; null when every side is blocked and it stays), and a drop of 3" or more
+// is followed by a ModelFell; it is Down either way.
+public sealed record LedgeRolled(ModelId Model, SuccessRollResult Check) : GameEvent
+{
+    public Point2? Landing { get; init; }
+}

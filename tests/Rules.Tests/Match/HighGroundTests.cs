@@ -50,7 +50,7 @@ public class HighGroundTests
     {
         var play = new BoardPlay(1, null, HighGround.TurnLimit, Map(), HighGround.ScenarioId);
         Assert.Contains(HighGround.ScenarioId, CampaignTables.Built);
-        Assert.Equal([GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill], Deeds.For(play.Setup).AsEnumerable());
+        Assert.Equal([GloriousDeed.BackToTheMud, GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill], Deeds.For(play.Setup).AsEnumerable());
         var card = ScenarioRules.Of(play.Setup)!;
         Assert.Equal(HighGround.ScenarioId, card.Id);
         Assert.Equal(5, card.ObjectiveIds.Count);
@@ -161,7 +161,7 @@ public class HighGroundDiveTests
 // U174: the deeds that need the towers, set up directly (the bots seldom climb).
 public class HighGroundDeedTests
 {
-    private static Scenario Map() => Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.HighGroundMap + ".json")).ToScenario();
+    internal static Scenario Map() => Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.HighGroundMap + ".json")).ToScenario();
 
     [Fact]
     [Trait("Rule", "The High Ground p. 194: King of the Hill: a model has been on all five Objectives")]

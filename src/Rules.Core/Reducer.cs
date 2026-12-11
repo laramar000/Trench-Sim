@@ -146,6 +146,7 @@ public static class Reducer
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
             HexTaken x => OnHexTaken(state, x),
+            LedgeRolled x => OnLedgeRolled(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
@@ -157,6 +158,8 @@ public static class Reducer
         next = Absorbs(state, next);
         // Rules 1.1 (U164): a move that ended within 3" of an enemy Bursting Gut.
         next = GutsDue(e, next);
+        // U175: a model this event took Down within 1" of a ledge.
+        next = LedgesDue(state, e, next);
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
         next = WarScore(state, next);
         // The High Ground (U174): an enemy taken Out of Action by a Diving Charge's Melee Attack scores 1.
@@ -2219,6 +2222,73 @@ public static class Reducer
 
     private static readonly Length GutReach = Length.FromInches(3);
 
+    // U175 (core rules p. 42): each model this event took Down while within 1" of a ledge owes its ledge Success Roll, with
+    // the enemy model whose roll or activation took it Down (the attacker first, else the active model). An owed model
+    // that is no longer Down (taken Out of Action meanwhile) owes it no more.
+    private static MatchState LedgesDue(MatchState before, GameEvent e, MatchState next)
+    {
+        var owed = next.LedgesOwed.IsDefault ? [] : next.LedgesOwed;
+        if (next.Setup?.Scenario is null || next.Phase == Phase.Ended)
+        {
+            return owed.IsEmpty ? next : next with { LedgesOwed = [] };
+        }
+        var kept = owed.Where(o => next.FindModel(o.Model) is { Status: ModelStatus.Down, Position: not null }).ToImmutableArray();
+        if (e is not LedgeRolled)
+        {
+            foreach (var model in next.Models)
+            {
+                if (model.Status == ModelStatus.Down && before.FindModel(model.Id) is { Status: ModelStatus.Standing }
+                    && !kept.Any(o => o.Model == model.Id) && Board.LedgeOf(next, model) is not null)
+                {
+                    kept = kept.Add(new LedgeOwed(model.Id, LedgeCause(before, model)));
+                }
+            }
+        }
+        return kept.SequenceEqual(owed) ? next : next with { LedgesOwed = kept };
+    }
+
+    private static ModelId? LedgeCause(MatchState before, ModelState fallen)
+    {
+        foreach (var id in new[] { before.InProgress?.Actor, before.ActiveModel })
+        {
+            if (id is { } cause && before.FindModel(cause) is { } causer && causer.Seat != fallen.Seat)
+            {
+                return cause;
+            }
+        }
+        return null;
+    }
+
+    // U175: the ledge Success Roll (a plain roll: it is made before the model is Down). A Failure moves it to the ground
+    // beside the nearest open side; a drop of 3" or more owes the Fall's Injury Roll (ModelFell) next.
+    private static MatchState OnLedgeRolled(MatchState state, LedgeRolled e)
+    {
+        Require(!state.LedgesOwed.IsDefaultOrEmpty && state.LedgesOwed[0].Model == e.Model && state.Pending is null && state.LedgeFall is null,
+            "Only the model next owed a ledge roll makes one.");
+        Require(e.Check.NetDice == 0 && !e.Check.Risky, "A ledge roll is a plain Success Roll.");
+        var owed = state.LedgesOwed[0];
+        var model = state.FindModel(e.Model)!;
+        var rest = state with { LedgesOwed = state.LedgesOwed.RemoveAt(0) };
+        var ledge = Board.LedgeOf(state, model);
+        Require(ledge is not null, "The model must stand within 1\" of a ledge.");
+        if (e.Check.Outcome != Dice.SuccessOutcome.Failure)
+        {
+            Require(e.Landing is null, "A model that passes its ledge roll stays where it is.");
+            return rest;
+        }
+        Require(e.Landing == ledge!.Value.Landing, "A model that fails its ledge roll Falls to the ground beside the nearest open side.");
+        if (e.Landing is not { } landing)
+        {
+            return rest;
+        }
+        var tower = ledge.Value.Tower;
+        var moved = TurnRules.WithModel(rest, model with { Position = landing });
+        var drop = tower.Climb!.Height;
+        return drop >= Towers.FallHeight
+            ? moved with { LedgeFall = new LedgeFall(model.Id, tower.Id, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(tower.Id)) }
+            : moved;
+    }
+
     private static MatchState OnGutSpent(MatchState state, GutSpent e)
     {
         Require(state.InProgress is { Stage: RollStage.InjuryRoll } p && BearerTakenOut(state, p) && p.Actor == e.Model && p.Target == e.Model && p.BlastQueue.IsDefaultOrEmpty,
@@ -3493,18 +3563,26 @@ public static class Reducer
     // model's armour as usual, no Blood Markers spent (there is no attacker).
     private static MatchState OnModelFell(MatchState state, ModelFell e)
     {
-        Require(state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Fall > Length.Zero
-            && stop.Current.Marker == e.Tower && stop.Current.Fall == e.Drop && state.Pending is null,
+        // U175: or the model that just failed its ledge roll (it Falls, then is Down: the roll is not against a Down model).
+        var ledge = state.LedgeFall is { } lf && lf.Model == e.Model && lf.Tower == e.Tower && lf.Drop == e.Drop && state.Pending is null;
+        Require(ledge || (state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Fall > Length.Zero
+            && stop.Current.Marker == e.Tower && stop.Current.Fall == e.Drop && state.Pending is null),
             "Only the model that just jumped down 3\" or more Falls.");
         var model = state.FindModel(e.Model)!;
         var armour = state.Setup!.ProfileOf(e.Model)!.Armour;
-        Require(e.Injury.NetDice == Towers.FallDice(e.Drop) && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([armour]) && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down),
+        Require(e.Injury.NetDice == Towers.FallDice(e.Drop) && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([armour]) && e.Injury.TargetAlreadyDown == (!ledge && model.Status == ModelStatus.Down),
             "A Fall's Injury Roll has +1 INJURY DICE for every full 3\" and only the model's armour.");
         Require(e.Tough == ToughSaves(state, model, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
         Require(e.Spared == MementoSaves(state, model, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, model, e.ResultMarkers), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        if (ledge)
+        {
+            // Then taken Down, whatever the roll said short of Out of Action.
+            var down = hurt.Status == ModelStatus.OutOfAction ? hurt : hurt with { Status = ModelStatus.Down };
+            return TurnRules.WithModel(state, down) with { LedgeFall = null };
+        }
         return TurnRules.WithModel(state, hurt) with
         {
             MineStop = hurt.Status == ModelStatus.Standing ? state.MineStop! with { Live = false } : null,

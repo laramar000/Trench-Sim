@@ -24,9 +24,9 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> FieldsDeeds =
         [GloriousDeed.DeathFromAbove, GloriousDeed.EliteHunter, GloriousDeed.NoEscape, GloriousDeed.PersonalRevenge, GloriousDeed.Reaper, GloriousDeed.RiskItAll, GloriousDeed.TheRealKiller, GloriousDeed.TrenchRaider];
 
-    // U174: Scenario XI, The High Ground (p. 194). Back to the Mud is left out: nothing in the engine makes an enemy fall.
+    // U174: Scenario XI, The High Ground (p. 194); Back to the Mud by the ledge Fall (U175).
     private static readonly ImmutableArray<GloriousDeed> HighGroundDeeds =
-        [GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill];
+        [GloriousDeed.BackToTheMud, GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill];
 
     public const int VictoryPoints = 1;
 
@@ -66,6 +66,7 @@ public static class Deeds
         GloriousDeed.DeathFromAbove => "Death From Above",
         GloriousDeed.DownWithYou => "Down with You",
         GloriousDeed.KingOfTheHill => "King of the Hill",
+        GloriousDeed.BackToTheMud => "Back to the Mud",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -90,6 +91,7 @@ public static class Deeds
         GloriousDeed.DeathFromAbove => "a model takes an enemy model Out of Action with a Melee Attack that has the Diving Charge modifier",
         GloriousDeed.DownWithYou => "a model on an Objective takes Out of Action, with a Ranged Attack, an enemy model on a different, higher Objective",
         GloriousDeed.KingOfTheHill => "a model has stood on all five Objectives",
+        GloriousDeed.BackToTheMud => "a model takes an enemy model on an Objective Down by its ledge, and the enemy Falls off it Out of Action",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -130,6 +132,12 @@ public static class Deeds
             {
                 Complete(GloriousDeed.RiskItAll, after.FindModel(risky.Model)!.Seat, risky.Model);
             }
+        }
+        // U175 Back to the Mud: the Fall off an Objective's ledge that an enemy model caused took the model Out of Action.
+        if (e is ModelFell fell && before.LedgeFall is { OnObjective: true, Cause: { } cause } ledge && ledge.Model == fell.Model
+            && after.FindModel(fell.Model) is { Status: ModelStatus.OutOfAction } && after.FindModel(cause) is { } causer)
+        {
+            Complete(GloriousDeed.BackToTheMud, causer.Seat, cause);
         }
         switch (e)
         {

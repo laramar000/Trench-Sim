@@ -25,6 +25,7 @@ public enum GloriousDeed
     DeathFromAbove,        // Scenarios IX and XI: a Melee Attack with the Diving Charge modifier takes an enemy Out of Action (U174)
     DownWithYou,           // Scenario XI: a model on an Objective shoots Out of Action an enemy on a different, higher one (U174)
     KingOfTheHill,         // Scenario XI: a model has stood on all five Objectives (U174)
+    BackToTheMud,          // Scenario XI: an enemy on an Objective Falls off its ledge Out of Action (U175)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

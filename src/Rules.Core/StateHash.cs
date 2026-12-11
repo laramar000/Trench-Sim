@@ -114,6 +114,14 @@ public static class StateHash
         {
             Line(sb, "gutsOwed", string.Join(";", state.GutsOwed.Select(m => m.Value)));
         }
+        if (!state.LedgesOwed.IsDefaultOrEmpty)
+        {
+            Line(sb, "ledgesOwed", string.Join(";", state.LedgesOwed.Select(o => $"{o.Model.Value}>{o.Cause?.Value}")));
+        }
+        if (state.LedgeFall is { } ledgeFall)
+        {
+            Line(sb, "ledgeFall", $"{ledgeFall.Model.Value};{ledgeFall.Tower};{ledgeFall.Drop.Thousandths};{ledgeFall.Cause?.Value};{ledgeFall.OnObjective}");
+        }
         if (!state.DiveBonus.IsDefaultOrEmpty)
         {
             Line(sb, "diveBonus", string.Join(";", state.DiveBonus.Select(m => m.Value)));

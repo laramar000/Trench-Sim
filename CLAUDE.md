@@ -1142,3 +1142,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   redacted on rejoin too): no fault. Pass 2: 400 more bot matches on the map (seeds 21-220, Runner invariants and replay):
   all end, 4 charges down a tower, 2 falls. Hot-seat UI group with `--scenario ranged-high-ground` (Linux, xvfb): 47 PASS,
   0 FAIL; both seats were asked for and answered the Top Priority in the window.
+- 2026-12-10 (Stop hook: Back to the Mud and the other scenarios): U175 ledge falls (core rules p. 42): a model taken Down
+  on a tower within 1" of its edge makes a plain Success Roll (`LedgeRolled`, `MatchState.LedgesOwed` from the post-hook
+  `Reducer.LedgesDue`, rolled first in `Advance` via `AdvanceLedge`); a failure moves it to the ground beside the nearest
+  open side (`Board.LedgeOf`), a 3"+ drop then makes `ModelFell` through `MatchState.LedgeFall` (rolled as not yet Down,
+  then Down). Back to the Mud (`GloriousDeed.BackToTheMud`, High Ground) when that Fall off an Objective takes it Out of
+  Action and an enemy caused it. `ModelFell` text now "falls N from X". Tests `LedgeTests` (5). `ShotGuideTests` allowed the
+  U95 gap-search rays (27 rays when all nine are blocked): bot matches on the 2" tower layout now reach that case.
+  Probe (not committed): 800 bot matches (High Ground and tower layout, seeds 300-499, both warband files): all end, 68
+  ledge rolls, 31 falls off, 3 falls of 3"+, 1 Back to the Mud. Essentials 2,631/0; Godot client builds.
