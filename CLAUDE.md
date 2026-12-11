@@ -1203,4 +1203,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   table is now rollable (all five built). Not built: Gun Battery, MG Emplacement, Deep Craters, Dangerous Fall. CLI `mark`,
   `asset`. Tests `HuntForHeroesTests` (12), `HuntForHeroesSoakTests` (40 bot matches, each seat's redacted view hashed
   against the full state every event: 160 marks, 34 marks out, fog 26, mud 15), `HuntWireTests`. Essentials 2,673/1
-  (AClientThatStopsReading, known flaky; rerun 3/3 PASS); Godot client builds; no UI check run yet.
+  (AClientThatStopsReading, known flaky; rerun 3/3 PASS); Godot client builds; pushed 2d1630d.
+  Hot-seat UI group with `--scenario ranged-hunt-for-heroes` (Linux, xvfb): 47 PASS, 0 FAIL; both seats were asked
+  for their secret Marks and Asset in the window. Not built (each needs a whole new system, flagged in
+  docs/rules-1.1.md): V Armoured Train (wagons, crates carried off the table), VI Dragon Hunt (neutral Dragon and
+  Peasants activated by either player), VIII From Below, X Don't Breathe (gas mines and clouds, bunkers, demo charges);
+  Victory or Death is campaign-only.
