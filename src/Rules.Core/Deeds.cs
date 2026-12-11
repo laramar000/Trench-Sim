@@ -40,6 +40,11 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
         [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot];
 
+    // U179: Scenario X, Don't Breathe (p. 189). Deep Breaths is not built: moving into a Gas Cloud's 6" only places a
+    // BLOOD MARKER as a model activates, which never takes a model Out of Action by itself.
+    private static readonly ImmutableArray<GloriousDeed> BreatheDeeds =
+        [GloriousDeed.BurningSight, GloriousDeed.Combustive, GloriousDeed.IronLungs, GloriousDeed.PoisonousRage];
+
     public const int VictoryPoints = 1;
 
     // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
@@ -91,6 +96,10 @@ public static class Deeds
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
         GloriousDeed.KillTheirLeaders => "Kill their Leaders",
+        GloriousDeed.BurningSight => "Burning Sight",
+        GloriousDeed.Combustive => "Combustive",
+        GloriousDeed.IronLungs => "Iron Lungs",
+        GloriousDeed.PoisonousRage => "Poisonous Rage",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -128,6 +137,10 @@ public static class Deeds
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
         GloriousDeed.KillTheirLeaders => "all of a warband's enemy Marks are taken Out of Action (claimed when the picks are revealed at the end)",
+        GloriousDeed.BurningSight => "a model sets off a Gas Cloud more than 14\" away and its explosion takes an enemy model Out of Action",
+        GloriousDeed.Combustive => "a model sets off a Gas Cloud whose explosion takes two or more enemy models Out of Action",
+        GloriousDeed.IronLungs => "a warband controls the same Bunker within 6\" of a Gas Cloud at the end of two Turns running",
+        GloriousDeed.PoisonousRage => "a model within 6\" of a Gas Cloud takes an enemy model Out of Action with a Melee Attack",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -142,6 +155,7 @@ public static class Deeds
         SupplyRaid.ScenarioId => RaidDeeds,
         RelicHunt.ScenarioId => RelicDeeds,
         HuntForHeroes.ScenarioId => HuntDeeds,
+        DontBreathe.ScenarioId => BreatheDeeds,
         _ => [],
     };
 
@@ -272,6 +286,32 @@ public static class Deeds
             case TurnStarted:
                 d = d with { MeleeTakedowns = [] };
                 break;
+            // U179 Iron Lungs: the Bunkers each seat holds inside a Gas Cloud's 6" as the Turn ends.
+            case TurnEnded when deeds.Contains(GloriousDeed.IronLungs) && !d.Done(GloriousDeed.IronLungs):
+                foreach (var bunker in DontBreathe.Bunkers(before))
+                {
+                    if (DontBreathe.Controller(before, bunker) is { } holder && before.GasClouds.Any(c => bunker.Footprint.CircleTouches(c.At, DontBreathe.GasReach)))
+                    {
+                        if (d.Lungs.Contains($"{holder}>{bunker.Id}>{before.Turn - 1}"))
+                        {
+                            Complete(GloriousDeed.IronLungs, holder, null);
+                        }
+                        d = d with { Lungs = d.Lungs.Add($"{holder}>{bunker.Id}>{before.Turn}") };
+                    }
+                }
+                break;
+            // U179 Burning Sight and Combustive: enemies of the model that set the Gas Cloud off, taken Out of Action by it.
+            case ExplosionInjury { Gas: true } x when before.Explosions is [{ Causer: { } setOff } blast, ..] && before.FindModel(setOff) is { } setter
+                && before.FindModel(x.Model) is { } caught && caught.Seat != setter.Seat && after.FindModel(x.Model) is { Status: ModelStatus.OutOfAction }:
+                if (blast.Far)
+                {
+                    Complete(GloriousDeed.BurningSight, setter.Seat, setter.Id);
+                }
+                if (blast.Killed + 1 >= 2)
+                {
+                    Complete(GloriousDeed.Combustive, setter.Seat, setter.Id);
+                }
+                break;
             case ActivationStarted x:
                 d = d with { ActiveBeganDown = false, RetreatingFrom = [], RetreatedFrom = [], ChargedInTrench = null, RiskyPassed = 0, UnseenAtStart = deeds.Contains(GloriousDeed.NoEscape) ? UnseenAtStart(before, x.Model) : [] };
                 break;
@@ -343,6 +383,10 @@ public static class Deeds
                         {
                             Complete(GloriousDeed.LordOfWar, attacker.Seat, attacker.Id);
                         }
+                    }
+                    if (attack.Kind == AttackKind.Melee && deeds.Contains(GloriousDeed.PoisonousRage) && DontBreathe.Breathes(before, attacker))
+                    {
+                        Complete(GloriousDeed.PoisonousRage, attacker.Seat, attacker.Id);
                     }
                     if (attack.Kind == AttackKind.Melee && attack.DiveAttack)
                     {

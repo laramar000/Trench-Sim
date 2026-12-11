@@ -99,6 +99,12 @@ public class ClientCoreTests
         seen.TryAdd(typeof(GasCloudRose), new GasCloudRose("gas-mine-3", "mine-3", Previews.PointAt(20, 12), [new ModelId("a1")]));
         seen.TryAdd(typeof(GasBreathed), new GasBreathed(new ModelId("a1")));
         seen.TryAdd(typeof(BunkersScored), new BunkersScored(4, 0));
+        seen.TryAdd(typeof(GasExploded), new GasExploded("gas-mine-1", Previews.PointAt(20, 20), new ModelId("a1"), [new ModelId("b1")]));
+        seen.TryAdd(typeof(ExplosionInjury), new ExplosionInjury(new ModelId("b1"), "gas-mine-1",
+            Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2), 2)) { Gas = true, Blown = 2 });
+        seen.TryAdd(typeof(DemoPlaced), new DemoPlaced(new ModelId("a1"), "bunker-1"));
+        seen.TryAdd(typeof(DemoDetonated), new DemoDetonated(new ModelId("a1"), "bunker-1", [new ModelId("b1")]));
+        seen.TryAdd(typeof(DemolitionsScored), new DemolitionsScored(2, Seat.One, 2));
         seen.TryAdd(typeof(MarksScored), new MarksScored([new ModelId("b1")], new ModelId("a1"), [], null, 2, 0));
         // No bot warband has a BLAST or SCATTER weapon (roster stages R4b, R4c).
         seen.TryAdd(typeof(BlastHit), new BlastHit(new ModelId("a1"), new ModelId("b1"), [new ModelId("b1"), new ModelId("b2")]));

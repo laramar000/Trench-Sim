@@ -95,6 +95,15 @@ public sealed class BattleEffectsTracker
             case MartyrdomTriggered m when At(after, m.Model) is { } bearer:
                 blasts.Add(new(BlastStyle.Martyrdom, bearer, MartyrdomRadius));
                 break;
+            case GasExploded g:
+                blasts.Add(new(BlastStyle.Mine, TablePoint.Of(g.At), MineBlastRadius));
+                break;
+            case ExplosionInjury x when x.Gas && !x.Negated:
+                markers.Add(new(x.Model, MarkerStyle.Fire));
+                break;
+            case DemoDetonated d when after.Setup?.Scenario?.Battlefield.Terrain.FirstOrDefault(t => t.Id == d.Bunker) is { } bunker:
+                blasts.Add(new(BlastStyle.Mine, TablePoint.Of(Rules.Core.Scenarios.DontBreathe.CentreOf(bunker)), MineBlastRadius));
+                break;
             case MineExploded x:
                 if ((_mines.TryGetValue(x.Marker, out var marker) ? marker : At(after, x.Model)) is { } where)
                 {

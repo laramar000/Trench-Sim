@@ -1676,6 +1676,77 @@ public static partial class TurnSequence
         });
     }
 
+    // Don't Breathe (U179): an attacking ELITE model's Demo Charge, placed on a Bunker it touches, then detonated (each an
+    // ACTION with no roll; one Demolition ACTION per activation).
+    private static Rejection? ValidateDemo(MatchState state, Seat seat, ModelId id, bool place)
+    {
+        if (ValidateActing(state, seat, id, out var model) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!Scenarios.DontBreathe.Is(state.Setup))
+        {
+            return new(ReasonCode.NoSuchAction, "Demo Charges are only in the Don't Breathe scenario.", Scenarios.DontBreathe.Ref);
+        }
+        if (state.Actions.HasFlag(ActionsTaken.Demolition))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "A model places or detonates a Demo Charge once per activation.", RefActions);
+        }
+        if (state.Pending is not null || state.InProgress is not null || !state.Explosions.IsEmpty)
+        {
+            return new(ReasonCode.DecisionPending, "Finish what is in progress first.", RefActions);
+        }
+        var why = place ? Scenarios.DontBreathe.PlaceRefusal(state, model!) : Scenarios.DontBreathe.DetonateRefusal(state, model!);
+        return why is null ? null : new(ReasonCode.NotACandidate, why, Scenarios.DontBreathe.Ref);
+    }
+
+    private static void ExecuteDetonate(Run run, DetonateDemo c)
+    {
+        var state = run.State;
+        var charge = Scenarios.DontBreathe.ChargeOf(state, c.Model)!;
+        var bunker = Scenarios.DontBreathe.Bunkers(state).First(b => b.Id == charge.Bunker);
+        run.Emit(new DemoDetonated(c.Model, charge.Bunker, Scenarios.DontBreathe.NearBunker(state, bunker)));
+    }
+
+    private static void AdvanceExplosion(Run run, MatchState s, IDiceSource dice)
+    {
+        var head = s.Explosions[0];
+        if (!head.Started)
+        {
+            run.Emit(new GasExploded(head.Source, head.At, head.Causer, Scenarios.DontBreathe.InBlast(s, head.At)));
+            return;
+        }
+        var model = s.FindModel(head.Left[0])!;
+        var profile = s.Setup!.ProfileOf(model.Id)!;
+        var down = model.Status == ModelStatus.Down;
+        var injury = head.Gas
+            ? InjuryRoll.Roll(dice, Scenarios.DontBreathe.ExplosionDice, 0, [profile.Armour], down)
+            : InjuryRoll.Roll(dice, 0, 0, [], down);
+        var hit = new ExplosionInjury(model.Id, head.Source, injury)
+        {
+            Gas = head.Gas,
+            Negated = head.Gas && profile.Negates.HasFlag(WeaponKeywords.Fire),
+            Tough = Reducer.ToughSaves(s, model, injury.Outcome),
+            Spared = Reducer.MementoSaves(s, model, injury.Outcome),
+        };
+        hit = hit with { Warded = Reducer.Wards(s, model, hit.ResultMarkers + hit.ExtraMarkers()) };
+        if (head.Gas && hit.Result != InjuryOutcome.OutOfAction)
+        {
+            var blown = D3(dice);
+            hit = hit with { Blown = blown, BlownTo = Scenarios.DontBreathe.BlownTo(s, model, head.At, blown) };
+        }
+        run.Emit(hit);
+        var after = run.State;
+        if (after.Phase == Phase.Ended)
+        {
+            return;
+        }
+        if (after.FindModel(model.Id)!.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(after, model.Seat))
+        {
+            run.Emit(new MatchEnded(model.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+        }
+    }
+
     private static void EndIfFallen(Run run, ModelState model)
     {
         var hurt = run.State.FindModel(model.Id)!;

@@ -126,6 +126,11 @@ public static class Reducer
             GasCloudRose x => OnGasCloudRose(state, x),
             GasBreathed x => OnGasBreathed(state, x),
             BunkersScored x => OnBunkersScored(state, x),
+            GasExploded x => OnGasExploded(state, x),
+            ExplosionInjury x => OnExplosionInjury(state, x),
+            DemoPlaced x => OnDemoPlaced(state, x),
+            DemoDetonated x => OnDemoDetonated(state, x),
+            DemolitionsScored x => OnDemolitionsScored(state, x),
             ModelFell x => OnModelFell(state, x),
             MoveResumed x => OnMoveResumed(state, x),
             GloriousDeedCompleted x => OnDeedCompleted(state, x),
@@ -601,7 +606,7 @@ public static class Reducer
         }
 
         if (state.Phase == Phase.Activation && state.ActiveModel is { } active && state.Pending is null && state.InProgress is null
-            && state.Retreat is null && state.MineStop is null && Board.ScenarioOf(state) is not null && state.FindModel(active) is { } model && model.Status != ModelStatus.Standing)
+            && state.Retreat is null && state.MineStop is null && state.Explosions.IsEmpty && Board.ScenarioOf(state) is not null && state.FindModel(active) is { } model && model.Status != ModelStatus.Standing)
         {
             // Rules 1.1 (U153): a commanded Chain Fiend taken Down: the caster goes on.
             if (state.Commanded is { Order: not null } fallen && fallen.Fiend == active)
@@ -1010,6 +1015,7 @@ public static class Reducer
             Turn = e.Turn,
             TurnEnded = false,
             RelicClaims = [],
+            BlownThisTurn = [],
             Models = models.Select(m => m with { ActivatedThisTurn = false }).ToImmutableArray(),
             One = state.One with { MoraleChecked = false, MoraleOutcome = null },
             Two = state.Two with { MoraleChecked = false, MoraleOutcome = null },
@@ -2760,9 +2766,10 @@ public static class Reducer
         var progress = state.InProgress!;
         Require(Board.PointHits(state, state.FindModel(e.Attacker)!, e.At, progress.Weapon).SequenceEqual(e.Hit),
             "The blast must hit exactly the models within its radius of the point that see it, and the friends of those beside them.");
+        var caught = Ignite(state, e.Attacker, e.At, progress.Weapon);
         return e.Hit.IsEmpty
-            ? AttackOver(state, progress)
-            : state with { InProgress = NextBlastRoll(state, progress with { Aimed = null, Critical = false }, e.Hit) };
+            ? AttackOver(caught, progress)
+            : caught with { InProgress = NextBlastRoll(caught, progress with { Aimed = null, Critical = false }, e.Hit) };
     }
 
     // A Ranged Attack's Success Roll, at a model or (R5a) at a point: a miss, a scatter, a blast or the Injury Roll.
@@ -2818,7 +2825,8 @@ public static class Reducer
         var progress = state.InProgress!;
         var expected = Board.BlastHits(state, state.FindModel(e.Attacker)!, state.FindModel(e.Target)!, progress.Weapon);
         Require(expected.SequenceEqual(e.Hit), "The blast must hit exactly the models within its radius that see its target, and the friends of those beside them.");
-        return state with { InProgress = NextBlastRoll(state, progress with { Aimed = e.Target }, e.Hit) };
+        var caught = Ignite(state, e.Attacker, state.FindModel(e.Target)!.Position!.Value, progress.Weapon);
+        return caught with { InProgress = NextBlastRoll(caught, progress with { Aimed = e.Target }, e.Hit) };
     }
 
     // Roster stage R4c (U103): the opponent put the scattered attack at a point it may land at; the blast there hits
@@ -2834,7 +2842,7 @@ public static class Reducer
         Require(Board.CanScatterTo(state, progress, e.At), "The attack must scatter exactly that far, to a point on the battlefield in Line of Sight of its target.");
         Require(Board.BlastHitsAt(state, attacker, e.At, progress.Weapon).SequenceEqual(e.Hit),
             "The blast must hit exactly the models within its radius of the point that see it, and the friends of those beside them.");
-        var landed = state with { Pending = null };
+        var landed = Ignite(state, e.Attacker, e.At, progress.Weapon) with { Pending = null };
         return e.Hit.IsEmpty
             ? AttackOver(landed, progress)
             : landed with { InProgress = NextBlastRoll(landed, progress with { Aimed = e.Target, BlastAt = e.At, Critical = false }, e.Hit) };
@@ -3655,6 +3663,109 @@ public static class Reducer
     }
 
     // ---- Don't Breathe's Gas Clouds and Bunkers (U179) ----
+
+    // Stage B: the Gas Clouds a BLAST attack centred there catches are queued to explode once the attack is over.
+    private static MatchState Ignite(MatchState state, ModelId attacker, Point2 at, int weapon)
+    {
+        var caught = Board.GasCaught(state, attacker, at, weapon);
+        if (caught.IsEmpty)
+        {
+            return state;
+        }
+        var from = state.FindModel(attacker)?.Position;
+        return state with
+        {
+            Explosions = state.Explosions.AddRange(caught.Select(c => new Explosion(c.Id, c.At, attacker, Gas: true, Started: false, [],
+                Far: from is { } p && !ExactMath.Near(p, c.At, DontBreathe.BurningSightReach, strict: false)))),
+        };
+    }
+
+    private static MatchState OnGasExploded(MatchState state, GasExploded e)
+    {
+        Require(DontBreathe.Is(state.Setup) && !state.Explosions.IsEmpty && state.Explosions[0] is { Gas: true, Started: false } head && head.Source == e.Cloud
+            && head.At == e.At && head.Causer == e.Causer && state.InProgress is null && state.Pending is null,
+            "Only the next Gas Cloud caught in a blast explodes, once the attack is over.");
+        Require(!e.Hit.IsDefault && e.Hit.SequenceEqual(DontBreathe.InBlast(state, e.At)), "A Gas Cloud's explosion hits every model within 3\" of its centre.");
+        var clouds = state.GasClouds.RemoveAll(c => c.Id == e.Cloud);
+        var started = state.Explosions[0] with { Started = true, Left = e.Hit };
+        return state with
+        {
+            GasClouds = clouds,
+            Explosions = e.Hit.IsEmpty ? state.Explosions.RemoveAt(0) : state.Explosions.SetItem(0, started),
+        };
+    }
+
+    private static MatchState OnExplosionInjury(MatchState state, ExplosionInjury e)
+    {
+        Require(!state.Explosions.IsEmpty && state.Explosions[0] is { Started: true } head && head.Source == e.Source && head.Gas == e.Gas
+            && !head.Left.IsEmpty && head.Left[0] == e.Model && state.InProgress is null && state.Pending is null, "Only the next model an explosion hits makes its Injury Roll.");
+        var explosion = state.Explosions[0];
+        var model = state.FindModel(e.Model)!;
+        var profile = state.Setup!.ProfileOf(e.Model)!;
+        var modifiers = e.Gas ? InjuryRoll.CombineModifiers([profile.Armour]) : InjuryRoll.CombineModifiers([]);
+        Require(e.Injury.NetDice == (e.Gas ? DontBreathe.ExplosionDice : 0) && !e.Injury.Deadly && e.Injury.Modifier == modifiers
+            && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down),
+            "A Gas Cloud's Injury Roll has +2 INJURY DICE and the model's armour; a Demo Charge's has IGNORE ARMOUR.");
+        Require(e.Negated == (e.Gas && profile.Negates.HasFlag(WeaponKeywords.Fire)), "A Gas Cloud's FIRE adds its BLOOD MARKER unless the model has NEGATE FIRE.");
+        Require(e.Tough == ToughSaves(state, model, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Spared == MementoSaves(state, model, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
+        Require(e.Warded == Wards(state, model, e.ResultMarkers + e.ExtraMarkers()), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
+        var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
+        var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        var survives = hurt.Status != ModelStatus.OutOfAction;
+        Require(e.Gas && survives ? e.Blown is >= 1 and <= 3 : e.Blown == 0, "A model a Gas Cloud's explosion does not take Out of Action is blown a D3\" away.");
+        Require(e.BlownTo == (e.Blown > 0 ? DontBreathe.BlownTo(state, model, explosion.At, e.Blown) : null), "It is blown straight away from the centre, stopping at models, the table's edge and terrain it would have to climb.");
+        if (e.BlownTo is { } to)
+        {
+            hurt = hurt with { Position = to };
+        }
+        var killed = explosion.Killed + (!survives && explosion.Causer is { } causer && state.FindModel(causer) is { } c && c.Seat != model.Seat ? 1 : 0);
+        var left = explosion.Left.RemoveAt(0);
+        var next = TurnRules.WithModel(state, hurt);
+        return next with { Explosions = left.IsEmpty ? state.Explosions.RemoveAt(0) : state.Explosions.SetItem(0, explosion with { Left = left, Killed = killed }) };
+    }
+
+    private static MatchState OnDemoPlaced(MatchState state, DemoPlaced e)
+    {
+        Require(state.Phase == Phase.Activation && state.ActiveModel == e.Model && state.Pending is null && state.InProgress is null && state.Explosions.IsEmpty,
+            "Only the active model places a Demo Charge.");
+        var model = state.FindModel(e.Model)!;
+        Require(DontBreathe.PlaceRefusal(state, model) is null && DontBreathe.BunkerTouched(state, model)?.Id == e.Bunker, "A Demo Charge goes on the Bunker the model is in contact with.");
+        return state with
+        {
+            Demos = state.Demos.Add(new DemoCharge(e.Model, e.Bunker)),
+            DemosUsed = state.DemosUsed.Add(e.Model),
+            Actions = state.Actions | ActionsTaken.Demolition,
+        };
+    }
+
+    private static MatchState OnDemoDetonated(MatchState state, DemoDetonated e)
+    {
+        Require(state.Phase == Phase.Activation && state.ActiveModel == e.Model && state.Pending is null && state.InProgress is null && state.Explosions.IsEmpty,
+            "Only the active model detonates its Demo Charge.");
+        var model = state.FindModel(e.Model)!;
+        Require(DontBreathe.DetonateRefusal(state, model) is null && DontBreathe.ChargeOf(state, e.Model)!.Bunker == e.Bunker, "A model detonates the Demo Charge it placed.");
+        var bunker = DontBreathe.Bunkers(state).First(b => b.Id == e.Bunker);
+        Require(!e.Hit.IsDefault && e.Hit.SequenceEqual(DontBreathe.NearBunker(state, bunker)), "A Demo Charge's Injury Rolls are made for every model within 3\" of the Bunker.");
+        var centre = DontBreathe.CentreOf(bunker);
+        return state with
+        {
+            Demos = state.Demos.RemoveAll(c => c.Model == e.Model),
+            BunkersDown = state.BunkersDown.Add(e.Bunker),
+            BlownThisTurn = state.BlownThisTurn.Add(e.Bunker),
+            Actions = state.Actions | ActionsTaken.Demolition,
+            Explosions = e.Hit.IsEmpty ? state.Explosions : state.Explosions.Add(new Explosion(e.Bunker, centre, e.Model, Gas: false, Started: true, e.Hit)),
+        };
+    }
+
+    private static MatchState OnDemolitionsScored(MatchState state, DemolitionsScored e)
+    {
+        Require(DontBreathe.Is(state.Setup) && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null && e.Turn == state.Turn
+            && state.DemolitionsScoredTurn < state.Turn && !state.BlownThisTurn.IsEmpty && state.Attacker == e.Seat
+            && e.Points == DontBreathe.DemolitionPoints * state.BlownThisTurn.Length, "The attacker scores 2 VP per Bunker destroyed this Turn, once, at its end.");
+        var seat = state.SeatFor(e.Seat);
+        return TurnRules.WithSeat(state, e.Seat, seat with { VictoryPoints = seat.VictoryPoints + e.Points }) with { DemolitionsScoredTurn = e.Turn };
+    }
 
     // One BLOOD MARKER from the gas (up to 6); the Sacrificial Lamb keeps off the first one, as for any other.
     private static ModelState Gassed(MatchState state, ModelState model) =>

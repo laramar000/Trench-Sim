@@ -38,6 +38,10 @@ public enum GloriousDeed
     LongShot,              // Scenario II (the book's Sharp Shooter): a model in cover takes an enemy ELITE model Out of Action with a Long Range shot (U178)
     HighRiskHighReward,    // Scenario II: a seat's Asset takes one of its enemy Marks Out of Action (scored when the picks are revealed)
     KillTheirLeaders,      // Scenario II: all of a seat's enemy Marks are taken Out of Action (scored when the picks are revealed)
+    BurningSight,          // Scenario X: a Gas Cloud more than 14" from the model that set it off explodes and takes an enemy Out of Action (U179)
+    Combustive,            // Scenario X: a Gas Cloud's explosion takes two or more enemy models Out of Action
+    IronLungs,             // Scenario X: a warband controls a Bunker within 6" of a Gas Cloud at the end of two Turns running
+    PoisonousRage,         // Scenario X: a model within 6" of a Gas Cloud takes an enemy Out of Action with a Melee Attack
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
@@ -91,6 +95,9 @@ public sealed record DeedState
 
     // U174 King of the Hill: each Objective a model has stood on, as "model>objective".
     public ImmutableArray<string> Summits { get; init; } = [];
+
+    // U179 Iron Lungs: each Bunker a seat controlled within 6" of a Gas Cloud at a Turn's end, as "seat>bunker>turn".
+    public ImmutableArray<string> Lungs { get; init; } = [];
 
     public bool Done(GloriousDeed deed) => Completed.Any(c => c.Deed == deed) || Owed.Any(c => c.Deed == deed);
 }

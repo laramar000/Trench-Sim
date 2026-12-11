@@ -226,6 +226,7 @@ public static class StateHash
         Optional("deeds.unseen", !d.UnseenAtStart.IsEmpty, Ids(d.UnseenAtStart));
         Optional("deeds.riskyPassed", d.RiskyPassed > 0, d.RiskyPassed);
         Optional("deeds.summits", !d.Summits.IsEmpty, string.Join(",", d.Summits));
+        Optional("deeds.lungs", !d.Lungs.IsEmpty, string.Join(",", d.Lungs));
         Optional("deeds.inCover", d.ShotInCover, true);
         Optional("deeds.shooterCover", d.ShooterInCover, true);
         Optional("deeds.relics", !d.RelicsClaimed.IsEmpty, string.Join(",", d.RelicsClaimed));
@@ -260,7 +261,10 @@ public static class StateHash
         if (Scenarios.DontBreathe.Is(state.Setup))
         {
             Line(sb, "gas", $"{state.GasExtra};{state.BunkersScored};{string.Join(",", state.BunkersDown)};{state.GasOwed?.Id ?? "-"};"
-                + string.Join(",", state.GasClouds.Select(c => $"{c.Id}@{Point(c.At)}")));
+                + string.Join(",", state.GasClouds.Select(c => $"{c.Id}@{Point(c.At)}"))
+                + $";{state.DemolitionsScoredTurn};{string.Join(",", state.BlownThisTurn)};{string.Join(",", state.DemosUsed.Select(m => m.Value))};"
+                + string.Join(",", state.Demos.Select(d => $"{d.Model.Value}>{d.Bunker}")) + ";"
+                + string.Join(",", state.Explosions.Select(x => $"{x.Source}@{Point(x.At)}/{x.Causer?.Value ?? "-"}/{x.Gas}/{x.Started}/{x.Killed}/{x.Far}/{string.Join("+", x.Left.Select(m => m.Value))}")));
         }
 
         foreach (var seat in new[] { state.One, state.Two })

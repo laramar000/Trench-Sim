@@ -413,6 +413,8 @@ public static partial class TurnSequence
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
             AttackCache c => ValidateAttackCache(state, c),
+            PlaceDemo c => ValidateDemo(state, c.Seat, c.Model, place: true),
+            DetonateDemo c => ValidateDemo(state, c.Seat, c.Model, place: false),
             ActivateModel c => ValidateActivate(state, c),
             EndActivation c => ValidateEnd(state, c),
             _ => new(ReasonCode.UnknownCommand, $"Unknown command {command.GetType().Name}.", RefTurn),
@@ -520,6 +522,8 @@ public static partial class TurnSequence
         RetreatModel c => c.Seat,
         FightModel c => c.Seat,
         AttackCache c => c.Seat,
+        PlaceDemo c => c.Seat,
+        DetonateDemo c => c.Seat,
         EndActivation c => c.Seat,
         _ => null,
     };
@@ -528,7 +532,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -609,6 +613,12 @@ public static partial class TurnSequence
                 break;
             case Reinforce c:
                 run.Emit(new ReinforcementPlaced(c.Seat, c.Model, c.At));
+                break;
+            case PlaceDemo c:
+                run.Emit(new DemoPlaced(c.Model, Scenarios.DontBreathe.BunkerTouched(run.State, run.State.FindModel(c.Model)!)!.Id));
+                break;
+            case DetonateDemo c:
+                ExecuteDetonate(run, c);
                 break;
             case AttackCache c:
                 ExecuteAttackCache(run, c, dice);
@@ -713,6 +723,14 @@ public static partial class TurnSequence
         if (s.LedgeFall is not null || !s.LedgesOwed.IsDefaultOrEmpty)
         {
             AdvanceLedge(run, s, dice);
+            return true;
+        }
+
+        // Don't Breathe (U179): Gas Clouds caught in a blast explode once the attack is over, and a Demo Charge's
+        // explosion; each model hit makes its Injury Roll in turn.
+        if (!s.Explosions.IsEmpty && s.InProgress is null && s.Pending is null)
+        {
+            AdvanceExplosion(run, s, dice);
             return true;
         }
 
@@ -1052,6 +1070,12 @@ public static partial class TurnSequence
                     var controller = Board.Controller(s, id);
                     return new ObjectiveResult(id, controller, controller is null ? 0 : Scoring.PointsPerObjective);
                 })));
+                return true;
+            }
+            // Don't Breathe (U179): 2 VP to the attacker per Bunker blown up this Turn.
+            if (Scenarios.DontBreathe.Is(s.Setup) && !s.BlownThisTurn.IsEmpty && s.DemolitionsScoredTurn < s.Turn && s.Attacker is { } blower)
+            {
+                run.Emit(new DemolitionsScored(s.Turn, blower, Scenarios.DontBreathe.DemolitionPoints * s.BlownThisTurn.Length));
                 return true;
             }
             // Relic Hunt (p. 159): each Turn's Reliquary claims score.

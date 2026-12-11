@@ -110,6 +110,7 @@ public enum ActionsTaken
     ExquisitePain = 134217728, // rules 1.1 Exquisite Pain, a Cast Spell ACTION (U166)
     CovetedPosition = 268435456, // rules 1.1 Coveted Position, a Cast Spell ACTION (U166)
     ClaimRelic = 536870912, // Relic Hunt Claim Reliquary ACTION (U177)
+    Demolition = 1073741824, // Don't Breathe Place or Detonate Demo Charge ACTION (U179)
 }
 
 public enum RollStage
@@ -384,6 +385,15 @@ public sealed record MatchState
 
     // Don't Breathe (U179): the live Gas Mine that just went off, owed its Gas Cloud Marker (GasCloudRose).
     public MineMarker? GasOwed { get; init; }
+
+    // Don't Breathe stage B (U179): explosions waiting to be resolved, first first; the Demo Charges placed and not yet
+    // detonated; the models that have placed theirs; the Bunkers destroyed this Turn (2 VP each to the attacker at its
+    // end) and the last Turn whose demolitions were scored.
+    public ImmutableArray<Scenarios.Explosion> Explosions { get; init; } = [];
+    public ImmutableArray<Scenarios.DemoCharge> Demos { get; init; } = [];
+    public ImmutableArray<ModelId> DemosUsed { get; init; } = [];
+    public ImmutableArray<string> BlownThisTurn { get; init; } = [];
+    public int DemolitionsScoredTurn { get; init; }
 
     // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
     public bool PrioritiesRevealed { get; init; }

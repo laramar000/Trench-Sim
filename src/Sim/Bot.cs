@@ -387,6 +387,12 @@ public sealed class Bot(Random rng)
                 yield return new FightModel(seat, model.Id, target.Id) { Weapon = ModelProfile.TrampleWeapon };
             }
         }
+        // Don't Breathe (U179): detonate a placed charge (even from inside its 3"), else place one when touching a Bunker.
+        if (Rules.Core.Scenarios.DontBreathe.Is(state.Setup) && !state.Actions.HasFlag(ActionsTaken.Demolition))
+        {
+            yield return new DetonateDemo(seat, model.Id);
+            yield return new PlaceDemo(seat, model.Id);
+        }
         // Supply Raid (U176): the attacker attacks any cache it can reach (the rules refuse the rest).
         if (state.Raid is { } raid && raid.Attacker == seat)
         {
@@ -570,6 +576,12 @@ public sealed class Bot(Random rng)
             && Rules.Core.Scenarios.RelicHunt.Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id)).Select(r => r.At).ToList() is { Count: > 0 } relics)
         {
             return relics.OrderBy(r => Distance2(r, model.Position!.Value)).First();
+        }
+        // Don't Breathe (U179): a model still carrying its Demo Charge heads for the nearest Bunker most of the time.
+        if (Rules.Core.Scenarios.DontBreathe.Is(state.Setup) && Rules.Core.Scenarios.DontBreathe.HasCharge(state, model)
+            && Rules.Core.Scenarios.DontBreathe.Bunkers(state) is { Length: > 0 } bunkers && rng.Next(100) < 70)
+        {
+            return bunkers.Select(Rules.Core.Scenarios.DontBreathe.CentreOf).OrderBy(c => Distance2(c, model.Position!.Value)).First();
         }
         // Supply Raid (U176): the attacker heads for the nearest intact cache most of the time.
         if (state.Raid is { } raid && raid.Attacker == model.Seat && raid.Caches.Any(c => !c.Destroyed) && rng.Next(100) < 60)

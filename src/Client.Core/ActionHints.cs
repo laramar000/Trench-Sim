@@ -111,6 +111,8 @@ public static class ActionHints
         PlaceCache c => $"Place a Supply Cache at {TablePoint.Of(c.At)}",
         Reinforce r => $"Set up {names.Of(r.Model)} as a reinforcement at {TablePoint.Of(r.At)}",
         AttackCache c => $"{names.Of(c.Model)} attacks Supply Cache {c.Cache}",
+        PlaceDemo c => $"{names.Of(c.Model)} places a Demo Charge",
+        DetonateDemo c => $"{names.Of(c.Model)} detonates its Demo Charge",
         DiveCharge => "Make it a Diving Charge",
         JumpCharge => "Just jump down",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",

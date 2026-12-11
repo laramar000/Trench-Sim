@@ -478,6 +478,11 @@ internal static class Board
         return hit.Concat(near).OrderBy(m => order.IndexOf(m.Id)).Select(m => m.Id).ToList();
     }
 
+    // Don't Breathe (U179): the Gas Clouds a BLAST attack round the point catches (none for a Flame Cannon's line).
+    internal static ImmutableArray<Scenarios.GasCloud> GasCaught(MatchState state, ModelId attacker, Point2 at, int weapon) =>
+        state.GasClouds.IsEmpty || state.FindModel(attacker) is not { } model || state.Setup!.ProfileOf(attacker)!.Flames(weapon) ? []
+        : Scenarios.DontBreathe.CloudsCaught(state, at, BlastRadius(state, model, weapon));
+
     private static int BlastRadius(MatchState state, ModelState attacker, int weapon)
     {
         var owned = state.Setup!.ProfileOf(attacker.Id)!;

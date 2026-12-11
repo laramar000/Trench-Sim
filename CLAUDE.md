@@ -1221,3 +1221,11 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   the server and the preview; `Placement.BunkerGapText`). Client: gas clouds drawn (`BoardScene.GasClouds`). Tests
   `DontBreatheTests` (6), `DontBreatheSoakTests` (40 bot matches: 224 clouds, 536 breaths, 48 reinforcements). Stage B
   next: gas explosions, Demo Charges, deeds.
+  Stage B done (U179): a Gas Cloud whose centre is in a BLAST attack's radius explodes after the attack (`Explosion` queue
+  in `MatchState.Explosions`, `Reducer.Ignite`, `TurnSequence.AdvanceExplosion`; `GasExploded`, `ExplosionInjury` with
+  +2 INJURY DICE, FIRE, D3" blow-away via `DontBreathe.BlownTo`); Demo Charges for attacking ELITE models (`PlaceDemo`,
+  `DetonateDemo` -> `DemoPlaced`, `DemoDetonated`, `ActionsTaken.Demolition`, IGNORE ARMOUR within 3", `BunkersDown`;
+  `DemolitionsScored` 2 VP per Bunker at the Turn's end); deeds Burning Sight, Combustive, Iron Lungs (`DeedState.Lungs`),
+  Poisonous Rage. Not built: FIRE attack aimed at a cloud, Deep Breaths (cannot complete). Client: action-bar "Place/
+  Detonate Demo Charge", log lines, blast effects; CLI `demo`, `detonate`; bot heads ELITE chargers to Bunkers. Tests
+  `DontBreatheTests` (13), soak (5 explosions, 6 detonations). Essentials 2,687/0. No UI check yet.

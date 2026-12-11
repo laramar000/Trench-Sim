@@ -620,6 +620,18 @@ public sealed class Interaction
             {
                 items.Add(new(BarKind.Decide, $"Claim {relic}", $"Claim Reliquary ACTION: a Success Roll; on a Success {relic} is your side's for the rest of the Turn.", Command: claim));
             }
+            // U179: Don't Breathe, an attacking ELITE model places or detonates its Demo Charge.
+            if (_state.Pending is null && legal.OfType<EndActivation>().Any())
+            {
+                if (new PlaceDemo(seat, active) is var place && TurnSequence.Check(_state, place) is null)
+                {
+                    items.Add(new(BarKind.Decide, "Place Demo Charge", "An ACTION, no roll: put this model's Demo Charge on the Bunker it touches; detonate it in a later ACTION.", Command: place));
+                }
+                if (new DetonateDemo(seat, active) is var blow && TurnSequence.Check(_state, blow) is null)
+                {
+                    items.Add(new(BarKind.Decide, "Detonate Demo Charge", "An ACTION, no roll: the Bunker is destroyed (2 VP) and each model within 3\" of it takes an Injury Roll with IGNORE ARMOUR.", Command: blow));
+                }
+            }
             // U176: Supply Raid, the attacker's model attacks a Supply Cache it can reach.
             foreach (var raid in RaidAttacks(seat, active))
             {

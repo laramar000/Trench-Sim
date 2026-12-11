@@ -17,7 +17,7 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
     {
         var map = Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.DontBreatheMap + ".json"));
         var failures = new List<string>();
-        int clouds = 0, breaths = 0, reinforced = 0, bunkerPoints = 0, scored = 0;
+        int clouds = 0, breaths = 0, reinforced = 0, bunkerPoints = 0, scored = 0, explosions = 0, blasted = 0, placed = 0, demolished = 0;
         foreach (var path in new[] { Sim.Content.MeleePath(), Sim.Content.DefaultPath() })
         {
             var warbands = Sim.Content.Load(path);
@@ -30,11 +30,15 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
                     var firstTwo = list.First(m => m.Seat == Seat.Two);
                     for (var i = 0; i < seed % 4 * 2; i++)
                     {
-                        list.Add(new SetupModel(new ModelId($"x{i + 1}"), Seat.One, firstOne.Profile));
+                        // Every other extra model is ELITE, so the attacker has Demo Charges.
+                        // The others carry a BLAST 2 gun, to set Gas Clouds off.
+                        list.Add(new SetupModel(new ModelId($"x{i + 1}"), Seat.One, i % 2 == 0 ? firstOne.Profile! with { Traits = firstOne.Profile.Traits | ModelTraits.Elite }
+                            : firstOne.Profile! with { RangedWeaponBlast = 2 }));
                     }
                     for (var i = 0; i < (seed / 4) % 4 + (seed % 3 == 0 ? 3 : 0); i++)
                     {
-                        list.Add(new SetupModel(new ModelId($"y{i + 1}"), Seat.Two, firstTwo.Profile));
+                        list.Add(new SetupModel(new ModelId($"y{i + 1}"), Seat.Two, i % 2 == 0 ? firstTwo.Profile! with { Traits = firstTwo.Profile.Traits | ModelTraits.Elite }
+                            : firstTwo.Profile! with { RangedWeaponBlast = 2 }));
                     }
                     return DontBreathe.Definition.Setup(map.ToScenario(), map.ArchetypeKind, list);
                 });
@@ -70,6 +74,23 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
                         case GasBreathed:
                             breaths++;
                             break;
+                        case GasExploded x:
+                            Assert.Equal(DontBreathe.InBlast(before, x.At).ToArray(), x.Hit.ToArray());
+                            explosions++;
+                            break;
+                        case ExplosionInjury:
+                            blasted++;
+                            break;
+                        case DemoPlaced:
+                            placed++;
+                            break;
+                        case DemoDetonated:
+                            demolished++;
+                            break;
+                        case DemolitionsScored ds:
+                            Assert.Equal(before.Attacker, ds.Seat);
+                            points[(int)ds.Seat] += ds.Points;
+                            break;
                         case ReinforcementPlaced:
                             reinforced++;
                             break;
@@ -99,9 +120,12 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures.Take(3)));
-        output.WriteLine($"gas clouds {clouds}, breaths {breaths}, reinforcements {reinforced}, bunker scorings {scored} ({bunkerPoints} VP)");
+        output.WriteLine($"gas clouds {clouds}, breaths {breaths}, reinforcements {reinforced}, bunker scorings {scored} ({bunkerPoints} VP), "
+            + $"explosions {explosions} ({blasted} Injury Rolls), demo charges placed {placed}, detonated {demolished}");
         Assert.True(clouds > 0, "No Gas Cloud rose.");
         Assert.True(reinforced > 0, "No reinforcement came on.");
         Assert.True(scored > 0, "The Bunkers never scored.");
+        Assert.True(explosions > 0, "No Gas Cloud exploded.");
+        Assert.True(demolished > 0, "No Demo Charge went off.");
     }
 }

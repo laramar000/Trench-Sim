@@ -22,6 +22,10 @@ namespace Rules.Core.Scenarios;
 // Our readings (U179): the terrain is fixed (no terrain roll-off and no extra trench sections); a Bunker is its whole
 // terrain piece and "within 1" of it" is measured from the base edge to the piece; a model takes a cloud's BLOOD MARKER
 // at most once per cloud when it is set up and once per Activation however many clouds are near (one each).
+// Stage B: a Gas Cloud within a BLAST attack's radius explodes once the attack's Injury Rolls are done (Explosion,
+// GasExploded, ExplosionInjury: +2 INJURY DICE and FIRE within 3", survivors blown a D3" away); an attacking ELITE
+// model places a Demo Charge on a Bunker it touches and detonates it in a later ACTION (DemoPlaced, DemoDetonated: the
+// Bunker is destroyed, Injury Rolls with IGNORE ARMOUR within 3", 2 VP to the attacker at the Turn's end).
 public static class DontBreathe
 {
     public const string ScenarioId = CampaignTables.DontBreathe;
@@ -140,6 +144,92 @@ public static class DontBreathe
         return inZone > MinesInZone ? $"At most {MinesInZone} Gas Mine Markers go in the defender's zone; at least {MinesInArea} go in the placement area." : null;
     }
 
+    // ---- stage B: Gas Cloud explosions and Demo Charges (U179) ----
+
+    public static readonly Length ExplosionReach = Length.FromInches(3);
+    public const int ExplosionDice = 2;
+    public const int DemolitionPoints = 2;
+    public static readonly Length BurningSightReach = Length.FromInches(14);
+    private static readonly long Step = 50;
+
+    // The models on the table within 3" of the point (from the base edge), in id order.
+    public static ImmutableArray<ModelId> InBlast(MatchState state, Point2 at) =>
+        [.. Board.OnTable(state).Where(m => Board.BodyOf(state, m) is { } body && ExactMath.Near(body.Centre, at, body.Radius + ExplosionReach, strict: false))
+            .Select(m => m.Id).OrderBy(id => id.Value, StringComparer.Ordinal)];
+
+    // The models on the table within 3" of the Bunker piece (from the base edge), in id order.
+    public static ImmutableArray<ModelId> NearBunker(MatchState state, TerrainBlock bunker) =>
+        [.. Board.OnTable(state).Where(m => Near(state, m, bunker, ExplosionReach)).Select(m => m.Id).OrderBy(id => id.Value, StringComparer.Ordinal)];
+
+    // The Gas Clouds caught in a blast of that radius round the point (the cloud's centre within it), in id order, not
+    // already waiting to explode.
+    public static ImmutableArray<GasCloud> CloudsCaught(MatchState state, Point2 at, int radius) =>
+        radius <= 0 ? []
+        : [.. state.GasClouds.Where(c => ExactMath.Near(c.At, at, Length.FromInches(radius), strict: false) && !state.Explosions.Any(x => x.Source == c.Id))
+            .OrderBy(c => c.Id, StringComparer.Ordinal)];
+
+    // Where a model is blown, straight away from the explosion's centre, `inches` inches: it stops before it would overlap
+    // another model's base, leave the table, or enter a piece it could not walk across without climbing (blocking
+    // terrain, a tower, a platform or a trench) that it does not already stand on. A model on a tower or platform is not
+    // moved (U179). Null when it does not move.
+    public static Point2? BlownTo(MatchState state, ModelState model, Point2 from, int inches)
+    {
+        if (inches <= 0 || Board.BodyOf(state, model) is not { } body || Board.ScenarioOf(state) is not { } scenario || body.Elevation > Length.Zero)
+        {
+            return null;
+        }
+        var field = scenario.Battlefield;
+        double dx = body.Centre.X.Thousandths - from.X.Thousandths, dy = body.Centre.Y.Thousandths - from.Y.Thousandths;
+        var length = Math.Sqrt(dx * dx + dy * dy);
+        (dx, dy) = length < 1 ? (1d, 0d) : (dx / length, dy / length);
+        var r = body.Radius;
+        var others = Board.AllBodies(state, model.Id);
+        var start = field.Terrain.Where(t => t.Footprint.CircleOverlaps(body.Centre, r)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        Point2? last = null;
+        var total = (long)inches * Length.Inch.Thousandths;
+        for (var d = Step; d <= total; d += Step)
+        {
+            var at = new Point2(Length.FromThousandths(body.Centre.X.Thousandths + (long)Math.Round(dx * d)), Length.FromThousandths(body.Centre.Y.Thousandths + (long)Math.Round(dy * d)));
+            var onTable = at.X.Thousandths - r.Thousandths >= 0 && at.Y.Thousandths - r.Thousandths >= 0
+                && at.X.Thousandths + r.Thousandths <= field.Width.Thousandths && at.Y.Thousandths + r.Thousandths <= field.Height.Thousandths;
+            if (!onTable || others.Any(o => ExactMath.Near(o.Centre, at, o.Radius + r, strict: true))
+                || field.Terrain.Any(t => !start.Contains(t.Id) && (!t.IsWalkable || t.IsTower || t.IsPlatform || t.IsTrench) && t.Footprint.CircleOverlaps(at, r)))
+            {
+                break;
+            }
+            last = at;
+        }
+        return last;
+    }
+
+    // The middle of a Bunker's footprint (where its explosion is drawn and blows from).
+    public static Point2 CentreOf(TerrainBlock bunker) =>
+        new(Length.FromThousandths((bunker.Footprint.Bounds.Min.X.Thousandths + bunker.Footprint.Bounds.Max.X.Thousandths) / 2),
+            Length.FromThousandths((bunker.Footprint.Bounds.Min.Y.Thousandths + bunker.Footprint.Bounds.Max.Y.Thousandths) / 2));
+
+    // An attacking ELITE model carries one Demo Charge until it places it.
+    public static bool HasCharge(MatchState state, ModelState model) =>
+        Is(state.Setup) && state.Attacker == model.Seat && state.Setup!.ProfileOf(model.Id)!.Traits.HasFlag(ModelTraits.Elite) && !state.DemosUsed.Contains(model.Id);
+
+    // The Bunker the model is in contact with (its base touching the piece), first by id; null when none.
+    public static TerrainBlock? BunkerTouched(MatchState state, ModelState model) =>
+        Bunkers(state).FirstOrDefault(b => Near(state, model, b, Length.Zero));
+
+    public static string? PlaceRefusal(MatchState state, ModelState model) =>
+        !Is(state.Setup) ? "Demo Charges are only in the Don't Breathe scenario."
+        : !HasCharge(state, model) ? "Only an attacking ELITE model that still has its Demo Charge can place it."
+        : BunkerTouched(state, model) is null ? "A Demo Charge is placed by a model in contact with a Bunker."
+        : null;
+
+    // The Demo Charge this model placed and can detonate, on a Bunker still standing; null when none.
+    public static DemoCharge? ChargeOf(MatchState state, ModelId model) =>
+        state.Demos.FirstOrDefault(c => c.Model == model && !state.BunkersDown.Contains(c.Bunker));
+
+    public static string? DetonateRefusal(MatchState state, ModelState model) =>
+        !Is(state.Setup) ? "Demo Charges are only in the Don't Breathe scenario."
+        : ChargeOf(state, model.Id) is null ? "Only a model that has placed a Demo Charge on a Bunker still standing can detonate it."
+        : null;
+
     // How many models the seat may set up during Deployment; null before the attacker's D3 is rolled.
     public static int? DeployCap(MatchState state, Seat seat) =>
         state.Attacker is not { } attacker ? null
@@ -149,3 +239,12 @@ public static class DontBreathe
 
 // A Gas Cloud Marker (Don't Breathe, U179): where a live Gas Mine went off.
 public sealed record GasCloud(string Id, Point2 At);
+
+// An explosion waiting to be resolved (U179): a Gas Cloud caught in a blast (Gas, not yet Started: its GasExploded
+// names who it hits) or a detonated Demo Charge (Source is the Bunker). Left: the models still owed their Injury Roll, in
+// order. Causer: the model whose attack or ACTION set it off. Killed: enemy models of the causer it has taken Out of
+// Action so far; Far: the causer was more than 14" from the cloud (Burning Sight).
+public sealed record Explosion(string Source, Point2 At, ModelId? Causer, bool Gas, bool Started, ImmutableArray<ModelId> Left, int Killed = 0, bool Far = false);
+
+// A Demo Charge placed on a Bunker by an attacking ELITE model (U179).
+public sealed record DemoCharge(ModelId Model, string Bunker);

@@ -88,6 +88,8 @@ public static class CommandParser
                 "ranged" => AttackKind.Ranged,
                 _ => throw new FormatException("Expected melee or ranged."),
             }, args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 0),
+            "demo" => new PlaceDemo(seat, Model(One(args))),
+            "detonate" => new DetonateDemo(seat, Model(One(args))),
             "dive" => new DiveCharge(seat),
             "jump" => new JumpCharge(seat),
             "morale" => new ResolveFailedMorale(seat, Enum.Parse<MoraleFailureChoice>(One(args))),

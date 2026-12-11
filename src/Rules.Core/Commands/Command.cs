@@ -233,3 +233,8 @@ public sealed record Reinforce(Seat Seat, ModelId Model, Point2 At) : Command;
 // Supply Raid (U176): the active model attacks a Supply Cache: a HEAVY Ranged Attack (its Shoot ACTION) or a Melee
 // Attack (its Fight ACTION), with that weapon.
 public sealed record AttackCache(Seat Seat, ModelId Model, string Cache, AttackKind Kind, int Weapon = 0) : Command;
+
+// Don't Breathe (U179): an attacking ELITE model in contact with a Bunker places its Demo Charge; later it detonates it.
+public sealed record PlaceDemo(Seat Seat, ModelId Model) : Command;
+
+public sealed record DetonateDemo(Seat Seat, ModelId Model) : Command;

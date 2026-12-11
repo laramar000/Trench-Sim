@@ -20,7 +20,7 @@ public static class SoundCues
     public static SoundCue? Of(GameEvent e) => e switch
     {
         ActivationStarted => SoundCue.Activation,
-        ObjectivesScored or TrenchesScored or PrioritiesScored or CachesScored or RelicsScored or HeroesScored or MarksScored or BunkersScored => SoundCue.Scoring,
+        ObjectivesScored or TrenchesScored or PrioritiesScored or CachesScored or RelicsScored or HeroesScored or MarksScored or BunkersScored or DemolitionsScored => SoundCue.Scoring,
         _ => DiceRolls.Of(e)?.Verdict switch
         {
             RollVerdict.Pass or RollVerdict.Critical => SoundCue.Pass,

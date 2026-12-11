@@ -36,7 +36,7 @@ public static class HitPowers
         ArgumentNullException.ThrowIfNull(e);
         switch (e)
         {
-            case MineExploded or MartyrdomTriggered or BlastHit or PointBlastHit or AttackScattered:
+            case MineExploded or MartyrdomTriggered or BlastHit or PointBlastHit or AttackScattered or GasExploded or DemoDetonated or ExplosionInjury:
                 return HitPower.Explosive;
             case InjuryRolled i when kind is null && setup?.ProfileOf(i.Attacker) is { Martyrdom: true }:
                 return HitPower.Explosive;
