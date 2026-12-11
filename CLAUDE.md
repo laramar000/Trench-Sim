@@ -1158,3 +1158,14 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   MARKERS made its Risky roll without the opponent's marker offer (an engine error); `DiveDeclared` is now followed by the
   offer (test `FallTests.TheOpponentMaySpendTheDiversMarkersOnItsRoll`). Rerun: 800 matches all end, 63 ledge rolls,
   32 falls off, 2 dives, 1 Back to the Mud. Essentials 2,633/0 (Roster 160, Rules 1,257, Server 510, Client 706).
+- 2026-12-11 (Stop hook: build Supply Raid and the other scenarios): U176 Scenario VII Supply Raid (`Scenarios/SupplyRaid.cs`,
+  map `content/maps/supply-raid.json` = the plain table without Objectives, names `*-supply-raid`): roles by warband size
+  (roll-off and `ChooseAttacker` on a tie), six caches placed alternately from the defender (`DecisionKind.PlaceCache`,
+  `PlaceCache`, `CachePlaced`), deployment caps 6 and 6+D3 (`RaidCapRolled`, `TurnRules.DeploymentDone`), reinforcements at
+  each Turn's start (`RollOffPurpose.Reinforcements`, `ReinforcementsRolled`, `DecisionKind.Reinforce`, `Reinforce`,
+  `ReinforcementPlaced`, `ReinforcementsDone`), cache attacks (`AttackCache` -> `CacheAttacked`, HEAVY shot or any melee,
+  uses the Shoot/Fight ACTION), `CachesScored` at the end, +1 VP per enemy model taken out (`Reducer.RaidScore`), deeds
+  Daring Raid, Rampage, Save the Supplies!, Stop Them! (Hold Your Ground shared). `MatchState.Raid` (`RaidState`). Client:
+  decision-bar spots and board clicks for caches and reinforcements (`Interaction.RaidClickAt`), "Smash/Shoot cache-N"
+  buttons, crates drawn (`BoardScene.Caches`); CLI `cache`, `reinforce`, `raid`. Tests `SupplyRaidTests` (11),
+  `SupplyRaidSoakTests` (40 bot matches). Essentials 2,645/0; Godot client builds; no UI check run yet.

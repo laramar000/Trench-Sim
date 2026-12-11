@@ -106,8 +106,9 @@ public class ForgedLogTests
                 }
             }
         }
-        // The Roles roll-off is only in Trench Warfare (stage S6); Server.Tests.TrenchWarfareTests forges it the same way.
-        Assert.Equal(Enum.GetValues<RollOffPurpose>().Where(p => p != RollOffPurpose.Roles).ToHashSet(), purposes);
+        // The Roles roll-off is only in Trench Warfare (stage S6) and Supply Raid; Server.Tests.TrenchWarfareTests forges it
+        // the same way. The Reinforcements roll-off is only in Supply Raid (U176), which the reducer requires the same way.
+        Assert.Equal(Enum.GetValues<RollOffPurpose>().Where(p => p is not RollOffPurpose.Roles and not RollOffPurpose.Reinforcements).ToHashSet(), purposes);
         Assert.True(ties >= 2, $"only {ties} tied roll-offs were checked");
     }
 

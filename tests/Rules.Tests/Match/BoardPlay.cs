@@ -30,6 +30,15 @@ public sealed class BoardPlay
         Log.Add(created);
     }
 
+    // A match from a setup the test made itself.
+    public BoardPlay(MatchSetup setup)
+    {
+        Setup = setup;
+        var created = new MatchCreated(Setup);
+        State = Reducer.Apply(MatchState.None, created);
+        Log.Add(created);
+    }
+
     public MatchSetup Setup { get; }
     public MatchState State { get; set; }
     public List<GameEvent> Log { get; } = [];

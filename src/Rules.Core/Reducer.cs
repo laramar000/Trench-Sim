@@ -107,6 +107,14 @@ public static class Reducer
             MinesLaid x => OnMinesLaid(state, x),
             PriorityChosen x => OnPriorityChosen(state, x),
             PrioritiesScored x => OnPrioritiesScored(state, x),
+            RaidRolesSet x => OnRaidRolesSet(state, x),
+            CachePlaced x => OnCachePlaced(state, x),
+            RaidCapRolled x => OnRaidCapRolled(state, x),
+            ReinforcementsRolled x => OnReinforcementsRolled(state, x),
+            ReinforcementPlaced x => OnReinforcementPlaced(state, x),
+            ReinforcementsDone x => OnReinforcementsDone(state, x),
+            CacheAttacked x => OnCacheAttacked(state, x),
+            CachesScored x => OnCachesScored(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
             ModelFell x => OnModelFell(state, x),
@@ -162,6 +170,8 @@ public static class Reducer
         next = LedgesDue(state, e, next);
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
         next = WarScore(state, next);
+        // Supply Raid (U176): 1 VP for each enemy model this event took Out of Action.
+        next = RaidScore(state, next);
         // The High Ground (U174): an enemy taken Out of Action by a Diving Charge's Melee Attack scores 1.
         next = DiveScore(state, e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
@@ -394,6 +404,7 @@ public static class Reducer
                 RollOffPurpose.DeploymentOrder => e is DeploymentOrderSet,
                 RollOffPurpose.Roles => e is PhaseEntered { Phase: Phase.Deployment }
                     || e is DecisionRequested { Kind: DecisionKind.ChooseAttacker },
+                RollOffPurpose.Reinforcements => e is ReinforcementsRolled,
                 _ => e is InitiativeDetermined,
             };
             Require(uses, $"The {rollOff.Purpose} roll-off has to be used before anything else happens.");
@@ -696,6 +707,14 @@ public static class Reducer
             case RollOffPurpose.DeploymentZone:
                 Require(state.Phase == Phase.PreGame && state.Pending is null && !TrenchWarfare.Is(state.Setup), "The deployment-zone roll-off comes first, before Deployment.");
                 break;
+            case RollOffPurpose.Roles when SupplyRaid.Is(state.Setup):
+                Require(state.Phase == Phase.Deployment && state.Pending is null && state.Raid is null && state.One.ZoneId is not null
+                    && SupplyRaid.AttackerBySize(state) is null, "In Supply Raid equal warbands roll off for the roles, after the zones are chosen.");
+                break;
+            case RollOffPurpose.Reinforcements:
+                Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && state.InitiativeHolder is null
+                    && state.Raid is { Wave: null } raid && raid.ReinforcedTurn < state.Turn, "The reinforcements roll-off is made once, at the start of each Turn.");
+                break;
             case RollOffPurpose.Roles:
                 Require(state.Phase == Phase.PreGame && state.Pending is null && TrenchWarfare.Is(state.Setup) && state.Attacker is null,
                     "In Trench Warfare the roles roll-off comes first, before Deployment.");
@@ -724,6 +743,11 @@ public static class Reducer
             case DecisionKind.ChooseDeploymentZone:
                 Require(state.Phase == Phase.Deployment && state.One.ZoneId is null, "Zones are chosen once, at the start of Deployment.");
                 Require(state.RollOff == new RollOffResult(RollOffPurpose.DeploymentZone, e.Seat), "The winner of the deployment-zone roll-off chooses the zone.");
+                state = state with { RollOff = null };
+                break;
+            case DecisionKind.ChooseAttacker when SupplyRaid.Is(state.Setup):
+                Require(state.Phase == Phase.Deployment && state.Raid is null && state.One.ZoneId is not null, "The Supply Raid roles are chosen once, after the zones.");
+                Require(state.RollOff == new RollOffResult(RollOffPurpose.Roles, e.Seat), "The winner of the roles roll-off chooses who attacks.");
                 state = state with { RollOff = null };
                 break;
             case DecisionKind.ChooseAttacker:
@@ -815,8 +839,16 @@ public static class Reducer
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
                     "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
                 break;
+            case DecisionKind.PlaceCache:
+                Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Deployment && state.DeploymentFirst is null && state.Raid is { } placing
+                    && SupplyRaid.NextCachePlacer(placing) == e.Seat, "The Supply Caches are set up alternately, the defender first, before deployment.");
+                break;
+            case DecisionKind.Reinforce:
+                Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && SupplyRaid.NextReinforcer(state) == e.Seat,
+                    "Reinforcements are set up alternately at the start of the Turn, the roll-off winner first.");
+                break;
             case DecisionKind.TopPriority:
-                Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && state.Models.All(m => m.Deployed)
+                Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
                 break;
@@ -865,6 +897,7 @@ public static class Reducer
     {
         Require(state.Phase == Phase.Deployment && state.Pending is null && state.One.ZoneId is not null && state.DeploymentFirst is null,
             "Deployment order is set once, after the zones are chosen.");
+        Require(!SupplyRaid.Is(state.Setup) || state.Raid is { AttackerExtra: > 0 }, "In Supply Raid the caches and the attacker's D3 come before deployment.");
         // Trench Warfare: the attacker deploys first (p. 162).
         if (state.Attacker is { } attacker)
         {
@@ -936,7 +969,7 @@ public static class Reducer
         Require(e.Turn <= state.FinalTurn, "The match has no more turns.");
         if (state.Phase == Phase.Deployment)
         {
-            Require(state.Turn == 0 && state.Models.All(m => m.Deployed) && state.Pending is null, "Deployment is not finished.");
+            Require(state.Turn == 0 && TurnRules.DeploymentDone(state) && state.Pending is null, "Deployment is not finished.");
             Require(!HighGround.Is(state.Setup) || (state.One.PriorityChosen && state.Two.PriorityChosen), "Both Top Priority Objectives are picked before the first Turn.");
         }
         else
@@ -1127,6 +1160,12 @@ public static class Reducer
                 Require(scenario is null && e.Winner is null && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == state.Setup!.TurnLimit,
                     "The final turn is not complete.");
                 break;
+            case OutcomeReason.AllEnemiesOutOfAction when state.Phase == Phase.Initiative && SupplyRaid.Is(state.Setup):
+                // Supply Raid (U176): checked once the Turn's reinforcements are in.
+                Require(e.Winner is { } raider && state.Raid is { Wave: null } over && over.ReinforcedTurn == state.Turn && state.InitiativeHolder is null
+                    && !OnBattlefieldNow(state, raider.Opponent()) && OnBattlefieldNow(state, raider),
+                    "A winner by elimination needs a warband with no models on the battlefield once the reinforcements are in.");
+                break;
             case OutcomeReason.AllEnemiesOutOfAction:
                 Require(scenario is not null && e.Winner is { } victor && state.Phase == Phase.Activation
                     && !HasModelOnBattlefield(state, victor.Opponent()) && HasModelOnBattlefield(state, victor),
@@ -1143,7 +1182,11 @@ public static class Reducer
         return state with { Phase = Phase.Ended, Pending = null, InProgress = null, Retreat = null, Outcome = new MatchOutcome(e.Winner, e.Reason) };
     }
 
+    // Supply Raid (U176): a warband with reinforcements still to come is not beaten while they wait.
     internal static bool HasModelOnBattlefield(MatchState state, Seat seat) =>
+        OnBattlefieldNow(state, seat) || (SupplyRaid.Is(state.Setup) && SupplyRaid.Reserves(state, seat).Any());
+
+    internal static bool OnBattlefieldNow(MatchState state, Seat seat) =>
         state.Models.Any(m => m.Seat == seat && m.Deployed && m.Status != ModelStatus.OutOfAction);
 
     internal static Seat? WinnerByPoints(MatchState state) =>
@@ -3613,5 +3656,118 @@ public static class Reducer
         {
             throw new InvalidEventException(message);
         }
+    }
+
+    // ---- Supply Raid (U176) ----
+
+    private static MatchState OnRaidRolesSet(MatchState state, RaidRolesSet e)
+    {
+        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Deployment && state.Raid is null && state.One.ZoneId is not null && Enum.IsDefined(e.Attacker),
+            "The Supply Raid roles are set once, after the zones are chosen.");
+        if (state.Pending is { Kind: DecisionKind.ChooseAttacker })
+        {
+            Require(SupplyRaid.AttackerBySize(state) is null, "Only equal warbands choose the roles.");
+        }
+        else
+        {
+            Require(state.Pending is null && SupplyRaid.AttackerBySize(state) == e.Attacker, "The warband with more models is the attacker.");
+        }
+        return state with { Pending = null, Raid = new RaidState(e.Attacker) };
+    }
+
+    private static MatchState OnCachePlaced(MatchState state, CachePlaced e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.PlaceCache, e.Seat), "No Supply Cache is waiting on that seat.");
+        Require(SupplyRaid.CacheRefusal(state, e.At) is null, "A Supply Cache must be set up at a legal point.");
+        var raid = state.Raid!;
+        return state with { Pending = null, Raid = raid with { Caches = raid.Caches.Add(new SupplyCache(SupplyRaid.CacheId(raid.Caches.Length), e.At)) } };
+    }
+
+    private static MatchState OnRaidCapRolled(MatchState state, RaidCapRolled e)
+    {
+        var raid = state.Raid;
+        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Deployment && state.Pending is null && state.DeploymentFirst is null
+            && raid is { AttackerExtra: 0 } && (SupplyRaid.NextCachePlacer(raid) is null || !SupplyRaid.CachePoints(state).Any()),
+            "The attacker's D3 is rolled once, after the caches are set up.");
+        Require(e.Extra is >= 1 and <= 3, "A D3 is 1 to 3.");
+        return state with { Raid = raid! with { AttackerExtra = e.Extra } };
+    }
+
+    private static MatchState OnReinforcementsRolled(MatchState state, ReinforcementsRolled e)
+    {
+        var raid = state.Raid;
+        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn
+            && raid is { Wave: null } && raid.ReinforcedTurn < state.Turn, "The reinforcements are rolled once, at the start of each Turn.");
+        Require(state.RollOff == new RollOffResult(RollOffPurpose.Reinforcements, e.First), "The winner of the reinforcements roll-off rolls and sets up first.");
+        Require(e.Limit is >= 1 and <= 3, "A D3 is 1 to 3.");
+        return state with { RollOff = null, Raid = raid! with { Wave = new ReinforcementWave(e.Limit, e.First) } };
+    }
+
+    private static MatchState OnReinforcementPlaced(MatchState state, ReinforcementPlaced e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.Reinforce, e.Seat), "No reinforcement is waiting on that seat.");
+        var model = state.FindModel(e.Model);
+        Require(model is not null && model.Seat == e.Seat && !model.Deployed && model.Status != ModelStatus.OutOfAction, "That is not one of the seat's reinforcements.");
+        Require(SupplyRaid.ReinforcementRefusal(state, e.Seat, model!, e.At) is null, "A reinforcement must be set up at a legal point.");
+        var raid = state.Raid!;
+        var wave = raid.Wave!;
+        wave = e.Seat == Seat.One ? wave with { One = wave.One + 1, Last = e.Seat } : wave with { Two = wave.Two + 1, Last = e.Seat };
+        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.At }) with { Pending = null, Raid = raid with { Wave = wave } };
+    }
+
+    private static MatchState OnReinforcementsDone(MatchState state, ReinforcementsDone e)
+    {
+        var raid = state.Raid;
+        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Initiative && state.Pending is null && e.Turn == state.Turn && raid is not null
+            && raid.ReinforcedTurn < state.Turn, "The reinforcements end once per Turn.");
+        Require(raid!.Wave is null
+            ? !SupplyRaid.CanReinforce(state, Seat.One) && !SupplyRaid.CanReinforce(state, Seat.Two)
+            : SupplyRaid.NextReinforcer(state) is null, "The reinforcements are over only when nobody may set up another.");
+        return state with { Raid = raid with { Wave = null, ReinforcedTurn = state.Turn } };
+    }
+
+    private static MatchState OnCacheAttacked(MatchState state, CacheAttacked e)
+    {
+        Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null,
+            "Only the active model attacks a Supply Cache.");
+        var attacker = state.FindModel(e.Model)!;
+        Require(SupplyRaid.AttackRefusal(state, attacker, e.Cache, e.Kind, e.Weapon) is null, "That attack at the Supply Cache is not allowed.");
+        Require(!e.Check.Risky && e.Check.NetDice == SupplyRaid.AttackDice(state, attacker, e.Cache, e.Kind, e.Weapon), "The roll must use the attack's DICE.");
+        var raid = state.Raid!;
+        var caches = e.Destroyed ? raid.Caches.Select(c => c.Id == e.Cache ? c with { Destroyed = true } : c).ToImmutableArray() : raid.Caches;
+        return state with
+        {
+            Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
+            Raid = raid with { Caches = caches },
+        };
+    }
+
+    private static MatchState OnCachesScored(MatchState state, CachesScored e)
+    {
+        var raid = state.Raid;
+        Require(SupplyRaid.Is(state.Setup) && raid is { Scored: false } && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null
+            && state.Turn >= state.FinalTurn && TurnRules.MoraleRemaining(state).Count == 0, "The Supply Caches score once, at the end of the last Turn.");
+        Require(SupplyRaid.EndPoints(raid!) == (e.AttackerPoints, e.DefenderPoints), "The points must match the caches destroyed and intact.");
+        var next = TurnRules.WithSeat(state, raid!.Attacker, state.SeatFor(raid.Attacker) with { VictoryPoints = state.SeatFor(raid.Attacker).VictoryPoints + e.AttackerPoints });
+        next = TurnRules.WithSeat(next, raid.Defender, next.SeatFor(raid.Defender) with { VictoryPoints = next.SeatFor(raid.Defender).VictoryPoints + e.DefenderPoints });
+        return next with { Raid = raid with { Scored = true } };
+    }
+
+    // 1 VP to the opponent for each model this event took Out of Action.
+    private static MatchState RaidScore(MatchState before, MatchState next)
+    {
+        if (!SupplyRaid.Is(next.Setup) || before.Models == next.Models)
+        {
+            return next;
+        }
+        foreach (var model in next.Models)
+        {
+            if (model.Status == ModelStatus.OutOfAction && before.FindModel(model.Id) is { Status: not ModelStatus.OutOfAction })
+            {
+                var scorer = next.SeatFor(model.Seat.Opponent());
+                next = TurnRules.WithSeat(next, model.Seat.Opponent(), scorer with { VictoryPoints = scorer.VictoryPoints + 1 });
+            }
+        }
+        return next;
     }
 }

@@ -8,7 +8,8 @@ public enum RollOffPurpose
     DeploymentZone,
     DeploymentOrder,
     Initiative,
-    Roles, // Trench Warfare (p. 161): the winner chooses who attacks
+    Roles, // Trench Warfare (p. 161): the winner chooses who attacks; Supply Raid (U176) with equal warbands
+    Reinforcements, // Supply Raid (U176): at the start of each Turn, the winner rolls the D3 and sets up first
 }
 
 public sealed record RollOffRound

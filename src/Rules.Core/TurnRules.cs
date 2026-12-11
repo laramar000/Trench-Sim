@@ -32,8 +32,14 @@ internal static class TurnRules
         });
     }
 
+    // Supply Raid (U176): during Deployment a seat that has set up its cap of models has nothing more to deploy.
     public static bool HasUndeployed(MatchState state, Seat seat) =>
-        ModelsOf(state, seat).Any(m => !m.Deployed);
+        ModelsOf(state, seat).Any(m => !m.Deployed)
+        && (state.Phase != Phase.Deployment || Scenarios.SupplyRaid.DeployCap(state, seat) is not { } cap || ModelsOf(state, seat).Count(m => m.Deployed) < cap);
+
+    // Deployment is over: the order is set and neither seat has a model left to set up.
+    public static bool DeploymentDone(MatchState state) =>
+        state.DeploymentFirst is not null && !HasUndeployed(state, Seat.One) && !HasUndeployed(state, Seat.Two);
 
     // Deployment alternates starting with DeploymentFirst; a side with nothing left lets the other continue (p. 152).
     public static Seat? NextDeployer(MatchState state)

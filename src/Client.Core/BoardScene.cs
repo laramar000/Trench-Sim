@@ -150,6 +150,14 @@ public enum MineKnown
     Live,
 }
 
+// Supply Raid (U176): a Supply Cache on the table, intact or destroyed. Drawn only; the server decides attacks on it.
+public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
+{
+    public string Mark => $"C{Id[(Id.LastIndexOf('-') + 1)..]}{(Destroyed ? " x" : "")}";
+
+    public string Text => $"Supply Cache {Id} at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}){(Destroyed ? ", destroyed" : "")}.";
+}
+
 public sealed record MineShape(string Id, double X, double Y, double Radius, MineKnown Known)
 {
     // The short mark drawn on the marker: "M3", with "dud" or "live" for the defender.
@@ -178,6 +186,9 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     public IReadOnlyList<MineShape> Mines { get; init; } = [];
 
     public TableRect? MineArea { get; init; }
+
+    // Supply Raid (U176): the Supply Caches placed so far.
+    public IReadOnlyList<CacheShape> Caches { get; init; } = [];
 
     // Bodies (Jason, 2026-11-23): the models Out of Action, each at the last place the table had it (given by the caller's
     // StatusTracker: the server clears it), drawn lying where they fell. Never on the table: nothing selects, blocks or sees
@@ -243,6 +254,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Links = [.. Engagement.Pairs(state).Where(p => models.Any(m => m.Id == p.One) && models.Any(m => m.Id == p.Two))],
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
+            Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
             MineArea = state.Pending is { Kind: DecisionKind.LayMines } && state.Attacker is { } attacker
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
                 && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking) is { } area ? TableRect.Of(area) : null,

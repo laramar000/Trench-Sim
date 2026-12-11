@@ -192,7 +192,9 @@ public static class Program
         "ranged-great-war", "melee-great-war", "ranged-1v1-great-war", "ranged-2v2-great-war", "ranged-3v3-great-war",
         "melee-1v1-great-war", "melee-2v2-great-war", "melee-3v3-great-war",
         "ranged-high-ground", "melee-high-ground", "ranged-1v1-high-ground", "ranged-2v2-high-ground", "ranged-3v3-high-ground",
-        "melee-1v1-high-ground", "melee-2v2-high-ground", "melee-3v3-high-ground"];
+        "melee-1v1-high-ground", "melee-2v2-high-ground", "melee-3v3-high-ground",
+        "ranged-supply-raid", "melee-supply-raid", "ranged-1v1-supply-raid", "ranged-2v2-supply-raid", "ranged-3v3-supply-raid",
+        "melee-1v1-supply-raid", "melee-2v2-supply-raid", "melee-3v3-supply-raid"];
 
     private static bool Takes(string option) => option is "--godot" or "--client-args-a" or "--client-args-b";
 

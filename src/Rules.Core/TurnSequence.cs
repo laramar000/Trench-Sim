@@ -215,6 +215,16 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.PlaceCache:
+                // Supply Raid (U176): the first legal points of a 1/2" grid; any other legal point may be sent.
+                commands.AddRange(Scenarios.SupplyRaid.CachePoints(state).Take(8).Select(at => new PlaceCache(pending.Seat, at)));
+                break;
+            case DecisionKind.Reinforce:
+                foreach (var reserve in Scenarios.SupplyRaid.Reserves(state, pending.Seat))
+                {
+                    commands.AddRange(Scenarios.SupplyRaid.ReinforcementPoints(state, pending.Seat, reserve).Take(4).Select(at => new Reinforce(pending.Seat, reserve.Id, at)));
+                }
+                break;
             case DecisionKind.DivingCharge:
                 commands.Add(new DiveCharge(pending.Seat));
                 commands.Add(new JumpCharge(pending.Seat));
@@ -312,6 +322,21 @@ public static partial class TurnSequence
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
             }
+            // Supply Raid (U176).
+            if (command is PlaceCache cache)
+            {
+                return Scenarios.SupplyRaid.CacheRefusal(state, cache.At) is { } why ? new(ReasonCode.PlacementIllegal, why, Scenarios.SupplyRaid.Ref) : null;
+            }
+            if (command is Reinforce reinforce)
+            {
+                var reserve = state.FindModel(reinforce.Model);
+                if (reserve is null || reserve.Seat != reinforce.Seat || reserve.Deployed || reserve.Status == ModelStatus.OutOfAction)
+                {
+                    return new(ReasonCode.InvalidChoice, "That is not one of the seat's reinforcements.", Scenarios.SupplyRaid.Ref);
+                }
+                return Scenarios.SupplyRaid.ReinforcementRefusal(state, reinforce.Seat, reserve, reinforce.At) is { } refused
+                    ? new(ReasonCode.PlacementIllegal, refused, Scenarios.SupplyRaid.Ref) : null;
+            }
             return command is ChooseDeploymentZone z && !state.Setup!.ZoneIds.Contains(z.ZoneId)
                 ? new(ReasonCode.UnknownZone, "That is not one of the scenario's deployment zones.", RefDeployment)
                 : null;
@@ -366,6 +391,7 @@ public static partial class TurnSequence
             ChargeModel c => ValidateCharge(state, c),
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
+            AttackCache c => ValidateAttackCache(state, c),
             ActivateModel c => ValidateActivate(state, c),
             EndActivation c => ValidateEnd(state, c),
             _ => new(ReasonCode.UnknownCommand, $"Unknown command {command.GetType().Name}.", RefTurn),
@@ -472,6 +498,7 @@ public static partial class TurnSequence
         ChargeModel c => c.Seat,
         RetreatModel c => c.Seat,
         FightModel c => c.Seat,
+        AttackCache c => c.Seat,
         EndActivation c => c.Seat,
         _ => null,
     };
@@ -480,7 +507,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or PlaceCache or Reinforce or AttackCache;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -498,6 +525,8 @@ public static partial class TurnSequence
         ChooseAttacker => DecisionKind.ChooseAttacker,
         LayMines => DecisionKind.LayMines,
         ChoosePriority => DecisionKind.TopPriority,
+        PlaceCache => DecisionKind.PlaceCache,
+        Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
         ChooseMoraleOrder => DecisionKind.ChooseMoraleOrder,
         ResolveFailedMorale => DecisionKind.FailedMorale,
@@ -510,6 +539,8 @@ public static partial class TurnSequence
         ChooseAttacker c => c.Seat,
         LayMines c => c.Seat,
         ChoosePriority c => c.Seat,
+        PlaceCache c => c.Seat,
+        Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
         ChooseMoraleOrder c => c.Seat,
         ResolveFailedMorale c => c.Seat,
@@ -538,8 +569,20 @@ public static partial class TurnSequence
             case ChooseDeploymentZone c:
                 run.Emit(new DeploymentZoneChosen(c.Seat, c.ZoneId));
                 break;
+            case ChooseAttacker c when Scenarios.SupplyRaid.Is(run.State.Setup):
+                run.Emit(new RaidRolesSet(c.Attacker));
+                break;
             case ChooseAttacker c:
                 run.Emit(new AttackerChosen(c.Seat, c.Attacker));
+                break;
+            case PlaceCache c:
+                run.Emit(new CachePlaced(c.Seat, c.At));
+                break;
+            case Reinforce c:
+                run.Emit(new ReinforcementPlaced(c.Seat, c.Model, c.At));
+                break;
+            case AttackCache c:
+                ExecuteAttackCache(run, c, dice);
                 break;
             case LayMines c:
                 run.Emit(new MinesLaid(c.Seat, [.. c.Markers.Select((at, i) => new MineMarker(Mines.IdOf(i), at))], c.Duds));
@@ -755,6 +798,10 @@ public static partial class TurnSequence
             run.Emit(new DeploymentOrderSet(attacker));
             return true;
         }
+        if (s.DeploymentFirst is null && Scenarios.SupplyRaid.Is(s.Setup) && AdvanceRaidSetup(run, s, dice))
+        {
+            return true;
+        }
         if (s.DeploymentFirst is null)
         {
             // More models deploys first; equal counts roll off (p. 152). Provisional rule R7: the roll-off winner starts.
@@ -772,13 +819,13 @@ public static partial class TurnSequence
             }
             return true;
         }
-        if (s.Models.All(m => m.Deployed) && Scenarios.HighGround.Is(s.Setup) && (!s.One.PriorityChosen || !s.Two.PriorityChosen))
+        if (TurnRules.DeploymentDone(s) && Scenarios.HighGround.Is(s.Setup) && (!s.One.PriorityChosen || !s.Two.PriorityChosen))
         {
             // The High Ground (p. 193): after deployment each player secretly picks a Top Priority Objective.
             run.Emit(new DecisionRequested(DecisionKind.TopPriority, s.One.PriorityChosen ? Seat.Two : Seat.One));
             return true;
         }
-        if (s.Models.All(m => m.Deployed))
+        if (TurnRules.DeploymentDone(s))
         {
             run.Emit(new TurnStarted(1));
             return true;
@@ -786,8 +833,77 @@ public static partial class TurnSequence
         return false;
     }
 
+    // Supply Raid (U176), before the deployment order: the roles, the six caches, the attacker's D3.
+    private static bool AdvanceRaidSetup(Run run, MatchState s, IDiceSource dice)
+    {
+        if (s.Raid is not { } raid)
+        {
+            if (Scenarios.SupplyRaid.AttackerBySize(s) is { } bigger)
+            {
+                run.Emit(new RaidRolesSet(bigger));
+            }
+            else
+            {
+                var roles = RollOff(dice, RollOffPurpose.Roles);
+                run.Emit(roles);
+                run.Emit(new DecisionRequested(DecisionKind.ChooseAttacker, roles.Winner));
+            }
+            return true;
+        }
+        if (Scenarios.SupplyRaid.NextCachePlacer(raid) is { } placer && Scenarios.SupplyRaid.CachePoints(s).Any())
+        {
+            run.Emit(new DecisionRequested(DecisionKind.PlaceCache, placer));
+            return true;
+        }
+        if (raid.AttackerExtra == 0)
+        {
+            run.Emit(new RaidCapRolled(D3(dice)));
+            return true;
+        }
+        return false;
+    }
+
+    private static int D3(IDiceSource dice) => (Roll(dice) + 1) / 2;
+
+    // Supply Raid (U176), at the start of each Turn before Initiative: the reinforcements.
+    private static bool AdvanceReinforcements(Run run, MatchState s, IDiceSource dice)
+    {
+        var raid = s.Raid!;
+        if (raid.Wave is null)
+        {
+            if (!Scenarios.SupplyRaid.CanReinforce(s, Seat.One) && !Scenarios.SupplyRaid.CanReinforce(s, Seat.Two))
+            {
+                run.Emit(new ReinforcementsDone(s.Turn));
+                return true;
+            }
+            var roll = RollOff(dice, RollOffPurpose.Reinforcements);
+            run.Emit(roll);
+            run.Emit(new ReinforcementsRolled(s.Turn, roll.Winner, D3(dice)));
+            return true;
+        }
+        if (Scenarios.SupplyRaid.NextReinforcer(s) is { } next)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.Reinforce, next));
+            return true;
+        }
+        run.Emit(new ReinforcementsDone(s.Turn));
+        // A warband with no model on the battlefield once the reinforcements are in loses at once.
+        var after = run.State;
+        var oneIn = Reducer.OnBattlefieldNow(after, Seat.One);
+        var twoIn = Reducer.OnBattlefieldNow(after, Seat.Two);
+        if (oneIn != twoIn)
+        {
+            run.Emit(new MatchEnded(oneIn ? Seat.One : Seat.Two, OutcomeReason.AllEnemiesOutOfAction));
+        }
+        return true;
+    }
+
     private static bool AdvanceInitiative(Run run, MatchState s, IDiceSource dice)
     {
+        if (s.InitiativeHolder is null && Scenarios.SupplyRaid.Is(s.Setup) && s.Raid is { } raid && raid.ReinforcedTurn < s.Turn)
+        {
+            return AdvanceReinforcements(run, s, dice);
+        }
         if (s.InitiativeHolder is null)
         {
             var one = TurnRules.InitiativeCount(s, Seat.One);
@@ -859,6 +975,13 @@ public static partial class TurnSequence
                     var controller = Board.Controller(s, id);
                     return new ObjectiveResult(id, controller, controller is null ? 0 : Scoring.PointsPerObjective);
                 })));
+                return true;
+            }
+            // Supply Raid (p. 180): at the end of the game the caches score.
+            if (Scenarios.SupplyRaid.Is(s.Setup) && s.Raid is { Scored: false } scoring && s.Turn >= s.FinalTurn)
+            {
+                var (attackerPoints, defenderPoints) = Scenarios.SupplyRaid.EndPoints(scoring);
+                run.Emit(new CachesScored(attackerPoints, defenderPoints));
                 return true;
             }
             // The High Ground (p. 194): at the end of the game the Top Priority picks are revealed and scored.

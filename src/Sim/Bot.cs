@@ -77,6 +77,9 @@ public sealed class Bot(Random rng)
             DecisionKind.ClawMove => legal.OrderBy(c => c is ClawStep step && Rules.Core.TurnSequence.ClawFightsAgainAt(state, state.ClawsOwed!, step.At) ? 0 : c is ClawStep ? 1 : 2),
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
+            // Supply Raid (U176): caches at random legal points; reinforcements at random legal places offered.
+            DecisionKind.PlaceCache => Rules.Core.Scenarios.SupplyRaid.CachePoints(state).OrderBy(_ => rng.Next()).Take(20)
+                .Select(at => (Command)new PlaceCache(pending.Seat, at)).Concat(legal),
             _ => legal.OrderBy(_ => rng.Next()),
         };
     }
@@ -380,6 +383,27 @@ public sealed class Bot(Random rng)
                 yield return new FightModel(seat, model.Id, target.Id) { Weapon = ModelProfile.TrampleWeapon };
             }
         }
+        // Supply Raid (U176): the attacker attacks any cache it can reach (the rules refuse the rest).
+        if (state.Raid is { } raid && raid.Attacker == seat)
+        {
+            foreach (var cache in raid.Caches.Where(c => !c.Destroyed))
+            {
+                if (!state.Actions.HasFlag(ActionsTaken.Fight))
+                {
+                    for (var w = 0; w < profile.Weapons(AttackKind.Melee); w++)
+                    {
+                        yield return new AttackCache(seat, model.Id, cache.Id, AttackKind.Melee, w);
+                    }
+                }
+                if (!state.Actions.HasFlag(ActionsTaken.Shoot))
+                {
+                    for (var w = 0; w < profile.Weapons(AttackKind.Ranged); w++)
+                    {
+                        yield return new AttackCache(seat, model.Id, cache.Id, AttackKind.Ranged, w);
+                    }
+                }
+            }
+        }
         var kinds = new List<string>();
         var melee = state.Setup!.ProfileOf(model.Id)!.CanMakeMeleeAttack;
         var engaged = melee && NearestEnemy(state, model) is { } nearest && Gap(state, model, nearest) <= Length.Inch;
@@ -537,6 +561,11 @@ public sealed class Bot(Random rng)
     private Point2 Goal(MatchState state, ModelState model)
     {
         var scenario = state.Setup!.Scenario!;
+        // Supply Raid (U176): the attacker heads for the nearest intact cache most of the time.
+        if (state.Raid is { } raid && raid.Attacker == model.Seat && raid.Caches.Any(c => !c.Destroyed) && rng.Next(100) < 60)
+        {
+            return raid.Caches.Where(c => !c.Destroyed).OrderBy(c => Distance2(c.At, model.Position!.Value)).First().At;
+        }
         var enemies = Targets(state, model).ToList();
         if (enemies.Count > 0 && ((state.Setup.ProfileOf(model.Id)!.HasRangedWeapon || state.Setup.ProfileOf(model.Id)!.CanMakeMeleeAttack) && rng.Next(100) < 40))
         {

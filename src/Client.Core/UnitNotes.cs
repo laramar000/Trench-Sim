@@ -36,6 +36,7 @@ public static class UnitNotes
             DashRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DASH FAILED", NoteTone.Failure) : new(d.Model, "DASH", NoteTone.Success)],
             DiveRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DIVE FAILED", NoteTone.Failure) : new(d.Model, "DIVE", NoteTone.Success)],
             LedgeRolled l => [l.Check.Outcome == SuccessOutcome.Failure ? new(l.Model, "FALLS", NoteTone.Failure) : new(l.Model, "HOLDS ON", NoteTone.Success)],
+            CacheAttacked c => [c.Destroyed ? new(c.Model, "CACHE DESTROYED", NoteTone.Success) : new(c.Model, "CACHE HOLDS", NoteTone.Failure)],
             SideClimbRolled c => [c.Check.Outcome == SuccessOutcome.Failure ? new(c.Model, "CLIMB FAILED", NoteTone.Failure) : new(c.Model, "CLIMB", NoteTone.Success)],
             RangedSuccessRolled r => [Hit(r.Attacker, r.Check)],
             PointSuccessRolled r => [Hit(r.Attacker, r.Check)],

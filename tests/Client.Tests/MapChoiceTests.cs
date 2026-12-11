@@ -15,6 +15,7 @@ public class MapChoiceTests
     [InlineData("melee-fields-of-glory", null, "fields-of-glory")]
     [InlineData("ranged-great-war", null, "great-war")]
     [InlineData("ranged-great-war", "crossfire", "crossfire")]
+    [InlineData("melee-supply-raid", null, "supply-raid")]
     public void ARosterMatchGoesOnTheChosenScenariosMap(string scenario, string? chosen, string? map)
     {
         Assert.Equal(map, MapChoices.RosterMap(scenario, chosen));
@@ -28,7 +29,7 @@ public class MapChoiceTests
     public void TheListMatchesTheServersPresetMaps()
     {
         var maps = MapFiles.LoadFolder(Path.Combine(Repository.Root, "content", MapFiles.Folder));
-        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap };
+        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap };
         var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
@@ -51,12 +52,14 @@ public class MapChoiceTests
     {
         Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
         Assert.Equal(["dust", "broken-line", "generated-trench-warfare"], MapChoices.For("ranged-trench-warfare").Select(m => m.Id));
-        // U169, U171, U174: Fields of Glory, Great War and The High Ground have only their own maps so far (no other presets, no random map).
+        // U169, U171, U174, U176: Fields of Glory, Great War, The High Ground and Supply Raid have only their own maps so far
+        // (no other presets, no random map).
         Assert.All(ContentNames.Choices.Where(c => !c.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal)),
+            && !c.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal)),
             c => Assert.NotEmpty(MapChoices.For(c)));
         Assert.Empty(MapChoices.For("melee-fields-of-glory"));
         Assert.Empty(MapChoices.For("ranged-great-war"));
         Assert.Empty(MapChoices.For("melee-high-ground"));
+        Assert.Empty(MapChoices.For("ranged-supply-raid"));
     }
 }

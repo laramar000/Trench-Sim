@@ -50,6 +50,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{GreatWarSuffix}"] = Setup(path, maps[GreatWarMap], size, GreatWar.Definition);
             }
+            // U176: Scenario VII on its map ("ranged-supply-raid", "melee-2v2-supply-raid").
+            all[name + SupplyRaidSuffix] = Setup(path, maps[SupplyRaidMap], definition: SupplyRaid.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{SupplyRaidSuffix}"] = Setup(path, maps[SupplyRaidMap], size, SupplyRaid.Definition);
+            }
             // U174: Scenario XI on its map ("ranged-high-ground", "melee-2v2-high-ground").
             all[name + HighGroundSuffix] = Setup(path, maps[HighGroundMap], definition: HighGround.Definition);
             foreach (var size in TestSizes)
@@ -117,6 +123,7 @@ public static class ScenarioSetups
             [FieldsOfGlory.ScenarioId] = FieldsOfGlory.Definition,
             [GreatWar.ScenarioId] = GreatWar.Definition,
             [HighGround.ScenarioId] = HighGround.Definition,
+            [SupplyRaid.ScenarioId] = SupplyRaid.Definition,
         };
 
     // The same match on another map: the setup's scenario, models and rules profile, with the map's battlefield.
@@ -193,4 +200,6 @@ public static class ScenarioSetups
     public const string GreatWarMap = "great-war";
     public const string HighGroundSuffix = "-high-ground";
     public const string HighGroundMap = "high-ground";
+    public const string SupplyRaidSuffix = "-supply-raid";
+    public const string SupplyRaidMap = "supply-raid";
 }

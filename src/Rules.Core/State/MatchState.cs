@@ -34,6 +34,8 @@ public enum DecisionKind
     DivingCharge,              // a charge jumping down 3" or more into contact: make it a Diving Charge? (U173)
     // The High Ground (U174): after deployment the seat secretly picks its Top Priority Objective.
     TopPriority,
+    PlaceCache,                // Supply Raid (U176): the seat sets up the next Supply Cache Marker
+    Reinforce,                 // Supply Raid (U176): the seat sets up its next reinforcement this Turn
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -347,6 +349,10 @@ public sealed record MatchState
     public ImmutableArray<string> Mined { get; init; } = [];
     public bool MinesLaid { get; init; }
 
+    // Supply Raid (U176): the roles, the caches, the attacker's deployment D3 and this Turn's reinforcements. Null in
+    // every other scenario, and before the roles are known.
+    public RaidState? Raid { get; init; }
+
     // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
     public bool PrioritiesRevealed { get; init; }
     public ImmutableArray<string> Duds { get; init; } = [];
@@ -489,3 +495,23 @@ public sealed record LedgeOwed(ModelId Model, ModelId? Cause);
 // U175: a ledge Fall of 3" or more, owed its Injury Roll. OnObjective: the tower it fell from is an Objective (Back to the
 // Mud).
 public sealed record LedgeFall(ModelId Model, string Tower, Length Drop, ModelId? Cause, bool OnObjective);
+
+// Supply Raid (U176). AttackerExtra is the attacker's D3 of extra models at deployment (0 until rolled);
+// ReinforcedTurn the last Turn whose reinforcements are over; Wave this Turn's reinforcements while they are set up.
+public sealed record RaidState(Seat Attacker)
+{
+    public Seat Defender => Attacker.Opponent();
+    public ImmutableArray<SupplyCache> Caches { get; init; } = [];
+    public int AttackerExtra { get; init; }
+    public int ReinforcedTurn { get; init; }
+    public ReinforcementWave? Wave { get; init; }
+    public bool Scored { get; init; }
+}
+
+public sealed record SupplyCache(string Id, Point2 At, bool Destroyed = false);
+
+// Each player may set up Limit reinforcements this Turn, alternately, First first; Last set up the latest one.
+public sealed record ReinforcementWave(int Limit, Seat First, int One = 0, int Two = 0, Seat? Last = null)
+{
+    public int Placed(Seat seat) => seat == Seat.One ? One : Two;
+}

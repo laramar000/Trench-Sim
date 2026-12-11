@@ -26,6 +26,10 @@ public enum GloriousDeed
     DownWithYou,           // Scenario XI: a model on an Objective shoots Out of Action an enemy on a different, higher one (U174)
     KingOfTheHill,         // Scenario XI: a model has stood on all five Objectives (U174)
     BackToTheMud,          // Scenario XI: an enemy on an Objective Falls off its ledge Out of Action (U175)
+    DaringRaid,            // Scenario VII: the attacker destroys a Supply Cache (U176)
+    Rampage,               // Scenario VII: the attacker destroys a second Supply Cache
+    SaveTheSupplies,       // Scenario VII: the defender has four or more caches intact at the end
+    StopThem,              // Scenario VII: the defender takes Out of Action an enemy partly or wholly in the defender's zone
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

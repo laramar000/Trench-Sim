@@ -1131,6 +1131,13 @@ public partial class BoardView : SubViewportContainer
             }
             return;
         }
+        // U176: Supply Raid set-up, a click places a Supply Cache or a reinforcement where the rules accept it.
+        if (Interaction.Mode == InteractionMode.None && CursorAt(local) is { } raidAt && Interaction.RaidClickAt(raidAt.X, raidAt.Y) is { } raidCommand)
+        {
+            LastClick = $"Supply Raid: {raidCommand.GetType().Name}";
+            SendRaid(raidCommand);
+            return;
+        }
         // While a unit is only chosen (not activated on the server yet), a click on another of your units that may
         // activate switches to it, whatever action was being chosen.
         if (Interaction.Chosen is { } chosen && ModelAt(local) is { Yours: true } other && other.Id != chosen && Interaction.CanChoose(other.Id))
@@ -1390,6 +1397,13 @@ public partial class BoardView : SubViewportContainer
             default:
                 return false;
         }
+    }
+
+    private async void SendRaid(Rules.Core.Commands.Command command)
+    {
+        await Interaction.SendCommandAsync(command, command is Rules.Core.Commands.PlaceCache ? "Place a Supply Cache" : "Set up a reinforcement");
+        Sync();
+        UpdateBar();
     }
 
     private async void SendScatter(Rules.Core.Commands.ScatterAttack landing)
@@ -3064,6 +3078,21 @@ public partial class BoardView : SubViewportContainer
         {
             DrawMine(_content, mine.X, mine.Y, mine.Radius, mine.Known, mine.Mark);
             MinesDrawn++;
+        }
+        // Supply Raid (U176): each Supply Cache as a crate with its mark ("C3", "C3 x" once destroyed, then flattened).
+        foreach (var cache in scene.Caches)
+        {
+            var level = (float)LevelAt(cache.X, cache.Y);
+            var tall = cache.Destroyed ? 0.15f : 0.6f;
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = new Vector3(0.8f, tall, 0.6f) },
+                Position = new Vector3((float)cache.X, level + tall / 2, (float)cache.Y),
+                MaterialOverride = Paint(_highContrast ? (cache.Destroyed ? new Color(0.5f, 0.5f, 0.5f) : Colors.Cyan) : cache.Destroyed ? new Color(0.25f, 0.22f, 0.2f) : new Color(0.55f, 0.42f, 0.22f)),
+            });
+            var label = MakeLabel(cache.Mark, new Vector3((float)cache.X, level + tall + 0.4f, (float)cache.Y), 0.5f);
+            _content.AddChild(label);
+            _fixedLabels.Add(label);
         }
         foreach (var model in scene.Models)
         {

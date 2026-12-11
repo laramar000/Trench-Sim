@@ -216,3 +216,13 @@ public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, 
 
 // The High Ground (U174): the seat's secret Top Priority Objective, picked after deployment.
 public sealed record ChoosePriority(Seat Seat, string Objective) : Command;
+
+// Supply Raid (U176): set up the next Supply Cache Marker at a point.
+public sealed record PlaceCache(Seat Seat, Point2 At) : Command;
+
+// Supply Raid (U176): set up a reinforcement touching the table edge in the seat's zone.
+public sealed record Reinforce(Seat Seat, ModelId Model, Point2 At) : Command;
+
+// Supply Raid (U176): the active model attacks a Supply Cache: a HEAVY Ranged Attack (its Shoot ACTION) or a Melee
+// Attack (its Fight ACTION), with that weapon.
+public sealed record AttackCache(Seat Seat, ModelId Model, string Cache, AttackKind Kind, int Weapon = 0) : Command;

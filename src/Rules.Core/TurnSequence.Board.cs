@@ -568,6 +568,51 @@ public static partial class TurnSequence
         return Board.CheckRetreat(state, model!, c.Path);
     }
 
+    // Supply Raid (U176): an attack at a Supply Cache is the model's Shoot ACTION (HEAVY only) or its Fight ACTION.
+    private static Rejection? ValidateAttackCache(MatchState state, AttackCache c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var attacker) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!Scenarios.SupplyRaid.Is(state.Setup) || state.Raid is null)
+        {
+            return new(ReasonCode.NoSuchAction, "Supply Caches are only in the Supply Raid scenario.", Scenarios.SupplyRaid.Ref);
+        }
+        if (!Enum.IsDefined(c.Kind))
+        {
+            return new(ReasonCode.InvalidChoice, "That is not an attack kind.", Scenarios.SupplyRaid.Ref);
+        }
+        if (c.Kind == AttackKind.Ranged)
+        {
+            if (ShotLimit(state, c.Model, c.Weapon) is { } limited)
+            {
+                return limited;
+            }
+        }
+        else
+        {
+            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            {
+                return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
+            }
+            if (ActionLimits.MeleeExcluded(state, c.Model, ActionsTaken.Fight) is { } excluded)
+            {
+                return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
+            }
+        }
+        return Scenarios.SupplyRaid.AttackRefusal(state, attacker!, c.Cache, c.Kind, c.Weapon) is { } why
+            ? new(ReasonCode.NotACandidate, why, Scenarios.SupplyRaid.Ref) : null;
+    }
+
+    private static void ExecuteAttackCache(Run run, AttackCache c, IDiceSource dice)
+    {
+        var state = run.State;
+        var net = Scenarios.SupplyRaid.AttackDice(state, state.FindModel(c.Model)!, c.Cache, c.Kind, c.Weapon);
+        var (bonus, penalty) = Dice.AttackDice.With(0, 0, net);
+        run.Emit(new CacheAttacked(c.Model, c.Cache, c.Kind, c.Weapon, SuccessRoll.Roll(dice, bonus, penalty)));
+    }
+
     private static Rejection? ValidateFight(MatchState state, FightModel c)
     {
         if (ValidateActing(state, c.Seat, c.Model, out var attacker) is { } rejection)

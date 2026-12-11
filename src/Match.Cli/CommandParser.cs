@@ -77,6 +77,14 @@ public static class CommandParser
             "bless" => new SpendBlessings(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "blast" => new ShootPoint(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "priority" => new ChoosePriority(seat, One(args)),
+            "cache" => new PlaceCache(seat, Point(One(args))),
+            "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
+            "raid" => new AttackCache(seat, Model(Arg(args, 0)), Arg(args, 1), Arg(args, 2).ToLowerInvariant() switch
+            {
+                "melee" => AttackKind.Melee,
+                "ranged" => AttackKind.Ranged,
+                _ => throw new FormatException("Expected melee or ranged."),
+            }, args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 0),
             "dive" => new DiveCharge(seat),
             "jump" => new JumpCharge(seat),
             "morale" => new ResolveFailedMorale(seat, Enum.Parse<MoraleFailureChoice>(One(args))),

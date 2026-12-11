@@ -230,6 +230,13 @@ public static class StateHash
         Optional("priority.one", state.One.PriorityChosen, true);
         Optional("priority.two", state.Two.PriorityChosen, true);
         Optional("priorities.revealed", state.PrioritiesRevealed, true);
+        // U176: Supply Raid.
+        if (state.Raid is { } raid)
+        {
+            Line(sb, "raid", $"{raid.Attacker};{raid.AttackerExtra};{raid.ReinforcedTurn};{raid.Scored};"
+                + (raid.Wave is { } w ? $"{w.Limit}:{w.First}:{w.One}:{w.Two}:{w.Last?.ToString() ?? "-"}" : "-"));
+            Optional("raid.caches", !raid.Caches.IsEmpty, string.Join(";", raid.Caches.Select(c => $"{c.Id}@{Point(c.At)}:{c.Destroyed}")));
+        }
 
         foreach (var seat in new[] { state.One, state.Two })
         {

@@ -613,6 +613,14 @@ public sealed class Interaction
                 items.Add(new(BarKind.Decide, vanish.Dash ? "Vanish (Dash)" : "Vanish (Move)",
                     $"Left-Hand Path, a spell (2 Sin Markers): this is its {(vanish.Dash ? "Dash" : "Move")} ACTION; it reappears up to 24\" away, more than 1\" from enemies.", Command: vanish));
             }
+            // U176: Supply Raid, the attacker's model attacks a Supply Cache it can reach.
+            foreach (var raid in RaidAttacks(seat, active))
+            {
+                items.Add(new(BarKind.Decide, $"{(raid.Kind == AttackKind.Melee ? "Smash" : "Shoot")} {raid.Cache}",
+                    raid.Kind == AttackKind.Melee
+                        ? $"A Melee Attack at Supply Cache {raid.Cache} (its Fight ACTION): one success destroys it."
+                        : $"A HEAVY Ranged Attack at Supply Cache {raid.Cache} (its Shoot ACTION): one success destroys it.", Command: raid));
+            }
             if (legal.OfType<EndActivation>().FirstOrDefault() is { } end)
             {
                 items.Add(Chosen is null
@@ -632,6 +640,30 @@ public sealed class Interaction
             return new(chosen, [new(BarKind.Activate, "Activate", "Start this model's activation, then choose its actions (key A).", Command: activate)]);
         }
         return ActionBar.Empty;
+    }
+
+    // U176: the cache attacks the rules accept now for the active model (one per cache and kind, its first weapon that works).
+    private IEnumerable<AttackCache> RaidAttacks(Seat seat, ModelId active)
+    {
+        if (_state.Raid is not { } raid || raid.Attacker != seat || _state.Pending is not null || _state.Setup?.ProfileOf(active) is not { } profile)
+        {
+            yield break;
+        }
+        foreach (var cache in raid.Caches.Where(c => !c.Destroyed))
+        {
+            foreach (var kind in new[] { AttackKind.Melee, AttackKind.Ranged })
+            {
+                for (var w = 0; w < profile.Weapons(kind); w++)
+                {
+                    var command = new AttackCache(seat, active, cache.Id, kind, w);
+                    if (TurnSequence.Check(_state, command) is null)
+                    {
+                        yield return command;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     // A decision of yours about a model on the battlefield (spending Blood Markers, free attacks on a retreating model,
@@ -667,6 +699,9 @@ public sealed class Interaction
             DecisionKind.FiendOrder => _state.Commanded?.Fiend,
             // U174: the pick is the warband's; the bar sits at its first model.
             DecisionKind.TopPriority => _state.Models.FirstOrDefault(m => m.Seat == seat)?.Id,
+            // U176: Supply Raid set-up; the bar sits at the seat's first model on the table (any model before set-up ends).
+            DecisionKind.PlaceCache or DecisionKind.Reinforce => (_state.Models.FirstOrDefault(m => m.Seat == seat && m.Position is not null)
+                ?? _state.Models.FirstOrDefault(m => m.Seat == seat))?.Id,
             _ => null,
         };
         if (anchor is not { } holder)
@@ -720,6 +755,11 @@ public sealed class Interaction
             // U174.
             ChoosePriority pick => new BarItem(BarKind.Decide, $"Priority {pick.Objective}",
                 $"Secretly make {pick.Objective} your Top Priority Objective: control it at the end of the game for {Rules.Core.Scenarios.HighGround.PriorityBonus} VP (and your opponent scores {Rules.Core.Scenarios.HighGround.PriorityBonus} if they control it).", Command: pick),
+            // U176.
+            PlaceCache cache => new BarItem(BarKind.Decide, $"Cache at {TablePoint.Of(cache.At)}",
+                $"Place a Supply Cache at {TablePoint.Of(cache.At)} (or click any legal spot on the battlefield).", Command: cache),
+            Reinforce r => new BarItem(BarKind.Decide, $"{NameOf(r.Model)} at {TablePoint.Of(r.At)}",
+                $"{NameOf(r.Model)} arrives as a reinforcement at {TablePoint.Of(r.At)}, touching the battlefield edge in your zone (or click a spot on that edge).", Command: r),
             // U173.
             DiveCharge dive => new BarItem(BarKind.Decide, "Diving Charge", $"{NameOf(holder)} dives: a Risky Success Roll. Pass: no Fall and +1 DICE on its next Melee Attack. Fail: Down, then the Fall.", Command: dive),
             JumpCharge jump => new BarItem(BarKind.Decide, "Just jump", $"{NameOf(holder)} jumps down and makes the Falling Injury Roll where it lands.", Command: jump),
@@ -1240,6 +1280,40 @@ public sealed class Interaction
     // battlefield at (x, y): the point the scatter distance from where the attack scatters from, in the click's
     // direction, as the ScatterAttack the rules accept there; null when that is not this moment or the rules refuse it
     // (off the battlefield, out of sight). The decision bar's compass points stay as they were.
+    // U176: a click on the battlefield while placing a Supply Cache or a reinforcement: the command the rules accept
+    // there (a reinforcement snaps to the nearest legal edge point for the first reserve), or null.
+    public Command? RaidClickAt(double x, double y)
+    {
+        if (_state.Pending is not { } pending || _seat is not { } seat || pending.Seat != seat)
+        {
+            return null;
+        }
+        var at = Previews.PointAt(x, y);
+        if (pending.Kind == DecisionKind.PlaceCache)
+        {
+            var cache = new PlaceCache(seat, at);
+            return TurnSequence.Check(_state, cache) is null ? cache : null;
+        }
+        if (pending.Kind != DecisionKind.Reinforce)
+        {
+            return null;
+        }
+        var reserve = Rules.Core.Scenarios.SupplyRaid.Reserves(_state, seat).FirstOrDefault();
+        if (reserve is null)
+        {
+            return null;
+        }
+        double Far(Point2 p) => Math.Sqrt(Math.Pow(p.X.Thousandths / 1000.0 - x, 2) + Math.Pow(p.Y.Thousandths / 1000.0 - y, 2));
+        var best = Rules.Core.Scenarios.SupplyRaid.ReinforcementPoints(_state, seat, reserve)
+            .OrderBy(Far).Cast<Point2?>().FirstOrDefault();
+        if (best is not { } point || Far(point) > 3)
+        {
+            return null;
+        }
+        var command = new Reinforce(seat, reserve.Id, point);
+        return TurnSequence.Check(_state, command) is null ? command : null;
+    }
+
     public ScatterAttack? ScatterAt(double x, double y)
     {
         if (Pending is not null || ScatterCircle() is not { } circle || _seat is not { } seat)

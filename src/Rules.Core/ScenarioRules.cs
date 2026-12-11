@@ -33,6 +33,10 @@ public sealed record ScenarioRules(
         {
             return GreatWarRules(setup);
         }
+        if (setup?.Scenario is not null && SupplyRaid.Is(setup))
+        {
+            return SupplyRaidRules(setup);
+        }
         if (setup?.Scenario is { } heights && HighGround.Is(setup))
         {
             return HighGroundRules(setup, heights);
@@ -95,6 +99,38 @@ public sealed record ScenarioRules(
         [
             "The table and terrain are a fixed Trench Lines layout made by the map generator; the terrain roll-off is not played.",
             "Trench Raider is checked whenever an activation ends (U169).",
+            "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U176: Scenario VII.
+    private static ScenarioRules SupplyRaidRules(MatchSetup setup) => new(
+        SupplyRaid.ScenarioId,
+        "Supply Raid (Scenario VII)",
+        SupplyRaid.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "The warband with more models attacks; with equal warbands the winner of a roll-off chooses.",
+            $"Before deployment the players set up {SupplyRaid.CacheCount} Supply Caches, alternately, the defender first: each more than 6\" from the table edge and from the other caches, more than 1\" from Impassable terrain, at most one in the defender's zone and none within 12\" of the attacker's zone.",
+            $"The defender sets up at most {SupplyRaid.DefenderCap} models and the attacker at most {SupplyRaid.AttackerBaseCap} + D3; the rest are reinforcements.",
+            "At the start of each Turn the roll-off winner rolls a D3: each player may set up that many reinforcements, alternately, the winner first, touching the table edge, wholly within its zone and more than 8\" from every enemy model.",
+            "A HEAVY Ranged Attack (a Shoot ACTION) or any Melee Attack (a Fight ACTION) at a Supply Cache destroys it on a Success.",
+            $"Each enemy model taken Out of Action scores 1 VP. At the end of the game the attacker scores {SupplyRaid.AttackerPointsPerCache} VP per destroyed cache and the defender {SupplyRaid.DefenderPointsPerCache} VP per intact cache.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield once the Turn's reinforcements are in loses at once.",
+            "A warband that flees (a failed Morale test while Shaken, or choosing to Sound the Retreat) loses at once (p. 50).",
+        ],
+        [
+            "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U176).",
+            "The roles are settled after the zone roll-off; they never depend on the zones (U176).",
+            "A cache is a point. Its attack's Success Roll uses the model's and the weapon's own DICE and Long Range for a shot; no Blood Markers are offered and it is not Risky (U176).",
+            "Rampage is the attacker's second destroyed cache; Stop Them! counts an enemy partly or wholly in the defender's zone (U176).",
+            "Not built: Victory or Death (campaigns only).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
         ]);

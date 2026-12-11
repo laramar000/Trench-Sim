@@ -67,7 +67,7 @@ public static class ActionHints
         return commands.FirstOrDefault(IsDecision) switch
         {
             ChooseDeploymentZone => "YOUR CHOICE: which deployment zone you take",
-            ChooseAttacker => "YOUR CHOICE: who attacks the trenches",
+            ChooseAttacker => "YOUR CHOICE: who attacks",
             ChooseFirstActivation => "YOUR CHOICE: who activates first",
             ChooseMoraleOrder => "YOUR CHOICE: who takes the Morale Check first",
             ResolveFailedMorale => "YOUR CHOICE: your warband failed its Morale Check",
@@ -80,6 +80,7 @@ public static class ActionHints
     public static string Label(Command command, MatchState state, ContentNames names) => command switch
     {
         ChooseDeploymentZone z => $"Take the {z.ZoneId} deployment zone",
+        ChooseAttacker a when Rules.Core.Scenarios.SupplyRaid.Is(state.Setup) => a.Attacker == a.Seat ? "Attack: raid the opponent's Supply Caches" : "Defend the Supply Caches: the opponent attacks",
         ChooseAttacker a => a.Attacker == a.Seat ? "Attack: the opponent defends the trenches" : "Defend the trenches: the opponent attacks",
         DeployModel d => $"Deploy {names.Of(d.Model)}",
         ChooseFirstActivation f => f.First == f.Seat ? "Activate first yourself" : "Let the opponent activate first",
@@ -105,6 +106,9 @@ public static class ActionHints
         BurstGut => "Burst the Bursting Gut now",
         HoldGut => "Keep the Bursting Gut",
         ChoosePriority p => $"Make {p.Objective} your secret Top Priority Objective",
+        PlaceCache c => $"Place a Supply Cache at {TablePoint.Of(c.At)}",
+        Reinforce r => $"Set up {names.Of(r.Model)} as a reinforcement at {TablePoint.Of(r.At)}",
+        AttackCache c => $"{names.Of(c.Model)} attacks Supply Cache {c.Cache}",
         DiveCharge => "Make it a Diving Charge",
         JumpCharge => "Just jump down",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",

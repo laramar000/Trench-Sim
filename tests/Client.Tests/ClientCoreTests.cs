@@ -82,6 +82,15 @@ public class ClientCoreTests
         // The High Ground (U174): no bot match plays it here.
         seen.TryAdd(typeof(PriorityChosen), new PriorityChosen(Seat.One, "obj-5"));
         seen.TryAdd(typeof(PrioritiesScored), new PrioritiesScored("obj-5", "obj-1", 6, 0));
+        // Supply Raid (U176): no bot match plays it here.
+        seen.TryAdd(typeof(RaidRolesSet), new RaidRolesSet(Seat.One));
+        seen.TryAdd(typeof(CachePlaced), new CachePlaced(Seat.Two, Previews.PointAt(30, 8)));
+        seen.TryAdd(typeof(RaidCapRolled), new RaidCapRolled(2));
+        seen.TryAdd(typeof(ReinforcementsRolled), new ReinforcementsRolled(2, Seat.One, 2));
+        seen.TryAdd(typeof(ReinforcementPlaced), new ReinforcementPlaced(Seat.One, new ModelId("a1"), Previews.PointAt(0.5, 8)));
+        seen.TryAdd(typeof(ReinforcementsDone), new ReinforcementsDone(2));
+        seen.TryAdd(typeof(CacheAttacked), new CacheAttacked(new ModelId("a1"), "cache-1", AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));
+        seen.TryAdd(typeof(CachesScored), new CachesScored(2, 8));
         // No bot warband has a BLAST or SCATTER weapon (roster stages R4b, R4c).
         seen.TryAdd(typeof(BlastHit), new BlastHit(new ModelId("a1"), new ModelId("b1"), [new ModelId("b1"), new ModelId("b2")]));
         seen.TryAdd(typeof(AttackScattered), new AttackScattered(new ModelId("a1"), new ModelId("b1"), Previews.PointAt(20, 8), 3, [new ModelId("b2")]));

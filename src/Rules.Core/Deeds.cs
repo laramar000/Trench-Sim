@@ -28,6 +28,10 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> HighGroundDeeds =
         [GloriousDeed.BackToTheMud, GloriousDeed.DeathFromAbove, GloriousDeed.DownWithYou, GloriousDeed.KingOfTheHill];
 
+    // U176: Scenario VII, Supply Raid (p. 180).
+    private static readonly ImmutableArray<GloriousDeed> RaidDeeds =
+        [GloriousDeed.DaringRaid, GloriousDeed.HoldYourGround, GloriousDeed.Rampage, GloriousDeed.SaveTheSupplies, GloriousDeed.StopThem];
+
     public const int VictoryPoints = 1;
 
     // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
@@ -67,6 +71,10 @@ public static class Deeds
         GloriousDeed.DownWithYou => "Down with You",
         GloriousDeed.KingOfTheHill => "King of the Hill",
         GloriousDeed.BackToTheMud => "Back to the Mud",
+        GloriousDeed.DaringRaid => "Daring Raid",
+        GloriousDeed.Rampage => "Rampage",
+        GloriousDeed.SaveTheSupplies => "Save the Supplies!",
+        GloriousDeed.StopThem => "Stop Them!",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
 
@@ -92,6 +100,10 @@ public static class Deeds
         GloriousDeed.DownWithYou => "a model on an Objective takes Out of Action, with a Ranged Attack, an enemy model on a different, higher Objective",
         GloriousDeed.KingOfTheHill => "a model has stood on all five Objectives",
         GloriousDeed.BackToTheMud => "a model takes an enemy model on an Objective Down by its ledge, and the enemy Falls off it Out of Action",
+        GloriousDeed.DaringRaid => "(attacker only) a model destroys a Supply Cache",
+        GloriousDeed.Rampage => "(attacker only) a model destroys a second Supply Cache",
+        GloriousDeed.SaveTheSupplies => "(defender only) four or more Supply Caches are intact at the end of the game",
+        GloriousDeed.StopThem => "(defender only) a model takes Out of Action an enemy model partly or wholly within the defender's deployment zone",
         GloriousDeed.TrenchRaider => "a warband has a model in a trench section at least 6\" long wholly within 8\" of the enemy deployment zone, with no enemy model within 1\" of it, when an activation ends",
         _ => throw new ArgumentOutOfRangeException(nameof(deed)),
     };
@@ -103,6 +115,7 @@ public static class Deeds
         TrenchWarfare.ScenarioId => TrenchDeeds,
         FieldsOfGlory.ScenarioId => FieldsDeeds,
         HighGround.ScenarioId => HighGroundDeeds,
+        SupplyRaid.ScenarioId => RaidDeeds,
         _ => [],
     };
 
@@ -121,6 +134,37 @@ public static class Deeds
             if (deeds.Contains(deed) && !d.Done(deed) && !owed.Any(o => o.Deed == deed))
             {
                 owed.Add(new CompletedDeed(deed, seat, model));
+            }
+        }
+        // U176 Supply Raid: the attacker's first and second destroyed caches; the defender's intact ones at the end; an
+        // enemy taken Out of Action partly or wholly in the defender's zone by a defender model.
+        if (after.Raid is { } raid)
+        {
+            if (e is CacheAttacked { Destroyed: true } razed)
+            {
+                var destroyed = raid.Caches.Count(c => c.Destroyed);
+                Complete(GloriousDeed.DaringRaid, raid.Attacker, razed.Model);
+                if (destroyed >= 2)
+                {
+                    Complete(GloriousDeed.Rampage, raid.Attacker, razed.Model);
+                }
+            }
+            if (e is CachesScored && raid.Caches.Count(c => !c.Destroyed) >= SupplyRaid.SaveTheSuppliesAtLeast)
+            {
+                Complete(GloriousDeed.SaveTheSupplies, raid.Defender, null);
+            }
+            if (deeds.Contains(GloriousDeed.StopThem) && Board.ScenarioOf(before) is { } field
+                && before.SeatFor(raid.Defender).ZoneId is { } defending && field.Battlefield.Zone(defending) is { } zone)
+            {
+                var by = before.InProgress?.Actor ?? before.ActiveModel;
+                foreach (var fallen in before.Models.Where(m => m.Seat == raid.Attacker && m.Status != ModelStatus.OutOfAction))
+                {
+                    if (after.FindModel(fallen.Id) is { Status: ModelStatus.OutOfAction } && Board.BodyOf(before, fallen) is { } body
+                        && zone.Area.CircleTouches(body.Centre, body.Radius) && by is { } killer && before.FindModel(killer) is { } k && k.Seat == raid.Defender)
+                    {
+                        Complete(GloriousDeed.StopThem, raid.Defender, killer);
+                    }
+                }
             }
         }
         // U169 Risk It All: every Success Roll event says whether it was Risky; one the active model passes counts.

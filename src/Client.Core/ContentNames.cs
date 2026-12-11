@@ -69,13 +69,17 @@ public sealed class ContentNames
             "melee-1v1-great-war", "melee-2v2-great-war", "melee-3v3-great-war",
             // U174: Scenario XI, The High Ground, on its map.
             "ranged-high-ground", "melee-high-ground", "ranged-1v1-high-ground", "ranged-2v2-high-ground", "ranged-3v3-high-ground",
-            "melee-1v1-high-ground", "melee-2v2-high-ground", "melee-3v3-high-ground"];
+            "melee-1v1-high-ground", "melee-2v2-high-ground", "melee-3v3-high-ground",
+            // U176: Scenario VII, Supply Raid, on its map.
+            "ranged-supply-raid", "melee-supply-raid", "ranged-1v1-supply-raid", "ranged-2v2-supply-raid", "ranged-3v3-supply-raid",
+            "melee-1v1-supply-raid", "melee-2v2-supply-raid", "melee-3v3-supply-raid"];
 
     public const string TowersSuffix = "-towers";
     public const string TrenchWarfareSuffix = "-trench-warfare";
     public const string FieldsOfGlorySuffix = "-fields-of-glory";
     public const string GreatWarSuffix = "-great-war";
     public const string HighGroundSuffix = "-high-ground";
+    public const string SupplyRaidSuffix = "-supply-raid";
 
     // The roster part of a scenario name and the words for its map: ("melee-2v2", " with towers").
     private static (string Roster, string Map) Split(string scenario) =>
@@ -84,6 +88,7 @@ public sealed class ContentNames
         : scenario.EndsWith(FieldsOfGlorySuffix, StringComparison.Ordinal) ? (scenario[..^FieldsOfGlorySuffix.Length], ", Fields of Glory")
         : scenario.EndsWith(GreatWarSuffix, StringComparison.Ordinal) ? (scenario[..^GreatWarSuffix.Length], ", Great War")
         : scenario.EndsWith(HighGroundSuffix, StringComparison.Ordinal) ? (scenario[..^HighGroundSuffix.Length], ", The High Ground")
+        : scenario.EndsWith(SupplyRaidSuffix, StringComparison.Ordinal) ? (scenario[..^SupplyRaidSuffix.Length], ", Supply Raid")
         : (scenario, "");
 
     // The words for a scenario in the create-match list: "ranged (normal roster)", "melee, 2 v 2 (test roster)",
