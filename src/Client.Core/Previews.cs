@@ -237,8 +237,8 @@ public static class Previews
         }
         var profile = state.Setup.ProfileOf(id)!;
         var body = new ModelBody(id.Value, at, profile.BaseRadius);
-        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.HighGround.Is(state.Setup) || Rules.Core.Scenarios.HuntForHeroes.Is(state.Setup) ? scenario.ObjectiveIds : null,
-            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup), clearGap: Rules.Core.Scenarios.HuntForHeroes.Is(state.Setup) ? Rules.Core.Scenarios.HuntForHeroes.InfiltratorGap : null);
+        var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.ScenarioDeployment.ClearOf(state, seat),
+            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup));
         return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 

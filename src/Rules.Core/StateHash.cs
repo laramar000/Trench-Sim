@@ -256,6 +256,12 @@ public static class StateHash
                 Line(sb, "hunt.picks", $"{Ids(Scenarios.HuntForHeroes.MarksOf(state.One))}>{state.One.Asset?.Value ?? "-"};{Ids(Scenarios.HuntForHeroes.MarksOf(state.Two))}>{state.Two.Asset?.Value ?? "-"}");
             }
         }
+        // U179: Don't Breathe.
+        if (Scenarios.DontBreathe.Is(state.Setup))
+        {
+            Line(sb, "gas", $"{state.GasExtra};{state.BunkersScored};{string.Join(",", state.BunkersDown)};{state.GasOwed?.Id ?? "-"};"
+                + string.Join(",", state.GasClouds.Select(c => $"{c.Id}@{Point(c.At)}")));
+        }
 
         foreach (var seat in new[] { state.One, state.Two })
         {

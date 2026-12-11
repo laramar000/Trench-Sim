@@ -48,9 +48,11 @@ public sealed record ScenarioDefinition(string Id, string RulesVersion, int Turn
                 var zone = field.Zones.First(z => z.ZoneId == defender).Area.Bounds;
                 foreach (var piece in field.Terrain.Where(t => field.Zones.Any(z => t.Footprint.Parts.Any(p => Overlaps(p, z.Area.Bounds)))))
                 {
-                    if (!piece.IsTrench || !piece.Footprint.Parts.All(p => TrenchWarfare.Within(p, zone)))
+                    // Don't Breathe (U179): the defender's Bunkers stand in its zone too.
+                    var defences = piece.IsTrench || (Id == DontBreathe.ScenarioId && piece.Id.StartsWith(DontBreathe.BunkerPrefix, StringComparison.Ordinal));
+                    if (!defences || !piece.Footprint.Parts.All(p => TrenchWarfare.Within(p, zone)))
                     {
-                        unmet.Add($"{Id} sets up no terrain in the deployment zones but the defender's trenches; '{piece.Id}' is in one.");
+                        unmet.Add($"{Id} sets up no terrain in the deployment zones but the defender's trenches{(Id == DontBreathe.ScenarioId ? " and Bunkers" : "")}; '{piece.Id}' is in one.");
                     }
                 }
             }

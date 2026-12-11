@@ -41,6 +41,9 @@ public static class TrenchWarfare
 
     public static bool Is(MatchSetup? setup) => setup?.ScenarioId == ScenarioId;
 
+    // Trench Warfare and Don't Breathe (U179) share the roles, the Mine Markers, the trench scoring and the game length.
+    public static bool Rules(MatchSetup? setup) => Is(setup) || DontBreathe.Is(setup);
+
     // A section's length: the longer side of the rectangle around it (U88).
     public static Length LengthOf(TerrainBlock trench)
     {

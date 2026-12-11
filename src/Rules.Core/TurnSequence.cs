@@ -131,7 +131,7 @@ public static partial class TurnSequence
             case DecisionKind.LayMines:
                 // One legal layout; any other legal one may be sent instead.
                 var suggested = SuggestedMines(state);
-                commands.Add(new LayMines(pending.Seat, suggested, [.. Enumerable.Range(0, Mines.Duds).Select(Mines.IdOf)]));
+                commands.Add(new LayMines(pending.Seat, suggested, [.. Enumerable.Range(0, Mines.DudsFor(state.Setup)).Select(Mines.IdOf)]));
                 break;
             case DecisionKind.ChooseFirstActivation:
                 commands.Add(new ChooseFirstActivation(pending.Seat, Seat.One));
@@ -577,7 +577,12 @@ public static partial class TurnSequence
     {
         switch (command)
         {
-            case StartMatch when Scenarios.TrenchWarfare.Is(run.State.Setup):
+            case StartMatch when Scenarios.DontBreathe.Is(run.State.Setup) && Scenarios.DontBreathe.AttackerBySize(run.State) is { } bigger:
+                // Don't Breathe (p. 187, U179): the warband with more models attacks.
+                run.Emit(new PhaseEntered(Phase.Deployment));
+                run.Emit(new AttackerChosen(bigger, bigger));
+                break;
+            case StartMatch when Scenarios.TrenchWarfare.Rules(run.State.Setup):
                 // Trench Warfare (p. 161, a one-off game): roll off, and the winner chooses who attacks.
                 var rolesRoll = RollOff(dice, RollOffPurpose.Roles);
                 run.Emit(rolesRoll);
@@ -628,6 +633,11 @@ public static partial class TurnSequence
                 break;
             case ActivateModel c:
                 run.Emit(new ActivationStarted(c.Seat, c.Model));
+                if (Scenarios.DontBreathe.Is(run.State.Setup) && Scenarios.DontBreathe.Breathes(run.State, run.State.FindModel(c.Model)!))
+                {
+                    // Don't Breathe (U179): Activated within 6" of a Gas Cloud's centre.
+                    run.Emit(new GasBreathed(c.Model));
+                }
                 if (run.State.Setup!.Scenario is not null && run.State.FindModel(c.Model)!.Status == ModelStatus.Down)
                 {
                     run.Emit(new ModelStoodUp(c.Model) { Quick = run.State.Setup.ProfileOf(c.Model)!.QuickToRise });
@@ -822,6 +832,12 @@ public static partial class TurnSequence
             run.Emit(new DecisionRequested(DecisionKind.LayMines, defended.Opponent()));
             return true;
         }
+        if (s.DeploymentFirst is null && s.Attacker is not null && Scenarios.DontBreathe.Is(s.Setup) && s.GasExtra == 0)
+        {
+            // Don't Breathe (U179): the attacker may set up 6 + D3 models.
+            run.Emit(new RaidCapRolled(D3(dice)));
+            return true;
+        }
         if (s.DeploymentFirst is null && s.Attacker is { } attacker)
         {
             // Trench Warfare: the attacker deploys first, then the players alternate (p. 162).
@@ -991,6 +1007,13 @@ public static partial class TurnSequence
                     die <= Scenarios.TrenchWarfare.EndsOnOrBelow ? Scenarios.TrenchWarfare.LengthRollTurn : Scenarios.TrenchWarfare.TurnLimit));
                 return true;
             }
+            if (Reducer.BunkersOwed(s))
+            {
+                // Don't Breathe (p. 189, U179): 4 VP per Bunker each player controls at the end of the game.
+                var (onePoints, twoPoints) = Scenarios.DontBreathe.BunkerPointsNow(s);
+                run.Emit(new BunkersScored(onePoints, twoPoints));
+                return true;
+            }
             if (s.Turn >= s.FinalTurn)
             {
                 // With a battlefield the Victory Points decide (p. 153); equal points are a draw (provisional, U40).
@@ -1010,7 +1033,7 @@ public static partial class TurnSequence
         if (remaining.Count == 0)
         {
             // Trench Warfare (p. 163): score the trench sections.
-            if (Scenarios.TrenchWarfare.Is(s.Setup) && s.ScoredTurn < s.Turn)
+            if (Scenarios.TrenchWarfare.Rules(s.Setup) && s.ScoredTurn < s.Turn)
             {
                 run.Emit(new TrenchesScored(s.Turn, Board.TrenchResults(s)));
                 return true;

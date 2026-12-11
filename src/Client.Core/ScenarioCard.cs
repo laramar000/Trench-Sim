@@ -48,7 +48,7 @@ public static class ScenarioCard
             lines.Add(DeedsHeading);
             lines.AddRange(deeds.Select(s => "  " + s));
         }
-        if (Rules.Core.Scenarios.TrenchWarfare.Is(state.Setup) && state.Setup!.Scenario is { } trenchField)
+        if (Rules.Core.Scenarios.TrenchWarfare.Rules(state.Setup) && state.Setup!.Scenario is { } trenchField)
         {
             return TrenchCard(state, lines, trenchField, you);
         }

@@ -1555,14 +1555,16 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.MinesIllegal, $"The defender sets up {Mines.Count} Mine Markers.", RefMines);
         }
-        if (Mines.Problem(Board.ScenarioOf(state)!.Battlefield, area, c.Markers) is { } problem)
+        var gas = Scenarios.DontBreathe.Is(state.Setup);
+        if ((gas ? Scenarios.DontBreathe.MineProblem(state, c.Markers) : Mines.Problem(Board.ScenarioOf(state)!.Battlefield, area, c.Markers)) is { } problem)
         {
-            return new(ReasonCode.MinesIllegal, problem, RefMines);
+            return new(ReasonCode.MinesIllegal, problem, gas ? Scenarios.DontBreathe.Ref : RefMines);
         }
         var ids = Enumerable.Range(0, Mines.Count).Select(Mines.IdOf).ToHashSet(StringComparer.Ordinal);
-        if (c.Duds.IsDefault || c.Duds.Length != Mines.Duds || c.Duds.Distinct(StringComparer.Ordinal).Count() != Mines.Duds || c.Duds.Any(d => d is null || !ids.Contains(d)))
+        var duds = Mines.DudsFor(state.Setup);
+        if (c.Duds.IsDefault || c.Duds.Length != duds || c.Duds.Distinct(StringComparer.Ordinal).Count() != duds || c.Duds.Any(d => d is null || !ids.Contains(d)))
         {
-            return new(ReasonCode.MinesIllegal, $"Name {Mines.Duds} different Mine Markers as the duds.", RefMines);
+            return new(ReasonCode.MinesIllegal, $"Name {duds} different Mine Markers as the duds.", RefMines);
         }
         return null;
     }
@@ -1615,6 +1617,11 @@ public static partial class TurnSequence
             };
             // Roster stage R5e (U109): the Sacrificial Lamb's blood keeps off the first BLOOD MARKER.
             run.Emit(exploded with { Warded = Reducer.Wards(s, model, exploded.ResultMarkers + exploded.ExtraMarkers()) });
+            if (run.State.GasOwed is { } gas)
+            {
+                // Don't Breathe (U179): a Gas Cloud Marker takes the mine's place.
+                run.Emit(new GasCloudRose(Scenarios.DontBreathe.GasId(gas.Id), gas.Id, gas.At, Scenarios.DontBreathe.InGas(run.State, gas.At)));
+            }
             var hurt = run.State.FindModel(model.Id)!;
             if (hurt.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, model.Seat))
             {

@@ -1,0 +1,239 @@
+{
+  "format": 1,
+  "id": "dont-breathe",
+  "name": "Don't Breathe",
+  "notes": "Layout for Scenario X (1.0.2 pp. 187-189): a 48\" x 48\" table, the attacker's 10\" zone on the west edge, the 20\" Mine Placement Area beside it and the defender's 18\" zone on the east edge, as the book's map shows. The defender's six trench sections (8\" long, 2.5\" wide, 1\" deep) stand in two columns in the east zone, more than 3\" from each Bunker's centre; the four Bunkers are fixed 4\" ruined buildings between them (U179: the book lets the defender place them, here they are part of the map). Nothing else is in either zone.",
+  "width": "48",
+  "height": "48",
+  "archetype": "no-mans-land",
+  "supports": [
+    "dont-breathe"
+  ],
+  "zones": [
+    {
+      "id": "west",
+      "rect": [
+        "0",
+        "0",
+        "10",
+        "48"
+      ]
+    },
+    {
+      "id": "east",
+      "rect": [
+        "30",
+        "0",
+        "48",
+        "48"
+      ]
+    }
+  ],
+  "objectives": [],
+  "terrain": [
+    {
+      "id": "trench-s-west",
+      "rect": [
+        "32.5",
+        "2",
+        "35",
+        "10"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-s-east",
+      "rect": [
+        "42.5",
+        "2",
+        "45",
+        "10"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-m-west",
+      "rect": [
+        "32.5",
+        "20",
+        "35",
+        "28"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-m-east",
+      "rect": [
+        "42.5",
+        "20",
+        "45",
+        "28"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-n-west",
+      "rect": [
+        "32.5",
+        "38",
+        "35",
+        "46"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "trench-n-east",
+      "rect": [
+        "42.5",
+        "38",
+        "45",
+        "46"
+      ],
+      "profile": "low",
+      "depth": "1"
+    },
+    {
+      "id": "bunker-1",
+      "rect": [
+        "31.75",
+        "13",
+        "35.75",
+        "17"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "bunker-2",
+      "rect": [
+        "41.75",
+        "13",
+        "45.75",
+        "17"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "bunker-3",
+      "rect": [
+        "31.75",
+        "31",
+        "35.75",
+        "35"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "bunker-4",
+      "rect": [
+        "41.75",
+        "31",
+        "45.75",
+        "35"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "wall-1",
+      "rect": [
+        "14",
+        "10",
+        "20",
+        "11"
+      ],
+      "profile": "wall"
+    },
+    {
+      "id": "wall-2",
+      "rect": [
+        "20",
+        "37",
+        "26",
+        "38"
+      ],
+      "profile": "wall"
+    },
+    {
+      "id": "crater-1",
+      "rect": [
+        "18",
+        "21",
+        "22",
+        "25"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "crater-2",
+      "rect": [
+        "12",
+        "29",
+        "16",
+        "33"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "rubble-1",
+      "rect": [
+        "26",
+        "4",
+        "27.5",
+        "12"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "rubble-2",
+      "rect": [
+        "26",
+        "40",
+        "27.5",
+        "46"
+      ],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "ruin-1",
+      "rect": [
+        "13",
+        "41",
+        "17",
+        "45"
+      ],
+      "profile": "cover",
+      "ruin": true
+    },
+    {
+      "id": "ruin-2",
+      "rect": [
+        "22",
+        "14",
+        "26",
+        "18"
+      ],
+      "profile": "cover",
+      "ruin": true
+    }
+  ]
+}

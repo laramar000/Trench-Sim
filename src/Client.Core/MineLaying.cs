@@ -22,7 +22,8 @@ public sealed class MineLaying
         ArgumentNullException.ThrowIfNull(state);
         if (state.Pending is not { Kind: DecisionKind.LayMines } pending || pending.Seat != seat || state.Setup?.Scenario is not { } scenario
             || state.SeatFor(seat).ZoneId is not { } own || state.SeatFor(seat.Opponent()).ZoneId is not { } theirs
-            || Mines.PlacementArea(scenario.Battlefield, own, theirs) is not { } area)
+            // Don't Breathe (U179): its deeper Gas Mine Placement Area; the markers it allows in the zone are not offered here.
+            || Mines.PlacementArea(scenario.Battlefield, own, theirs, Rules.Core.Scenarios.DontBreathe.Is(state.Setup) ? Rules.Core.Scenarios.DontBreathe.PlacementDepth : null) is not { } area)
         {
             throw new ArgumentException("No Mine Markers are waiting on this seat.", nameof(state));
         }
@@ -51,14 +52,14 @@ public sealed class MineLaying
     public IReadOnlyList<(string Id, TablePoint At, bool Dud)> Shapes =>
         [.. _placed.Select((p, i) => (Mines.IdOf(i), TablePoint.Of(p), _duds.Contains(i)))];
 
-    public bool Ready => _placed.Count == Mines.Count && _duds.Count == Mines.Duds && TurnSequence.Check(State, Command) is null;
+    public bool Ready => _placed.Count == Mines.Count && _duds.Count == Mines.DudsFor(State.Setup) && TurnSequence.Check(State, Command) is null;
 
     public LayMines Command => new(Seat, [.. _placed], [.. _duds.Order().Select(Mines.IdOf)]);
 
     public string Status =>
-        $"Mine Markers {_placed.Count} of {Mines.Count} placed; duds {_duds.Count} of {Mines.Duds} chosen. " +
+        $"Mine Markers {_placed.Count} of {Mines.Count} placed; duds {_duds.Count} of {Mines.DudsFor(State.Setup)} chosen. " +
         (_placed.Count < Mines.Count ? "Click in the shaded strip in front of your zone to place a marker. " : "") +
-        (_duds.Count < Mines.Duds ? "Click a marker to make it a dud (only you see which). " : "") +
+        (_duds.Count < Mines.DudsFor(State.Setup) ? "Click a marker to make it a dud (only you see which). " : "") +
         "Click a dud to take it back up.";
 
     // A click at a table point (inches): on a marker, toggles it between live and dud (a dud is taken back up); else
@@ -74,14 +75,14 @@ public sealed class MineLaying
                 RemoveAt(hit);
                 Note = $"{Mines.IdOf(hit)} taken back up.";
             }
-            else if (_duds.Count < Mines.Duds)
+            else if (_duds.Count < Mines.DudsFor(State.Setup))
             {
                 _duds.Add(hit);
                 Note = $"{Mines.IdOf(hit)} is a dud.";
             }
             else
             {
-                Note = $"There are already {Mines.Duds} duds: click a dud to take it back up first.";
+                Note = $"There are already {Mines.DudsFor(State.Setup)} duds: click a dud to take it back up first.";
                 return false;
             }
             return true;
@@ -148,7 +149,7 @@ public sealed class MineLaying
                 _placed.Add(at);
             }
         }
-        while (_duds.Count < Mines.Duds && _duds.Count < _placed.Count)
+        while (_duds.Count < Mines.DudsFor(State.Setup) && _duds.Count < _placed.Count)
         {
             _duds.Add(spread.Next(0, _placed.Count));
         }

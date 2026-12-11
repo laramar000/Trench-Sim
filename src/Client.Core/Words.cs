@@ -42,7 +42,7 @@ public static class Words
         DecisionKind.SpendMarkersOnInjuryRoll => "spend Blood Markers for the Injury Roll, or none",
         DecisionKind.FreeFight => "attack the retreating model with each engaged model, or decline",
         DecisionKind.ChooseFriendlyTarget => "choose which of its own models the shot hits",
-        DecisionKind.LayMines => $"set up the {Rules.Core.Geometry.Mines.Count} Mine Markers and secretly pick {Rules.Core.Geometry.Mines.Duds} duds",
+        DecisionKind.LayMines => $"set up the {Rules.Core.Geometry.Mines.Count} Mine Markers and secretly pick the duds",
         DecisionKind.ChooseScatterPoint => "choose where the missed attack scatters to",
         DecisionKind.UseTalisman => "use a Talisman so the activation goes on, or let it end",
         DecisionKind.CarryOnCharge => "carry the charge on round the target to within 1\" of another enemy, or stop in contact",

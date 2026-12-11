@@ -3094,6 +3094,27 @@ public partial class BoardView : SubViewportContainer
             _content.AddChild(label);
             _fixedLabels.Add(label);
         }
+        // Don't Breathe (U179): each Gas Cloud as a low yellow-green puff with a thin ring at the 6" its gas reaches.
+        foreach (var gas in scene.GasClouds)
+        {
+            var level = (float)LevelAt(gas.X, gas.Y);
+            var tint = _highContrast ? Colors.GreenYellow : new Color(0.55f, 0.6f, 0.2f);
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new SphereMesh { Radius = 0.7f, Height = 0.8f },
+                Position = new Vector3((float)gas.X, level + 0.4f, (float)gas.Y),
+                MaterialOverride = Paint(tint),
+            });
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = (float)gas.Reach - 0.08f, OuterRadius = (float)gas.Reach },
+                Position = new Vector3((float)gas.X, level + 0.04f, (float)gas.Y),
+                MaterialOverride = Paint(tint, noDepth: true),
+            });
+            var label = MakeLabel(gas.Mark, new Vector3((float)gas.X, level + 1.2f, (float)gas.Y), 0.5f);
+            _content.AddChild(label);
+            _fixedLabels.Add(label);
+        }
         // Relic Hunt (U177): each Reliquary as a small gilt shrine with its mark ("R5", "R5 One" once claimed this Turn).
         foreach (var relic in scene.Relics)
         {

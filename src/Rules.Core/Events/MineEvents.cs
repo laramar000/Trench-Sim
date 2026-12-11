@@ -29,10 +29,11 @@ public sealed record MinesLaid : GameEvent
             }
         }
         duds = duds.IsDefault ? [] : duds;
-        if (!duds.IsEmpty && (duds.Length != Mines.Duds || duds.Distinct(StringComparer.Ordinal).Count() != Mines.Duds
+        // 6 duds in Trench Warfare, 4 in Don't Breathe (U179); the reducer checks the scenario's number.
+        if (!duds.IsEmpty && ((duds.Length != Mines.Duds && duds.Length != Scenarios.DontBreathe.Duds) || duds.Distinct(StringComparer.Ordinal).Count() != duds.Length
             || duds.Any(d => !markers.Any(m => m.Id == d))))
         {
-            throw new ArgumentException($"The duds are {Mines.Duds} different markers, or none in a copy that keeps them secret.", nameof(duds));
+            throw new ArgumentException($"The duds are {Mines.Duds} (Don't Breathe: {Scenarios.DontBreathe.Duds}) different markers, or none in a copy that keeps them secret.", nameof(duds));
         }
         Seat = seat;
         Markers = markers;

@@ -159,6 +159,12 @@ public sealed record RelicShape(string Id, double X, double Y, Seat? ClaimedBy)
 }
 
 // Supply Raid (U176): a Supply Cache on the table, intact or destroyed. Drawn only; the server decides attacks on it.
+// Don't Breathe (U179): a Gas Cloud Marker, with the 6" reach of its gas.
+public sealed record GasShape(string Id, double X, double Y, double Reach)
+{
+    public string Mark => "Gas";
+}
+
 public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
 {
     public string Mark => $"C{Id[(Id.LastIndexOf('-') + 1)..]}{(Destroyed ? " x" : "")}";
@@ -197,6 +203,9 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
 
     // Supply Raid (U176): the Supply Caches placed so far.
     public IReadOnlyList<CacheShape> Caches { get; init; } = [];
+
+    // Don't Breathe (U179): the Gas Clouds on the table.
+    public IReadOnlyList<GasShape> GasClouds { get; init; } = [];
 
     // Relic Hunt (U177): the Reliquaries still on the table this Turn.
     public IReadOnlyList<RelicShape> Relics { get; init; } = [];
@@ -266,13 +275,15 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
             Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
+            GasClouds = [.. state.GasClouds.Select(g => new GasShape(g.Id, TableRect.Inches(g.At.X), TableRect.Inches(g.At.Y), TableRect.Inches(Rules.Core.Scenarios.DontBreathe.GasReach)))],
             Relics = Rules.Core.Scenarios.RelicHunt.Is(state.Setup)
                 ? [.. Rules.Core.Scenarios.RelicHunt.Active(Math.Max(1, state.Turn)).Select(r => new RelicShape(r.Id, TableRect.Inches(r.At.X), TableRect.Inches(r.At.Y),
                     state.RelicClaims.FirstOrDefault(c => c.Relic == r.Id)?.Seat))]
                 : [],
             MineArea = state.Pending is { Kind: DecisionKind.LayMines } && state.Attacker is { } attacker
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
-                && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking) is { } area ? TableRect.Of(area) : null,
+                && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking,
+                    Rules.Core.Scenarios.DontBreathe.Is(state.Setup) ? Rules.Core.Scenarios.DontBreathe.PlacementDepth : null) is { } area ? TableRect.Of(area) : null,
         };
     }
 

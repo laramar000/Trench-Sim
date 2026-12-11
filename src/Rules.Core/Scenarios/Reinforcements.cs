@@ -12,12 +12,13 @@ public static class Reinforcements
 {
     public static readonly Length EnemyGap = Length.FromInches(8);
 
-    public static bool Uses(MatchSetup? setup) => SupplyRaid.Is(setup) || RelicHunt.Is(setup);
+    public static bool Uses(MatchSetup? setup) => SupplyRaid.Is(setup) || RelicHunt.Is(setup) || DontBreathe.Is(setup);
 
     // How many models the seat may set up during Deployment; null when there is no cap (yet).
     public static int? DeployCap(MatchState state, Seat seat) =>
         SupplyRaid.Is(state.Setup) ? SupplyRaid.DeployCap(state, seat)
         : RelicHunt.Is(state.Setup) ? RelicHunt.DeployCap
+        : DontBreathe.Is(state.Setup) ? DontBreathe.DeployCap(state, seat)
         : null;
 
     // How much of the cap the model takes up: 2 for a base of 40 mm or larger in Relic Hunt, else 1.

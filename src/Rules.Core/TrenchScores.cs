@@ -12,6 +12,6 @@ public static class TrenchScores
     public static IReadOnlyList<TrenchResult> Now(MatchState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return TrenchWarfare.Is(state.Setup) && state.Attacker is not null && state.Setup!.Scenario is not null ? Board.TrenchResults(state) : [];
+        return TrenchWarfare.Rules(state.Setup) && state.Attacker is not null && state.Setup!.Scenario is not null ? Board.TrenchResults(state) : [];
     }
 }

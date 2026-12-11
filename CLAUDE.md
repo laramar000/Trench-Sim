@@ -1209,3 +1209,15 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   docs/rules-1.1.md): V Armoured Train (wagons, crates carried off the table), VI Dragon Hunt (neutral Dragon and
   Peasants activated by either player), VIII From Below, X Don't Breathe (gas mines and clouds, bunkers, demo charges);
   Victory or Death is campaign-only.
+- 2026-12-11, Jason: "2 then 1" (build Don't Breathe, then two review passes over all the new scenarios). Stage A of
+  U179 Scenario X Don't Breathe (`Scenarios/DontBreathe.cs`, `Events/GasEvents.cs`, map `content/maps/dont-breathe.json`:
+  48" table, zones 10" west and 18" east, six trench sections and four `bunker-N` ruins in the east zone, names
+  `*-dont-breathe`): Trench Warfare's machinery shared through `TrenchWarfare.Rules(setup)`; roles by warband size
+  (`AttackerChosen(bigger, bigger)` with no roll-off), 12 Gas Mine Markers (`DontBreathe.MineProblem`: at most 4 in the
+  zone, `Mines.DudsFor` 4 duds, area depth `DontBreathe.PlacementDepth` 20"), a live one sets `MatchState.GasOwed` and
+  `GasCloudRose` follows at once (`RequireFollowUp`), `GasBreathed` as an activation starts, deployment caps via
+  `RaidCapRolled`/`GasExtra` and shared reinforcements, `BunkersScored` at the end (`Reducer.BunkersOwed`, allowed after
+  the final TurnEnded in `TerminalReason`), attacking infiltrators 8" from Bunkers (`ScenarioDeployment`, public, used by
+  the server and the preview; `Placement.BunkerGapText`). Client: gas clouds drawn (`BoardScene.GasClouds`). Tests
+  `DontBreatheTests` (6), `DontBreatheSoakTests` (40 bot matches: 224 clouds, 536 breaths, 48 reinforcements). Stage B
+  next: gas explosions, Demo Charges, deeds.

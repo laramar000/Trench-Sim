@@ -21,6 +21,10 @@ public sealed record ScenarioRules(
 {
     public static ScenarioRules? Of(MatchSetup? setup)
     {
+        if (setup?.Scenario is not null && DontBreathe.Is(setup))
+        {
+            return DontBreatheRules(setup);
+        }
         if (setup?.Scenario is { } trenches && TrenchWarfare.Is(setup))
         {
             return TrenchWarfareRules(setup, trenches);
@@ -169,6 +173,36 @@ public sealed record ScenarioRules(
             "A Reliquary is a point; within 1\" is measured from the model's base (U177).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,
+        ]);
+
+    // U179: Scenario X.
+    private static ScenarioRules DontBreatheRules(MatchSetup setup) => new(
+        DontBreathe.ScenarioId,
+        "Don't Breathe (Scenario X)",
+        DontBreathe.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "The warband with more models attacks; with equal numbers a roll-off decides. The defender holds the zone with the six trench sections and four Bunkers.",
+            $"The defender lays 12 Gas Mine Markers: at least {DontBreathe.MinesInArea} in the Mine Placement Area, up to {DontBreathe.MinesInZone} in its own zone, and secretly picks {DontBreathe.Duds} duds.",
+            "A model that moves within 3\" of a Gas Mine Marker halts while it is revealed. A live one explodes like a mine and leaves a Gas Cloud.",
+            "A Gas Cloud places 1 BLOOD MARKER on every model within 6\" of its centre when it appears, and on a model within 6\" when that model activates.",
+            $"The defender deploys at most {DontBreathe.DefenderCap} models and the attacker at most {DontBreathe.AttackerBaseCap}+D3; the rest come on as reinforcements at the start of each Turn.",
+            "Attacking INFILTRATORS set up by their own rule cannot be within 8\" of a Bunker.",
+            "At the end of each Turn: 1 VP to the defender for each trench section it holds, as in Trench Warfare.",
+            $"At the end of the game: {DontBreathe.BunkerPoints} VP for each Bunker you control (more of your models within 1\" of it than enemy models).",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}, or the Turn the game-length roll ends it: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield, or one that flees, loses at once.",
+        ],
+        [
+            "The table, trench sections and Bunkers are a fixed layout; the terrain roll-off is not played and the defender does not place them (U179).",
+            "Bunkers are ruined buildings models can stand in; a Bunker is measured from the whole terrain piece (U179).",
+            "Gas Cloud explosions, Demo Charges and the scenario's Glorious Deeds are not built yet (U179).",
+            "Equal Victory Points are a draw (p. 148, U40).",
         ]);
 
     // U178: Scenario II.

@@ -123,7 +123,8 @@ public sealed class Bot(Random rng)
     private IEnumerable<Command> RandomMines(MatchState state, Seat seat)
     {
         var field = state.Setup!.Scenario!.Battlefield;
-        if (Mines.PlacementArea(field, state.SeatFor(seat).ZoneId!, state.SeatFor(seat.Opponent()).ZoneId!) is not { } area)
+        if (Mines.PlacementArea(field, state.SeatFor(seat).ZoneId!, state.SeatFor(seat.Opponent()).ZoneId!,
+            Rules.Core.Scenarios.DontBreathe.Is(state.Setup) ? Rules.Core.Scenarios.DontBreathe.PlacementDepth : null) is not { } area)
         {
             yield break;
         }
@@ -141,7 +142,7 @@ public sealed class Bot(Random rng)
             }
             if (placed.Count == Mines.Count)
             {
-                var duds = Enumerable.Range(0, Mines.Count).OrderBy(_ => rng.Next()).Take(Mines.Duds).Order().Select(Mines.IdOf);
+                var duds = Enumerable.Range(0, Mines.Count).OrderBy(_ => rng.Next()).Take(Mines.DudsFor(state.Setup)).Order().Select(Mines.IdOf);
                 yield return new LayMines(seat, [.. placed], [.. duds]);
             }
         }

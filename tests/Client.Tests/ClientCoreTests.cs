@@ -96,6 +96,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(AssetChosen), new AssetChosen(Seat.Two, null));
         seen.TryAdd(typeof(UnforeseenRolled), new UnforeseenRolled(2, 5, 1));
         seen.TryAdd(typeof(HeroesScored), new HeroesScored(1, 2, 1));
+        seen.TryAdd(typeof(GasCloudRose), new GasCloudRose("gas-mine-3", "mine-3", Previews.PointAt(20, 12), [new ModelId("a1")]));
+        seen.TryAdd(typeof(GasBreathed), new GasBreathed(new ModelId("a1")));
+        seen.TryAdd(typeof(BunkersScored), new BunkersScored(4, 0));
         seen.TryAdd(typeof(MarksScored), new MarksScored([new ModelId("b1")], new ModelId("a1"), [], null, 2, 0));
         // No bot warband has a BLAST or SCATTER weapon (roster stages R4b, R4c).
         seen.TryAdd(typeof(BlastHit), new BlastHit(new ModelId("a1"), new ModelId("b1"), [new ModelId("b1"), new ModelId("b2")]));

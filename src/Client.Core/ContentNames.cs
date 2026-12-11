@@ -76,7 +76,10 @@ public sealed class ContentNames
             "ranged-relic-hunt", "melee-relic-hunt", "ranged-1v1-relic-hunt", "ranged-2v2-relic-hunt", "ranged-3v3-relic-hunt",
             "melee-1v1-relic-hunt", "melee-2v2-relic-hunt", "melee-3v3-relic-hunt",
             "ranged-hunt-for-heroes", "melee-hunt-for-heroes", "ranged-1v1-hunt-for-heroes", "ranged-2v2-hunt-for-heroes", "ranged-3v3-hunt-for-heroes",
-            "melee-1v1-hunt-for-heroes", "melee-2v2-hunt-for-heroes", "melee-3v3-hunt-for-heroes"];
+            "melee-1v1-hunt-for-heroes", "melee-2v2-hunt-for-heroes", "melee-3v3-hunt-for-heroes",
+            // U179: Scenario X, Don't Breathe, on its map.
+            "ranged-dont-breathe", "melee-dont-breathe", "ranged-1v1-dont-breathe", "ranged-2v2-dont-breathe", "ranged-3v3-dont-breathe",
+            "melee-1v1-dont-breathe", "melee-2v2-dont-breathe", "melee-3v3-dont-breathe"];
 
     public const string TowersSuffix = "-towers";
     public const string TrenchWarfareSuffix = "-trench-warfare";
@@ -86,6 +89,7 @@ public sealed class ContentNames
     public const string SupplyRaidSuffix = "-supply-raid";
     public const string RelicHuntSuffix = "-relic-hunt";
     public const string HuntForHeroesSuffix = "-hunt-for-heroes";
+    public const string DontBreatheSuffix = "-dont-breathe";
 
     // The roster part of a scenario name and the words for its map: ("melee-2v2", " with towers").
     private static (string Roster, string Map) Split(string scenario) =>
@@ -97,6 +101,7 @@ public sealed class ContentNames
         : scenario.EndsWith(SupplyRaidSuffix, StringComparison.Ordinal) ? (scenario[..^SupplyRaidSuffix.Length], ", Supply Raid")
         : scenario.EndsWith(RelicHuntSuffix, StringComparison.Ordinal) ? (scenario[..^RelicHuntSuffix.Length], ", Relic Hunt")
         : scenario.EndsWith(HuntForHeroesSuffix, StringComparison.Ordinal) ? (scenario[..^HuntForHeroesSuffix.Length], ", Hunt for Heroes")
+        : scenario.EndsWith(DontBreatheSuffix, StringComparison.Ordinal) ? (scenario[..^DontBreatheSuffix.Length], ", Don't Breathe")
         : (scenario, "");
 
     // The words for a scenario in the create-match list: "ranged (normal roster)", "melee, 2 v 2 (test roster)",

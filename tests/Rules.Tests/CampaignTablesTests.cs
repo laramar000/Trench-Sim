@@ -53,11 +53,11 @@ public class CampaignTablesTests
     [Fact]
     public void NoTableCanBeRolledUntilEveryScenarioOnItIsBuilt()
     {
-        Assert.Equal(["claim-no-mans-land", "trench-warfare", "fields-of-glory", "the-great-war", "the-high-ground", "supply-raid", "relic-hunt", "hunt-for-heroes"], CampaignTables.Built.AsEnumerable());
+        Assert.Equal(["claim-no-mans-land", "trench-warfare", "fields-of-glory", "the-great-war", "the-high-ground", "supply-raid", "relic-hunt", "hunt-for-heroes", "dont-breathe"], CampaignTables.Built.AsEnumerable());
         // U178: with Hunt for Heroes every scenario of the Early Campaign table is built, so it is the one that can be rolled.
         Assert.Equal([CampaignTables.All[0]], CampaignTables.Rollable.AsEnumerable());
         Assert.Equal(["armoured-train", "dragon-hunt"], CampaignTables.NotBuilt(CampaignTables.All[1]).AsEnumerable());
         // Every built scenario is one this build plays.
-        Assert.All(CampaignTables.Built, s => Assert.Contains(s, new[] { ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory.ScenarioId, GreatWar.ScenarioId, HighGround.ScenarioId, SupplyRaid.ScenarioId, RelicHunt.ScenarioId, HuntForHeroes.ScenarioId }));
+        Assert.All(CampaignTables.Built, s => Assert.Contains(s, new[] { ClaimNoMansLand.ScenarioId, TrenchWarfare.ScenarioId, FieldsOfGlory.ScenarioId, GreatWar.ScenarioId, HighGround.ScenarioId, SupplyRaid.ScenarioId, RelicHunt.ScenarioId, HuntForHeroes.ScenarioId, DontBreathe.ScenarioId }));
     }
 }

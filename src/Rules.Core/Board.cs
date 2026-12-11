@@ -97,7 +97,7 @@ internal static class Board
         {
             return null;
         }
-        return Mines.PlacementArea(scenario.Battlefield, defending, attacking);
+        return Mines.PlacementArea(scenario.Battlefield, defending, attacking, Scenarios.DontBreathe.Is(state.Setup) ? Scenarios.DontBreathe.PlacementDepth : null);
     }
 
     // Where a move along this path from the model's place would halt for Mine Markers still on the table (p. 162).
@@ -121,8 +121,8 @@ internal static class Board
         var scenario = ScenarioOf(state)!;
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
-        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state),
-            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup), clearGap: DeployClearGap(state));
+        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
+            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -1478,10 +1478,9 @@ internal static class Board
     // Down models count, Out of Action ones are off the table. Equal numbers, none included, control nothing.
     // U174: the Objectives a model set up by its own rule outside its zone must keep 3" from (The High Ground only).
     // U178: Hunt for Heroes keeps them 8" from its Objectives.
-    public static IReadOnlyCollection<string>? DeployClearOf(MatchState state) =>
-        (Scenarios.HighGround.Is(state.Setup) || Scenarios.HuntForHeroes.Is(state.Setup)) && ScenarioOf(state) is { } scenario ? scenario.ObjectiveIds : null;
+    public static IReadOnlyCollection<string>? DeployClearOf(MatchState state, Seat seat) => Scenarios.ScenarioDeployment.ClearOf(state, seat);
 
-    public static Length? DeployClearGap(MatchState state) => Scenarios.HuntForHeroes.Is(state.Setup) ? Scenarios.HuntForHeroes.InfiltratorGap : null;
+    public static Length? DeployClearGap(MatchState state) => Scenarios.ScenarioDeployment.Gap(state);
 
     public static Seat? Controller(MatchState state, string objectiveId)
     {

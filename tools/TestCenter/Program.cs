@@ -198,7 +198,9 @@ public static class Program
         "ranged-relic-hunt", "melee-relic-hunt", "ranged-1v1-relic-hunt", "ranged-2v2-relic-hunt", "ranged-3v3-relic-hunt",
         "melee-1v1-relic-hunt", "melee-2v2-relic-hunt", "melee-3v3-relic-hunt",
         "ranged-hunt-for-heroes", "melee-hunt-for-heroes", "ranged-1v1-hunt-for-heroes", "ranged-2v2-hunt-for-heroes", "ranged-3v3-hunt-for-heroes",
-        "melee-1v1-hunt-for-heroes", "melee-2v2-hunt-for-heroes", "melee-3v3-hunt-for-heroes"];
+        "melee-1v1-hunt-for-heroes", "melee-2v2-hunt-for-heroes", "melee-3v3-hunt-for-heroes",
+        "ranged-dont-breathe", "melee-dont-breathe", "ranged-1v1-dont-breathe", "ranged-2v2-dont-breathe", "ranged-3v3-dont-breathe",
+        "melee-1v1-dont-breathe", "melee-2v2-dont-breathe", "melee-3v3-dont-breathe"];
 
     private static bool Takes(string option) => option is "--godot" or "--client-args-a" or "--client-args-b";
 

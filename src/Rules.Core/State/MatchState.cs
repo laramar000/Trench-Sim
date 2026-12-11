@@ -375,6 +375,16 @@ public sealed record MatchState
     public int MudUntil { get; init; }
     public bool MarksRevealed { get; init; }
 
+    // Don't Breathe (U179): the Gas Cloud Markers on the table; the attacker's D3 for its deployment cap (0 = not yet
+    // rolled); the Bunkers destroyed by Demo Charges; whether the Bunkers have been scored at the end of the game.
+    public ImmutableArray<Scenarios.GasCloud> GasClouds { get; init; } = [];
+    public int GasExtra { get; init; }
+    public ImmutableArray<string> BunkersDown { get; init; } = [];
+    public bool BunkersScored { get; init; }
+
+    // Don't Breathe (U179): the live Gas Mine that just went off, owed its Gas Cloud Marker (GasCloudRose).
+    public MineMarker? GasOwed { get; init; }
+
     // The High Ground (U174): both Top Priority picks have been revealed and scored, at the end of the game.
     public bool PrioritiesRevealed { get; init; }
     public ImmutableArray<string> Duds { get; init; } = [];

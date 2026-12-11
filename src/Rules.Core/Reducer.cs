@@ -123,6 +123,9 @@ public static class Reducer
             MarksScored x => OnMarksScored(state, x),
             MineRevealed x => OnMineRevealed(state, x),
             MineExploded x => OnMineExploded(state, x),
+            GasCloudRose x => OnGasCloudRose(state, x),
+            GasBreathed x => OnGasBreathed(state, x),
+            BunkersScored x => OnBunkersScored(state, x),
             ModelFell x => OnModelFell(state, x),
             MoveResumed x => OnMoveResumed(state, x),
             GloriousDeedCompleted x => OnDeedCompleted(state, x),
@@ -390,6 +393,12 @@ public static class Reducer
             Require(e is GloriousDeedCompleted, "A Glorious Deed was just completed; it is announced before anything else happens.");
             return;
         }
+        if (state.GasOwed is { } gas)
+        {
+            // Don't Breathe (U179): a live Gas Mine leaves its Gas Cloud before anything else happens.
+            Require(e is GasCloudRose rose && rose.Mine == gas.Id, "A Gas Mine that explodes leaves a Gas Cloud at once.");
+            return;
+        }
         if (!state.MarkersOwed.IsDefaultOrEmpty)
         {
             Require(e is BloodMarkersPlaced, "BLOOD MARKERS are owed to the enemies near a Crown of Hellfire or Damned Pact; they are placed before anything else happens.");
@@ -603,7 +612,9 @@ public static class Reducer
             if (state.Actions == ActionsTaken.None && !state.MovementHalved)
             {
                 // U30: a Down model stands up as soon as its activation starts.
-                Require(e is ModelStoodUp up && up.Model == active, "A Down model stands up as soon as it activates.");
+                // Don't Breathe (U179): the gas is breathed as the activation starts, before the model stands up.
+                Require(e is ModelStoodUp up && up.Model == active || e is GasBreathed breathed && breathed.Model == active && Scenarios.DontBreathe.Breathes(state, model),
+                    "A Down model stands up as soon as it activates.");
             }
             else
             {
@@ -646,7 +657,7 @@ public static class Reducer
         {
             return OutcomeReason.AllEnemiesOutOfAction;
         }
-        if (state.Phase == Phase.Morale && state.TurnEnded && state.Turn >= state.FinalTurn && !LengthRollOwed(state))
+        if (state.Phase == Phase.Morale && state.TurnEnded && state.Turn >= state.FinalTurn && !LengthRollOwed(state) && !BunkersOwed(state))
         {
             return scenario is null ? OutcomeReason.FinalTurnComplete : OutcomeReason.VictoryPoints;
         }
@@ -711,7 +722,7 @@ public static class Reducer
         switch (e.Purpose)
         {
             case RollOffPurpose.DeploymentZone:
-                Require(state.Phase == Phase.PreGame && state.Pending is null && !TrenchWarfare.Is(state.Setup), "The deployment-zone roll-off comes first, before Deployment.");
+                Require(state.Phase == Phase.PreGame && state.Pending is null && !TrenchWarfare.Rules(state.Setup), "The deployment-zone roll-off comes first, before Deployment.");
                 break;
             case RollOffPurpose.Roles when SupplyRaid.Is(state.Setup):
                 Require(state.Phase == Phase.Deployment && state.Pending is null && state.Raid is null && state.One.ZoneId is not null
@@ -722,7 +733,7 @@ public static class Reducer
                     "The reinforcements roll-off is made once, at the start of each Turn.");
                 break;
             case RollOffPurpose.Roles:
-                Require(state.Phase == Phase.PreGame && state.Pending is null && TrenchWarfare.Is(state.Setup) && state.Attacker is null,
+                Require(state.Phase == Phase.PreGame && state.Pending is null && TrenchWarfare.Rules(state.Setup) && state.Attacker is null,
                     "In Trench Warfare the roles roll-off comes first, before Deployment.");
                 break;
             case RollOffPurpose.DeploymentOrder:
@@ -797,7 +808,7 @@ public static class Reducer
                     && Board.ScatterPoints(state, scattering).Count > 0, "The attacker's opponent picks where a missed SCATTER attack lands, when it can land somewhere.");
                 break;
             case DecisionKind.LayMines:
-                Require(TrenchWarfare.Is(state.Setup) && state.Phase == Phase.Deployment && state.Attacker is { } attacking && attacking.Opponent() == e.Seat
+                Require(TrenchWarfare.Rules(state.Setup) && state.Phase == Phase.Deployment && state.Attacker is { } attacking && attacking.Opponent() == e.Seat
                     && !state.MinesLaid && state.DeploymentFirst is null, "The defender sets up the Mine Markers once, after the roles are chosen and before deployment.");
                 break;
             case DecisionKind.FreeFight:
@@ -909,6 +920,7 @@ public static class Reducer
         Require(state.Phase == Phase.Deployment && state.Pending is null && state.One.ZoneId is not null && state.DeploymentFirst is null,
             "Deployment order is set once, after the zones are chosen.");
         Require(!SupplyRaid.Is(state.Setup) || state.Raid is { AttackerExtra: > 0 }, "In Supply Raid the caches and the attacker's D3 come before deployment.");
+        Require(!DontBreathe.Is(state.Setup) || state.GasExtra > 0, "In Don't Breathe the attacker's D3 comes before deployment.");
         // Trench Warfare: the attacker deploys first (p. 162).
         if (state.Attacker is { } attacker)
         {
@@ -956,7 +968,9 @@ public static class Reducer
         switch ((state.Phase, e.Phase))
         {
             case (Phase.PreGame, Phase.Deployment):
-                Require(state.RollOff is { Purpose: RollOffPurpose.DeploymentZone or RollOffPurpose.Roles }, "Deployment starts after the deployment-zone (or roles) roll-off.");
+                // Don't Breathe (U179): with unequal warbands the roles need no roll-off.
+                Require(state.RollOff is { Purpose: RollOffPurpose.DeploymentZone or RollOffPurpose.Roles }
+                    || (DontBreathe.Is(state.Setup) && DontBreathe.AttackerBySize(state) is not null), "Deployment starts after the deployment-zone (or roles) roll-off.");
                 break;
             case (Phase.Initiative, Phase.Activation):
                 Require(state.FirstActivator is not null, "Nobody has chosen who activates first.");
@@ -1157,7 +1171,7 @@ public static class Reducer
             && TurnRules.MoraleRemaining(state).Count == 0 && !state.One.Fled && !state.Two.Fled,
             "The turn cannot end yet.");
         Require(Board.ScenarioOf(state) is not { ObjectiveIds.Length: > 0 } || state.ScoredTurn == state.Turn, "The turn's Objectives have not been scored.");
-        Require(!TrenchWarfare.Is(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
+        Require(!TrenchWarfare.Rules(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
         return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [] };
     }
 
@@ -3473,12 +3487,16 @@ public static class Reducer
 
     // The end of Turn 5 of Trench Warfare (TrenchWarfare.LengthRollTurn), before the attacker's game-length roll.
     internal static bool LengthRollOwed(MatchState state) =>
-        TrenchWarfare.Is(state.Setup) && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == TrenchWarfare.LengthRollTurn
+        TrenchWarfare.Rules(state.Setup) && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == TrenchWarfare.LengthRollTurn
         && state.LastTurn is null && !state.One.Fled && !state.Two.Fled;
 
     private static MatchState OnAttackerChosen(MatchState state, AttackerChosen e)
     {
-        Require(state.Pending == new PendingDecision(DecisionKind.ChooseAttacker, e.Seat), "No choice of attacker is pending for that seat.");
+        // Don't Breathe (U179): the bigger warband attacks without a choice.
+        var bySize = DontBreathe.Is(state.Setup) && DontBreathe.AttackerBySize(state) is { } bigger && state.Pending is null && state.Attacker is null
+            && state.Phase == Phase.Deployment && e.Seat == bigger && e.Attacker == bigger;
+        Require(bySize || (state.Pending == new PendingDecision(DecisionKind.ChooseAttacker, e.Seat)
+            && (!DontBreathe.Is(state.Setup) || DontBreathe.AttackerBySize(state) is null)), "No choice of attacker is pending for that seat.");
         Require(Enum.IsDefined(e.Attacker), "Unknown seat.");
         var zones = state.Setup!.ZoneIds;
         var defenderZone = TrenchWarfare.DefenderZone(Board.ScenarioOf(state)!.Battlefield);
@@ -3491,7 +3509,7 @@ public static class Reducer
 
     private static MatchState OnTrenchesScored(MatchState state, TrenchesScored e)
     {
-        Require(TrenchWarfare.Is(state.Setup) && state.Attacker is not null && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null
+        Require(TrenchWarfare.Rules(state.Setup) && state.Attacker is not null && state.Phase == Phase.Morale && !state.TurnEnded && state.Pending is null
             && TurnRules.MoraleRemaining(state).Count == 0 && e.Turn == state.Turn && state.ScoredTurn < state.Turn, "Trench sections are scored once, at the end of a turn.");
         Require(Board.TrenchResults(state).SequenceEqual(e.Results), "The scores must match who is in each trench section.");
         var attacker = state.Attacker!.Value;
@@ -3559,8 +3577,10 @@ public static class Reducer
     {
         Require(state.Pending == new PendingDecision(DecisionKind.LayMines, e.Seat), "No Mine Markers are waiting on that seat.");
         Require(Board.MinePlacementArea(state) is { } area
-            && Mines.Problem(Board.ScenarioOf(state)!.Battlefield, area, [.. e.Markers.Select(m => m.At)]) is null,
+            && (DontBreathe.Is(state.Setup) ? DontBreathe.MineProblem(state, [.. e.Markers.Select(m => m.At)])
+                : Mines.Problem(Board.ScenarioOf(state)!.Battlefield, area, [.. e.Markers.Select(m => m.At)])) is null,
             "The Mine Markers must be set up legally within the Mine Placement Area.");
+        Require(e.Duds.IsEmpty || e.Duds.Length == Mines.DudsFor(state.Setup), "The defender names the scenario's number of duds.");
         return state with
         {
             Pending = null,
@@ -3598,9 +3618,11 @@ public static class Reducer
         Require(state.MineStop is { Revealed: false } stop && stop.Model == e.Model && stop.Current.Marker == e.Marker && state.Pending is null,
             "Only the Mine Marker the model halted at is revealed.");
         Require(!state.DudsKnown || e.Live == !state.Duds.Contains(e.Marker), "A dud is revealed as a dud and a live mine as live.");
+        // Don't Breathe (U179): a live Gas Mine stays until it has gone off and its Gas Cloud takes its place.
+        var keep = DontBreathe.Is(state.Setup) && e.Live;
         return state with
         {
-            Mines = [.. state.Mines.Where(m => m.Id != e.Marker)],
+            Mines = keep ? state.Mines : [.. state.Mines.Where(m => m.Id != e.Marker)],
             MineStop = state.MineStop! with { Revealed = true, Live = e.Live },
         };
     }
@@ -3619,12 +3641,61 @@ public static class Reducer
         Require(e.Warded == Wards(state, model, e.ResultMarkers + e.ExtraMarkers()), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        // Don't Breathe (U179): a live Gas Mine is owed its Gas Cloud.
+        var gas = DontBreathe.Is(state.Setup) && !e.Terrain ? state.Mines.First(m => m.Id == e.Marker) : null;
         // Taken Down or Out of Action: the move is over (and so is the activation, p. 49). Otherwise it carries on.
         // Rules 1.1 (U146): a MINED piece loses MINED once it has gone off.
         return TurnRules.WithModel(state, hurt) with
         {
             MineStop = hurt.Status == ModelStatus.Standing ? state.MineStop! with { Live = false } : null,
             Mined = e.Terrain ? state.Mined.Remove(e.Marker) : state.Mined,
+            Mines = gas is null ? state.Mines : [.. state.Mines.Where(m => m.Id != e.Marker)],
+            GasOwed = gas,
+        };
+    }
+
+    // ---- Don't Breathe's Gas Clouds and Bunkers (U179) ----
+
+    // One BLOOD MARKER from the gas (up to 6); the Sacrificial Lamb keeps off the first one, as for any other.
+    private static ModelState Gassed(MatchState state, ModelState model) =>
+        Wards(state, model, 1) ? model with { WardSpent = true } : model with { BloodMarkers = Math.Min(BloodMarkers.Max, model.BloodMarkers + 1) };
+
+    private static MatchState OnGasCloudRose(MatchState state, GasCloudRose e)
+    {
+        Require(DontBreathe.Is(state.Setup) && state.GasOwed is { } mine && mine.Id == e.Mine && mine.At == e.At && e.Cloud == DontBreathe.GasId(e.Mine)
+            && state.Pending is null, "A Gas Cloud Marker takes the place of the live Gas Mine that just went off.");
+        Require(!e.Breathers.IsDefault && e.Breathers.SequenceEqual(DontBreathe.InGas(state, e.At)), "Every model within 6\" of the cloud's centre breathes the gas.");
+        var next = state with { GasOwed = null, GasClouds = state.GasClouds.Add(new GasCloud(e.Cloud, e.At)) };
+        foreach (var id in e.Breathers)
+        {
+            next = TurnRules.WithModel(next, Gassed(next, next.FindModel(id)!));
+        }
+        return next;
+    }
+
+    private static MatchState OnGasBreathed(MatchState state, GasBreathed e)
+    {
+        Require(DontBreathe.Is(state.Setup) && state.ActiveModel == e.Model && state.Pending is null && state.InProgress is null
+            && state.Actions == ActionsTaken.None && state.FindModel(e.Model) is { } model && DontBreathe.Breathes(state, model),
+            "A model Activated within 6\" of a Gas Cloud's centre breathes the gas, as its activation starts.");
+        return TurnRules.WithModel(state, Gassed(state, state.FindModel(e.Model)!));
+    }
+
+    // The game is over (after the last Turn and its game-length roll) and the Bunkers have not been scored yet. It comes
+    // after TurnEnded, since the roll at the end of Turn 5 may end the game.
+    internal static bool BunkersOwed(MatchState state) =>
+        DontBreathe.Is(state.Setup) && !state.BunkersScored && state.Phase == Phase.Morale && state.TurnEnded && state.Pending is null
+        && state.Turn >= state.FinalTurn && !LengthRollOwed(state) && !state.One.Fled && !state.Two.Fled;
+
+    private static MatchState OnBunkersScored(MatchState state, BunkersScored e)
+    {
+        Require(BunkersOwed(state), "The Bunkers are scored once, at the end of the last Turn.");
+        Require(DontBreathe.BunkerPointsNow(state) == (e.One, e.Two), "The points must match who controls each Bunker.");
+        return state with
+        {
+            BunkersScored = true,
+            One = state.One with { VictoryPoints = state.One.VictoryPoints + e.One },
+            Two = state.Two with { VictoryPoints = state.Two.VictoryPoints + e.Two },
         };
     }
 
@@ -3710,6 +3781,14 @@ public static class Reducer
 
     private static MatchState OnRaidCapRolled(MatchState state, RaidCapRolled e)
     {
+        if (DontBreathe.Is(state.Setup))
+        {
+            // Don't Breathe (U179): the attacker's D3, once, after the Gas Mine Markers and before deployment.
+            Require(state.Phase == Phase.Deployment && state.Pending is null && state.DeploymentFirst is null && state.Attacker is not null
+                && state.MinesLaid && state.GasExtra == 0, "The attacker's D3 is rolled once, after the Gas Mine Markers are set up.");
+            Require(e.Extra is >= 1 and <= 3, "A D3 is 1 to 3.");
+            return state with { GasExtra = e.Extra };
+        }
         var raid = state.Raid;
         Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Deployment && state.Pending is null && state.DeploymentFirst is null
             && raid is { AttackerExtra: 0 } && (SupplyRaid.NextCachePlacer(raid) is null || !SupplyRaid.CachePoints(state).Any()),

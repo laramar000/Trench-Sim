@@ -48,6 +48,9 @@ public static class Mines
     public const int Count = 12;
     public const int Duds = 6; // rules 1.1 (U134); 4 under the 1.0.2 reading (U93)
 
+    // How many duds the scenario's defender names: 4 in Don't Breathe (U179), 6 in Trench Warfare.
+    public static int DudsFor(State.MatchSetup? setup) => Scenarios.DontBreathe.Is(setup) ? Scenarios.DontBreathe.Duds : Duds;
+
     public static readonly Length MarkerRadius = Length.HalfInch;
     public static readonly Length TriggerRange = Length.FromInches(3);
     public static readonly Length PlacementDepth = Length.FromInches(12);
@@ -56,8 +59,9 @@ public static class Mines
 
     // The Mine Placement Area: the strip PlacementDepth deep along the side of the defender's zone that faces the
     // attacker's, as wide as the defender's zone. Null when the zones do not face each other across one axis.
-    public static Rect? PlacementArea(Battlefield battlefield, string defenderZoneId, string attackerZoneId)
+    public static Rect? PlacementArea(Battlefield battlefield, string defenderZoneId, string attackerZoneId, Length? depth = null)
     {
+        var deep = depth ?? PlacementDepth;
         ArgumentNullException.ThrowIfNull(battlefield);
         var defender = battlefield.Zone(defenderZoneId)?.Area.Bounds;
         var attacker = battlefield.Zone(attackerZoneId)?.Area.Bounds;
@@ -69,19 +73,19 @@ public static class Mines
         Rect? strip = null;
         if (a.Min.X >= d.Max.X)
         {
-            strip = new Rect(new Point2(d.Max.X, d.Min.Y), new Point2(Min(d.Max.X + PlacementDepth, a.Min.X), d.Max.Y));
+            strip = new Rect(new Point2(d.Max.X, d.Min.Y), new Point2(Min(d.Max.X + deep, a.Min.X), d.Max.Y));
         }
         else if (a.Max.X <= d.Min.X)
         {
-            strip = new Rect(new Point2(Max(d.Min.X - PlacementDepth, a.Max.X), d.Min.Y), new Point2(d.Min.X, d.Max.Y));
+            strip = new Rect(new Point2(Max(d.Min.X - deep, a.Max.X), d.Min.Y), new Point2(d.Min.X, d.Max.Y));
         }
         else if (a.Min.Y >= d.Max.Y)
         {
-            strip = new Rect(new Point2(d.Min.X, d.Max.Y), new Point2(d.Max.X, Min(d.Max.Y + PlacementDepth, a.Min.Y)));
+            strip = new Rect(new Point2(d.Min.X, d.Max.Y), new Point2(d.Max.X, Min(d.Max.Y + deep, a.Min.Y)));
         }
         else if (a.Max.Y <= d.Min.Y)
         {
-            strip = new Rect(new Point2(d.Min.X, Max(d.Min.Y - PlacementDepth, a.Max.Y)), new Point2(d.Max.X, d.Min.Y));
+            strip = new Rect(new Point2(d.Min.X, Max(d.Min.Y - deep, a.Max.Y)), new Point2(d.Max.X, d.Min.Y));
         }
         return strip is { } s && s.Width > Length.Zero && s.Height > Length.Zero && table.Contains(s.Min) && table.Contains(s.Max) ? s : null;
     }
