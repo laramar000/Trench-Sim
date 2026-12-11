@@ -1,5 +1,5 @@
 # Newest test run
 
-[runs/20261126-221017-automated-f8ecc8e](runs/20261126-221017-automated-f8ecc8e/report.md): Trench Sim automated tests (full), PASS, version f8ecc8e, sent 2026-11-27 06:29 UTC.
+[runs/20261211-145825-automated-e1e18f9](runs/20261211-145825-automated-e1e18f9/report.md): Trench Sim automated tests (full), FAIL, version e1e18f9, sent 2026-12-11 23:27 UTC.
 
 The 5 newest runs are in runs/; older ones are moved to archive/ by each upload.
