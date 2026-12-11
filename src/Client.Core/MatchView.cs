@@ -109,21 +109,10 @@ public sealed record MatchView(
     }
 
     // Who places the next model, for display only: deployment alternates from the seat that deploys first, and a side
-    // with nothing left lets the other continue (rulebook p. 152). Rules.Core keeps its own version internal; a test
-    // checks this one against the order of ModelDeployed events in simulated matches. Never used to decide anything.
-    public static Seat? NextDeployer(MatchState state)
-    {
-        bool Undeployed(Seat s) => state.Models.Any(m => m.Seat == s && !m.Deployed);
-        if (state.DeploymentFirst is not { } first)
-        {
-            return null;
-        }
-        if (state.LastDeployer is not { } last)
-        {
-            return Undeployed(first) ? first : Undeployed(first.Opponent()) ? first.Opponent() : null;
-        }
-        return Undeployed(last.Opponent()) ? last.Opponent() : Undeployed(last) ? last : null;
-    }
+    // with nothing left lets the other continue (rulebook p. 152). A test checks it against the order of ModelDeployed
+    // events in simulated matches. Never used to decide anything.
+    // Since U176 it asks the rules (TurnRules.NextDeployer), which also stop a seat at Supply Raid's deployment caps.
+    public static Seat? NextDeployer(MatchState state) => TurnSequence.NextDeployer(state);
 
     public IEnumerable<string> Lines()
     {

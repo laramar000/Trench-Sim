@@ -755,6 +755,10 @@ public static partial class TurnSequence
     public static ImmutableArray<ModelId> Guards(MatchState state) => Reducer.Guards(state);
     public static ModelId? BlessedModel(MatchState state) => Reducer.BlessedModel(state)?.Id;
 
+    // Who sets up the next model during Deployment (null when nobody may): alternate from DeploymentFirst, a side with
+    // nothing left (or at its Supply Raid cap, U176) lets the other go on. For the bot and the client's display.
+    public static Seat? NextDeployer(MatchState state) => TurnRules.NextDeployer(state);
+
     // Rules 1.1 (U151): the spell offered before the roll now waiting, the SIN MARKERS a spell would take, Glory Lost's
     // dice and why a Raining Blood is refused, for the client.
     public static SpellKind? OfferedSpell(MatchState state) => Reducer.OfferedSpell(state);

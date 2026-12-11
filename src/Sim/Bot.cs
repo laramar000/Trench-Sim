@@ -174,12 +174,8 @@ public sealed class Bot(Random rng)
 
     private static Point2 At(long x, long y) => new(Length.FromThousandths(x), Length.FromThousandths(y));
 
-    private static Seat NextDeployer(MatchState state)
-    {
-        bool Has(Seat s) => state.Models.Any(m => m.Seat == s && !m.Deployed);
-        var seat = state.LastDeployer is { } last ? last.Opponent() : state.DeploymentFirst!.Value;
-        return Has(seat) ? seat : seat.Opponent();
-    }
+    // The rules' own order, which also knows Supply Raid's deployment caps (U176).
+    private static Seat NextDeployer(MatchState state) => TurnSequence.NextDeployer(state)!.Value;
 
     // ---- an activation ----
 

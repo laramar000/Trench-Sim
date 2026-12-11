@@ -873,7 +873,7 @@ public static partial class TurnSequence
         {
             if (!Scenarios.SupplyRaid.CanReinforce(s, Seat.One) && !Scenarios.SupplyRaid.CanReinforce(s, Seat.Two))
             {
-                run.Emit(new ReinforcementsDone(s.Turn));
+                EndReinforcements(run, s.Turn);
                 return true;
             }
             var roll = RollOff(dice, RollOffPurpose.Reinforcements);
@@ -886,8 +886,15 @@ public static partial class TurnSequence
             run.Emit(new DecisionRequested(DecisionKind.Reinforce, next));
             return true;
         }
-        run.Emit(new ReinforcementsDone(s.Turn));
-        // A warband with no model on the battlefield once the reinforcements are in loses at once.
+        EndReinforcements(run, s.Turn);
+        return true;
+    }
+
+    // The Turn's reinforcements are over (placed, or none could be): a warband with no model on the battlefield then
+    // loses at once, whether or not any reinforcement came (U176).
+    private static void EndReinforcements(Run run, int turn)
+    {
+        run.Emit(new ReinforcementsDone(turn));
         var after = run.State;
         var oneIn = Reducer.OnBattlefieldNow(after, Seat.One);
         var twoIn = Reducer.OnBattlefieldNow(after, Seat.Two);
@@ -895,7 +902,6 @@ public static partial class TurnSequence
         {
             run.Emit(new MatchEnded(oneIn ? Seat.One : Seat.Two, OutcomeReason.AllEnemiesOutOfAction));
         }
-        return true;
     }
 
     private static bool AdvanceInitiative(Run run, MatchState s, IDiceSource dice)

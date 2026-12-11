@@ -1169,3 +1169,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   decision-bar spots and board clicks for caches and reinforcements (`Interaction.RaidClickAt`), "Smash/Shoot cache-N"
   buttons, crates drawn (`BoardScene.Caches`); CLI `cache`, `reinforce`, `raid`. Tests `SupplyRaidTests` (11),
   `SupplyRaidSoakTests` (40 bot matches). Essentials 2,645/0; Godot client builds; no UI check run yet.
+  Review pass 1 (code read): the "no model on the table" loss was only checked when reinforcements came; it now runs
+  after every Turn's reinforcement step (`TurnSequence.EndReinforcements`). Pass 2 (400 bot matches, both seats with
+  reserves, not committed; the soak now gives both seats extras): the bot and the client worked out the next deployer
+  themselves, ignoring the caps, and stalled; both now ask the rules (`TurnSequence.NextDeployer`). Rerun: all end, 480
+  reinforcements, 114 caches destroyed. Essentials 2,645/0.

@@ -22,17 +22,22 @@ public class SupplyRaidSoakTests(ITestOutputHelper output)
             var warbands = Sim.Content.Load(path);
             for (var seed = 1; seed <= 20; seed++)
             {
-                // Seat One gets two extra models (copies of its first) so the warbands differ in size and some are held back.
+                // Both seats get extra models (copies of their first) in varying numbers, so the sizes differ (or tie) and
+                // both the attacker and the defender hold some back as reinforcements.
                 var result = Sim.Runner.Run(seed, warbands, setupOf: models =>
                 {
                     var list = models.ToList();
-                    if (seed % 2 == 0)
+                    var oneExtra = seed % 4;
+                    var twoExtra = (seed / 4) % 4 + (seed % 3 == 0 ? 3 : 0);
+                    var firstOne = list.First(m => m.Seat == Seat.One);
+                    var firstTwo = list.First(m => m.Seat == Seat.Two);
+                    for (var i = 0; i < oneExtra * 2; i++)
                     {
-                        var first = list.First(m => m.Seat == Seat.One);
-                        for (var i = 0; i < 4; i++)
-                        {
-                            list.Add(new SetupModel(new ModelId($"x{i + 1}"), Seat.One, first.Profile));
-                        }
+                        list.Add(new SetupModel(new ModelId($"x{i + 1}"), Seat.One, firstOne.Profile));
+                    }
+                    for (var i = 0; i < twoExtra; i++)
+                    {
+                        list.Add(new SetupModel(new ModelId($"y{i + 1}"), Seat.Two, firstTwo.Profile));
                     }
                     return SupplyRaid.Definition.Setup(map.ToScenario(), map.ArchetypeKind, list);
                 });
@@ -79,7 +84,7 @@ public class SupplyRaidSoakTests(ITestOutputHelper output)
                 Assert.Equal(points[1], state.Two.VictoryPoints);
             }
         }
-        Assert.Empty(failures);
+        Assert.True(failures.Count == 0, string.Join("\n", failures.Take(3)));
         output.WriteLine($"reinforcements {reinforced}, caches destroyed {destroyed}, scored {scored}, deeds {deeds}");
         Assert.True(reinforced > 0, "No reinforcement came in.");
         Assert.True(destroyed > 0, "No cache was destroyed.");
