@@ -2224,7 +2224,8 @@ public static class Reducer
 
     // U175 (core rules p. 42): each model this event took Down while within 1" of a ledge owes its ledge Success Roll, with
     // the enemy model whose roll or activation took it Down (the attacker first, else the active model). An owed model
-    // that is no longer Down (taken Out of Action meanwhile) owes it no more.
+    // that is no longer Down (taken Out of Action meanwhile) or no longer by a ledge (a retreater's fall path) owes it no
+    // more.
     private static MatchState LedgesDue(MatchState before, GameEvent e, MatchState next)
     {
         var owed = next.LedgesOwed.IsDefault ? [] : next.LedgesOwed;
@@ -2232,7 +2233,7 @@ public static class Reducer
         {
             return owed.IsEmpty ? next : next with { LedgesOwed = [] };
         }
-        var kept = owed.Where(o => next.FindModel(o.Model) is { Status: ModelStatus.Down, Position: not null }).ToImmutableArray();
+        var kept = owed.Where(o => next.FindModel(o.Model) is { Status: ModelStatus.Down, Position: not null } m && Board.LedgeOf(next, m) is not null).ToImmutableArray();
         if (e is not LedgeRolled)
         {
             foreach (var model in next.Models)

@@ -1066,6 +1066,8 @@ public static partial class TurnSequence
                 break;
             case DiveCharge:
                 run.Emit(new DiveDeclared(state.InProgress!.Actor));
+                // The opponent may spend the diver's BLOOD MARKERS on its Risky roll, as on any Success Roll.
+                Offer(run);
                 break;
             case JumpCharge:
                 run.Emit(new DiveDeclined(state.InProgress!.Actor));

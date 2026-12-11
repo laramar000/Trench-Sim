@@ -85,6 +85,28 @@ public class LedgeTests
     }
 
     [Fact]
+    [Trait("Rule", "U175 with U130: a retreater taken Down by a free strike falls where its path says first, then makes its ledge roll there")]
+    public void ARetreaterTakenDownByTheLedgeRollsWhereItFell()
+    {
+        var play = HighGroundTests.Started(Map(), profile: MeleePlay.Brawler);
+        // Both on obj-5's platform; A1 retreats along its west edge.
+        play.Put(A(1), "16.6", "17").Put(B(1), "17.6", "17");
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        var retreated = play.Do(new RetreatModel(Seat.One, A(1), Path(("16.6", "19.4"))));
+        Assert.True(play.State.Pending is { Kind: DecisionKind.FreeFight }, string.Join("; ", retreated.Events) + " pending " + play.State.Pending);
+        // Free strike: hit 4+3, injury 4+3 = Down; ledge roll 1+1 fails; the 8" Fall's four dice 1 1 1 1 = a Minor Hit.
+        var events = play.Do(new FreeFight(Seat.Two, B(1)), 4, 3, 4, 3, 1, 1, 1, 1, 1, 1).Events.ToList();
+        var resolved = events.OfType<RetreatResolved>().Single();
+        Assert.True(resolved.Fell);
+        var ledge = events.OfType<LedgeRolled>().Single();
+        Assert.True(events.IndexOf(resolved) < events.IndexOf(ledge));
+        var radius = play.Setup.ProfileOf(A(1))!.BaseRadius;
+        Assert.Equal(new Rules.Core.Geometry.Point2(L("16") - radius, resolved.Path[^1].Y), play.M(A(1)).Position);
+        Assert.Equal(ModelStatus.Down, play.M(A(1)).Status);
+        Assert.Single(events.OfType<ModelFell>());
+    }
+
+    [Fact]
     public void TheHighGroundHasBackToTheMud() =>
         Assert.Contains(GloriousDeed.BackToTheMud, Deeds.For(HighGroundTests.Started(Map()).Setup));
 }

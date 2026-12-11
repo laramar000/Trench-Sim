@@ -598,13 +598,6 @@ public static partial class TurnSequence
             return false;
         }
 
-        // U175: a model taken Down within 1" of a ledge rolls before anything else goes on; a failure Falls.
-        if (s.LedgeFall is not null || !s.LedgesOwed.IsDefaultOrEmpty)
-        {
-            AdvanceLedge(run, s, dice);
-            return true;
-        }
-
         if (s.MineStop is { } stop)
         {
             return AdvanceMine(run, s, stop, dice);
@@ -630,6 +623,14 @@ public static partial class TurnSequence
         if (s.Retreat is { } retreat)
         {
             return AdvanceRetreat(run, s, retreat);
+        }
+
+        // U175: a model taken Down within 1" of a ledge rolls once the attack or retreat that took it Down is over (a
+        // retreater falls where its path says first); a failure Falls.
+        if (s.LedgeFall is not null || !s.LedgesOwed.IsDefaultOrEmpty)
+        {
+            AdvanceLedge(run, s, dice);
+            return true;
         }
 
         // Rules 1.1 (U147): a successful Puppet Master: the D6, then its player picks where the model goes.

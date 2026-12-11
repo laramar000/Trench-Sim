@@ -152,6 +152,19 @@ public class DivingChargeTests
     }
 
     [Fact]
+    [Trait("Rule", "Diving Charge p. 41 with BLOOD MARKERS p. 49: the opponent may spend the diver's markers on its Risky roll")]
+    public void TheOpponentMaySpendTheDiversMarkersOnItsRoll()
+    {
+        var play = Charging().Mark(A(1), 1);
+        play.Do(new ChargeModel(Seat.One, A(1), B(1)), 1);
+        var declared = play.Do(new DiveCharge(Seat.One));
+        Assert.Empty(declared.Events.OfType<DiveRolled>());
+        Assert.Equal(Seat.Two, play.State.Pending!.Seat);
+        var result = play.Do(new SpendMarkers(Seat.Two, 1), 4, 4, 4);
+        Assert.Equal(-1, result.Events.OfType<DiveRolled>().Single().Check.NetDice);
+    }
+
+    [Fact]
     [Trait("Rule", "Diving Charge p. 41: a Failure: the model is taken Down, then makes the Falling Injury Roll")]
     public void AFailedDiveLandsDownAndFalls()
     {

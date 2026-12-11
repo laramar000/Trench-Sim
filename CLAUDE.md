@@ -1151,3 +1151,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   U95 gap-search rays (27 rays when all nine are blocked): bot matches on the 2" tower layout now reach that case.
   Probe (not committed): 800 bot matches (High Ground and tower layout, seeds 300-499, both warband files): all end, 68
   ledge rolls, 31 falls off, 3 falls of 3"+, 1 Back to the Mud. Essentials 2,631/0; Godot client builds.
+  Pushed c4250e3. Review pass 1 (code read): a retreater taken Down on a ledge by a free strike rolled and fell, then
+  `RetreatResolved` put it back on its path; the ledge roll now waits until any roll, free attack or retreat is over and
+  is dropped when the model is no longer by a ledge (test `LedgeTests.ARetreaterTakenDownByTheLedgeRollsWhereItFell`,
+  fails without the fix). Pass 2 (bot matches, seeds 500-699, not committed) found a U173 fault: a diver carrying BLOOD
+  MARKERS made its Risky roll without the opponent's marker offer (an engine error); `DiveDeclared` is now followed by the
+  offer (test `FallTests.TheOpponentMaySpendTheDiversMarkersOnItsRoll`). Rerun: 800 matches all end, 63 ledge rolls,
+  32 falls off, 2 dives, 1 Back to the Mud. Essentials 2,633/0 (Roster 160, Rules 1,257, Server 510, Client 706).
