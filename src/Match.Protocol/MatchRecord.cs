@@ -21,7 +21,9 @@ public static class RecordFormat
 
     // Bumped whenever a change to the engine changes what a stored log means (which events replay, or to which
     // state), even if the rules version and the hash version stay the same. The golden-record tests fail until it is.
-    public const int ReplayCompatibility = 4;
+    // 5 (2026-12-12): the Temporal Assassin's split is named with its charge and its redeploy is a decision (U149), so a
+    // stored TimeSplit made under 4 no longer replays.
+    public const int ReplayCompatibility = 5;
 
     public const string Algorithm = "ES256";
     public const int MaxBytes = 16 * 1024 * 1024;

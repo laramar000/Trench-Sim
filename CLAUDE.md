@@ -1262,4 +1262,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (6); AbilitySoak's retreat-fall seed 581 -> 59 (581 no longer has that fall). Quality: Shoot and Charge previews also ask
   `TurnSequence.Check` when their own checks accept. The R6 Brass roster in the abilities group has an Assassin (optional
   `abilities-decision-split`, `-split-place`). Essentials 2,694/0.
+  Quality pass: ReplayCompatibility 4 -> 5 (a stored TimeSplit made under 4 no longer replays), golden records regenerated;
+  AbilitySoak now also requires the Assassin's first attack after `SplitDeclared` to be at the charge's target
+  (expected list adds SplitDeclared, FirstFight). Run once, not committed: ability soak seeds 61-660 (600 matches) and the
+  all-factions soak seeds 4-33 (1,080 matches): all end, no failures. Abilities UI run before the split change: 22 PASS, 0
+  FAIL, `abilities-mined-drawn` PASS (the Sapper moved to touch rough-2, 1 MINED held and drawn). Essentials 2,694/0.
 

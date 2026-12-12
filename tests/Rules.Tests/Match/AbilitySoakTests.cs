@@ -31,6 +31,16 @@ public class AbilitySoakTests
             for (var i = 0; i < result.Log.Count; i++)
             {
                 var e = result.Log[i];
+                // U149: once a split is named, the Assassin's next attack is at the charge's target, never at another.
+                if (e is SplitDeclared named && result.Log.Skip(i + 1).TakeWhile(x => x is not ActivationEnded).OfType<MeleeAttackDeclared>()
+                    .FirstOrDefault(m => m.Attacker == named.Model) is { } opening)
+                {
+                    if (opening.Target != named.First)
+                    {
+                        failures.Add($"seed {seed}: {named.Model} split ({named.First}, then {named.Second}) but attacked {opening.Target} first");
+                    }
+                    seen.Add("FirstFight");
+                }
                 // After a split, the next attack the Assassin declares is at its second target.
                 if (e is TimeSplit split && result.Log.Skip(i + 1).OfType<MeleeAttackDeclared>().FirstOrDefault(m => m.Attacker == split.Model) is { } next
                     && next.Target == split.Target)
@@ -42,7 +52,7 @@ public class AbilitySoakTests
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         string[] expected = ["PuppetMoved", "RallyMoved", "TimeSplit", "TimeSlipped", "HitTakenByGuard", "BlessingsSpent", "MineExploded",
-            "Ram", "SetMine", "Defuse", "Hide", "SecondFight", "GutSpent", "ElementGas", "ClawMoved", "PointBlastHit"];
+            "Ram", "SetMine", "Defuse", "Hide", "SplitDeclared", "FirstFight", "SecondFight", "GutSpent", "ElementGas", "ClawMoved", "PointBlastHit"];
         Assert.All(expected, e => Assert.Contains(e, seen));
     }
 
