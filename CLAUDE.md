@@ -1271,4 +1271,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Assassin charged once with no second enemy in reach, so the split bars stayed NOT TESTED there. New `SplitBarsTests`
   (every melee model a Temporal Assassin, 12 bot matches): both split decision bars offer exactly the legal answers at the
   Assassin ("Split to ...", "No split", "Appear ..."), none for the opponent; no Split action mode is left. Essentials 2,696/0.
+  Then the abilities UI step `AssassinChargeStep` steers the Assassin (Move and Dash at the nearest enemy, stopping 3"
+  short, then a charge at an enemy with another within 12") and plays the whole split in the window (its bars answered,
+  each Fight sent with X). Run ab9 (Linux, xvfb): 24 PASS, 0 FAIL; `abilities-decision-split` PASS and
+  `abilities-decision-split-place` PASS (b5 charged a4, fought it, reappeared by a3 and fought it); `abilities-mined-drawn`
+  PASS. Runs ab7/ab8 before it were dice-dependent misses (no fight after the split; an enemy engaged it first).
 
