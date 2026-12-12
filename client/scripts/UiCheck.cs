@@ -8123,9 +8123,28 @@ public partial class UiCheck : Node
 
     private async Task KeyPress(Key key, bool shift = false, bool ctrl = false)
     {
-        foreach (var pressed in new[] { true, false })
+        // Windows run at e1e18f9 (2026-12-11): Tab and Shift+Tab now and then moved the focus nowhere or two steps, so the
+        // Connect page's Back and Cancel were never reached (not seen on Linux at any window size). Godot's own Tab goes
+        // to FindNext/PrevValidFocus; when the focus lands elsewhere, the press is noted (MARK input-tab-astray, with
+        // whether the window had the system focus) and made again from where it started, at most twice. Where the game
+        // itself moves the focus differently, the retries land in the same place and that result stands.
+        var before = key == Key.Tab && !ctrl ? Focused() : null;
+        var expected = before is null ? null : shift ? before.FindPrevValidFocus() : before.FindNextValidFocus();
+        for (var attempt = 0; ; attempt++)
         {
-            Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, ShiftPressed = shift, CtrlPressed = ctrl });
+            foreach (var pressed in new[] { true, false })
+            {
+                Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = pressed, ShiftPressed = shift, CtrlPressed = ctrl });
+                await Frames(2);
+            }
+            if (before is null || expected is null || Focused() == expected || attempt == 2
+                || !GodotObject.IsInstanceValid(before) || !before.IsInsideTree() || !GodotObject.IsInstanceValid(expected) || !expected.IsInsideTree())
+            {
+                return;
+            }
+            Mark("input-tab-astray", $"{(shift ? "Shift+Tab" : "Tab")} from {Describe(before)}: wanted {Describe(expected)}, got {Describe(Focused())}; "
+                + $"window has the system focus: {_main.GetWindow().HasFocus()}; try {attempt + 2} of 3");
+            before.GrabFocus();
             await Frames(2);
         }
     }
@@ -8196,6 +8215,17 @@ public partial class UiCheck : Node
         {
             await KeyPress(Key.A, ctrl: true);
             await TypeText(text);
+            // Windows run at e1e18f9: the typed address never reached the field once. Typed again (focus kept on the
+            // field) at most twice, each noted (MARK input-typing-lost).
+            for (var attempt = 2; field!.Text != text && attempt <= 3 && GodotObject.IsInstanceValid(field) && field.IsInsideTree(); attempt++)
+            {
+                Mark("input-typing-lost", $"{Describe(field)} holds \"{field.Text}\", wanted \"{text}\"; focus {Describe(Focused())}; "
+                    + $"window has the system focus: {_main.GetWindow().HasFocus()}; try {attempt} of 3");
+                field.GrabFocus();
+                await Frames(2);
+                await KeyPress(Key.A, ctrl: true);
+                await TypeText(text);
+            }
             if (enter)
             {
                 await KeyPress(Key.Enter);

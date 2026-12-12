@@ -1235,3 +1235,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   fault: an explosion that ended the match left the queue going (an engine error); `Advance` now stops explosions once
   the match has ended (test `NothingMoreExplodesOnceAnExplosionHasEndedTheMatch`, fails without the fix). Rerun: 400
   matches end, 32 explosions, 75 demolitions. Essentials 2,688/0.
+- 2026-12-12, Windows full run uploaded (e1e18f9): unit tests 2,688/0 Debug and Release, authority 24/0; Windows UI 330 PASS,
+  16 FAIL, all one kind: Tab/Shift+Tab moved nowhere or two steps (the Connect page's Back and Cancel never reached, so
+  connect-cancel, connect-timeout, mines Fill and the roster builder failed after it), a typed server address lost, so the
+  online pvp run never started (its checks NOT TESTED). Not reproduced on Linux at 1280x800, 1280x660 or 1024x600; the
+  screens did not change since the clean Windows run at f8ecc8e. Jason chose "3" (make the checks recover): `UiCheck.cs`
+  `KeyPress` checks each Tab against Godot's FindNext/PrevValidFocus and `TypeInto` the field's text, retries at most
+  twice with `MARK input-tab-astray`/`input-typing-lost` (window focus noted); `tools/UiCheck` lists them in
+  detail/summary.md "Input made again". Hotseat group 47/0, no retries. Next: the owner's Windows rerun.
+

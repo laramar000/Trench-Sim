@@ -1141,6 +1141,24 @@ public static class Program
         var failed = Results.Count(r => r.Result == "FAIL");
         text.AppendLine();
         text.AppendLine($"{Results.Count(r => r.Result == "PASS")} passed, {failed} failed.");
+        // Key presses the windows had to make again (UiCheck.cs KeyPress/TypeInto, after the Windows run at e1e18f9), so the
+        // uploaded summary says how often input went astray and whether the window had the system focus then.
+        var astray = Directory.Exists(_out)
+            ? Directory.GetFiles(_out, "*.log", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal)
+                .SelectMany(f => ReadShared(f).Where(l => l.Contains(" MARK input-", StringComparison.Ordinal))
+                    .Select(l => $"{Path.GetFileNameWithoutExtension(f)}: {l[(l.IndexOf(" MARK ", StringComparison.Ordinal) + 6)..]}")).ToList()
+            : [];
+        text.AppendLine();
+        text.AppendLine($"## Input made again ({astray.Count})");
+        text.AppendLine();
+        foreach (var line in astray.Take(60))
+        {
+            text.AppendLine($"- {line}");
+        }
+        if (astray.Count == 0)
+        {
+            text.AppendLine("None: every key press landed the first time.");
+        }
         File.WriteAllText(Path.Combine(_out, "summary.md"), text.ToString());
         Console.WriteLine($"{Results.Count(r => r.Result == "PASS")} passed, {failed} failed. Summary: {Path.Combine(_out, "summary.md")}");
         return failed == 0 ? 0 : 1;

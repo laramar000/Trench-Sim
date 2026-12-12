@@ -73,3 +73,10 @@ add arguments to the test match's windows; the automated rehearsal of the test m
 The test match's windows are the normal client started with `--test-match create|join|rejoin --server <url> [--code <code>]
 [--test-window A|B] [--test-report <file>]` (Client.Core/TestMatch.cs): they press Create, Join or the saved seat's
 Rejoin for the player and write the end-of-match section to the report file.
+
+Key presses that go astray (since the Windows run at e1e18f9, where Tab skipped the Connect page's Back and Cancel and a
+typed address never arrived; not seen on Linux at 1280x800, 1280x660 or 1024x600): the UI check driver compares each
+Tab and Shift+Tab with Godot's own next focus (`FindNextValidFocus`/`FindPrevValidFocus`) and each typed field with what
+was typed. A miss is written as `MARK input-tab-astray` / `MARK input-typing-lost` (with whether the window had the
+system focus) and made again from the same place, at most twice; where the game itself moves the focus, the retries land
+alike and that result stands. The runner's `detail/summary.md` lists every such line under "Input made again".
