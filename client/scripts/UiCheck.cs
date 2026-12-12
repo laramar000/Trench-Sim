@@ -4224,6 +4224,12 @@ public partial class UiCheck : Node
         {
             return;
         }
+        // Rules 1.1 (U149): a Temporal Assassin charges an enemy with another one also in charge range, so the split
+        // question comes up in the window (the match loop answers its bars).
+        if (await AssassinChargeStep(board, active))
+        {
+            return;
+        }
         // Rules 1.1 (U146): Set Mine from the action bar, once a run: a model with it moves to touch a small terrain piece
         // first when it touches none; then the piece must be drawn MINED.
         if (await SetMineStep(board, active))
@@ -4452,6 +4458,83 @@ public partial class UiCheck : Node
 
     // Rules 1.1 (U151): what Raining Blood and Burning Inferno did ("... sent" once one went through).
     private readonly Dictionary<string, string> _courtSpells = [];
+
+    // Rules 1.1 (U149): C 2 (Charge), then N through the targets until one whose preview is legal has another enemy within
+    // 12" of the Assassin besides it; Space. Until the redeploy bar has been met once.
+    private async Task<bool> AssassinChargeStep(BoardView board, Rules.Core.State.ModelId active)
+    {
+        var interaction = board.Interaction;
+        if (_decisionsMet.ContainsKey(Rules.Core.State.DecisionKind.SplitPlace) || !interaction.Available.Contains(InteractionMode.Charge)
+            || ((Main)_main).ServerState is not { Pending: null, InProgress: null } state || state.Setup?.ProfileOf(active) is not { TemporalAssassin: true }
+            || board.Scene is not { } scene || scene.Find(active) is not { } me || !await Going(active))
+        {
+            return false;
+        }
+        double Gap(ModelShape m) => Math.Sqrt((m.X - me.X) * (m.X - me.X) + (m.Y - me.Y) * (m.Y - me.Y)) - m.Radius - me.Radius;
+        var enemies = scene.Models.Where(m => !m.Yours && m.Status != Rules.Core.State.ModelStatus.OutOfAction).ToList();
+        var near = enemies.Where(m => Gap(m) <= 12).Select(m => m.Id).ToHashSet();
+        if (near.Count < 2)
+        {
+            // Not there yet: Move, then Dash, straight at the nearest enemy, stopping 3" short (the charge comes next turn).
+            var moved = false;
+            foreach (var (key, mode) in new[] { (Key.M, InteractionMode.Move), (Key.D, InteractionMode.Dash) })
+            {
+                if (!interaction.Available.Contains(mode) || !await Going(active) || board.Scene is not { } now || now.Find(active) is not { } at
+                    || enemies.OrderBy(Gap).FirstOrDefault() is not { } nearest || now.Find(nearest.Id) is not { } enemy)
+                {
+                    continue;
+                }
+                var (dx, dy) = (enemy.X - at.X, enemy.Y - at.Y);
+                var distance = Math.Sqrt(dx * dx + dy * dy);
+                var room = distance - enemy.Radius - at.Radius - 3;
+                if (room <= 0.5)
+                {
+                    continue;
+                }
+                await KeyPress(key);
+                for (var share = 1.0; share > 0.05; share -= 0.05)
+                {
+                    interaction.SetCursor(at.X + dx / distance * room * share, at.Y + dy / distance * room * share);
+                    await Frames(1);
+                    if (interaction.Preview is { Legal: true })
+                    {
+                        var before = Section("LAST COMMAND");
+                        var events = Lines(LogText()).Count;
+                        await KeyPress(Key.Space);
+                        var answer = await AnswerAfter(before, events);
+                        Mark("abilities-assassin-approach", $"{active.Value} {mode} {share:0.00} of {room:0.0}\" towards {enemy.Id.Value}: {answer}");
+                        moved |= answer.StartsWith("DONE:", StringComparison.Ordinal);
+                        break;
+                    }
+                }
+                for (var i = 0; i < 2 && interaction.Mode != InteractionMode.None; i++)
+                {
+                    await KeyPress(Key.Escape);
+                }
+            }
+            return moved;
+        }
+        await ActionKey(Key.C);
+        var count = interaction.Targets().Count;
+        for (var i = 0; i < count; i++)
+        {
+            if (interaction.Preview is { Legal: true } && interaction.Target is { } target && near.Contains(target))
+            {
+                var before = Section("LAST COMMAND");
+                var events = Lines(LogText()).Count;
+                await KeyPress(Key.Space);
+                var answer = await AnswerAfter(before, events);
+                Mark("abilities-assassin-charge", $"{active.Value} charges {target.Value} with {near.Count - 1} other enemy within 12\": {answer}");
+                return answer.StartsWith("DONE:", StringComparison.Ordinal);
+            }
+            await KeyPress(Key.N);
+        }
+        for (var i = 0; i < 2 && interaction.Mode != InteractionMode.None; i++)
+        {
+            await KeyPress(Key.Escape);
+        }
+        return false;
+    }
 
     // Rules 1.1 (U146): what Set Mine did ("... sent; drawn N of N" once one went through and the battlefield redrew).
     private string _setMine = "";
