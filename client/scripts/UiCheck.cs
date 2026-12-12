@@ -4520,7 +4520,9 @@ public partial class UiCheck : Node
             if (entry is null)
             {
                 await KeyPress(Key.Escape);
-                _courtSpells["inferno"] = $"{active.Value}: no Burning Inferno entry open";
+                // No chance yet (too few SIN MARKERS now close the entries): noted, not a result, so the
+                // optional check stays NOT TESTED unless an attempt is made later.
+                Mark("abilities-court-inferno-no-chance", $"{active.Value}: no Burning Inferno entry open");
                 return false;
             }
             board.PickCombat(InteractionMode.Shoot, weapon: entry.Weapon);
@@ -4545,7 +4547,7 @@ public partial class UiCheck : Node
             }
             else
             {
-                _courtSpells["inferno"] = $"{active.Value} \"{entry.Label}\": no target the preview accepts";
+                Mark("abilities-court-inferno-no-chance", $"{active.Value} \"{entry.Label}\": no target the preview accepts");
             }
             for (var i = 0; i < 3 && interaction.Mode != InteractionMode.None; i++)
             {

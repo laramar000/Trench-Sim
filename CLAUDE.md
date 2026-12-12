@@ -1249,3 +1249,5 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   MARKERS): `Previews.CheckShoot` never asked `Board.InfernoUnpaid`. Fixed (new `TurnSequence.InfernoUnpaid`); test
   `InfernoMenuTests.InfernoAtAModelFollowsTheSinHeld` (fails without the fix). Essentials 2,689/0.
 
+  Then abilities-court-inferno counted "no entry open" (too few SIN MARKERS, now correctly closed) as a FAIL; such a run
+  now writes `MARK abilities-court-inferno-no-chance` and leaves the optional check NOT TESTED. Essentials 2,689/0.
