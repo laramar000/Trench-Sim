@@ -41,7 +41,7 @@ public static class Program
             }
             return words[0] switch
             {
-                "tests" => await AutomatedTests.Run(setup, args.Contains("--full")),
+                "tests" => await AutomatedTests.Run(setup, args.Contains("--full"), opengl),
                 "match" => await TestMatchRun.Run(setup, MatchOptions(args, words, opengl)),
                 "editor" => await EditorCheck.Run(setup),
                 "check" => await MatchCheck.CheckFinished(setup, words.ElementAtOrDefault(1)),
@@ -126,7 +126,7 @@ public static class Program
                     last = await PlayGame.Run(setup, opengl);
                     break;
                 case "8":
-                    last = await AutomatedTests.Run(setup, full: true);
+                    last = await AutomatedTests.Run(setup, full: true, opengl: opengl);
                     break;
                 case "9":
                     last = await AnimationShowcase.Run(setup, opengl);

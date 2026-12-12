@@ -9,7 +9,7 @@ namespace TestCenter;
 // check that cannot run here is reported as NOT RUN with the reason.
 public static partial class AutomatedTests
 {
-    public static async Task<int> Run(Setup setup, bool full = false)
+    public static async Task<int> Run(Setup setup, bool full = false, bool opengl = false)
     {
         var report = setup.NewReport(full ? "Trench Sim automated tests (full)" : "Trench Sim essential tests", "automated");
         var configurations = full ? new[] { "Debug", "Release" } : new[] { "Debug" };
@@ -70,7 +70,7 @@ public static partial class AutomatedTests
 
         if (full)
         {
-            await UiChecks(setup, report);
+            await UiChecks(setup, report, opengl);
         }
         else
         {
@@ -79,7 +79,7 @@ public static partial class AutomatedTests
         return report.Finish();
     }
 
-    private static async Task UiChecks(Setup setup, Report report)
+    private static async Task UiChecks(Setup setup, Report report, bool opengl)
     {
         const string windows = "Windows UI checks (real Godot windows, full matches)";
         const string linux = "Linux UI checks (real Godot windows, full matches)";
@@ -109,7 +109,7 @@ public static partial class AutomatedTests
         }
         else
         {
-            await LinuxUiChecks(setup, report, godot, linux);
+            await LinuxUiChecks(setup, report, godot, linux, opengl);
         }
     }
 
@@ -152,7 +152,7 @@ public static partial class AutomatedTests
     }
 
     // The same runner the Windows script wraps, under a virtual display when there is no screen.
-    private static async Task LinuxUiChecks(Setup setup, Report report, string godot, string name)
+    private static async Task LinuxUiChecks(Setup setup, Report report, string godot, string name, bool opengl)
     {
         var display = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"));
         var xvfb = !display && File.Exists("/usr/bin/xvfb-run");
@@ -164,7 +164,9 @@ public static partial class AutomatedTests
         Step("Running the Linux UI checks: Godot windows play by themselves (about 30 minutes)");
         var output = Path.Combine(report.Folder, "ui-check");
         var runner = new List<string> { "run", "--project", Path.Combine(setup.Repository, "tools", "UiCheck"), "--", "--godot", godot, "--out", output };
-        if (xvfb)
+        // OpenGL under xvfb (no Vulkan there), and whenever the test center was started with --opengl (a run already
+        // inside a virtual display has DISPLAY set, so xvfb is not started here, but it still has no Vulkan).
+        if (xvfb || opengl)
         {
             runner.Add("--opengl");
         }

@@ -1280,4 +1280,10 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   at exit, the same engine shutdown warning as the 2026-12-10 run; the guest's own checks all PASS). abilities-decision-
   split, -split-place and -mined-drawn PASS; "Input made again (0)". (A first run without `--opengl` failed only the 11
   "engine errors" lines on Vulkan start-up, 439 checks PASS.) Not run: Windows (no computer shared with the session).
+  Test Center full run on Linux (`tests --full --opengl --no-questions` inside xvfb-run): RESULT PASS. Debug and Release
+  builds clean; Debug and Release suites 2,696/0; authority checks 24/0; Linux UI checks 452 PASS, 0 FAIL, 12 optional
+  with no chance. Fixed on the way: the test center dropped its own `--opengl` for the Linux UI checks when DISPLAY was
+  already set (`AutomatedTests.Run(..., opengl)` -> `LinuxUiChecks`). The run before it had one Debug failure,
+  `TransportTests.StaleRefusalsWaitForTheEventsAndNeverReconnectOnTheirOwn` (network timing under load; 3/3 PASS alone).
+  Not run: Windows (no computer shared with the session); the owner's Test Center option 6 then 8.
 
