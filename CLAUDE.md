@@ -1276,4 +1276,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   each Fight sent with X). Run ab9 (Linux, xvfb): 24 PASS, 0 FAIL; `abilities-decision-split` PASS and
   `abilities-decision-split-place` PASS (b5 charged a4, fought it, reappeared by a3 and fought it); `abilities-mined-drawn`
   PASS. Runs ab7/ab8 before it were dice-dependent misses (no fight after the split; an enemy engaged it first).
+  Full Linux UI runner on a62b034 (xvfb, `--opengl`): 448 PASS, 1 FAIL (godot-guest engine errors: texture-leak messages
+  at exit, the same engine shutdown warning as the 2026-12-10 run; the guest's own checks all PASS). abilities-decision-
+  split, -split-place and -mined-drawn PASS; "Input made again (0)". (A first run without `--opengl` failed only the 11
+  "engine errors" lines on Vulkan start-up, 439 checks PASS.) Not run: Windows (no computer shared with the session).
 
