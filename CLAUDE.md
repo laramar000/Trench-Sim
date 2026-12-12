@@ -54,6 +54,9 @@ Working branch: **`m7-client`** (all current work). Older milestone branches m0-
 
 - Inspect first, smallest fix, never claim a check that was not run. Report: Changes, Cause, Tests, Verification
   gaps, Commit.
+- 2026-12-12, the owner: "It doesnt always need a test run. Dont get hung up on the test run unless it is somehow
+  absolutely necessary to keep the project going." A Windows Test Center run is the owner's to do when he chooses: do
+  not wait on it or keep asking for it; finish on the checks this session can run and say what was not run.
 - Push without asking once the essential check passes; stop and report if it fails. Never force-push, never rewrite
   remote history, verify with `git ls-remote` after pushing.
 - Never merge PRs and never start a new milestone or roster stage without the owner's ask.
@@ -1286,4 +1289,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   already set (`AutomatedTests.Run(..., opengl)` -> `LinuxUiChecks`). The run before it had one Debug failure,
   `TransportTests.StaleRefusalsWaitForTheEventsAndNeverReconnectOnTheirOwn` (network timing under load; 3/3 PASS alone).
   Not run: Windows (no computer shared with the session); the owner's Test Center option 6 then 8.
+- 2026-12-12, the owner's new rule (see "How the owner wants work done"): no waiting on a Windows run. The mined-terrain
+  and Temporal Assassin work is finished on the Linux checks above; the scheduled re-checks were cancelled.
 
