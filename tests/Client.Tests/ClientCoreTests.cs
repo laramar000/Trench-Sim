@@ -138,6 +138,7 @@ public class ClientCoreTests
         seen.TryAdd(typeof(PuppetMoved), new PuppetMoved(new ModelId("b1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
         seen.TryAdd(typeof(RallyMoved), new RallyMoved(new ModelId("a2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))) { Towards = new ModelId("b1") });
         seen.TryAdd(typeof(TimeSplit), new TimeSplit(new ModelId("a1"), new ModelId("b2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
+        seen.TryAdd(typeof(CloudShot), new CloudShot(new ModelId("a1"), "gas-mine-1", 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));
         seen.TryAdd(typeof(SplitDeclared), new SplitDeclared(new ModelId("a1"), new ModelId("b1"), new ModelId("b2")));
         seen.TryAdd(typeof(SplitDeclined), new SplitDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(SplitLapsed), new SplitLapsed(new ModelId("a1")));

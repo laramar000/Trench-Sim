@@ -215,6 +215,59 @@ public static class DontBreathe
     public static TerrainBlock? BunkerTouched(MatchState state, ModelState model) =>
         Bunkers(state).FirstOrDefault(b => Near(state, model, b, Length.Zero));
 
+    // A Gas Cloud chosen as the target of an attack with FIRE (1.0.2 p. 188): why the active model cannot shoot at it now,
+    // or null. A Ranged Attack with a FIRE weapon of its own (not BLAST: a BLAST weapon is aimed at the cloud's point,
+    // ShootPoint, and its blast catches the cloud), not a grenade or a spell; standing, not within 1" of an enemy, the
+    // cloud's centre in its Line of Sight and in range.
+    public static string? CloudShotRefusal(MatchState state, ModelState attacker, string cloudId, int weapon)
+    {
+        if (!Is(state.Setup))
+        {
+            return "Gas Clouds are only in the Don't Breathe scenario.";
+        }
+        if (state.GasClouds.FirstOrDefault(c => c.Id == cloudId) is not { } cloud)
+        {
+            return "There is no such Gas Cloud.";
+        }
+        if (Board.BodyOf(state, attacker) is not { } from || attacker.Status != ModelStatus.Standing)
+        {
+            return "Only a standing model on the battlefield can shoot at a Gas Cloud.";
+        }
+        var owned = state.Setup!.ProfileOf(attacker.Id)!;
+        if (!owned.Has(AttackKind.Ranged, weapon) || weapon >= ModelProfile.GrenadeWeapon)
+        {
+            return Board.NoSuchGun(weapon);
+        }
+        var profile = Reducer.Elemental(state, attacker.Id, AttackKind.Ranged, weapon);
+        if (profile.RangedWeaponBlast > 0 || owned.Flames(weapon))
+        {
+            return "A BLAST weapon is aimed at the Gas Cloud's point: its blast sets the cloud off.";
+        }
+        if (!profile.AttackKeywords(AttackKind.Ranged).HasFlag(WeaponKeywords.Fire))
+        {
+            return "Only an attack with the FIRE keyword can choose a Gas Cloud as its target.";
+        }
+        if (Board.IsEngaged(state, attacker))
+        {
+            return "A model within 1\" of an enemy cannot make a Ranged Attack.";
+        }
+        if (!HeightSight.SeesPoint(Board.ScenarioOf(state)!.Battlefield, from, cloud.At))
+        {
+            return "The Gas Cloud is not in the attacker's Line of Sight.";
+        }
+        return ExactMath.Near(from.Centre, cloud.At, from.Radius + Board.RangeOf(state, profile), strict: false) ? null : "The Gas Cloud is beyond the weapon's range.";
+    }
+
+    // The net DICE of a shot at a Gas Cloud: the model's and weapon's own DICE, -1 at Long Range (a marker has no cover).
+    public static int CloudShotDice(MatchState state, ModelState attacker, string cloudId, int weapon)
+    {
+        var profile = Reducer.Elemental(state, attacker.Id, AttackKind.Ranged, weapon);
+        var cloud = state.GasClouds.First(c => c.Id == cloudId);
+        var from = Board.BodyOf(state, attacker)!;
+        var longRange = !ExactMath.Near(from.Centre, cloud.At, from.Radius + Length.FromThousandths(Board.RangeOf(state, profile).Thousandths / 2), strict: false);
+        return Dice.AttackDice.OwnDice(profile, AttackKind.Ranged) - (longRange ? 1 : 0);
+    }
+
     public static string? PlaceRefusal(MatchState state, ModelState model) =>
         !Is(state.Setup) ? "Demo Charges are only in the Don't Breathe scenario."
         : !HasCharge(state, model) ? "Only an attacking ELITE model that still has its Demo Charge can place it."

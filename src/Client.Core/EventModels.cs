@@ -57,6 +57,7 @@ public static class EventModels
             DiveRolled d => [d.Model],
             LedgeRolled l => [l.Model],
             CacheAttacked c => [c.Model],
+            CloudShot c => [c.Model],
             ReinforcementPlaced r => [r.Model],
             ModelFell f => [f.Model],
             InjuryForeseen f => [f.Target],

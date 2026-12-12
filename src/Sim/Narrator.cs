@@ -107,6 +107,7 @@ public static class Narrator
         ReinforcementsRolled r => $"Turn {r.Turn} reinforcements: up to {r.Limit} models each, {r.First} sets up first.",
         ReinforcementPlaced r => $"  {r.Model} arrives as a reinforcement at {r.At}.",
         ReinforcementsDone r => $"Turn {r.Turn} reinforcements are done.",
+        CloudShot c => $"  {c.Model} shoots Gas Cloud {c.Cloud} with FIRE: roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Ignited ? ", the cloud is set off" : "")}.",
         CacheAttacked c => $"  {c.Model} attacks Supply Cache {c.Cache} ({(c.Kind == AttackKind.Melee ? "melee" : "a HEAVY shot")}): roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Destroyed ? ", the cache is destroyed" : ", it holds")}.",
         CachesScored c => $"Supply Caches scored: the attacker scores {c.AttackerPoints} VP, the defender {c.DefenderPoints} VP.",
         RelicsScored r => $"Reliquaries scored in Turn {r.Turn}: One scores {r.One} VP, Two {r.Two} VP.",

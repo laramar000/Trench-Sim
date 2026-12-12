@@ -1291,4 +1291,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Not run: Windows (no computer shared with the session); the owner's Test Center option 6 then 8.
 - 2026-12-12, the owner's new rule (see "How the owner wants work done"): no waiting on a Windows run. The mined-terrain
   and Temporal Assassin work is finished on the Linux checks above; the scheduled re-checks were cancelled.
+- 2026-12-12, Jason chose "1,2": (1) bots climb: `Bot.MovePaths` stays on a tower while an enemy is within 12"
+  (`OnTowerWithPrey`), `Act` puts the charge first there, `ClimbPaths` adds a ladder path that stops on the top (a 6"
+  ladder fits a 6" move), The High Ground heads for ladders 75% (was 50%). Probe over 120 bot matches: activations ending on a
+  tower 40 -> 296, charges from a tower 1 -> 13, dives 1 -> 9. Test `HighGroundSoakTests.BotsClimbTheTowersAndDiveFromThem`.
+  No simulation pin changed. (2) FIRE shot at a Gas Cloud: `ShootCloud` -> `CloudShot` (`DontBreathe.CloudShotRefusal/
+  CloudShotDice`, Reducer adds the cloud's `Explosion`, RELOAD honoured), client bar "Shoot gas-mine-N", log/dice/notes,
+  CLI `cloud`, bot shoots a cloud with only enemies within 3". Tests `DontBreatheTests` (+3), soak counts FIRE shots
+  (5 shots, 2 ignited). Essentials 2,700/0; Godot client builds. No UI check (owner's rule: no waiting on test runs).
 

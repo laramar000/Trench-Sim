@@ -113,6 +113,7 @@ public static class ActionHints
         AttackCache c => $"{names.Of(c.Model)} attacks Supply Cache {c.Cache}",
         PlaceDemo c => $"{names.Of(c.Model)} places a Demo Charge",
         DetonateDemo c => $"{names.Of(c.Model)} detonates its Demo Charge",
+        ShootCloud c => $"{names.Of(c.Model)} shoots Gas Cloud {c.Cloud}",
         DiveCharge => "Make it a Diving Charge",
         JumpCharge => "Just jump down",
         VanishTo v => $"Reappear at {TablePoint.Of(v.At)}",

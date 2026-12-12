@@ -629,6 +629,18 @@ public sealed class Interaction
                 {
                     items.Add(new(BarKind.Decide, "Detonate Demo Charge", "An ACTION, no roll: the Bunker is destroyed (2 VP) and each model within 3\" of it takes an Injury Roll with IGNORE ARMOUR.", Command: blow));
                 }
+                // A FIRE weapon (not BLAST) shot at a Gas Cloud: one button per cloud, its first weapon the rules take.
+                foreach (var cloud in _state.GasClouds)
+                {
+                    for (var w = 0; w < 2; w++)
+                    {
+                        if (new ShootCloud(seat, active, cloud.Id, w) is var fire && TurnSequence.Check(_state, fire) is null)
+                        {
+                            items.Add(new(BarKind.Decide, $"Shoot {cloud.Id}", $"A FIRE Ranged Attack at Gas Cloud {cloud.Id} (its Shoot ACTION): a Success sets it off, an Injury Roll with +2 INJURY DICE and FIRE for every model within 3\".", Command: fire));
+                            break;
+                        }
+                    }
+                }
             }
             // U176: Supply Raid, the attacker's model attacks a Supply Cache it can reach.
             foreach (var raid in RaidAttacks(seat, active))

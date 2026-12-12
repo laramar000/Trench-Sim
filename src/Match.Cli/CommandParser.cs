@@ -69,6 +69,7 @@ public static class CommandParser
             "split" => new SplitThroughTime(seat, Model(Arg(args, 0)), Model(Arg(args, 1)), Point(Arg(args, 2))),
             "splitto" => new NameSplitTarget(seat, Model(Arg(args, 0))),
             "nosplit" => new DeclineSplit(seat),
+            "cloud" => new ShootCloud(seat, Model(Arg(args, 0)), Arg(args, 1), args.Length > 2 ? int.Parse(Arg(args, 2), System.Globalization.CultureInfo.InvariantCulture) : 0),
             "pervert" => new PervertLaw(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "spell" => new CastSpell(seat),
             "nospell" => new DeclineSpell(seat),

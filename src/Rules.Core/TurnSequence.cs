@@ -420,6 +420,7 @@ public static partial class TurnSequence
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
             AttackCache c => ValidateAttackCache(state, c),
+            ShootCloud c => ValidateShootCloud(state, c),
             PlaceDemo c => ValidateDemo(state, c.Seat, c.Model, place: true),
             DetonateDemo c => ValidateDemo(state, c.Seat, c.Model, place: false),
             ActivateModel c => ValidateActivate(state, c),
@@ -528,6 +529,7 @@ public static partial class TurnSequence
         RetreatModel c => c.Seat,
         FightModel c => c.Seat,
         AttackCache c => c.Seat,
+        ShootCloud c => c.Seat,
         PlaceDemo c => c.Seat,
         DetonateDemo c => c.Seat,
         EndActivation c => c.Seat,
@@ -538,7 +540,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -625,6 +627,9 @@ public static partial class TurnSequence
                 break;
             case DetonateDemo c:
                 ExecuteDetonate(run, c);
+                break;
+            case ShootCloud c:
+                ExecuteShootCloud(run, c, dice);
                 break;
             case AttackCache c:
                 ExecuteAttackCache(run, c, dice);

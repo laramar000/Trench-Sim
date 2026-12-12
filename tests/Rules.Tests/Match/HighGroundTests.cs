@@ -202,6 +202,45 @@ public class HighGroundDeedTests
 
 public class HighGroundSoakTests
 {
+    // The bot (U174): on The High Ground it heads for the ladders three times in four, climbs a ladder as tall as its whole
+    // move (stopping on the top), stays up while an enemy is within charge range and charges first from there, so the
+    // towers, the Diving Charge and its Fall come up in bot matches (before: 40 activations of 4,552 ended on a tower in
+    // 120 matches, and 1 dive).
+    [Fact]
+    public void BotsClimbTheTowersAndDiveFromThem()
+    {
+        var map = Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.HighGroundMap + ".json"));
+        int ends = 0, onTower = 0, towerCharges = 0, dives = 0;
+        foreach (var path in new[] { Sim.Content.MeleePath(), Sim.Content.DefaultPath() })
+        {
+            var warbands = Sim.Content.Load(path);
+            for (var seed = 1; seed <= 30; seed++)
+            {
+                var result = Sim.Runner.Run(seed, warbands, setupOf: models => HighGround.Definition.Setup(map.ToScenario(), map.ArchetypeKind, models));
+                Assert.True(result.Terminal, result.Describe());
+                var state = MatchState.None;
+                foreach (var e in result.Log)
+                {
+                    var before = state;
+                    state = Reducer.Apply(state, e);
+                    if (e is ActivationEnded a && state.FindModel(a.Model)?.Position is { } p)
+                    {
+                        ends++;
+                        onTower += Towers.TowerAt(state.Setup!.Scenario!.Battlefield, p) is null ? 0 : 1;
+                    }
+                    if (e is ChargeDeclared c && before.FindModel(c.Model)?.Position is { } q && Towers.TowerAt(before.Setup!.Scenario!.Battlefield, q) is not null)
+                    {
+                        towerCharges++;
+                    }
+                    dives += e is DiveDeclared ? 1 : 0;
+                }
+            }
+        }
+        Assert.True(onTower * 40 > ends, $"{onTower} of {ends} activations ended on a tower");
+        Assert.True(towerCharges > 0, "No charge from a tower.");
+        Assert.True(dives > 0, "No Diving Charge.");
+    }
+
     // Bot matches on The High Ground map: each match ends; the picks are made and revealed once at the end of Turn 5;
     // every Victory Point comes from Objectives, deeds, the picks or Diving Charge kills.
     [Fact]

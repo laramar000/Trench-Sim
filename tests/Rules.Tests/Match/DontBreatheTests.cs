@@ -178,6 +178,70 @@ public class DontBreatheTests
         Assert.Equal(BoardPlay.A(1), play.State.ActiveModel);
     }
 
+    private static readonly ModelProfile Flamer = new(L("6"), L("0.5"), L("18"), hasMeleeWeapon: true) { RangedWeaponKeywords = WeaponKeywords.Fire };
+
+    // A FIRE weapon (not BLAST) may choose a Gas Cloud as its target (1.0.2 p. 188): a Success sets it off; the explosion
+    // follows at once; the shot is the model's Shoot ACTION.
+    [Fact]
+    public void AFireShotAtAGasCloudSetsItOffOnASuccess()
+    {
+        var play = ToActivation(Play(2, 1, id => id == BoardPlay.A(1) ? Flamer : null));
+        play.Put(BoardPlay.A(1), "12", "27").Put(BoardPlay.A(2), "2", "40").Put(BoardPlay.B(1), "21", "29");
+        play.State = play.State with { GasClouds = [new GasCloud("gas-mine-9", P("21", "27"))] };
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        // Success 4, 4; the explosion's Injury Roll 1, 1, 1, 1 (+2 DICE); the D3 6 = 3".
+        var result = Loose(play, new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), 4, 4, 1, 1, 1, 1, 6);
+        var shot = result.Events.OfType<CloudShot>().Single();
+        Assert.True(shot.Ignited);
+        Assert.Equal(0, shot.Check.NetDice);
+        var order = result.Events.Select(e => e.GetType().Name).ToList();
+        Assert.True(order.IndexOf(nameof(CloudShot)) < order.IndexOf(nameof(GasExploded)));
+        Assert.Equal(("gas-mine-9", (ModelId?)BoardPlay.A(1)), (result.Events.OfType<GasExploded>().Single().Cloud, result.Events.OfType<GasExploded>().Single().Causer));
+        Assert.Equal(P("21", "32"), play.M(BoardPlay.B(1)).Position);
+        Assert.Empty(play.State.GasClouds);
+        Assert.True(play.State.Actions.HasFlag(ActionsTaken.Shoot));
+        Assert.Equal(BoardPlay.A(1), play.State.ActiveModel);
+        play.Refused(new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), ReasonCode.ActionAlreadyTaken);
+    }
+
+    [Fact]
+    public void AMissedShotLeavesTheCloudAndUsesTheShootAction()
+    {
+        var play = ToActivation(Play(2, 1, id => id == BoardPlay.A(1) ? Flamer : null));
+        play.Put(BoardPlay.A(1), "12", "27").Put(BoardPlay.A(2), "2", "40").Put(BoardPlay.B(1), "21", "29");
+        play.State = play.State with { GasClouds = [new GasCloud("gas-mine-9", P("21", "27"))] };
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        var result = Loose(play, new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), 1, 2);
+        Assert.False(result.Events.OfType<CloudShot>().Single().Ignited);
+        Assert.Empty(result.Events.OfType<GasExploded>());
+        Assert.Single(play.State.GasClouds);
+        Assert.Empty(play.State.Explosions);
+        Assert.True(play.State.Actions.HasFlag(ActionsTaken.Shoot));
+    }
+
+    [Fact]
+    public void OnlyAFireWeaponWithoutBlastInRangeAndSightMayShootACloud()
+    {
+        foreach (var (profile, why) in new[] { (Plain, "FIRE"), (Mortar, "BLAST") })
+        {
+            var play = ToActivation(Play(2, 1, id => id == BoardPlay.A(1) ? profile : null));
+            play.Put(BoardPlay.A(1), "12", "27").Put(BoardPlay.A(2), "2", "40").Put(BoardPlay.B(1), "21", "29");
+            play.State = play.State with { GasClouds = [new GasCloud("gas-mine-9", P("21", "27"))] };
+            play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+            Assert.Contains(why, play.Refused(new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), ReasonCode.NotACandidate).Text, StringComparison.Ordinal);
+        }
+        var far = ToActivation(Play(2, 1, id => id == BoardPlay.A(1) ? Flamer : null));
+        far.Put(BoardPlay.A(1), "2", "27").Put(BoardPlay.A(2), "2", "40").Put(BoardPlay.B(1), "40", "29");
+        far.State = far.State with { GasClouds = [new GasCloud("gas-mine-9", P("30", "27"))] };
+        far.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        Assert.Contains("range", far.Refused(new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), ReasonCode.NotACandidate).Text, StringComparison.Ordinal);
+        far.Refused(new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-1"), ReasonCode.NotACandidate);
+        // Outside Don't Breathe there are no clouds to shoot.
+        var plain = new BoardPlay(2, id => id == BoardPlay.A(1) ? Flamer : BoardPlay.Rifleman).ToActivation();
+        plain.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        plain.Refused(new ShootCloud(Seat.One, BoardPlay.A(1), "gas-mine-9"), ReasonCode.NotACandidate);
+    }
+
     [Fact]
     public void AnAttackingEliteModelPlacesAndDetonatesADemoCharge()
     {

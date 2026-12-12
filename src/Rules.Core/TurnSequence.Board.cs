@@ -601,6 +601,29 @@ public static partial class TurnSequence
             ? new(ReasonCode.NotACandidate, why, Scenarios.SupplyRaid.Ref) : null;
     }
 
+    // Don't Breathe (U179): a shot at a Gas Cloud is the model's Shoot ACTION.
+    private static Rejection? ValidateShootCloud(MatchState state, ShootCloud c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var attacker) is { } rejection)
+        {
+            return rejection;
+        }
+        if (ShotLimit(state, c.Model, c.Weapon) is { } limited)
+        {
+            return limited;
+        }
+        return Scenarios.DontBreathe.CloudShotRefusal(state, attacker!, c.Cloud, c.Weapon) is { } why
+            ? new(ReasonCode.NotACandidate, why, Scenarios.DontBreathe.Ref) : null;
+    }
+
+    private static void ExecuteShootCloud(Run run, ShootCloud c, IDiceSource dice)
+    {
+        var state = run.State;
+        var net = Scenarios.DontBreathe.CloudShotDice(state, state.FindModel(c.Model)!, c.Cloud, c.Weapon);
+        var (bonus, penalty) = Dice.AttackDice.With(0, 0, net);
+        run.Emit(new CloudShot(c.Model, c.Cloud, c.Weapon, SuccessRoll.Roll(dice, bonus, penalty)));
+    }
+
     private static void ExecuteAttackCache(Run run, AttackCache c, IDiceSource dice)
     {
         var state = run.State;

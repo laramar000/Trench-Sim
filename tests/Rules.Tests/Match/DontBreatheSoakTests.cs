@@ -17,7 +17,7 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
     {
         var map = Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.DontBreatheMap + ".json"));
         var failures = new List<string>();
-        int clouds = 0, breaths = 0, reinforced = 0, bunkerPoints = 0, scored = 0, explosions = 0, blasted = 0, placed = 0, demolished = 0;
+        int shots = 0, ignited = 0, clouds = 0, breaths = 0, reinforced = 0, bunkerPoints = 0, scored = 0, explosions = 0, blasted = 0, placed = 0, demolished = 0;
         foreach (var path in new[] { Sim.Content.MeleePath(), Sim.Content.DefaultPath() })
         {
             var warbands = Sim.Content.Load(path);
@@ -31,14 +31,15 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
                     for (var i = 0; i < seed % 4 * 2; i++)
                     {
                         // Every other extra model is ELITE, so the attacker has Demo Charges.
-                        // The others carry a BLAST 2 gun, to set Gas Clouds off.
+                        // The others carry a BLAST 2 gun or a FIRE gun, to set Gas Clouds off (a blast catches them, FIRE
+                        // shoots at them).
                         list.Add(new SetupModel(new ModelId($"x{i + 1}"), Seat.One, i % 2 == 0 ? firstOne.Profile! with { Traits = firstOne.Profile.Traits | ModelTraits.Elite }
-                            : firstOne.Profile! with { RangedWeaponBlast = 2 }));
+                            : i % 4 == 1 ? firstOne.Profile! with { RangedWeaponBlast = 2 } : firstOne.Profile! with { RangedWeaponKeywords = firstOne.Profile.RangedWeaponKeywords | WeaponKeywords.Fire }));
                     }
                     for (var i = 0; i < (seed / 4) % 4 + (seed % 3 == 0 ? 3 : 0); i++)
                     {
                         list.Add(new SetupModel(new ModelId($"y{i + 1}"), Seat.Two, i % 2 == 0 ? firstTwo.Profile! with { Traits = firstTwo.Profile.Traits | ModelTraits.Elite }
-                            : firstTwo.Profile! with { RangedWeaponBlast = 2 }));
+                            : i % 4 == 1 ? firstTwo.Profile! with { RangedWeaponBlast = 2 } : firstTwo.Profile! with { RangedWeaponKeywords = firstTwo.Profile.RangedWeaponKeywords | WeaponKeywords.Fire }));
                     }
                     return DontBreathe.Definition.Setup(map.ToScenario(), map.ArchetypeKind, list);
                 });
@@ -81,6 +82,10 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
                         case ExplosionInjury:
                             blasted++;
                             break;
+                        case CloudShot c:
+                            shots++;
+                            ignited += c.Ignited ? 1 : 0;
+                            break;
                         case DemoPlaced:
                             placed++;
                             break;
@@ -121,11 +126,12 @@ public class DontBreatheSoakTests(ITestOutputHelper output)
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures.Take(3)));
         output.WriteLine($"gas clouds {clouds}, breaths {breaths}, reinforcements {reinforced}, bunker scorings {scored} ({bunkerPoints} VP), "
-            + $"explosions {explosions} ({blasted} Injury Rolls), demo charges placed {placed}, detonated {demolished}");
+            + $"explosions {explosions} ({blasted} Injury Rolls), demo charges placed {placed}, detonated {demolished}, FIRE shots at clouds {shots} ({ignited} ignited)");
         Assert.True(clouds > 0, "No Gas Cloud rose.");
         Assert.True(reinforced > 0, "No reinforcement came on.");
         Assert.True(scored > 0, "The Bunkers never scored.");
         Assert.True(explosions > 0, "No Gas Cloud exploded.");
         Assert.True(demolished > 0, "No Demo Charge went off.");
+        Assert.True(ignited > 0, "No FIRE shot set a Gas Cloud off.");
     }
 }

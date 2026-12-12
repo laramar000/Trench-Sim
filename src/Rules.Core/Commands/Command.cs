@@ -245,3 +245,7 @@ public sealed record AttackCache(Seat Seat, ModelId Model, string Cache, AttackK
 public sealed record PlaceDemo(Seat Seat, ModelId Model) : Command;
 
 public sealed record DetonateDemo(Seat Seat, ModelId Model) : Command;
+
+// Don't Breathe (U179): the active model's Shoot ACTION with a FIRE weapon (not BLAST) at a Gas Cloud; a Success sets
+// it off.
+public sealed record ShootCloud(Seat Seat, ModelId Model, string Cloud, int Weapon = 0) : Command;

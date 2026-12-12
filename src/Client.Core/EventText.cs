@@ -109,6 +109,7 @@ public static class EventText
         ReinforcementsRolled r => $"Turn {r.Turn} reinforcements: up to {r.Limit} models each, {r.First} sets up first.",
         ReinforcementPlaced r => $"  {r.Model} arrives as a reinforcement at {r.At}.",
         ReinforcementsDone r => $"Turn {r.Turn} reinforcements are done.",
+        CloudShot c => $"  {c.Model} shoots Gas Cloud {c.Cloud} with FIRE: roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Ignited ? ", the cloud is set off" : "")}.",
         CacheAttacked c => $"  {c.Model} attacks Supply Cache {c.Cache} ({(c.Kind == AttackKind.Melee ? "melee" : "a HEAVY shot")}): roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Destroyed ? ", the cache is destroyed" : ", it holds")}.",
         CachesScored c => $"Supply Caches scored: the attacker scores {c.AttackerPoints} VP, the defender {c.DefenderPoints} VP.",
         RelicsScored r => $"Reliquaries scored in Turn {r.Turn}: One scores {r.One} VP, Two {r.Two} VP.",
@@ -193,6 +194,7 @@ public static class EventText
         DiveDeclined d => new(Id(d.Model), "JUMPS", "no Diving Charge"),
         DiveRolled d => new(Id(d.Model), "ROLLS", $"dive {d.Check.Dice.Total}: {d.Check.Outcome}"),
         LedgeRolled l => new(Id(l.Model), "ROLLS", $"ledge {l.Check.Dice.Total}: {l.Check.Outcome}"),
+        CloudShot c => new(Id(c.Model), "SHOOTS", $"gas cloud {c.Cloud} {c.Check.Dice.Total}: {(c.Ignited ? "ignited" : "missed")}"),
         CacheAttacked c => new(Id(c.Model), "ATTACKS", $"cache {c.Cache} {c.Check.Dice.Total}: {(c.Destroyed ? "destroyed" : "holds")}"),
         ReinforcementPlaced r => new(Id(r.Model), "ARRIVES", $"at {At(r.At)}"),
         VanishDeclared v => new(Id(v.Model), "VANISHES", v.Dash ? "its Dash" : "its Move"),
@@ -266,6 +268,7 @@ public static class EventText
         DiveRolled d => Of(d.Check),
         LedgeRolled l => Of(l.Check),
         CacheAttacked c => Of(c.Check),
+        CloudShot c => Of(c.Check),
         RangedSuccessRolled r => Of(r.Check),
         PointSuccessRolled r => Of(r.Check),
         MeleeSuccessRolled m => Of(m.Check),
@@ -309,7 +312,7 @@ public static class EventText
         ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
             or PuppetRolled or PuppetMoved or RallyMoved or TimeSplit or SplitLapsed or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
         RangedAttackDeclared or ShootingTargetRolled or FriendlyTargetChosen or RangedSuccessRolled or BlastHit or AttackScattered or ScatterMissed
-            or PointAttackDeclared or PointSuccessRolled or PointBlastHit => EventKind.Shooting,
+            or PointAttackDeclared or PointSuccessRolled or PointBlastHit or CloudShot => EventKind.Shooting,
         ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled or SplitDeclared or SplitDeclined => EventKind.Charge,
         MeleeAttackDeclared or MeleeSuccessRolled or FreeFightsDeclined or CacheAttacked or DemoPlaced => EventKind.Fight,
         InjuryRolled or MarkersSpent or MineExploded or GasCloudRose or GasBreathed or GasExploded or ExplosionInjury or DemoDetonated or ModelFell or BloodMarkersPlaced or MartyrdomTriggered or HitTakenByGuard or GuardDeclined or BlessingsSpent
@@ -351,6 +354,7 @@ public static class EventText
         DiveRolled d => Faces(d.Check.Dice, d.Check.NetDice),
         LedgeRolled l => Faces(l.Check.Dice, l.Check.NetDice),
         CacheAttacked c => Faces(c.Check.Dice, c.Check.NetDice),
+        CloudShot c => Faces(c.Check.Dice, c.Check.NetDice),
         RangedSuccessRolled r => Faces(r.Check.Dice, r.Check.NetDice),
         MeleeSuccessRolled m => Faces(m.Check.Dice, m.Check.NetDice),
         MoraleCheckRolled m => Faces(m.Check.Dice, m.Check.NetDice),

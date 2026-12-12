@@ -77,5 +77,12 @@ public sealed record DemoPlaced(ModelId Model, string Bunker) : GameEvent;
 // of it (Hit, in id order) is owed an ExplosionInjury with IGNORE ARMOUR.
 public sealed record DemoDetonated(ModelId Model, string Bunker, ImmutableArray<ModelId> Hit) : GameEvent;
 
+// Don't Breathe (U179): the active model shot at a Gas Cloud with a FIRE weapon; a Success or Critical Success sets it off
+// (its explosion follows, GasExploded).
+public sealed record CloudShot(ModelId Model, string Cloud, int Weapon, SuccessRollResult Check) : GameEvent
+{
+    public bool Ignited => Check.Outcome != SuccessOutcome.Failure;
+}
+
 // At the end of a Turn the attacker scores 2 VP per Bunker a Demo Charge destroyed in it.
 public sealed record DemolitionsScored(int Turn, Seat Seat, int Points) : GameEvent;

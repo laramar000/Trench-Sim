@@ -114,6 +114,7 @@ public static class Reducer
             ReinforcementPlaced x => OnReinforcementPlaced(state, x),
             ReinforcementsDone x => OnReinforcementsDone(state, x),
             CacheAttacked x => OnCacheAttacked(state, x),
+            CloudShot x => OnCloudShot(state, x),
             CachesScored x => OnCachesScored(state, x),
             RelicsScored x => OnRelicsScored(state, x),
             MarkChosen x => OnMarkChosen(state, x),
@@ -4002,6 +4003,33 @@ public static class Reducer
         {
             Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
             Raid = raid with { Caches = caches },
+        };
+    }
+
+    // Don't Breathe (U179): a shot at a Gas Cloud; a Success or Critical Success sets it off (its explosion comes next).
+    private static MatchState OnCloudShot(MatchState state, CloudShot e)
+    {
+        Require(DontBreathe.Is(state.Setup) && state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null,
+            "Only the active model shoots at a Gas Cloud.");
+        var attacker = state.FindModel(e.Model)!;
+        Require(DontBreathe.CloudShotRefusal(state, attacker, e.Cloud, e.Weapon) is null, "That shot at the Gas Cloud is not allowed.");
+        Require(!e.Check.Risky && e.Check.NetDice == DontBreathe.CloudShotDice(state, attacker, e.Cloud, e.Weapon), "The roll must use the shot's DICE.");
+        // RELOAD ends the activation after the shot, as after any Ranged Attack.
+        var shot = state with
+        {
+            Actions = state.Actions | ActionsTaken.Shoot,
+            ShotWeapon = e.Weapon,
+            ReloadEnds = ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
+        };
+        if (!e.Ignited)
+        {
+            return shot;
+        }
+        var cloud = state.GasClouds.First(c => c.Id == e.Cloud);
+        return shot with
+        {
+            Explosions = shot.Explosions.Add(new Explosion(cloud.Id, cloud.At, e.Model, Gas: true, Started: false, [],
+                Far: attacker.Position is { } p && !ExactMath.Near(p, cloud.At, DontBreathe.BurningSightReach, strict: false))),
         };
     }
 

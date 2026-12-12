@@ -382,6 +382,20 @@ public sealed class Bot(Random rng)
             yield return new DetonateDemo(seat, model.Id);
             yield return new PlaceDemo(seat, model.Id);
         }
+        // Don't Breathe (U179): a FIRE shot at a Gas Cloud with an enemy within 3" of it and no friend (the rules refuse what
+        // the weapon cannot do).
+        if (Rules.Core.Scenarios.DontBreathe.Is(state.Setup) && !state.Actions.HasFlag(ActionsTaken.Shoot))
+        {
+            foreach (var cloud in state.GasClouds)
+            {
+                var caught = Rules.Core.Scenarios.DontBreathe.InBlast(state, cloud.At).Select(id => state.FindModel(id)!).ToList();
+                if (caught.Any(m => m.Seat != seat) && caught.All(m => m.Seat != seat))
+                {
+                    yield return new ShootCloud(seat, model.Id, cloud.Id, 0);
+                    yield return new ShootCloud(seat, model.Id, cloud.Id, 1);
+                }
+            }
+        }
         // Supply Raid (U176): the attacker attacks any cache it can reach (the rules refuse the rest).
         if (state.Raid is { } raid && raid.Attacker == seat)
         {
@@ -437,6 +451,14 @@ public sealed class Bot(Random rng)
         if (rng.Next(100) < 10)
         {
             order.Clear();
+        }
+        // On a tower with an enemy in charge range below (U173), the charge comes first: the high ground is there to be
+        // dived from. Decided after the random draws, so the draws stay as they were.
+        if (melee && !engaged && (state.Actions & (ActionsTaken.Move | ActionsTaken.Charge | ActionsTaken.Retreat | ActionsTaken.Shoot)) == 0
+            && OnTowerWithPrey(state, model))
+        {
+            order.Remove("charge");
+            order.Insert(0, "charge");
         }
         foreach (var kind in order)
         {
@@ -512,6 +534,13 @@ public sealed class Bot(Random rng)
     }
 
     private ModelState? NearestEnemy(MatchState state, ModelState model) => Targets(state, model).FirstOrDefault();
+
+    // The model stands on a tower and an enemy on the battlefield is within charge range of it (12", as the rules measure).
+    private static bool OnTowerWithPrey(MatchState state, ModelState model) =>
+        state.Setup?.Scenario is { } scenario && model.Position is { } at && Towers.TowerAt(scenario.Battlefield, at) is not null
+        && state.Models.Any(m => m.Seat != model.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction && Gap(state, model, m) <= Board12);
+
+    private static readonly Length Board12 = Length.FromInches(12);
 
     private static Length Gap(MatchState state, ModelState a, ModelState b) =>
         Measure.Gap(
@@ -634,10 +663,17 @@ public sealed class Bot(Random rng)
         }
 
         bool Legal(ImmutableArray<Point2> path) => Movement.CheckPath(scenario.Battlefield, body, path, allowance, others).IsLegal;
+        // On a tower with an enemy in charge range it stays up there (to charge or shoot from it); with none, it may come
+        // down as before.
+        if (OnTowerWithPrey(state, model))
+        {
+            return [];
+        }
         // On a battlefield with towers (towers proposal, stage T3), half the time head for the nearest ladder and climb
         // it (or come down), so simulated tower matches use the towers. Without towers no die is drawn here, so those
         // matches play exactly as before.
-        if (scenario.Battlefield.Terrain.Any(t => t.IsTower) && rng.Next(100) < 50)
+        // On The High Ground (U174) the towers are the Objectives, so three times in four.
+        if (scenario.Battlefield.Terrain.Any(t => t.IsTower) && rng.Next(100) < (Rules.Core.Scenarios.HighGround.Is(state.Setup) ? 75 : 50))
         {
             var climbs = ClimbPaths(scenario.Battlefield, from, profile.BaseRadius).ToList();
             var ladder = climbs[0][0];
@@ -668,6 +704,11 @@ public sealed class Bot(Random rng)
                 var inward = new Point2(top.X + (top.X - foot.X), top.Y + (top.Y - foot.Y));
                 var outward = new Point2(foot.X + (foot.X - top.X), foot.Y + (foot.Y - top.Y));
                 paths.Add(on is null ? [foot, top, inward] : [top, foot, outward]);
+                // Up a ladder as tall as the whole move allows: stop on its top (the step on would cost too much).
+                if (on is null)
+                {
+                    paths.Add([foot, top]);
+                }
             }
         }
         // Nearest first (ties keep id order); a path that starts where the model stands drops that point.
