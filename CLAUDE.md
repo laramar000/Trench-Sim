@@ -1267,4 +1267,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (expected list adds SplitDeclared, FirstFight). Run once, not committed: ability soak seeds 61-660 (600 matches) and the
   all-factions soak seeds 4-33 (1,080 matches): all end, no failures. Abilities UI run before the split change: 22 PASS, 0
   FAIL, `abilities-mined-drawn` PASS (the Sapper moved to touch rough-2, 1 MINED held and drawn). Essentials 2,694/0.
+  Abilities UI run with the Assassin (after the split change): 24 PASS, 0 FAIL; `abilities-mined-drawn` PASS again; the
+  Assassin charged once with no second enemy in reach, so the split bars stayed NOT TESTED there. New `SplitBarsTests`
+  (every melee model a Temporal Assassin, 12 bot matches): both split decision bars offer exactly the legal answers at the
+  Assassin ("Split to ...", "No split", "Appear ..."), none for the opponent; no Split action mode is left. Essentials 2,696/0.
 
