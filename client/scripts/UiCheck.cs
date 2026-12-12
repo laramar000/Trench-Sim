@@ -4226,7 +4226,7 @@ public partial class UiCheck : Node
         }
         // Rules 1.1 (U149): a Temporal Assassin charges an enemy with another one also in charge range, so the split
         // question comes up in the window (the match loop answers its bars).
-        if (await AssassinChargeStep(board, active))
+        if (await AssassinChargeStep(board, active, label))
         {
             return;
         }
@@ -4461,7 +4461,7 @@ public partial class UiCheck : Node
 
     // Rules 1.1 (U149): C 2 (Charge), then N through the targets until one whose preview is legal has another enemy within
     // 12" of the Assassin besides it; Space. Until the redeploy bar has been met once.
-    private async Task<bool> AssassinChargeStep(BoardView board, Rules.Core.State.ModelId active)
+    private async Task<bool> AssassinChargeStep(BoardView board, Rules.Core.State.ModelId active, string label)
     {
         var interaction = board.Interaction;
         if (_decisionsMet.ContainsKey(Rules.Core.State.DecisionKind.SplitPlace) || !interaction.Available.Contains(InteractionMode.Charge)
@@ -4525,7 +4525,31 @@ public partial class UiCheck : Node
                 await KeyPress(Key.Space);
                 var answer = await AnswerAfter(before, events);
                 Mark("abilities-assassin-charge", $"{active.Value} charges {target.Value} with {near.Count - 1} other enemy within 12\": {answer}");
-                return answer.StartsWith("DONE:", StringComparison.Ordinal);
+                if (!answer.StartsWith("DONE:", StringComparison.Ordinal))
+                {
+                    return false;
+                }
+                // The rest of the split in this activation: its decisions answered in the window (the split question,
+                // a carry-on, the redeploy), each Fight sent with X (first the charge's target, then the second one).
+                for (var step = 0; step < 16 && ((Main)_main).ServerState is { } now && now.ActiveModel == active && now.Phase == Rules.Core.State.Phase.Activation; step++)
+                {
+                    await Frames(5);
+                    if (now.Pending is { } pending && $"Seat {pending.Seat}" == HotControlled())
+                    {
+                        await AnswerDecision(board, pending.Kind, label);
+                        continue;
+                    }
+                    if (now.Pending is not null || now.InProgress is not null)
+                    {
+                        continue;
+                    }
+                    if (!interaction.Available.Contains(InteractionMode.Fight) || !await SendFirstLegalAttack(board, Key.X))
+                    {
+                        Mark("abilities-assassin-fights", $"{active.Value}: no more Fight (split {(now.Split is { } sp ? $"{sp.First.Value} then {sp.Second.Value}, fought {sp.Fought}" : "none")})");
+                        break;
+                    }
+                }
+                return true;
             }
             await KeyPress(Key.N);
         }
