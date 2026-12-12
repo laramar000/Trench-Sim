@@ -536,6 +536,12 @@ public static class Previews
         {
             return new(ReasonCode.NoRangedWeapon, TurnSequence.NoSuchGun(weapon), RefAttack);
         }
+        // Rules 1.1 (U151): a Burning Inferno the Court's SIN MARKERS cannot pay for, as the rules refuse it (Windows UI run
+        // at b8a98bb: the preview took a 3-Sin Inferno the server then refused).
+        if (TurnSequence.InfernoUnpaid(state, attacker.Id, weapon) is { } spellWhy)
+        {
+            return new(ReasonCode.SpellNotReady, spellWhy, Rules.Core.Spells.Ref);
+        }
         var profile = owned.Using(AttackKind.Ranged, weapon);
         if (target.Seat == attacker.Seat)
         {

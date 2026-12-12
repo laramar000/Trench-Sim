@@ -693,6 +693,9 @@ public static partial class TurnSequence
     // Roster stage R4a: why a Shoot ACTION is refused for a weapon the model does not have (the server's words).
     public static string NoSuchGun(int weapon) => Board.NoSuchGun(weapon);
 
+    // Rules 1.1 (U151): why a Burning Inferno at that weapon's cost cannot be cast now, or null (also null for other weapons).
+    public static string? InfernoUnpaid(MatchState state, ModelId caster, int weapon) => Board.InfernoUnpaid(state, caster, weapon);
+
     // Roster stage R4b: the models a BLAST attack by attacker at target with that weapon would hit, the target first
     // (empty without BLAST), for the client's previews.
     public static IReadOnlyList<ModelId> BlastHits(MatchState state, ModelId attacker, ModelId target, int weapon = 0) =>

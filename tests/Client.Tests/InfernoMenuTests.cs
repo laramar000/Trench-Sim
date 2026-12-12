@@ -74,4 +74,39 @@ public class InfernoMenuTests
         }
         Assert.True(aimed > 0, "No activation could aim the inferno at a point.");
     }
+
+    // The Windows UI run at b8a98bb: the model-target entries were open and the preview legal at a cost the Court could
+    // not pay, and the server refused. Each entry and each target's preview now say what the rules say.
+    [Fact]
+    public void InfernoAtAModelFollowsTheSinHeld()
+    {
+        var checkedTargets = 0;
+        foreach (var sins in new[] { 1, 3 })
+        {
+            foreach (var state in Activations(sins).Take(12))
+            {
+                var active = state.FindModel(state.ActiveModel!.Value)!;
+                for (var cost = 1; cost <= 3; cost++)
+                {
+                    var weapon = ModelProfile.InfernoWeapon + cost - 1;
+                    foreach (var enemy in state.Models.Where(m => m.Seat != active.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction))
+                    {
+                        var preview = Previews.Target(state, active.Seat, PreviewKind.Shoot, active.Id, enemy.Id, weapon);
+                        var rules = TurnSequence.Check(state, new Shoot(active.Seat, active.Id, enemy.Id) { Weapon = weapon });
+                        Assert.Equal(rules is null, preview.Legal);
+                        if (cost > sins)
+                        {
+                            Assert.False(preview.Legal);
+                        }
+                        checkedTargets++;
+                    }
+                    if (cost > sins)
+                    {
+                        Assert.NotNull(Previews.ActionOpen(state, active.Seat, active.Id, PreviewKind.Shoot, weapon));
+                    }
+                }
+            }
+        }
+        Assert.True(checkedTargets > 0);
+    }
 }

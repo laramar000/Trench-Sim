@@ -1243,4 +1243,9 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `KeyPress` checks each Tab against Godot's FindNext/PrevValidFocus and `TypeInto` the field's text, retries at most
   twice with `MARK input-tab-astray`/`input-typing-lost` (window focus noted); `tools/UiCheck` lists them in
   detail/summary.md "Input made again". Hotseat group 47/0, no retries. Next: the owner's Windows rerun.
+- 2026-12-12, Windows rerun uploaded (b8a98bb): unit tests 2,688/0 Debug and Release; Windows UI 447 PASS, 2 FAIL, no input
+  retries ("Input made again (0)"), so the earlier 16 were passing trouble on that PC. The 2 FAIL were one fault:
+  abilities-court-inferno, the preview took a 3-Sin Burning Inferno at a model that the server refused (fewer than 3 SIN
+  MARKERS): `Previews.CheckShoot` never asked `Board.InfernoUnpaid`. Fixed (new `TurnSequence.InfernoUnpaid`); test
+  `InfernoMenuTests.InfernoAtAModelFollowsTheSinHeld` (fails without the fix). Essentials 2,689/0.
 
