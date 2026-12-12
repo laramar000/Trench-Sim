@@ -67,6 +67,8 @@ public static class CommandParser
             "stay" => new StayPut(seat),
             "pull" => new PullStrings(seat, Point(One(args))),
             "split" => new SplitThroughTime(seat, Model(Arg(args, 0)), Model(Arg(args, 1)), Point(Arg(args, 2))),
+            "splitto" => new NameSplitTarget(seat, Model(Arg(args, 0))),
+            "nosplit" => new DeclineSplit(seat),
             "pervert" => new PervertLaw(seat, int.Parse(One(args), CultureInfo.InvariantCulture)),
             "spell" => new CastSpell(seat),
             "nospell" => new DeclineSpell(seat),

@@ -1125,27 +1125,34 @@ internal static class Board
             Length.FromThousandths(a.X.Thousandths + (b.X.Thousandths - a.X.Thousandths) * d / whole),
             Length.FromThousandths(a.Y.Thousandths + (b.Y.Thousandths - a.Y.Thousandths) * d / whole));
 
-    // Rules 1.1 (U149): why the Temporal Assassin cannot split through time to at, by target, now, or null: it charged this
-    // activation and has made its Fight (all its attacks done), has not split yet; target is another standing enemy than
-    // its first; at is open ground (a legal placement) with its base within 1" of target and its centre within the
-    // charge's reach of where the charge started.
+    // Rules 1.1 (U149): the other enemy models the Temporal Assassin could name as its second target now (its Charge Bonus
+    // rolled, before it moves): any it could have chosen as the target of this Charge, where the first target does not
+    // count as an enemy in the way (the book: models picked as targets are not interposing models).
+    public static List<ModelId> SplitTargets(MatchState state, ModelState charger, ModelId first) =>
+        [.. state.Models.Where(m => m.Id != first && m.Seat != charger.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction
+            && (AssessCharge(state, charger, m) is null || Interposer(state, charger, m) == first)).Select(m => m.Id)];
+
+    // Rules 1.1 (U149): why the Temporal Assassin cannot be redeployed to at, by its second target, now, or null: it named
+    // a split with its charge, its Fight with the first target is over (all its attacks done), it has not been redeployed
+    // yet and is still standing; target is the second target, still on the battlefield; at is open ground (a legal
+    // placement) with its base within 1" of target.
     public static string? SplitRefusal(MatchState state, ModelState model, ModelId targetId, Point2 at)
     {
-        if (state.Split is not { First: { } first } split || split.Model != model.Id || state.Actions.HasFlag(ActionsTaken.Split))
+        if (state.Split is not { Fought: true } split || split.Model != model.Id || state.Actions.HasFlag(ActionsTaken.Split))
         {
-            return "Temporal Assassin splits through time once, after the Fight that follows its charge.";
+            return "Temporal Assassin is redeployed once, after the Fight with its first target, when it split through time with its charge.";
         }
         if (state.InProgress is not null || state.AttacksLeft is not null)
         {
-            return "Temporal Assassin waits for its Fight's attacks to finish.";
+            return "Temporal Assassin waits for its first Fight's attacks to finish.";
         }
-        if (targetId == first || state.FindModel(targetId) is not { Status: ModelStatus.Standing } target || target.Seat == model.Seat || BodyOf(state, target) is not { } to)
+        if (model.Status != ModelStatus.Standing)
         {
-            return "Temporal Assassin's second target is another standing enemy model on the battlefield.";
+            return "A Down Temporal Assassin cannot be redeployed.";
         }
-        if (!ExactMath.Near(split.From, at, split.Reach, strict: false))
+        if (targetId != split.Second || state.FindModel(targetId) is not { } target || target.Status == ModelStatus.OutOfAction || BodyOf(state, target) is not { } to)
         {
-            return "Temporal Assassin's second target must be one its charge could have reached.";
+            return $"Temporal Assassin is redeployed within 1\" of its second target, {split.Second}, which must still be on the battlefield.";
         }
         var body = BodyAt(state, model, at)!;
         var placed = Placement.Check(ScenarioOf(state)!.Battlefield, body, AllBodies(state, model.Id));
@@ -1153,7 +1160,7 @@ internal static class Board
         {
             return placed.Text;
         }
-        return Measure.IsWithin(body, to, EngagementRange) ? null : "Temporal Assassin ends within 1\" of its second target.";
+        return Measure.IsWithin(body, to, EngagementRange) ? null : "Temporal Assassin is redeployed within 1\" of its second target.";
     }
 
     // Rules 1.1 (U149): the places offered for a split by target: a base's width out from target's edge (1/4" gap) every

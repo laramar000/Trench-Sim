@@ -59,6 +59,8 @@ public static class Words
         DecisionKind.HuntPicks => "secretly name your Marks and your Asset",
         DecisionKind.PlaceCache => "place a Supply Cache (click a legal spot on the battlefield)",
         DecisionKind.Reinforce => "set up a reinforcement touching the battlefield edge in your zone",
+        DecisionKind.SplitTarget => "split through time: name a second target for the charge, or charge as normal",
+        DecisionKind.SplitPlace => "choose where the Temporal Assassin reappears, within 1\" of its second target",
         DecisionKind.DivingCharge => "make the charge a Diving Charge (a Risky roll instead of the Fall), or just jump down",
         DecisionKind.Burst => "burst the Bursting Gut now that an enemy ended a move within 3\", or hold it",
         DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",

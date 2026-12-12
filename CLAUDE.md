@@ -1251,3 +1251,15 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 
   Then abilities-court-inferno counted "no entry open" (too few SIN MARKERS, now correctly closed) as a FAIL; such a run
   now writes `MARK abilities-court-inferno-no-chance` and leaves the optional check NOT TESTED. Essentials 2,689/0.
+- 2026-12-12, Jason: "tonight I need 1,4 done. Give it a quality pass when done. No bugs no mistakes" (1 = MINED terrain drawn,
+  4 = Temporal Assassin in the book's order). Done: (1) `BoardScene.MinedPieces`, `BoardView` red frame + "MINED" mark
+  (`MinedDrawn`), test `BoardSceneTests.TheSceneNamesTheMinedPieces`, abilities UI step `SetMineStep` (moves to touch a
+  small piece, sets a mine through the bar) and optional check `abilities-mined-drawn`. (4) U149 reworked: after the Charge
+  Bonus `DecisionKind.SplitTarget` (`NameSplitTarget`/`DeclineSplit` -> `SplitDeclared`/`SplitDeclined`, `Board.SplitTargets`,
+  `RollInProgress.SplitAsked`), first Fight only at the charge's target, then `DecisionKind.SplitPlace` (`SplitThroughTime`
+  is now its answer) or `SplitLapsed`; `TimeSplitState(Model, First, Second, Weapon, Fought)`; the client's Split action
+  mode is gone (decision bars instead); CLI `splitto <target>`, `nosplit`; bot always splits. Tests `TemporalAssassinTests`
+  (6); AbilitySoak's retreat-fall seed 581 -> 59 (581 no longer has that fall). Quality: Shoot and Charge previews also ask
+  `TurnSequence.Check` when their own checks accept. The R6 Brass roster in the abilities group has an Assassin (optional
+  `abilities-decision-split`, `-split-place`). Essentials 2,694/0.
+

@@ -4073,7 +4073,9 @@ public partial class UiCheck : Node
             ("yuzbasi", ["trench-club"], ["janissary-veteran"]),
             ("brazen-bull", [], []),
             ("sapper", ["pistol"], []),
-            ("alchemical-lion", [], ["fear"]));
+            ("alchemical-lion", [], ["fear"]),
+            // Rules 1.1 (U149): the Temporal Assassin names a second target with its charge (the decision bars).
+            ("assassin", ["trench-club"], []));
         // Rules 1.1 (U150, U151): the Court's SIN MARKERS and spells, against the Principality's guns (so Perversion comes up).
         var court = Save("R6 Court", "court", null,
             ("praetor", ["trench-club"], ["black-heart", "raining-blood"]),
@@ -4219,6 +4221,12 @@ public partial class UiCheck : Node
         }
         // Rules 1.1 (U151): the Court's Raining Blood (action bar) and Burning Inferno (Combat menu), once each.
         if (await CourtSpells(board, state, active))
+        {
+            return;
+        }
+        // Rules 1.1 (U146): Set Mine from the action bar, once a run: a model with it moves to touch a small terrain piece
+        // first when it touches none; then the piece must be drawn MINED.
+        if (await SetMineStep(board, active))
         {
             return;
         }
@@ -4444,6 +4452,91 @@ public partial class UiCheck : Node
 
     // Rules 1.1 (U151): what Raining Blood and Burning Inferno did ("... sent" once one went through).
     private readonly Dictionary<string, string> _courtSpells = [];
+
+    // Rules 1.1 (U146): what Set Mine did ("... sent; drawn N of N" once one went through and the battlefield redrew).
+    private string _setMine = "";
+    private int _minedHeld = -1;
+    private int _minedDrawn = -2;
+
+    private async Task<bool> SetMineStep(BoardView board, Rules.Core.State.ModelId active)
+    {
+        var interaction = board.Interaction;
+        var words = Interaction.Words(InteractionMode.SetMine);
+        if (_setMine.EndsWith("; mined", StringComparison.Ordinal) || !interaction.Available.Contains(InteractionMode.SetMine) || !await Going(active)
+            || ((Main)_main).ServerState is not { } state)
+        {
+            return false;
+        }
+        var seat = state.FindModel(active)!.Seat;
+        if (Previews.ActionOpen(state, seat, active, PreviewKind.SetMine) is not null && board.Scene is { } scene && scene.Find(active) is { } me)
+        {
+            // Touch the nearest piece up to 8" by 8": the point beside it, the base's edge just inside the 0.1" contact.
+            foreach (var piece in scene.Terrain.Where(t => !t.Trench && !t.Smoke && !scene.MinedPieces.Contains(t.Id) && t.Area.Width <= 8 && t.Area.Depth <= 8)
+                .OrderBy(t => Math.Pow(Math.Clamp(me.X, t.Area.X0, t.Area.X1) - me.X, 2) + Math.Pow(Math.Clamp(me.Y, t.Area.Y0, t.Area.Y1) - me.Y, 2)).Take(3))
+            {
+                var (nx, ny) = (Math.Clamp(me.X, piece.Area.X0, piece.Area.X1), Math.Clamp(me.Y, piece.Area.Y0, piece.Area.Y1));
+                var (dx, dy) = (me.X - nx, me.Y - ny);
+                var length = Math.Sqrt(dx * dx + dy * dy);
+                if (length < 0.01 || !await Going(active))
+                {
+                    continue;
+                }
+                await KeyPress(Key.M);
+                interaction.SetCursor(nx + dx / length * (me.Radius + 0.05), ny + dy / length * (me.Radius + 0.05));
+                await Frames(2);
+                if (interaction.Preview is { Legal: true })
+                {
+                    var before = Section("LAST COMMAND");
+                    var events = Lines(LogText()).Count;
+                    await KeyPress(Key.Space);
+                    if ((await AnswerAfter(before, events)).StartsWith("DONE:", StringComparison.Ordinal))
+                    {
+                        Mark("abilities-set-mine-moved", $"{active.Value} to touch {piece.Id}");
+                        break;
+                    }
+                }
+                for (var i = 0; i < 2 && interaction.Mode != InteractionMode.None; i++)
+                {
+                    await KeyPress(Key.Escape);
+                }
+            }
+        }
+        if (!await Going(active) || ((Main)_main).ServerState is not { } now || Previews.ActionOpen(now, seat, active, PreviewKind.SetMine) is not null)
+        {
+            return false;
+        }
+        board.PressBar(words);
+        await Frames(3);
+        if (interaction.Mode != InteractionMode.SetMine)
+        {
+            _setMine = $"{active.Value}: \"{words}\" did not start Set Mine";
+            return false;
+        }
+        interaction.SetTarget(active);
+        await Frames(2);
+        var beforeSend = Section("LAST COMMAND");
+        var eventsBefore = Lines(LogText()).Count;
+        // The scene's list, not state.Mined: an ImmutableArray would make the client reference System.Collections.Immutable.
+        var mined = board.Scene?.MinedPieces.Count ?? 0;
+        board.PressBar(words);
+        var answer = await AnswerAfter(beforeSend, eventsBefore);
+        if (!answer.StartsWith("DONE:", StringComparison.Ordinal))
+        {
+            _setMine = $"{active.Value}: not taken: {answer}";
+            return false;
+        }
+        // The roll is made on the next event; a Success adds the piece. Wait for the battlefield to show what the server holds.
+        // The scene is rebuilt from the server's state on each update; the roll's result comes a moment after the answer.
+        await Until(() => ((Main)_main).ServerState is { InProgress: null, Pending: null } && board.Scene is { } shown && board.MinedDrawn == shown.MinedPieces.Count && !board.Gliding ? "ok" : null, 10, "set-mine-drawn");
+        var held = board.Scene?.MinedPieces.Count ?? 0;
+        (_minedHeld, _minedDrawn) = (held, board.MinedDrawn);
+        _setMine = $"{active.Value} sent; scene holds {held} MINED (was {mined}), drawn {board.MinedDrawn}";
+        if (held > mined)
+        {
+            _setMine += "; mined";
+        }
+        return true;
+    }
 
     // Raining Blood from the action bar: enemies picked one by one (one that makes the preview refuse is dropped again,
     // at most 3), then the bar's own Confirm. Burning Inferno: the Combat menu's dearest open entry, then N through the
@@ -4735,6 +4828,17 @@ public partial class UiCheck : Node
         OptionalCheck("abilities-court-raining-blood", _courtSpells.GetValueOrDefault("rain", ""),
             _courtSpells.GetValueOrDefault("rain", "").EndsWith("; sent", StringComparison.Ordinal) && lines.Any(l => l.Text.Contains("Raining Blood: 1 BLOOD MARKER on", StringComparison.Ordinal)),
             _courtSpells.GetValueOrDefault("rain", ""));
+        // Rules 1.1 (U149): the Temporal Assassin's two decision bars, answered in the window: a second target named with
+        // the charge, then where it reappears after its first Fight.
+        OptionalCheck("abilities-decision-split", Met(Rules.Core.State.DecisionKind.SplitTarget),
+            lines.Any(l => l.Text.Contains("will split through time", StringComparison.Ordinal) || l.Text.Contains("does not split through time", StringComparison.Ordinal)),
+            Met(Rules.Core.State.DecisionKind.SplitTarget));
+        OptionalCheck("abilities-decision-split-place", Met(Rules.Core.State.DecisionKind.SplitPlace),
+            lines.Any(l => l.Text.Contains("splits through time to", StringComparison.Ordinal)), Met(Rules.Core.State.DecisionKind.SplitPlace));
+        // Rules 1.1 (U146): a piece the server holds MINED is drawn so; NOT TESTED when no Set Mine succeeded (dice).
+        OptionalCheck("abilities-mined-drawn", _setMine.Contains("; mined", StringComparison.Ordinal) || !_setMine.Contains("; sent", StringComparison.Ordinal) ? _setMine : "",
+            _setMine.EndsWith("; mined", StringComparison.Ordinal) && _minedHeld > 0 && _minedHeld == _minedDrawn,
+            _setMine);
         OptionalCheck("abilities-court-inferno", _courtSpells.GetValueOrDefault("inferno", ""),
             _courtSpells.GetValueOrDefault("inferno", "").EndsWith("; sent", StringComparison.Ordinal) && lines.Any(l => l.Text.Contains("casts Burning Inferno", StringComparison.Ordinal)),
             _courtSpells.GetValueOrDefault("inferno", ""));

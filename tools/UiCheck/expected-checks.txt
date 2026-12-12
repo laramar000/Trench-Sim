@@ -295,6 +295,9 @@ optional abilities: abilities-decision-perversion
 optional abilities: abilities-decision-spell
 optional abilities: abilities-court-raining-blood
 optional abilities: abilities-court-inferno
+optional abilities: abilities-mined-drawn
+optional abilities: abilities-decision-split
+optional abilities: abilities-decision-split-place
 optional abilities: abilities-decision-serpent-moon
 optional abilities: abilities-court-slavemaster
 optional abilities: abilities-decision-scatter

@@ -836,6 +836,17 @@ public sealed record RallyMoved(ModelId Model, Point2 From, Point2 At) : GameEve
 // Rules 1.1 (U149): the Temporal Assassin splits through time from From to At, within 1" of Target.
 public sealed record TimeSplit(ModelId Model, ModelId Target, Point2 From, Point2 At) : GameEvent;
 
+// Rules 1.1 (U149): once its Charge Bonus is rolled the Temporal Assassin splits through time: it charges First and fights
+// it, then is redeployed by Second and fights that with the same weapon.
+public sealed record SplitDeclared(ModelId Model, ModelId First, ModelId Second) : GameEvent;
+
+// Rules 1.1 (U149): its player was asked and the Temporal Assassin does not split; the charge goes on as normal.
+public sealed record SplitDeclined(ModelId Model) : GameEvent;
+
+// Rules 1.1 (U149): the first Fight is over but the Temporal Assassin cannot be redeployed within 1" of its second target
+// (no open place, or it is no longer standing): the split ends there.
+public sealed record SplitLapsed(ModelId Model) : GameEvent;
+
 // The Aim or Fortify ACTION's Risky Success Roll; anything but a Failure carries it out.
 public sealed record SelfActionRolled : GameEvent
 {

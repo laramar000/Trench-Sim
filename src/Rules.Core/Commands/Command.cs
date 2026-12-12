@@ -210,8 +210,15 @@ public sealed record TakeSelfAction(Seat Seat, ModelId Model, SelfActionKind Act
 // than the D6 rolled (its own place: it stays).
 public sealed record PullStrings(Seat Seat, Point2 At) : Command;
 
-// Rules 1.1 (U149): a Temporal Assassin that charged and has made its Fight splits through time to At, within 1" of Target
-// (another enemy its charge could have reached), for a second Fight with the same weapon.
+// Rules 1.1 (U149): answers the SplitTarget decision (asked once the Temporal Assassin's Charge Bonus is rolled): it splits
+// through time, Target its second target (a model it could have chosen for the Charge).
+public sealed record NameSplitTarget(Seat Seat, ModelId Target) : Command;
+
+// Rules 1.1 (U149): answers the SplitTarget decision: no split; the charge goes on as normal.
+public sealed record DeclineSplit(Seat Seat) : Command;
+
+// Rules 1.1 (U149): answers the SplitPlace decision (asked once the Fight with its first target is over): the Temporal
+// Assassin Model is redeployed to At, within 1" of Target (its second target), for a second Fight with the same weapon.
 public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, Point2 At) : Command;
 
 // The High Ground (U174): the seat's secret Top Priority Objective, picked after deployment.

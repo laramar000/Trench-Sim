@@ -59,7 +59,6 @@ public enum PreviewKind
     Loudspeakers,
     // Rules 1.1 (U157): an Elemental Change on the model itself; weapon 0 or 1 picks which of the other two elements.
     Element,
-    Split,
 
     // Rules 1.1 (U151): Raining Blood on the enemies picked.
     RainingBlood,
@@ -149,7 +148,6 @@ public sealed record Preview(
         PreviewKind.PuppetMaster => "Puppet Master",
         PreviewKind.Loudspeakers => "Loudspeakers",
         PreviewKind.Element => "Elemental Change",
-        PreviewKind.Split => "Split Through Time",
         PreviewKind.RainingBlood => "Raining Blood",
         _ => "Fight",
     };
@@ -458,10 +456,6 @@ public static class Previews
         {
             return Detonate(state, seat, model);
         }
-        if (kind == PreviewKind.Split)
-        {
-            return Split(state, seat, model, target);
-        }
         if (kind == PreviewKind.RainingBlood)
         {
             return Rain(state, seat, model, [target]);
@@ -499,6 +493,13 @@ public static class Previews
         }
                 // Proposal J2b (decision D1): whether a Fight target can be chosen is the rules' own answer (TurnSequence.Check,
         // the check Decide makes); the facts and dice above only describe it.
+        // Shoot and Charge keep their own checks (for the facts, rays and path they draw); a target they accept must also
+        // be one the rules accept, so the preview never offers what the server then refuses (the Windows UI run at
+        // b8a98bb: a Burning Inferno the Court could not pay for).
+        if (kind is PreviewKind.Shoot or PreviewKind.Charge && refusal is null && Opening(state) is null)
+        {
+            refusal = TurnSequence.Check(state, command);
+        }
         if (kind == PreviewKind.Fight && Opening(state) is null)
         {
             refusal = TurnSequence.Check(state, command);
@@ -880,7 +881,7 @@ public static class Previews
     // Rules 1.1 (U147-U149).
     public const string PuppetFact = "Puppet Master ACTION (rules 1.1): another model within 12\" in sight, friend or foe; a Risky roll; on a Success roll a D6 and move that model up to that many inches in a straight line, where you choose (it may end within 1\" of an enemy; it does not count as charging). A Failure ends the activation.";
     public const string LoudspeakersFact = "Loudspeakers ACTION (rules 1.1): a Risky roll at +2 DICE; on a Success every friend within 8\" moves up to 3\" straight at the nearest enemy it can see, as close as it can; one that comes within 1\" of an enemy counts as having charged. A Failure ends the activation.";
-    public const string SplitFact = "Temporal Assassin (rules 1.1): after the Fight that follows its charge, it splits through time to within 1\" of a second enemy its charge could have reached, and may fight it once more with the same weapon. No further Fight this activation.";
+    public const string SplitFact = "Temporal Assassin (rules 1.1): once its Charge Bonus is rolled it may name a second enemy it could have charged; it charges and fights its first target, is then redeployed within 1\" of the second and fights it with the same Melee Weapon. No further Fight this activation.";
 
     public const string DefuseFact = "Defuse Mine (rules 1.1): once per activation, touching a MINED piece, a Risky roll; on a Success the piece is no longer MINED; a Failure ends the activation and the mine stays.";
 
@@ -1018,24 +1019,6 @@ public static class Previews
         return new Preview(PreviewKind.RainingBlood, model, command, refusal, facts, from, RadiusOf(state, model), targets.Count > 0 ? targets[^1] : model, [], [], null);
     }
 
-    // Rules 1.1 (U149): a Temporal Assassin's split to that enemy, to the first place the rules offer by it.
-    public static Preview Split(MatchState state, Seat seat, ModelId model, ModelId target)
-    {
-        ArgumentNullException.ThrowIfNull(state);
-        var spots = TurnSequence.SplitPoints(state, model, target);
-        var at = spots.Count > 0 ? spots[0] : state.FindModel(target)?.Position ?? state.FindModel(model)?.Position ?? default;
-        var command = new SplitThroughTime(seat, model, target, at);
-        var refusal = Opening(state) ?? Acting(state, seat, model, out _) ?? TurnSequence.Check(state, command);
-        var facts = new List<string>();
-        if (refusal is null)
-        {
-            facts.Add(SplitFact);
-            facts.Add($"Appears at {TablePoint.Of(at)}, by {target.Value}.");
-        }
-        var marks = new[] { new PathMark(TablePoint.Of(at), 0) };
-        return new Preview(PreviewKind.Split, model, command, refusal, facts, marks, RadiusOf(state, model), target, [], [], null);
-    }
-
     public static Preview Treat(MatchState state, Seat seat, ModelId model, ModelId target)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -1121,7 +1104,7 @@ public static class Previews
                     }
                 }
                 return nearest ?? new(ReasonCode.TargetNotOnTable, "No enemy model is on the battlefield.", RefAttack);
-            case PreviewKind.PuppetMaster or PreviewKind.Split or PreviewKind.RainingBlood:
+            case PreviewKind.PuppetMaster or PreviewKind.RainingBlood:
             {
                 // Rules 1.1 (U147, U149): open when the rules would take it on some other model (any for Puppet Master,
                 // an enemy for a split).

@@ -148,6 +148,9 @@ public static class Reducer
             PuppetMoved x => OnPuppetMoved(state, x),
             RallyMoved x => OnRallyMoved(state, x),
             TimeSplit x => OnTimeSplit(state, x),
+            SplitDeclared x => OnSplitDeclared(state, x),
+            SplitDeclined x => OnSplitDeclined(state, x),
+            SplitLapsed x => OnSplitLapsed(state, x),
             TimeSlipDeclined x => OnTimeSlipDeclined(state, x),
             ClawMoved x => OnClawMoved(state, x),
             ClawsHeld x => OnClawsHeld(state, x),
@@ -878,6 +881,14 @@ public static class Reducer
                 Require(HuntForHeroes.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).HuntPicked && (e.Seat == Seat.One || state.One.HuntPicked),
                     "After deployment each player, seat One first, secretly names its Marks and its Asset.");
+                break;
+            case DecisionKind.SplitTarget:
+                Require(SplitOffered(state) && state.FindModel(state.InProgress!.Actor)!.Seat == e.Seat,
+                    "Only the player of a Temporal Assassin whose Charge Bonus is rolled, before its first Fight, is asked whether it splits through time.");
+                break;
+            case DecisionKind.SplitPlace:
+                Require(SplitPlaceOwed(state) && state.FindModel(state.Split!.Model)!.Seat == e.Seat,
+                    "Only the player of a Temporal Assassin whose Fight with its first target is over is asked where it reappears.");
                 break;
             case DecisionKind.DivingCharge:
                 Require(state.InProgress is { Stage: RollStage.ChargeMove, DiveAsked: false } diving && state.FindModel(diving.Actor) is { } diver && diver.Seat == e.Seat
@@ -2497,11 +2508,49 @@ public static class Reducer
         return state with { Pending = null, SlipOwed = null };
     }
 
-    // Rules 1.1 (U149): why this Fight is not the split's second one, or null (no split made by this model).
+    // Rules 1.1 (U149): why this Fight is not the one the split calls for, or null (no split named by this model): its first
+    // Fight is with the charge's target; once redeployed, its second is with the second target and the first's weapon.
     internal static string? SplitFightRefusal(MatchState state, ModelId attacker, ModelId target, int weapon) =>
-        state.Split is { Second: { } second } split && split.Model == attacker && (target != second || weapon != split.Weapon)
-            ? $"After splitting through time the Temporal Assassin fights {second} with the weapon of its first Fight."
-            : null;
+        state.Split is not { } split || split.Model != attacker ? null
+        : state.Actions.HasFlag(ActionsTaken.Split)
+            ? target != split.Second || weapon != split.Weapon ? $"After splitting through time the Temporal Assassin fights {split.Second} with the weapon of its first Fight." : null
+        : !split.Fought && target != split.First ? $"Splitting through time, the Temporal Assassin fights {split.First}, the target of its charge, first."
+        : null;
+
+    // Rules 1.1 (U149): the Temporal Assassin's Charge Bonus is rolled, before it moves, and its player has not been asked
+    // yet whether it splits: it has not fought this activation and some other enemy could be named.
+    internal static bool SplitOffered(MatchState state) =>
+        state.InProgress is { Stage: RollStage.ChargeMove, SplitAsked: false, Diving: false } p && p.Target is { } first && state.Pending is null
+        && state.FindModel(p.Actor) is { } charger && state.Setup!.ProfileOf(p.Actor)!.TemporalAssassin && !state.Actions.HasFlag(ActionsTaken.Fight)
+        && Board.SplitTargets(state, charger, first).Count > 0;
+
+    // Rules 1.1 (U149): the Temporal Assassin's Fight with its first target is over (every attack done), and it has not been
+    // redeployed yet: it is now (or the split lapses when it cannot be).
+    internal static bool SplitPlaceOwed(MatchState state) =>
+        state.Split is { Fought: true } split && state.Phase == Phase.Activation && state.ActiveModel == split.Model && !state.Actions.HasFlag(ActionsTaken.Split)
+        && state.InProgress is null && state.AttacksLeft is null && state.Retreat is null && state.Pending is null;
+
+    private static MatchState OnSplitDeclared(MatchState state, SplitDeclared e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.SplitTarget } && state.InProgress is { Stage: RollStage.ChargeMove, SplitAsked: false } p && p.Actor == e.Model
+            && p.Target == e.First && Board.SplitTargets(state, state.FindModel(e.Model)!, e.First).Contains(e.Second),
+            "A Temporal Assassin splits through time when its player is asked, its second target one it could have chosen for this Charge.");
+        return state with { Pending = null, InProgress = state.InProgress! with { SplitAsked = true }, Split = new TimeSplitState(e.Model, e.First, e.Second) };
+    }
+
+    private static MatchState OnSplitDeclined(MatchState state, SplitDeclined e)
+    {
+        Require(state.Pending is { Kind: DecisionKind.SplitTarget } && state.InProgress is { Stage: RollStage.ChargeMove, SplitAsked: false } p && p.Actor == e.Model,
+            "A Temporal Assassin declines to split only when its player is asked.");
+        return state with { Pending = null, InProgress = state.InProgress! with { SplitAsked = true } };
+    }
+
+    private static MatchState OnSplitLapsed(MatchState state, SplitLapsed e)
+    {
+        Require(SplitPlaceOwed(state) && state.Split!.Model == e.Model && Board.SplitPoints(state, state.FindModel(e.Model)!, state.Split.Second).Count == 0,
+            "A split lapses only when the Temporal Assassin cannot be redeployed within 1\" of its second target.");
+        return state with { Split = null };
+    }
 
     // Rules 1.1 (U147): the Puppet Master's D6, then the straight move its player chose (no further than the D6).
     private static MatchState OnPuppetRolled(MatchState state, PuppetRolled e)
@@ -2543,12 +2592,15 @@ public static class Reducer
     // for that target and the first Fight's weapon only.
     private static MatchState OnTimeSplit(MatchState state, TimeSplit e)
     {
-        var model = Active(state, e.Model, "Temporal Assassin");
-        Require(state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && model.Position == e.From && Board.SplitRefusal(state, model, e.Target, e.At) is null,
-            "Temporal Assassin splits once, after its charge's Fight, to within 1\" of another enemy its charge could have reached.");
+        // Answered as a decision, so the usual "no pending decision" of an active model's event does not apply.
+        Require(state.ActiveModel == e.Model && state.FindModel(e.Model) is not null, "Only the active Temporal Assassin is redeployed.");
+        var model = state.FindModel(e.Model)!;
+        Require(state.Pending is { Kind: DecisionKind.SplitPlace } && state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && model.Position == e.From
+            && Board.SplitRefusal(state, model, e.Target, e.At) is null && state.Split!.Second == e.Target,
+            "Temporal Assassin is redeployed when its player is asked, after its first Fight, to within 1\" of its second target.");
         return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with
         {
-            Split = state.Split! with { Second = e.Target },
+            Pending = null,
             Actions = (state.Actions & ~ActionsTaken.Fight) | ActionsTaken.Split,
         };
     }
@@ -3164,9 +3216,8 @@ public static class Reducer
             warded = Wards(state, charger, 1);
             moved = Hurt(moved, InjuryOutcome.Down, Math.Min(BloodMarkers.Max, charger.BloodMarkers + (warded ? 0 : 1)), false) with { WardSpent = charger.WardSpent || warded };
         }
-        // Rules 1.1 (U149): a Temporal Assassin keeps where its charge started and how far it reached.
-        var split = state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && charger.Position is { } start
-            ? new TimeSplitState(e.Model, start, Board.ChargeReach(state, charger, progress.ChargeDie)) : state.Split;
+        // Rules 1.1 (U149): a split named with a charge that does not reach its target ends there.
+        var split = !e.Reached && state.Split is { } named && named.Model == e.Model ? null : state.Split;
         var after = HaltAtMine(state, TurnRules.WithModel(state, moved) with
         {
             InProgress = null,
@@ -3346,7 +3397,7 @@ public static class Reducer
             var (bonus, penalty) = MeleeDice(state, e);
             return state with
             {
-                Split = left is null && state.Split is { First: null } first && first.Model == e.Attacker ? first with { First = e.Target, Weapon = e.Weapon } : state.Split,
+                Split = left is null && state.Split is { Fought: false } first && first.Model == e.Attacker ? first with { Fought = true, Weapon = e.Weapon } : state.Split,
                 Actions = state.Actions | ActionsTaken.Fight,
                 AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest),
                 InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand),

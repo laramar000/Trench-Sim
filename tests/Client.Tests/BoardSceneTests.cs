@@ -190,4 +190,18 @@ public class BoardSceneTests
     {
         Assert.Null(BoardScene.Of(MatchState.None, null, ContentNames.None));
     }
+
+    // Set Mine (U146): the scene names exactly the MINED pieces of the server's state that are on the battlefield, and
+    // nothing when none is.
+    [Fact]
+    public void TheSceneNamesTheMinedPieces()
+    {
+        var state = States.Value.First(s => s.Setup?.Scenario is not null && s.Phase == Phase.Activation);
+        Assert.Empty(BoardScene.Of(state, Seat.One, ContentNames.None)!.MinedPieces);
+        var pieces = state.Setup!.Scenario!.Battlefield.Terrain.Where(t => !t.IsTrench).Take(2).Select(t => t.Id).ToList();
+        Assert.Equal(2, pieces.Count);
+        var mined = state with { Mined = [pieces[0], pieces[1], "not-on-this-table"] };
+        Assert.Equal(pieces, BoardScene.Of(mined, Seat.One, ContentNames.None)!.MinedPieces);
+        Assert.Equal(pieces, BoardScene.Of(mined, Seat.Two, ContentNames.None)!.MinedPieces);
+    }
 }

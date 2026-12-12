@@ -207,6 +207,12 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     // Don't Breathe (U179): the Gas Clouds on the table.
     public IReadOnlyList<GasShape> GasClouds { get; init; } = [];
 
+    // Set Mine (U146): the terrain pieces that are MINED now (both players see a mine being set). Display only: the server
+    // decides when one goes off.
+    public IReadOnlyList<string> MinedPieces { get; init; } = [];
+
+    public const string MinedMark = "MINED";
+
     // Relic Hunt (U177): the Reliquaries still on the table this Turn.
     public IReadOnlyList<RelicShape> Relics { get; init; } = [];
 
@@ -275,6 +281,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
             Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
+            MinedPieces = [.. state.Mined.Where(id => terrain.Any(t => t.Id == id))],
             GasClouds = [.. state.GasClouds.Select(g => new GasShape(g.Id, TableRect.Inches(g.At.X), TableRect.Inches(g.At.Y), TableRect.Inches(Rules.Core.Scenarios.DontBreathe.GasReach)))],
             Relics = Rules.Core.Scenarios.RelicHunt.Is(state.Setup)
                 ? [.. Rules.Core.Scenarios.RelicHunt.Active(Math.Max(1, state.Turn)).Select(r => new RelicShape(r.Id, TableRect.Inches(r.At.X), TableRect.Inches(r.At.Y),

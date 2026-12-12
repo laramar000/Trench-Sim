@@ -37,6 +37,8 @@ public enum DecisionKind
     PlaceCache,                // Supply Raid (U176): the seat sets up the next Supply Cache Marker
     Reinforce,                 // Supply Raid (U176): the seat sets up its next reinforcement this Turn
     HuntPicks,                 // Hunt for Heroes (U178): after deployment the seat secretly names its Marks, then its Asset
+    SplitTarget,               // a Temporal Assassin's Charge Bonus is rolled: name a second target (split through time)? (rules 1.1, U149)
+    SplitPlace,                // a Temporal Assassin's first Fight is over: where it reappears by its second target (rules 1.1, U149)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -221,7 +223,8 @@ public sealed record RollInProgress(
     bool DiveAsked = false, // U173: the charge's player was asked whether it is a Diving Charge
     bool Diving = false,    // U173: it is one
     bool DiveFailed = false, // U173: its Risky Success Roll failed
-    bool DiveAttack = false); // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
+    bool DiveAttack = false, // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
+    bool SplitAsked = false); // U149: the Temporal Assassin's player was asked whether it splits through time
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -300,8 +303,9 @@ public sealed record PuppetPull(ModelId Priest, ModelId Model, int Die = 0);
 // Rules 1.1 (U158): Abyssal Claws' Model took Target Down or Out of Action; its player is asked whether it moves.
 public sealed record ClawsDue(ModelId Model, ModelId Target);
 
-// Rules 1.1 (U149): see MatchState.Split. Weapon is -1 and First null until the first Fight is declared.
-public sealed record TimeSplitState(ModelId Model, Point2 From, Length Reach, int Weapon = -1, ModelId? First = null, ModelId? Second = null);
+// Rules 1.1 (U149): see MatchState.Split. Named with the charge (First its target, Second the other one picked); Fought
+// once the first Fight's last attack is declared, with that Fight's Weapon (-1 before).
+public sealed record TimeSplitState(ModelId Model, ModelId First, ModelId Second, int Weapon = -1, bool Fought = false);
 
 public sealed record MineStop(
     ModelId Model,
@@ -491,8 +495,8 @@ public sealed record MatchState
     // each can see, in this order.
     public ImmutableArray<ModelId> Rallying { get; init; } = [];
 
-    // Rules 1.1 (U149): a Temporal Assassin's charge this activation: where it started and how far it could reach, the
-    // weapon and target of its first Fight once made, and the second target once it has split through time.
+    // Rules 1.1 (U149): a Temporal Assassin's split through time this activation, named with its charge: the charge's
+    // target and the second one, then the first Fight's weapon once made; ActionsTaken.Split once it is redeployed.
     public TimeSplitState? Split { get; init; }
 
     // Rules 1.1 (U150): an Injury Roll just placed BLOOD MARKERS by a Court DEMONIC model that has SIN MARKERS: the

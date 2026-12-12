@@ -52,6 +52,9 @@ public static class EventText
         PuppetMoved p => p.At == p.From ? $"  {p.Model} is left where it is." : $"  {p.Model} is moved from {p.From} to {p.At} by the Puppet Master.",
         RallyMoved r => r.Towards is not { } towards ? $"  {r.Model} sees no enemy and stays where it is." : $"  {r.Model} answers the Loudspeakers: it moves to {r.At}, towards {towards}{(r.Charged ? ", and counts as having charged" : "")}.",
         TimeSplit t => $"  {t.Model} splits through time to {t.At}, by {t.Target}.",
+        SplitDeclared s => $"  {s.Model} will split through time: {s.First} first, then {s.Second}.",
+        SplitDeclined s => $"  {s.Model} does not split through time.",
+        SplitLapsed s => $"  {s.Model} cannot be redeployed by its second target: the split ends.",
         BlessingsSpent b => $"  {b.Model} spends {b.Count} Blessing Marker{(b.Count == 1 ? "" : "s")}.",
         LawPerverted { Count: 0 } l => $"  The BLOOD MARKERS stay on {l.Model}.",
         LawPerverted l => $"  Perversion of God's Law: {l.Count} SIN MARKER{(l.Count == 1 ? "" : "s")} come{(l.Count == 1 ? "s" : "")} off {l.Model} instead of as many BLOOD MARKERS.",
@@ -199,6 +202,9 @@ public static class EventText
         PuppetMoved p => new(Id(p.Model), p.At == p.From ? "LEFT" : "PUSHED", p.At == p.From ? "where it is" : $"→ {At(p.At)}"),
         RallyMoved r => new(Id(r.Model), r.Charged ? "RUSHES IN" : "ADVANCES", r.Towards is { } towards ? $"→ {At(r.At)} towards {Id(towards)}" : "no enemy in sight"),
         TimeSplit t => new(Id(t.Model), "SPLITS THROUGH TIME", $"to {Id(t.Target)}"),
+        SplitDeclared s => new(Id(s.Model), "WILL SPLIT", $"{Id(s.First)}, then {Id(s.Second)}"),
+        SplitDeclined s => new(Id(s.Model), "NO SPLIT", "charges as normal"),
+        SplitLapsed s => new(Id(s.Model), "SPLIT ENDS", "no place by its second target"),
         BlessingsSpent b => new(Id(b.Model), "SPENDS BLESSINGS", $"{b.Count}"),
         LawPerverted l => new(Id(l.Model), l.Count == 0 ? "KEEPS ITS SIN" : "LOSES SIN", l.Count == 0 ? "the BLOOD MARKERS stay" : $"{l.Count} instead of BLOOD MARKERS"),
         SpellCast s => new(Id(s.Caster), "CASTS", $"{Rules.Core.Spells.Name(s.Spell)} ({s.Cost} SIN)"),
@@ -301,10 +307,10 @@ public static class EventText
         TurnStarted or TurnEnded or PhaseEntered or UnforeseenRolled or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
         ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
-            or PuppetRolled or PuppetMoved or RallyMoved or TimeSplit or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
+            or PuppetRolled or PuppetMoved or RallyMoved or TimeSplit or SplitLapsed or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
         RangedAttackDeclared or ShootingTargetRolled or FriendlyTargetChosen or RangedSuccessRolled or BlastHit or AttackScattered or ScatterMissed
             or PointAttackDeclared or PointSuccessRolled or PointBlastHit => EventKind.Shooting,
-        ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled => EventKind.Charge,
+        ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled or SplitDeclared or SplitDeclined => EventKind.Charge,
         MeleeAttackDeclared or MeleeSuccessRolled or FreeFightsDeclined or CacheAttacked or DemoPlaced => EventKind.Fight,
         InjuryRolled or MarkersSpent or MineExploded or GasCloudRose or GasBreathed or GasExploded or ExplosionInjury or DemoDetonated or ModelFell or BloodMarkersPlaced or MartyrdomTriggered or HitTakenByGuard or GuardDeclined or BlessingsSpent
             or LawPerverted or SpellCast or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,

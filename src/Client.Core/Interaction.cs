@@ -63,7 +63,6 @@ public enum InteractionMode
     // split (click an enemy); then Confirm (no keys).
     PuppetMaster,
     Loudspeakers,
-    Split,
     // Rules 1.1 (U151): Raining Blood: click 1 to 3 enemies within 18" (a click again drops one), then Confirm.
     RainingBlood,
 }
@@ -159,7 +158,7 @@ public sealed class Interaction
     public const double BigStep = 2.0;
 
     private static readonly InteractionMode[] ActionModes =
-        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Mend, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.Element, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.Split, InteractionMode.RainingBlood];
+        [InteractionMode.Move, InteractionMode.Dash, InteractionMode.Retreat, InteractionMode.Shoot, InteractionMode.Charge, InteractionMode.Fight, InteractionMode.Treat, InteractionMode.Detonate, InteractionMode.Aim, InteractionMode.Fortify, InteractionMode.Orthodoxy, InteractionMode.LayHands, InteractionMode.Mend, InteractionMode.Hide, InteractionMode.Ram, InteractionMode.SetMine, InteractionMode.Defuse, InteractionMode.Element, InteractionMode.PuppetMaster, InteractionMode.Loudspeakers, InteractionMode.RainingBlood];
 
     private readonly List<TablePoint> _waypoints = [];
 
@@ -286,7 +285,7 @@ public sealed class Interaction
     public bool IsPath => Mode is InteractionMode.Move or InteractionMode.Dash or InteractionMode.Retreat;
 
     // Stage U1: Combat itself chooses no target (it lists the attacks); Shoot, Charge and Fight do.
-    public bool IsTarget => Mode is InteractionMode.RainingBlood or InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Mend or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split;
+    public bool IsTarget => Mode is InteractionMode.RainingBlood or InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Mend or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers;
 
     // Stage U1: the attack being chosen was picked from the Combat menu, so Esc goes back to the menu first.
     public bool FromCombat { get; private set; }
@@ -485,7 +484,6 @@ public sealed class Interaction
                     InteractionMode.Element => kit is { ElementalChange: true },
                     InteractionMode.PuppetMaster => kit is { PuppetMaster: true },
                     InteractionMode.Loudspeakers => kit is { Loudspeakers: true },
-                    InteractionMode.Split => kit is { TemporalAssassin: true },
                     InteractionMode.RainingBlood => kit is { RainingBlood: true },
                     _ => true,
                 }), InteractionMode.Combat];
@@ -704,6 +702,8 @@ public sealed class Interaction
             DecisionKind.UseTalisman => _state.ActiveModel,
             DecisionKind.CarryOnCharge => _state.InProgress?.Actor,
             DecisionKind.DivingCharge => _state.InProgress?.Actor,
+            DecisionKind.SplitTarget => _state.InProgress?.Actor,
+            DecisionKind.SplitPlace => _state.Split?.Model,
             DecisionKind.Bodyguard => _state.InProgress?.Target,
             DecisionKind.TimeSlip => _state.SlipOwed,
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
@@ -789,6 +789,12 @@ public sealed class Interaction
                 $"{NameOf(r.Model)} arrives as a reinforcement at {TablePoint.Of(r.At)}, touching the battlefield edge in your zone (or click a spot on that edge).", Command: r),
             // U173.
             DiveCharge dive => new BarItem(BarKind.Decide, "Diving Charge", $"{NameOf(holder)} dives: a Risky Success Roll. Pass: no Fall and +1 DICE on its next Melee Attack. Fail: Down, then the Fall.", Command: dive),
+            // Rules 1.1 (U149).
+            NameSplitTarget split => new BarItem(BarKind.Decide, $"Split to {NameOf(split.Target)}",
+                $"{NameOf(holder)} splits through time: it charges and fights its target, then is redeployed within 1\" of {NameOf(split.Target)} and fights it with the same weapon. {Previews.SplitFact}", Command: split),
+            DeclineSplit decline => new BarItem(BarKind.Decide, "No split", $"{NameOf(holder)} charges as normal.", Command: decline),
+            SplitThroughTime appear when _state.FindModel(holder)?.Position is { } splitFrom => new BarItem(BarKind.Decide, $"Appear {ScatterWords.Slip(splitFrom, appear.At)}",
+                $"{NameOf(holder)} is redeployed at {TablePoint.Of(appear.At)}, within 1\" of {NameOf(appear.Target)}, to fight it with the same weapon.", Command: appear),
             JumpCharge jump => new BarItem(BarKind.Decide, "Just jump", $"{NameOf(holder)} jumps down and makes the Falling Injury Roll where it lands.", Command: jump),
             // Rules 1.1 (U159).
             VanishTo vanish when _state.FindModel(holder)?.Position is { } vanishFrom => new BarItem(BarKind.Decide, $"Reappear {ScatterWords.Slip(vanishFrom, vanish.At)}",
@@ -1093,7 +1099,6 @@ public sealed class Interaction
         InteractionMode.Element => "Elemental Change",
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
-        InteractionMode.Split => "Split Through Time",
         InteractionMode.RainingBlood => "Raining Blood",
         _ => "Fight target",
     };
@@ -1124,7 +1129,6 @@ public sealed class Interaction
         InteractionMode.PuppetMaster => "Puppet Master: a Risky roll; on a Success another model within 12\" in sight is moved up to a D6\" in a straight line, where you choose. Click the model, then Confirm.",
         InteractionMode.Loudspeakers => "Loudspeakers: a Risky roll at +2 DICE; on a Success every friend within 8\" moves up to 3\" at the nearest enemy it can see. Click the model, then Confirm.",
         InteractionMode.RainingBlood => "Raining Blood, a spell: click 1 to 3 enemies within 18\" (a click again drops one), then Confirm; it costs a Sin Marker for each, and each gets a Blood Marker.",
-        InteractionMode.Split => "Split Through Time: after the Fight that follows its charge, appear by a second enemy the charge could have reached, to fight it with the same weapon. Click the enemy, then Confirm.",
         InteractionMode.Combat => "Shoot, Charge or Fight: choose the attack (1, 2, 3), click an enemy the rules accept (ringed), then Confirm beside it (or Space); an attack the rules refuse is greyed out with the reason (key C).",
         _ => "",
     };
@@ -1914,7 +1918,6 @@ public sealed class Interaction
         InteractionMode.Element => "Elemental Change",
         InteractionMode.PuppetMaster => "Puppet Master",
         InteractionMode.Loudspeakers => "Loudspeakers",
-        InteractionMode.Split => "Split Through Time",
         InteractionMode.RainingBlood => "Raining Blood",
         _ => "Nothing",
     };
@@ -1967,7 +1970,7 @@ public sealed class Interaction
                 var points = PathPoints();
                 // Towers proposal, stage T4: a point on another level is reached by a ladder (Previews.Route).
                 return points.Count == 0 ? null : Previews.Path(_state, seat, Kind(Mode), actor, Previews.Route(_state, actor, [.. points.Select(p => Previews.PointAt(p.X, p.Y))], Sides));
-            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Mend or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood:
+            case InteractionMode.Shoot or InteractionMode.Charge or InteractionMode.Fight or InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Mend or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.RainingBlood:
                 return Target is { } target ? TargetPreview(seat, Kind(Mode), actor, target, Weapon) : null;
             case InteractionMode.Blast:
                 return Previews.Point(_state, seat, actor, Previews.PointAt(Cursor.X, Cursor.Y), Weapon);
@@ -1999,7 +2002,6 @@ public sealed class Interaction
         InteractionMode.Element => PreviewKind.Element,
         InteractionMode.PuppetMaster => PreviewKind.PuppetMaster,
         InteractionMode.Loudspeakers => PreviewKind.Loudspeakers,
-        InteractionMode.Split => PreviewKind.Split,
         InteractionMode.RainingBlood => PreviewKind.RainingBlood,
         _ => PreviewKind.Fight,
     };

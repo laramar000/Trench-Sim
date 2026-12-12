@@ -138,6 +138,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(PuppetMoved), new PuppetMoved(new ModelId("b1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
         seen.TryAdd(typeof(RallyMoved), new RallyMoved(new ModelId("a2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))) { Towards = new ModelId("b1") });
         seen.TryAdd(typeof(TimeSplit), new TimeSplit(new ModelId("a1"), new ModelId("b2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
+        seen.TryAdd(typeof(SplitDeclared), new SplitDeclared(new ModelId("a1"), new ModelId("b1"), new ModelId("b2")));
+        seen.TryAdd(typeof(SplitDeclined), new SplitDeclined(new ModelId("a1")));
+        seen.TryAdd(typeof(SplitLapsed), new SplitLapsed(new ModelId("a1")));
         seen.TryAdd(typeof(BlessingsSpent), new BlessingsSpent(new ModelId("a1"), 1));
         seen.TryAdd(typeof(LawPerverted), new LawPerverted(new ModelId("b1"), 1));
         seen.TryAdd(typeof(SpellCast), new SpellCast(new ModelId("a1"), SpellKind.RainingBlood, 2, [new SinPayment(new ModelId("a1"), 1), new SinPayment(new ModelId("a2"), 1)]));

@@ -48,11 +48,13 @@ public class AbilitySoakTests
 
     // Rules 1.1 (U130): a model taken Down by a free strike while retreating past a friend fell where it left the striker's
     // 1", on the friend's base (found by this soak at seed 581); it now falls at the first clear place along its path.
+    // Since the Temporal Assassin's split follows the book's order (U149, 2026-12-12) seed 581 plays differently and has
+    // no such fall; seed 59 is the first that has one (the Runner's invariants check no base overlaps another).
     [Fact]
     [Trait("Rule", "U130 a retreating model taken Down never falls onto another base")]
     public void ARetreatFallLandsClearOfOtherBases()
     {
-        const int seed = 581;
+        const int seed = 59;
         var mixed = Content.Load(Content.MeleePath()).Select((w, wi) => w with
         {
             Models = [.. w.Models.Select((m, i) => m with { Profile = Mix(m.Profile, i + seed + wi) })],

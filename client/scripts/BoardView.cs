@@ -1519,7 +1519,7 @@ public partial class BoardView : SubViewportContainer
         {
             PlaceCombatMenu(actor!);
         }
-        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.Split or InteractionMode.RainingBlood) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
+        _confirmBox.Visible = (Interaction.IsAttack(Interaction.Mode) || Interaction.Mode is InteractionMode.Treat or InteractionMode.Detonate or InteractionMode.Aim or InteractionMode.Fortify or InteractionMode.Orthodoxy or InteractionMode.LayHands or InteractionMode.Hide or InteractionMode.Ram or InteractionMode.SetMine or InteractionMode.Defuse or InteractionMode.Element or InteractionMode.PuppetMaster or InteractionMode.Loudspeakers or InteractionMode.RainingBlood) && Interaction.Pending is null && Interaction.Preview is { Legal: true } && target is not null;
         if (_confirmBox.Visible)
         {
             _confirmButton.Text = Interaction.Mode switch
@@ -1539,7 +1539,6 @@ public partial class BoardView : SubViewportContainer
                 InteractionMode.Element => $"Confirm change to {Rules.Core.TurnSequence.ElementOf(Client.Core.Previews.ElementChoices(Interaction.PreviewState, Interaction.Actor!.Value)[Interaction.Weapon]).ToString().ToUpperInvariant()}",
                 InteractionMode.PuppetMaster => "Confirm puppet master",
                 InteractionMode.Loudspeakers => "Confirm loudspeakers",
-                InteractionMode.Split => "Confirm split",
                 InteractionMode.RainingBlood => $"Confirm raining blood ({Interaction.RainTargets.Count})",
                 _ => "Confirm charge",
             };
@@ -3079,6 +3078,39 @@ public partial class BoardView : SubViewportContainer
             DrawMine(_content, mine.X, mine.Y, mine.Radius, mine.Known, mine.Mark);
             MinesDrawn++;
         }
+        // Set Mine (U146): each MINED terrain piece framed in red at its top, with a "MINED" mark above it. Drawn only; the
+        // server decides when a model sets it off.
+        MinedDrawn = 0;
+        foreach (var id in scene.MinedPieces)
+        {
+            if (scene.Terrain.FirstOrDefault(t => t.Id == id) is not { } piece)
+            {
+                continue;
+            }
+            var top = (float)Math.Max(piece.Height, 0) + 0.06f;
+            var red = _highContrast ? Colors.Red : new Color(0.78f, 0.12f, 0.08f);
+            var frame = new ImmediateMesh();
+            frame.SurfaceBegin(Mesh.PrimitiveType.Lines);
+            foreach (var part in piece.Parts.Count > 0 ? piece.Parts : [piece.Area])
+            {
+                var corners = new[] { new Vector2((float)part.X0, (float)part.Y0), new Vector2((float)part.X1, (float)part.Y0), new Vector2((float)part.X1, (float)part.Y1), new Vector2((float)part.X0, (float)part.Y1) };
+                for (var i = 0; i < 4; i++)
+                {
+                    foreach (var lift in new[] { top, top + 0.04f })
+                    {
+                        frame.SurfaceAddVertex(new Vector3(corners[i].X, lift, corners[i].Y));
+                        frame.SurfaceAddVertex(new Vector3(corners[(i + 1) % 4].X, lift, corners[(i + 1) % 4].Y));
+                    }
+                }
+            }
+            frame.SurfaceEnd();
+            _content.AddChild(new MeshInstance3D { Mesh = frame, MaterialOverride = Paint(red, noDepth: true) });
+            var mark = MakeLabel(BoardScene.MinedMark, new Vector3((float)piece.Area.CentreX, top + 0.5f, (float)piece.Area.CentreY), 0.5f);
+            mark.Modulate = red.Lightened(0.25f);
+            _content.AddChild(mark);
+            _fixedLabels.Add(mark);
+            MinedDrawn++;
+        }
         // Supply Raid (U176): each Supply Cache as a crate with its mark ("C3", "C3 x" once destroyed, then flattened).
         foreach (var cache in scene.Caches)
         {
@@ -3271,6 +3303,9 @@ public partial class BoardView : SubViewportContainer
 
     // Mine Markers on the table (stage M3), and how many the last rebuild drew (for the UI check).
     public int MinesDrawn { get; private set; }
+
+    // Set Mine (U146): MINED terrain pieces drawn in the last redraw (for the UI check).
+    public int MinedDrawn { get; private set; }
 
     // The markers being laid on this screen (stage M3), not sent yet; for the UI check.
     public int LayingDrawn { get; private set; }

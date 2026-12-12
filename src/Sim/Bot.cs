@@ -74,6 +74,8 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U164): burst when it would hit more enemies than friends.
             DecisionKind.Burst => legal.OrderBy(c => c is BurstGut == GutPays(state) ? 0 : 1),
             DecisionKind.DivingCharge => legal.OrderBy(c => c is DiveCharge ? 0 : 1),
+            // Rules 1.1 (U149): a Temporal Assassin always splits when it can; it reappears at the first place offered.
+            DecisionKind.SplitTarget => legal.OrderBy(c => c is NameSplitTarget ? 0 : 1),
             // U178: name every Mark it can, then the Asset.
             DecisionKind.HuntPicks => legal.OrderBy(c => c is ChooseMark ? 0 : 1),
             DecisionKind.ClawMove => legal.OrderBy(c => c is ClawStep step && Rules.Core.TurnSequence.ClawFightsAgainAt(state, state.ClawsOwed!, step.At) ? 0 : c is ClawStep ? 1 : 2),
@@ -350,19 +352,6 @@ public sealed class Bot(Random rng)
             foreach (var target in Targets(state, model).Take(2))
             {
                 yield return new TakeSelfAction(seat, model.Id, SelfActionKind.PuppetMaster) { Target = target.Id };
-            }
-        }
-        // Rules 1.1 (U149): after its charge's Fight, a Temporal Assassin splits to another enemy when it can, to the
-        // first place offered.
-        if (profile.TemporalAssassin && state.Split is { First: not null } split && split.Model == model.Id && !state.Actions.HasFlag(ActionsTaken.Split))
-        {
-            foreach (var enemy in state.Models.Where(m => m.Seat != seat && m.Status == ModelStatus.Standing && m.Position is not null))
-            {
-                if (Rules.Core.TurnSequence.SplitPoints(state, model.Id, enemy.Id) is { Count: > 0 } spots)
-                {
-                    yield return new SplitThroughTime(seat, model.Id, enemy.Id, spots[0]);
-                    break;
-                }
             }
         }
         // Roster stage R5j (U115): a Martyrdom Device is triggered when an enemy is within 3" (no random numbers).

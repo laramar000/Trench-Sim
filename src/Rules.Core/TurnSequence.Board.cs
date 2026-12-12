@@ -380,19 +380,6 @@ public static partial class TurnSequence
             ? new(ReasonCode.SpellNotReady, spellWhy, Spells.Ref) : null;
     }
 
-    private static Rejection? ValidateSplit(MatchState state, SplitThroughTime c)
-    {
-        if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
-        {
-            return rejection;
-        }
-        if (state.Setup!.ProfileOf(c.Model) is not { TemporalAssassin: true })
-        {
-            return new(ReasonCode.NoSuchAction, "Only a model with Temporal Assassin can split through time.", Board.RefSplit);
-        }
-        return Board.SplitRefusal(state, actor!, c.Target, c.At) is { } why ? new(ReasonCode.PlacementIllegal, why, Board.RefSplit) : null;
-    }
-
     // Rules 1.1 (U149): the places a split by that model to that target may go to (for the client and the bot).
     public static IReadOnlyList<Point2> SplitPoints(MatchState state, ModelId model, ModelId target)
     {
@@ -841,6 +828,9 @@ public static partial class TurnSequence
             HoldGut c => (DecisionKind.Burst, c.Seat),
             DiveCharge c => (DecisionKind.DivingCharge, c.Seat),
             JumpCharge c => (DecisionKind.DivingCharge, c.Seat),
+            NameSplitTarget c => (DecisionKind.SplitTarget, c.Seat),
+            DeclineSplit c => (DecisionKind.SplitTarget, c.Seat),
+            SplitThroughTime c => (DecisionKind.SplitPlace, c.Seat),
             CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
             KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
             VanishTo c => (DecisionKind.VanishTo, c.Seat),
@@ -895,6 +885,12 @@ public static partial class TurnSequence
                 return c.At == clawer.Position ? new(ReasonCode.MoveIllegal, "Abyssal Claws' move goes somewhere: answer Stay to keep the model where it is.", RefClaws)
                     : Board.StraightRefusal(state, clawer, c.At, Board.ClawReach) is { } clawText ? new(ReasonCode.MoveIllegal, clawText, RefClaws) : null;
             }
+            case NameSplitTarget c:
+                return Board.SplitTargets(state, state.FindModel(state.InProgress!.Actor)!, state.InProgress.Target!.Value).Contains(c.Target) ? null
+                    : new(ReasonCode.NotACandidate, "The second target must be another enemy model the Temporal Assassin could have chosen for this Charge.", Board.RefSplit);
+            case SplitThroughTime c:
+                return c.Model != state.Split!.Model ? new(ReasonCode.NotACandidate, $"Only {state.Split.Model} is redeployed.", Board.RefSplit)
+                    : Board.SplitRefusal(state, state.FindModel(c.Model)!, c.Target, c.At) is { } splitText ? new(ReasonCode.PlacementIllegal, splitText, Board.RefSplit) : null;
             case SlipAway c:
                 return Board.SlipRefusal(state, state.FindModel(state.SlipOwed!.Value)!, c.At) is { } slipText
                     ? new(ReasonCode.PlacementIllegal, slipText, RefSlip) : null;
@@ -1124,6 +1120,12 @@ public static partial class TurnSequence
             }
             case HoldGut:
                 run.Emit(new GutHeld(state.GutsOwed[0]));
+                break;
+            case NameSplitTarget c:
+                run.Emit(new SplitDeclared(state.InProgress!.Actor, state.InProgress.Target!.Value, c.Target));
+                break;
+            case DeclineSplit:
+                run.Emit(new SplitDeclined(state.InProgress!.Actor));
                 break;
             case DiveCharge:
                 run.Emit(new DiveDeclared(state.InProgress!.Actor));
@@ -1459,6 +1461,13 @@ public static partial class TurnSequence
             }
             case RollStage.ChargeMove:
             {
+                // Rules 1.1 (U149): once the Charge Bonus is rolled, before the move, a Temporal Assassin's player says
+                // whether it splits through time.
+                if (Reducer.SplitOffered(s))
+                {
+                    run.Emit(new DecisionRequested(DecisionKind.SplitTarget, actor.Seat));
+                    return true;
+                }
                 var plan = Board.PlanCharge(s, actor, s.FindModel(progress.Target!.Value)!, progress.ChargeDie);
                 if (!progress.DiveAsked && plan.Reached && Board.DiveLanding(s, actor, s.FindModel(progress.Target.Value)!) is not null)
                 {

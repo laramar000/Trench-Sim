@@ -138,14 +138,10 @@ public static class Activation
             {
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.Mend) { Target = other.Id });
             }
-            // Rules 1.1 (U147): Puppet Master on any other model; (U149) a Temporal Assassin's split to an enemy.
+            // Rules 1.1 (U147): Puppet Master on any other model. (U149: a Temporal Assassin's split is a decision, LegalCommands.)
             if (profile.PuppetMaster && other.Id != active)
             {
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.PuppetMaster) { Target = other.Id });
-            }
-            if (profile.TemporalAssassin && other.Seat != seat && TurnSequence.SplitPoints(state, active, other.Id) is { Count: > 0 } splits)
-            {
-                attacks.Add(new SplitThroughTime(seat, active, other.Id, splits[0]));
             }
             // Roster stage R5h (U113): a Medi-kit's Treat ACTION on the model itself or a friend.
             if (profile.Treats && other.Seat == seat)

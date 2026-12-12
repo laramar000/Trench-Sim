@@ -432,6 +432,9 @@ public sealed class ResolutionLog
                 action.Steps.Add($"Splits through time to {Id(t.Target)}");
                 action.Outcome.Add("Temporal Assassin");
                 break;
+            case SplitDeclared s:
+                action.Steps.Add($"Will split through time: {Id(s.First)}, then {Id(s.Second)}");
+                break;
             case ModelMoved when action.Climb:
                 action.Steps.Add(action.Failed ? "Moves to where the climb starts and stops" : "Moves, up or down the side");
                 break;

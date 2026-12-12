@@ -43,7 +43,6 @@ public static class ActionStats
             InteractionMode.PuppetMaster => owned.PuppetMaster ? "Puppet Master: Risky; move another model within 12\" in sight up to D6\" in a straight line" : "Puppet Master: not one of its abilities",
             InteractionMode.Loudspeakers => owned.Loudspeakers ? "Loudspeakers: Risky, +2 DICE; friends within 8\" move up to 3\" at the nearest enemy" : "Loudspeakers: not one of its abilities",
             InteractionMode.RainingBlood => owned.RainingBlood ? "Raining Blood: a spell, 1 to 3 Sin Markers; 1 Blood Marker on that many enemies within 18\"" : "Raining Blood: not one of its spells",
-            InteractionMode.Split => owned.TemporalAssassin ? "Split Through Time: after its charge's Fight, fight a second enemy the charge could reach" : "Split Through Time: not one of its abilities",
             InteractionMode.SetMine => owned.SetsMines ? "Set Mine: touching a terrain piece up to 8\" by 8\", +2 DICE; MINED on a Success" : "Set Mine: not one of its abilities",
             InteractionMode.Defuse => owned.Defuses ? "Defuse Mine: touching a MINED piece, a Risky roll; no longer MINED on a Success" : "Defuse Mine: not one of its abilities",
             InteractionMode.Element => owned.ElementalChange ? $"Elemental Change: Risky roll at +1 DICE; its weapons' {owned.Element.ToString().ToUpperInvariant()} becomes one of the other two" : "Elemental Change: not one of its abilities",
