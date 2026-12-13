@@ -19,6 +19,10 @@ public static class Spells
         SpellKind.WhatIsYours => "What is Yours is Mine",
         SpellKind.ExquisitePain => "Exquisite Pain",
         SpellKind.CovetedPosition => "Coveted Position",
+        SpellKind.TooProud => "Too Proud to Fall",
+        SpellKind.LightOfSamael => "Light of Samael",
+        SpellKind.CharmOfAcedia => "Charm of Acedia",
+        SpellKind.CallOfTheFlesh => "Call of the Flesh",
         _ => spell.ToString(),
     };
 

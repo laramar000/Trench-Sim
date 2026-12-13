@@ -55,6 +55,8 @@ public static class Words
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
+        DecisionKind.ForbiddenPleasures => "pick a friend without DEMONIC to start with 3 Blood Markers (Forbidden Pleasures)",
+        DecisionKind.TooProud => "cast Too Proud to Fall (2 Sin) to stay standing, or be taken Down",
         DecisionKind.TopPriority => "secretly pick a Top Priority Objective",
         DecisionKind.HuntPicks => "secretly name your Marks and your Asset",
         DecisionKind.PlaceCache => "place a Supply Cache (click a legal spot on the battlefield)",
@@ -199,6 +201,9 @@ public static class Words
         SpellKind.WhatIsYours => $"Take {(hex.Blessing ? "Blessing" : "Blood")} from {target}",
         SpellKind.ExquisitePain => $"Exquisite Pain {target}, {hex.Cost} Sin",
         SpellKind.CovetedPosition => $"Swap with {target}",
+        SpellKind.LightOfSamael => $"Light of Samael {target}",
+        SpellKind.CharmOfAcedia => "Charm of Acedia",
+        SpellKind.CallOfTheFlesh => "Call of the Flesh",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };
 
@@ -207,6 +212,9 @@ public static class Words
         SpellKind.WhatIsYours => $"What is Yours is Mine, a spell (1 Sin Marker): move 1 {(hex.Blessing ? "Blessing" : "Blood")} Marker from {target} to the caster.",
         SpellKind.ExquisitePain => $"Exquisite Pain, a spell ({hex.Cost} Sin Marker{(hex.Cost == 1 ? "" : "s")}): {target} gets {hex.Cost} Blood Marker{(hex.Cost == 1 ? "" : "s")}.",
         SpellKind.CovetedPosition => $"Coveted Position, a spell (2 Sin Markers): the caster and {target} swap places.",
+        SpellKind.LightOfSamael => $"Light of Samael, a spell (2 Sin Markers): an Injury Roll for {target}; a small model is driven back a D6\".",
+        SpellKind.CharmOfAcedia => "Charm of Acedia, a spell (1 Sin Marker): the first Success Roll of this model's next ACTION is an automatic Success.",
+        SpellKind.CallOfTheFlesh => "Call of the Flesh, a spell (2 Sin Markers): this activation ends; the next enemy to activate must first Move, Charge or Retreat towards this model.",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };
 }

@@ -376,7 +376,7 @@ public static class Movement
 
     private static Int128 PathMicro(Battlefield battlefield, IReadOnlyList<Point2> path, Length radius)
     {
-        var difficult = battlefield.Terrain.Where(t => t.IsDifficult).Select(t => t.Footprint).ToList();
+        var difficult = battlefield.Terrain.Where(t => t.IsDifficult).Select(t => t.Footprint).Concat(battlefield.SlowGround).ToList();
         var towers = battlefield.Terrain.Any(t => t.IsTower);
         Int128 micro = 0;
         for (var i = 1; i < path.Count; i++)

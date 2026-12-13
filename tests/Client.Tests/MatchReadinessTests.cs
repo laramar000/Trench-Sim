@@ -1008,6 +1008,42 @@ public class MatchReadinessTests
         Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
     }
 
+    // Rules 1.1 Court variant powers (U180-U187) are played by name in a match; Uncaring Gluttony is still played without.
+    [Fact]
+    public void TheCourtsVariantPowersArePlayed()
+    {
+        static MatchReady Variant(string variant, string entry, params string[] upgrades)
+        {
+            var builder = RosterBuilder.Shipped();
+            builder.ChooseFaction("court");
+            builder.ChooseVariant(variant);
+            builder.Select(builder.Add(entry));
+            builder.AddKit("trench-club");
+            foreach (var u in upgrades)
+            {
+                builder.ToggleUpgrade(u);
+            }
+            return builder.MatchCheck();
+        }
+        var pride = Variant("dedicated-to-pride", "sorcerer", "too-proud-to-fall", "light-of-samael");
+        Assert.True(Loaded(pride) is { TooProud: true, LightOfSamael: true });
+        var greed = Variant("dedicated-to-greed", "hell-knight", "body-of-gold");
+        Assert.True(Loaded(greed).Traits.HasFlag(ModelTraits.Golem) && Loaded(greed).Traits.HasFlag(ModelTraits.NegateFear) && !Loaded(greed).Traits.HasFlag(ModelTraits.Tough));
+        var wrath = Variant("dedicated-to-wrath", "hell-knight", "charge-of-hatred");
+        Assert.True(Loaded(wrath).ChargeOfHatred);
+        var sloth = Variant("dedicated-to-sloth", "hell-knight", "charm-of-acedia", "daemonium-meridianum");
+        Assert.True(Loaded(sloth) is { CharmOfAcedia: true, Daemonium: true });
+        var lust = Variant("dedicated-to-lust", "sorcerer", "call-of-the-flesh", "forbidden-pleasures");
+        Assert.True(Loaded(lust) is { CallOfTheFlesh: true, ForbiddenPleasures: true });
+        foreach (var ready in new[] { pride, greed, wrath, sloth, lust })
+        {
+            Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Too Proud", StringComparison.Ordinal) || w.Contains("Samael", StringComparison.Ordinal)
+                || w.Contains("Body of Gold", StringComparison.Ordinal) || w.Contains("Hatred", StringComparison.Ordinal) || w.Contains("Acedia", StringComparison.Ordinal)
+                || w.Contains("Daemonium", StringComparison.Ordinal) || w.Contains("Call of the Flesh", StringComparison.Ordinal) || w.Contains("Forbidden", StringComparison.Ordinal));
+        }
+        Assert.Contains(Variant("dedicated-to-gluttony", "hell-knight", "uncaring-gluttony").PlayedWithout, w => w.Contains("Uncaring Gluttony", StringComparison.Ordinal));
+    }
+
     // HELD (p. 55): a Troop Flag takes a hand, so the model carries one 1-handed weapon or a shield.
     [Fact]
     public void HeldKitLeavesOneHand()

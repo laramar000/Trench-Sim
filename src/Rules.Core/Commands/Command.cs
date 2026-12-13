@@ -152,6 +152,14 @@ public sealed record HoldGut(Seat Seat) : Command;
 public sealed record CloakInjury(Seat Seat) : Command;
 public sealed record KeepInjury(Seat Seat) : Command;
 
+// Rules 1.1 (U181): answers to DecisionKind.TooProud: cast Too Proud to Fall (2 SIN MARKERS) and stay standing, or fall.
+public sealed record StandProud(Seat Seat) : Command;
+
+// Rules 1.1 (U185): the answer to DecisionKind.ForbiddenPleasures: the friend (not DEMONIC) that takes 3 BLOOD MARKERS,
+// or null for none.
+public sealed record GivePleasures(Seat Seat, ModelId? Target) : Command;
+public sealed record FallDown(Seat Seat) : Command;
+
 // Rules 1.1 (U161): Left-Hand Path cast for the model's Move ACTION (Dash false) or Dash ACTION (true): it vanishes; then
 // its player says where it reappears (VanishTo: within 24", more than 1" from every enemy).
 public sealed record VanishModel(Seat Seat, ModelId Model, bool Dash) : Command;

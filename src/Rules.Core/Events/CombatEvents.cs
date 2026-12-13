@@ -252,7 +252,13 @@ public sealed record InjuryRolled : GameEvent
 
     // The result the model takes, and the BLOOD MARKERS it gives (TOUGH's Down or Memento Mori's No Effect instead of
     // Out of Action).
-    public InjuryOutcome Result => Cloaked || Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+    public InjuryOutcome Result => Cloaked || Spared || Proud ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    // Rules 1.1 (U181): Too Proud to Fall was cast: the Down result is ignored and the model stays standing, but its BLOOD
+    // MARKERS are placed and TOUGH stays spent; left out when false.
+    public bool Proud { get => _proud; init => _proud = value && (Spared || Cloaked || (Tough ? InjuryOutcome.Down : Injury.Outcome) != InjuryOutcome.Down) ? throw new ArgumentException("Too Proud to Fall ignores only a Down result.", nameof(Proud)) : value; }
+
+    private readonly bool _proud;
 
     // Rules 1.1 (U159): Oracle Beast Cloak was cast after the roll: its result is No Effect (TOUGH and Memento Mori then do
     // nothing); left out when false.
@@ -260,7 +266,7 @@ public sealed record InjuryRolled : GameEvent
 
     private readonly bool _cloaked;
 
-    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Result, Injury.TargetAlreadyDown);
+    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Proud ? InjuryOutcome.Down : Result, Injury.TargetAlreadyDown);
 
     // Roster stage R5e (U109): the Sacrificial Lamb's blood kept off the first BLOOD MARKER placed on the model; left out
     // when false.
@@ -803,6 +809,20 @@ public sealed record DiveDeclined(ModelId Model) : GameEvent;
 // Success: no Falling Injury Roll, and +1 DICE to its next Melee Attack.
 public sealed record DiveRolled(ModelId Model, SuccessRollResult Check) : GameEvent;
 
+// Rules 1.1 Charge of Hatred (U183): the Risky Success Roll before a charge at an enemy that is not the closest one in
+// sight; on a Failure the model does not move and its activation ends.
+public sealed record HatredRolled(ModelId Model, SuccessRollResult Check) : GameEvent;
+
+// Rules 1.1 Charm of Acedia (U184): the charm is used: the Success Roll that follows is an automatic Success.
+public sealed record CharmUsed(ModelId Model) : GameEvent;
+
+// Rules 1.1 Forbidden Pleasures (U185): before deployment, Giver's pick: 3 BLOOD MARKERS on Target (null: no one).
+public sealed record PleasuresGiven(ModelId Giver, ModelId? Target) : GameEvent;
+
+// Rules 1.1 Call of the Flesh (U187): the lured model's first ACTION is a Move straight at the caster, as far as it can
+// go (when it is neither within 1" of an enemy nor able to charge the caster within 12").
+public sealed record LureMoved(ModelId Model, ModelId Caster, Point2 From, Point2 At) : GameEvent;
+
 // Roster stage R6b (U118): an Aim or Fortify ACTION is declared: its Risky Success Roll comes next (after the offer to
 // spend the model's Blood Markers).
 // Roster stage R6e (U121): Target, as on TakeSelfAction; left out when null.
@@ -907,6 +927,50 @@ public sealed record ChargeCompelled(ModelId Model, ModelId Target) : GameEvent;
 // marker (a BLESSING MARKER when Blessing) from Target to Caster; Exquisite Pain puts as many BLOOD MARKERS on Target as
 // SIN MARKERS were paid; Coveted Position swaps the two models' places.
 public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent;
+
+// Rules 1.1 Light of Samael (U182): after its SpellCast, an Injury Roll for the enemy model (its armour counts); one
+// on a base of 32 mm or less that stays on the battlefield is driven back a D6" straight away from the caster, stopping
+// at a model, Impassable terrain or terrain it would have to Climb (DrivenTo; null when it cannot move at all). A
+// caster with Mortal Suffering takes the markers as SIN MARKERS (Suffering), as for any Injury Roll at an enemy.
+public sealed record SamaelBurned : GameEvent
+{
+    public SamaelBurned(ModelId caster, ModelId target, InjuryRollResult injury)
+    {
+        ArgumentNullException.ThrowIfNull(injury);
+        Caster = caster;
+        Target = target;
+        Injury = injury;
+    }
+
+    public ModelId Caster { get; }
+    public ModelId Target { get; }
+    public InjuryRollResult Injury { get; }
+
+    public bool Tough { get => _tough; init => _tough = value && Injury.Outcome != InjuryOutcome.OutOfAction ? throw new ArgumentException("TOUGH turns only an Out of Action result into Down.", nameof(Tough)) : value; }
+
+    private readonly bool _tough;
+
+    public bool Spared { get => _spared; init => _spared = value && Injury.Outcome != InjuryOutcome.OutOfAction ? throw new ArgumentException("Memento Mori turns only an Out of Action result into No Effect.", nameof(Spared)) : value; }
+
+    private readonly bool _spared;
+
+    public InjuryOutcome Result => Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Result, Injury.TargetAlreadyDown);
+
+    public bool Warded { get; init; }
+
+    public bool Suffering { get; init; }
+
+    public int PlacedMarkers => ResultMarkers - (Warded ? 1 : 0);
+
+    // The D6 it is driven back (0 when it is not), and where it ends.
+    public int Driven { get => _driven; init => _driven = value is >= 0 and <= 6 ? value : throw new ArgumentOutOfRangeException(nameof(Driven), "A D6, or 0."); }
+
+    private readonly int _driven;
+
+    public Point2? DrivenTo { get; init; }
+}
 
 // The High Ground (U174): the seat picked its Top Priority Objective. Objective is null in the copy sent to the other
 // seat, which may not know it until the end of the game.

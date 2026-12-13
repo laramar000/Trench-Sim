@@ -40,4 +40,9 @@ public enum ModelTraits
 
     // Rules 1.1 (U163): ARTIFICIAL, which the Al-inbiq Kit's Mend ACTION looks for.
     Artificial = 4096,
+
+    // Rules 1.1 GOLEM (core rules p. 54; Body of Gold, U180): an Out of Action result from the Injury Table is Down instead
+    // unless a Bloodbath Roll caused it; its own player cannot remove its BLOOD MARKERS; NEGATE FEAR and NEGATE GAS come
+    // with it (MatchReadiness), TOUGH never does.
+    Golem = 8192,
 }

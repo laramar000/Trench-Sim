@@ -79,6 +79,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(DiveDeclared), new DiveDeclared(new ModelId("a1")));
         seen.TryAdd(typeof(DiveDeclined), new DiveDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(DiveRolled), new DiveRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
+        seen.TryAdd(typeof(PleasuresGiven), new PleasuresGiven(new ModelId("a1"), new ModelId("a2")));
+        seen.TryAdd(typeof(CharmUsed), new CharmUsed(new ModelId("a1")));
+        seen.TryAdd(typeof(HatredRolled), new HatredRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
         // The High Ground (U174): no bot match plays it here.
         seen.TryAdd(typeof(PriorityChosen), new PriorityChosen(Seat.One, "obj-5"));
         seen.TryAdd(typeof(PrioritiesScored), new PrioritiesScored("obj-5", "obj-1", 6, 0));
@@ -102,6 +105,8 @@ public class ClientCoreTests
         seen.TryAdd(typeof(GasExploded), new GasExploded("gas-mine-1", Previews.PointAt(20, 20), new ModelId("a1"), [new ModelId("b1")]));
         seen.TryAdd(typeof(ExplosionInjury), new ExplosionInjury(new ModelId("b1"), "gas-mine-1",
             Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2), 2)) { Gas = true, Blown = 2 });
+        seen.TryAdd(typeof(SamaelBurned), new SamaelBurned(new ModelId("a1"), new ModelId("b1"),
+            Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2), 0)) { Driven = 3 });
         seen.TryAdd(typeof(DemoPlaced), new DemoPlaced(new ModelId("a1"), "bunker-1"));
         seen.TryAdd(typeof(DemoDetonated), new DemoDetonated(new ModelId("a1"), "bunker-1", [new ModelId("b1")]));
         seen.TryAdd(typeof(DemolitionsScored), new DemolitionsScored(2, Seat.One, 2));
@@ -136,6 +141,7 @@ public class ClientCoreTests
         // Rules 1.1 (U147-U149): no bot model has Puppet Master, Loudspeakers or Temporal Assassin.
         seen.TryAdd(typeof(PuppetRolled), new PuppetRolled(new ModelId("a1"), new ModelId("b1"), 3));
         seen.TryAdd(typeof(PuppetMoved), new PuppetMoved(new ModelId("b1"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
+        seen.TryAdd(typeof(LureMoved), new LureMoved(new ModelId("b1"), new ModelId("a1"), Previews.PointAt(30, 20), Previews.PointAt(24, 20)));
         seen.TryAdd(typeof(RallyMoved), new RallyMoved(new ModelId("a2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))) { Towards = new ModelId("b1") });
         seen.TryAdd(typeof(TimeSplit), new TimeSplit(new ModelId("a1"), new ModelId("b2"), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(1), Rules.Core.Geometry.Length.FromInches(1)), new Rules.Core.Geometry.Point2(Rules.Core.Geometry.Length.FromInches(3), Rules.Core.Geometry.Length.FromInches(1))));
         seen.TryAdd(typeof(CloudShot), new CloudShot(new ModelId("a1"), "gas-mine-1", 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));

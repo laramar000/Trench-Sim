@@ -81,11 +81,52 @@ internal static class Board
 
     public static MoveResult CheckMove(MatchState state, ModelState mover, IReadOnlyList<Point2> path)
     {
-        var scenario = ScenarioOf(state)!;
         var others = OnTable(state)
             .Where(m => m.Id != mover.Id)
             .Select(m => new Obstacle(BodyOf(state, m)!, m.Seat == mover.Seat ? Relation.Friendly : Relation.Enemy));
-        return Movement.CheckPath(scenario.Battlefield, BodyOf(state, mover)!, path, Allowance(state, mover), others, sideClimb: true);
+        return Movement.CheckPath(MoveField(state, mover), BodyOf(state, mover)!, path, Allowance(state, mover), others, sideClimb: true);
+    }
+
+    // Rules 1.1 Daemonium Meridianum (U186): the table as a moving model sees it: Open (and Dangerous) ground within 6"
+    // of an enemy with the ability counts as Difficult. The circle is drawn as bands 1/4" deep that stay inside it, so
+    // ground right at the 6" edge may count as Open (the error is under 1/4"); Difficult terrain inside stays Difficult
+    // (it is not doubled again). Moves made by another model's rule (Puppet Master, a straight move) are not slowed.
+    public static Battlefield MoveField(MatchState state, ModelState mover)
+    {
+        var field = ScenarioOf(state)!.Battlefield;
+        if (state.Setup is not { } setup || !setup.Models.Any(m => m.Seat != mover.Seat && m.Profile is { Daemonium: true }))
+        {
+            return field;
+        }
+        var slow = new List<Footprint>();
+        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && setup.ProfileOf(m.Id)!.Daemonium))
+        {
+            var body = BodyOf(state, demon)!;
+            slow.AddRange(CircleBands(body.Centre, DaemoniumReach.Thousandths + body.Radius.Thousandths));
+        }
+        return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
+    }
+
+    private static readonly Length DaemoniumReach = Length.FromInches(6);
+
+    private static IEnumerable<Footprint> CircleBands(Point2 centre, long radius)
+    {
+        const long band = 250;
+        var parts = new List<Rect>();
+        for (var y0 = -radius; y0 < radius; y0 += band)
+        {
+            var y1 = Math.Min(y0 + band, radius);
+            var far = Math.Max(Math.Abs(y0), Math.Abs(y1));
+            var half = (long)Math.Floor(Math.Sqrt((double)radius * radius - (double)far * far));
+            if (half <= 0)
+            {
+                continue;
+            }
+            parts.Add(new Rect(new Point2(Length.FromThousandths(centre.X.Thousandths - half), Length.FromThousandths(centre.Y.Thousandths + y0)),
+                new Point2(Length.FromThousandths(centre.X.Thousandths + half), Length.FromThousandths(centre.Y.Thousandths + y1))));
+        }
+        // A footprint holds at most 16 rectangles.
+        return parts.Chunk(16).Select(Footprint.Join);
     }
 
     // Trench Warfare: the Mine Placement Area, the 12" of No Man's Land next to the defender's zone (p. 161, U93). Null
@@ -317,6 +358,10 @@ internal static class Board
         if (to is null || target.Status == ModelStatus.OutOfAction)
         {
             return Refuse(ReasonCode.TargetNotOnTable, "The target is not on the battlefield.");
+        }
+        if (Spurns(state, attacker.Id, target.Id))
+        {
+            return Refuse(ReasonCode.TargetSpurned, "Call of the Flesh: this model cannot target that caster with an attack this Turn.");
         }
         // Hide ACTION (U126): a hidden model cannot be chosen as the target of a Ranged Attack (a BLAST still catches it).
         if (target.Hidden)
@@ -788,7 +833,7 @@ internal static class Board
                 ? new(ReasonCode.ChargeRouteBlocked, Charging.CrossLevelText, Charging.RefCrossLevel)
                 : null;
         }
-        var route = Charging.CheckRoute(ScenarioOf(state)!.Battlefield, from, to, ChargeObstaclesFor(state, charger, from));
+        var route = Charging.CheckRoute(MoveField(state, charger), from, to, ChargeObstaclesFor(state, charger, from));
         return route.IsLegal ? null : new(ReasonCode.ChargeRouteBlocked, route.Text, route.RuleRef);
     }
 
@@ -804,7 +849,7 @@ internal static class Board
         }
         var from = BodyOf(state, charger)!;
         var to = BodyOf(state, target)!;
-        var route = Charging.CheckRoute(ScenarioOf(state)!.Battlefield, from, to, ChargeObstaclesFor(state, charger, from));
+        var route = Charging.CheckRoute(MoveField(state, charger), from, to, ChargeObstaclesFor(state, charger, from));
         if (route.Reason is not (MoveRefusal.EntersEnemyZone or MoveRefusal.CrossesEnemyBase) || route.SubjectId is not { } id)
         {
             return null;
@@ -824,8 +869,11 @@ internal static class Board
     // Movement for a charge: Movement plus the Charge Bonus, at most 12", all halved after standing up (pp. 36, 49).
     public static Length ChargeReach(MatchState state, ModelState model, int bonus)
     {
-        var movement = state.Setup!.ProfileOf(model.Id)!.Movement;
-        var total = Length.FromThousandths(Math.Min(movement.Thousandths + bonus * 1000L, Charging.MaxMovement.Thousandths));
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        var movement = profile.Movement;
+        // Rules 1.1 Charge of Hatred (U183): it charges as if its Movement were 12", with no Charge Bonus.
+        var total = profile.ChargeOfHatred ? Charging.MaxMovement
+            : Length.FromThousandths(Math.Min(movement.Thousandths + bonus * 1000L, Charging.MaxMovement.Thousandths));
         return state.MovementHalved ? Length.FromThousandths(total.Thousandths / 2) : total;
     }
 
@@ -908,7 +956,7 @@ internal static class Board
     }
 
     private static ChargePlan ChargePlanSameLevel(MatchState state, ModelState charger, ModelState target, int bonus) =>
-        Charging.Plan(ScenarioOf(state)!.Battlefield, BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, BodyOf(state, charger)!));
+        Charging.Plan(MoveField(state, charger), BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, BodyOf(state, charger)!));
 
     // ---- Moves made by another model's rule (rules 1.1, U147-U149) ----
 
@@ -952,6 +1000,11 @@ internal static class Board
 
     public static readonly Length PuppetReach = Length.FromInches(12);
 
+    public static readonly Length SamaelReach = Length.FromInches(24);
+
+    // Rules 1.1 (U182): Light of Samael drives back only a model on a base of 32 mm or less.
+    public static bool DrivenBySamael(MatchState state, ModelState model) => BodyOf(state, model) is { } body && body.Radius.Thousandths * 2 <= Length.FromMillimetres(32).Thousandths + 1;
+
     // Rules 1.1 Court variant spells (U166): why the caster cannot aim that hex at the model, or null. Every target is
     // another model on the battlefield in the caster's sight, friend or foe. What is Yours is Mine needs a marker of the
     // kind taken on it; Coveted Position needs it within 12" and more than 1" from every other model, and both models
@@ -971,10 +1024,14 @@ internal static class Board
         switch (spell)
         {
             case SpellKind.WhatIsYours:
-                return (blessing ? target.BlessingMarkers : target.BloodMarkers) > 0 ? null
-                    : $"{targetId} has no {(blessing ? "BLESSING" : "BLOOD")} MARKER to take.";
+                return (blessing ? target.BlessingMarkers : target.BloodMarkers) == 0 ? $"{targetId} has no {(blessing ? "BLESSING" : "BLOOD")} MARKER to take."
+                    : !blessing && Reducer.MarkersLocked(state, target, caster.Seat) ? "A GOLEM's own player cannot remove its BLOOD MARKERS." : null;
             case SpellKind.ExquisitePain:
                 return null;
+            // Rules 1.1 (U182): an enemy model within 24".
+            case SpellKind.LightOfSamael:
+                return target.Seat == caster.Seat ? "Light of Samael is aimed at an enemy model."
+                    : !Measure.IsWithin(from, to, SamaelReach) ? "Light of Samael reaches an enemy model within 24\"." : null;
             case SpellKind.CovetedPosition:
             {
                 if (!Measure.IsWithin(from, to, PuppetReach))
@@ -1073,6 +1130,56 @@ internal static class Board
 
     // Rules 1.1 (U148): the friends a Loudspeakers ACTION may call: standing, on the battlefield, within 8" of the War
     // Prophet (not itself), in the match's order.
+    // Rules 1.1 Charge of Hatred (U183): whether the target is the closest enemy model in the charger's sight (nearest
+    // bases; a tie counts for each tied model).
+    public static bool ClosestSeenEnemy(MatchState state, ModelState charger, ModelId target)
+    {
+        if (BodyOf(state, charger) is not { } from || ScenarioOf(state) is not { } scenario)
+        {
+            return false;
+        }
+        var seen = OnTable(state).Where(m => m.Seat != charger.Seat && m.Status != ModelStatus.OutOfAction)
+            .Select(m => (m.Id, Body: BodyOf(state, m)!))
+            .Where(x => Cover.Of(scenario.Battlefield, from, x.Body).Sight.Visibility != Visibility.None)
+            .Select(x => (x.Id, Gap: Measure.Gap(from, x.Body))).ToList();
+        return seen.Count > 0 && seen.Any(x => x.Id == target) && seen.First(x => x.Id == target).Gap <= seen.Min(x => x.Gap);
+    }
+
+    // Rules 1.1 Call of the Flesh (U187): the caster the lured model must charge: it is standing, not within 1" of an enemy,
+    // within 12" of the caster and can charge it.
+    public static ModelId? LureCharge(MatchState state, ModelState model)
+    {
+        if (state.Lured != model.Id || !state.Spurned.Any(s => s.Model == model.Id) || model.Status != ModelStatus.Standing
+            || IsEngaged(state, model) || state.FindModel(state.Spurned.First(s => s.Model == model.Id).Caster) is not { Position: not null } caster || BodyOf(state, model) is not { } from)
+        {
+            return null;
+        }
+        return Measure.IsWithin(from, BodyOf(state, caster)!, LureReach) && AssessCharge(state, model, caster) is null ? caster.Id : null;
+    }
+
+    public static readonly Length LureReach = Length.FromInches(12);
+
+    // Where the lured model's Move straight at the caster ends: the furthest legal point on that line within its Movement.
+    public static Point2 LureEnd(MatchState state, ModelState model, ModelState caster)
+    {
+        var from = model.Position!.Value;
+        var target = caster.Position!.Value;
+        var whole = (long)ExactMath.FloorSqrt(ExactMath.DistanceSquared(from, target));
+        var reach = Allowance(state, model);
+        for (var d = Math.Min(reach.Thousandths, whole); d > 0; d -= StraightStep / 10)
+        {
+            var at = Lerp(from, target, d, whole);
+            if (StraightRefusal(state, model, at, reach) is null && !Measure.Overlap(BodyAt(state, model, at)!, BodyOf(state, caster)!))
+            {
+                return at;
+            }
+        }
+        return from;
+    }
+
+    // Rules 1.1 Call of the Flesh (U187): the model may not target that caster with an attack this Turn.
+    public static bool Spurns(MatchState state, ModelId attacker, ModelId target) => state.Spurned.Contains((attacker, target));
+
     public static List<ModelId> RallyCandidates(MatchState state, ModelState prophet) =>
         BodyOf(state, prophet) is { } from
             ? [.. OnTable(state).Where(m => m.Seat == prophet.Seat && m.Id != prophet.Id && m.Status == ModelStatus.Standing
@@ -1194,7 +1301,7 @@ internal static class Board
         {
             return new(ReasonCode.NotEngaged, "Only a model within 1\" of an enemy can Retreat.", RefRetreat);
         }
-        var result = Movement.CheckPath(ScenarioOf(state)!.Battlefield, BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true);
+        var result = Movement.CheckPath(MoveField(state, model), BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true);
         if (!result.IsLegal)
         {
             return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
@@ -1206,7 +1313,7 @@ internal static class Board
     }
 
     public static Length RetreatCost(MatchState state, ModelState model, IReadOnlyList<Point2> path) =>
-        Movement.CheckPath(ScenarioOf(state)!.Battlefield, BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true).Cost;
+        Movement.CheckPath(MoveField(state, model), BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true).Cost;
 
     // The enemy models that may still make a free strike at a retreating model: standing, within 1" of it before it
     // moves, not yet used. Rules 1.1 (U130): a free strike is made as the model gets just outside the striker's 1", so
@@ -1371,6 +1478,10 @@ internal static class Board
         if (attacker.Status != ModelStatus.Standing)
         {
             return Refuse(ReasonCode.ModelNotStanding, "A Down model cannot fight.");
+        }
+        if (Spurns(state, attacker.Id, target.Id))
+        {
+            return Refuse(ReasonCode.TargetSpurned, "Call of the Flesh: this model cannot target that caster with an attack this Turn.");
         }
         var grind = weapon == ModelProfile.GrindWeapon;
         // Roster stage R6d (U120): a Trample ACTION is the same kind of ACTION attack, at any Down enemy.

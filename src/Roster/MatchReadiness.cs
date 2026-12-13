@@ -153,6 +153,27 @@ public sealed record ReadyModel(
     // Rules 1.1 Court, Envy (U166): the Coveted Position spell (cost 2).
     public bool CovetedPosition { get; init; }
 
+    // Rules 1.1 Court, Pride (U181): the Too Proud to Fall spell (cost 2).
+    public bool TooProud { get; init; }
+
+    // Rules 1.1 Court, Pride (U182): the Light of Samael spell (cost 2).
+    public bool LightOfSamael { get; init; }
+
+    // Rules 1.1 Court, Wrath (U183): Charge of Hatred (charges as Movement 12", no Charge Bonus roll).
+    public bool ChargeOfHatred { get; init; }
+
+    // Rules 1.1 Court, Sloth (U184): the Charm of Acedia spell (cost 1).
+    public bool CharmOfAcedia { get; init; }
+
+    // Rules 1.1 Court, Lust (U185): Forbidden Pleasures (3 BLOOD MARKERS on a non-DEMONIC friend before deployment).
+    public bool ForbiddenPleasures { get; init; }
+
+    // Rules 1.1 Court, Sloth (U186): Daemonium Meridianum (enemies treat ground within 6" as DIFFICULT TERRAIN).
+    public bool Daemonium { get; init; }
+
+    // Rules 1.1 Court, Lust (U187): the Call of the Flesh spell (cost 2).
+    public bool CallOfTheFlesh { get; init; }
+
     // Rules 1.1 Court, Lust (U166): the Exquisite Pain spell (cost 1-2).
     public bool ExquisitePain { get; init; }
 
@@ -361,7 +382,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("tooProud", m.TooProud), ("lightOfSamael", m.LightOfSamael), ("chargeOfHatred", m.ChargeOfHatred), ("charmOfAcedia", m.CharmOfAcedia), ("forbiddenPleasures", m.ForbiddenPleasures), ("daemonium", m.Daemonium), ("callOfTheFlesh", m.CallOfTheFlesh), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -477,6 +498,16 @@ public static class MatchReadiness
         ["what-is-yours-is-mine"] = new(),
         ["exquisite-pain"] = new(),
         ["coveted-position"] = new(),
+        // Rules 1.1 Court, Greed (U180): Body of Gold adds GOLEM (its keyword, played as a trait).
+        ["body-of-gold"] = new(),
+        // Rules 1.1 Court variant powers (U181-U187): played through their flags.
+        ["too-proud-to-fall"] = new(),
+        ["light-of-samael"] = new(),
+        ["charge-of-hatred"] = new(),
+        ["charm-of-acedia"] = new(),
+        ["forbidden-pleasures"] = new(),
+        ["daemonium-meridianum"] = new(),
+        ["call-of-the-flesh"] = new(),
         ["kavass"] = new(MeleeTo: 0),
     };
 
@@ -817,7 +848,7 @@ public static class MatchReadiness
                 Grenade = grenade is null ? null : Ready(grenade, ranged: true, who, without),
                 Negates = [.. NegateNames.Where(n => negates.Contains(n.Key)).Select(n => n.Value)],
                 // Roster stage R6c (U119): a model with Memento Mori can never be TOUGH.
-                Traits = [.. TraitNames.Where(t => traits.Contains(t) && !(t == "Tough" && abilities.Contains(MementoMori)))],
+                Traits = [.. TraitNames.Where(t => traits.Contains(t) && !(t == "Tough" && (abilities.Contains(MementoMori) || traits.Contains("Golem"))))],
                 InjuryDiceTaken = Dice(injuryTaken + (abilities.Contains(Corpulent) ? -2 : 0) + (abilities.Contains(ArtificialLife) ? -1 : 0) + (model.Upgrades.Contains("lesser-mark-of-cain") ? -1 : 0), who, "INJURY DICE against it", without),
                 MeleeInjuryBonus = MeleeInjury(meleeInjury, who, without),
                 KeepsGoingAfterRisky = keepsGoing,
@@ -861,6 +892,13 @@ public static class MatchReadiness
                 Hides = abilities.Contains(HideAbility),
                 Mehteran = upgradeMehteran || abilities.Contains(Mehteran),
                 CovetedPosition = model.Upgrades.Contains("coveted-position"),
+                TooProud = model.Upgrades.Contains("too-proud-to-fall"),
+                LightOfSamael = model.Upgrades.Contains("light-of-samael"),
+                ChargeOfHatred = model.Upgrades.Contains("charge-of-hatred"),
+                CharmOfAcedia = model.Upgrades.Contains("charm-of-acedia"),
+                ForbiddenPleasures = model.Upgrades.Contains("forbidden-pleasures"),
+                Daemonium = model.Upgrades.Contains("daemonium-meridianum"),
+                CallOfTheFlesh = model.Upgrades.Contains("call-of-the-flesh"),
                 ExquisitePain = model.Upgrades.Contains("exquisite-pain"),
                 StealsMarkers = model.Upgrades.Contains("what-is-yours-is-mine"),
                 EaterOfTheFlesh = model.Upgrades.Contains("eater-of-the-flesh"),
@@ -1212,12 +1250,14 @@ public static class MatchReadiness
         ["PILGRIM"] = "Pilgrim",
         // Rules 1.1 (U146): the Combat Engineer and the Sapper never set off a MINED piece.
         ["NEGATE MINED"] = "NegateMined",
+        // Rules 1.1 GOLEM (U180): Body of Gold, the Scripture Guardian.
+        ["GOLEM"] = "Golem",
         // Rules 1.1 (U163): what the Al-inbiq Kit mends.
         ["ARTIFICIAL"] = "Artificial",
     };
 
     // The engine's trait names in its order (Rules.Core ModelTraits).
-    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined", "Artificial"];
+    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined", "Artificial", "Golem"];
 
     // What a model takes from its keywords and battlekit: NEGATE values and traits.
     private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits);
@@ -1238,6 +1278,12 @@ public static class MatchReadiness
         if (TraitKeywords.TryGetValue(k.Id == "NEGATE" ? $"NEGATE {k.Text}" : k.Id, out var trait))
         {
             gains.Traits.Add(trait);
+            // Rules 1.1 GOLEM (U180): it has NEGATE FEAR and NEGATE GAS.
+            if (trait == "Golem")
+            {
+                gains.Traits.Add("NegateFear");
+                AddNegate(new KeywordUse("NEGATE", null, "GAS"), gains.Negates);
+            }
             return true;
         }
         // MERCENARY (U168) changes nothing in a match: the Faction Special Rules go by faction keywords it lacks.

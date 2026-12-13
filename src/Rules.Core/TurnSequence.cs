@@ -215,6 +215,13 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.ForbiddenPleasures:
+                if (Reducer.PleasureGiver(state) is { } giver)
+                {
+                    commands.AddRange(Reducer.PleasureTargets(state, giver).Select(t => new GivePleasures(pending.Seat, t)));
+                    commands.Add(new GivePleasures(pending.Seat, null));
+                }
+                break;
             case DecisionKind.HuntPicks:
             {
                 // Hunt for Heroes (U178): a Mark while fewer than three are named, or the Asset, which ends the picks.
@@ -251,6 +258,10 @@ public static partial class TurnSequence
             case DecisionKind.OracleCloak:
                 commands.Add(new CloakInjury(pending.Seat));
                 commands.Add(new KeepInjury(pending.Seat));
+                break;
+            case DecisionKind.TooProud:
+                commands.Add(new StandProud(pending.Seat));
+                commands.Add(new FallDown(pending.Seat));
                 break;
             case DecisionKind.TimeSlip:
                 commands.AddRange(Board.SlipPoints(state, state.FindModel(state.SlipOwed!.Value)!).Select(at => new SlipAway(pending.Seat, at)));
@@ -306,7 +317,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend or NameSplitTarget or DeclineSplit or SplitThroughTime)
+        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend or NameSplitTarget or DeclineSplit or SplitThroughTime)
         {
             return ValidateChoice(state, command);
         }
@@ -337,6 +348,12 @@ public static partial class TurnSequence
             if (command is ChoosePriority priority && !Board.ScenarioOf(state)!.ObjectiveIds.Contains(priority.Objective))
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
+            }
+            // Rules 1.1 Forbidden Pleasures (U185).
+            if (command is GivePleasures pleasures && pleasures.Target is { } pick
+                && !(Reducer.PleasureGiver(state) is { } giver && Reducer.PleasureTargets(state, giver).Contains(pick)))
+            {
+                return new(ReasonCode.InvalidChoice, "Forbidden Pleasures picks a model of your warband without DEMONIC.", Spells.Ref);
             }
             // Hunt for Heroes (U178).
             if (command is ChooseMark mark && !Scenarios.HuntForHeroes.MarkCandidates(state, mark.Seat).Contains(mark.Model))
@@ -387,10 +404,20 @@ public static partial class TurnSequence
         }
 
         // Hateful (U125): until it has taken its Charge ACTION, the active model's player can send only that charge.
+        // Call of the Flesh (U187) uses the same: a lured model within 12" of its caster must charge it.
         if (state.MustCharge is { } mustCharge && state.ActiveModel is { } hateful && ActingSeat(command) == state.FindModel(hateful)!.Seat
             && !(command is ChargeModel forced && forced.Model == hateful && forced.Target == mustCharge))
         {
-            return new(ReasonCode.MustCharge, $"Hateful: {hateful} must first take a Charge ACTION at {mustCharge}, the closest enemy it can charge.", Board.RefHateful);
+            return state.Lured == hateful
+                ? new(ReasonCode.MustCharge, $"Call of the Flesh: {hateful} must first take a Charge ACTION at {mustCharge}.", Spells.Ref)
+                : new(ReasonCode.MustCharge, $"Hateful: {hateful} must first take a Charge ACTION at {mustCharge}, the closest enemy it can charge.", Board.RefHateful);
+        }
+        // Call of the Flesh (U187): a lured model within 1" of an enemy must first Retreat (or end its activation).
+        if (state.Lured is { } luredModel && state.ActiveModel == luredModel && state.Actions == ActionsTaken.None && state.MustCharge is null
+            && state.FindModel(luredModel) is { Status: ModelStatus.Standing } luredState && Board.IsEngaged(state, luredState) && ActingSeat(command) == luredState.Seat
+            && command is not (RetreatModel or EndActivation))
+        {
+            return new(ReasonCode.MustCharge, $"Call of the Flesh: {luredModel} must first Retreat.", Spells.Ref);
         }
 
         // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given (or its player ends the command).
@@ -540,7 +567,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -559,6 +586,7 @@ public static partial class TurnSequence
         LayMines => DecisionKind.LayMines,
         ChoosePriority => DecisionKind.TopPriority,
         ChooseMark or ChooseAsset => DecisionKind.HuntPicks,
+        GivePleasures => DecisionKind.ForbiddenPleasures,
         PlaceCache => DecisionKind.PlaceCache,
         Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
@@ -575,6 +603,7 @@ public static partial class TurnSequence
         ChoosePriority c => c.Seat,
         ChooseMark c => c.Seat,
         ChooseAsset c => c.Seat,
+        GivePleasures c => c.Seat,
         PlaceCache c => c.Seat,
         Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
@@ -628,6 +657,9 @@ public static partial class TurnSequence
             case DetonateDemo c:
                 ExecuteDetonate(run, c);
                 break;
+            case CastHex { Spell: SpellKind.LightOfSamael } c:
+                ExecuteSamael(run, c, dice);
+                break;
             case ShootCloud c:
                 ExecuteShootCloud(run, c, dice);
                 break;
@@ -642,6 +674,9 @@ public static partial class TurnSequence
                 break;
             case ChooseMark c:
                 run.Emit(new MarkChosen(c.Seat, c.Model));
+                break;
+            case GivePleasures c:
+                run.Emit(new PleasuresGiven(Reducer.PleasureGiver(run.State)!.Id, c.Target));
                 break;
             case ChooseAsset c:
                 run.Emit(new AssetChosen(c.Seat, c.Model));
@@ -669,7 +704,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
                 ExecuteBoard(run, command);
                 break;
             // Rules 1.1 (U153): a commanded Chain Fiend's player ends its command, not the caster's activation.
@@ -770,6 +805,15 @@ public static partial class TurnSequence
             return true;
         }
 
+        // Rules 1.1 Call of the Flesh (U187): the lured model's first ACTION, a Move straight at its caster.
+        if (Reducer.LureMoveDue(s))
+        {
+            var lured = s.FindModel(s.Lured!.Value)!;
+            var caster = s.FindModel(s.Spurned.First(p => p.Model == lured.Id).Caster)!;
+            run.Emit(new LureMoved(lured.Id, caster.Id, lured.Position!.Value, Board.LureEnd(s, lured, caster)));
+            return true;
+        }
+
         // Rules 1.1 (U161): Left-Hand Path was cast: its player says where the model reappears.
         if (s.Vanishing is { } vanisher && s.Pending is null)
         {
@@ -865,6 +909,12 @@ public static partial class TurnSequence
 
     private static bool AdvanceDeployment(Run run, MatchState s, IDiceSource dice)
     {
+        if (Reducer.PleasureGiver(s) is { } giver)
+        {
+            // Rules 1.1 Forbidden Pleasures (U185): at the start of the game, before deployment.
+            run.Emit(new DecisionRequested(DecisionKind.ForbiddenPleasures, giver.Seat));
+            return true;
+        }
         if (s.DeploymentFirst is null && s.Attacker is { } defended && !s.MinesLaid)
         {
             // Trench Warfare: before any model is deployed the defender sets up the Mine Markers (p. 162).

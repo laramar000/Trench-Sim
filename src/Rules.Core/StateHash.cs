@@ -50,7 +50,7 @@ public static class StateHash
         Line(sb, "activeModel", state.ActiveModel?.Value);
         Line(sb, "moraleFirst", state.MoraleFirst);
         Line(sb, "pending", state.Pending is { } p ? $"{p.Kind}:{p.Seat}" : null);
-        Line(sb, "actions", (int)state.Actions);
+        Line(sb, "actions", (long)state.Actions);
         Line(sb, "movementHalved", state.MovementHalved);
         Line(sb, "scoredTurn", state.ScoredTurn);
         Line(sb, "inProgress", state.InProgress is { } r
@@ -98,7 +98,7 @@ public static class StateHash
         // Rules 1.1 (U139): set only for a model with Living Battering Ram.
         if (state.ActionsAtCharge != ActionsTaken.None)
         {
-            Line(sb, "actionsAtCharge", (int)state.ActionsAtCharge);
+            Line(sb, "actionsAtCharge", (long)state.ActionsAtCharge);
         }
         // Rules 1.1 (U143): only while a Time Slip is offered.
         if (state.SlipOwed is { } slip)
@@ -131,9 +131,33 @@ public static class StateHash
             Line(sb, "clawsUsed", string.Join(";", state.ClawsUsed.Select(m => m.Value)));
         }
         // Rules 1.1 (U159): only while set.
+        if (state.Charm is { } charm)
+        {
+            Line(sb, "charm", $"{charm.Model.Value}:{(long)charm.At}");
+        }
+        if (!state.PleasuresGiven.IsDefaultOrEmpty)
+        {
+            Line(sb, "pleasuresGiven", string.Join(";", state.PleasuresGiven.Select(m => m.Value)));
+        }
+        if (state.Lure is { } lure)
+        {
+            Line(sb, "lure", lure.Value);
+        }
+        if (state.Lured is { } lured)
+        {
+            Line(sb, "lured", lured.Value);
+        }
+        if (!state.Spurned.IsDefaultOrEmpty)
+        {
+            Line(sb, "spurned", string.Join(";", state.Spurned.Select(p => $"{p.Model.Value}>{p.Caster.Value}")));
+        }
+        if (state.CharmUsed)
+        {
+            Line(sb, "charmUsed", "yes");
+        }
         if (state.Foreseen is { } seen)
         {
-            Line(sb, "foreseen", $"{seen.Target.Value}:{string.Join(",", seen.Injury.Dice.Rolled)}/{string.Join(",", seen.Injury.Dice.Kept)}:{seen.Injury.NetDice}:{seen.Injury.Modifier}:{seen.Injury.TargetAlreadyDown}:{seen.Asked}:{seen.Cloaked}");
+            Line(sb, "foreseen", $"{seen.Target.Value}:{string.Join(",", seen.Injury.Dice.Rolled)}/{string.Join(",", seen.Injury.Dice.Kept)}:{seen.Injury.NetDice}:{seen.Injury.Modifier}:{seen.Injury.TargetAlreadyDown}:{seen.Asked}:{seen.Cloaked}" + (seen.ProudAsked ? $":proud={seen.Proud}" : ""));
         }
         if (state.Vanishing is { } vanishing)
         {
@@ -171,7 +195,7 @@ public static class StateHash
         }
         if (state.Commanded is { } command)
         {
-            Line(sb, "commanded", $"{command.Caster.Value}>{command.Fiend.Value}:{command.Order?.ToString() ?? "-"}:{(int)command.Actions}:{command.Aiming}:{command.CounterCharging}:{command.MovementHalved}:{(int)command.ActionsAtCharge}:{command.MustCharge?.Value ?? "-"}:{command.ShotWeapon}:{(command.Split is { } cs ? $"{cs.Model.Value}:{cs.First.Value}:{cs.Second.Value}:{cs.Weapon}:{Bool(cs.Fought)}" : "-")}");
+            Line(sb, "commanded", $"{command.Caster.Value}>{command.Fiend.Value}:{command.Order?.ToString() ?? "-"}:{(long)command.Actions}:{command.Aiming}:{command.CounterCharging}:{command.MovementHalved}:{(long)command.ActionsAtCharge}:{command.MustCharge?.Value ?? "-"}:{command.ShotWeapon}:{(command.Split is { } cs ? $"{cs.Model.Value}:{cs.First.Value}:{cs.Second.Value}:{cs.Weapon}:{Bool(cs.Fought)}" : "-")}");
         }
         if (!state.MarkersOwed.IsDefaultOrEmpty)
         {
@@ -419,6 +443,13 @@ public static class StateHash
             + (p.Hides ? ",hides=yes" : "")
             + (p.Mehteran ? ",mehteran=yes" : "")
             + (p.CovetedPosition ? ",covetedposition=yes" : "")
+            + (p.TooProud ? ",tooproud=yes" : "")
+            + (p.LightOfSamael ? ",lightofsamael=yes" : "")
+            + (p.ChargeOfHatred ? ",chargeofhatred=yes" : "")
+            + (p.CharmOfAcedia ? ",charmofacedia=yes" : "")
+            + (p.ForbiddenPleasures ? ",forbiddenpleasures=yes" : "")
+            + (p.Daemonium ? ",daemonium=yes" : "")
+            + (p.CallOfTheFlesh ? ",calloftheflesh=yes" : "")
             + (p.ExquisitePain ? ",exquisitepain=yes" : "")
             + (p.StealsMarkers ? ",stealsmarkers=yes" : "")
             + (p.EaterOfTheFlesh ? ",eateroftheflesh=yes" : "")

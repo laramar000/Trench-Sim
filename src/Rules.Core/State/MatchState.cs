@@ -39,6 +39,8 @@ public enum DecisionKind
     HuntPicks,                 // Hunt for Heroes (U178): after deployment the seat secretly names its Marks, then its Asset
     SplitTarget,               // a Temporal Assassin's Charge Bonus is rolled: name a second target (split through time)? (rules 1.1, U149)
     SplitPlace,                // a Temporal Assassin's first Fight is over: where it reappears by its second target (rules 1.1, U149)
+    TooProud,                  // a model with Too Proud to Fall is about to be taken Down: cast it to stay standing (rules 1.1, U181)
+    ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -79,7 +81,7 @@ public sealed record SeatState(
 public sealed record RollOffResult(Events.RollOffPurpose Purpose, Seat Winner);
 
 [Flags]
-public enum ActionsTaken
+public enum ActionsTaken : long
 {
     None = 0,
     Move = 1,
@@ -113,6 +115,9 @@ public enum ActionsTaken
     CovetedPosition = 268435456, // rules 1.1 Coveted Position, a Cast Spell ACTION (U166)
     ClaimRelic = 536870912, // Relic Hunt Claim Reliquary ACTION (U177)
     Demolition = 1073741824, // Don't Breathe Place or Detonate Demo Charge ACTION (U179)
+    LightOfSamael = 1L << 31, // rules 1.1 Light of Samael, a Cast Spell ACTION (U182)
+    CharmOfAcedia = 1L << 32, // rules 1.1 Charm of Acedia, a Cast Spell ACTION (U184)
+    CallOfTheFlesh = 1L << 33, // rules 1.1 Call of the Flesh, a Cast Spell ACTION (U187)
 }
 
 public enum RollStage
@@ -135,6 +140,7 @@ public enum RollStage
     Scatter,     // a SCATTER attack missed: the opponent picks where it lands, or it is a miss after all (roster stage R4c)
     ChargeCarryOn, // the charge stopped in contact and may carry on (p. 37, U124); DashPath holds the legs, its player chooses
     DiveRoll,    // the Risky Success Roll of a Diving Charge (U173); the charge move follows
+    HatredRoll,  // rules 1.1 Charge of Hatred (U183): the Risky Success Roll before a charge not at the nearest enemy in sight
 }
 
 // Roster stage R5h (U113): what a successful Treat ACTION does (p. 84).
@@ -259,6 +265,10 @@ public enum SpellKind
     WhatIsYours, // rules 1.1 Envy (U166)
     ExquisitePain, // rules 1.1 Lust (U166)
     CovetedPosition, // rules 1.1 Envy (U166)
+    TooProud, // rules 1.1 Pride, Too Proud to Fall (U181)
+    LightOfSamael, // rules 1.1 Pride (U182)
+    CharmOfAcedia, // rules 1.1 Sloth (U184)
+    CallOfTheFlesh, // rules 1.1 Lust (U187)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
@@ -481,6 +491,25 @@ public sealed record MatchState
     // it this Turn (once per Turn). Hashed when set.
     public Foresight? Foreseen { get; init; }
 
+    // Rules 1.1 Charm of Acedia (U184): the caster whose next ACTION's first Success Roll is an automatic Success, and the
+    // ACTIONs it had taken when it cast it (any later ACTION finished without such a roll uses the charm up). CharmUsed:
+    // the charm has just been used; the next event is the automatic roll.
+    public CharmState? Charm { get; init; }
+
+    // Rules 1.1 Forbidden Pleasures (U185): the models whose pick has been made, before deployment.
+    public ImmutableArray<ModelId> PleasuresGiven { get; init; } = [];
+
+    // Rules 1.1 Call of the Flesh (U187): Lure, the caster whose spell waits for the next enemy model to activate;
+    // Lured, that model, while its first ACTION is still to come; Spurned, the models that cannot target their caster with
+    // a Ranged or Melee Attack for the rest of the Turn (model, caster).
+    public ModelId? Lure { get; init; }
+
+    public ModelId? Lured { get; init; }
+
+    public ImmutableArray<(ModelId Model, ModelId Caster)> Spurned { get; init; } = [];
+
+    public bool CharmUsed { get; init; }
+
     public ImmutableArray<ModelId> CloaksUsed { get; init; } = [];
 
     // Rules 1.1 (U161): the model that cast Left-Hand Path for its Move or Dash, until its player says where it reappears.
@@ -533,7 +562,11 @@ public sealed record MatchState
 
 // Rules 1.1 (U159): the Injury Roll rolled for Target before its player answers the Oracle Beast Cloak question; Asked
 // once answered, Cloaked when the spell was cast (the result becomes No Effect).
-public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false);
+// Rules 1.1 (U181): ProudAsked, Too Proud to Fall has been asked about this roll; Proud, it was cast (the Down result is
+// ignored, its markers stay).
+public sealed record CharmState(ModelId Model, ActionsTaken At);
+
+public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false, bool ProudAsked = false, bool Proud = false);
 
 // U175: a model taken Down within 1" of a ledge, owed its ledge Success Roll; Cause is the enemy model that took it Down.
 public sealed record LedgeOwed(ModelId Model, ModelId? Cause);

@@ -336,7 +336,7 @@ public static partial class TurnSequence
         {
             return rejection;
         }
-        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition))
+        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.LightOfSamael or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh))
         {
             return new(ReasonCode.NoSuchAction, "That spell is not cast at a model this way.", Spells.Ref);
         }
@@ -351,6 +351,11 @@ public static partial class TurnSequence
         if (state.Actions.HasFlag(Reducer.SpellAction(c.Spell)))
         {
             return new(ReasonCode.SpellNotReady, $"{Spells.Name(c.Spell)} has already been cast this activation.", Spells.Ref);
+        }
+        if (c.Spell is SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh)
+        {
+            // Rules 1.1 (U184): cast on the caster itself (its next ACTION).
+            return c.Target != c.Caster || c.Blessing ? new(ReasonCode.NotACandidate, $"{Spells.Name(c.Spell)} is cast with no target (send the caster itself).", Spells.Ref) : null;
         }
         return c.Blessing && c.Spell != SpellKind.WhatIsYours
             ? new(ReasonCode.NotACandidate, "Only What is Yours is Mine takes a BLESSING MARKER.", Spells.Ref)
@@ -459,6 +464,9 @@ public static partial class TurnSequence
 
     public static IReadOnlyList<ModelId> OrthodoxyStands(MatchState state, ModelId model) =>
         state.FindModel(model) is { } m ? Reducer.OrthodoxyStands(state, m) : [];
+
+    // Rules 1.1 Forbidden Pleasures (U185): the model whose pick is asked for now, if any.
+    public static ModelId? PleasureGiver(MatchState state) => Reducer.PleasureGiver(state)?.Id;
 
     public static string? HandsRefusal(MatchState state, ModelId model, ModelId target) =>
         state.FindModel(model) is { } m ? Reducer.HandsRefusal(state, m, target) : "There is no such model.";
@@ -856,6 +864,8 @@ public static partial class TurnSequence
             SplitThroughTime c => (DecisionKind.SplitPlace, c.Seat),
             CloakInjury c => (DecisionKind.OracleCloak, c.Seat),
             KeepInjury c => (DecisionKind.OracleCloak, c.Seat),
+            StandProud c => (DecisionKind.TooProud, c.Seat),
+            FallDown c => (DecisionKind.TooProud, c.Seat),
             VanishTo c => (DecisionKind.VanishTo, c.Seat),
             SpendBlessings c => (DecisionKind.SpendBlessings, c.Seat),
             PervertLaw c => (DecisionKind.Perversion, c.Seat),
@@ -1167,6 +1177,15 @@ public static partial class TurnSequence
             case KeepInjury:
                 run.Emit(new SpellDeclined(state.Foreseen!.Target, SpellKind.OracleCloak));
                 break;
+            case StandProud:
+            {
+                var proud = state.Foreseen!.Target;
+                run.Emit(new SpellCast(proud, SpellKind.TooProud, 2, Reducer.SinsFor(state, proud, 2)!.Value));
+                break;
+            }
+            case FallDown:
+                run.Emit(new SpellDeclined(state.Foreseen!.Target, SpellKind.TooProud));
+                break;
             case VanishTo c:
             {
                 var vanisher = state.FindModel(state.Vanishing!.Value)!;
@@ -1227,6 +1246,11 @@ public static partial class TurnSequence
             case CastHex c:
                 run.Emit(new SpellCast(c.Caster, c.Spell, c.Cost, Reducer.SinsFor(state, c.Caster, c.Cost)!.Value));
                 run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing));
+                if (c.Spell == SpellKind.CallOfTheFlesh)
+                {
+                    // Rules 1.1 (U187): the caster's activation ends at once.
+                    run.Emit(new ActivationEnded(c.Caster, ActivationEndReason.Spell));
+                }
                 break;
             case RainBlood c:
             {
@@ -1295,7 +1319,7 @@ public static partial class TurnSequence
             case RollStage.DashRoll:
             {
                 // A Dash is always a Risky Success Roll (p. 34); spent markers are penalty dice.
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
                 run.Emit(new DashRolled(progress.Actor, check));
                 // Roster stage R5d (U108): unless the model keeps going after a failed Risky roll.
                 if (run.State.MustEndActivation)
@@ -1308,7 +1332,7 @@ public static partial class TurnSequence
             {
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
-                var roll = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: false);
+                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: false);
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1317,7 +1341,7 @@ public static partial class TurnSequence
                 // Roster stage R6b (U118): an Aim or Fortify ACTION is a Risky Success Roll; spent markers are penalty dice.
                 // Roster stage R6e (U121): Laying on of Hands never Risky (1.1, U127); Enforced Orthodoxy stands up the Down
                 // friends within 8", Laying on of Hands removes 1 BLOOD MARKER (3 on a Critical).
-                var roll = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: Reducer.SelfActionRisky(s, actor, progress.SelfAction));
+                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Reducer.SelfActionRisky(s, actor, progress.SelfAction));
                 var helped = roll.Outcome != SuccessOutcome.Failure;
                 run.Emit(new SelfActionRolled(progress.Actor, progress.SelfAction, roll)
                 {
@@ -1335,7 +1359,7 @@ public static partial class TurnSequence
             case RollStage.TreatRoll:
             {
                 // Roster stage R5h (U113): a Treat is a Risky Success Roll (p. 84); spent markers are penalty dice.
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
                 var choice = progress.TreatStandUp ? TreatChoice.StandUp : TreatChoice.RemoveMarker;
                 var treated = check.Outcome != SuccessOutcome.Failure && Reducer.TreatRefusal(s, actor, progress.Target!.Value, choice) is null;
                 run.Emit(new TreatRolled(progress.Actor, progress.Target!.Value, choice, check, treated));
@@ -1361,7 +1385,7 @@ public static partial class TurnSequence
             case RollStage.ClimbRoll:
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
                 run.Emit(new SideClimbRolled(progress.Actor, check));
                 if (run.State.MustEndActivation && run.State.InProgress is null)
                 {
@@ -1391,7 +1415,7 @@ public static partial class TurnSequence
             {
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: AttackDice.Risky(gun, AttackKind.Ranged));
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: AttackDice.Risky(gun, AttackKind.Ranged));
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1450,7 +1474,7 @@ public static partial class TurnSequence
             }
             case RollStage.FightRoll:
             {
-                var check = SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice,
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice,
                     risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
@@ -1503,8 +1527,18 @@ public static partial class TurnSequence
             }
             case RollStage.DiveRoll:
                 // U173: a Diving Charge is a Risky Success Roll (p. 41); spent markers are penalty dice.
-                run.Emit(new DiveRolled(progress.Actor, SuccessRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
+                run.Emit(new DiveRolled(progress.Actor, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
                 return true;
+            case RollStage.HatredRoll:
+            {
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                run.Emit(new HatredRolled(progress.Actor, check));
+                if (run.State.MustEndActivation)
+                {
+                    EndForRisky(run, progress.Actor);
+                }
+                return true;
+            }
             case RollStage.ChargeCarryOn:
                 // U124: the charging model's player chooses whether it carries on.
                 run.Emit(new DecisionRequested(DecisionKind.CarryOnCharge, actor.Seat));
@@ -1546,14 +1580,25 @@ public static partial class TurnSequence
                     run.Emit(new DecisionRequested(DecisionKind.OracleCloak, target.Seat));
                     return true;
                 }
+                // Rules 1.1 (U181): a roll that would take a Too Proud to Fall caster Down is shown, then its player chooses.
+                if (s.Foreseen is not ({ Cloaked: true } or { ProudAsked: true }) && Reducer.ProudReady(s, target, injury, progress.Bloodbath))
+                {
+                    if (s.Foreseen is null)
+                    {
+                        run.Emit(new InjuryForeseen(target.Id, injury));
+                    }
+                    run.Emit(new DecisionRequested(DecisionKind.TooProud, target.Seat));
+                    return true;
+                }
                 var cloak = s.Foreseen is { Cloaked: true };
                 var rolled = new InjuryRolled(actor.Id, target.Id, injury)
                 {
                     Bloodbath = progress.Bloodbath,
                     ExtraMarkers = AttackDice.ExtraMarkers(weapon, progress.Kind, s.Setup!.ProfileOf(target.Id)!),
-                    Tough = !cloak && Reducer.ToughSaves(s, target, injury.Outcome),
+                    Tough = !cloak && Reducer.ToughSaves(s, target, injury.Outcome, progress.Bloodbath),
                     Spared = !cloak && Reducer.MementoSaves(s, target, injury.Outcome),
                     Cloaked = cloak,
+                    Proud = s.Foreseen is { Proud: true },
                 };
                 rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
                 // Rules 1.1 (U150): Mortal Suffering.
@@ -1780,6 +1825,44 @@ public static partial class TurnSequence
         {
             run.Emit(new MatchEnded(model.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
         }
+    }
+
+    // Rules 1.1 (U182): Light of Samael's Injury Roll, then the drive back.
+    private static void ExecuteSamael(Run run, CastHex c, IDiceSource dice)
+    {
+        run.Emit(new SpellCast(c.Caster, c.Spell, c.Cost, Reducer.SinsFor(run.State, c.Caster, c.Cost)!.Value));
+        var s = run.State;
+        var target = s.FindModel(c.Target)!;
+        var caster = s.FindModel(c.Caster)!;
+        var injury = InjuryRoll.Roll(dice, 0, 0, [s.Setup!.ProfileOf(target.Id)!.Armour], target.Status == ModelStatus.Down);
+        var burned = new SamaelBurned(c.Caster, c.Target, injury)
+        {
+            Tough = Reducer.ToughSaves(s, target, injury.Outcome),
+            Spared = Reducer.MementoSaves(s, target, injury.Outcome),
+        };
+        burned = burned with { Warded = Reducer.Wards(s, target, burned.ResultMarkers) };
+        burned = burned with { Suffering = s.Setup.ProfileOf(c.Caster)!.MortalSuffering && burned.PlacedMarkers > 0 };
+        if (burned.Result != InjuryOutcome.OutOfAction && Board.DrivenBySamael(s, target) && Board.BodyOf(s, caster) is { } from)
+        {
+            var driven = dice.RollD6();
+            burned = burned with { Driven = driven, DrivenTo = Scenarios.DontBreathe.BlownTo(s, target, from.Centre, driven) };
+        }
+        run.Emit(burned);
+        if (run.State.Phase != Phase.Ended && run.State.FindModel(target.Id)!.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, target.Seat))
+        {
+            run.Emit(new MatchEnded(target.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+        }
+    }
+
+    // A Success Roll for the model in progress; Charm of Acedia (U184) makes the first of its next ACTION automatic.
+    private static SuccessRollResult Rolled(Run run, ModelId actor, IDiceSource dice, int bonus, int penalty, bool risky)
+    {
+        if (run.State.Charm is { } charm && charm.Model == actor && run.State.ActiveModel == actor)
+        {
+            run.Emit(new CharmUsed(actor));
+            return SuccessRoll.Automatic(bonus, penalty, risky);
+        }
+        return SuccessRoll.Roll(dice, bonus, penalty, risky);
     }
 
     private static void EndIfFallen(Run run, ModelState model)

@@ -37,6 +37,9 @@ public enum ActivationEndReason
 
     // Roster stage R2b: after an attack with a RELOAD weapon (p. 56).
     Reload,
+
+    // Rules 1.1 Call of the Flesh (U187): casting it ends the caster's activation.
+    Spell,
 }
 
 public sealed record ActivationEnded(ModelId Model, ActivationEndReason Reason) : GameEvent;

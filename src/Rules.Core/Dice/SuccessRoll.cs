@@ -26,6 +26,10 @@ public sealed record SuccessRollResult
     public bool Risky { get; }
     public SuccessOutcome Outcome => SuccessRoll.Classify(Dice.Total);
 
+    // Rules 1.1 Charm of Acedia (U184): an automatic Success, no dice rolled. Dice then holds a stand-in record (kept 4 and
+    // 3, any extra dice the net dice need at the far end) so the result keeps its form; left out when false.
+    public bool Automatic { get; init; }
+
     // A failed Risky roll ends the model's activation (or the ACTION, outside an activation).
     // Applying that is the turn sequence's job; this only reports it.
     public bool RiskyFailure => Risky && Outcome == SuccessOutcome.Failure;
@@ -43,6 +47,15 @@ public static class SuccessRoll
         var net = RollRecord.NetDice(bonusDice, penaltyDice);
         var record = RollRecord.RollAndKeep(dice, KeptDice, net);
         return new SuccessRollResult(record, net, risky);
+    }
+
+    // Rules 1.1 Charm of Acedia (U184): an automatic Success with no dice rolled.
+    public static SuccessRollResult Automatic(int bonusDice = 0, int penaltyDice = 0, bool risky = false)
+    {
+        var net = RollRecord.NetDice(bonusDice, penaltyDice);
+        var rolled = new List<int> { 4, 3 };
+        rolled.AddRange(Enumerable.Repeat(net >= 0 ? 1 : 6, Math.Abs(net)));
+        return new SuccessRollResult(new RollRecord(rolled, [4, 3]), net, risky) { Automatic = true };
     }
 
     public static SuccessOutcome Classify(int total) => total switch

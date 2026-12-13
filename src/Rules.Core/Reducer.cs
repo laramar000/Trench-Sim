@@ -50,6 +50,10 @@ public static class Reducer
                 "A Hateful model must take its Charge ACTION at the closest enemy it can charge before anything else.");
         }
         state = ForgoAttacks(state, e);
+        // Rules 1.1 Charm of Acedia (U184): an automatic Success only straight after the charm is used.
+        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed, "A roll is an automatic Success only by Charm of Acedia, straight after it is used.");
+        Require(!state.CharmUsed || CheckOf(e) is { Automatic: true }, "A Charm of Acedia that is used makes the next Success Roll automatic.");
+        state = state.CharmUsed ? state with { CharmUsed = false } : state;
 
         var next = e switch
         {
@@ -168,10 +172,15 @@ public static class Reducer
             DiveDeclared x => OnDiveDeclared(state, x),
             DiveDeclined x => OnDiveDeclined(state, x),
             DiveRolled x => OnDiveRolled(state, x),
+            HatredRolled x => OnHatredRolled(state, x),
+            CharmUsed x => OnCharmUsed(state, x),
+            PleasuresGiven x => OnPleasuresGiven(state, x),
+            LureMoved x => OnLureMoved(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
             HexTaken x => OnHexTaken(state, x),
+            SamaelBurned x => OnSamaelBurned(state, x),
             LedgeRolled x => OnLedgeRolled(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
@@ -186,6 +195,9 @@ public static class Reducer
         next = GutsDue(e, next);
         // U175: a model this event took Down within 1" of a ledge.
         next = LedgesDue(state, e, next);
+        next = CharmLapses(next, e);
+        // Rules 1.1 Call of the Flesh (U187): its first ACTION taken (or its activation over), the lured model is free.
+        next = next.Lured is { } lured && (next.ActiveModel != lured || next.Actions != ActionsTaken.None) ? next with { Lured = null } : next;
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
         next = WarScore(state, next);
         // Supply Raid (U176): 1 VP for each enemy model this event took Out of Action.
@@ -194,6 +206,77 @@ public static class Reducer
         next = DiveScore(state, e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
+    }
+
+    // Rules 1.1 Charm of Acedia (U184): the Success Roll an event carries, if any.
+    internal static SuccessRollResult? CheckOf(GameEvent e) => e switch
+    {
+        DashRolled x => x.Check,
+        SideClimbRolled x => x.Check,
+        RangedSuccessRolled x => x.Check,
+        MeleeSuccessRolled x => x.Check,
+        PointSuccessRolled x => x.Check,
+        TreatRolled x => x.Check,
+        SelfActionRolled x => x.Check,
+        DiveRolled x => x.Check,
+        HatredRolled x => x.Check,
+        _ => null,
+    };
+
+    // The charm lapses when its activation ends or an ACTION after it is over without having used it.
+    private static MatchState CharmLapses(MatchState state, GameEvent e) =>
+        state.Charm is { } charm && !state.CharmUsed && (state.ActiveModel != charm.Model || state.InProgress is null && state.Actions != charm.At && e is not HexTaken)
+            ? state with { Charm = null }
+            : state;
+
+    // Rules 1.1 Forbidden Pleasures (U185): the next model with the ability whose pick is still to be made (in the
+    // match's order), before deployment.
+    internal static ModelState? PleasureGiver(MatchState state) =>
+        state.Phase == Phase.Deployment && state.DeploymentFirst is null
+            ? state.Models.FirstOrDefault(m => state.Setup?.ProfileOf(m.Id)?.ForbiddenPleasures == true && !state.PleasuresGiven.Contains(m.Id))
+            : null;
+
+    // The friends it may pick: models of its warband without DEMONIC.
+    internal static ImmutableArray<ModelId> PleasureTargets(MatchState state, ModelState giver) =>
+        [.. state.Models.Where(m => m.Seat == giver.Seat && m.Status != ModelStatus.OutOfAction && !state.Setup!.ProfileOf(m.Id)!.Traits.HasFlag(ModelTraits.Demonic)).Select(m => m.Id)];
+
+    private static MatchState OnPleasuresGiven(MatchState state, PleasuresGiven e)
+    {
+        var giver = PleasureGiver(state);
+        Require(state.Pending is { Kind: DecisionKind.ForbiddenPleasures } pending && giver is not null && giver.Id == e.Giver && giver.Seat == pending.Seat,
+            "Forbidden Pleasures is used before deployment, once for each model with it, when its player is asked.");
+        Require(e.Target is null || PleasureTargets(state, giver!).Contains(e.Target.Value), "Forbidden Pleasures picks a model of its own warband without DEMONIC.");
+        var next = state with { Pending = null, PleasuresGiven = state.PleasuresGiven.Add(e.Giver) };
+        if (e.Target is { } picked)
+        {
+            var target = next.FindModel(picked)!;
+            var warded = Wards(next, target, 3);
+            next = TurnRules.WithModel(next, target with { WardSpent = target.WardSpent || warded, BloodMarkers = Math.Min(BloodMarkers.Max, target.BloodMarkers + 3 - (warded ? 1 : 0)) });
+        }
+        return next;
+    }
+
+    // Rules 1.1 Call of the Flesh (U187): whether the lured model's first ACTION is the automatic Move at its caster now.
+    internal static bool LureMoveDue(MatchState state) =>
+        state.Lured is { } lured && state.ActiveModel == lured && state.Actions == ActionsTaken.None && state.Pending is null && state.InProgress is null
+        && state.MustCharge is null && state.Retreat is null && state.FindModel(lured) is { Status: ModelStatus.Standing } model && !Board.IsEngaged(state, model)
+        && state.FindModel(state.Spurned.First(s => s.Model == lured).Caster) is { Position: not null };
+
+    private static MatchState OnLureMoved(MatchState state, LureMoved e)
+    {
+        Require(LureMoveDue(state) && state.Lured == e.Model && state.Spurned.Contains((e.Model, e.Caster)), "Only a model answering Call of the Flesh moves at its caster, as its first ACTION.");
+        var model = state.FindModel(e.Model)!;
+        Require(model.Position == e.From && e.At == Board.LureEnd(state, model, state.FindModel(e.Caster)!),
+            "Call of the Flesh: the model moves straight at the caster, as far as it can within its Movement.");
+        var moved = e.At == e.From ? model : model with { Position = e.At, DugInAt = null, Hidden = false };
+        return TurnRules.WithModel(state, moved) with { Actions = state.Actions | ActionsTaken.Move, Lured = null };
+    }
+
+    private static MatchState OnCharmUsed(MatchState state, CharmUsed e)
+    {
+        Require(state.Charm is { } charm && charm.Model == e.Model && state.InProgress is { } p && p.Actor == e.Model && state.Pending is null,
+            "Charm of Acedia is used on its caster's next Success Roll, in the same activation.");
+        return state with { Charm = null, CharmUsed = true };
     }
 
     // Rules 1.1 Absorb (U141): each model this event took Out of Action heals every model with Absorb within 1" of where it
@@ -471,8 +554,10 @@ public static class Reducer
                     ? e is BloodRained rained && rained.Caster == casting.Caster
                     : casting.Spell == SpellKind.Slavemaster
                     ? e is FiendChosen chosen && chosen.Caster == casting.Caster
-                    : casting.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition
+                    : casting.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh
                     ? e is HexTaken hex && hex.Caster == casting.Caster
+                    : casting.Spell == SpellKind.LightOfSamael
+                    ? e is SamaelBurned burned && burned.Caster == casting.Caster
                     : e is RangedAttackDeclared ranged && ranged.Attacker == casting.Caster && ModelProfile.InfernoCost(ranged.Weapon) == casting.Cost
                         || e is PointAttackDeclared point && point.Attacker == casting.Caster && ModelProfile.InfernoCost(point.Weapon) == casting.Cost,
                 "A Cast Spell ACTION's effect follows as soon as the spell is paid for.");
@@ -705,7 +790,7 @@ public static class Reducer
         {
             return new PendingDecision(DecisionKind.SerpentMoon, moonlit.Seat);
         }
-        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
+        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
@@ -796,7 +881,7 @@ public static class Reducer
                 break;
             case DecisionKind.SpendMarkersOnSuccessRoll:
                 var rolling = state.InProgress;
-                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
+                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
                     && state.FindModel(rolling.Actor) is { Markers: > 0 } holder
                     && holder.Seat.Opponent() == e.Seat, "Only the rolling model's opponent may spend its markers, once, before a Success Roll.");
                 Require(!(rolling!.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, rolling.Actor)), "No BLOOD MARKERS are spent on the Ranged Attacks of a model with Absolute Faith.");
@@ -865,6 +950,10 @@ public static class Reducer
                 Require(CloakOffered(state) is { } cloaked && cloaked.Seat == e.Seat,
                     "Only the player of a model with Oracle Beast Cloak it can pay for is asked, once a roll for it is rolled.");
                 break;
+            case DecisionKind.TooProud:
+                Require(ProudOffered(state) is { } proud && proud.Seat == e.Seat,
+                    "Only the player of a model with Too Proud to Fall it can pay for is asked, once a roll would take it Down.");
+                break;
             case DecisionKind.PlaceCache:
                 Require(SupplyRaid.Is(state.Setup) && state.Phase == Phase.Deployment && state.DeploymentFirst is null && state.Raid is { } placing
                     && SupplyRaid.NextCachePlacer(placing) == e.Seat, "The Supply Caches are set up alternately, the defender first, before deployment.");
@@ -877,6 +966,9 @@ public static class Reducer
                 Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
+            case DecisionKind.ForbiddenPleasures:
+                Require(PleasureGiver(state) is { } giver && giver.Seat == e.Seat, "Only the player of a model with Forbidden Pleasures is asked, before deployment.");
                 break;
             case DecisionKind.HuntPicks:
                 Require(HuntForHeroes.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
@@ -1088,8 +1180,14 @@ public static class Reducer
             Split = null,
             SpellsCast = [],
         };
+        // Rules 1.1 Call of the Flesh (U187): the first enemy model to activate after it is cast answers it.
+        if (state.Lure is { } lure && state.FindModel(lure) is { } luring && luring.Seat != e.Seat)
+        {
+            started = started with { Lure = null, Lured = e.Model, Spurned = started.Spurned.Add((e.Model, lure)) };
+        }
         // Hateful (U125): a standing Hateful model must charge (a Down one once it has stood up: OnModelStoodUp).
-        return started with { MustCharge = Board.HatefulTarget(started, started.FindModel(e.Model)!) };
+        var activated = started.FindModel(e.Model)!;
+        return started with { MustCharge = Board.LureCharge(started, activated) ?? Board.HatefulTarget(started, activated) };
     }
 
     private static MatchState OnActivationEnded(MatchState state, ActivationEnded e)
@@ -1190,7 +1288,7 @@ public static class Reducer
             "The turn cannot end yet.");
         Require(Board.ScenarioOf(state) is not { ObjectiveIds.Length: > 0 } || state.ScoredTurn == state.Turn, "The turn's Objectives have not been scored.");
         Require(!TrenchWarfare.Rules(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
-        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [] };
+        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [], Spurned = [] };
     }
 
     private static MatchState OnMatchEnded(MatchState state, MatchEnded e)
@@ -1259,8 +1357,9 @@ public static class Reducer
         var quick = state.Setup!.ProfileOf(e.Model)!.QuickToRise;
         Require(e.Quick == quick, "A model's Movement is halved when it stands up, unless it has Frightening Speed.");
         var stood = TurnRules.WithModel(state, model with { Status = ModelStatus.Standing }) with { MovementHalved = !quick };
-        // Hateful (U125): standing up, it must then charge.
-        return stood with { MustCharge = Board.HatefulTarget(stood, stood.FindModel(e.Model)!) };
+        // Hateful (U125): standing up, it must then charge. Call of the Flesh (U187) likewise.
+        var risen = stood.FindModel(e.Model)!;
+        return stood with { MustCharge = Board.LureCharge(stood, risen) ?? Board.HatefulTarget(stood, risen) };
     }
 
     private static MatchState OnDashDeclared(MatchState state, DashDeclared e)
@@ -1336,6 +1435,7 @@ public static class Reducer
         return choice switch
         {
             TreatChoice.RemoveMarker when target.BloodMarkers == 0 => "That model has no BLOOD MARKER to remove.",
+            TreatChoice.RemoveMarker when MarkersLocked(state, target, medic.Seat) => "A GOLEM's own player cannot remove its BLOOD MARKERS.",
             TreatChoice.StandUp when target.Id == medic.Id || target.Status != ModelStatus.Down => "A Treat stands up only a Down friendly model.",
             _ => null,
         };
@@ -1553,7 +1653,8 @@ public static class Reducer
         {
             return "A Laying on of Hands ACTION is taken on the model itself or a friendly model within 6\".";
         }
-        return target.BloodMarkers == 0 ? "That model has no BLOOD MARKER to remove." : null;
+        return target.BloodMarkers == 0 ? "That model has no BLOOD MARKER to remove."
+            : MarkersLocked(state, target, healer.Seat) ? "A GOLEM's own player cannot remove its BLOOD MARKERS." : null;
     }
 
     private static readonly Length HandsReach = Length.FromInches(6);
@@ -1786,7 +1887,7 @@ public static class Reducer
         }
         var holder = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
             RollStage.InjuryRoll => progress.Target,
             _ => null,
         };
@@ -1850,12 +1951,13 @@ public static class Reducer
         SpellKind.LeftHandPath => 2,
         SpellKind.ExquisitePain => 2,
         SpellKind.CovetedPosition => 2,
+        SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh => 2,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : spell == SpellKind.CovetedPosition ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : spell is SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
@@ -1863,7 +1965,7 @@ public static class Reducer
         SpellKind.ShadowWalker => "2 SIN MARKERS",
         SpellKind.OracleCloak => "3 SIN MARKERS",
         SpellKind.LeftHandPath => "2 SIN MARKERS",
-        SpellKind.CovetedPosition => "2 SIN MARKERS",
+        SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh => "2 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -1882,6 +1984,10 @@ public static class Reducer
         SpellKind.WhatIsYours => profile.StealsMarkers,
         SpellKind.ExquisitePain => profile.ExquisitePain,
         SpellKind.CovetedPosition => profile.CovetedPosition,
+        SpellKind.TooProud => profile.TooProud,
+        SpellKind.LightOfSamael => profile.LightOfSamael,
+        SpellKind.CharmOfAcedia => profile.CharmOfAcedia,
+        SpellKind.CallOfTheFlesh => profile.CallOfTheFlesh,
         _ => false,
     };
 
@@ -1910,7 +2016,7 @@ public static class Reducer
         }
         SpellKind? spell = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
             RollStage.InjuryRoll when !progress.FriendlyFire && !progress.Martyrdom && progress.Target != progress.Actor => SpellKind.BloodMagic,
             _ => null,
         };
@@ -1960,6 +2066,13 @@ public static class Reducer
                 "Oracle Beast Cloak is cast when its model is asked, once a roll for it is rolled.");
             return paid with { Pending = null, Foreseen = state.Foreseen! with { Asked = true, Cloaked = true }, CloaksUsed = state.CloaksUsed.Add(e.Caster) };
         }
+        if (e.Spell == SpellKind.TooProud)
+        {
+            // U181: cast once a roll would take it Down; the InjuryRolled that follows leaves it standing.
+            Require(state.Pending is { Kind: DecisionKind.TooProud } && ProudOffered(state)?.Id == e.Caster,
+                "Too Proud to Fall is cast when its model is asked, once a roll would take it Down.");
+            return paid with { Pending = null, Foreseen = state.Foreseen! with { Asked = true, ProudAsked = true, Proud = true } };
+        }
         if (e.Spell == SpellKind.ShadowWalker)
         {
             // U155: cast when its Retreat is declared, before the first free strike: none then come.
@@ -1991,6 +2104,9 @@ public static class Reducer
         SpellKind.WhatIsYours => ActionsTaken.WhatIsYours,
         SpellKind.ExquisitePain => ActionsTaken.ExquisitePain,
         SpellKind.CovetedPosition => ActionsTaken.CovetedPosition,
+        SpellKind.LightOfSamael => ActionsTaken.LightOfSamael,
+        SpellKind.CharmOfAcedia => ActionsTaken.CharmOfAcedia,
+        SpellKind.CallOfTheFlesh => ActionsTaken.CallOfTheFlesh,
         _ => ActionsTaken.Inferno,
     };
 
@@ -2007,6 +2123,12 @@ public static class Reducer
             Require(state.Pending is { Kind: DecisionKind.OracleCloak } && CloakOffered(state)?.Id == e.Caster,
                 "A model declines Oracle Beast Cloak only when asked.");
             return state with { Pending = null, Foreseen = state.Foreseen! with { Asked = true } };
+        }
+        if (e.Spell == SpellKind.TooProud)
+        {
+            Require(state.Pending is { Kind: DecisionKind.TooProud } && ProudOffered(state)?.Id == e.Caster,
+                "A model declines Too Proud to Fall only when asked.");
+            return state with { Pending = null, Foreseen = state.Foreseen! with { Asked = true, ProudAsked = true } };
         }
         Require(state.Pending is { Kind: DecisionKind.CastSpell } && OfferedSpell(state) == e.Spell && OfferedCaster(state) == e.Caster,
             "A model declines only the spell it was offered, when asked.");
@@ -2043,8 +2165,21 @@ public static class Reducer
 
     private static MatchState OnHexTaken(MatchState state, HexTaken e)
     {
-        Require(state.Casting is { } casting && casting.Spell == e.Spell && casting.Caster == e.Caster && e.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition,
+        Require(state.Casting is { } casting && casting.Spell == e.Spell && casting.Caster == e.Caster && e.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh,
             "A hex takes effect after its own SpellCast.");
+        if (e.Spell == SpellKind.CallOfTheFlesh)
+        {
+            // Rules 1.1 (U187): it waits for the next enemy model to activate; the caster's activation ends next.
+            Require(e.Target == e.Caster && !e.Blessing, "Call of the Flesh is cast with no target: the next enemy model to activate answers it.");
+            return state with { Casting = null, Actions = state.Actions | ActionsTaken.CallOfTheFlesh, Lure = e.Caster };
+        }
+        if (e.Spell == SpellKind.CharmOfAcedia)
+        {
+            // Rules 1.1 (U184): no target: the caster's next ACTION.
+            Require(e.Target == e.Caster && !e.Blessing, "Charm of Acedia is cast on the caster's own next ACTION.");
+            var charmed = state with { Casting = null, Actions = state.Actions | ActionsTaken.CharmOfAcedia };
+            return charmed with { Charm = new CharmState(e.Caster, charmed.Actions) };
+        }
         Require(Board.HexRefusal(state, state.FindModel(e.Caster)!, e.Spell, e.Target, e.Blessing) is null, "The hex's target must still be one it may take.");
         var next = state with { Casting = null, Actions = state.Actions | SpellAction(e.Spell) };
         var caster = next.FindModel(e.Caster)!;
@@ -2071,6 +2206,39 @@ public static class Reducer
                 next = TurnRules.WithModel(next, caster with { Position = target.Position, Hidden = false });
                 return TurnRules.WithModel(next, target with { Position = caster.Position, Hidden = false });
         }
+    }
+
+    // Rules 1.1 Light of Samael (U182).
+    private static MatchState OnSamaelBurned(MatchState state, SamaelBurned e)
+    {
+        Require(state.Casting is { Spell: SpellKind.LightOfSamael } casting && casting.Caster == e.Caster, "Light of Samael takes effect after its own SpellCast.");
+        var caster = state.FindModel(e.Caster)!;
+        Require(Board.HexRefusal(state, caster, SpellKind.LightOfSamael, e.Target, false) is null, "Light of Samael's target is an enemy model in sight within 24\".");
+        var target = state.FindModel(e.Target)!;
+        var profile = state.Setup!.ProfileOf(e.Target)!;
+        Require(e.Injury.NetDice == 0 && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([profile.Armour])
+            && e.Injury.TargetAlreadyDown == (target.Status == ModelStatus.Down), "Light of Samael's Injury Roll is a plain one, with the model's armour.");
+        Require(e.Tough == ToughSaves(state, target, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Spared == MementoSaves(state, target, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
+        Require(e.Warded == Wards(state, target, e.ResultMarkers), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
+        Require(e.Suffering == (state.Setup.ProfileOf(e.Caster)!.MortalSuffering && e.PlacedMarkers > 0), "Mortal Suffering turns the markers into SIN MARKERS on the caster.");
+        var blood = e.Suffering ? 0 : e.PlacedMarkers;
+        var hurt = Hurt(target, e.Result, Math.Min(BloodMarkers.Max, target.BloodMarkers + blood), e.Tough || e.Spared) with { WardSpent = target.WardSpent || e.Warded };
+        var drives = hurt.Status != ModelStatus.OutOfAction && Board.DrivenBySamael(state, target);
+        Require(drives ? e.Driven is >= 1 and <= 6 : e.Driven == 0, "A model on a base of 32 mm or less that stays on the battlefield is driven back a D6\".");
+        Require(e.DrivenTo == (e.Driven > 0 ? DontBreathe.BlownTo(state, target, Board.BodyOf(state, caster)!.Centre, e.Driven) : null),
+            "It is driven straight away from the caster, stopping at models, the table's edge and terrain it would have to climb.");
+        if (e.DrivenTo is { } to)
+        {
+            hurt = hurt with { Position = to, DugInAt = null, Hidden = false };
+        }
+        var next = TurnRules.WithModel(state, hurt) with { Casting = null, Actions = state.Actions | ActionsTaken.LightOfSamael };
+        if (e.Suffering)
+        {
+            var sinner = next.FindModel(e.Caster)!;
+            next = TurnRules.WithModel(next, sinner with { SinMarkers = Math.Min(BloodMarkers.Max, sinner.SinMarkers + e.PlacedMarkers) });
+        }
+        return next;
     }
 
     private static MatchState OnBloodRained(MatchState state, BloodRained e)
@@ -2142,6 +2310,19 @@ public static class Reducer
     internal static ModelState? CloakOffered(MatchState state) =>
         state.Foreseen is { Asked: false } foreseen && state.FindModel(foreseen.Target) is { } model && CloakReady(state, model.Id) ? model : null;
 
+    // Rules 1.1 (U181): the model a shown Injury Roll would take Down, if its player is still to be asked about Too Proud to Fall.
+    internal static ModelState? ProudOffered(MatchState state) =>
+        state.Foreseen is { ProudAsked: false, Cloaked: false } foreseen && state.FindModel(foreseen.Target) is { } model && state.InProgress is { } progress
+        && ProudReady(state, model, foreseen.Injury, progress.Bloodbath) ? model : null;
+
+    // Whether an Injury Roll with that result would take a standing model with Too Proud to Fall Down while it can pay for
+    // the spell (TOUGH's Down counts; Memento Mori's No Effect does not).
+    internal static bool ProudReady(MatchState state, ModelState model, InjuryRollResult injury, bool bloodbath) =>
+        model.Status == ModelStatus.Standing && state.Setup?.ProfileOf(model.Id) is { TooProud: true }
+        && !(injury.Outcome == InjuryOutcome.OutOfAction && MementoSaves(state, model, injury.Outcome))
+        && (injury.Outcome == InjuryOutcome.Down || ToughSaves(state, model, injury.Outcome, bloodbath))
+        && SpellRefusal(state, model.Id, SpellKind.TooProud, 2) is null;
+
     // Whether a roll for the model may be cloaked now: it has the spell, has not cast it this Turn and can pay for it.
     internal static bool CloakReady(MatchState state, ModelId model) =>
         !state.CloaksUsed.Contains(model) && SpellRefusal(state, model, SpellKind.OracleCloak, 3) is null;
@@ -2167,7 +2348,7 @@ public static class Reducer
     private static MatchState OnInjuryForeseen(MatchState state, InjuryForeseen e)
     {
         Require(state.InProgress is { Stage: RollStage.InjuryRoll, Target: { } target } && target == e.Target && state.Pending is null && state.Foreseen is null
-            && CloakReady(state, e.Target) && e.Injury.Outcome != InjuryOutcome.NoEffect,
+            && (CloakReady(state, e.Target) && e.Injury.Outcome != InjuryOutcome.NoEffect || ProudReady(state, state.FindModel(e.Target)!, e.Injury, state.InProgress!.Bloodbath)),
             "An Injury Roll is shown before it takes effect only for a model that can cast Oracle Beast Cloak, and only when it would do something.");
         return state with { Foreseen = new Foresight(e.Target, e.Injury) };
     }
@@ -2979,9 +3160,9 @@ public static class Reducer
         // Roster stage R4a: SHRAPNEL, GAS and FIRE put extra BLOOD MARKERS on the target (U101).
         Require(e.ExtraMarkers == AttackDice.ExtraMarkers(profile, progress.Kind, state.Setup!.ProfileOf(e.Target)!), "The extra BLOOD MARKERS must be the weapon's SHRAPNEL, GAS and FIRE.");
         // Rules 1.1 (U159): a roll shown first for Oracle Beast Cloak keeps its dice, and is No Effect when the spell was cast.
-        Require(state.Foreseen is null ? !e.Cloaked : state.Foreseen.Asked && state.Foreseen.Target == e.Target && state.Foreseen.Injury.Equals(e.Injury) && e.Cloaked == state.Foreseen.Cloaked,
+        Require(state.Foreseen is null ? !e.Cloaked && !e.Proud : (state.Foreseen.Asked || state.Foreseen.ProudAsked) && state.Foreseen.Target == e.Target && state.Foreseen.Injury.Equals(e.Injury) && e.Cloaked == state.Foreseen.Cloaked && e.Proud == state.Foreseen.Proud,
             "A roll shown for Oracle Beast Cloak is the one that takes effect, once its player has answered, and is No Effect only when the spell was cast.");
-        Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome, e.Bloodbath)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
         Require(e.Spared == (!e.Cloaked && MementoSaves(state, target, e.Injury.Outcome)), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
@@ -3046,8 +3227,16 @@ public static class Reducer
     }
 
     // Roster stage R5b (U106): TOUGH turns the first Out of Action result a model suffers into a Down result (p. 57).
-    internal static bool ToughSaves(MatchState state, ModelState model, InjuryOutcome outcome) =>
-        outcome == InjuryOutcome.OutOfAction && !model.ToughSpent && state.Setup!.ProfileOf(model.Id)! is { MementoMori: false } p && p.Traits.HasFlag(ModelTraits.Tough);
+    // Rules 1.1 GOLEM (U180): a GOLEM turns every Out of Action result into Down, unless a Bloodbath Roll caused it; the
+    // event's Tough flag carries it.
+    internal static bool ToughSaves(MatchState state, ModelState model, InjuryOutcome outcome, bool bloodbath = false) =>
+        outcome == InjuryOutcome.OutOfAction && (state.Setup!.ProfileOf(model.Id)!.Traits.HasFlag(ModelTraits.Golem)
+            ? !bloodbath
+            : !model.ToughSpent && state.Setup!.ProfileOf(model.Id)! is { MementoMori: false } p && p.Traits.HasFlag(ModelTraits.Tough));
+
+    // Rules 1.1 GOLEM (U180): its own player cannot remove BLOOD MARKERS from it (the opponent spends them as usual).
+    internal static bool MarkersLocked(MatchState state, ModelState model, Seat by) =>
+        model.Seat == by && state.Setup!.ProfileOf(model.Id)!.Traits.HasFlag(ModelTraits.Golem);
 
     // Roster stage R6c (U119): Memento Mori turns the first Out of Action result into No Effect; ToughSpent records it,
     // as such a model is never TOUGH.
@@ -3176,7 +3365,10 @@ public static class Reducer
             Require(target is not null && Board.AssessCharge(state, charger, target) is null, "The charge is not legal here.");
         }
         // HEAVY battlekit: no Charge Bonus, so the charge moves at once (roster stage R2b, p. 55).
-        var stage = profile.NoChargeBonus ? RollStage.ChargeMove : RollStage.ChargeRoll;
+        // Rules 1.1 Charge of Hatred (U183): no Charge Bonus roll; a Risky Success Roll first unless the target is the
+        // closest enemy in sight.
+        var stage = profile.ChargeOfHatred ? Board.ClosestSeenEnemy(state, charger, e.Target) ? RollStage.ChargeMove : RollStage.HatredRoll
+            : profile.NoChargeBonus ? RollStage.ChargeMove : RollStage.ChargeRoll;
         // Roster stage R3: BLOCK needs to know who charged this turn (p. 53); only matches with BLOCK keep the list.
         var charged = Board.TracksCharges(state.Setup) && !state.ChargedThisTurn.Contains(e.Model) ? state.ChargedThisTurn.Add(e.Model) : state.ChargedThisTurn;
         // Roster stage R6c (U119): Counter-Charge, when the Charge is the activation's first ACTION.
@@ -3268,6 +3460,17 @@ public static class Reducer
         return state with { InProgress = progress with { Stage = RollStage.ChargeMove, MarkersAsked = true, DiveFailed = e.Check.Outcome == SuccessOutcome.Failure } };
     }
 
+    // Rules 1.1 Charge of Hatred (U183).
+    private static MatchState OnHatredRolled(MatchState state, HatredRolled e)
+    {
+        Require(state.InProgress is { Stage: RollStage.HatredRoll } p && p.Actor == e.Model && state.Pending is null, "No Charge of Hatred roll is waiting.");
+        var progress = state.InProgress!;
+        Require(e.Check.Risky && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice, "Charge of Hatred's roll is a Risky Success Roll with the spent markers as penalty dice.");
+        return e.Check.Outcome == SuccessOutcome.Failure
+            ? state with { InProgress = null, MustEndActivation = RiskyEnds(state, e.Model) }
+            : state with { InProgress = progress with { Stage = RollStage.ChargeMove, MarkersAsked = true } };
+    }
+
     private static MatchState OnChargeCarriedOn(MatchState state, ChargeCarriedOn e)
     {
         // The decision is pending, so not Active(): the charger is the active model, still on the table.
@@ -3282,7 +3485,7 @@ public static class Reducer
 
     // What a carry-on's legs cost from where the charge stopped (difficult ground counts double, p. 35).
     internal static Length CarryOnCost(MatchState state, ModelState charger, ImmutableArray<Point2> path) =>
-        Movement.Cost(Board.ScenarioOf(state)!.Battlefield, Board.BodyOf(state, charger)!, path);
+        Movement.Cost(Board.MoveField(state, charger), Board.BodyOf(state, charger)!, path);
 
     private static MatchState OnChargeStopped(MatchState state, ChargeStopped e)
     {

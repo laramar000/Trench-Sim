@@ -67,6 +67,9 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U161): reappear as near the nearest enemy as offered.
             DecisionKind.VanishTo => legal.OrderBy(c => c is VanishTo v ? NearestEnemyDistance(state, v.At) : long.MaxValue),
             DecisionKind.OracleCloak => legal.OrderBy(c => c is CloakInjury ? 0 : 1),
+            // Rules 1.1 (U185): the first friend offered.
+            DecisionKind.ForbiddenPleasures => legal.OrderBy(c => c is GivePleasures { Target: null } ? 1 : 0),
+            DecisionKind.TooProud => legal.OrderBy(c => c is StandProud ? 0 : 1),
             DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),
             DecisionKind.FiendOrder => legal.OrderBy(c => FiendPreference(state, c)),
             DecisionKind.TimeSlip => legal.OrderBy(c => c is SlipAway ? 0 : 1),

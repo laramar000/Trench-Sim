@@ -721,6 +721,8 @@ public sealed class Interaction
             DecisionKind.ClawMove => _state.ClawsOwed?.Model,
             DecisionKind.Burst => _state.GutsOwed.IsDefaultOrEmpty ? null : _state.GutsOwed[0],
             DecisionKind.OracleCloak => _state.Foreseen?.Target,
+            DecisionKind.TooProud => _state.Foreseen?.Target,
+            DecisionKind.ForbiddenPleasures => TurnSequence.PleasureGiver(_state),
             DecisionKind.VanishTo => _state.Vanishing,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
@@ -813,6 +815,12 @@ public sealed class Interaction
                 $"{NameOf(holder)} reappears at {TablePoint.Of(vanish.At)} (Left-Hand Path).", Command: vanish),
             CloakInjury cloak => new BarItem(BarKind.Decide, "Cloak 3 Sin", $"{NameOf(holder)} casts Oracle Beast Cloak: the Injury Roll ({_state.Foreseen?.Injury.Outcome}) becomes No Effect.", Command: cloak),
             KeepInjury keep => new BarItem(BarKind.Decide, "No Cloak", $"The Injury Roll ({_state.Foreseen?.Injury.Outcome}) stands; keep the Sin Markers.", Command: keep),
+            // Rules 1.1 (U181).
+            // Rules 1.1 (U185).
+            GivePleasures { Target: { } pick } give => new BarItem(BarKind.Decide, $"Pleasures {NameOf(pick)}", $"Forbidden Pleasures: {NameOf(pick)} starts with 3 Blood Markers.", Command: give),
+            GivePleasures give => new BarItem(BarKind.Decide, "No one", "Forbidden Pleasures: no model is picked.", Command: give),
+            StandProud proud => new BarItem(BarKind.Decide, "Stand 2 Sin", $"{NameOf(holder)} casts Too Proud to Fall: it stays standing; the roll's Blood Markers are still placed.", Command: proud),
+            FallDown fall => new BarItem(BarKind.Decide, "Fall", $"{NameOf(holder)} is taken Down; keep the Sin Markers.", Command: fall),
             // Rules 1.1 (U147).
             PullStrings pull when _state.FindModel(holder)?.Position is { } puppetAt => pull.At == puppetAt
                 ? new BarItem(BarKind.Decide, "Leave it", $"{NameOf(holder)} stays where it is.", Command: pull)

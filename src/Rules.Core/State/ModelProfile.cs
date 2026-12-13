@@ -145,7 +145,7 @@ public sealed record ModelProfile
     // ---- Roster stage R5b (U106): model keywords ----
 
     private const ModelTraits AllTraits = ModelTraits.Fear | ModelTraits.NegateFear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Leader
-        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined | ModelTraits.Artificial;
+        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined | ModelTraits.Artificial | ModelTraits.Golem;
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -256,6 +256,27 @@ public sealed record ModelProfile
 
     // Rules 1.1 Court, Envy (U166): the Coveted Position spell (cost 2).
     public bool CovetedPosition { get; init; }
+
+    // Rules 1.1 Court, Pride (U181): the Too Proud to Fall spell (cost 2).
+    public bool TooProud { get; init; }
+
+    // Rules 1.1 Court, Pride (U182): the Light of Samael spell (cost 2).
+    public bool LightOfSamael { get; init; }
+
+    // Rules 1.1 Court, Wrath (U183): Charge of Hatred (charges as Movement 12", no Charge Bonus roll).
+    public bool ChargeOfHatred { get; init; }
+
+    // Rules 1.1 Court, Sloth (U184): the Charm of Acedia spell (cost 1).
+    public bool CharmOfAcedia { get; init; }
+
+    // Rules 1.1 Court, Lust (U185): Forbidden Pleasures (3 BLOOD MARKERS on a non-DEMONIC friend before deployment).
+    public bool ForbiddenPleasures { get; init; }
+
+    // Rules 1.1 Court, Sloth (U186): Daemonium Meridianum (enemies treat ground within 6" as DIFFICULT TERRAIN).
+    public bool Daemonium { get; init; }
+
+    // Rules 1.1 Court, Lust (U187): the Call of the Flesh spell (cost 2).
+    public bool CallOfTheFlesh { get; init; }
 
     // Rules 1.1 Court, Lust (U166): the Exquisite Pain spell (cost 1-2).
     public bool ExquisitePain { get; init; }
@@ -725,6 +746,13 @@ public sealed record ModelProfile
                 Hides = Hides,
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
+                TooProud = TooProud,
+                LightOfSamael = LightOfSamael,
+                ChargeOfHatred = ChargeOfHatred,
+                CharmOfAcedia = CharmOfAcedia,
+                ForbiddenPleasures = ForbiddenPleasures,
+                Daemonium = Daemonium,
+                CallOfTheFlesh = CallOfTheFlesh,
                 ExquisitePain = ExquisitePain,
                 StealsMarkers = StealsMarkers,
                 EaterOfTheFlesh = EaterOfTheFlesh,
@@ -830,6 +858,13 @@ public sealed record ModelProfile
                 Hides = Hides,
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
+                TooProud = TooProud,
+                LightOfSamael = LightOfSamael,
+                ChargeOfHatred = ChargeOfHatred,
+                CharmOfAcedia = CharmOfAcedia,
+                ForbiddenPleasures = ForbiddenPleasures,
+                Daemonium = Daemonium,
+                CallOfTheFlesh = CallOfTheFlesh,
                 ExquisitePain = ExquisitePain,
                 StealsMarkers = StealsMarkers,
                 EaterOfTheFlesh = EaterOfTheFlesh,
@@ -935,6 +970,13 @@ public sealed record ModelProfile
                 Hides = Hides,
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
+                TooProud = TooProud,
+                LightOfSamael = LightOfSamael,
+                ChargeOfHatred = ChargeOfHatred,
+                CharmOfAcedia = CharmOfAcedia,
+                ForbiddenPleasures = ForbiddenPleasures,
+                Daemonium = Daemonium,
+                CallOfTheFlesh = CallOfTheFlesh,
                 ExquisitePain = ExquisitePain,
                 StealsMarkers = StealsMarkers,
                 EaterOfTheFlesh = EaterOfTheFlesh,

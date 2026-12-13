@@ -35,6 +35,7 @@ public static class UnitNotes
                 : new(s.Model, Words.SelfActionVerdicts(s.Action).Fail, NoteTone.Failure)],
             DashRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DASH FAILED", NoteTone.Failure) : new(d.Model, "DASH", NoteTone.Success)],
             DiveRolled d => [d.Check.Outcome == SuccessOutcome.Failure ? new(d.Model, "DIVE FAILED", NoteTone.Failure) : new(d.Model, "DIVE", NoteTone.Success)],
+            HatredRolled h => [h.Check.Outcome == SuccessOutcome.Failure ? new(h.Model, "HATRED FAILED", NoteTone.Failure) : new(h.Model, "HATRED", NoteTone.Success)],
             LedgeRolled l => [l.Check.Outcome == SuccessOutcome.Failure ? new(l.Model, "FALLS", NoteTone.Failure) : new(l.Model, "HOLDS ON", NoteTone.Success)],
             CacheAttacked c => [c.Destroyed ? new(c.Model, "CACHE DESTROYED", NoteTone.Success) : new(c.Model, "CACHE HOLDS", NoteTone.Failure)],
             CloudShot c => [c.Ignited ? new(c.Model, "CLOUD IGNITED", NoteTone.Success) : new(c.Model, "MISSED THE CLOUD", NoteTone.Failure)],

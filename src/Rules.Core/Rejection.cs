@@ -61,6 +61,7 @@ public enum ReasonCode
     TargetHidden, // Hide ACTION (U126): the target is hidden
     NotAgainstTerrain, // Hide ACTION (U126): not in contact with terrain at least 1/2" high
     SpellNotReady,
+    TargetSpurned, // rules 1.1 Call of the Flesh (U187): a lured model cannot attack the caster this Turn
     NotCommanded, // rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given // rules 1.1 (U151): a spell already cast this activation, or too few SIN MARKERS to pay for it
 }
 

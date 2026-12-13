@@ -92,6 +92,19 @@ public static class Activation
                 attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id));
                 attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id, 2));
             }
+            // Rules 1.1 (U184, U187): cast on the caster itself, once (not per target).
+            if (profile.CharmOfAcedia && other.Id == active)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.CharmOfAcedia, active));
+            }
+            if (profile.CallOfTheFlesh && other.Id == active)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.CallOfTheFlesh, active, 2));
+            }
+            if (profile.LightOfSamael && other.Seat != seat)
+            {
+                attacks.Add(new CastHex(seat, active, SpellKind.LightOfSamael, other.Id, 2));
+            }
             if (profile.CovetedPosition && other.Id != active)
             {
                 attacks.Add(new CastHex(seat, active, SpellKind.CovetedPosition, other.Id, 2));

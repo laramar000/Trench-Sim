@@ -406,6 +406,8 @@ public static class Wire
             (typeof(ModelStoodUp), nameof(ModelStoodUp.Quick)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Spared)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Cloaked)),
+            (typeof(InjuryRolled), nameof(InjuryRolled.Proud)),
+            (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Automatic)),
             (typeof(MineExploded), nameof(MineExploded.Spared)),
             (typeof(ModelProfile), nameof(ModelProfile.EnforcesOrthodoxy)),
             (typeof(ModelProfile), nameof(ModelProfile.LaysOnHands)),
@@ -413,6 +415,13 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Hides)),
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
             (typeof(ModelProfile), nameof(ModelProfile.CovetedPosition)),
+            (typeof(ModelProfile), nameof(ModelProfile.TooProud)),
+            (typeof(ModelProfile), nameof(ModelProfile.LightOfSamael)),
+            (typeof(ModelProfile), nameof(ModelProfile.ChargeOfHatred)),
+            (typeof(ModelProfile), nameof(ModelProfile.CharmOfAcedia)),
+            (typeof(ModelProfile), nameof(ModelProfile.ForbiddenPleasures)),
+            (typeof(ModelProfile), nameof(ModelProfile.Daemonium)),
+            (typeof(ModelProfile), nameof(ModelProfile.CallOfTheFlesh)),
             (typeof(ModelProfile), nameof(ModelProfile.ExquisitePain)),
             (typeof(ModelProfile), nameof(ModelProfile.StealsMarkers)),
             (typeof(ModelProfile), nameof(ModelProfile.EaterOfTheFlesh)),
@@ -469,6 +478,9 @@ public static class Wire
             (typeof(SelfActionRolled), nameof(SelfActionRolled.StoodUp)),
             (typeof(TakeSelfAction), nameof(TakeSelfAction.Movers)),
             (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Movers)),
+            (typeof(Battlefield), nameof(Battlefield.SlowGround)),
+            (typeof(MatchState), nameof(MatchState.Spurned)),
+            (typeof(MatchState), nameof(MatchState.PleasuresGiven)),
         ];
 
         private static readonly HashSet<(Type, string)> OmitWhenZero =

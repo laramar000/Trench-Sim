@@ -1300,3 +1300,14 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   CLI `cloud`, bot shoots a cloud with only enemies within 3". Tests `DontBreatheTests` (+3), soak counts FIRE shots
   (5 shots, 2 ignited). Essentials 2,700/0; Godot client builds. No UI check (owner's rule: no waiting on test runs).
 
+- 2026-12-13, Jason: goal "complete all of 1, 3, 4, 2" = (1) the remaining Court variant powers, (3) AMMUNITION with two
+  guns, (4) the Field Shrine, (2) Hunt for Heroes defence works. Done (1), from Warbands 1.0.2 pp. 155-161: U180 GOLEM /
+  Body of Gold (`ModelTraits.Golem`, `Reducer.MarkersLocked`; Scripture Guardian too), U181 Too Proud to Fall
+  (`DecisionKind.TooProud`, `StandProud`/`FallDown`, `InjuryRolled.Proud`, via `InjuryForeseen`), U182 Light of Samael
+  (`CastHex`, `SamaelBurned`, drive-back via `DontBreathe.BlownTo`), U183 Charge of Hatred (`RollStage.HatredRoll`,
+  `HatredRolled`, 12" reach in `Board.ChargeReach`), U184 Charm of Acedia (`CharmUsed`, `SuccessRollResult.Automatic`,
+  `MatchState.Charm`), U185 Forbidden Pleasures (`DecisionKind.ForbiddenPleasures`, `GivePleasures`, `PleasuresGiven`),
+  U186 Daemonium Meridianum (`Battlefield.SlowGround`, `Board.MoveField`), U187 Call of the Flesh (`MatchState.Lure/
+  Lured/Spurned`, `LureMoved`, `MustCharge` reused, `ReasonCode.TargetSpurned`). `ActionsTaken` is now a long enum.
+  Uncaring Gluttony not built (flagged). Tests `CourtPrideGreedTests.cs` (8 classes), readiness
+  `TheCourtsVariantPowersArePlayed`. No UI check run.
