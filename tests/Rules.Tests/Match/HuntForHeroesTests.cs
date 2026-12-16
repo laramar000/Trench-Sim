@@ -240,4 +240,61 @@ public class HuntForHeroesTests
         Assert.Contains(GloriousDeed.LongShot, Deeds.For(Play(1, 1).Setup));
         Assert.Equal("Sharp Shooter", Deeds.Name(GloriousDeed.LongShot));
     }
+
+    // U190: the defence works. A1 by the west Gun Battery (11, 23), A2 by the west Machine Gun Emplacement (11, 13).
+    private static BoardPlay ByTheWorks()
+    {
+        var play = Picked();
+        play.Put(BoardPlay.A(1), "11", "24.3").Put(BoardPlay.A(2), "11", "14.3").Put(BoardPlay.B(1), "30", "23");
+        return play;
+    }
+
+    private static DecideResult Loose(BoardPlay play, Command command)
+    {
+        var result = TurnSequence.Decide(play.State, command, new FixedDice([4, 4, .. Enumerable.Repeat(3, 30)]));
+        Assert.True(result.IsAccepted, result.Rejection?.Text);
+        play.State = result.State!;
+        return result;
+    }
+
+    [Fact]
+    [Trait("Rule", "U190 Gun Battery: fired from within 1\", measured from the battery, once per Turn; the model does not move")]
+    public void TheGunBatteryIsFiredFromItsMarker()
+    {
+        var play = ByTheWorks();
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        var events = Loose(play, new Shoot(Seat.One, BoardPlay.A(1), BoardPlay.B(1)) { Weapon = ModelProfile.BatteryWeapon }).Events;
+        Assert.Equal(ModelProfile.BatteryWeapon, events.OfType<RangedAttackDeclared>().Single().Weapon);
+        Assert.Contains("works-g-west", play.State.WorksUsed);
+        play.Refused(new MoveModel(Seat.One, BoardPlay.A(1), BoardPlay.Path(("11", "26"))), ReasonCode.ActionAlreadyTaken);
+        var injury = events.OfType<InjuryRolled>().Single();
+        Assert.Equal(2, injury.Injury.NetDice);
+        if (injury.Result != Rules.Core.Dice.InjuryOutcome.OutOfAction)
+        {
+            Assert.Single(events.OfType<CannonPushed>());
+        }
+    }
+
+    [Fact]
+    [Trait("Rule", "U190 defence works: none without a marker within 1\", none with an enemy within 1\" of it, once per Turn")]
+    public void TheWorksHaveTheirLimits()
+    {
+        var play = ByTheWorks();
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        Assert.NotNull(TurnSequence.Check(play.State, new Shoot(Seat.One, BoardPlay.A(1), BoardPlay.B(1)) { Weapon = ModelProfile.EmplacementWeapon }));
+        Assert.Contains("moved", Board.WorksRefusal(play.State with { Actions = ActionsTaken.Move }, play.M(BoardPlay.A(1)), ModelProfile.BatteryWeapon), StringComparison.Ordinal);
+
+        var near = ByTheWorks();
+        near.Put(BoardPlay.B(1), "11.5", "11.9");
+        near.Do(new ActivateModel(Seat.One, BoardPlay.A(2)));
+        Assert.Contains("enemy model is within 1", near.Refused(new Shoot(Seat.One, BoardPlay.A(2), BoardPlay.B(1)) { Weapon = ModelProfile.EmplacementWeapon }, ReasonCode.NotACandidate).Text, StringComparison.Ordinal);
+
+        var used = ByTheWorks();
+        used.State = used.State with { WorksUsed = ["works-m-west"] };
+        used.Do(new ActivateModel(Seat.One, BoardPlay.A(2)));
+        used.Refused(new Shoot(Seat.One, BoardPlay.A(2), BoardPlay.B(1)) { Weapon = ModelProfile.EmplacementWeapon }, ReasonCode.NotACandidate);
+        used.State = used.State with { WorksUsed = [] };
+        Loose(used, new Shoot(Seat.One, BoardPlay.A(2), BoardPlay.B(1)) { Weapon = ModelProfile.EmplacementWeapon });
+        Assert.Contains("works-m-west", used.State.WorksUsed);
+    }
 }

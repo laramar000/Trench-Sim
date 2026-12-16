@@ -642,6 +642,15 @@ public sealed class Interaction
                     }
                 }
             }
+            // Hunt for Heroes (U190): the defence works' guns at the nearest enemies they can reach.
+            foreach (var works in WorksShots(seat, active))
+            {
+                var gun = works.Weapon == ModelProfile.BatteryWeapon ? "Gun Battery" : "Machine Gun";
+                items.Add(new(BarKind.Decide, $"{gun} at {NameOf(works.Target)}",
+                    works.Weapon == ModelProfile.BatteryWeapon
+                        ? $"Fire the Gun Battery (48\", +2 Injury Dice, IGNORE ARMOUR; measured from the battery) at {NameOf(works.Target)}. Its Shoot ACTION; it cannot move this activation."
+                        : $"Fire the Machine Gun Emplacement (36\", HEAVY, RELOAD) at {NameOf(works.Target)}. Its Shoot ACTION.", Command: works));
+            }
             // Rules 1.1 (U189): an enemy Field Shrine the model can attack.
             foreach (var shrine in ShrineAttacks(seat, active))
             {
@@ -675,6 +684,33 @@ public sealed class Interaction
             return new(chosen, [new(BarKind.Activate, "Activate", "Start this model's activation, then choose its actions (key A).", Command: activate)]);
         }
         return ActionBar.Empty;
+    }
+
+    private static double Sq(long v) => (double)v * v;
+
+    // Hunt for Heroes (U190): shots with a defence works' gun the rules accept now, at most three a gun, nearest first.
+    private IEnumerable<Shoot> WorksShots(Seat seat, ModelId active)
+    {
+        if (_state.Pending is not null || !Rules.Core.Scenarios.HuntForHeroes.Is(_state.Setup) || _state.FindModel(active)?.Position is not { } from)
+        {
+            yield break;
+        }
+        foreach (var weapon in new[] { ModelProfile.BatteryWeapon, ModelProfile.EmplacementWeapon })
+        {
+            var shown = 0;
+            foreach (var enemy in _state.Models.Where(m => m.Seat != seat && m.Position is not null).OrderBy(m => Sq(m.Position!.Value.X.Thousandths - from.X.Thousandths) + Sq(m.Position!.Value.Y.Thousandths - from.Y.Thousandths)))
+            {
+                var command = new Shoot(seat, active, enemy.Id) { Weapon = weapon };
+                if (TurnSequence.Check(_state, command) is null)
+                {
+                    yield return command;
+                    if (++shown == 3)
+                    {
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     // Rules 1.1 (U189): the Field Shrine attacks the rules accept now (one per shrine and kind, its first weapon that works).

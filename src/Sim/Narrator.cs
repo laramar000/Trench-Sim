@@ -44,6 +44,7 @@ public static class Narrator
         DiveRolled d => $"  {d.Model} Diving Charge roll {d.Check.Dice.Total}: {d.Check.Outcome}{(d.Check.Outcome == SuccessOutcome.Failure ? " (Down, then it Falls)" : " (no Fall, +1 DICE on its next Melee Attack)")}.",
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
+        CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
         ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",

@@ -504,6 +504,13 @@ public sealed record MatchState
     // the models whose player has been asked where theirs goes, and the shrines a BLAST caught, to be removed next.
     public ImmutableArray<FieldShrine> Shrines { get; init; } = [];
 
+    // Hunt for Heroes (U190): the defence works used this Turn (each once per Turn).
+    public ImmutableArray<string> WorksUsed { get; init; } = [];
+
+    // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action, pushed next
+    // (From: where the attacking model stands).
+    public (ModelId Model, Point2 From)? PushOwed { get; init; }
+
     public ImmutableArray<ModelId> ShrinesAsked { get; init; } = [];
 
     public ImmutableArray<string> ShrinesCaught { get; init; } = [];

@@ -179,6 +179,7 @@ public static class Reducer
             ShrinePlaced x => OnShrinePlaced(state, x),
             ShrineAttacked x => OnShrineAttacked(state, x),
             ShrineToppled x => OnShrineToppled(state, x),
+            CannonPushed x => OnCannonPushed(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -289,6 +290,15 @@ public static class Reducer
             ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
         };
         return e.Destroyed ? next with { Shrines = next.Shrines.RemoveAll(s => s.Id == e.Shrine) } : next;
+    }
+
+    private static MatchState OnCannonPushed(MatchState state, CannonPushed e)
+    {
+        Require(state.PushOwed is { } owed && owed.Model == e.Model && e.Die is >= 1 and <= 6, "Only a model a Gun Battery hit is pushed, a D6\".");
+        var model = state.FindModel(e.Model)!;
+        Require(e.To == DontBreathe.BlownTo(state, model, state.PushOwed!.Value.From, e.Die), "It is pushed straight away from the attacking model, stopping at models, Impassable terrain and terrain it would climb.");
+        var next = state with { PushOwed = null };
+        return e.To is { } to ? TurnRules.WithModel(next, model with { Position = to, DugInAt = null, Hidden = false }) : next;
     }
 
     private static MatchState OnShrineToppled(MatchState state, ShrineToppled e)
@@ -1333,7 +1343,7 @@ public static class Reducer
             "The turn cannot end yet.");
         Require(Board.ScenarioOf(state) is not { ObjectiveIds.Length: > 0 } || state.ScoredTurn == state.Turn, "The turn's Objectives have not been scored.");
         Require(!TrenchWarfare.Rules(state.Setup) || state.ScoredTurn == state.Turn, "The turn's trench sections have not been scored.");
-        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [], Spurned = [] };
+        return state with { TurnEnded = true, ChargedThisTurn = [], ClawsUsed = [], CloaksUsed = [], Spurned = [], WorksUsed = [] };
     }
 
     private static MatchState OnMatchEnded(MatchState state, MatchEnded e)
@@ -2954,9 +2964,14 @@ public static class Reducer
         // The declared facts with the weapon's keywords and the attacker's own dice (roster stages R1, R2).
         var (bonus, penalty, later) = AttackDice.Shot(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon), e.LongRange, e.InCover, e.Elevated, state.Setup.ProfileOf(e.Target),
             Whispers(state, state.FindModel(e.Target)!), AimedDice(state, e.Attacker));
+        // Hunt for Heroes (U190): the defence works is used for this Turn; a model that fires a Gun Battery does not move
+        // in this activation.
+        var works = Board.WorksUsedBy(state, attacker, e.Weapon);
+        var stays = e.Weapon == ModelProfile.BatteryWeapon ? ActionsTaken.Move | ActionsTaken.Dash | ActionsTaken.Retreat : ActionsTaken.None;
         return state with
         {
-            Actions = state.Actions | ShotAction(e.Weapon),
+            Actions = state.Actions | ShotAction(e.Weapon) | stays,
+            WorksUsed = works is { } used ? state.WorksUsed.Add(used.Id) : state.WorksUsed,
             Casting = null,
             ShotWeapon = e.Weapon,
             InProgress = new RollInProgress(e.IntoMelee ? RollStage.TargetRoll : RollStage.ShotRoll, e.Attacker, e.Target, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon),
@@ -3224,6 +3239,11 @@ public static class Reducer
             InfectionMarkers = Math.Min(BloodMarkers.Max, target.InfectionMarkers + infection),
         };
         state = Drain(state, progress, blood + infection);
+        // Hunt for Heroes (U190): Unstoppable Object.
+        if (progress.Weapon == ModelProfile.BatteryWeapon && hurt.Status != ModelStatus.OutOfAction && state.FindModel(progress.Actor)?.Position is { } firedFrom)
+        {
+            state = state with { PushOwed = (target.Id, firedFrom) };
+        }
         if (suffering)
         {
             var sinner = state.FindModel(attacker.Id)!;

@@ -488,6 +488,15 @@ internal static class Board
         {
             return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
         }
+        if (WorksRefusal(state, attacker, weapon) is { } worksWhy)
+        {
+            return Refuse(ReasonCode.NotACandidate, worksWhy, Scenarios.HuntForHeroes.Ref);
+        }
+        // Hunt for Heroes (U190): a Gun Battery's range and Line of Sight are measured from the battery.
+        if (weapon == ModelProfile.BatteryWeapon && WorksUsedBy(state, attacker, weapon) is { } battery)
+        {
+            from = new ModelBody(attacker.Id.Value, battery.At, HeightSight.PointRadius);
+        }
         if (target.Seat == attacker.Seat)
         {
             return Refuse(ReasonCode.TargetNotEnemy, "The target must be an enemy model.");
@@ -757,9 +766,9 @@ internal static class Board
         {
             return Refuse(ReasonCode.ModelNotStanding, "A Down model cannot shoot.");
         }
-        if (!owned.Has(AttackKind.Ranged, weapon))
+        if (!owned.Has(AttackKind.Ranged, weapon) || ModelProfile.IsWorks(weapon))
         {
-            return Refuse(ReasonCode.NoRangedWeapon, NoSuchGun(weapon));
+            return Refuse(ReasonCode.NoRangedWeapon, ModelProfile.IsWorks(weapon) ? "The defence works' guns are aimed at a model." : NoSuchGun(weapon));
         }
         if (InfernoUnpaid(state, attacker.Id, weapon) is { } spellWhy)
         {
@@ -1598,8 +1607,53 @@ internal static class Board
         1 => "That model has no second ranged weapon.",
         ModelProfile.GrenadeWeapon => "That model has no grenades.",
         >= ModelProfile.InfernoWeapon and <= ModelProfile.InfernoWeapon + 2 => "That model cannot cast Burning Inferno.",
+        ModelProfile.BatteryWeapon or ModelProfile.EmplacementWeapon => "That defence works' gun cannot be used here.",
         _ => "That model has no Ranged Weapon.",
     };
+
+    // Hunt for Heroes (U190): the defence works a model uses with that weapon: the nearest marker of its kind within 1"
+    // of the model's base.
+    public static (string Id, bool Battery, Point2 At)? WorksUsedBy(MatchState state, ModelState attacker, int weapon)
+    {
+        if (!ModelProfile.IsWorks(weapon) || BodyOf(state, attacker) is not { } from)
+        {
+            return null;
+        }
+        var battery = weapon == ModelProfile.BatteryWeapon;
+        var near = Scenarios.HuntForHeroes.Works(state).Where(w => w.Battery == battery && ExactMath.Near(from.Centre, w.At, from.Radius + EngagementRange, strict: false))
+            .OrderBy(w => ExactMath.DistanceSquared(from.Centre, w.At)).ToList();
+        return near.Count == 0 ? null : near[0];
+    }
+
+    // Why the model cannot fire that defence works' gun now, or null (null too for any other weapon): within 1" of the
+    // marker, the marker not within 1" of an enemy, once per Turn each; a Gun Battery also not after the model moved.
+    public static string? WorksRefusal(MatchState state, ModelState attacker, int weapon)
+    {
+        if (!ModelProfile.IsWorks(weapon))
+        {
+            return null;
+        }
+        if (!Scenarios.HuntForHeroes.Is(state.Setup))
+        {
+            return "Defence works are only in Hunt for Heroes.";
+        }
+        var name = weapon == ModelProfile.BatteryWeapon ? "Gun Battery" : "Machine Gun Emplacement";
+        if (WorksUsedBy(state, attacker, weapon) is not { } works)
+        {
+            return $"The model needs a {name} within 1\".";
+        }
+        if (state.WorksUsed.Contains(works.Id))
+        {
+            return $"That {name} has already been used this Turn.";
+        }
+        if (OnTable(state).Any(m => m.Seat != attacker.Seat && m.Status != ModelStatus.OutOfAction && BodyOf(state, m) is { } enemy
+            && ExactMath.Near(enemy.Centre, works.At, enemy.Radius + EngagementRange, strict: false)))
+        {
+            return $"A {name} cannot be used while an enemy model is within 1\" of it.";
+        }
+        return weapon == ModelProfile.BatteryWeapon && (state.Actions & (ActionsTaken.Move | ActionsTaken.Dash | ActionsTaken.Charge | ActionsTaken.Retreat)) != 0
+            ? "A Gun Battery cannot be used by a model that has moved this activation." : null;
+    }
 
     public static bool TracksCharges(MatchSetup setup) => setup.Models.Any(m => m.Profile?.HasBlock == true);
 

@@ -135,6 +135,14 @@ public static class StateHash
         {
             Line(sb, "charm", $"{charm.Model.Value}:{(long)charm.At}");
         }
+        if (state.PushOwed is { } push)
+        {
+            Line(sb, "pushOwed", $"{push.Model.Value}:{Point(push.From)}");
+        }
+        if (!state.WorksUsed.IsDefaultOrEmpty)
+        {
+            Line(sb, "worksUsed", string.Join(";", state.WorksUsed));
+        }
         if (!state.Shrines.IsDefaultOrEmpty)
         {
             Line(sb, "shrines", string.Join(";", state.Shrines.Select(s => $"{s.Id}:{s.Seat}:{s.Owner.Value}:{Point(s.At)}")));

@@ -58,6 +58,7 @@ public static class EventModels
             HatredRolled h => [h.Model],
             CharmUsed c => [c.Model],
             ShrinePlaced p => [p.Owner],
+            CannonPushed c => [c.Model],
             ShrineAttacked a => [a.Model],
             PleasuresGiven p => p.Target is { } t ? [p.Giver, t] : [p.Giver],
             LedgeRolled l => [l.Model],

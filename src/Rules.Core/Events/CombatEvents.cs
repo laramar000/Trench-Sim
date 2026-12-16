@@ -192,7 +192,7 @@ public sealed record RangedAttackDeclared : GameEvent
     public bool Elevated { get; init; }
 
     // Roster stage R3 (U100): the weapon that shoots, 0 or 1 (the model's second ranged weapon). Left off the wire when 0.
-    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades) or 5 to 7 (Burning Inferno)."); }
+    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 || ModelProfile.IsWorks(value) ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades), 5 to 7 (Burning Inferno) or 8 and 9 (defence works)."); }
 
     private readonly int _weapon;
 
@@ -829,6 +829,11 @@ public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kin
 }
 
 public sealed record ShrineToppled(string Shrine) : GameEvent;
+
+// Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action is pushed D6"
+// straight away from the attacking model, stopping at a model, Impassable terrain or terrain it would have to climb (To:
+// where it ends; null when it cannot move).
+public sealed record CannonPushed(ModelId Model, int Die, Point2? To) : GameEvent;
 
 // Rules 1.1 Call of the Flesh (U187): the lured model's first ACTION is a Move straight at the caster, as far as it can
 // go (when it is neither within 1" of an enemy nor able to charge the caster within 12").

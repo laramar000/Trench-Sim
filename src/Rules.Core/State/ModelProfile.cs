@@ -670,6 +670,8 @@ public sealed record ModelProfile
         3 => kind == AttackKind.Melee && GrindsToDust,
         4 => kind == AttackKind.Melee && Tramples,
         >= InfernoWeapon and <= InfernoWeapon + 2 => kind == AttackKind.Ranged && BurningInferno,
+        // Hunt for Heroes (U190): the defence works' guns; whether the model may use one now is the rules' (Board.WorksRefusal).
+        BatteryWeapon or EmplacementWeapon => kind == AttackKind.Ranged,
         _ => false,
     };
 
@@ -688,6 +690,18 @@ public sealed record ModelProfile
     // MARKERS paid: weapon InfernoWeapon for 1 (BLAST 1", FIRE, SCATTER), +1 for 2 (BLAST 2", ARMOUR PIERCING), +2 for 3
     // (BLAST 3", and IGNORE ARMOUR against a model hit directly: Reducer.AttackProfile).
     public const int InfernoWeapon = 5;
+
+    // Hunt for Heroes (U190): a Gun Battery (a stationary Grand Cannon: 48", +2 INJURY DICE, HEAVY, IGNORE ARMOUR) and a
+    // Machine Gun Emplacement (a Machine Gun: 36", HEAVY, RELOAD; AUTOMATIC is not played anywhere).
+    public const int BatteryWeapon = 8;
+
+    public const int EmplacementWeapon = 9;
+
+    public static readonly Weapon GrandCannon = new(Length.FromInches(48), injuryDice: 2, keywords: WeaponKeywords.Heavy | WeaponKeywords.IgnoreArmour);
+
+    public static readonly Weapon MachineGun = new(Length.FromInches(36), keywords: WeaponKeywords.Heavy | WeaponKeywords.Reload);
+
+    public static bool IsWorks(int weapon) => weapon is BatteryWeapon or EmplacementWeapon;
 
     public static int InfernoCost(int weapon) => weapon is >= InfernoWeapon and <= InfernoWeapon + 2 ? weapon - InfernoWeapon + 1 : 0;
 
@@ -710,7 +724,8 @@ public sealed record ModelProfile
         }
         if (kind == AttackKind.Ranged)
         {
-            var w = weapon == GrenadeWeapon ? Grenade! : InfernoCost(weapon) is > 0 and var cost ? Inferno(cost) : SecondRangedWeapon!;
+            var w = weapon == GrenadeWeapon ? Grenade! : weapon == BatteryWeapon ? GrandCannon : weapon == EmplacementWeapon ? MachineGun
+                : InfernoCost(weapon) is > 0 and var cost ? Inferno(cost) : SecondRangedWeapon!;
             return new ModelProfile(Movement, BaseRadius, w.Range, w.InjuryModifier, Armour, HasMeleeWeapon, MeleeInjuryModifier)
             {
                 RangedAlsoMelee = w.AlsoMelee,

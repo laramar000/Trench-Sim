@@ -17,8 +17,8 @@ namespace Rules.Core.Scenarios;
 // end of the game 2 for each enemy Mark taken Out of Action and 3 if the Asset was not (MarksScored, which reveals the
 // picks); 1 per Glorious Deed: Sharp Shooter, Death From Above, High Risk High Reward and Kill their Leaders (the last two
 // are worked out when the picks are revealed, from who took whom Out of Action).
-// Not built: the Gun Battery and Machine Gun Emplacement defence works (their pieces are plain ruins), Deep Craters (rolled
-// and named, but no craters are placed) and Dangerous Fall, the terrain roll-off (the map is fixed).
+// The defence works are built (U190: Works, Board.WorksRefusal). Not built: Deep Craters (rolled and named, but no craters
+// are placed: pits deeper than a trench need ground below the table) and Dangerous Fall, the terrain roll-off (the map is fixed).
 public static class HuntForHeroes
 {
     public const string ScenarioId = CampaignTables.HuntForHeroes;
@@ -129,6 +129,15 @@ public static class HuntForHeroes
         + (asset is { } a && state.FindModel(a)?.Status != ModelStatus.OutOfAction ? AssetPoints : 0);
 
     public static ImmutableArray<ModelId> MarksOf(SeatState seat) => seat.Marks.IsDefault ? [] : seat.Marks;
+
+    // U190: the defence works: a marker at the centre of each "works-g-*" (Gun Battery) and "works-m-*" (Machine Gun
+    // Emplacement) ruin of the map.
+    public static IEnumerable<(string Id, bool Battery, Point2 At)> Works(MatchState state) =>
+        !Is(state.Setup) || state.Setup!.Scenario is not { } scenario ? []
+        : scenario.Battlefield.Terrain.Where(t => t.Id.StartsWith("works-g", StringComparison.Ordinal) || t.Id.StartsWith("works-m", StringComparison.Ordinal))
+            .Select(t => (t.Id, t.Id.StartsWith("works-g", StringComparison.Ordinal), Centre(t.Footprint.Bounds)));
+
+    private static Point2 Centre(Rect r) => new(Length.FromThousandths((r.Min.X.Thousandths + r.Max.X.Thousandths) / 2), Length.FromThousandths((r.Min.Y.Thousandths + r.Max.Y.Thousandths) / 2));
 }
 
 public enum UnforeseenEvent
@@ -136,4 +145,5 @@ public enum UnforeseenEvent
     RisingFog = 1,
     RainMudAndGuts = 2,
     DeepCraters = 3,
+
 }

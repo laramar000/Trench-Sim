@@ -506,6 +506,12 @@ public sealed class Bot(Random rng)
                 default:
                     foreach (var target in Targets(state, model))
                     {
+                        // Hunt for Heroes (U190): a defence works' gun within reach first; the rules refuse it elsewhere.
+                        if (Rules.Core.Scenarios.HuntForHeroes.Is(state.Setup))
+                        {
+                            yield return new Shoot(seat, model.Id, target.Id) { Weapon = ModelProfile.BatteryWeapon };
+                            yield return new Shoot(seat, model.Id, target.Id) { Weapon = ModelProfile.EmplacementWeapon };
+                        }
                         yield return new Shoot(seat, model.Id, target.Id);
                         if (profile.Weapons(AttackKind.Ranged) == 2)
                         {

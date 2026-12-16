@@ -1647,6 +1647,12 @@ public static partial class TurnSequence
                 // Rules 1.1 (U150): Mortal Suffering.
                 rolled = rolled with { Suffering = !Reducer.Infects(s, progress) && Reducer.Suffers(s, progress) && rolled.PlacedMarkers > 0 };
                 run.Emit(rolled);
+                // Hunt for Heroes (U190): Unstoppable Object, at once.
+                if (run.State.PushOwed is { } push)
+                {
+                    var die = dice.RollD6();
+                    run.Emit(new CannonPushed(push.Model, die, Scenarios.DontBreathe.BlownTo(run.State, run.State.FindModel(push.Model)!, push.From, die)));
+                }
                 if (rolled.Result == InjuryOutcome.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, target.Seat))
                 {
                     run.Emit(new MatchEnded(target.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));

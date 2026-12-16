@@ -59,6 +59,15 @@ public static class Activation
             {
                 attacks.Add(new Shoot(seat, active, other.Id) { Weapon = 1 });
             }
+            // Hunt for Heroes (U190): the defence works' guns within 1".
+            if (other.Seat != seat && Board.WorksRefusal(state, state.FindModel(active)!, ModelProfile.BatteryWeapon) is null && Board.WorksUsedBy(state, state.FindModel(active)!, ModelProfile.BatteryWeapon) is not null)
+            {
+                attacks.Add(new Shoot(seat, active, other.Id) { Weapon = ModelProfile.BatteryWeapon });
+            }
+            if (other.Seat != seat && Board.WorksRefusal(state, state.FindModel(active)!, ModelProfile.EmplacementWeapon) is null && Board.WorksUsedBy(state, state.FindModel(active)!, ModelProfile.EmplacementWeapon) is not null)
+            {
+                attacks.Add(new Shoot(seat, active, other.Id) { Weapon = ModelProfile.EmplacementWeapon });
+            }
             if (profile.Has(AttackKind.Ranged, ModelProfile.GrenadeWeapon))
             {
                 attacks.Add(new Shoot(seat, active, other.Id) { Weapon = ModelProfile.GrenadeWeapon });

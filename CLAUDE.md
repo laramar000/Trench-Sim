@@ -1319,3 +1319,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `ShrineAttacked`, `ShrineToppled` after a BLAST via `Reducer.Ignite`; `Board.ScenarioOf` adds shrines as Impassable
   terrain (cached), `TurnRules.ShrineBonus` for Morale). Client: decision bar, action bar, pillars (`BoardScene.Shrines`).
   Tests `FieldShrineTests` (5), readiness `AFieldShrineIsPlayed`.
+  Pushed 4efcd0f. Done (2, part): U190 Hunt for Heroes defence works: Gun Battery and Machine Gun Emplacement
+  (`Shoot.Weapon` 8/9, `ModelProfile.BatteryWeapon/EmplacementWeapon/GrandCannon/MachineGun`, `HuntForHeroes.Works`,
+  `Board.WorksUsedBy/WorksRefusal`, `MatchState.WorksUsed/PushOwed`, `CannonPushed`; battery measured from its marker,
+  firer may not move; client bar "Gun Battery at ..."/"Machine Gun at ..."; bot tries them). Tests `HuntForHeroesTests`
+  (+2). Not built (flagged): Deep Craters and Dangerous Fall (pits 4"-6" deep need ground below the table).
