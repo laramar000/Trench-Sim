@@ -1329,3 +1329,12 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   pits in `Movement.PitRefusal`/`PathMicro` (climb out = side climb, cost depth), falls in via `Mines.Stops`, pushes via
   `Reducer.PitPushes` + `TurnSequence.AdvancePitFall`; deed `GloriousDeed.DangerousFall`). Client: craters drawn, bar
   "Crater at ...". Tests `HuntForHeroesTests` (+4), soak counts craters (141), pit falls (62), climbs out (1).
+- 2026-12-16, Jason: goal "build last 2 heretic models still use psx texture inspiration". Bombard Witch built in the painted
+  PSX look (`bombard_witch()`, `units/bombard-witch.glb`, class B 32 mm, catalog height 1.74", 4,432 triangles, test row
+  4,500, ragdoll skeleton), on the owner's seven references (cues only): floating on smoke, no head, an etched helm with two
+  tall swept horns on a pleated ruff, etched cuirass, long black dress and a hand-laid cape open at the front, seat-colour
+  cartridge strap, a great aerial bomb nose down over the raised fist on a twist of fire (plain stencilled bands, no setting
+  mark). Quality pass: nothing floating, kit flush. New module helpers `_tube`, `_cast`, `_cone`. Approved and committed on
+  the owner's word. The Barbed Wire Banshee (an original design without references) was NOT committed: it will be rebuilt
+  on the owner's references. Art folder about 63 MiB of the 64 MiB `AssetManifest.MaxTotalBytes`: another figure needs the
+  limit raised or smaller textures (owner's call).

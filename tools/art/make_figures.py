@@ -253,7 +253,7 @@ RIG_PTS = {}   # the main body's posed joints (human_body), for the ragdoll skel
 RAGDOLL = {"rifleman", "skirmisher", "shield", "standard", "trench-pilgrim", "stigmatic-nun", "ecclesiastic-prisoner", "war-prophet",
            "castigator", "sanctified-giant", "yeoman", "shock-trooper", "lieutenant", "blind-marksman", "trench-cleric", "combat-engineer",
            "mechanized-heavy-infantry", "combat-medic", "holy-warrior", "heretic-trooper", "heretic-priest", "brand-sworn-heavy-infantry",
-           "assault-beast", "wretched", "night-commando", "chorister", "reliquary-walker"}
+           "assault-beast", "wretched", "night-commando", "chorister", "reliquary-walker", "bombard-witch"}
 GROUND = 0.0   # how far legs() raised the ground to the feet (the pelvis stays where the painters expect it)
 TWIST = 0.0
 LOOK = 0.0
@@ -8654,6 +8654,237 @@ def chorister():
         return r if r is not None else lit(C.get(base, C["cloth"]), n, ao, p=p)
     PAINT = paint
 
+def _tube(pts, r0, r1, m, sides=3, sub=2):   # a light tapered tube through pts (Catmull-Rom), its tip closed (as the Chorister's)
+    import bmesh as _bm
+    pts = [Vector(q) for q in pts]; sm = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+        for k in range(sub):
+            t = k / sub; sm.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+    sm.append(pts[-1]); n_ = len(sm); vs = []
+    d0 = (sm[1] - sm[0]).normalized(); nn = d0.orthogonal().normalized()
+    for i, q in enumerate(sm):
+        d = (sm[min(i + 1, n_ - 1)] - sm[max(i - 1, 0)]).normalized(); nn = (nn - d * nn.dot(d)).normalized(); bn = d.cross(nn)
+        r = r0 + (r1 - r0) * i / (n_ - 1)
+        vs += [tuple(q + (nn * math.cos(2 * math.pi * k / sides) + bn * math.sin(2 * math.pi * k / sides)) * r) for k in range(sides)]
+    fs = [(i * sides + k, i * sides + (k + 1) % sides, (i + 1) * sides + (k + 1) % sides, (i + 1) * sides + k) for i in range(n_ - 1) for k in range(sides)]
+    fs.append(tuple(range((n_ - 1) * sides, n_ * sides)))
+    me = bpy.data.meshes.new("tube"); me.from_pydata(vs, [], fs); me.validate()
+    bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    o = bpy.data.objects.new("tube", me); scn.collection.objects.link(o); return add(o, m)
+def _cast(obs, o_, d_, out=0.0):   # the nearest hit on any of obs from o_ along d_, `out` back toward o_
+    best = None; d_ = d_.normalized()
+    for ob in obs:
+        ok, at, *_ = ob.ray_cast(o_, d_)
+        if ok and (best is None or (at - o_).length < (best - o_).length): best = at
+    return None if best is None else best - d_ * out
+def _cone(a, b, r1, r2, m, sides=8):   # a tapered cone from a (radius r1) to b (radius r2)
+    a, b = Vector(a), Vector(b); v = b - a
+    bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=r1, radius2=r2, depth=v.length, location=tuple((a + b) / 2))
+    o = bpy.context.object; o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(v); return add(o, m)
+
+def bombard_witch():
+    # Bombard Witch (2026-12-16, Heretic elite, class B, 32 mm; ARTIFICIAL, Levitate, Infernal Bombs). On the owner's
+    # references (a levitating figure in black, a tall horned helm, a pleated ruff, an etched cuirass, a long cape with a
+    # cartridge strap, an aerial bomb floating over a raised hand), as cues only: the helm's swept horns, the patterns and
+    # the pose are this project's own, and the bomb carries plain stencilled bands, no setting mark. Painted PSX look. No
+    # head: an enclosed etched helm with two tall horns sweeping up and back (Helmet); a pleated ruff at the neck (Helmet);
+    # an etched dark cuirass to a point at the waist, black sleeves (Body); a long black dress with a silver-etched hem,
+    # floating clear of the ground on smoke (Robe); a long black cape open at the front, torn at its edge (Coat); a
+    # seat-colour strap down the front with brass cartridges (Accent, Chest); an aerial bomb nose down over the raised right
+    # fist, held up on a twist of fire (Weapon).
+    global BODY_BUDGET, TEX_SIZES, PAINT, TWIST, LOOK
+    BODY_BUDGET = 1000; TWIST, LOOK = -8, 6
+    TEX_SIZES = {"Body": 1024, "Robe": 1024, "Coat": 1024, "Helmet": 512, "Chest": 256, "Weapon": 512}
+    from mathutils import noise as _nz
+    import random as _random
+    import bmesh as _bm
+    for k_, c_ in (("dress", "1e1c22"), ("witchplate", "2e2c2a"), ("sleeve", "18171a"), ("glove", "18171a"), ("cape", "1a191c"), ("helm", "2e2c2a"),
+                   ("ruff", "2a2826"), ("bombw", "3a3c34"), ("fin", "3a3c34"), ("fire", "e08030"), ("smoke", "5a5a56"), ("cart", "8a6a2a")):
+        M.setdefault(k_, mat(k_, c_, 0.3, 18))   # told apart when painted
+    def pose(r):
+        legs(r, L=(0.05, -0.04, 4), R=(-0.05, 0.05, 8), heel={"L": 0.04, "R": 0.05})      # feet together, toes down: hanging in the air
+        human.aim(r, "spine03", P(0.0, 0.0, 1.47))                                        # upright, still
+        human.reach(r, "R", P(-0.3, -0.06, 1.5), P(-0.27, -0.2, 1.76))                    # the right fist raised, the bomb over it
+        human.reach(r, "L", P(0.24, -0.04, 1.16), P(0.32, -0.18, 1.0))                    # the left held out low, open to the side
+    hands, hp, top = human_body(pose, coat=False, head=None, mitts="glove", shape="female-young-averagemuscle-minweight", tris=1000,
+                                dress={"foot": "dress", "shin": "dress", "thigh": "dress", "torso": "witchplate", "hand": "glove"})
+    rnd = _random.Random(1871)
+    human_ = bpy.data.objects["human"]
+    toeless_feet("dress")
+    human_.data.update(); bpy.context.view_layer.update()
+    fb = FACE_BOX; FM, FX, FU, FF = fb["mid"], fb["ax"], fb["up"], fb["fwd"]
+    # ---- the dress, floating clear of the ground, and the smoke under it (Robe) ----
+    module("Robe")
+    robe = cloth_cone(0, 0.0, 0.98, GROUND + 0.14, 0.15, 0.24, "robe", sy=0.84, ragged=0.06, rnd=rnd, tris=260, thick=0.012, rows=10)
+    hem = hem_line(robe)
+    for k in range(9):   # a bank of smoke under the hem down to the ground, hiding the feet: she floats on it
+        a = 2 * math.pi * k / 9 + rnd.uniform(-0.2, 0.2); rr = rnd.uniform(0.1, 0.16)
+        c_ = Vector((math.sin(a) * rr, -math.cos(a) * rr * 0.85, GROUND + rnd.uniform(0.05, 0.08)))
+        sphere(tuple(c_), rnd.uniform(0.07, 0.09), "smoke", scale=(1.0, 1.0, 0.7), seg=6, rings=4)
+    for z_, s_ in ((0.07, 0.12), (0.15, 0.1)):   # and its heart, up into the skirt round the legs
+        sphere((0, 0, GROUND + z_), s_, "smoke", scale=(1.0, 0.9, 0.8), seg=6, rings=4)
+    hb_ = bpy.data.objects["human"]   # over each foot's toes, which hang forward: the body's front-most points low down, each side
+    for sx in (1, -1):
+        lows = [v.co for v in hb_.data.vertices if v.co.z < GROUND + 0.08 and v.co.x * sx > 0]
+        if lows:
+            toe = min(lows, key=lambda q: q.y)
+            sphere((toe.x, toe.y - 0.015, GROUND + 0.05), 0.085, "smoke", scale=(1.0, 1.0, 0.75), seg=6, rings=4)   # its tip well inside
+    for o_ in MODULES["Robe"]:
+        if o_.data.materials[0].name.startswith("smoke"):   # resting on the ground, no lower
+            lo = min((o_.matrix_world @ v.co).z for v in o_.data.vertices)
+            o_.location.z += GROUND - lo
+    # ---- the helm, its horns and the ruff (Helmet) ----
+    module("Helmet")
+    HC = FM - FF * 0.02; HC.z = NECK.z + 0.045 + 0.105   # resting on the ruff: its bottom just into the ruff's top (no neck between them, the owner)
+    sphere(tuple(HC), 0.1, "helm", scale=(0.88, 0.95, 1.12), seg=12, rings=8)
+    HORNS = []
+    for sx in (-1, 1):   # tall horns from the crown, sweeping up, out and back
+        r0 = HC + FU * 0.07 + FX * (0.045 * sx) - FF * 0.01
+        pts = [r0, r0 + FU * 0.1 + FX * (0.04 * sx) - FF * 0.01, r0 + FU * 0.2 + FX * (0.085 * sx) - FF * 0.035,
+               r0 + FU * 0.31 + FX * (0.125 * sx) - FF * 0.075, r0 + FU * 0.4 + FX * (0.15 * sx) - FF * 0.13]
+        _tube(pts, 0.042, 0.003, "helm", sides=6, sub=2); HORNS.append(pts)
+    RZ = NECK.z + 0.01; N_ = 22   # the ruff: a soft ring round the neck, its outer edge in deep pleats
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.07, minor_radius=0.03, major_segments=2 * N_, minor_segments=5, location=(NECK.x, NECK.y, RZ))
+    ruff = bpy.context.object
+    for v in ruff.data.vertices:
+        q = v.co.copy(); a = math.atan2(q.x, -q.y); rr = math.hypot(q.x, q.y); d = rr - 0.07
+        if d > 0: d *= 1.0 + 0.55 * math.cos(N_ * a)
+        rr = 0.07 + d; v.co = Vector((math.sin(a) * rr, -math.cos(a) * rr, q.z * 1.15))
+    ruff.data.update(); add(ruff, "ruff")
+
+    # ---- the cape, open at the front, to the ground (Coat) ----
+    module("Coat")
+    # laid out by hand, not draped (a draped cape fell flat against the dress): each ring cast onto the shoulders, body and
+    # dress from outside, never inside the ring above, then flaring out toward the ground in loose folds; open at the front
+    # laid out by hand, not draped (a draped cape fell flat against the dress), as the Chorister's cape: its top rows cast
+    # from above the neck onto the shoulders, then hanging down clear of the body and dress, flaring toward the ground in
+    # loose folds; open at the front
+    NA, RW = 20, 8; O_ = NECK + Vector((0, 0.01, 0.3)); rows_ = []
+    angs = [math.radians(72) + (2 * math.pi - 2 * math.radians(72)) * i / NA for i in range(NA + 1)]   # angle 0 is the front: from the left shoulder round the back to the right (wider, its edges lay across the chest)
+    AX = Vector((NECK.x, NECK.y + 0.01, 0))
+    for jr, (rho, cap) in enumerate(((0.075, 0.012), (0.13, 0.03), (0.19, 0.06))):   # over the shoulders: dropped straight down onto them
+        rs, zs = [], []
+        for a in angs:
+            u = Vector((math.sin(a), -math.cos(a) * 0.9, 0)).normalized(); top_ = AX + u * rho + Vector((0, 0, NECK.z + 0.3))
+            at_ = _cast([human_], top_, Vector((0, 0, -1)), 0.012)
+            z_ = NECK.z - 0.02 - 0.07 * jr if at_ is None else at_.z
+            zs.append(min(z_, NECK.z - cap))   # never up the raised arm or the helm's neck
+            rs.append(rho)
+        for _ in range(3):   # smoothed round the cape, so no column jumps out of line
+            zs = [zs[0]] + [(zs[k - 1] + 2 * zs[k] + zs[k + 1]) / 4 for k in range(1, len(zs) - 1)] + [zs[-1]]
+        rows_.append([AX + Vector((math.sin(a), -math.cos(a) * 0.9, 0)).normalized() * r_ + Vector((0, 0, z_)) for a, r_, z_ in zip(angs, rs, zs)])
+    Z0 = min(q.z for q in rows_[-1]) - 0.02; CZ1 = GROUND + 0.1; prev = [(q - Vector((NECK.x, NECK.y + 0.01, q.z))).length for q in rows_[-1]]
+    for j in range(1, RW + 1):
+        t = j / RW; z_ = Z0 + (CZ1 - Z0) * t; pts = []
+        for i, a in enumerate(angs):
+            u = Vector((math.sin(a), -math.cos(a) * 0.9, 0)).normalized(); ax = Vector((NECK.x, NECK.y + 0.01, z_))
+            hit = _cast([human_, robe], ax + u * 0.7, -u, 0.0); r_ = prev[i]
+            if hit is not None and (hit - ax).to_2d().length < 0.3: r_ = max(r_, (hit - ax).to_2d().length + 0.016)
+            prev[i] = r_
+            fl = r_ + 0.2 * t ** 1.6 + 0.02 * t * math.sin(7 * a)   # flaring, in folds
+            pts.append(ax + u * fl + Vector((0, 0, rnd.uniform(0.0, 0.07) if j == RW else 0.0)))
+        rows_.append(pts)
+    RW = len(rows_) - 1
+    cv_ = [tuple(q) for row in rows_ for q in row]; W_ = len(angs)
+    me = bpy.data.meshes.new("cape"); me.from_pydata(cv_, [], [(j * W_ + i, j * W_ + i + 1, (j + 1) * W_ + i + 1, (j + 1) * W_ + i) for j in range(RW) for i in range(W_ - 1)])
+    bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces)
+    f0 = bm.faces[len(bm.faces) // 2]
+    if f0.normal.dot(f0.calc_center_median() - Vector((NECK.x, NECK.y, f0.calc_center_median().z))) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
+    bm.to_mesh(me); bm.free()
+    for p_ in me.polygons: p_.use_smooth = True
+    cape = bpy.data.objects.new("cape", me); scn.collection.objects.link(cape); cape.modifiers.new("sol", "SOLIDIFY").thickness = 0.01; add(cape, "cape")
+    # ---- the strap in the seat colour down the front, its cartridges (Accent, Chest) ----
+    module("Body")
+    sx_ = 0.06; ST = _cast([human_], Vector((sx_, -0.8, NECK.z - 0.09)), Vector((0, 1, 0)), 0.006) or Vector((sx_, -0.12, NECK.z - 0.09))
+    strap = cloth_panel([ST - Vector((0.026, 0, 0)), ST + Vector((0.026, 0, 0))], 0.42, "accent", extra=(robe, ruff), cols=2, rows=10, tris=40, thick=0.006)
+    module("Chest")
+    CARTS = []
+    for k in range(7):   # brass cartridges in loops down the strap
+        z_ = ST.z - 0.04 - 0.055 * k
+        at_ = _cast([strap], Vector((ST.x, -0.8, z_)), Vector((0, 1, 0)), 0.006)
+        if at_ is None: continue
+        bar(at_ - Vector((0.018, 0, 0)), at_ + Vector((0.018, 0, 0)), 0.006, "cart", sides=5); CARTS.append(at_)
+    # ---- the aerial bomb over the raised fist, on a twist of fire (Weapon) ----
+    module("Weapon")
+    fr, fdr = FISTS["R"]; up = Vector((0, 0, 1))
+    BR = 0.1                                   # a great bomb, near as long as her body
+    BN = fr + up * 0.1 + fdr * 0.02           # the nose, just over the fist
+    BT = BN + up * 0.5                         # the tail, high
+    sphere(tuple(BN + up * BR), BR, "bombw", scale=(1.0, 1.0, 1.0), seg=12, rings=7)
+    bar(BN + up * BR, BT - up * 0.06, BR, "bombw", sides=12)
+    _cone(BT - up * 0.065, BT + up * 0.03, BR, 0.04, "bombw", sides=12)
+    for a_ in (0, 90, 180, 270):   # the tail fins and their box
+        a = math.radians(a_ + 45); u = Vector((math.cos(a), math.sin(a), 0))
+        box(tuple(BT + up * 0.06 + u * 0.065), (0.09, 0.008, 0.13), "fin", rot=(0, 0, a))
+    bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.085, depth=0.045, location=tuple(BT + up * 0.1), end_fill_type='NOTHING')
+    o_ = bpy.context.object; o_.modifiers.new("sol", "SOLIDIFY").thickness = 0.006; add(o_, "fin")
+    FIRE = []
+    for k in range(3):   # fire twisting up from the fist to the nose
+        ph = 2 * math.pi * k / 3; pts = []
+        for i in range(6):
+            t = i / 5; a = ph + t * 4.0; rr = 0.025 + 0.02 * math.sin(t * math.pi)
+            pts.append(fr + fdr * 0.04 + (BN - fr - fdr * 0.04) * t + Vector((math.cos(a) * rr, math.sin(a) * rr, 0.02)))
+        _tube(pts, 0.016, 0.004, "fire", sides=4, sub=2); FIRE.append(pts)
+    module("Body")
+
+    # ---- the paint ----
+    C = psx_palette(**{**WW1, **KIT, **dict(dress="18171c", dressd="0b0a0e", dressl="2a2830", robe="18171c", robed="0b0a0e", robel="2a2830",
+                    cape="1a191c", caped="0c0b0e", capel="2c2a30", plate="2a2826", plated="141312", platel="4a4642", etch="5e5a52", etchl="85807a",
+                    sleeve="161519", sleevel="26242a", bombw="3a3c34", bombwd="22231e", bombwl="5a5c52", stencil="a09a82",
+                    fire="ff9a30", firel="ffe080", smoke="6a6a66", smoked="54544f", smokel="86867f", cart="7a5c22", cartl="b08a3a")})
+    def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
+    def etched(p, n, ao, s_, dense=1.0):   # dark blackened steel etched with silver scrollwork
+        q = p * 48
+        f_ = abs(_nz.noise(q)) < 0.03 * dense or abs(_nz.noise(q * 0.5 + Vector((7, 1, 3)))) < 0.015 * dense
+        if f_: return lit(C["etchl"] if s_ > 0.4 else C["etch"], n, ao, metal=True, p=p)
+        return lit(C["platel"] if s_ > 0.7 else (C["plate"] if s_ > -0.2 else C["plated"]), n, ao, metal=True, p=p)
+    def wool(k, n, ao, p, s_):   # black wool: a fine weave, worn patches, moth holes
+        if (int(p.x * 220) + int(p.z * 220)) % 2 == 0 and _nz.noise(p * 90) > 0.3: return lit(C[k + "d"], n, ao, p=p)
+        if _nz.noise(p * 16 + Vector((2, 7, 1))) > 0.66: return C["ink"]
+        return lit(C[k + "l"] if s_ > 0.6 else (C[k] if s_ > -0.1 else C[k + "d"]), n, ao, p=p)
+    def paint(m, p, n, ao, tx, ty):
+        base = m.split(".")[0]; x, y, z = p.x, p.y, p.z; s_ = n.dot(PSX_LIGHT)
+        if base == "witchplate":   # the cuirass: etched plate to a point at the waist, its edges rimmed; black sleeves
+            sd_, al, ad = psx_arm(p)
+            if ad < 0.08 and al > 0.1: return wool("sleeve", n, ao, p, s_) if "sleeved" in C else lit(C["sleevel"] if s_ > 0.55 else C["sleeve"], n, ao, p=p)
+            point = 0.98 + 0.06 * max(0.0, 1 - abs(x) / 0.12)   # the plate's lower edge, pointed at the front
+            if y < 0 and z < point: return wool("dress", n, ao, p, s_)
+            if y < 0 and z < point + 0.008: return lit(C["etchl"], n, ao, metal=True, p=p)
+            if y < 0 and abs(x) < 0.005 and z < NECK.z - 0.05: return lit(C["etchl"], n, ao, metal=True, p=p)   # the ridge down the front
+            return etched(p, n, ao, s_)
+        if base == "glove": return lit(C["sleevel"] if s_ > 0.55 else C["sleeve"], n, ao, p=p)
+        if base == "dress": return wool("dress", n, ao, p, s_)
+        if base == "robe":   # the skirt: folds, a silver-etched band at the hem and a line down the front
+            h = z - hem(p)
+            if 0.03 < h < 0.15 and abs(_nz.noise(Vector((math.atan2(x, -y) * 3, 0, z * 40)))) < 0.12: return lit(C["etch"], n, ao, p=p)
+            if 0.028 < h < 0.034 or 0.15 < h < 0.156: return lit(C["etch"], n, ao, p=p)
+            if y < 0 and abs(x) < 0.006 and h > 0.15: return lit(C["etch"], n, ao, p=p)
+            return psx_robe(C, "robe", p, n, ao, hem, blood=0.0)
+        if base == "cape": return wool("cape", n, ao, p, s_)
+        if base == "helm": return etched(p, n, ao, s_, 1.3)
+        if base == "ruff":   # dark linen in tight pleats, the fold lines inked, the rim worn grey
+            a = math.atan2(x - NECK.x, -(y - NECK.y)); f_ = (a * N_ / (2 * math.pi)) % 1.0
+            if abs(f_ - 0.5) < 0.06: return C["ink"]   # the fold between two pleats
+            r_ = math.hypot(x - NECK.x, y - NECK.y)
+            return lit(C["etch"] if r_ > 0.1 and s_ > 0.3 else (C["platel"] if f_ < 0.5 else C["plate"]), n, ao, p=p)
+        if base == "bombw":   # a cast aerial bomb: olive-grey, chipped, two stencilled bands, a seam
+            q = p - BN; h_ = q.dot(up)
+            if 0.3 < h_ < 0.32 or 0.34 < h_ < 0.36: return lit(C["stencil"], n, ao, p=p)
+            if abs(h_ - BR) < 0.003: return C["ink"]
+            if _nz.noise(p * 60) > 0.55: return lit(C["irond"], n, ao, metal=True, p=p)
+            return lit(C["bombwl"] if s_ > 0.55 else (C["bombw"] if s_ > -0.2 else C["bombwd"]), n, ao, metal=True, p=p)
+        if base == "fin": return lit(C["bombwl"] if s_ > 0.4 else C["bombwd"], n, ao, metal=True, p=p)
+        if base == "fire": return (*(C["firel"] if _nz.noise(p * 90) > 0.0 else C["fire"]), 1.0)
+        if base == "smoke":
+            sw = _nz.noise(p * 34 + Vector((1, 5, 3)))
+            return lit(C["smokel"] if sw > 0.1 and s_ > 0.3 else (C["smoke"] if sw > -0.3 else C["smoked"]), n, ao, p=p)
+        if base == "cart": return lit(C["cartl"] if s_ > 0.4 else C["cart"], n, ao, metal=True, p=p)
+        r = psx_kit(C, base, p, n, ao)
+        return r if r is not None else lit(C.get(base, C["cloth"]), n, ao, p=p)
+    PAINT = paint
+
+
 def pilgrim():
     # Pilgrim (an original figure, not used by any unit): a tall pointed iron hood over the whole head (eye slit,
     # riveted rim, a cross) on a ragged sackcloth hood, a long torn robe caked in mud, a rope belt with a rosary, a
@@ -8700,7 +8931,7 @@ def pilgrim():
     bar(hl - Vector((0, 0, 0.1)), hl + Vector((0, 0, 0.3)), 0.022, "iron", sides=4)
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
-{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister}[role]()
+{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o

@@ -68,9 +68,10 @@ public class UnitFiguresTests
         Assert.Contains("Wretched of the Court", known);
         Assert.Contains("Night Commando", known);
         Assert.Contains("Chorister", known);
+        Assert.Contains("Bombard Witch", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(27, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(28, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -114,6 +115,7 @@ public class UnitFiguresTests
     // Chorister 3,300 (class B, 32 mm, 2026-11-17, drawn 1.24" with the sigil; its sigil, cape, cassock skirt, belt, discs,
     // noose, cross, knife and severed head solid).
     // Assault Beast 3,000 (class D, 50 mm, 2026-11-17, drawn 1.25" hunched; long, so its width is up to 1.8 at the file's 1.2 tall).
+    // Bombard Witch 4,500 (class B, 32 mm, 2026-12-16, on the owner's references, drawn 1.74" with the aerial bomb over her raised hand; its horned helm, ruff, cape, bomb, fins, fire and smoke solid).
     public static TheoryData<string, int, int, float> Figures => new()
     {
         { "units/rifleman.glb", 1600, 1024, 0.9f }, { "units/skirmisher.glb", 1600, 1024, 0.9f }, { "units/shield.glb", 1900, 1024, 0.9f },
@@ -132,6 +134,7 @@ public class UnitFiguresTests
         { "units/assault-beast.glb", 3000, 1024, 1.8f },
         { "units/wretched.glb", 2900, 1024, 0.9f }, { "units/night-commando.glb", 3700, 1024, 0.9f },
         { "units/chorister.glb", 3300, 1024, 0.9f },
+        { "units/bombard-witch.glb", 4500, 1024, 0.9f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its
