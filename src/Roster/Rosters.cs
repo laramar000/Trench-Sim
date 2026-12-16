@@ -4,7 +4,13 @@ namespace Roster;
 
 // One recruited model: which warband entry, an optional name the player gives it, the battlekit bought for it (by
 // catalogue id; a piece may appear twice, e.g. two pistols) and the upgrades bought for it.
-public sealed record RosterModel(string Entry, string? Name, IReadOnlyList<string> Kit, IReadOnlyList<string> Upgrades);
+public sealed record RosterModel(string Entry, string? Name, IReadOnlyList<string> Kit, IReadOnlyList<string> Upgrades)
+{
+    // Rules 1.1 AMMUNITION (core rules p. 52, U188): the Ranged Weapon each AMMUNITION piece is used for, said when the
+    // model is deployed; the roster keeps the player's pick (by catalogue id, the n-th piece of AMMUNITION in Kit order
+    // goes on the n-th gun named). Empty: each piece goes on the first gun that can take it.
+    public IReadOnlyList<string> AmmoGuns { get; init; } = [];
+}
 
 public sealed record WarbandRoster(
     string Name,
@@ -39,8 +45,9 @@ public sealed record WarbandRoster(
                 var given = Json.Text(m, "name", at, problems, required: false);
                 var kit = Json.Strings(m, "kit", at, problems);
                 var upgrades = Json.Strings(m, "upgrades", at, problems);
+                var ammoGuns = m.TryGetProperty("ammoGuns", out _) ? Json.Strings(m, "ammoGuns", at, problems) : [];
                 if (entry is not null)
-                    models.Add(new RosterModel(entry, given, kit, upgrades));
+                    models.Add(new RosterModel(entry, given, kit, upgrades) { AmmoGuns = ammoGuns });
             }
             if (name is null || faction is null || ducats is null || problems.Count > 0)
                 return new(null, problems);
@@ -79,6 +86,13 @@ public sealed record WarbandRoster(
                     w.WriteStartArray("upgrades");
                     foreach (var u in m.Upgrades)
                         w.WriteStringValue(u);
+                    w.WriteEndArray();
+                }
+                if (m.AmmoGuns.Count > 0)
+                {
+                    w.WriteStartArray("ammoGuns");
+                    foreach (var g in m.AmmoGuns)
+                        w.WriteStringValue(g);
                     w.WriteEndArray();
                 }
                 w.WriteEndObject();

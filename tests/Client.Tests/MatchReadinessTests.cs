@@ -370,7 +370,7 @@ public class MatchReadinessTests
         Assert.Contains(musket.PlayedWithout, w => w.Contains("Alchemical Ammunition (no ranged weapon it can be used with", StringComparison.Ordinal));
         Assert.Equal(0, Loaded(musket).RangedWeaponDice);
 
-        // Not on a FIRE gun; with two guns that could take it the choice is the player's at deployment: refused.
+        // Not on a FIRE gun; with two guns that could take it the choice is the player's (U188).
         var flamer = Listed("heretics", null, "heretic-trooper", "flamethrower", "incendiary-ammunition").MatchCheck();
         Assert.Contains(flamer.PlayedWithout, w => w.Contains("no ranged weapon it can be used with", StringComparison.Ordinal));
         var both = Listed("heretics", null, "heretic-trooper", "pistol", "silenced-pistol", "incendiary-ammunition");
@@ -378,7 +378,19 @@ public class MatchReadinessTests
         both.AddKit("pistol");
         both.AddKit("silenced-pistol");
         both.AddKit("incendiary-ammunition");
-        Assert.Contains(both.MatchCheck().Refused, r => r.Contains("which of its guns it is used for is chosen at deployment", StringComparison.Ordinal));
+        // Rules 1.1 (U188): the gun is the roster's pick, by default the first that can take it; the builder moves it.
+        Assert.DoesNotContain(both.MatchCheck().Refused, r => r.Contains("Incendiary", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(2, both.Ammunition.Single().Choices);
+        var firstGun = both.Ammunition.Single().GunName;
+        static ModelProfile Priest(RosterBuilder b) => Sim.Content.Parse(b.MatchCheck().ToContentJson("r3", "R3")).Single().Models[1].Profile;
+        Assert.Equal(WeaponKeywords.Fire, Priest(both).RangedWeaponKeywords & WeaponKeywords.Fire);
+        both.NextAmmoGun(0);
+        Assert.NotEqual(firstGun, both.Ammunition.Single().GunName);
+        Assert.Equal(WeaponKeywords.None, Priest(both).RangedWeaponKeywords & WeaponKeywords.Fire);
+        Assert.Equal(WeaponKeywords.Fire, Priest(both).SecondRangedWeapon!.Keywords & WeaponKeywords.Fire);
+        // The pick is saved with the roster and read back.
+        var saved = global::Roster.WarbandRoster.Parse(both.Roster.ToJson()).Value!;
+        Assert.Single(saved.Models[1].AmmoGuns);
         // With the flamethrower as the other gun, only the pistol can take it.
         var one = Listed("heretics", null, "heretic-priest", "pistol", "flamethrower", "incendiary-ammunition").MatchCheck();
         Assert.Empty(one.Refused);

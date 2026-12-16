@@ -203,6 +203,25 @@ public partial class Main
                 };
                 _rosterKit.AddChild(toggle);
             }
+            // Rules 1.1 (U188): the gun each AMMUNITION is used for; a button moves it to the next gun that can take it.
+            foreach (var a in _builder.Ammunition)
+            {
+                var label = a.GunName is null ? $"{a.Name}: no gun can use it" : $"{a.Name} used for: {a.GunName}";
+                if (a.Choices > 1)
+                {
+                    var next = Button(label + " (change)", () =>
+                    {
+                        _builder.NextAmmoGun(a.Index);
+                        RefreshRoster("AmmoGun-" + a.Index);
+                    });
+                    next.Name = "AmmoGun-" + a.Index;
+                    _rosterKit.AddChild(next);
+                }
+                else
+                {
+                    _rosterKit.AddChild(Text(label));
+                }
+            }
             var choices = _builder.KitChoices;
             if (choices.Count == 0)
             {

@@ -797,7 +797,7 @@ public static class MatchReadiness
                 guns.Reverse();
             }
             // Roster stage R5c (U107): AMMUNITION (X) gives one ranged weapon X (p. 52).
-            var (ammoFirst, ammoSecond) = Ammunition(who, ammunition, guns, refused, without);
+            var (ammoFirst, ammoSecond) = Ammunition(who, ammunition, guns, model.AmmoGuns, refused, without);
             var ranged = guns.Count > 0 ? guns[0] : null;
             var melee = blades.Count > 0 ? blades[0] : null;
             var offHand = blades.Count > 1 ? blades[1]
@@ -1357,42 +1357,53 @@ public static class MatchReadiness
         ? AlchemicalGuns.Contains(gun.Id)
         : !gun.Keywords.Any(k => k.Id is "BLAST" or "FIRE" or "GAS" or "SHRAPNEL");
 
-    // The AMMUNITION a model's first and second guns get. One piece on a model with one gun it can go on is played; the
-    // player chooses the gun when the model is deployed, so a piece two guns could take, or a second piece, is refused
-    // by name (the engine has no deployment choice yet); a piece no gun can take does nothing and is named.
-    private static (Ammo? First, Ammo? Second) Ammunition(string who, List<CatalogueEntry> ammunition, List<CatalogueEntry> guns, List<string> refused, List<string> without)
+    // The AMMUNITION a model's first and second guns get (rules 1.1, U188). Each piece goes on the gun the roster names for
+    // it (AmmoGuns, the n-th piece's gun by catalogue id), or else on the first gun that can take it; a gun takes one type
+    // of AMMUNITION only (p. 52), so a second piece goes on the other gun. A piece with no gun left that can take it does
+    // nothing and is named; one naming a gun that cannot take it, or one the engine does not play, is refused by name.
+    private static (Ammo? First, Ammo? Second) Ammunition(string who, List<CatalogueEntry> ammunition, List<CatalogueEntry> guns, IReadOnlyList<string> ammoGuns, List<string> refused, List<string> without)
     {
-        if (ammunition.Count == 0)
+        var loaded = new Ammo?[guns.Count];
+        for (var n = 0; n < ammunition.Count; n++)
         {
-            return (null, null);
+            var piece = ammunition[n];
+            var takers = guns.Select((g, i) => (g, i)).Where(x => TakesAmmunition(piece, x.g) && loaded[x.i] is null).ToList();
+            if (n < ammoGuns.Count)
+            {
+                var named = takers.FirstOrDefault(x => x.g.Id == ammoGuns[n]);
+                if (named.g is null)
+                {
+                    refused.Add($"{who}: {piece.Name} (it cannot be used for {ammoGuns[n]}: that gun has BLAST, FIRE, GAS or SHRAPNEL, already has AMMUNITION, or the model does not carry it)");
+                    return (null, null);
+                }
+                takers = [named];
+            }
+            if (takers.Count == 0)
+            {
+                without.Add($"{who}: {piece.Name} (no ranged weapon it can be used with, p. 52)");
+                continue;
+            }
+            var what = piece.Keywords.First(k => k.Id == "AMMUNITION").Text ?? "";
+            var ammo = what.EndsWith(" DICE", StringComparison.Ordinal) && int.TryParse(what[..^5], System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var dice)
+                ? new Ammo(piece.Name, dice, null)
+                : PlayedKeywords.GetValueOrDefault(what) is { Length: > 0 } keyword ? new Ammo(piece.Name, 0, keyword) : null;
+            if (ammo is null)
+            {
+                refused.Add($"{who}: {piece.Name} (the engine does not play AMMUNITION ({what}) yet)");
+                return (null, null);
+            }
+            loaded[takers[0].i] = ammo;
         }
-        if (ammunition.Count > 1)
-        {
-            refused.Add($"{who}: {string.Join(" and ", ammunition.Select(a => a.Name))} (which gun each is used for is chosen at deployment, not built yet)");
-            return (null, null);
-        }
-        var piece = ammunition[0];
-        var takers = guns.Select((g, i) => (g, i)).Where(x => TakesAmmunition(piece, x.g)).ToList();
-        if (takers.Count == 0)
-        {
-            without.Add($"{who}: {piece.Name} (no ranged weapon it can be used with, p. 52)");
-            return (null, null);
-        }
-        if (takers.Count > 1)
-        {
-            refused.Add($"{who}: {piece.Name} (which of its guns it is used for is chosen at deployment, not built yet)");
-            return (null, null);
-        }
-        var what = piece.Keywords.First(k => k.Id == "AMMUNITION").Text ?? "";
-        var ammo = what.EndsWith(" DICE", StringComparison.Ordinal) && int.TryParse(what[..^5], System.Globalization.NumberStyles.AllowLeadingSign, System.Globalization.CultureInfo.InvariantCulture, out var dice)
-            ? new Ammo(piece.Name, dice, null)
-            : PlayedKeywords.GetValueOrDefault(what) is { Length: > 0 } keyword ? new Ammo(piece.Name, 0, keyword) : null;
-        if (ammo is null)
-        {
-            refused.Add($"{who}: {piece.Name} (the engine does not play AMMUNITION ({what}) yet)");
-            return (null, null);
-        }
-        return takers[0].i == 0 ? (ammo, null) : (null, ammo);
+        return (loaded.Length > 0 ? loaded[0] : null, loaded.Length > 1 ? loaded[1] : null);
+    }
+
+    // Rules 1.1 AMMUNITION (U188): the guns each AMMUNITION piece on the model could go on, for the builder's choice.
+    public static IReadOnlyList<(string Ammunition, IReadOnlyList<string> Guns)> AmmunitionChoices(Catalogue catalogue, IEnumerable<string> kit)
+    {
+        var pieces = kit.Select(k => catalogue.Find(KitRef.Split(k).Kit)).OfType<CatalogueEntry>().ToList();
+        var guns = pieces.Where(p => p.Category == KitCategory.Ranged).ToList();
+        return [.. pieces.Where(p => p.Category == KitCategory.Equipment && p.Keywords.Any(k => k.Id == "AMMUNITION"))
+            .Select(a => (a.Id, (IReadOnlyList<string>)[.. guns.Where(g => TakesAmmunition(a, g)).Select(g => g.Id).Distinct()]))];
     }
 
     // Rules 1.1 Mastery of the Elements (U140): the element on every weapon the model has.

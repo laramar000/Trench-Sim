@@ -139,6 +139,13 @@ the variant's armoury) or the model's own prices.
   "models": [ { "entry": "captain", "name": "Old Bill", "kit": [ "pistol", "knife" ], "upgrades": [] } ] }
 ```
 
+A model may also carry `"ammoGuns": [ "<gun id>", ... ]` (rules 1.1, U188): the gun each of its AMMUNITION pieces is
+used for, in kit order (the book has the player say so at deployment; the roster keeps the pick). Left out, each piece
+goes on the first gun that can take it. The builder's "used for: ... (change)" button sets it.
+
+```text
+```
+
 `variant` and `budgetGlory` (default 0) are optional. A piece of kit may be listed twice (two pistols). A piece bought
 from another faction's armoury is written `kit@faction`, e.g. `"bolt-action-rifle@principality"`.
 

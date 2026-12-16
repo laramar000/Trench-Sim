@@ -212,8 +212,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 - Pushed before: R5a e2ad5d8 ... R5f a93a518, gaps f787535 (U111), R5g 6305404 (U112), R5h 28cf852 (U113),
   R5i ed2f05f (U114), R5j 013355b (U115), R5k 61dd615 (U116).
 - Decided: Urn of the Bitter Ashes protects any model within 3" (Jason card "1 Any model", U109).
-- Still refused by name in matches: AMMUNITION with two possible guns (no deployment choice yet), and every equipment
-  piece not in `MatchReadiness.PlayedEquipment`. No Windows run since 17a9099/e917e6b.
+- Still refused by name in matches: every equipment piece not in `MatchReadiness.PlayedEquipment` (AMMUNITION with two
+  guns is played since U188, 2026-12-16). No Windows run since 17a9099/e917e6b.
 - 2026-11-02: owner's checklist (`docs/manual-test-checklist.md`). New UI check group `abilities` (UiCheck.cs
   `AbilitiesPlay`; in the full runner as step 4c, ids in expected-checks.txt; alone: `godot --path client -- --ui-check
   abilities --out <dir>`). Godot is now at D:\Claude\Godot\Godot_v4.7.2-stable_mono_win64 (the Downloads copy is gone;
@@ -1311,3 +1311,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Lured/Spurned`, `LureMoved`, `MustCharge` reused, `ReasonCode.TargetSpurned`). `ActionsTaken` is now a long enum.
   Uncaring Gluttony not built (flagged). Tests `CourtPrideGreedTests.cs` (8 classes), readiness
   `TheCourtsVariantPowersArePlayed`. No UI check run.
+  Pushed 5305b88. Done (3): U188 AMMUNITION with two guns: the roster keeps the gun each piece is used for
+  (`RosterModel.AmmoGuns`, JSON `ammoGuns`), default the first gun that can take it, a second piece on the other gun;
+  builder `RosterBuilder.Ammunition`/`NextAmmoGun`, roster screen button `AmmoGun-N`. Test in `MatchReadinessTests`.

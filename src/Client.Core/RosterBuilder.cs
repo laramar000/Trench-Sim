@@ -19,6 +19,10 @@ public sealed class RosterBuilder
 
     public sealed record UpgradeRow(string Id, string Name, string CostText, bool Bought);
 
+    // Rules 1.1 AMMUNITION (U188): a piece of AMMUNITION on the selected model, the gun it is used for (null: no gun can
+    // take it) and how many guns it could go on.
+    public sealed record AmmoRow(int Index, string Name, string? GunName, int Choices);
+
     private readonly Catalogue _catalogue;
     private readonly IReadOnlyList<Faction> _factions;
     private readonly List<RosterModel> _models = [];
@@ -267,7 +271,8 @@ public sealed class RosterBuilder
     public void AddKit(string kitId)
     {
         var m = _models[Selected];
-        _models[Selected] = m with { Kit = [.. m.Kit, kitId] };
+        // Rules 1.1 (U188): the AMMUNITION choices start again when the kit changes.
+        _models[Selected] = m with { Kit = [.. m.Kit, kitId], AmmoGuns = [] };
     }
 
     public void RemoveKit(int position)
@@ -275,7 +280,64 @@ public sealed class RosterBuilder
         var m = _models[Selected];
         var kit = m.Kit.ToList();
         kit.RemoveAt(position);
-        _models[Selected] = m with { Kit = kit };
+        _models[Selected] = m with { Kit = kit, AmmoGuns = [] };
+    }
+
+    // Rules 1.1 AMMUNITION (U188): the selected model's AMMUNITION and the gun each is used for (the roster's pick, else
+    // the first gun it can go on that no earlier piece took).
+    public IReadOnlyList<AmmoRow> Ammunition
+    {
+        get
+        {
+            if (Selected < 0)
+            {
+                return [];
+            }
+            var m = _models[Selected];
+            var rows = new List<AmmoRow>();
+            var taken = new List<string>();
+            var choices = MatchReadiness.AmmunitionChoices(_catalogue, EntryOf(m).StartsWith.Concat(m.Kit));
+            for (var i = 0; i < choices.Count; i++)
+            {
+                var free = choices[i].Guns.Where(g => !taken.Contains(g)).ToList();
+                var gun = i < m.AmmoGuns.Count && free.Contains(m.AmmoGuns[i]) ? m.AmmoGuns[i] : free.FirstOrDefault();
+                if (gun is not null)
+                {
+                    taken.Add(gun);
+                }
+                rows.Add(new AmmoRow(i, _catalogue.Find(choices[i].Ammunition)!.Name, gun is null ? null : _catalogue.Find(gun)!.Name, free.Count));
+            }
+            return rows;
+        }
+    }
+
+    // Puts the n-th piece of AMMUNITION on the next gun it can go on.
+    public void NextAmmoGun(int index)
+    {
+        var m = _models[Selected];
+        var choices = MatchReadiness.AmmunitionChoices(_catalogue, EntryOf(m).StartsWith.Concat(m.Kit));
+        if (index < 0 || index >= choices.Count)
+        {
+            return;
+        }
+        var picks = new List<string>();
+        var taken = new List<string>();
+        for (var i = 0; i < choices.Count; i++)
+        {
+            var free = choices[i].Guns.Where(g => !taken.Contains(g)).ToList();
+            var gun = i < m.AmmoGuns.Count && free.Contains(m.AmmoGuns[i]) ? m.AmmoGuns[i] : free.FirstOrDefault();
+            if (i == index && free.Count > 1)
+            {
+                gun = free[(free.IndexOf(gun!) + 1) % free.Count];
+            }
+            if (gun is null)
+            {
+                break;
+            }
+            taken.Add(gun);
+            picks.Add(gun);
+        }
+        _models[Selected] = m with { AmmoGuns = picks };
     }
 
     public void ToggleUpgrade(string upgradeId)
