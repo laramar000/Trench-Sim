@@ -468,6 +468,9 @@ public static partial class TurnSequence
     // Rules 1.1 Forbidden Pleasures (U185): the model whose pick is asked for now, if any.
     public static ModelId? PleasureGiver(MatchState state) => Reducer.PleasureGiver(state)?.Id;
 
+    // Rules 1.1 Field Shrine (U189): the model whose shrine's place is asked for now, if any.
+    public static ModelId? ShrineOwner(MatchState state) => Reducer.ShrineOwed(state)?.Id;
+
     public static string? HandsRefusal(MatchState state, ModelId model, ModelId target) =>
         state.FindModel(model) is { } m ? Reducer.HandsRefusal(state, m, target) : "There is no such model.";
 
@@ -607,6 +610,46 @@ public static partial class TurnSequence
         }
         return Scenarios.SupplyRaid.AttackRefusal(state, attacker!, c.Cache, c.Kind, c.Weapon) is { } why
             ? new(ReasonCode.NotACandidate, why, Scenarios.SupplyRaid.Ref) : null;
+    }
+
+    // Rules 1.1 Field Shrine (U189): an attack at an enemy Field Shrine is the model's Shoot or Fight ACTION.
+    private static Rejection? ValidateAttackShrine(MatchState state, AttackShrine c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var attacker) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!Enum.IsDefined(c.Kind))
+        {
+            return new(ReasonCode.InvalidChoice, "That is not an attack kind.", Board.RefShrine);
+        }
+        if (c.Kind == AttackKind.Ranged)
+        {
+            if (ShotLimit(state, c.Model, c.Weapon) is { } limited)
+            {
+                return limited;
+            }
+        }
+        else
+        {
+            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            {
+                return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
+            }
+            if (ActionLimits.MeleeExcluded(state, c.Model, ActionsTaken.Fight) is { } excluded)
+            {
+                return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
+            }
+        }
+        return Board.ShrineAttackRefusal(state, attacker!, c.Shrine, c.Kind, c.Weapon) is { } why ? new(ReasonCode.NotACandidate, why, Board.RefShrine) : null;
+    }
+
+    private static void ExecuteAttackShrine(Run run, AttackShrine c, IDiceSource dice)
+    {
+        var state = run.State;
+        var net = Board.ShrineAttackDice(state, state.FindModel(c.Model)!, c.Shrine, c.Kind, c.Weapon);
+        var (bonus, penalty) = Dice.AttackDice.With(0, 0, net);
+        run.Emit(new ShrineAttacked(c.Model, c.Shrine, c.Kind, c.Weapon, SuccessRoll.Roll(dice, bonus, penalty)));
     }
 
     // Don't Breathe (U179): a shot at a Gas Cloud is the model's Shoot ACTION.

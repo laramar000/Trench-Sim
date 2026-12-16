@@ -41,6 +41,7 @@ public enum DecisionKind
     SplitPlace,                // a Temporal Assassin's first Fight is over: where it reappears by its second target (rules 1.1, U149)
     TooProud,                  // a model with Too Proud to Fall is about to be taken Down: cast it to stay standing (rules 1.1, U181)
     ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
+    PlaceShrine,               // a model with a Field Shrine has deployed: where its shrine goes, if anywhere (rules 1.1, U189)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -499,6 +500,14 @@ public sealed record MatchState
     // Rules 1.1 Forbidden Pleasures (U185): the models whose pick has been made, before deployment.
     public ImmutableArray<ModelId> PleasuresGiven { get; init; } = [];
 
+    // Rules 1.1 Field Shrine (U189): the shrines on the battlefield (Impassable terrain on a 40 mm base, Board.ScenarioOf),
+    // the models whose player has been asked where theirs goes, and the shrines a BLAST caught, to be removed next.
+    public ImmutableArray<FieldShrine> Shrines { get; init; } = [];
+
+    public ImmutableArray<ModelId> ShrinesAsked { get; init; } = [];
+
+    public ImmutableArray<string> ShrinesCaught { get; init; } = [];
+
     // Rules 1.1 Call of the Flesh (U187): Lure, the caster whose spell waits for the next enemy model to activate;
     // Lured, that model, while its first ACTION is still to come; Spurned, the models that cannot target their caster with
     // a Ranged or Melee Attack for the rest of the Turn (model, caster).
@@ -565,6 +574,8 @@ public sealed record MatchState
 // Rules 1.1 (U181): ProudAsked, Too Proud to Fall has been asked about this roll; Proud, it was cast (the Down result is
 // ignored, its markers stay).
 public sealed record CharmState(ModelId Model, ActionsTaken At);
+
+public sealed record FieldShrine(string Id, Seat Seat, ModelId Owner, Point2 At);
 
 public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false, bool ProudAsked = false, bool Proud = false);
 

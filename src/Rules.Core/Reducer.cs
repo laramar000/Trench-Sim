@@ -176,6 +176,9 @@ public static class Reducer
             CharmUsed x => OnCharmUsed(state, x),
             PleasuresGiven x => OnPleasuresGiven(state, x),
             LureMoved x => OnLureMoved(state, x),
+            ShrinePlaced x => OnShrinePlaced(state, x),
+            ShrineAttacked x => OnShrineAttacked(state, x),
+            ShrineToppled x => OnShrineToppled(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -254,6 +257,45 @@ public static class Reducer
             next = TurnRules.WithModel(next, target with { WardSpent = target.WardSpent || warded, BloodMarkers = Math.Min(BloodMarkers.Max, target.BloodMarkers + 3 - (warded ? 1 : 0)) });
         }
         return next;
+    }
+
+    // Rules 1.1 Field Shrine (U189): the deployed model whose player is still to say where its shrine goes.
+    internal static ModelState? ShrineOwed(MatchState state) =>
+        state.Phase == Phase.Deployment
+            ? state.Models.FirstOrDefault(m => m.Deployed && m.Position is not null && state.Setup?.ProfileOf(m.Id)?.FieldShrine == true && !state.ShrinesAsked.Contains(m.Id))
+            : null;
+
+    private static MatchState OnShrinePlaced(MatchState state, ShrinePlaced e)
+    {
+        var owner = ShrineOwed(state);
+        Require(state.Pending is { Kind: DecisionKind.PlaceShrine } && owner is not null && owner.Id == e.Owner && e.Shrine == Board.ShrineId(e.Owner),
+            "A Field Shrine is set up when its player is asked, after its model is deployed.");
+        Require(e.At is not { } at || Board.ShrineRefusal(state, owner!, at) is null, "A Field Shrine is set up wholly within its model's deployment zone, clear of terrain and bases.");
+        var next = state with { Pending = null, ShrinesAsked = state.ShrinesAsked.Add(e.Owner) };
+        return e.At is { } placed ? next with { Shrines = next.Shrines.Add(new FieldShrine(e.Shrine, owner!.Seat, e.Owner, placed)) } : next;
+    }
+
+    private static MatchState OnShrineAttacked(MatchState state, ShrineAttacked e)
+    {
+        Require(state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null,
+            "Only the active model attacks a Field Shrine.");
+        var attacker = state.FindModel(e.Model)!;
+        Require(Board.ShrineAttackRefusal(state, attacker, e.Shrine, e.Kind, e.Weapon) is null, "That attack at the Field Shrine is not allowed.");
+        Require(!e.Check.Risky && e.Check.NetDice == Board.ShrineAttackDice(state, attacker, e.Shrine, e.Kind, e.Weapon), "The roll must use the attack's DICE.");
+        var next = state with
+        {
+            Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
+            ShotWeapon = e.Kind == AttackKind.Ranged ? e.Weapon : state.ShotWeapon,
+            ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
+        };
+        return e.Destroyed ? next with { Shrines = next.Shrines.RemoveAll(s => s.Id == e.Shrine) } : next;
+    }
+
+    private static MatchState OnShrineToppled(MatchState state, ShrineToppled e)
+    {
+        Require(!state.ShrinesCaught.IsDefaultOrEmpty && state.ShrinesCaught[0] == e.Shrine && state.InProgress is null && state.Pending is null,
+            "A Field Shrine caught in a blast is removed once the attack is over.");
+        return state with { ShrinesCaught = state.ShrinesCaught.RemoveAt(0), Shrines = state.Shrines.RemoveAll(s => s.Id == e.Shrine) };
     }
 
     // Rules 1.1 Call of the Flesh (U187): whether the lured model's first ACTION is the automatic Move at its caster now.
@@ -966,6 +1008,9 @@ public static class Reducer
                 Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
+            case DecisionKind.PlaceShrine:
+                Require(ShrineOwed(state) is { } shrineOwner && shrineOwner.Seat == e.Seat, "Only the player of a model with a Field Shrine is asked where it goes, once the model is deployed.");
                 break;
             case DecisionKind.ForbiddenPleasures:
                 Require(PleasureGiver(state) is { } giver && giver.Seat == e.Seat, "Only the player of a model with Forbidden Pleasures is asked, before deployment.");
@@ -3922,6 +3967,12 @@ public static class Reducer
     // Stage B: the Gas Clouds a BLAST attack centred there catches are queued to explode once the attack is over.
     private static MatchState Ignite(MatchState state, ModelId attacker, Point2 at, int weapon)
     {
+        // Rules 1.1 (U189): a Field Shrine in the blast radius is removed once the attack is over.
+        var shrines = Board.ShrinesCaught(state, attacker, at, weapon).Where(id => !state.ShrinesCaught.Contains(id)).ToList();
+        if (shrines.Count > 0)
+        {
+            state = state with { ShrinesCaught = state.ShrinesCaught.AddRange(shrines) };
+        }
         var caught = Board.GasCaught(state, attacker, at, weapon);
         if (caught.IsEmpty)
         {

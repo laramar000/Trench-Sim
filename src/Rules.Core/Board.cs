@@ -54,7 +54,145 @@ internal static class Board
     public const string RefObjectives = "1.0.2 pp. 152-153";
     public static readonly Length EngagementRange = Length.Inch;
 
-    public static Scenario? ScenarioOf(MatchState state) => state.Setup?.Scenario;
+    // The table as played: the scenario's, with any Field Shrine set up on it (rules 1.1, U189) as Impassable terrain.
+    public static Scenario? ScenarioOf(MatchState state) =>
+        state.Shrines.IsDefaultOrEmpty || state.Setup?.Scenario is not { } scenario ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines);
+
+    private sealed class ShrineCache
+    {
+        // Replaced whole, never changed in place: a reader on another thread sees the old map or the new one.
+        public ImmutableDictionary<string, Scenario> Tables = ImmutableDictionary<string, Scenario>.Empty;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scenario, ShrineCache> ShrineTables = new();
+
+    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines)
+    {
+        var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}"));
+        var cache = ShrineTables.GetOrCreateValue(scenario);
+        if (cache.Tables.TryGetValue(key, out var built))
+        {
+            return built;
+        }
+        var field = scenario.Battlefield;
+        var terrain = field.Terrain.Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
+        var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround }, scenario.ObjectiveIds);
+        cache.Tables = (cache.Tables.Count > 64 ? ImmutableDictionary<string, Scenario>.Empty : cache.Tables).SetItem(key, table);
+        return table;
+    }
+
+    // Rules 1.1 (U189): a Field Shrine stands on a 40 mm base: drawn as 1/4" bands inside that circle.
+    public static readonly Length ShrineRadius = Length.FromMillimetres(20);
+
+    public const string RefShrine = "1.0.2 p. 82, Field Shrine";
+
+    public static Footprint ShrineFootprint(Point2 at) => CircleBands(at, ShrineRadius.Thousandths).Single();
+
+    public static string ShrineId(ModelId owner) => $"shrine-{owner.Value}";
+
+    // Why the shrine of that model cannot go there, or null: wholly within its deployment zone, on no terrain and on no
+    // model's base, not off the table.
+    public static string? ShrineRefusal(MatchState state, ModelState owner, Point2 at)
+    {
+        if (ScenarioOf(state) is not { } scenario || state.SeatFor(owner.Seat).ZoneId is not { } zoneId || scenario.Battlefield.Zone(zoneId) is not { } zone)
+        {
+            return "A Field Shrine is set up in its model's deployment zone.";
+        }
+        var footprint = ShrineFootprint(at);
+        if (!footprint.IsWithin(zone.Area))
+        {
+            return "A Field Shrine is set up wholly within its model's deployment zone.";
+        }
+        if (scenario.Battlefield.Terrain.Any(t => t.Footprint.OverlapsInside(footprint) || t.Footprint.CircleOverlaps(at, ShrineRadius)))
+        {
+            return "A Field Shrine is set up clear of terrain.";
+        }
+        return AllBodies(state).Any(b => b.Elevation == Length.Zero && ExactMath.Near(b.Centre, at, b.Radius + ShrineRadius, strict: true))
+            ? "A Field Shrine cannot be set up on a model's base." : null;
+    }
+
+    // Legal places for it, on a 1" grid in the zone nearest its model first, for LegalCommands and the bot.
+    public static IEnumerable<Point2> ShrinePoints(MatchState state, ModelState owner)
+    {
+        if (ScenarioOf(state) is not { } scenario || state.SeatFor(owner.Seat).ZoneId is not { } zoneId || scenario.Battlefield.Zone(zoneId) is not { } zone || owner.Position is not { } from)
+        {
+            return [];
+        }
+        var bounds = zone.Area.Bounds;
+        var points = new List<Point2>();
+        for (var x = bounds.Min.X.Thousandths + 1000; x < bounds.Max.X.Thousandths; x += 1000)
+        {
+            for (var y = bounds.Min.Y.Thousandths + 1000; y < bounds.Max.Y.Thousandths; y += 1000)
+            {
+                points.Add(new Point2(Length.FromThousandths(x), Length.FromThousandths(y)));
+            }
+        }
+        return points.OrderBy(p => ExactMath.DistanceSquared(p, from)).ThenBy(p => p.X.Thousandths).ThenBy(p => p.Y.Thousandths).Where(p => ShrineRefusal(state, owner, p) is null);
+    }
+
+    // Why the model may not attack that shrine so, or null (Tear It Down!, as if an enemy model: a Melee Attack within 1"
+    // of its base, or a Ranged Attack in sight and range, not while within 1" of an enemy). ACTION limits are the caller's.
+    public static string? ShrineAttackRefusal(MatchState state, ModelState attacker, string shrineId, AttackKind kind, int weapon)
+    {
+        if (state.Shrines.FirstOrDefault(s => s.Id == shrineId) is not { } shrine || shrine.Seat == attacker.Seat)
+        {
+            return "That is not an enemy Field Shrine on the battlefield.";
+        }
+        if (BodyOf(state, attacker) is not { } from || attacker.Status != ModelStatus.Standing)
+        {
+            return "Only a standing model on the battlefield can attack a Field Shrine.";
+        }
+        var owned = state.Setup!.ProfileOf(attacker.Id)!;
+        if (!owned.Has(kind, weapon) || weapon >= ModelProfile.GrenadeWeapon)
+        {
+            return kind == AttackKind.Ranged ? NoSuchGun(weapon) : "The model has no such Melee Weapon.";
+        }
+        if (kind == AttackKind.Melee)
+        {
+            return ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + EngagementRange, strict: false) ? null : "A Melee Attack needs the Field Shrine within 1\".";
+        }
+        if (owned.Flames(weapon))
+        {
+            return "The Flame Cannon is aimed at a point, not at a Field Shrine.";
+        }
+        if (IsEngaged(state, attacker))
+        {
+            return "A model within 1\" of an enemy cannot make a Ranged Attack.";
+        }
+        // Sight is to the shrine's centre on the table without the shrine itself (it would hide its own centre).
+        if (!HeightSight.SeesPoint(state.Setup!.Scenario!.Battlefield, from, shrine.At))
+        {
+            return "The Field Shrine is not in the attacker's Line of Sight.";
+        }
+        var profile = owned.Using(kind, weapon);
+        return ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + RangeOf(state, profile), strict: false) ? null : "The Field Shrine is beyond the weapon's range.";
+    }
+
+    // The net DICE of that attack's Success Roll: the model's and weapon's own DICE, -1 at Long Range for a shot.
+    public static int ShrineAttackDice(MatchState state, ModelState attacker, string shrineId, AttackKind kind, int weapon)
+    {
+        var profile = state.Setup!.ProfileOf(attacker.Id)!.Using(kind, weapon);
+        var own = Dice.AttackDice.OwnDice(profile, kind);
+        if (kind == AttackKind.Melee)
+        {
+            return own;
+        }
+        var shrine = state.Shrines.First(s => s.Id == shrineId);
+        var from = BodyOf(state, attacker)!;
+        var half = Length.FromThousandths(RangeOf(state, profile).Thousandths / 2);
+        return own - (ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + half, strict: false) ? 0 : 1);
+    }
+
+    // Rules 1.1 (U189): the shrines a BLAST attack centred there catches: any whose base is within the blast's radius.
+    internal static ImmutableArray<string> ShrinesCaught(MatchState state, ModelId attacker, Point2 at, int weapon)
+    {
+        if (state.Shrines.IsDefaultOrEmpty || state.FindModel(attacker) is not { } model || state.Setup!.ProfileOf(attacker)!.Flames(weapon))
+        {
+            return [];
+        }
+        var radius = BlastRadius(state, model, weapon);
+        return radius <= 0 ? [] : [.. state.Shrines.Where(s => ExactMath.Near(s.At, at, ShrineRadius + Length.FromInches(radius), strict: false)).Select(s => s.Id)];
+    }
 
     // The model's base where it stands, at its elevation (a tower's height on its platform, else the ground).
     public static ModelBody? BodyOf(MatchState state, ModelState model) =>

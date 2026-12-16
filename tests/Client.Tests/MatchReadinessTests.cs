@@ -1020,6 +1020,16 @@ public class MatchReadinessTests
         Assert.False(Loaded(Of("principality", "lieutenant", "pistol").MatchCheck()).MortalSuffering);
     }
 
+    // Rules 1.1 Field Shrine (U189): played, and no longer named as played without.
+    [Fact]
+    public void AFieldShrineIsPlayed()
+    {
+        var ready = Of("pilgrims", "war-prophet", "trench-club", "field-shrine").MatchCheck();
+        Assert.Empty(ready.Refused);
+        Assert.True(Loaded(ready).FieldShrine);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Field Shrine", StringComparison.Ordinal));
+    }
+
     // Rules 1.1 Court variant powers (U180-U187) are played by name in a match; Uncaring Gluttony is still played without.
     [Fact]
     public void TheCourtsVariantPowersArePlayed()

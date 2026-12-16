@@ -165,6 +165,14 @@ public sealed record GasShape(string Id, double X, double Y, double Reach)
     public string Mark => "Gas";
 }
 
+// Rules 1.1 Field Shrine (U189): a shrine on the table, Impassable on its 40 mm base. Drawn only.
+public sealed record ShrineShape(string Id, double X, double Y, double Radius, Seat Seat)
+{
+    public string Mark => "Shrine";
+
+    public string Text => $"Field Shrine {Id} ({Seat}) at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}).";
+}
+
 public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
 {
     public string Mark => $"C{Id[(Id.LastIndexOf('-') + 1)..]}{(Destroyed ? " x" : "")}";
@@ -203,6 +211,8 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
 
     // Supply Raid (U176): the Supply Caches placed so far.
     public IReadOnlyList<CacheShape> Caches { get; init; } = [];
+
+    public IReadOnlyList<ShrineShape> Shrines { get; init; } = [];
 
     // Don't Breathe (U179): the Gas Clouds on the table.
     public IReadOnlyList<GasShape> GasClouds { get; init; } = [];
@@ -280,6 +290,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Links = [.. Engagement.Pairs(state).Where(p => models.Any(m => m.Id == p.One) && models.Any(m => m.Id == p.Two))],
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
+            Shrines = [.. state.Shrines.Select(s => new ShrineShape(s.Id, TableRect.Inches(s.At.X), TableRect.Inches(s.At.Y), TableRect.Inches(Rules.Core.Geometry.Length.FromMillimetres(20)), s.Seat))],
             Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
             MinedPieces = [.. state.Mined.Where(id => terrain.Any(t => t.Id == id))],
             GasClouds = [.. state.GasClouds.Select(g => new GasShape(g.Id, TableRect.Inches(g.At.X), TableRect.Inches(g.At.Y), TableRect.Inches(Rules.Core.Scenarios.DontBreathe.GasReach)))],

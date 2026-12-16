@@ -3111,6 +3111,21 @@ public partial class BoardView : SubViewportContainer
             _fixedLabels.Add(mark);
             MinedDrawn++;
         }
+        // Rules 1.1 Field Shrine (U189): each shrine as a squat pillar on its 40 mm base, in its seat's colour.
+        foreach (var shrine in scene.Shrines)
+        {
+            var level = (float)LevelAt(shrine.X, shrine.Y);
+            var tint = SeatColour(shrine.Seat).Darkened(0.35f);
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = (float)shrine.Radius * 0.6f, BottomRadius = (float)shrine.Radius, Height = 0.6f },
+                Position = new Vector3((float)shrine.X, level + 0.3f, (float)shrine.Y),
+                MaterialOverride = Paint(_highContrast ? Colors.Gold : tint),
+            });
+            var label = MakeLabel(shrine.Mark, new Vector3((float)shrine.X, level + 1.0f, (float)shrine.Y), 0.5f);
+            _content.AddChild(label);
+            _fixedLabels.Add(label);
+        }
         // Supply Raid (U176): each Supply Cache as a crate with its mark ("C3", "C3 x" once destroyed, then flattened).
         foreach (var cache in scene.Caches)
         {

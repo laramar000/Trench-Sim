@@ -79,6 +79,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(DiveDeclared), new DiveDeclared(new ModelId("a1")));
         seen.TryAdd(typeof(DiveDeclined), new DiveDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(DiveRolled), new DiveRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
+        seen.TryAdd(typeof(ShrinePlaced), new ShrinePlaced(new ModelId("a1"), "shrine-a1", Previews.PointAt(4, 10)));
+        seen.TryAdd(typeof(ShrineAttacked), new ShrineAttacked(new ModelId("b1"), "shrine-a1", AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0)));
+        seen.TryAdd(typeof(ShrineToppled), new ShrineToppled("shrine-a1"));
         seen.TryAdd(typeof(PleasuresGiven), new PleasuresGiven(new ModelId("a1"), new ModelId("a2")));
         seen.TryAdd(typeof(CharmUsed), new CharmUsed(new ModelId("a1")));
         seen.TryAdd(typeof(HatredRolled), new HatredRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));

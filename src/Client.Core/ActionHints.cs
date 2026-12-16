@@ -120,6 +120,8 @@ public static class ActionHints
         VanishModel v => $"Vanish by the Left-Hand Path ({(v.Dash ? "Dash" : "Move")})",
         CloakInjury => "Cast Oracle Beast Cloak: the Injury Roll is No Effect",
         KeepInjury => "Keep the Injury Roll",
+        PlaceShrine => "Set up the Field Shrine",
+        AttackShrine => "Attack the enemy Field Shrine",
         GivePleasures => "Pick the model for Forbidden Pleasures",
         StandProud => "Cast Too Proud to Fall: stay standing",
         FallDown => "Be taken Down",

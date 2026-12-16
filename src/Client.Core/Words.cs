@@ -55,6 +55,7 @@ public static class Words
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
+        DecisionKind.PlaceShrine => "set up the Field Shrine wholly within your deployment zone, or not at all",
         DecisionKind.ForbiddenPleasures => "pick a friend without DEMONIC to start with 3 Blood Markers (Forbidden Pleasures)",
         DecisionKind.TooProud => "cast Too Proud to Fall (2 Sin) to stay standing, or be taken Down",
         DecisionKind.TopPriority => "secretly pick a Top Priority Objective",

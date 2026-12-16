@@ -215,6 +215,13 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.PlaceShrine:
+                if (Reducer.ShrineOwed(state) is { } shrineOwner)
+                {
+                    commands.AddRange(Board.ShrinePoints(state, shrineOwner).Take(8).Select(at => new PlaceShrine(pending.Seat, at)));
+                    commands.Add(new PlaceShrine(pending.Seat, null));
+                }
+                break;
             case DecisionKind.ForbiddenPleasures:
                 if (Reducer.PleasureGiver(state) is { } giver)
                 {
@@ -349,6 +356,12 @@ public static partial class TurnSequence
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
             }
+            // Rules 1.1 Field Shrine (U189).
+            if (command is PlaceShrine { At: { } shrineAt } && Reducer.ShrineOwed(state) is { } shrineOwner
+                && Board.ShrineRefusal(state, shrineOwner, shrineAt) is { } shrineWhy)
+            {
+                return new(ReasonCode.PlacementIllegal, shrineWhy, Board.RefShrine);
+            }
             // Rules 1.1 Forbidden Pleasures (U185).
             if (command is GivePleasures pleasures && pleasures.Target is { } pick
                 && !(Reducer.PleasureGiver(state) is { } giver && Reducer.PleasureTargets(state, giver).Contains(pick)))
@@ -447,6 +460,7 @@ public static partial class TurnSequence
             RetreatModel c => ValidateRetreat(state, c),
             FightModel c => ValidateFight(state, c),
             AttackCache c => ValidateAttackCache(state, c),
+            AttackShrine c => ValidateAttackShrine(state, c),
             ShootCloud c => ValidateShootCloud(state, c),
             PlaceDemo c => ValidateDemo(state, c.Seat, c.Model, place: true),
             DetonateDemo c => ValidateDemo(state, c.Seat, c.Model, place: false),
@@ -556,6 +570,7 @@ public static partial class TurnSequence
         RetreatModel c => c.Seat,
         FightModel c => c.Seat,
         AttackCache c => c.Seat,
+        AttackShrine c => c.Seat,
         ShootCloud c => c.Seat,
         PlaceDemo c => c.Seat,
         DetonateDemo c => c.Seat,
@@ -567,7 +582,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -587,6 +602,7 @@ public static partial class TurnSequence
         ChoosePriority => DecisionKind.TopPriority,
         ChooseMark or ChooseAsset => DecisionKind.HuntPicks,
         GivePleasures => DecisionKind.ForbiddenPleasures,
+        PlaceShrine => DecisionKind.PlaceShrine,
         PlaceCache => DecisionKind.PlaceCache,
         Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
@@ -604,6 +620,7 @@ public static partial class TurnSequence
         ChooseMark c => c.Seat,
         ChooseAsset c => c.Seat,
         GivePleasures c => c.Seat,
+        PlaceShrine c => c.Seat,
         PlaceCache c => c.Seat,
         Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
@@ -663,6 +680,9 @@ public static partial class TurnSequence
             case ShootCloud c:
                 ExecuteShootCloud(run, c, dice);
                 break;
+            case AttackShrine c:
+                ExecuteAttackShrine(run, c, dice);
+                break;
             case AttackCache c:
                 ExecuteAttackCache(run, c, dice);
                 break;
@@ -675,6 +695,12 @@ public static partial class TurnSequence
             case ChooseMark c:
                 run.Emit(new MarkChosen(c.Seat, c.Model));
                 break;
+            case PlaceShrine c:
+            {
+                var owner = Reducer.ShrineOwed(run.State)!;
+                run.Emit(new ShrinePlaced(owner.Id, Board.ShrineId(owner.Id), c.At));
+                break;
+            }
             case GivePleasures c:
                 run.Emit(new PleasuresGiven(Reducer.PleasureGiver(run.State)!.Id, c.Target));
                 break;
@@ -775,6 +801,12 @@ public static partial class TurnSequence
         // Don't Breathe (U179): Gas Clouds caught in a blast explode once the attack is over, and a Demo Charge's
         // explosion; each model hit makes its Injury Roll in turn.
         // Once the match has ended (an explosion took a side's last model) nothing more goes off.
+        // Rules 1.1 (U189): Field Shrines a blast caught are removed once its attack is over.
+        if (!s.ShrinesCaught.IsDefaultOrEmpty && s.InProgress is null && s.Pending is null && s.Phase != Phase.Ended)
+        {
+            run.Emit(new ShrineToppled(s.ShrinesCaught[0]));
+            return true;
+        }
         if (!s.Explosions.IsEmpty && s.InProgress is null && s.Pending is null && s.Phase != Phase.Ended)
         {
             AdvanceExplosion(run, s, dice);
@@ -909,6 +941,12 @@ public static partial class TurnSequence
 
     private static bool AdvanceDeployment(Run run, MatchState s, IDiceSource dice)
     {
+        if (Reducer.ShrineOwed(s) is { } shrineOwner)
+        {
+            // Rules 1.1 Field Shrine (U189): after the model is deployed, its player may set up its shrine.
+            run.Emit(new DecisionRequested(DecisionKind.PlaceShrine, shrineOwner.Seat));
+            return true;
+        }
         if (Reducer.PleasureGiver(s) is { } giver)
         {
             // Rules 1.1 Forbidden Pleasures (U185): at the start of the game, before deployment.

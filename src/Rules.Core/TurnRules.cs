@@ -92,9 +92,13 @@ internal static class TurnRules
     // Shaken (pp. 21 and 50). 2 * count >= size is "half or more, rounded up".
     // Rules 1.1 Proud Defiance (U165): none while a model of the seat with it is on the battlefield (not Out of Action).
     // Great War (U171) and Relic Hunt (U177): neither side takes Morale Checks.
+    // Rules 1.1 Field Shrine (U189): each of the seat's shrines on the battlefield counts as 3 more models not Down or Out
+    // of Action for Morale, at most 9.
+    public static int ShrineBonus(MatchState state, Seat seat) => Math.Min(9, 3 * state.Shrines.Count(s => s.Seat == seat));
+
     public static bool NeedsMoraleCheck(MatchState state, Seat seat) =>
         !Scenarios.GreatWar.Is(state.Setup) && !Scenarios.RelicHunt.Is(state.Setup)
-        && (state.SeatFor(seat).Shaken || 2 * DownOrOut(state, seat) >= WarbandSize(state, seat))
+        && (state.SeatFor(seat).Shaken || 2 * DownOrOut(state, seat) >= WarbandSize(state, seat) + ShrineBonus(state, seat))
         && !state.Models.Any(m => m.Seat == seat && m.Status != ModelStatus.OutOfAction && state.Setup?.ProfileOf(m.Id) is { ProudDefiance: true });
 
     // Seats that still have to make a Morale Check this turn.

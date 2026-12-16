@@ -416,6 +416,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Mehteran)),
             (typeof(ModelProfile), nameof(ModelProfile.CovetedPosition)),
             (typeof(ModelProfile), nameof(ModelProfile.TooProud)),
+            (typeof(ModelProfile), nameof(ModelProfile.FieldShrine)),
             (typeof(ModelProfile), nameof(ModelProfile.LightOfSamael)),
             (typeof(ModelProfile), nameof(ModelProfile.ChargeOfHatred)),
             (typeof(ModelProfile), nameof(ModelProfile.CharmOfAcedia)),

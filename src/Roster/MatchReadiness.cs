@@ -156,6 +156,9 @@ public sealed record ReadyModel(
     // Rules 1.1 Court, Pride (U181): the Too Proud to Fall spell (cost 2).
     public bool TooProud { get; init; }
 
+    // Rules 1.1 Field Shrine (U189).
+    public bool FieldShrine { get; init; }
+
     // Rules 1.1 Court, Pride (U182): the Light of Samael spell (cost 2).
     public bool LightOfSamael { get; init; }
 
@@ -382,7 +385,7 @@ public sealed record MatchReady(
                             w.WriteNumber(field, dice);
                         }
                     }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("tooProud", m.TooProud), ("lightOfSamael", m.LightOfSamael), ("chargeOfHatred", m.ChargeOfHatred), ("charmOfAcedia", m.CharmOfAcedia), ("forbiddenPleasures", m.ForbiddenPleasures), ("daemonium", m.Daemonium), ("callOfTheFlesh", m.CallOfTheFlesh), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("tooProud", m.TooProud), ("fieldShrine", m.FieldShrine), ("lightOfSamael", m.LightOfSamael), ("chargeOfHatred", m.ChargeOfHatred), ("charmOfAcedia", m.CharmOfAcedia), ("forbiddenPleasures", m.ForbiddenPleasures), ("daemonium", m.Daemonium), ("callOfTheFlesh", m.CallOfTheFlesh), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
                     {
                         if (on)
                         {
@@ -565,6 +568,7 @@ public static class MatchReadiness
             var (treats, healingWaters, grinds, martyrdom) = (false, false, false, false);
             var minehelm = false;
             var mends = false;
+            var shrine = false;
             var talismans = 0;
             CatalogueEntry? digger = null;
             string? diggerUse = null;
@@ -722,6 +726,7 @@ public static class MatchReadiness
                         grinds |= played.Grinds;
                         minehelm |= played.Minehelm;
                         mends |= played.Mends;
+                        shrine |= played.Shrine;
                         talismans += played.Talisman ? 1 : 0;
                         if (played.AsWeapon is { } use && digger is null)
                         {
@@ -906,6 +911,7 @@ public static class MatchReadiness
                 MorpheanMind = model.Upgrades.Contains("morphean-mind"),
                 ProudDefiance = model.Upgrades.Contains("proud-defiance"),
                 Mends = mends,
+                FieldShrine = shrine,
                 Minehelm = minehelm && martyrdom,
                 LeftHandPath = abilities.Contains(LeftHandPathAbility),
                 OracleCloak = abilities.Contains(OracleCloakAbility),
@@ -1287,7 +1293,8 @@ public static class MatchReadiness
             return true;
         }
         // MERCENARY (U168) changes nothing in a match: the Faction Special Rules go by faction keywords it lacks.
-        return k.Id is "HELD" or "CONSUMABLE" or "INNATE" or "MERCENARY";
+        // DEPLOYABLE (U189): the Field Shrine, the only DEPLOYABLE piece played, sets itself up.
+        return k.Id is "HELD" or "CONSUMABLE" or "INNATE" or "MERCENARY" or "DEPLOYABLE";
     }
 
     // Roster stage R5b (U106): equipment whose own rule the engine plays, by catalogue id: dice added to the model's
@@ -1302,12 +1309,14 @@ public static class MatchReadiness
     // Cover's -2 DICE against the model.
     private sealed record PlayedPiece(int RangedDice = 0, int MeleeDice = 0, string? Trait = null, string? NotFor = null, int InjuryDiceTaken = 0, int MeleeInjury = 0,
         bool KeepsGoing = false, int ClimbDice = 0, bool Fanfare = false, bool BlendsIn = false, bool Whispers = false, bool Warded = false,
-        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false);
+        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false, bool Shrine = false);
 
     private static readonly Dictionary<string, PlayedPiece> PlayedEquipment = new(StringComparer.Ordinal)
     {
         ["unholy-relic"] = new(),
         ["troop-flag"] = new(),
+        // Rules 1.1 (U189): the Field Shrine, set up after its model deploys.
+        ["field-shrine"] = new(Shrine: true),
         ["iron-capirote"] = new(),
         ["anfarro"] = new(MeleeDice: 1),
         ["sacred-geometry"] = new(RangedDice: 1),

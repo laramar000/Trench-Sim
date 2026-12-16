@@ -642,6 +642,12 @@ public sealed class Interaction
                     }
                 }
             }
+            // Rules 1.1 (U189): an enemy Field Shrine the model can attack.
+            foreach (var shrine in ShrineAttacks(seat, active))
+            {
+                items.Add(new(BarKind.Decide, $"{(shrine.Kind == AttackKind.Melee ? "Smash" : "Shoot")} {shrine.Shrine}",
+                    $"A {(shrine.Kind == AttackKind.Melee ? "Melee Attack (its Fight ACTION)" : "Ranged Attack (its Shoot ACTION)")} at the enemy Field Shrine {shrine.Shrine}: a success removes it.", Command: shrine));
+            }
             // U176: Supply Raid, the attacker's model attacks a Supply Cache it can reach.
             foreach (var raid in RaidAttacks(seat, active))
             {
@@ -669,6 +675,30 @@ public sealed class Interaction
             return new(chosen, [new(BarKind.Activate, "Activate", "Start this model's activation, then choose its actions (key A).", Command: activate)]);
         }
         return ActionBar.Empty;
+    }
+
+    // Rules 1.1 (U189): the Field Shrine attacks the rules accept now (one per shrine and kind, its first weapon that works).
+    private IEnumerable<AttackShrine> ShrineAttacks(Seat seat, ModelId active)
+    {
+        if (_state.Shrines.IsDefaultOrEmpty || _state.Pending is not null || _state.Setup?.ProfileOf(active) is not { } profile)
+        {
+            yield break;
+        }
+        foreach (var shrine in _state.Shrines.Where(s => s.Seat != seat))
+        {
+            foreach (var kind in new[] { AttackKind.Melee, AttackKind.Ranged })
+            {
+                for (var w = 0; w < profile.Weapons(kind); w++)
+                {
+                    var command = new AttackShrine(seat, active, shrine.Id, kind, w);
+                    if (TurnSequence.Check(_state, command) is null)
+                    {
+                        yield return command;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     // U176: the cache attacks the rules accept now for the active model (one per cache and kind, its first weapon that works).
@@ -723,6 +753,7 @@ public sealed class Interaction
             DecisionKind.OracleCloak => _state.Foreseen?.Target,
             DecisionKind.TooProud => _state.Foreseen?.Target,
             DecisionKind.ForbiddenPleasures => TurnSequence.PleasureGiver(_state),
+            DecisionKind.PlaceShrine => TurnSequence.ShrineOwner(_state),
             DecisionKind.VanishTo => _state.Vanishing,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
@@ -796,6 +827,9 @@ public sealed class Interaction
             ChooseAsset asset => asset.Model is { } chosen
                 ? new BarItem(BarKind.Decide, $"Asset {NameOf(chosen)}", $"Secretly name {NameOf(chosen)} as your Asset: {Rules.Core.Scenarios.HuntForHeroes.AssetPoints} VP at the end if it is not Out of Action. This ends your picks.", Command: asset)
                 : new BarItem(BarKind.Decide, "No Asset", "You have no ELITE model to name as your Asset. This ends your picks.", Command: asset),
+            // Rules 1.1 (U189).
+            PlaceShrine { At: { } shrineAt } shrine => new BarItem(BarKind.Decide, $"Shrine at {TablePoint.Of(shrineAt)}", $"Set up {NameOf(holder)}'s Field Shrine at {TablePoint.Of(shrineAt)}.", Command: shrine),
+            PlaceShrine shrine => new BarItem(BarKind.Decide, "No shrine", $"{NameOf(holder)}'s Field Shrine is not set up.", Command: shrine),
             // U176.
             PlaceCache cache => new BarItem(BarKind.Decide, $"Cache at {TablePoint.Of(cache.At)}",
                 $"Place a Supply Cache at {TablePoint.Of(cache.At)} (or click any legal spot on the battlefield).", Command: cache),

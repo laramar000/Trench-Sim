@@ -57,6 +57,8 @@ public static class EventModels
             DiveRolled d => [d.Model],
             HatredRolled h => [h.Model],
             CharmUsed c => [c.Model],
+            ShrinePlaced p => [p.Owner],
+            ShrineAttacked a => [a.Model],
             PleasuresGiven p => p.Target is { } t ? [p.Giver, t] : [p.Giver],
             LedgeRolled l => [l.Model],
             CacheAttacked c => [c.Model],

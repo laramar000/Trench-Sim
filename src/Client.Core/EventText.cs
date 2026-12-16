@@ -44,6 +44,9 @@ public static class EventText
         DiveDeclared d => $"  {d.Model} makes it a Diving Charge.",
         DiveDeclined d => $"  {d.Model} just jumps down.",
         DiveRolled d => $"  {d.Model} Diving Charge roll {d.Check.Dice.Total}: {d.Check.Outcome}{(d.Check.Outcome == SuccessOutcome.Failure ? " (Down, then it Falls)" : " (no Fall, +1 DICE on its next Melee Attack)")}.",
+        ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
+        ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
+        ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
         HatredRolled h => $"  {h.Model} Charge of Hatred roll {h.Check.Dice.Total}: {h.Check.Outcome}{(h.Check.Outcome == SuccessOutcome.Failure ? " (it does not move)" : "")}.",
@@ -327,7 +330,7 @@ public static class EventText
         ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled or HatredRolled or SplitDeclared or SplitDeclined => EventKind.Charge,
         MeleeAttackDeclared or MeleeSuccessRolled or FreeFightsDeclined or CacheAttacked or DemoPlaced => EventKind.Fight,
         InjuryRolled or MarkersSpent or MineExploded or GasCloudRose or GasBreathed or GasExploded or ExplosionInjury or SamaelBurned or DemoDetonated or ModelFell or BloodMarkersPlaced or MartyrdomTriggered or HitTakenByGuard or GuardDeclined or BlessingsSpent
-            or LawPerverted or SpellCast or CharmUsed or PleasuresGiven or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
+            or LawPerverted or SpellCast or CharmUsed or PleasuresGiven or ShrinePlaced or ShrineAttacked or ShrineToppled or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
         TreatDeclared or TreatRolled or SelfActionDeclared or SelfActionRolled or ModelStoodUp or MoraleCheckRolled or WarbandShaken or WarbandRecovered or WarbandFled => EventKind.Status,
         DecisionRequested => EventKind.Decision,
         ObjectivesScored or TrenchesScored or GloriousDeedCompleted or PrioritiesScored or CachesScored or RelicsScored or HeroesScored or MarksScored or BunkersScored or DemolitionsScored => EventKind.Scoring,

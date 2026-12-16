@@ -1314,3 +1314,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   Pushed 5305b88. Done (3): U188 AMMUNITION with two guns: the roster keeps the gun each piece is used for
   (`RosterModel.AmmoGuns`, JSON `ammoGuns`), default the first gun that can take it, a second piece on the other gun;
   builder `RosterBuilder.Ammunition`/`NextAmmoGun`, roster screen button `AmmoGun-N`. Test in `MatchReadinessTests`.
+  Pushed 8eb47e9. Done (4): U189 Field Shrine (`ModelProfile.FieldShrine`, readiness `field-shrine` + keyword DEPLOYABLE;
+  `MatchState.Shrines/ShrinesAsked/ShrinesCaught`, `DecisionKind.PlaceShrine`, `PlaceShrine`/`ShrinePlaced`, `AttackShrine`/
+  `ShrineAttacked`, `ShrineToppled` after a BLAST via `Reducer.Ignite`; `Board.ScenarioOf` adds shrines as Impassable
+  terrain (cached), `TurnRules.ShrineBonus` for Morale). Client: decision bar, action bar, pillars (`BoardScene.Shrines`).
+  Tests `FieldShrineTests` (5), readiness `AFieldShrineIsPlayed`.

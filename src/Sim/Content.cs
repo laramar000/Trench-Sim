@@ -98,6 +98,7 @@ public static class Content
                         Mehteran = m.TryGetProperty("mehteran", out var mehteran) && mehteran.GetBoolean(),
                         CovetedPosition = m.TryGetProperty("covetedPosition", out var covetedPositionValue) && covetedPositionValue.GetBoolean(),
                         TooProud = m.TryGetProperty("tooProud", out var tooProudValue) && tooProudValue.GetBoolean(),
+                        FieldShrine = m.TryGetProperty("fieldShrine", out var fieldShrineValue) && fieldShrineValue.GetBoolean(),
                         LightOfSamael = m.TryGetProperty("lightOfSamael", out var lightOfSamaelValue) && lightOfSamaelValue.GetBoolean(),
                         ChargeOfHatred = m.TryGetProperty("chargeOfHatred", out var chargeOfHatredValue) && chargeOfHatredValue.GetBoolean(),
                         CharmOfAcedia = m.TryGetProperty("charmOfAcedia", out var charmOfAcediaValue) && charmOfAcediaValue.GetBoolean(),

@@ -68,6 +68,8 @@ public sealed class Bot(Random rng)
             DecisionKind.VanishTo => legal.OrderBy(c => c is VanishTo v ? NearestEnemyDistance(state, v.At) : long.MaxValue),
             DecisionKind.OracleCloak => legal.OrderBy(c => c is CloakInjury ? 0 : 1),
             // Rules 1.1 (U185): the first friend offered.
+            // Rules 1.1 (U189): its shrine at the first place offered (nearest the model).
+            DecisionKind.PlaceShrine => legal.OrderBy(c => c is PlaceShrine { At: null } ? 1 : 0),
             DecisionKind.ForbiddenPleasures => legal.OrderBy(c => c is GivePleasures { Target: null } ? 1 : 0),
             DecisionKind.TooProud => legal.OrderBy(c => c is StandProud ? 0 : 1),
             DecisionKind.SerpentMoon => legal.OrderByDescending(c => c is InvokeSerpentMoon m ? m.Cost : 0),

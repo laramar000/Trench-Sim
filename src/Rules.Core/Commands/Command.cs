@@ -158,6 +158,11 @@ public sealed record StandProud(Seat Seat) : Command;
 // Rules 1.1 (U185): the answer to DecisionKind.ForbiddenPleasures: the friend (not DEMONIC) that takes 3 BLOOD MARKERS,
 // or null for none.
 public sealed record GivePleasures(Seat Seat, ModelId? Target) : Command;
+
+// Rules 1.1 Field Shrine (U189): the answer to DecisionKind.PlaceShrine (null: not set up); and an attack at an enemy
+// shrine, the model's Shoot or Fight ACTION.
+public sealed record PlaceShrine(Seat Seat, Point2? At) : Command;
+public sealed record AttackShrine(Seat Seat, ModelId Model, string Shrine, AttackKind Kind, int Weapon = 0) : Command;
 public sealed record FallDown(Seat Seat) : Command;
 
 // Rules 1.1 (U161): Left-Hand Path cast for the model's Move ACTION (Dash false) or Dash ACTION (true): it vanishes; then

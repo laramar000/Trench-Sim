@@ -135,6 +135,18 @@ public static class StateHash
         {
             Line(sb, "charm", $"{charm.Model.Value}:{(long)charm.At}");
         }
+        if (!state.Shrines.IsDefaultOrEmpty)
+        {
+            Line(sb, "shrines", string.Join(";", state.Shrines.Select(s => $"{s.Id}:{s.Seat}:{s.Owner.Value}:{Point(s.At)}")));
+        }
+        if (!state.ShrinesAsked.IsDefaultOrEmpty)
+        {
+            Line(sb, "shrinesAsked", string.Join(";", state.ShrinesAsked.Select(m => m.Value)));
+        }
+        if (!state.ShrinesCaught.IsDefaultOrEmpty)
+        {
+            Line(sb, "shrinesCaught", string.Join(";", state.ShrinesCaught));
+        }
         if (!state.PleasuresGiven.IsDefaultOrEmpty)
         {
             Line(sb, "pleasuresGiven", string.Join(";", state.PleasuresGiven.Select(m => m.Value)));
@@ -444,6 +456,7 @@ public static class StateHash
             + (p.Mehteran ? ",mehteran=yes" : "")
             + (p.CovetedPosition ? ",covetedposition=yes" : "")
             + (p.TooProud ? ",tooproud=yes" : "")
+            + (p.FieldShrine ? ",fieldshrine=yes" : "")
             + (p.LightOfSamael ? ",lightofsamael=yes" : "")
             + (p.ChargeOfHatred ? ",chargeofhatred=yes" : "")
             + (p.CharmOfAcedia ? ",charmofacedia=yes" : "")

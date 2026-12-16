@@ -260,6 +260,9 @@ public sealed record ModelProfile
     // Rules 1.1 Court, Pride (U181): the Too Proud to Fall spell (cost 2).
     public bool TooProud { get; init; }
 
+    // Rules 1.1 Field Shrine (DEPLOYABLE, core rules p. 82, U189): the model carries a Field Shrine to set up after it deploys.
+    public bool FieldShrine { get; init; }
+
     // Rules 1.1 Court, Pride (U182): the Light of Samael spell (cost 2).
     public bool LightOfSamael { get; init; }
 
@@ -747,6 +750,7 @@ public sealed record ModelProfile
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
                 TooProud = TooProud,
+                FieldShrine = FieldShrine,
                 LightOfSamael = LightOfSamael,
                 ChargeOfHatred = ChargeOfHatred,
                 CharmOfAcedia = CharmOfAcedia,
@@ -859,6 +863,7 @@ public sealed record ModelProfile
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
                 TooProud = TooProud,
+                FieldShrine = FieldShrine,
                 LightOfSamael = LightOfSamael,
                 ChargeOfHatred = ChargeOfHatred,
                 CharmOfAcedia = CharmOfAcedia,
@@ -971,6 +976,7 @@ public sealed record ModelProfile
                 Mehteran = Mehteran,
                 CovetedPosition = CovetedPosition,
                 TooProud = TooProud,
+                FieldShrine = FieldShrine,
                 LightOfSamael = LightOfSamael,
                 ChargeOfHatred = ChargeOfHatred,
                 CharmOfAcedia = CharmOfAcedia,

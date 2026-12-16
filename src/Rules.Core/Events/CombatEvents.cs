@@ -819,6 +819,17 @@ public sealed record CharmUsed(ModelId Model) : GameEvent;
 // Rules 1.1 Forbidden Pleasures (U185): before deployment, Giver's pick: 3 BLOOD MARKERS on Target (null: no one).
 public sealed record PleasuresGiven(ModelId Giver, ModelId? Target) : GameEvent;
 
+// Rules 1.1 Field Shrine (U189): set up wholly within its model's deployment zone (At null: not set up); attacked as if
+// an enemy model (a Success or Critical Success removes it); caught in a BLAST and removed.
+public sealed record ShrinePlaced(ModelId Owner, string Shrine, Point2? At) : GameEvent;
+
+public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kind, int Weapon, SuccessRollResult Check) : GameEvent
+{
+    public bool Destroyed => Check.Outcome != SuccessOutcome.Failure;
+}
+
+public sealed record ShrineToppled(string Shrine) : GameEvent;
+
 // Rules 1.1 Call of the Flesh (U187): the lured model's first ACTION is a Move straight at the caster, as far as it can
 // go (when it is neither within 1" of an enemy nor able to charge the caster within 12").
 public sealed record LureMoved(ModelId Model, ModelId Caster, Point2 From, Point2 At) : GameEvent;
