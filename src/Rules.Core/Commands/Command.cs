@@ -162,6 +162,9 @@ public sealed record GivePleasures(Seat Seat, ModelId? Target) : Command;
 // Rules 1.1 Field Shrine (U189): the answer to DecisionKind.PlaceShrine (null: not set up); and an attack at an enemy
 // shrine, the model's Shoot or Fight ACTION.
 public sealed record PlaceShrine(Seat Seat, Point2? At) : Command;
+
+// Hunt for Heroes Deep Craters (U191): the answer to DecisionKind.PlaceCrater.
+public sealed record PlaceCrater(Seat Seat, Point2 At) : Command;
 public sealed record AttackShrine(Seat Seat, ModelId Model, string Shrine, AttackKind Kind, int Weapon = 0) : Command;
 public sealed record FallDown(Seat Seat) : Command;
 

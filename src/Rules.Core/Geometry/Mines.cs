@@ -213,6 +213,23 @@ public static class Mines
                 }
             }
         }
+        // U191: a Jump Down into a pit is a Fall where the base's centre first reaches the pit's edge.
+        if (falls)
+        {
+            foreach (var pit in battlefield.Pits)
+            {
+                var inside = pit.Holds(points[0]);
+                for (var leg = 1; leg < points.Count && !inside; leg++)
+                {
+                    if (Entry(points[leg - 1], points[leg], pit.Centre, (Pit.Radius + Pit.Spare).Thousandths) is { } t)
+                    {
+                        entries.Add((leg, t, pit.Id, false, pit.Depth));
+                        break;
+                    }
+                    inside = pit.Holds(points[leg]);
+                }
+            }
+        }
         entries.Sort((a, b) =>
         {
             var c = a.Leg.CompareTo(b.Leg);

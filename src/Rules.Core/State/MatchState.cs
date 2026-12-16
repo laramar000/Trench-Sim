@@ -42,6 +42,7 @@ public enum DecisionKind
     TooProud,                  // a model with Too Proud to Fall is about to be taken Down: cast it to stay standing (rules 1.1, U181)
     ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
     PlaceShrine,               // a model with a Field Shrine has deployed: where its shrine goes, if anywhere (rules 1.1, U189)
+    PlaceCrater,               // Hunt for Heroes Deep Craters: where this seat places the next Crater Marker (U191)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -507,6 +508,17 @@ public sealed record MatchState
     // Hunt for Heroes (U190): the defence works used this Turn (each once per Turn).
     public ImmutableArray<string> WorksUsed { get; init; } = [];
 
+    // Hunt for Heroes Deep Craters (U191): the pits on the battlefield; CratersOwed, the event was rolled and the
+    // roll-off for who places first is next; CraterRound, the Markers still to place and whose turn it is; PitFall, a
+    // model pushed into a pit (Cause: the enemy model whose rule pushed it, for Dangerous Fall), whose Fall comes next.
+    public ImmutableArray<Pit> Craters { get; init; } = [];
+
+    public bool CratersOwed { get; init; }
+
+    public (int Left, Seat Next)? CraterRound { get; init; }
+
+    public PitFall? PitFall { get; init; }
+
     // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action, pushed next
     // (From: where the attacking model stands).
     public (ModelId Model, Point2 From)? PushOwed { get; init; }
@@ -583,6 +595,8 @@ public sealed record MatchState
 public sealed record CharmState(ModelId Model, ActionsTaken At);
 
 public sealed record FieldShrine(string Id, Seat Seat, ModelId Owner, Point2 At);
+
+public sealed record PitFall(ModelId Model, string Pit, Length Drop, ModelId? Cause);
 
 public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false, bool ProudAsked = false, bool Proud = false);
 

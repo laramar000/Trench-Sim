@@ -1914,6 +1914,29 @@ public static partial class TurnSequence
         return SuccessRoll.Roll(dice, bonus, penalty, risky);
     }
 
+    // U191: the Fall of a model pushed into a pit: an Injury Roll with +1 INJURY DICE for every full 3" of the drop.
+    private static void AdvancePitFall(Run run, MatchState s, PitFall pitFall, IDiceSource dice)
+    {
+        var faller = s.FindModel(pitFall.Model)!;
+        var armour = s.Setup!.ProfileOf(faller.Id)!.Armour;
+        var injury = InjuryRoll.Roll(dice, Towers.FallDice(pitFall.Drop), 0, [armour], faller.Status == ModelStatus.Down);
+        var fell = new ModelFell(faller.Id, pitFall.Pit, pitFall.Drop, injury)
+        {
+            Tough = Reducer.ToughSaves(s, faller, injury.Outcome),
+            Spared = Reducer.MementoSaves(s, faller, injury.Outcome),
+        };
+        run.Emit(fell with { Warded = Reducer.Wards(s, faller, fell.ResultMarkers) });
+        var after = run.State.FindModel(faller.Id)!;
+        if (after.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, faller.Seat) && run.State.Phase != Phase.Ended)
+        {
+            run.Emit(new MatchEnded(faller.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+        }
+        else if (run.State.ActiveModel == faller.Id && after.Status != ModelStatus.Standing && run.State.Pending is null && run.State.InProgress is null)
+        {
+            run.Emit(new ActivationEnded(faller.Id, ActivationEndReason.TakenDown));
+        }
+    }
+
     private static void EndIfFallen(Run run, ModelState model)
     {
         var hurt = run.State.FindModel(model.Id)!;

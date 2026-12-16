@@ -1324,3 +1324,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `Board.WorksUsedBy/WorksRefusal`, `MatchState.WorksUsed/PushOwed`, `CannonPushed`; battery measured from its marker,
   firer may not move; client bar "Gun Battery at ..."/"Machine Gun at ..."; bot tries them). Tests `HuntForHeroesTests`
   (+2). Not built (flagged): Deep Craters and Dangerous Fall (pits 4"-6" deep need ground below the table).
+  Then (the Stop hook: item 2 was not finished): U191 Deep Craters and Dangerous Fall (`Geometry.Pit`, `Battlefield.Pits`,
+  `MatchState.Craters/CratersOwed/CraterRound/PitFall`, `RollOffPurpose.Craters`, `CratersBegun`, `PlaceCrater`/`CraterPlaced`;
+  pits in `Movement.PitRefusal`/`PathMicro` (climb out = side climb, cost depth), falls in via `Mines.Stops`, pushes via
+  `Reducer.PitPushes` + `TurnSequence.AdvancePitFall`; deed `GloriousDeed.DangerousFall`). Client: craters drawn, bar
+  "Crater at ...". Tests `HuntForHeroesTests` (+4), soak counts craters (141), pit falls (62), climbs out (1).

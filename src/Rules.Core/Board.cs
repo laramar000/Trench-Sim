@@ -55,8 +55,9 @@ internal static class Board
     public static readonly Length EngagementRange = Length.Inch;
 
     // The table as played: the scenario's, with any Field Shrine set up on it (rules 1.1, U189) as Impassable terrain.
+    // Hunt for Heroes Deep Craters (U191): and with its pits.
     public static Scenario? ScenarioOf(MatchState state) =>
-        state.Shrines.IsDefaultOrEmpty || state.Setup?.Scenario is not { } scenario ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines);
+        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty || state.Setup?.Scenario is not { } scenario ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters);
 
     private sealed class ShrineCache
     {
@@ -66,9 +67,12 @@ internal static class Board
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scenario, ShrineCache> ShrineTables = new();
 
-    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines)
+    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits)
     {
-        var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}"));
+        shrines = shrines.IsDefault ? [] : shrines;
+        pits = pits.IsDefault ? [] : pits;
+        var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}")) + "|"
+            + string.Join(";", pits.Select(p => $"{p.Id}@{p.Centre.X.Thousandths},{p.Centre.Y.Thousandths}:{p.Depth.Thousandths}"));
         var cache = ShrineTables.GetOrCreateValue(scenario);
         if (cache.Tables.TryGetValue(key, out var built))
         {
@@ -76,7 +80,7 @@ internal static class Board
         }
         var field = scenario.Battlefield;
         var terrain = field.Terrain.Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
-        var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround }, scenario.ObjectiveIds);
+        var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround, Pits = [.. field.Pits, .. pits] }, scenario.ObjectiveIds);
         cache.Tables = (cache.Tables.Count > 64 ? ImmutableDictionary<string, Scenario>.Empty : cache.Tables).SetItem(key, table);
         return table;
     }
@@ -288,7 +292,7 @@ internal static class Board
             : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
 
     // U172: a tower 3" or taller, so a jump down can be a Fall.
-    public static bool HasFallHeights(Battlefield battlefield) => battlefield.Terrain.Any(t => t.Climb is { } c && c.Height >= Towers.FallHeight);
+    public static bool HasFallHeights(Battlefield battlefield) => !battlefield.Pits.IsDefaultOrEmpty || battlefield.Terrain.Any(t => t.Climb is { } c && c.Height >= Towers.FallHeight);
 
     private static IEnumerable<TerrainBlock> MinedPieces(MatchState state, Scenario scenario, ModelState mover) =>
         state.Mined.IsEmpty || state.Setup?.ProfileOf(mover.Id)?.Traits.HasFlag(ModelTraits.NegateMined) == true

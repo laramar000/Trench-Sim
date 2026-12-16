@@ -17,8 +17,8 @@ namespace Rules.Core.Scenarios;
 // end of the game 2 for each enemy Mark taken Out of Action and 3 if the Asset was not (MarksScored, which reveals the
 // picks); 1 per Glorious Deed: Sharp Shooter, Death From Above, High Risk High Reward and Kill their Leaders (the last two
 // are worked out when the picks are revealed, from who took whom Out of Action).
-// The defence works are built (U190: Works, Board.WorksRefusal). Not built: Deep Craters (rolled and named, but no craters
-// are placed: pits deeper than a trench need ground below the table) and Dangerous Fall, the terrain roll-off (the map is fixed).
+// The defence works are built (U190: Works, Board.WorksRefusal), Deep Craters and Dangerous Fall too (U191: CraterRefusal,
+// Geometry.Pit). Not built: the terrain roll-off (the map is fixed).
 public static class HuntForHeroes
 {
     public const string ScenarioId = CampaignTables.HuntForHeroes;
@@ -129,6 +129,60 @@ public static class HuntForHeroes
         + (asset is { } a && state.FindModel(a)?.Status != ModelStatus.OutOfAction ? AssetPoints : 0);
 
     public static ImmutableArray<ModelId> MarksOf(SeatState seat) => seat.Marks.IsDefault ? [] : seat.Marks;
+
+    // U191 Deep Craters: six Crater Markers, placed alternately from the roll-off's winner.
+    public const int Craters = 6;
+
+    public static string CraterId(int index) => $"crater-{index + 1}";
+
+    // Why a Crater Marker cannot go there, or null: its pit wholly on the table, not in a deployment zone, its marker
+    // more than 2" from every terrain piece (other pits too, so pits never overlap: their markers stand 6" apart) and
+    // every model's base.
+    public static string? CraterRefusal(MatchState state, Point2 at)
+    {
+        if (Board.ScenarioOf(state) is not { } scenario)
+        {
+            return "There is no battlefield.";
+        }
+        var field = scenario.Battlefield;
+        var r = Pit.Radius;
+        if (at.X < r || at.Y < r || at.X > field.Width - r || at.Y > field.Height - r)
+        {
+            return "A crater lies wholly on the battlefield.";
+        }
+        if (field.Zones.Any(z => z.Area.CircleTouches(at, r)))
+        {
+            return "A Crater Marker cannot be placed within a deployment zone.";
+        }
+        if (field.Terrain.Any(t => t.Footprint.CircleTouches(at, CraterGap)) || field.Pits.Any(p => ExactMath.Near(p.Centre, at, Pit.Radius * 2 + CraterGap, strict: false)))
+        {
+            return "A Crater Marker cannot be placed within 2\" of a terrain piece.";
+        }
+        return Board.AllBodies(state).Any(b => ExactMath.Near(b.Centre, at, b.Radius + CraterGap, strict: false))
+            ? "A Crater Marker cannot be placed within 2\" of a model." : null;
+    }
+
+    public static readonly Length CraterGap = Length.FromInches(2);
+
+    // Legal places on a 1" grid, for LegalCommands and the bot (the table's middle first).
+    public static IEnumerable<Point2> CraterPoints(MatchState state)
+    {
+        if (Board.ScenarioOf(state) is not { } scenario)
+        {
+            return [];
+        }
+        var field = scenario.Battlefield;
+        var mid = new Point2(Length.FromThousandths(field.Width.Thousandths / 2), Length.FromThousandths(field.Height.Thousandths / 2));
+        var points = new List<Point2>();
+        for (var x = 2000L; x <= field.Width.Thousandths - 2000; x += 1000)
+        {
+            for (var y = 2000L; y <= field.Height.Thousandths - 2000; y += 1000)
+            {
+                points.Add(new Point2(Length.FromThousandths(x), Length.FromThousandths(y)));
+            }
+        }
+        return points.OrderBy(p => ExactMath.DistanceSquared(p, mid)).ThenBy(p => p.X.Thousandths).ThenBy(p => p.Y.Thousandths).Where(p => CraterRefusal(state, p) is null);
+    }
 
     // U190: the defence works: a marker at the centre of each "works-g-*" (Gun Battery) and "works-m-*" (Machine Gun
     // Emplacement) ruin of the map.

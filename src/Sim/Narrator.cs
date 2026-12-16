@@ -45,6 +45,8 @@ public static class Narrator
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
         CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
+        CratersBegun c => $"Deep Craters: {c.First} places the first Crater Marker.",
+        CraterPlaced c => c.At is { } at ? $"{c.Seat} places {c.Crater} at {at}: a pit {c.Depth}\" deep." : $"{c.Seat} has nowhere left to place a Crater Marker.",
         ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",

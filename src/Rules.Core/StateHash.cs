@@ -139,6 +139,22 @@ public static class StateHash
         {
             Line(sb, "pushOwed", $"{push.Model.Value}:{Point(push.From)}");
         }
+        if (!state.Craters.IsDefaultOrEmpty)
+        {
+            Line(sb, "craters", string.Join(";", state.Craters.Select(p => $"{p.Id}:{Point(p.Centre)}:{p.Depth.Thousandths}")));
+        }
+        if (state.CratersOwed)
+        {
+            Line(sb, "cratersOwed", "yes");
+        }
+        if (state.CraterRound is { } craterRound)
+        {
+            Line(sb, "craterRound", $"{craterRound.Left}:{craterRound.Next}");
+        }
+        if (state.PitFall is { } pitFall)
+        {
+            Line(sb, "pitFall", $"{pitFall.Model.Value}:{pitFall.Pit}:{pitFall.Drop.Thousandths}:{pitFall.Cause?.Value ?? "-"}");
+        }
         if (!state.WorksUsed.IsDefaultOrEmpty)
         {
             Line(sb, "worksUsed", string.Join(";", state.WorksUsed));

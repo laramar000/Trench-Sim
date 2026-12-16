@@ -75,7 +75,7 @@ public class HuntForHeroesTests
     {
         var play = Play(1, 1);
         Assert.Contains(HuntForHeroes.ScenarioId, CampaignTables.Built);
-        Assert.Equal([GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot], Deeds.For(play.Setup).ToArray());
+        Assert.Equal([GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall], Deeds.For(play.Setup).ToArray());
         Assert.Equal(HuntForHeroes.ScenarioId, ScenarioRules.Of(play.Setup)!.Id);
         Assert.Equal(5, play.Setup.TurnLimit);
         Assert.Equal(["obj-1", "obj-2", "obj-3", "obj-4"], play.Setup.Scenario!.ObjectiveIds.ToArray());
@@ -296,5 +296,92 @@ public class HuntForHeroesTests
         used.State = used.State with { WorksUsed = [] };
         Loose(used, new Shoot(Seat.One, BoardPlay.A(2), BoardPlay.B(1)) { Weapon = ModelProfile.EmplacementWeapon });
         Assert.Contains("works-m-west", used.State.WorksUsed);
+    }
+
+    // U191 Deep Craters: a 5" pit at (9, 30).
+    private static readonly Pit Crater = new("crater-1", P("9", "30"), L("5"));
+
+    private static BoardPlay WithCrater(BoardPlay play)
+    {
+        play.State = play.State with { Craters = [Crater] };
+        return play;
+    }
+
+    [Fact]
+    [Trait("Rule", "U191 Deep Craters: moving in is a Jump Down and a Fall, +1 INJURY DICE for a 5\" pit")]
+    public void MovingIntoAPitIsAFall()
+    {
+        var play = WithCrater(Picked());
+        play.Put(BoardPlay.A(1), "5", "30").Put(BoardPlay.A(2), "2", "3").Put(BoardPlay.B(1), "34", "3");
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        var events = Loose(play, new MoveModel(Seat.One, BoardPlay.A(1), BoardPlay.Path(("9", "30")))).Events;
+        var fell = events.OfType<ModelFell>().Single();
+        Assert.Equal("crater-1", fell.Tower);
+        Assert.Equal(1, fell.Injury.NetDice);
+        Assert.True(Crater.Holds(play.M(BoardPlay.A(1)).Position!.Value));
+    }
+
+    [Fact]
+    [Trait("Rule", "U191 Deep Craters: not across a pit; out of it only by a climb that costs its depth")]
+    public void APitIsLeftByClimbing()
+    {
+        var play = WithCrater(Picked());
+        play.Put(BoardPlay.A(1), "6.5", "29.5").Put(BoardPlay.A(2), "10.6", "30").Put(BoardPlay.B(1), "34", "3");
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
+        Assert.Equal(Movement.PitCrossText, play.Refused(new MoveModel(Seat.One, BoardPlay.A(1), BoardPlay.Path(("11.6", "29.5"))), ReasonCode.MoveIllegal).Text);
+        play.Do(new EndActivation(Seat.One));
+        play.Do(new ActivateModel(Seat.Two, BoardPlay.B(1)));
+        play.Do(new EndActivation(Seat.Two));
+        play.Do(new ActivateModel(Seat.One, BoardPlay.A(2)));
+        // 1.4" out of the pit and 5" up: too far for a 6" move.
+        play.Refused(new MoveModel(Seat.One, BoardPlay.A(2), BoardPlay.Path(("12", "30"))), ReasonCode.MoveIllegal);
+        var climbed = Loose(play, new MoveModel(Seat.One, BoardPlay.A(2), BoardPlay.Path(("11.4", "30")))).Events;
+        Assert.Contains(climbed, e => e is SideClimbDeclared);
+        Assert.Equal(Rules.Core.Dice.SuccessOutcome.Success, climbed.OfType<SideClimbRolled>().Single().Check.Outcome);
+        Assert.False(Crater.Holds(play.M(BoardPlay.A(2)).Position!.Value));
+    }
+
+    [Fact]
+    [Trait("Rule", "U191 Deep Craters: Crater Markers alternate; not in a zone or within 2\" of terrain or a model")]
+    public void CraterMarkersArePlacedAlternately()
+    {
+        var play = Picked();
+        play.State = play.State with { CraterRound = (2, Seat.Two), Pending = new PendingDecision(DecisionKind.PlaceCrater, Seat.Two) };
+        Assert.NotNull(HuntForHeroes.CraterRefusal(play.State, P("2", "18")));
+        Assert.NotNull(HuntForHeroes.CraterRefusal(play.State, P("11", "23")));
+        var at = HuntForHeroes.CraterPoints(play.State).First();
+        play.Refused(new PlaceCrater(Seat.One, at), ReasonCode.NotYourTurn);
+        var placed = TurnSequence.Decide(play.State, new PlaceCrater(Seat.Two, at), new FixedDice([3]));
+        Assert.True(placed.IsAccepted, placed.Rejection?.Text);
+        var crater = placed.Events.OfType<CraterPlaced>().Single();
+        Assert.Equal(5, crater.Depth);
+        Assert.Equal((1, Seat.One), placed.State!.CraterRound);
+        Assert.Single(placed.State.Craters);
+        Assert.Single(Board.ScenarioOf(placed.State)!.Battlefield.Pits);
+    }
+
+    [Fact]
+    [Trait("Rule", "U191 Dangerous Fall: an enemy's rule pushes a model into a crater")]
+    public void APushIntoAPitIsADangerousFall()
+    {
+        var models = new[]
+        {
+            new SetupModel(BoardPlay.A(1), Seat.One, Elite), new SetupModel(BoardPlay.A(2), Seat.One, Elite),
+            new SetupModel(BoardPlay.B(1), Seat.Two, Elite with { Traits = ModelTraits.Elite | ModelTraits.Demonic, LightOfSamael = true }),
+        };
+        var play = new BoardPlay(HuntForHeroes.Definition.Setup(Map(), Archetype.NoMansLand, models));
+        Deploy(play);
+        play.Do(new ChooseMark(Seat.One, BoardPlay.B(1)));
+        play.Do(new ChooseAsset(Seat.One, BoardPlay.A(1)));
+        play.Do(new ChooseMark(Seat.Two, BoardPlay.A(1)));
+        play.Do(new ChooseAsset(Seat.Two, BoardPlay.B(1)));
+        play.Do(new ChooseFirstActivation(Seat.Two, Seat.Two));
+        WithCrater(play);
+        play.Put(BoardPlay.A(1), "11.8", "30").Put(BoardPlay.A(2), "2", "3").Put(BoardPlay.B(1), "16", "30").Sin(BoardPlay.B(1), 2);
+        play.Do(new ActivateModel(Seat.Two, BoardPlay.B(1)));
+        var result = TurnSequence.Decide(play.State, new CastHex(Seat.Two, BoardPlay.B(1), SpellKind.LightOfSamael, BoardPlay.A(1), 2), new FixedDice([1, 1, 4, 1, 1, 1, 1]));
+        Assert.True(result.IsAccepted, result.Rejection?.Text);
+        Assert.Equal("crater-1", result.Events.OfType<ModelFell>().Single().Tower);
+        Assert.Contains(result.Events.OfType<GloriousDeedCompleted>(), d => d.Deed == GloriousDeed.DangerousFall && d.Seat == Seat.Two);
     }
 }

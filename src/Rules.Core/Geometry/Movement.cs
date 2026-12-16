@@ -137,6 +137,10 @@ public static class Movement
         {
             return tower with { Cost = cost };
         }
+        if (PitRefusal(battlefield, path, sideClimb, ref climbLeg) is { } pit)
+        {
+            return pit with { Cost = cost };
+        }
         if (Towers.TowerAt(battlefield, path[^1]) is null
             && battlefield.Terrain.FirstOrDefault(t => t.IsTower && t.Footprint.CircleOverlaps(path[^1], mover.Radius)) is { } leaning)
         {
@@ -259,6 +263,57 @@ public static class Movement
     // platform; null when there is none (always null on a battlefield without towers).
     // With sideClimb, one leg straight up or down a side away from a ladder is allowed and its index in the path is given
     // back (U75, U76); without, such a leg is refused with its own reason.
+    // Hunt for Heroes Deep Craters (U191): a leg may go into a pit (a Jump Down: Mines.Stops halts it for the Fall) or out
+    // of one (a Climb up its sheer side, a Move or Dash only, one climb a move; its Risky Success Roll as for a tower's
+    // side), not across one, and a move that goes into a pit climbs out with a later move.
+    private static MoveResult? PitRefusal(Battlefield battlefield, IReadOnlyList<Point2> path, bool sideClimb, ref int? climbLeg)
+    {
+        if (battlefield.Pits.IsDefaultOrEmpty)
+        {
+            return null;
+        }
+        Pit? entered = null;
+        for (var i = 1; i < path.Count; i++)
+        {
+            var (a, b) = (path[i - 1], path[i]);
+            var from = Pits.At(battlefield, a);
+            var to = Pits.At(battlefield, b);
+            if (from is null && to is null)
+            {
+                if (battlefield.Pits.FirstOrDefault(p => Shapes.PointNearSegment(p.Centre, a, b, Pit.Radius, strict: true)) is { } crossed)
+                {
+                    return Refuse(MoveRefusal.CrossesBlockingTerrain, PitCrossText, RefPits, Length.Zero, crossed.Id);
+                }
+            }
+            else if (from is null)
+            {
+                entered = to;
+            }
+            else if (to != from)
+            {
+                if (to is not null || entered == from)
+                {
+                    return Refuse(MoveRefusal.SideClimbNotAllowed, entered == from ? PitSameMoveText : PitCrossText, RefPits, Length.Zero, from.Id);
+                }
+                if (!sideClimb)
+                {
+                    return Refuse(MoveRefusal.SideClimbNotAllowed, PitClimbText, RefPits, Length.Zero, from.Id);
+                }
+                if (climbLeg is not null)
+                {
+                    return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbOnceText, RefSideClimb, Length.Zero, from.Id);
+                }
+                climbLeg = i;
+            }
+        }
+        return null;
+    }
+
+    public const string RefPits = "1.0.2 p. 155 (Deep Craters), p. 39";
+    public const string PitCrossText = "A model cannot move across a pit: it jumps down into it (a Fall), and climbs out with a later move.";
+    public const string PitSameMoveText = "A model that jumps down into a pit climbs out with a later move.";
+    public const string PitClimbText = "A model leaves a pit only by climbing out, with a Move or Dash.";
+
     private static MoveResult? TowerRefusal(Battlefield battlefield, Length radius, IReadOnlyList<Point2> path, bool sideClimb, out int? climbLeg)
     {
         climbLeg = null;
@@ -381,6 +436,11 @@ public static class Movement
         Int128 micro = 0;
         for (var i = 1; i < path.Count; i++)
         {
+            // U191: climbing out of a pit costs its depth (only the vertical part of a climb counts).
+            if (!battlefield.Pits.IsDefaultOrEmpty && Pits.At(battlefield, path[i - 1]) is { } pit && !pit.Holds(path[i]))
+            {
+                micro += (Int128)pit.Depth.Thousandths * MicroPerThousandth;
+            }
             // Climbing a ladder or a side costs its height only (rules 1.1: only the vertical part of a climb counts; the
             // step onto the surface reached is free; U66 changed). Only ladder and side-climb legs change level.
             var climb = towers ? Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths : 0;

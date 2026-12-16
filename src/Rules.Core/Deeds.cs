@@ -36,9 +36,9 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> RelicDeeds =
         [GloriousDeed.BloodSacrifice, GloriousDeed.CastThemDown, GloriousDeed.ProtectTheRelic, GloriousDeed.RelicHunter, GloriousDeed.ResistAndBite, GloriousDeed.Sniper];
 
-    // U178: Scenario II, Hunt for Heroes (p. 156). Dangerous Fall is not built (no craters).
+    // U178: Scenario II, Hunt for Heroes (p. 156); Dangerous Fall since U191.
     private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
-        [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot];
+        [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall];
 
     // U179: Scenario X, Don't Breathe (p. 189). Deep Breaths is not built: moving into a Gas Cloud's 6" only places a
     // BLOOD MARKER as a model activates, which never takes a model Out of Action by itself.
@@ -95,6 +95,7 @@ public static class Deeds
         GloriousDeed.Sniper => "Sniper",
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
+        GloriousDeed.DangerousFall => "Dangerous Fall",
         GloriousDeed.KillTheirLeaders => "Kill their Leaders",
         GloriousDeed.BurningSight => "Burning Sight",
         GloriousDeed.Combustive => "Combustive",
@@ -136,6 +137,7 @@ public static class Deeds
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
+        GloriousDeed.DangerousFall => "a friendly model makes an enemy model Fall into a crater",
         GloriousDeed.KillTheirLeaders => "all of a warband's enemy Marks are taken Out of Action (claimed when the picks are revealed at the end)",
         GloriousDeed.BurningSight => "a model sets off a Gas Cloud more than 14\" away and its explosion takes an enemy model Out of Action",
         GloriousDeed.Combustive => "a model sets off a Gas Cloud whose explosion takes two or more enemy models Out of Action",
@@ -261,6 +263,12 @@ public static class Deeds
             && thrower.Seat != after.FindModel(dropped.Model)!.Seat)
         {
             Complete(GloriousDeed.CastThemDown, thrower.Seat, pusher);
+        }
+        // U191 Dangerous Fall: a Fall into a crater that an enemy model's rule caused.
+        if (e is ModelFell intoPit && before.PitFall is { Cause: { } pitPusher } pitFall && pitFall.Model == intoPit.Model && after.FindModel(pitPusher) is { } pitThrower
+            && pitThrower.Seat != after.FindModel(intoPit.Model)!.Seat)
+        {
+            Complete(GloriousDeed.DangerousFall, pitThrower.Seat, pitPusher);
         }
         // U177 Relic Hunter: a model's second different Reliquary.
         if (e is SelfActionRolled { Action: SelfActionKind.ClaimRelic, Succeeded: true } claim && after.RelicClaims.LastOrDefault() is { } claimed && claimed.Model == claim.Model)

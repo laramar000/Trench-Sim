@@ -82,6 +82,8 @@ public class ClientCoreTests
         seen.TryAdd(typeof(ShrinePlaced), new ShrinePlaced(new ModelId("a1"), "shrine-a1", Previews.PointAt(4, 10)));
         seen.TryAdd(typeof(ShrineAttacked), new ShrineAttacked(new ModelId("b1"), "shrine-a1", AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0)));
         seen.TryAdd(typeof(CannonPushed), new CannonPushed(new ModelId("b1"), 3, Previews.PointAt(20, 10)));
+        seen.TryAdd(typeof(CratersBegun), new CratersBegun(Seat.One));
+        seen.TryAdd(typeof(CraterPlaced), new CraterPlaced(Seat.One, "crater-1", Previews.PointAt(18, 18), 5));
         seen.TryAdd(typeof(ShrineToppled), new ShrineToppled("shrine-a1"));
         seen.TryAdd(typeof(PleasuresGiven), new PleasuresGiven(new ModelId("a1"), new ModelId("a2")));
         seen.TryAdd(typeof(CharmUsed), new CharmUsed(new ModelId("a1")));

@@ -833,6 +833,12 @@ public sealed record ShrineToppled(string Shrine) : GameEvent;
 // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action is pushed D6"
 // straight away from the attacking model, stopping at a model, Impassable terrain or terrain it would have to climb (To:
 // where it ends; null when it cannot move).
+// Hunt for Heroes Deep Craters (U191): the roll-off's winner places first; each Crater Marker placed (At null: its
+// player had nowhere left to place one) with its pit's depth, D3+3".
+public sealed record CratersBegun(Seat First) : GameEvent;
+
+public sealed record CraterPlaced(Seat Seat, string Crater, Point2? At, int Depth) : GameEvent;
+
 public sealed record CannonPushed(ModelId Model, int Die, Point2? To) : GameEvent;
 
 // Rules 1.1 Call of the Flesh (U187): the lured model's first ACTION is a Move straight at the caster, as far as it can

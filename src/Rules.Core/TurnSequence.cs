@@ -215,6 +215,9 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.PlaceCrater:
+                commands.AddRange(Scenarios.HuntForHeroes.CraterPoints(state).Take(8).Select(at => new PlaceCrater(pending.Seat, at)));
+                break;
             case DecisionKind.PlaceShrine:
                 if (Reducer.ShrineOwed(state) is { } shrineOwner)
                 {
@@ -355,6 +358,11 @@ public static partial class TurnSequence
             if (command is ChoosePriority priority && !Board.ScenarioOf(state)!.ObjectiveIds.Contains(priority.Objective))
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
+            }
+            // U191 Deep Craters.
+            if (command is PlaceCrater crater && Scenarios.HuntForHeroes.CraterRefusal(state, crater.At) is { } craterWhy)
+            {
+                return new(ReasonCode.PlacementIllegal, craterWhy, Scenarios.HuntForHeroes.Ref);
             }
             // Rules 1.1 Field Shrine (U189).
             if (command is PlaceShrine { At: { } shrineAt } && Reducer.ShrineOwed(state) is { } shrineOwner
@@ -582,7 +590,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -603,6 +611,7 @@ public static partial class TurnSequence
         ChooseMark or ChooseAsset => DecisionKind.HuntPicks,
         GivePleasures => DecisionKind.ForbiddenPleasures,
         PlaceShrine => DecisionKind.PlaceShrine,
+        PlaceCrater => DecisionKind.PlaceCrater,
         PlaceCache => DecisionKind.PlaceCache,
         Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
@@ -621,6 +630,7 @@ public static partial class TurnSequence
         ChooseAsset c => c.Seat,
         GivePleasures c => c.Seat,
         PlaceShrine c => c.Seat,
+        PlaceCrater c => c.Seat,
         PlaceCache c => c.Seat,
         Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
@@ -694,6 +704,9 @@ public static partial class TurnSequence
                 break;
             case ChooseMark c:
                 run.Emit(new MarkChosen(c.Seat, c.Model));
+                break;
+            case PlaceCrater c:
+                run.Emit(new CraterPlaced(c.Seat, Scenarios.HuntForHeroes.CraterId(run.State.Craters.Length), c.At, 3 + D3(dice)));
                 break;
             case PlaceShrine c:
             {
@@ -772,6 +785,13 @@ public static partial class TurnSequence
         if (s.PervertOwed is { } pervert)
         {
             run.Emit(new DecisionRequested(DecisionKind.Perversion, s.FindModel(pervert.Model)!.Seat.Opponent()));
+            return true;
+        }
+
+        // U191: a model pushed into a pit Falls.
+        if (s.PitFall is { } pitFall)
+        {
+            AdvancePitFall(run, s, pitFall, dice);
             return true;
         }
 
@@ -1089,6 +1109,26 @@ public static partial class TurnSequence
         {
             var roll = Roll(dice);
             run.Emit(new UnforeseenRolled(s.Turn, roll, roll >= Scenarios.HuntForHeroes.EventFrom ? D3(dice) : null));
+            return true;
+        }
+        // U191 Deep Craters: the roll-off, then the six Crater Markers, alternately, each pit D3+3" deep.
+        if (s.CratersOwed && s.InitiativeHolder is null)
+        {
+            var craterRoll = RollOff(dice, RollOffPurpose.Craters);
+            run.Emit(craterRoll);
+            run.Emit(new CratersBegun(craterRoll.Winner));
+            return true;
+        }
+        if (s.CraterRound is { } craterRound && s.InitiativeHolder is null)
+        {
+            if (!Scenarios.HuntForHeroes.CraterPoints(s).Any())
+            {
+                run.Emit(new CraterPlaced(craterRound.Next, Scenarios.HuntForHeroes.CraterId(s.Craters.Length), null, 3 + D3(dice)));
+            }
+            else
+            {
+                run.Emit(new DecisionRequested(DecisionKind.PlaceCrater, craterRound.Next));
+            }
             return true;
         }
         if (Scenarios.Reinforcements.Owed(s))

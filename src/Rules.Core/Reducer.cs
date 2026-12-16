@@ -180,6 +180,8 @@ public static class Reducer
             ShrineAttacked x => OnShrineAttacked(state, x),
             ShrineToppled x => OnShrineToppled(state, x),
             CannonPushed x => OnCannonPushed(state, x),
+            CratersBegun x => OnCratersBegun(state, x),
+            CraterPlaced x => OnCraterPlaced(state, x),
             SpellCast x => OnSpellCast(state, x),
             SpellDeclined x => OnSpellDeclined(state, x),
             BloodRained x => OnBloodRained(state, x),
@@ -200,6 +202,7 @@ public static class Reducer
         // U175: a model this event took Down within 1" of a ledge.
         next = LedgesDue(state, e, next);
         next = CharmLapses(next, e);
+        next = PitPushes(state, e, next);
         // Rules 1.1 Call of the Flesh (U187): its first ACTION taken (or its activation over), the lured model is free.
         next = next.Lured is { } lured && (next.ActiveModel != lured || next.Actions != ActionsTaken.None) ? next with { Lured = null } : next;
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
@@ -290,6 +293,53 @@ public static class Reducer
             ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
         };
         return e.Destroyed ? next with { Shrines = next.Shrines.RemoveAll(s => s.Id == e.Shrine) } : next;
+    }
+
+    // ---- Hunt for Heroes Deep Craters (U191) ----
+
+    private static MatchState OnCratersBegun(MatchState state, CratersBegun e)
+    {
+        Require(HuntForHeroes.Is(state.Setup) && state.CratersOwed && state.RollOff == new RollOffResult(RollOffPurpose.Craters, e.First) && state.Pending is null,
+            "The winner of the Deep Craters roll-off places the first Crater Marker.");
+        return state with { RollOff = null, CratersOwed = false, CraterRound = (HuntForHeroes.Craters, e.First) };
+    }
+
+    private static MatchState OnCraterPlaced(MatchState state, CraterPlaced e)
+    {
+        Require(state.CraterRound is { } round && round.Next == e.Seat && e.Crater == HuntForHeroes.CraterId(state.Craters.Length),
+            "The Crater Markers are placed one at a time, alternately, from the roll-off's winner.");
+        Require(e.Depth is >= 4 and <= 6, "A pit is D3+3\" deep.");
+        var (left, next) = state.CraterRound!.Value;
+        Require(e.At is { } at ? state.Pending == new PendingDecision(DecisionKind.PlaceCrater, e.Seat) && HuntForHeroes.CraterRefusal(state, at) is null
+            : state.Pending is null && !HuntForHeroes.CraterPoints(state).Any(), "A Crater Marker goes where its player chooses, at a legal place; it is skipped only when there is none.");
+        var craters = e.At is { } placed ? state.Craters.Add(new Pit(e.Crater, placed, Length.FromInches(e.Depth))) : state.Craters;
+        return state with { Pending = null, Craters = craters, CraterRound = left > 1 ? (left - 1, next.Opponent()) : null };
+    }
+
+    // U191: the Fall of a model pushed into a pit by a rule (a Grand Cannon, Light of Samael, a gas explosion, Puppet
+    // Master, Loudspeakers, Call of the Flesh): who caused it, for Dangerous Fall.
+    private static MatchState PitPushes(MatchState before, GameEvent e, MatchState after)
+    {
+        if (after.Craters.IsDefaultOrEmpty || after.PitFall is not null || Board.ScenarioOf(after) is not { } scenario)
+        {
+            return after;
+        }
+        var (moved, cause) = e switch
+        {
+            CannonPushed c => (c.Model, before.ActiveModel),
+            SamaelBurned s => (s.Target, (ModelId?)s.Caster),
+            ExplosionInjury x => (x.Model, before.Explosions.IsDefaultOrEmpty ? null : before.Explosions[0].Causer),
+            PuppetMoved p => (p.Model, before.Puppet?.Priest),
+            RallyMoved r => (r.Model, (ModelId?)null),
+            LureMoved l => (l.Model, (ModelId?)null),
+            _ => (default(ModelId), (ModelId?)null),
+        };
+        if (moved == default || before.FindModel(moved)?.Position is not { } from || after.FindModel(moved) is not { Position: { } to, Status: not ModelStatus.OutOfAction })
+        {
+            return after;
+        }
+        var field = scenario.Battlefield;
+        return Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
     }
 
     private static MatchState OnCannonPushed(MatchState state, CannonPushed e)
@@ -564,6 +614,7 @@ public static class Reducer
                 RollOffPurpose.Roles => e is PhaseEntered { Phase: Phase.Deployment }
                     || e is DecisionRequested { Kind: DecisionKind.ChooseAttacker },
                 RollOffPurpose.Reinforcements => e is ReinforcementsRolled,
+                RollOffPurpose.Craters => e is CratersBegun,
                 _ => e is InitiativeDetermined,
             };
             Require(uses, $"The {rollOff.Purpose} roll-off has to be used before anything else happens.");
@@ -874,6 +925,9 @@ public static class Reducer
                 Require(state.Phase == Phase.Deployment && state.Pending is null && state.Raid is null && state.One.ZoneId is not null
                     && SupplyRaid.AttackerBySize(state) is null, "In Supply Raid equal warbands roll off for the roles, after the zones are chosen.");
                 break;
+            case RollOffPurpose.Craters:
+                Require(state.Phase == Phase.Initiative && state.Pending is null && state.CratersOwed, "The Deep Craters roll-off comes after the event is rolled.");
+                break;
             case RollOffPurpose.Reinforcements:
                 Require(state.Phase == Phase.Initiative && state.Pending is null && Reinforcements.Owed(state) && state.Reinforcing.Wave is null,
                     "The reinforcements roll-off is made once, at the start of each Turn.");
@@ -1018,6 +1072,9 @@ public static class Reducer
                 Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
+            case DecisionKind.PlaceCrater:
+                Require(state.CraterRound is { } craterTurn && craterTurn.Next == e.Seat, "Only the player whose turn it is places the next Crater Marker.");
                 break;
             case DecisionKind.PlaceShrine:
                 Require(ShrineOwed(state) is { } shrineOwner && shrineOwner.Seat == e.Seat, "Only the player of a model with a Field Shrine is asked where it goes, once the model is deployed.");
@@ -4142,7 +4199,9 @@ public static class Reducer
     {
         // U175: or the model that just failed its ledge roll (it Falls, then is Down: the roll is not against a Down model).
         var ledge = state.LedgeFall is { } lf && lf.Model == e.Model && lf.Tower == e.Tower && lf.Drop == e.Drop && state.Pending is null;
-        Require(ledge || (state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Fall > Length.Zero
+        // U191: or the model pushed into a pit.
+        var pushed = state.PitFall is { } pf && pf.Model == e.Model && pf.Pit == e.Tower && pf.Drop == e.Drop && state.Pending is null;
+        Require(ledge || pushed || (state.MineStop is { Revealed: true, Live: true } stop && stop.Model == e.Model && stop.Current.Fall > Length.Zero
             && stop.Current.Marker == e.Tower && stop.Current.Fall == e.Drop && state.Pending is null),
             "Only the model that just jumped down 3\" or more Falls.");
         var model = state.FindModel(e.Model)!;
@@ -4154,6 +4213,10 @@ public static class Reducer
         Require(e.Warded == Wards(state, model, e.ResultMarkers), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         var markers = Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers);
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        if (pushed)
+        {
+            return TurnRules.WithModel(state, hurt) with { PitFall = null };
+        }
         if (ledge)
         {
             // Then taken Down, whatever the roll said short of Out of Action.
@@ -4360,6 +4423,7 @@ public static class Reducer
         {
             UnforeseenEvent.RisingFog => state with { UnforeseenTurn = e.Turn, FogUntil = e.Turn + 1 },
             UnforeseenEvent.RainMudAndGuts => state with { UnforeseenTurn = e.Turn, MudUntil = e.Turn + 1 },
+            UnforeseenEvent.DeepCraters => state with { UnforeseenTurn = e.Turn, CratersOwed = true },
             _ => state with { UnforeseenTurn = e.Turn },
         };
     }

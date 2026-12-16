@@ -198,6 +198,11 @@ public static class DontBreathe
                 break;
             }
             last = at;
+            // Hunt for Heroes Deep Craters (U191): pushed over a pit's edge, it goes in (and Falls).
+            if (field.Pits.Any(p => !p.Holds(body.Centre) && p.Holds(at)))
+            {
+                break;
+            }
         }
         return last;
     }

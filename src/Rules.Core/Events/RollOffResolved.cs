@@ -10,6 +10,7 @@ public enum RollOffPurpose
     Initiative,
     Roles, // Trench Warfare (p. 161): the winner chooses who attacks; Supply Raid (U176) with equal warbands
     Reinforcements, // Supply Raid (U176): at the start of each Turn, the winner rolls the D3 and sets up first
+    Craters, // Hunt for Heroes Deep Craters (U191): the winner places the first Crater Marker
 }
 
 public sealed record RollOffRound

@@ -47,6 +47,8 @@ public static class EventText
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
         CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
+        CratersBegun c => $"Deep Craters: {c.First} places the first Crater Marker.",
+        CraterPlaced c => c.At is { } at ? $"{c.Seat} places {c.Crater} at {at}: a pit {c.Depth}\" deep." : $"{c.Seat} has nowhere left to place a Crater Marker.",
         ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
@@ -331,7 +333,7 @@ public static class EventText
         ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled or HatredRolled or SplitDeclared or SplitDeclined => EventKind.Charge,
         MeleeAttackDeclared or MeleeSuccessRolled or FreeFightsDeclined or CacheAttacked or DemoPlaced => EventKind.Fight,
         InjuryRolled or MarkersSpent or MineExploded or GasCloudRose or GasBreathed or GasExploded or ExplosionInjury or SamaelBurned or DemoDetonated or ModelFell or BloodMarkersPlaced or MartyrdomTriggered or HitTakenByGuard or GuardDeclined or BlessingsSpent
-            or LawPerverted or SpellCast or CharmUsed or PleasuresGiven or ShrinePlaced or ShrineAttacked or ShrineToppled or CannonPushed or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
+            or LawPerverted or SpellCast or CharmUsed or PleasuresGiven or ShrinePlaced or ShrineAttacked or ShrineToppled or CannonPushed or CratersBegun or CraterPlaced or SpellDeclined or InjuryForeseen or BloodRained or HexTaken or FiendChosen or FiendOrdered or CommandEnded or GutSpent or GutHeld => EventKind.Injury,
         TreatDeclared or TreatRolled or SelfActionDeclared or SelfActionRolled or ModelStoodUp or MoraleCheckRolled or WarbandShaken or WarbandRecovered or WarbandFled => EventKind.Status,
         DecisionRequested => EventKind.Decision,
         ObjectivesScored or TrenchesScored or GloriousDeedCompleted or PrioritiesScored or CachesScored or RelicsScored or HeroesScored or MarksScored or BunkersScored or DemolitionsScored => EventKind.Scoring,

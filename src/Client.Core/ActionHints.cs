@@ -121,6 +121,7 @@ public static class ActionHints
         CloakInjury => "Cast Oracle Beast Cloak: the Injury Roll is No Effect",
         KeepInjury => "Keep the Injury Roll",
         PlaceShrine => "Set up the Field Shrine",
+        PlaceCrater => "Place a Crater Marker",
         AttackShrine => "Attack the enemy Field Shrine",
         GivePleasures => "Pick the model for Forbidden Pleasures",
         StandProud => "Cast Too Proud to Fall: stay standing",

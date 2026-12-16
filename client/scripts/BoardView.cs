@@ -3111,6 +3111,26 @@ public partial class BoardView : SubViewportContainer
             _fixedLabels.Add(mark);
             MinedDrawn++;
         }
+        // Hunt for Heroes Deep Craters (U191): each pit as a dark disc with a thin rim and its depth.
+        foreach (var crater in scene.Craters)
+        {
+            var level = (float)LevelAt(crater.X, crater.Y);
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new CylinderMesh { TopRadius = (float)crater.Radius, BottomRadius = (float)crater.Radius, Height = 0.03f },
+                Position = new Vector3((float)crater.X, level + 0.03f, (float)crater.Y),
+                MaterialOverride = Paint(_highContrast ? Colors.Black : new Color(0.08f, 0.06f, 0.05f)),
+            });
+            _content.AddChild(new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = (float)crater.Radius - 0.08f, OuterRadius = (float)crater.Radius },
+                Position = new Vector3((float)crater.X, level + 0.05f, (float)crater.Y),
+                MaterialOverride = Paint(_highContrast ? Colors.Orange : new Color(0.35f, 0.25f, 0.15f), noDepth: true),
+            });
+            var label = MakeLabel(crater.Mark, new Vector3((float)crater.X, level + 0.5f, (float)crater.Y), 0.5f);
+            _content.AddChild(label);
+            _fixedLabels.Add(label);
+        }
         // Rules 1.1 Field Shrine (U189): each shrine as a squat pillar on its 40 mm base, in its seat's colour.
         foreach (var shrine in scene.Shrines)
         {

@@ -790,6 +790,7 @@ public sealed class Interaction
             DecisionKind.TooProud => _state.Foreseen?.Target,
             DecisionKind.ForbiddenPleasures => TurnSequence.PleasureGiver(_state),
             DecisionKind.PlaceShrine => TurnSequence.ShrineOwner(_state),
+            DecisionKind.PlaceCrater => _state.Models.FirstOrDefault(m => m.Seat == seat && m.Position is not null)?.Id,
             DecisionKind.VanishTo => _state.Vanishing,
             DecisionKind.PuppetMove => _state.Puppet?.Model,
             DecisionKind.SpendBlessings => TurnSequence.BlessedModel(_state),
@@ -863,6 +864,8 @@ public sealed class Interaction
             ChooseAsset asset => asset.Model is { } chosen
                 ? new BarItem(BarKind.Decide, $"Asset {NameOf(chosen)}", $"Secretly name {NameOf(chosen)} as your Asset: {Rules.Core.Scenarios.HuntForHeroes.AssetPoints} VP at the end if it is not Out of Action. This ends your picks.", Command: asset)
                 : new BarItem(BarKind.Decide, "No Asset", "You have no ELITE model to name as your Asset. This ends your picks.", Command: asset),
+            // U191.
+            PlaceCrater crater => new BarItem(BarKind.Decide, $"Crater at {TablePoint.Of(crater.At)}", $"Place a Crater Marker at {TablePoint.Of(crater.At)}: the open ground within 2\" becomes a pit D3+3\" deep.", Command: crater),
             // Rules 1.1 (U189).
             PlaceShrine { At: { } shrineAt } shrine => new BarItem(BarKind.Decide, $"Shrine at {TablePoint.Of(shrineAt)}", $"Set up {NameOf(holder)}'s Field Shrine at {TablePoint.Of(shrineAt)}.", Command: shrine),
             PlaceShrine shrine => new BarItem(BarKind.Decide, "No shrine", $"{NameOf(holder)}'s Field Shrine is not set up.", Command: shrine),

@@ -24,7 +24,7 @@ public class HuntForHeroesSoakTests(ITestOutputHelper output)
     {
         var map = Sim.MapFiles.Load(System.IO.Path.Combine(Sim.MapFiles.FolderNextTo(Sim.Content.MeleePath()), Sim.ScenarioSetups.HuntForHeroesMap + ".json"));
         var failures = new List<string>();
-        int marks = 0, events = 0, fog = 0, mud = 0, deeds = 0, marksOut = 0;
+        int marks = 0, events = 0, fog = 0, mud = 0, deeds = 0, marksOut = 0, craters = 0, pitFalls = 0, climbsOut = 0;
         foreach (var path in new[] { Sim.Content.MeleePath(), Sim.Content.DefaultPath() })
         {
             var warbands = Sim.Content.Load(path);
@@ -83,6 +83,16 @@ public class HuntForHeroesSoakTests(ITestOutputHelper output)
                         case MarkChosen:
                             marks++;
                             break;
+                        // U191: Deep Craters placed, models falling into the pits and climbing out.
+                        case CraterPlaced { At: not null }:
+                            craters++;
+                            break;
+                        case ModelFell f when f.Tower.StartsWith("crater-", StringComparison.Ordinal):
+                            pitFalls++;
+                            break;
+                        case SideClimbDeclared c when before.FindModel(c.Model)?.Position is { } climbFrom && Rules.Core.Geometry.Pits.At(Board.ScenarioOf(before)!.Battlefield, climbFrom) is not null:
+                            climbsOut++;
+                            break;
                         case UnforeseenRolled u:
                             events++;
                             fog += u.Event == UnforeseenEvent.RisingFog ? 1 : 0;
@@ -102,7 +112,8 @@ public class HuntForHeroesSoakTests(ITestOutputHelper output)
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures.Take(3)));
-        output.WriteLine($"marks {marks}, marks out {marksOut}, unforeseen rolls {events} (fog {fog}, mud {mud}), deeds {deeds}");
+        output.WriteLine($"marks {marks}, marks out {marksOut}, unforeseen rolls {events} (fog {fog}, mud {mud}), deeds {deeds}, craters {craters}, pit falls {pitFalls}, climbs out {climbsOut}");
+        Assert.True(craters > 0, "No Deep Craters came up.");
         Assert.True(marks > 0, "No Mark was named.");
         Assert.True(fog > 0 && mud > 0, "Fog or mud never came up.");
     }

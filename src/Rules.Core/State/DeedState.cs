@@ -42,6 +42,7 @@ public enum GloriousDeed
     Combustive,            // Scenario X: a Gas Cloud's explosion takes two or more enemy models Out of Action
     IronLungs,             // Scenario X: a warband controls a Bunker within 6" of a Gas Cloud at the end of two Turns running
     PoisonousRage,         // Scenario X: a model within 6" of a Gas Cloud takes an enemy Out of Action with a Melee Attack
+    DangerousFall,         // Scenario II: a friendly model makes an enemy model Fall into a crater (U191)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.
