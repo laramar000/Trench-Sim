@@ -72,9 +72,10 @@ public class UnitFiguresTests
         Assert.Contains("Goetic Warlock", known);
         Assert.Contains("Sin Eater", known);
         Assert.Contains("Scripture Guardian", known);
+        Assert.Contains("Barbed Wire Banshee", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(31, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(32, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -121,6 +122,7 @@ public class UnitFiguresTests
     // Bombard Witch 4,500 (class B, 32 mm, 2026-12-16, on the owner's references, drawn 1.74" with the aerial bomb over her raised hand; its horned helm, ruff, cape, bomb, fins, fire and smoke solid).
     // Goetic Warlock 5,000 (class C, 40 mm, 2026-12-16, on the owner's references, drawn 1.6" stooped; its pauldrons, fins, spikes, discs, gauntlets, fingers, lames and belt solid).
     // Scripture Guardian 5,000 (class C, 40 mm, 2026-12-17; the owner lifted the limits for it: a hooded hump with 24 candles, two crosses, a sun-ray mask, a book and a scroll-case, drawn 1.7").
+    // Barbed Wire Banshee 9,500 (class B, 32 mm, 2026-12-17; the owner lifted the limits: a lofted cowl with ember eyes, a shroud tearing into burning tatters over a cairn of sandbags, a wired spear, a gravestone, stakes and loops of barbed wire, drawn 1.4"; wide: the wire loops reach out).
     // Sin Eater 4,300 (class D, 50 mm, 2026-12-17, on the owner's references, drawn 1.5" braced and wide; its helm, pauldrons, spikes, thigh plates, knee cops, maul, skulls, apron and cape solid).
     public static TheoryData<string, int, int, float> Figures => new()
     {
@@ -140,7 +142,7 @@ public class UnitFiguresTests
         { "units/assault-beast.glb", 3000, 1024, 1.8f },
         { "units/wretched.glb", 2900, 1024, 0.9f }, { "units/night-commando.glb", 3700, 1024, 0.9f },
         { "units/chorister.glb", 3300, 1024, 0.9f },
-        { "units/bombard-witch.glb", 4500, 1024, 0.9f }, { "units/goetic-warlock.glb", 5000, 1024, 0.9f }, { "units/sin-eater.glb", 4300, 1024, 1.5f }, { "units/scripture-guardian.glb", 5000, 1024, 0.9f },
+        { "units/bombard-witch.glb", 4500, 1024, 0.9f }, { "units/goetic-warlock.glb", 5000, 1024, 0.9f }, { "units/sin-eater.glb", 4300, 1024, 1.5f }, { "units/scripture-guardian.glb", 5000, 1024, 0.9f }, { "units/barbed-wire-banshee.glb", 9500, 1024, 1.6f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

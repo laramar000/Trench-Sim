@@ -253,7 +253,7 @@ RIG_PTS = {}   # the main body's posed joints (human_body), for the ragdoll skel
 RAGDOLL = {"rifleman", "skirmisher", "shield", "standard", "trench-pilgrim", "stigmatic-nun", "ecclesiastic-prisoner", "war-prophet",
            "castigator", "sanctified-giant", "yeoman", "shock-trooper", "lieutenant", "blind-marksman", "trench-cleric", "combat-engineer",
            "mechanized-heavy-infantry", "combat-medic", "holy-warrior", "heretic-trooper", "heretic-priest", "brand-sworn-heavy-infantry",
-           "assault-beast", "wretched", "night-commando", "chorister", "reliquary-walker", "bombard-witch", "goetic-warlock", "sin-eater", "scripture-guardian"}
+           "assault-beast", "wretched", "night-commando", "chorister", "reliquary-walker", "bombard-witch", "goetic-warlock", "sin-eater", "scripture-guardian", "barbed-wire-banshee"}
 WEAPON_PER_VERTEX = {"goetic-warlock"}   # a figure whose Weapon module is its own limbs (arm spikes, claws on both hands and feet): skinned vertex by vertex, not to one forearm
 GROUND = 0.0   # how far legs() raised the ground to the feet (the pelvis stays where the painters expect it)
 TWIST = 0.0
@@ -9653,6 +9653,242 @@ def scripture_guardian():
     PAINT = paint
 
 
+def barbed_wire_banshee():
+    # Barbed Wire Banshee (2026-12-17, Heretic, class B, 32 mm, instead of a Chorister). On the owner's references (a
+    # hooded wraith leaning forward over a heap of sandbags, a faceless dark cowl with glowing eyes, a long shroud that
+    # tears into ragged flame-tipped tatters, barbed wire writhing round it in long loops, a spear, a leaning gravestone),
+    # as cues only: the shapes, the wire and the pose are this project's own and no setting mark is drawn. Painted PSX
+    # look. A lofted cowl whose tip streams back (Helmet); thin grey arms (Body); the shroud tearing into tatters over the
+    # cairn of sandbags it rises from, its hem burning (Robe); long loops of barbed wire (Back); a gravestone, stakes and
+    # the sandbags (Chest); a wired spear (Weapon); a rag tied under the blade (Accent).
+    global BODY_BUDGET, TEX_SIZES, PAINT, TWIST, LOOK
+    BODY_BUDGET = 1000; TWIST, LOOK = 6, -6
+    TEX_SIZES = {"Body": 1024, "Robe": 1024, "Helmet": 1024, "Back": 1024, "Chest": 1024, "Weapon": 512}
+    from mathutils import noise as _nz
+    import random as _random
+    import bmesh as _bm
+    for k_, c_ in (("shroud", "2a3240"), ("hoodc", "232a38"), ("tatter", "2a3240"), ("wire", "7a4636"), ("barb", "b0a898"), ("bag", "6a6244"), ("tomb", "6a6e68"),
+                   ("post", "3a4a3a"), ("shaft", "3a2e22"), ("blade", "8a8e92"), ("armc", "8a92a0"), ("ember", "ff7a20")):
+        M.setdefault(k_, mat(k_, c_, 0.3, 18))   # told apart when painted
+    def pose(r):
+        legs(r, L=(0.07, 0.02, 4), R=(-0.07, 0.05, 6), heel={"L": 0.05, "R": 0.05})       # the feet together, down in the cairn
+        human.aim(r, "spine03", P(0.0, -0.22, 1.37))                                       # leaning far forward over its prey
+        human.aim(r, "neck01", P(0.0, -0.37, 1.43))
+        human.reach(r, "R", P(-0.34, -0.14, 1.08), P(-0.3, -0.42, 1.02))                   # the right fist low and forward on the spear
+        human.reach(r, "L", P(0.42, -0.1, 1.34), P(0.55, -0.42, 1.5))                      # the left hand clawing up and out
+    hands, hp, top = human_body(pose, coat=False, head=None, mitts="flesh", shape="male-young-minmuscle-minweight", tris=900,
+                                dress={"foot": "shroud", "shin": "shroud", "thigh": "shroud", "torso": "shroud", "hand": "armc"})
+    rnd = _random.Random(1217)
+    human_ = bpy.data.objects["human"]
+    for v in human_.data.vertices:   # starved thin arms
+        sd_, al_, ad_ = psx_arm(v.co)
+        if ad_ < 0.12 and al_ > 0.1: v.co -= v.normal * 0.007
+    human_.data.update(); bpy.context.view_layer.update()
+    toeless_feet("shroud")
+    def surf(o_, d_, out=0.0, ob=None):
+        ok, at, *_ = (ob or human_).ray_cast(o_, d_.normalized())
+        return None if not ok else at - d_.normalized() * out
+    def spl(pts, n):   # Catmull-Rom through pts, n samples a span
+        pts = [Vector(q) for q in pts]; out = []
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            for k in range(n):
+                t = k / n; out.append(0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t))
+        out.append(pts[-1]); return out
+    def frames(sm):
+        d0 = (sm[1] - sm[0]).normalized(); nn = d0.orthogonal().normalized(); res = []
+        for i, q in enumerate(sm):
+            d = (sm[min(i + 1, len(sm) - 1)] - sm[max(i - 1, 0)]).normalized(); nn = (nn - d * nn.dot(d)).normalized(); res.append((q, d, nn, d.cross(nn)))
+        return res
+    def ribbon(pts, w0, w1, m, n=3, thick=0.006, ragged=0.0, side=None):
+        # a flat torn strip along pts, its width w0 -> w1, two thin shells (no rim), the far end ragged
+        sm = spl(pts, n); fr = frames(sm); vs = []; N_ = len(sm)
+        sd = side if side is not None else Vector((1, 0, 0))
+        for i, (q, d, nn, bn) in enumerate(fr):
+            w = (w0 + (w1 - w0) * i / (N_ - 1)) * (1 + (rnd.uniform(-ragged, ragged) if ragged else 0.0))
+            e = (sd - d * sd.dot(d)).normalized(); vs += [tuple(q - e * w), tuple(q + e * w)]
+        fs = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(N_ - 1)]
+        me = bpy.data.meshes.new("rib"); me.from_pydata(vs, [], fs); me.validate()
+        bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+        o = bpy.data.objects.new("rib", me); scn.collection.objects.link(o)
+        sol = o.modifiers.new("sol", "SOLIDIFY"); sol.thickness = thick; sol.use_rim = False; sol.offset = 0.0
+        for p_ in me.polygons: p_.use_smooth = True
+        return add(o, m)
+    def wire(pts, r=0.011, gap=0.07, m="wire", twist=0.016, n=4):
+        # barbed wire: a twisted strand with a pair of crossed barbs every `gap`
+        sm = spl(pts, n); fr = frames(sm); cs = []; acc = 0.0
+        for i, (q, d, nn, bn) in enumerate(fr):
+            a = i * 1.7
+            cs.append(q + (nn * math.cos(a) + bn * math.sin(a)) * twist)
+        _tube(cs, r, r * 0.8, m, sides=4, sub=1)
+        for i in range(1, len(fr)):
+            acc += (fr[i][0] - fr[i - 1][0]).length
+            if acc >= gap:
+                acc = 0.0; q, d, nn, bn = fr[i]; ang = rnd.uniform(0, math.pi)
+                for s_ in (0, math.pi / 2):
+                    e = nn * math.cos(ang + s_) + bn * math.sin(ang + s_)
+                    _cone(q - e * 0.03, q + e * 0.03, 0.0055, 0.0, "barb", sides=3)
+    NX, NY, NZ = NECK.x, NECK.y, NECK.z
+    fb = FACE_BOX; FM = fb["mid"]
+    # ---- the cairn of sandbags it rises from, and a gravestone (Chest) ----
+    module("Chest")
+    bags = []
+    for k, (bx, by, bz, bs, ba) in enumerate(((0.0, 0.08, 0.05, 1.0, 20), (0.2, 0.0, 0.05, 0.95, -35), (-0.2, 0.02, 0.05, 1.0, 55), (0.04, -0.17, 0.05, 0.95, 8),
+                                              (0.1, 0.1, 0.15, 0.9, -15), (-0.1, -0.02, 0.17, 0.9, 40), (0.0, -0.05, 0.25, 0.85, 0))):
+        o_ = sphere((bx, by, GROUND + bz + 0.035), 0.13 * bs, "bag", scale=(1.25, 0.8, 0.58), seg=8, rings=5)
+        o_.rotation_euler = (0.1 * math.sin(k), 0.08 * math.cos(k), math.radians(ba)); bags.append(o_)
+    box((0.26, -0.14, GROUND + 0.13), (0.05, 0.05, 0.2), "post", rot=(0, math.radians(-12), math.radians(20)))     # wire stakes with an eye
+    box((-0.27, -0.18, GROUND + 0.14), (0.05, 0.05, 0.22), "post", rot=(0, math.radians(10), math.radians(-25)))
+    for sx_, sy_, sz_ in ((0.26, -0.14, 0.2), (-0.27, -0.18, 0.21)):
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.03, minor_radius=0.008, major_segments=8, minor_segments=4, location=(sx_, sy_, GROUND + sz_), rotation=(math.radians(90), 0, 0)); add(bpy.context.object, "post")
+    tb = Vector((-0.32, 0.12, GROUND + 0.03))   # a leaning gravestone behind, its top arched, a cracked cross against it
+    box(tuple(tb + Vector((0, 0, 0.14))), (0.17, 0.035, 0.26), "tomb", rot=(math.radians(-8), math.radians(10), math.radians(14)))
+    sphere(tuple(tb + Vector((0.012, 0, 0.275))), 1, "tomb", scale=(0.085, 0.02, 0.07), seg=10, rings=5)
+    # ---- the shroud, tearing into tatters over the cairn (Robe) ----
+    module("Robe")
+    def keep_(a, z):
+        a_ = abs(math.remainder(a, 2 * math.pi)); zb = GROUND + 0.1
+        return z > zb + 0.1 * abs(math.sin(3.5 * a_ + 0.6)) ** 1.5
+    robe = cloth_cone(0, NY + 0.0, NZ - 0.2, GROUND + 0.06, 0.23, 0.36, "robe", sy=0.88, ragged=0.04, rnd=rnd, tris=1800, thick=0.01, rows=22, keep=keep_)
+    SH = lambda z: 0.17 * max(0.0, (NZ - 0.2 - z) / (NZ - 0.2 - GROUND)) ** 1.3 * (1 - 0.6 * max(0.0, (NZ - 0.2 - z) / (NZ - 0.2 - GROUND)) ** 3)   # the shroud trails back as the figure leans forward
+    for v in robe.data.vertices: v.co.y += SH(v.co.z)
+    hem = hem_line(robe, 0.0, NY + 0.08)
+    # long tatters streaming back and down from the hem and the shoulders, burning at their tips
+    TAT = []
+    for k in range(12):
+        a = math.radians(rnd.choice([-1, 1]) * rnd.uniform(75, 178)); r0 = 0.3
+        st = Vector((math.sin(a) * r0 * 0.95, NY - math.cos(a) * r0 * 0.8, GROUND + rnd.uniform(0.34, 0.62))); st.y += SH(st.z)
+        ln = rnd.uniform(0.4, 0.62); bk = Vector((math.sin(a) * rnd.uniform(0.08, 0.2), rnd.uniform(0.24, 0.42), 0))
+        pts = [st - Vector((0, 0, 0.03)), st + Vector((bk.x * 0.5, 0.06 + bk.y * 0.3, -ln * 0.25)), st + Vector((bk.x, 0.12 + bk.y * 0.7, -ln * 0.55)),
+               st + Vector((bk.x * 1.2, 0.1 + bk.y, -ln * 0.85)), st + Vector((bk.x * 1.3, 0.08 + bk.y * 1.1, -ln))]
+        for q_ in pts: q_.z = max(q_.z, GROUND + 0.09)
+        ribbon(pts, 0.085, 0.008, "tatter", ragged=0.25, side=Vector((math.cos(a), math.sin(a) * 0.4, 0)).normalized()); TAT.append(pts)
+    el = JOINTS["lowerarm01.L"].copy(); ua = JOINTS["upperarm01.L"].copy()   # a torn sleeve hanging from the raised left arm
+    for k, off in enumerate((0.0, 0.05)):
+        ribbon([ua.lerp(el, 0.5) + Vector((0.02, 0.03 * k, 0.0)), el + Vector((0.07 + off, 0.06, -0.08)), el + Vector((0.1 + off, 0.12, -0.26)), el + Vector((0.08 + off, 0.2, -0.44 - 0.06 * k))],
+               0.06, 0.008, "tatter", ragged=0.2, side=Vector((0, 1, 0)))
+    # ---- the cowl (Helmet): a lofted hood, its tip streaming back, a dark hollow where the face is ----
+    module("Helmet")
+    HC = FM.copy(); HC.z = NZ + 0.1
+    cl = [Vector((NX, NY + 0.06, NZ - 0.3)), Vector((NX, NY + 0.02, NZ - 0.09)), HC + Vector((0, 0.01, -0.07)), HC + Vector((0, 0.0, 0.0)), HC + Vector((0, 0.045, 0.09)),
+          HC + Vector((0, 0.13, 0.15)), HC + Vector((0, 0.25, 0.15)), HC + Vector((0, 0.36, 0.1))]
+    RAD = [0.21, 0.265, 0.185, 0.14, 0.12, 0.1, 0.06, 0.0]
+    sm = spl(cl, 6); fr = frames(sm); NR = 16; vs = []; Ns = len(sm)
+    def radius(t):
+        x = t * (len(RAD) - 1); i = min(int(x), len(RAD) - 2); f = x - i; return RAD[i] * (1 - f) + RAD[i + 1] * f
+    for i, (q, d, nn, bn) in enumerate(fr):
+        t = i / (Ns - 1); r_ = radius(t)
+        lat = Vector((1, 0, 0)); lat = (lat - d * lat.dot(d)).normalized(); dep = d.cross(lat)
+        for k in range(NR):
+            a = 2 * math.pi * k / NR; o_ = lat * math.cos(a) * r_ + dep * math.sin(a) * r_ * 0.88
+            fa = max(0.0, -o_.y / max(r_, 1e-6))                      # how far it faces front
+            if 0.22 < t < 0.62 and fa > 0.4: o_ *= 1.0 - 0.34 * ((fa - 0.4) / 0.6) * math.sin(math.pi * (t - 0.22) / 0.4)   # the hollow
+            if t > 0.55: o_.x *= 1.0 - 0.3 * (t - 0.55)
+            vs.append(tuple(q + o_ + Vector((rnd.uniform(-0.004, 0.004), rnd.uniform(-0.004, 0.004), rnd.uniform(-0.004, 0.004)))))
+    fs = [(i * NR + k, i * NR + (k + 1) % NR, (i + 1) * NR + (k + 1) % NR, (i + 1) * NR + k) for i in range(Ns - 1) for k in range(NR)]
+    me = bpy.data.meshes.new("cowl"); me.from_pydata(vs, [], fs); me.validate()
+    bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+    for p_ in me.polygons: p_.use_smooth = True
+    co_ = bpy.data.objects.new("cowl", me); scn.collection.objects.link(co_); add(co_, "hoodc")
+    # the cowl's cloak edge: two ragged tails off its back, streaming
+    for sx in (-1, 1):
+        ribbon([HC + Vector((0.09 * sx, 0.08, -0.04)), HC + Vector((0.13 * sx, 0.2, -0.06)), HC + Vector((0.18 * sx, 0.36, -0.14)), HC + Vector((0.2 * sx, 0.52, -0.3))],
+               0.034, 0.004, "hoodc", ragged=0.2, side=Vector((0, 0, 1)))
+    # ---- the wired spear (Weapon) ----
+    module("Weapon")
+    fR = FISTS["R"][0]; dR = FISTS["R"][1]
+    a_ = fR - Vector((0.0, -0.1, 0.2)) * 0.9 - Vector((0, 0, 0)); a_ = fR + Vector((0.1, 0.5, -0.36))     # the butt back and down
+    b_ = fR + Vector((-0.08, -0.52, 0.36))                                                                      # the head forward and up
+    ax = (b_ - a_).normalized(); Ls = (b_ - a_).length
+    bar(a_, b_, 0.011, "shaft", sides=6)
+    _cone(b_ - ax * 0.02, b_ + ax * 0.27, 0.045, 0.0, "blade", sides=4)   # a leaf blade
+    box(tuple(b_ - ax * 0.03), (0.07, 0.07, 0.012), "blade", rot=(0, 0, 0))
+    bar(b_ - ax * 0.05, b_ - ax * 0.02, 0.02, "barb", sides=6)
+    for t_ in (0.2, 0.5):   # wire wound round the shaft
+        c_ = a_ + ax * (Ls * t_)
+    WSP = [a_ + ax * (Ls * (0.15 + 0.62 * i / 20)) + (Vector((0.026 * math.cos(i * 1.9), 0, 0.026 * math.sin(i * 1.9)))) for i in range(21)]
+    module("Back")
+    # ---- barbed wire (Back): long loops writhing out from the hands, shoulders and hood, ending in curls ----
+    WIRES = []
+    fL = FISTS["L"][0]
+    def loop(st, pts_rel, r=0.011):
+        pts = [st] + [st + q for q in pts_rel]; WIRES.append(pts); wire(pts, r=r)
+    loop(fL + Vector((0, 0.02, 0)), [Vector((0.1, 0.06, 0.12)), Vector((0.24, 0.16, 0.22)), Vector((0.32, 0.2, 0.06)), Vector((0.26, 0.08, -0.1)), Vector((0.14, 0.04, -0.04)), Vector((0.12, 0.12, 0.04))])
+    loop(fL + Vector((0.0, 0.02, 0.0)), [Vector((0.0, 0.14, 0.08)), Vector((-0.1, 0.3, 0.2)), Vector((-0.22, 0.34, 0.34)), Vector((-0.34, 0.26, 0.4)), Vector((-0.36, 0.14, 0.3)), Vector((-0.28, 0.14, 0.26))])
+    loop(fR + Vector((0, 0.02, 0)), [Vector((-0.1, 0.08, 0.0)), Vector((-0.24, 0.05, 0.14)), Vector((-0.34, 0.1, 0.04)), Vector((-0.38, 0.22, -0.12)), Vector((-0.28, 0.28, -0.2)), Vector((-0.2, 0.22, -0.14))])
+    sh_ = surf(Vector((0.5, 0.1, NZ - 0.02)), Vector((-1, 0, 0)), -0.01, robe) or Vector((0.2, 0.1, NZ))
+    loop(sh_, [Vector((0.08, 0.14, 0.1)), Vector((0.16, 0.3, 0.2)), Vector((0.1, 0.46, 0.26)), Vector((0.0, 0.5, 0.16)), Vector((-0.03, 0.42, 0.08))])
+    sh2 = surf(Vector((-0.5, 0.15, NZ - 0.12)), Vector((1, 0, 0)), -0.01, robe) or Vector((-0.2, 0.15, NZ - 0.1))
+    loop(sh2, [Vector((-0.08, 0.16, -0.08)), Vector((-0.16, 0.34, -0.16)), Vector((-0.22, 0.46, -0.3)), Vector((-0.14, 0.52, -0.38))])
+    # wire coiled round the waist, round the base stakes and across the gravestone and bags
+    for zz, ph in ((GROUND + 0.42, 0.0), (GROUND + 0.28, 1.0)):
+        ring = [Vector((0.3 * math.sin(a + ph), NY - 0.27 * math.cos(a + ph), zz + 0.03 * math.sin(2 * a + ph))) for a in [i * 0.55 for i in range(12)]]
+        WIRES.append(ring); wire(ring, r=0.01, gap=0.09)
+    wire([Vector((0.26, -0.14, GROUND + 0.2)), Vector((0.12, -0.28, GROUND + 0.1)), Vector((-0.05, -0.3, GROUND + 0.18)), Vector((-0.2, -0.28, GROUND + 0.12)), Vector((-0.27, -0.18, GROUND + 0.21))], r=0.01)
+    wire([Vector((0.26, -0.14, GROUND + 0.2)), Vector((0.36, 0.0, GROUND + 0.14)), Vector((0.3, 0.2, GROUND + 0.2)), Vector((0.0, 0.3, GROUND + 0.14)), Vector((-0.2, 0.26, GROUND + 0.16)), Vector((-0.3, 0.12, GROUND + 0.22))], r=0.01)
+    module("Weapon"); wire(WSP, r=0.008, gap=0.07, twist=0.0)
+    module("Accent")
+    cloth_panel([a_ + ax * (Ls * 0.82) + Vector((0.01, 0, 0)), a_ + ax * (Ls * 0.82) + Vector((0.1, 0, 0))], 0.34, "accent", out=Vector((1, 0, 0)), cols=3, rows=10, ragged=0.07, rnd=rnd, tris=40, thick=0.006)
+    module("Body")
+    for k, sp in enumerate((-0.5, -0.17, 0.17, 0.5)):   # long claws on the left hand, spread
+        d_ = Vector((sp * 0.5, -1.0, 0.25 + 0.15 * abs(sp))).normalized(); _cone(fL + d_ * 0.02, fL + d_ * 0.13, 0.012, 0.0, "armc", sides=4)
+
+    # ---- the paint ----
+    C = psx_palette(**{**WW1, **KIT, **dict(shroud="2e3848", shroudd="161c28", shroudl="4a586c", tatter="2e3848", tatterd="161c28", tatterl="4a586c", hoodc="2a3242", hoodcd="12161e", hoodcl="48566a",
+                    armc="8a92a0", armcd="565e6c", armcl="b0b8c4", wire="8a4a38", wired="4a241a", wirel="b8704c", barb="c8c0b0", barbd="7a7466", bag="6a6244", bagd="3e3a26", bagl="8a8058",
+                    tomb="6a6e68", tombd="3e423e", tombl="8a8e86", post="3a4a3a", postd="1e281e", shaft="3a2e22", shaftd="1e1610", blade="9a9ea2", bladed="505458", ember="ff7a20", embed="c83a10",
+                    hole="050508", eye="ff5a18", moss="3e5a34")})
+    def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
+    def flame_fade(p, n, ao, base_k, t):   # the hem burning: slate to red to orange, charred holes, glowing embers at the very edge
+        if t <= 0.02: return None
+        c = C[base_k].lerp(C["charged"], min(1.0, t * 1.5)) if t < 0.5 else C["charge"].lerp(C["embed"], (t - 0.5) * 1.6)
+        if t > 0.88 and _nz.noise(p * 60) > 0.3: return (*C["ember"], 1.0)
+        if t > 0.35 and _nz.noise(p * 40 + Vector((3, 3, 3))) > 0.62: return C["hole"]
+        return lit(c, n, ao, p=p)
+    def paint(m, p, n, ao, tx, ty):
+        base = m.split(".")[0]; x, y, z = p.x, p.y, p.z; s_ = n.dot(PSX_LIGHT)
+        if base == "armc":   # grey, bloodless arms and claws
+            return lit(C["armcl"] if s_ > 0.55 else (C["armc"] if s_ > -0.15 else C["armcd"]), n, ao, grime=0.15, p=p)
+        if base in ("shroud", "robe"):
+            aa = math.atan2(p.x, -(p.y - NY - 0.08)); thr = GROUND + 0.4 + 0.16 * abs(math.sin(4.0 * aa + 0.7)) ** 0.7 + 0.05 * _nz.noise(Vector((aa * 3, 0, 0)))
+            t = max(0.0, min(1.0, (thr - p.z) / 0.2)) if base == "robe" else 0.0
+            fl = flame_fade(p, n, ao, "shroud", t) if base == "robe" else None
+            if fl is not None: return fl
+            fd = _nz.noise(Vector((x * 14, y * 14, z * 1.1)))
+            b_ = psx_blood(C, p, 0.05)
+            if b_ is not None and base == "robe" and _nz.noise(p * 6) > 0.4: return b_
+            return lit(C["shroudl"] if (s_ > 0.55 and fd > -0.15) else (C["shroudd"] if (s_ < -0.15 or fd < -0.4) else C["shroud"]), n, ao, grime=0.2, p=p)
+        if base == "tatter":   # the streamers: burning from about the knee down
+            t = max(0.0, min(1.0, (GROUND + 0.62 - z) / 0.4)) ** 0.9
+            fl = flame_fade(p, n, ao, "tatter", t)
+            if fl is not None: return fl
+            return lit(C["tatterl"] if s_ > 0.5 else (C["tatter"] if s_ > -0.15 else C["tatterd"]), n, ao, grime=0.2, p=p)
+        if base == "hoodc":   # the cowl: wet dark cloth; in front a black hollow with two ember eyes
+            q = p - HC
+            if q.y < -0.04 and (q.x / 0.066) ** 2 + ((q.z + 0.005) / 0.1) ** 2 < 1.0:
+                for sx_ in (-1, 1):
+                    if math.hypot((q.x - 0.036 * sx_) / 0.018, (q.z - 0.012) / 0.011) < 1.0: return (*C["eye"], 1.0)
+                    if math.hypot((q.x - 0.036 * sx_) / 0.03, (q.z - 0.012) / 0.02) < 1.0: return C["embed"] * 0.5
+                return C["hole"]
+            fd = _nz.noise(Vector((x * 16, y * 6, z * 12)))
+            return lit(C["hoodcl"] if (s_ > 0.55 and fd > -0.1) else (C["hoodcd"] if (s_ < -0.15 or fd < -0.4) else C["hoodc"]), n, ao, grime=0.15, p=p)
+        if base == "wire": return lit(C["wirel"] if s_ > 0.5 else (C["wire"] if s_ > -0.2 else C["wired"]), n, ao, metal=True, p=p)
+        if base == "barb": return lit(C["barb"] if s_ > -0.1 else C["barbd"], n, ao, metal=True, p=p)
+        if base == "bag":   # old sandbags: sacking, mud, moss
+            if _nz.noise(p * 14) > 0.55: return lit(C["moss"], n, ao, p=p)
+            if abs(math.sin(p.x * 70 + p.z * 40)) > 0.97: return C["bagd"]
+            return lit(C["bagl"] if s_ > 0.5 else (C["bag"] if s_ > -0.15 else C["bagd"]), n, ao, grime=0.35, p=p)
+        if base == "tomb":
+            if _nz.noise(p * 10) > 0.5: return lit(C["moss"], n, ao, p=p)
+            return lit(C["tombl"] if s_ > 0.5 else (C["tomb"] if s_ > -0.15 else C["tombd"]), n, ao, grime=0.2, p=p)
+        if base == "post": return lit(C["post"] if s_ > -0.1 else C["postd"], n, ao, metal=True, grime=0.2, p=p)
+        if base == "shaft": return lit(C["shaft"] if s_ > 0 else C["shaftd"], n, ao, p=p)
+        if base == "blade": return lit(C["blade"] if s_ > 0.1 else C["bladed"], n, ao, metal=True, p=p)
+        r = psx_kit(C, base, p, n, ao)
+        return r if r is not None else lit(C.get(base, C["cloth"]), n, ao, p=p)
+    PAINT = paint
+
+
 def pilgrim():
     # Pilgrim (an original figure, not used by any unit): a tall pointed iron hood over the whole head (eye slit,
     # riveted rim, a cross) on a ragged sackcloth hood, a long torn robe caked in mud, a rope belt with a rosary, a
@@ -9699,7 +9935,7 @@ def pilgrim():
     bar(hl - Vector((0, 0, 0.1)), hl + Vector((0, 0, 0.3)), 0.022, "iron", sides=4)
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
-{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian}[role]()
+{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o

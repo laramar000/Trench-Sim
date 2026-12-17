@@ -37,6 +37,7 @@
     "unit:Goetic Warlock": { "file": "units/goetic-warlock.glb", "height": 1.6 },
     "unit:Sin Eater": { "file": "units/sin-eater.glb", "height": 1.5 },
     "unit:Scripture Guardian": { "file": "units/scripture-guardian.glb", "height": 1.7 },
+    "unit:Barbed Wire Banshee": { "file": "units/barbed-wire-banshee.glb", "height": 1.4 },
     "ground": "ground/mud.png",
     "terrain:Low": "terrain/rubble.png",
     "terrain:Cover": "terrain/burlap.png",
