@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+
+  <!-- The browser host (web pivot, phase P0 spike). Kept out of TrenchSim.sln: it needs the wasm-tools workload. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Web.Host</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmEnableThreads>false</WasmEnableThreads>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Rules.Core\Rules.Core.csproj" />
+    <ProjectReference Include="..\Match.Protocol\Match.Protocol.csproj" />
+  </ItemGroup>
+
+  <!-- The wire codec reads command and event types by reflection: keep their members when trimming. -->
+  <ItemGroup>
+    <TrimmerRootAssembly Include="Rules.Core" />
+    <TrimmerRootAssembly Include="Match.Protocol" />
+  </ItemGroup>
+
+  <!-- Sim is an executable, so its sources are compiled in (not referenced); its Program.cs stays out. -->
+  <ItemGroup>
+    <Compile Include="..\Sim\*.cs" Exclude="..\Sim\Program.cs" LinkBase="Sim" />
+  </ItemGroup>
+
+</Project>
