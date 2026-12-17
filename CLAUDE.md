@@ -1338,3 +1338,13 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   the owner's word. The Barbed Wire Banshee (an original design without references) was NOT committed: it will be rebuilt
   on the owner's references. Art folder about 63 MiB of the 64 MiB `AssetManifest.MaxTotalBytes`: another figure needs the
   limit raised or smaller textures (owner's call).
+- 2026-12-16, Jason: "Goetic warlock", on his seven references (cues only). Built (`goetic_warlock()`, `units/goetic-warlock.glb`,
+  class C 40 mm, catalog height 1.6", 4,917 triangles, test row 5,000, ragdoll skeleton), NOT committed (the owner's art rule:
+  ask before commit): a stooped hulk in old bronze, a bare skull with a gas-mask muzzle, round filter and ember eyes sunk
+  between two huge domed pauldrons with wing-fins behind the head and long spikes, a ribbed cuirass with two seal discs
+  (plain geometric signs), very long armoured arms (the warp draws them out) spiked along their length, gauntlets and five long
+  jointed bloody claws a hand, thigh lames, greaves, a belt, a torn dark skirt, heavy clawed sabatons, a torn seat-colour sash.
+  Found by the ragdoll check: the Weapon module (spikes and claws of both arms, toe claws) was skinned to ONE forearm and
+  fell apart when the figure fell; `WEAPON_PER_VERTEX` in `rig_figure` skins it vertex by vertex for this figure. Checks: figure,
+  asset and catalog tests 68/68; dev step `ragdolls` PASS 29 figures. Still to build for the Heretics: Sin Eater and Scripture
+  Guardian (stand-in figures), Barbed Wire Banshee (waits for references; its old draft is kept outside the repo).
