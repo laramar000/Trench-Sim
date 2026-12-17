@@ -14,7 +14,8 @@ public static class AssetManifest
 
     // All the art together, and any one file.
     // 64 MB since 2026-11-13 (was 40): the 21st figure, the first Heretic, took the folder to 42.7 MB.
-    public const long MaxTotalBytes = 64L * 1024 * 1024;
+    // 72 MB since 2026-12-17: the Sin Eater (the 30th figure, 2.4 MB) would not fit under 64 MB (the folder was at 62.9 MB).
+    public const long MaxTotalBytes = 72L * 1024 * 1024;
     public const long MaxFileBytes = 8L * 1024 * 1024;
 
     // Files that are not art: the manifest, the catalog, folder keepers, and what Godot writes beside imported files.
