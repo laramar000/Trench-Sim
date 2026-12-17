@@ -16,3 +16,16 @@ Findings:
 - Content is read with `File.*` today (`Roster/RosterData.cs`, `Catalogue.cs`, `Keywords.cs`; maps and warbands); P1 adds an injectable source.
 
 Reproduce: `dotnet workload install wasm-tools`, `dotnet publish src/Web.Host -c Release -o <dir>`, load `<dir>/wwwroot/_framework/dotnet.js` in Node, call `Host.RunSeeds(warbandJson, from, to)`.
+
+## P1 in-page match host (2026-12-17): first slice done
+
+`src/Web.Host/Program.cs` runs the server's own `Lobby` (and so every `MatchHost`) inside the page. The project compiles `src/Match.Server/*.cs` in, without `MatchServer.cs` (Kestrel) and `Program.cs`; `Sim` and `Roster` come along. No sockets and no threads: the page calls `Host.Start()`, then `Host.Receive(connection, json)` (a protocol-v2 message exactly as it would go over the WebSocket), `Host.Tick()` about once a second and `Host.Disconnect(connection)`; each returns what the Lobby sent as lines `connection<TAB>json`, and a line `connection<TAB>close` when the Lobby closes a connection. Two seats are two connection numbers. Hot-seat is therefore the same protocol as online, only the transport differs.
+
+Decisions and findings:
+- **Content stays as files.** The loaders read `AppContext.BaseDirectory + "content"`; in WebAssembly that is the in-memory file system, so the page writes `content/**` into it (`Module.FS.writeFile`) before `Start()`. No loader changed; the repo's `content/` is the one source (about 27 files; the page fetches and caches them).
+- **No records in the page yet.** The Lobby runs with `NullRecorder`: nothing is signed or stored (ECDSA is unavailable). A local, clearly unsigned record, and saved rosters and settings in browser storage, are the next P1 pieces.
+- **Dice** come from `RandomDice` (the browser's random source).
+
+Smoke test (needs the publish output and Node): `node tools/web/host-smoke.mjs <publish-dir>`: starts the host, creates and joins a `ranged` match, checks both seats get events, that garbage is refused (not fatal), tick and disconnect. PASS at the time of writing. The full play-through is for the Playwright checks once the web client exists.
+
+Not done in P1 yet: unsigned local record, browser storage for rosters/settings/saved match, the `Client.Core` pieces that spawn a local server process (`LocalServer`, `MatchController`) behind an interface, and a Test Center option for the smoke test.

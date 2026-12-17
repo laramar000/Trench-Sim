@@ -15,12 +15,20 @@
   <ItemGroup>
     <ProjectReference Include="..\Rules.Core\Rules.Core.csproj" />
     <ProjectReference Include="..\Match.Protocol\Match.Protocol.csproj" />
+    <ProjectReference Include="..\Roster\Roster.csproj" />
   </ItemGroup>
 
   <!-- The wire codec reads command and event types by reflection: keep their members when trimming. -->
   <ItemGroup>
     <TrimmerRootAssembly Include="Rules.Core" />
     <TrimmerRootAssembly Include="Match.Protocol" />
+    <TrimmerRootAssembly Include="Roster" />
+  </ItemGroup>
+
+  <!-- The in-page match host (P1): the server's transport-free Lobby and MatchHost, compiled in beside Sim. The Kestrel
+       transport, its Program and the record store's files stay out. -->
+  <ItemGroup>
+    <Compile Include="..\Match.Server\*.cs" Exclude="..\Match.Server\MatchServer.cs;..\Match.Server\Program.cs" LinkBase="Match.Server" />
   </ItemGroup>
 
   <!-- Sim is an executable, so its sources are compiled in (not referenced); its Program.cs stays out. -->
