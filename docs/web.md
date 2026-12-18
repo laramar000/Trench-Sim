@@ -140,7 +140,7 @@ fly deploy --config deploy/fly.toml --dockerfile deploy/Dockerfile --ha=false
 
 Use your own app name in all four commands and in `deploy/fly.toml`. The page then connects to
 `wss://<app name>.fly.dev/match`. Keep to one machine (`--ha=false`; two would split the matches). `fly logs` shows the server,
-`fly status` shows it running. Done so far (2026-12-18): the account, the app `trenches-match` and its 1 GB volume in `iad` exist. `fly deploy` could not run from the cloud session (flyctl's build link to Fly is a WebSocket, which the session's proxy does not carry), so the deploy is run from the owner's own computer.
+`fly status` shows it running. Done so far (2026-12-18): the account, the app `trenches-match` and its 1 GB volume in `iad` exist. `fly deploy` could not run from the cloud session (flyctl's build link to Fly is a WebSocket, which the session's proxy does not carry), so the deploy is run from the owner's own computer or by the manual workflow `.github/workflows/fly-deploy.yml` (Actions > "Deploy match server"), which needs the repository secret `FLY_API_TOKEN`: on fly.io open the dashboard > the app `trenches-match` > Tokens > create a deploy token, then GitHub > Settings > Secrets and variables > Actions > New repository secret.
 
 ### Hosting
 
