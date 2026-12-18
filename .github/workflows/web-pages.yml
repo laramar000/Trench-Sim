@@ -1,9 +1,15 @@
-# Publishes the static web release (web/release) to GitHub Pages. Runs only when the owner starts it by hand
-# (Actions tab > "Publish web page" > Run workflow), after turning Pages on: Settings > Pages > Source: GitHub Actions.
+# Publishes the static web release (web/release) to GitHub Pages. Runs when this file changes on the working branch (a push
+# runs the workflow from its own branch) and by hand once it is on the default branch (Actions tab > "Publish web page" >
+# Run workflow). Turn Pages on first: Settings > Pages > Source: GitHub Actions. The deploy step also needs the branch
+# allowed: Settings > Environments > github-pages > Deployment branches (the default branch is allowed; this one is not).
 # The page is hot-seat and the roster builder; online play needs a separately hosted match server (docs/web.md).
 name: Publish web page
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/adoring-hamilton-s5yohc]
+    paths:
+      - .github/workflows/web-pages.yml
 permissions:
   contents: read
   pages: write
