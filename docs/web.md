@@ -54,4 +54,13 @@ What is there:
 - **PSX shader** (`web/src/psx.ts`): a port of `psx_figure.gdshader` (vertex snap, affine textures, colour steps and dither, grimdark grade, glowing texels, `fade`); the Accent parts take the seat colour. The figures carry a 16-bone ragdoll skeleton: for now each skinned mesh is drawn as a plain mesh in the bind pose (poses and ragdoll come with P5).
 - **Checks:** `tools/web/host-smoke.mjs` (now 15 checks, with the board JSON) and `tools/web/page-check.mjs <publish-dir> [scenario]` (Vite + Playwright Chromium on software GL: the page starts, every model has its figure, the picture is not blank, no script or shader errors). Run here on `ranged`, `ranged-towers` and `melee-trench-warfare`: PASS.
 
-Looked at (software GL, Chromium): the `ranged` table with figures on bases, a Rifleman up close in the PSX look. Not done yet: towers are plain boxes (no ladders or platforms drawn), trenches are not pits, no labels, no selection or clicking, models do not turn, Down models are laid over crudely, no fallen bodies, and the art is served from the Godot assets folder uncompressed (about 69 MB; P6).
+Cleaned up the same day (everything the first slice listed as missing, apart from asset size):
+- **Real pits.** The ground is cut into cells at every trench edge: trench floors lie at the rules' depth, with the sides standing between (overlapping trench parts are fine). Models in a trench stand on the floor.
+- **Towers** are drawn with a deck and their ladders on the side the rules climb at, plus a "TOWER 2.0"" label; objectives, zones, mines, craters, gas, caches, reliquaries, shrines and engagement lines are drawn and labelled.
+- **Labels** (HTML over the canvas): the unit's short id with the activated tick and Down arrow, seat colours, the active unit outlined.
+- **Picking:** clicking a base selects the model (ring + card with the engine's own text). Display only.
+- **Facing** is kept between redraws: the way a model last moved, else toward the table's middle.
+- **Down and fallen:** a Down model lies on its back on its base; a model Out of Action lies darkened where it fell, with no base or label.
+- **Check:** `page-check.mjs` also clicks a model and presses "Bot plays 10 more" (redraw, one label per model). PASS on `ranged`, `ranged-towers`, `melee-trench-warfare`; looked at on the tower and trench maps.
+
+Still open: asset size (P6: figures load only when a model needs them, but the files are the desktop ones, about 1 to 4 MB each and 69 MB in all, served uncompressed), movement and turn animation (P5), a real GPU and Windows.

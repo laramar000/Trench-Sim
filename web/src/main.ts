@@ -1,6 +1,10 @@
 import { Board } from './board';
-import { loadHost, readScene } from './host';
+import { loadHost, readScene, type Host } from './host';
+import type { Scene } from './types';
 
+declare global {
+  interface Window { trenches: { board: Board; host: Host; scene: Scene; draw: () => Promise<void> } }
+}
 const base = import.meta.env.BASE_URL;
 const status = document.getElementById('status')!;
 const hud = document.getElementById('hud')!;
@@ -15,12 +19,27 @@ async function main(): Promise<void> {
   const started = await host.GameStart(scenario, Number(params.get('seed') ?? 1));
   if (started !== 'ok') throw new Error(started);
   await host.GameBot(Number(params.get('bot') ?? 60));
-  const scene = readScene(host);
+  board.reset();
+  let scene = readScene(host);
   board.fit(scene);
-  await board.show(scene);
-  hud.innerHTML = `<b>Trenches</b><br>${scenario}: ${scene.width}" x ${scene.depth}", ${scene.terrain.length} terrain pieces, ${scene.models.length} models`;
+  const card = document.getElementById('card')!;
+  const draw = async () => {
+    scene = readScene(host);
+    await board.show(scene);
+    hud.innerHTML = `<b>Trenches</b><br>${scenario}: ${scene.width}" x ${scene.depth}", ${scene.terrain.length} terrain pieces, ${scene.models.length} models on the table`;
+    window.trenches.scene = scene;
+    showCard();
+  };
+  const showCard = () => {
+    const m = scene.models.find((q) => q.id === board.selected);
+    card.style.display = m ? 'block' : 'none';
+    if (m) card.textContent = m.text;
+  };
+  board.onSelect = showCard;
+  document.getElementById('bot')!.addEventListener('click', async () => { await host.GameBot(10); await draw(); });
+  window.trenches = { board, host, scene, draw };
+  await draw();
   status.classList.add('done');
-  (window as unknown as { trenches: unknown }).trenches = { board, host, scene };
 }
 
 main().catch((problem) => {

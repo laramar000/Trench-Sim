@@ -44,6 +44,23 @@ try {
     }, shot.toString('base64'));
     check('the picture is not blank', png > 40, `${png} distinct colours`);
   }
+  if (started) {
+    // Clicking a model's base selects it and shows its card; the bot's further moves redraw without errors.
+    const at = await page.evaluate(() => {
+      const t = window.trenches; const m = t.scene.models[0]; const v = t.board.camera.position.clone();
+      v.set(m.x, m.standing + 0.4, m.y).project(t.board.camera);
+      return { id: m.id, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
+    });
+    await page.mouse.click(at.x, at.y);
+    await page.waitForTimeout(300);
+    const picked = await page.evaluate(() => ({ selected: window.trenches.board.selected, card: document.getElementById('card').style.display }));
+    check('clicking a model selects it and shows its card', picked.selected === at.id && picked.card === 'block', JSON.stringify(picked));
+    const before = await page.evaluate(() => window.trenches.scene.models.length);
+    await page.click('#bot');
+    await page.waitForTimeout(2500);
+    const after = await page.evaluate(() => ({ models: window.trenches.scene.models.length, labels: document.querySelectorAll('.tag.unit').length }));
+    check('the board redraws after the bot plays on, with a label for every model', after.labels === after.models && after.models >= 0, `${before} -> ${after.models} models, ${after.labels} labels`);
+  }
   const real = problems.filter(p => !/GPU stall|ReadPixels|vite/i.test(p));
   check('no script or shader errors', real.length === 0, real.slice(0, 3).join(' | '));
   await browser.close();

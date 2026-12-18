@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
 import type { Model, Rect, Scene, Terrain } from './types';
 
@@ -29,6 +30,14 @@ export class Board {
   private readonly figures = new Map<string, Promise<THREE.Group | null>>();
   private content = new THREE.Group();
   private sceneToken = 0;
+  private readonly labels = new CSS2DRenderer();
+  private readonly facing = new Map<string, number>();
+  private readonly lastAt = new Map<string, { x: number; y: number }>();
+  private readonly picks: { id: string; x: number; y: number; radius: number; standing: number }[] = [];
+  private readonly ray = new THREE.Raycaster();
+  /** The model picked by clicking its base (display only: picking decides nothing). */
+  selected: string | null = null;
+  onSelect: (model: string | null) => void = () => {};
   /** How many figures stood in the last drawn scene, how many fell back to a plain shape (for the page's checks). */
   stats = { figures: 0, plain: 0, terrain: 0, models: 0 };
 
@@ -45,9 +54,15 @@ export class Board {
     sun.position.set(-20, 40, 10);
     this.stage.add(sun);
     this.stage.add(this.content);
+    const overlay = this.labels.domElement;
+    overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;';
+    document.body.appendChild(overlay);
     window.addEventListener('resize', () => this.resize());
     this.resize();
-    this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.stage, this.camera); });
+    let down = { x: 0, y: 0 };
+    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+    canvas.addEventListener('pointerup', (e) => { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) this.pick(e.clientX, e.clientY); });
+    this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); });
   }
 
   async load(): Promise<void> {
@@ -57,6 +72,7 @@ export class Board {
   resize(): void {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
   }
@@ -74,33 +90,146 @@ export class Board {
     const token = ++this.sceneToken;
     const group = new THREE.Group();
     this.stats = { figures: 0, plain: 0, terrain: scene.terrain.length, models: scene.models.length };
+    this.picks.length = 0;
     await this.ground(group, scene);
     this.zones(group, scene);
-    scene.terrain.forEach((t) => this.terrain(group, t));
-    for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118);
-    for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c);
-    for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25);
-    await Promise.all([...scene.models, ...scene.fallen].map((m) => this.model(group, scene, m, scene.models.includes(m))));
+    scene.terrain.forEach((t) => this.terrain(group, t, scene));
+    for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
+    for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
+    for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
+    for (const c of scene.caches) this.crate(group, c.x, c.y, c.destroyed, `C${c.id.split('-').pop()}${c.destroyed ? ' x' : ''}`);
+    for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
+    for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
+    this.links(group, scene);
+    this.facings(scene);
+    await Promise.all([...scene.models.map((m) => this.model(group, scene, m, true)), ...scene.fallen.map((m) => this.model(group, scene, m, false))]);
     if (token !== this.sceneToken) return;
     this.stage.remove(this.content);
-    this.content.traverse((o) => { if (o instanceof THREE.Mesh && !(o as THREE.Mesh).userData.shared) { o.geometry.dispose(); } });
+    this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
+    this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.content = group;
     this.stage.add(group);
+    if (this.selected && !scene.models.some((m) => m.id === this.selected)) this.select(null);
+    else this.mark();
   }
 
-  private async ground(group: THREE.Group, scene: Scene): Promise<void> {
-    const geometry = new THREE.PlaneGeometry(scene.width, scene.depth);
-    geometry.rotateX(-Math.PI / 2);
-    geometry.translate(scene.width / 2, 0, scene.depth / 2);
-    const file = this.fileOf('ground');
-    const material = new THREE.MeshLambertMaterial({ color: 0x4a3f2e });
-    if (file) {
-      const texture = await this.texture(`${this.base}assets/${file}`);
-      texture.repeat.set(scene.width / 6, scene.depth / 6);
-      material.map = texture;
-      material.color.set(0xffffff);
+  /** The model whose base is under a screen point, by a ray at the level it stands on. Selecting never decides anything. */
+  private pick(clientX: number, clientY: number): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    let best: { id: string; d: number } | null = null;
+    for (const p of this.picks) {
+      const level = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.standing + 0.6));
+      const hit = this.ray.ray.intersectPlane(level, new THREE.Vector3());
+      if (!hit) continue;
+      const d = Math.hypot(hit.x - p.x, hit.z - p.y);
+      if (d <= p.radius + 0.35 && (!best || d < best.d)) best = { id: p.id, d };
     }
-    group.add(new THREE.Mesh(geometry, material));
+    this.select(best?.id ?? null);
+  }
+
+  select(id: string | null): void {
+    this.selected = id;
+    this.onSelect(id);
+    this.mark();
+  }
+
+  private ring: THREE.Mesh | null = null;
+  /** Draws the selection ring under the chosen model (called after every redraw). */
+  mark(): void {
+    if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }
+    const p = this.picks.find((q) => q.id === this.selected);
+    if (!p) return;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.12, p.radius + 0.26, 32), new THREE.MeshBasicMaterial({ color: 0xffe08a, side: THREE.DoubleSide }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.position.set(p.x, p.standing + 0.1, p.y);
+    this.content.add(this.ring);
+  }
+
+  /** Facing is kept between redraws: the way a model last moved, else toward the middle of the table (the Godot client's rule). */
+  private facings(scene: Scene): void {
+    for (const m of scene.models) {
+      const before = this.lastAt.get(m.id);
+      if (before && Math.hypot(m.x - before.x, m.y - before.y) > 0.05) this.facing.set(m.id, Math.atan2(m.x - before.x, m.y - before.y));
+      else if (!this.facing.has(m.id)) this.facing.set(m.id, Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y));
+      this.lastAt.set(m.id, { x: m.x, y: m.y });
+    }
+  }
+
+  /** A new match: nothing of the last one is remembered. */
+  reset(): void { this.facing.clear(); this.lastAt.clear(); this.selected = null; }
+
+  private label(group: THREE.Object3D, text: string, x: number, y: number, z: number, cls = 'tag'): void {
+    const div = document.createElement('div');
+    div.className = cls;
+    div.textContent = text;
+    const tag = new CSS2DObject(div);
+    tag.position.set(x, y, z);
+    group.add(tag);
+  }
+
+  private links(group: THREE.Group, scene: Scene): void {
+    for (const l of scene.links) {
+      const a = scene.models.find((m) => m.id === l.one), b = scene.models.find((m) => m.id === l.two);
+      if (!a || !b) continue;
+      const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x, a.standing + 0.15, a.y), new THREE.Vector3(b.x, b.standing + 0.15, b.y)]),
+        new THREE.LineBasicMaterial({ color: 0xff7a3a }));
+      group.add(line);
+    }
+  }
+
+  private crate(group: THREE.Group, x: number, z: number, destroyed: boolean, text: string): void {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, destroyed ? 0.15 : 0.7, 0.9), new THREE.MeshLambertMaterial({ color: destroyed ? 0x3a2f22 : 0x9a7a3a }));
+    mesh.position.set(x, destroyed ? 0.08 : 0.35, z);
+    group.add(mesh);
+    this.label(group, text, x, 1.0, z);
+  }
+
+  private pillar(group: THREE.Group, x: number, z: number, height: number, colour: number, text: string): void {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, height, 10), new THREE.MeshLambertMaterial({ color: colour }));
+    mesh.position.set(x, height / 2, z);
+    group.add(mesh);
+    this.label(group, text, x, height + 0.4, z);
+  }
+
+  /** The table, with the trenches cut out as real pits: the floor lies below the ground and the sides stand between. */
+  private async ground(group: THREE.Group, scene: Scene): Promise<void> {
+    const trenches = scene.terrain.filter((t) => t.depth > 0).flatMap((t) => t.parts.map((r) => ({ r, depth: t.depth })));
+    const cut = (limit: number, values: number[]) => [...new Set([0, limit, ...values.filter((v) => v > 0 && v < limit)])].sort((p, q) => p - q);
+    const xs = cut(scene.width, trenches.flatMap((t) => [t.r.x0, t.r.x1]));
+    const ys = cut(scene.depth, trenches.flatMap((t) => [t.r.y0, t.r.y1]));
+    const levelAt = (x: number, y: number) => {
+      const inside = trenches.filter((t) => x >= t.r.x0 && x <= t.r.x1 && y >= t.r.y0 && y <= t.r.y1);
+      return inside.length ? -Math.max(...inside.map((t) => t.depth)) : 0;
+    };
+    const grid: number[][] = [];
+    for (let i = 0; i < xs.length - 1; i++) {
+      grid.push([]);
+      for (let j = 0; j < ys.length - 1; j++) grid[i].push(levelAt((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2));
+    }
+    const tops: number[] = [], floors: number[] = [], walls: number[] = [];
+    const quad = (out: number[], p: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) out.push(...p[i]); };
+    for (let i = 0; i < xs.length - 1; i++) {
+      for (let j = 0; j < ys.length - 1; j++) {
+        const level = grid[i][j], x0 = xs[i], x1 = xs[i + 1], z0 = ys[j], z1 = ys[j + 1];
+        quad(level === 0 ? tops : floors, [[x0, level, z0], [x0, level, z1], [x1, level, z1], [x1, level, z0]]);
+        const east = i + 1 < grid.length ? grid[i + 1][j] : level, south = j + 1 < grid[i].length ? grid[i][j + 1] : level;
+        if (east !== level) quad(walls, [[x1, level, z0], [x1, level, z1], [x1, east, z1], [x1, east, z0]]);
+        if (south !== level) quad(walls, [[x0, level, z1], [x1, level, z1], [x1, south, z1], [x0, south, z1]]);
+      }
+    }
+    const file = this.fileOf('ground');
+    const texture = file ? await this.texture(`${this.base}assets/${file}`) : null;
+    const make = (positions: number[], colour: number) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / 6, (positions[i * 3 + 2] + positions[i * 3 + 1]) / 6]).flat(), 2));
+      g.computeVertexNormals();
+      return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? new THREE.Color(colour) : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
+    };
+    if (tops.length) group.add(make(tops, 0xffffff));
+    if (floors.length) group.add(make(floors, 0x8a7a60));
+    if (walls.length) group.add(make(walls, 0x6a5a44));
   }
 
   private zones(group: THREE.Group, scene: Scene): void {
@@ -111,37 +240,59 @@ export class Board {
       plane.rotation.x = -Math.PI / 2;
       plane.position.set(z.area.centreX, 0.015, z.area.centreY);
       group.add(plane);
+      this.label(group, z.short, z.area.centreX, 0.1, z.area.y0 + 1, 'tag zone');
     }
   }
 
-  private terrain(group: THREE.Group, t: Terrain): void {
-    const key = t.ladders.length > 0 ? 'terrain:Tower' : t.profile === 'low' ? 'terrain:Low' : t.profile === 'cover' ? 'terrain:Cover' : 'terrain:Wall';
+  private terrain(group: THREE.Group, t: Terrain, scene: Scene): void {
+    const tower = t.ladders.length > 0;
+    const key = tower ? 'terrain:Tower' : t.profile === 'low' ? 'terrain:Low' : t.profile === 'cover' ? 'terrain:Cover' : 'terrain:Wall';
     const file = this.fileOf(key);
     const trench = t.depth > 0;
+    const top = trench ? 0 : Math.max(t.height, 0.05);
     for (const part of t.parts as Rect[]) {
-      const height = trench ? 0.05 : Math.max(t.height, 0.05);
-      const colour = trench ? 0x1c150f : t.smoke ? 0xb0b0b0 : t.objective ? 0xb89a52 : 0x7d7566;
-      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke, opacity: t.smoke ? 0.4 : 1 });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.width, height, part.depth), material);
-      mesh.position.set(part.centreX, height / 2 + (trench ? 0.02 : 0), part.centreY);
+      if (trench) continue;   // a pit is cut into the ground
+      const colour = t.smoke ? 0xb0b0b0 : t.objective ? 0xb89a52 : 0x7d7566;
+      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke, opacity: t.smoke ? 0.4 : 1, depthWrite: !t.smoke });
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.width, top, part.depth), material);
+      mesh.position.set(part.centreX, top / 2, part.centreY);
       group.add(mesh);
-      if (file && !trench && !t.smoke) {
+      if (file && !t.smoke) {
         this.texture(`${this.base}assets/${file}`).then((texture) => {
           const own = texture.clone();
           own.needsUpdate = true;
-          own.repeat.set(Math.max(1, part.width / 3), Math.max(1, Math.max(height, part.depth) / 3));
+          own.repeat.set(Math.max(1, part.width / 3), Math.max(1, Math.max(top, part.depth) / 3));
           material.map = own;
           material.color.set(0xffffff);
           material.needsUpdate = true;
         });
       }
+      if (tower) {
+        // The platform: a deck with a low rim, so a tower reads as somewhere to stand.
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(part.width + 0.15, 0.12, part.depth + 0.15), new THREE.MeshLambertMaterial({ color: 0x6b5836 }));
+        deck.position.set(part.centreX, top + 0.06, part.centreY);
+        group.add(deck);
+      }
+    }
+    // Ladders: a thin frame on the side the rules climb at.
+    for (const l of t.ladders) {
+      const alongX = Math.abs(l.at.x - t.area.centreX) / Math.max(t.area.width / 2, 0.01) > Math.abs(l.at.y - t.area.centreY) / Math.max(t.area.depth / 2, 0.01);
+      const out = 0.08;
+      const ladder = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.12 : 0.5, top, alongX ? 0.5 : 0.12), new THREE.MeshLambertMaterial({ color: 0xa07a3c }));
+      ladder.position.set(l.at.x + (alongX ? Math.sign(l.at.x - t.area.centreX) * out : 0), top / 2, l.at.y + (alongX ? 0 : Math.sign(l.at.y - t.area.centreY) * out));
+      group.add(ladder);
     }
     if (t.objective) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0xe8c44a, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(t.area.centreX, Math.max(t.height, 0.1) + 0.05, t.area.centreY);
+      ring.position.set(t.area.centreX, top + (tower ? 0.2 : 0.05), t.area.centreY);
       group.add(ring);
+      const seat = t.controller === 'one' ? ' A' : t.controller === 'two' ? ' B' : '';
+      this.label(group, `◆${t.id.replace(/^obj-/, '')}${seat}`, t.area.centreX, top + 0.8, t.area.centreY, 'tag objective');
     }
+    if (tower) this.label(group, `TOWER ${t.height.toFixed(1)}"`, t.area.centreX, top + 0.5, t.area.y1 - 0.3);
+    if (t.smoke) this.label(group, 'Smoke', t.area.centreX, 1.2, t.area.centreY);
+    void scene;
   }
 
   private fileOf(key: string): string | undefined {
@@ -149,22 +300,26 @@ export class Board {
     return typeof e === 'string' ? e : e?.file;
   }
 
-  private disc(group: THREE.Group, x: number, z: number, radius: number, y: number, colour: number, opacity = 1): void {
+  private disc(group: THREE.Group, x: number, z: number, radius: number, y: number, colour: number, opacity = 1, text = ''): void {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.04, 28),
       new THREE.MeshBasicMaterial({ color: colour, transparent: opacity < 1, opacity, depthWrite: opacity >= 1 }));
     mesh.position.set(x, y + 0.02, z);
     group.add(mesh);
+    if (text) this.label(group, text, x, 0.5, z);
   }
 
   private async model(group: THREE.Group, scene: Scene, m: Model, onTable: boolean): Promise<void> {
     const seat = SEAT[m.seat];
     const standing = m.standing;
-    const lying = !onTable;
-    if (!lying) {
+    const lying = !onTable || m.status === 'down';
+    if (onTable) {
       // The base: a dark disc with a seat-coloured rim (decoration; the rules' radius).
       const base = new THREE.Mesh(new THREE.CylinderGeometry(m.radius, m.radius, 0.06, 28), new THREE.MeshLambertMaterial({ color: grimdark(seat) }));
       base.position.set(m.x, standing + 0.03, m.y);
       group.add(base);
+      this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, standing });
+      const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
+      this.label(group, marks, m.x, standing + (lying ? 0.7 : 1.5), m.y, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;
@@ -180,27 +335,30 @@ export class Board {
     this.stats.figures++;
     const copy = figure.clone(true);
     copy.traverse((o) => {
-      if (o instanceof THREE.Mesh) {
-        const material = o.material as THREE.ShaderMaterial;
-        if (o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent')) {
-          const own = material.clone();
-          (own.uniforms.albedo_colour.value as THREE.Vector4).set(...(grimdark(seat).toArray() as [number, number, number]), 1);
-          o.material = own;
-        }
-      }
+      if (!(o instanceof THREE.Mesh)) return;
+      const own = (o.material as THREE.ShaderMaterial).clone();
+      const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
+      if (o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent')) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
+      if (!onTable) colour.multiplyScalar(0.45).setW(1);   // a body that fell: darkened, as the Godot client draws it
+      o.material = own;
     });
     const box = new THREE.Box3().setFromObject(copy);
     const size = box.getSize(new THREE.Vector3());
     const k = size.y > 0 ? tall / size.y : 1;
     copy.scale.setScalar(k);
-    copy.position.set(m.x, standing + 0.06 - box.min.y * k, m.y);
-    // Faces the middle of the table until a turn says otherwise (the Godot client's FacingNow).
-    copy.rotation.y = Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
-    if (m.status === 'down' || lying) {
+    const yaw = this.facing.get(m.id) ?? Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
+    // A pivot at the feet, turned to face: tipping the figure backwards inside it lays it on its back where it stood.
+    const pivot = new THREE.Group();
+    copy.position.y = -box.min.y * k;
+    pivot.add(copy);
+    pivot.position.set(m.x, standing + 0.06, m.y);
+    pivot.rotation.y = yaw;
+    if (lying) {
       copy.rotation.x = -Math.PI / 2;
-      copy.position.y = standing + 0.06 + Math.min(size.z * k, 0.4) / 2 + (lying ? 0 : 0);
+      copy.position.y = Math.min(size.z * k, 0.45) / 2 + 0.02;
+      copy.position.z = (tall * 0.45);
     }
-    group.add(copy);
+    group.add(pivot);
   }
 
   private figure(file: string): Promise<THREE.Group | null> {
