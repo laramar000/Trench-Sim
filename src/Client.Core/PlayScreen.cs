@@ -300,6 +300,17 @@ public sealed class PlayScreen
         Sync();
     }
 
+    // Online: "Rejoin now" after the connection dropped. The click also confirms taking the seat back from another window.
+    public async Task RejoinAsync()
+    {
+        var snap = _hot.Controller.Snapshot();
+        if (snap.CanRejoinNow)
+        {
+            await _hot.Controller.RejoinNowAsync(snap.RejoinNeedsConfirmation);
+        }
+        Sync();
+    }
+
     public Task TickAsync(double nowSeconds) => TickInnerAsync(nowSeconds);
 
     private async Task TickInnerAsync(double nowSeconds)
@@ -432,6 +443,9 @@ public sealed class PlayScreen
             Rev = _rev,
             Seat = snap.Seat is { } s ? Words.SeatLetter(s) : "",
             Connected = snap.Connection == ConnectionState.Connected,
+            LinkText = snap.Connection == ConnectionState.Connected ? null : snap.ConnectionText,
+            OpponentAway = snap.OpponentAway,
+            CanRejoin = snap.CanRejoinNow,
             Status = view.Status,
             Turn = view.Turn,
             Phase = view.Phase,
@@ -513,6 +527,12 @@ public sealed class PlayView
     public int Rev { get; init; }
     public string Seat { get; init; } = "";
     public bool Connected { get; init; }
+
+    // Online: why the seat is not connected (null while connected), whether "Rejoin now" is on offer, and the words for
+    // an opponent whose connection dropped (null otherwise).
+    public string? LinkText { get; init; }
+    public bool CanRejoin { get; init; }
+    public string? OpponentAway { get; init; }
     public string Status { get; init; } = "";
     public string Turn { get; init; } = "";
     public string Phase { get; init; } = "";

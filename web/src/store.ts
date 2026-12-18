@@ -56,3 +56,26 @@ export function onlineChoices(): OnlineChoices {
 export function saveOnlineChoices(choices: OnlineChoices): void {
   write('trenches.online', JSON.stringify(choices));
 }
+
+// Online (P8): the seat of the match being played, so closing the page does not lose it. The seat's token is a secret
+// kept only here; the engine asks for it to be saved (trenchSeat) before the server stops accepting the old one.
+export interface SavedSeat { server: string; code: string; matchId: string; seat: string; token: string }
+
+export function savedSeat(): SavedSeat | null {
+  try {
+    const seat = JSON.parse(localStorage.getItem('trenches.seat') ?? 'null') as Partial<SavedSeat> | null;
+    return seat && seat.server && seat.code && seat.matchId && seat.seat && seat.token ? seat as SavedSeat : null;
+  } catch { return null; }
+}
+
+// "ok" only when the seat is really stored (not just kept in memory).
+export function storeSeat(seat: SavedSeat): string {
+  try { localStorage.setItem('trenches.seat', JSON.stringify(seat)); return 'ok'; } catch { return 'no'; }
+}
+
+export function forgetSeat(matchId?: string, seat?: string): void {
+  try {
+    const now = savedSeat();
+    if (!now || ((matchId === undefined || now.matchId === matchId) && (seat === undefined || now.seat === seat))) localStorage.removeItem('trenches.seat');
+  } catch { /* nothing kept */ }
+}

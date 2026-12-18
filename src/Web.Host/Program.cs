@@ -238,6 +238,27 @@ public static partial class Host
         }
     }
 
+    // Takes a seat the page saved back (after the page was closed): "ok<TAB>code" or the problem in words.
+    [JSExport]
+    public static async Task<string> OnlineRejoin(string url, string server, string code, string matchId, string seat, string token)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            _game = await WebGame.RejoinOnlineAsync(url, server, code, matchId, seat, token);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : ConnectProblem(problem);
+        }
+    }
+
     private static string ConnectProblem(Exception problem) =>
         problem is System.Net.WebSockets.WebSocketException or HttpRequestException or TaskCanceledException or OperationCanceledException
             ? "Could not reach the server at that address. Check the address (ws:// or wss://) and that the server is running."

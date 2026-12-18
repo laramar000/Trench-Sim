@@ -10,6 +10,7 @@ export interface Host {
   PlayAct(action: string): Promise<string>;
   GameSpeed(speed: string): void;
   OnlineStart(url: string, scenario: string, map: string, roster: string, code: string): Promise<string>;
+  OnlineRejoin(url: string, server: string, code: string, matchId: string, seat: string, token: string): Promise<string>;
   OnlineStatus(): string;
   OnlineLeave(): Promise<void>;
   RagdollFall(model: string, joints: number[], ground: number, pushX: number, pushY: number, pushZ: number, height: number, hit: number, down: boolean): string;

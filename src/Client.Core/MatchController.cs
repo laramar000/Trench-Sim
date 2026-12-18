@@ -101,6 +101,12 @@ public sealed class MatchControllerOptions
     // Saved seats (owner-only). Null: tokens are not saved, so the seat cannot be rejoined after a crash.
     public SessionStore? Store { get; init; }
 
+    // For a client with no folder of its own (the browser page keeps seats in its own storage): saves a seat and says
+    // whether it is safe, and forgets one. Used only when Store is null.
+    public Func<SavedSeat, bool>? SaveSeat { get; init; }
+
+    public Action<string, Seat>? ForgetSavedSeat { get; init; }
+
     // Automatic reconnect limit: set GiveUpAfter to the server's --rejoin-window (ReconnectPolicy.ForRejoinWindow).
     public ReconnectPolicy Policy { get; init; } = new();
 
@@ -193,7 +199,7 @@ public sealed class MatchController : IAsyncDisposable
         if (answer is Rejected { Code: nameof(ProtocolError.UnknownMatch) })
         {
             // The match is gone (it ended, or the server restarted): the saved seat is no use any more.
-            _options.Store?.Delete(seat.MatchId, seat.Seat);
+            Forget(seat.MatchId, seat.Seat);
         }
         return answer;
     }
@@ -503,7 +509,7 @@ public sealed class MatchController : IAsyncDisposable
     {
         if (_options.Store is not { } store)
         {
-            return false;
+            return _options.SaveSeat?.Invoke(new SavedSeat(_options.Endpoint.ToString(), welcome.Code, welcome.MatchId, welcome.Seat, welcome.SeatToken!)) == true;
         }
         if (store.TrySave(new SavedSeat(_options.Endpoint.ToString(), welcome.Code, welcome.MatchId, welcome.Seat, welcome.SeatToken!), out var problem))
         {
@@ -853,8 +859,14 @@ public sealed class MatchController : IAsyncDisposable
     {
         if (_welcome is { } w)
         {
-            _options.Store?.Delete(w.MatchId, w.Seat);
+            Forget(w.MatchId, w.Seat);
         }
+    }
+
+    private void Forget(string matchId, Seat seat)
+    {
+        _options.Store?.Delete(matchId, seat);
+        _options.ForgetSavedSeat?.Invoke(matchId, seat);
     }
 
     private CancellationToken Linked(CancellationToken cancellationToken) =>

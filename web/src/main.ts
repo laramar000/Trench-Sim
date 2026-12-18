@@ -4,12 +4,21 @@ import { Overlay } from './overlay';
 import { Ui } from './ui';
 import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
-import { animationSpeed, setAnimationSpeed } from './store';
+import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; act: (a: Record<string, unknown>) => Promise<PlayView> } }
 }
 // Absolute, so the dynamic import of the WebAssembly loader (relative to this script, not the page) finds it too.
+// The engine saves an online seat here before the server drops the old token, and forgets it when the match is over.
+(globalThis as unknown as { trenchSeat: (op: string, json: string) => string }).trenchSeat = (op, json) => {
+  try {
+    const data = JSON.parse(json) as Record<string, string>;
+    if (op === 'save') return storeSeat(data as unknown as SavedSeat);
+    if (op === 'forget') forgetSeat(data.matchId, data.seat);
+  } catch { return 'no'; }
+  return 'ok';
+};
 const base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 const status = document.getElementById('status')!;
 const params = new URLSearchParams(location.search);
@@ -100,8 +109,12 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string }, request: StartRequest): Promise<string | null> => {
-    const started = await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean }, request: StartRequest): Promise<string | null> => {
+    const seat = o.rejoin ? savedSeat() : null;
+    if (o.rejoin && !seat) return 'There is no saved match.';
+    const started = seat
+      ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
+      : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
     const [ok, code] = started.split('\t');
     if (ok !== 'ok') return started;
     const token = ++waitToken;

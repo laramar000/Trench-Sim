@@ -1,0 +1,9 @@
+# Only /match is passed on to the match server; everything else is refused. Caddy upgrades WebSockets by itself.
+{$DOMAIN} {
+	handle /match {
+		reverse_proxy server:5080
+	}
+	handle {
+		respond "Trenches match server" 200
+	}
+}

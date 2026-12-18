@@ -2,6 +2,7 @@
 // Starts a real match server, opens two pages (two players), one hosts and one joins by the code, and checks that each
 // sees the other's moves through the server. Needs a built server: dotnet build src/Match.Server -c Release.
 import { spawn, execFileSync } from 'node:child_process';
+import net from 'node:net';
 import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +21,19 @@ execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inher
 const dll = fs.readdirSync(path.join(root, 'src/Match.Server/bin/Release')).map((d) => path.join(root, 'src/Match.Server/bin/Release', d, 'Match.Server.dll')).find((p) => fs.existsSync(p));
 if (!dll) throw new Error('Build the server first: dotnet build src/Match.Server -c Release');
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-server-'));
-const serverPort = 5191, pagePort = 5192;
+const serverPort = 5191, pagePort = 5192, proxyPort = 5193;
+// The guest plays through this proxy, so the check can cut and restore its connection.
+const sockets = new Set();
+let proxy = null;
+const startProxy = () => new Promise((resolve) => {
+  proxy = net.createServer((client) => {
+    const upstream = net.connect(serverPort, '127.0.0.1');
+    for (const s of [client, upstream]) { sockets.add(s); s.on('close', () => sockets.delete(s)); s.on('error', () => s.destroy()); }
+    client.pipe(upstream); upstream.pipe(client);
+  }).listen(proxyPort, '127.0.0.1', resolve);
+});
+const stopProxy = () => new Promise((resolve) => { for (const s of sockets) s.destroy(); proxy.close(() => resolve()); });
+await startProxy();
 const server = spawn('dotnet', [dll, '--port', String(serverPort), '--data', data], { stdio: 'ignore' });
 const vite = spawn('npx', ['vite', '--port', String(pagePort), '--strictPort'], { cwd: web, stdio: 'ignore' });
 let failures = 0;
@@ -32,7 +45,7 @@ try {
   const open = async (name) => {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 } })).newPage();
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
-    page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text())) problems.push(`${name}: ${m.text()}`); });
+    page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/ws:\/\/localhost:5193\/.*(ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET)/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
     await page.goto(`http://localhost:${pagePort}/`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
     await page.click('[data-do=go-online]');
@@ -40,6 +53,7 @@ try {
     return page;
   };
   const a = await open('host'), b = await open('guest');
+  await b.fill('[data-field=url]', `ws://localhost:${proxyPort}/match`);
   // Problems are said in words, and the page stays usable.
   await b.fill('[data-field=code]', 'NOSUCHCODE');
   await b.click('[data-do=join]');
@@ -50,7 +64,7 @@ try {
   await b.click('[data-do=join]');
   await b.waitForFunction(() => /Could not reach/.test(document.querySelector('[data-id=online-note]')?.textContent ?? ''), null, { timeout: 30000 });
   check('an unreachable server is said in words', true);
-  await b.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
+  await b.fill('[data-field=url]', `ws://localhost:${proxyPort}/match`);
   await a.selectOption('[data-field=scenario]', 'melee');
   await a.click('[data-do=host]');
   await a.waitForSelector('[data-id=online-waiting]', { timeout: 30000 });
@@ -90,10 +104,53 @@ try {
     }
   }
   check('models are placed by both players and each reaches the other', placed >= 6, `${placed} placed`);
+  // The guest's connection is cut: it says so in words, the host is told, and the seat comes back by itself.
+  const text = (page, id) => page.evaluate((i) => document.querySelector(`[data-id=${i}]`)?.textContent ?? '', id);
+  await stopProxy();
+  await b.waitForSelector('[data-id=link-text]', { timeout: 30000 });
+  check('a lost connection is said in words', /\S/.test(await text(b, 'link-text')), await text(b, 'link-text'));
+  await a.waitForSelector('[data-id=link-away]', { timeout: 30000 });
+  check('the opponent is told the other player is away', /\S/.test(await text(a, 'link-away')), await text(a, 'link-away'));
+  await startProxy();
+  await b.waitForFunction(() => window.trenches.view.connected && !document.querySelector('[data-id=link-text]'), null, { timeout: 90000 });
+  check('the seat reconnects by itself when the server is reachable again', true);
+  await a.waitForFunction(() => !document.querySelector('[data-id=link-away]'), null, { timeout: 30000 });
+  check('the away note clears for the opponent', true);
+
+  // Closing the page and opening it again: the saved seat takes the match back.
+  const before = await b.evaluate(() => ({ seat: window.trenches.view.seat, models: window.trenches.view.scene.models.length }));
+  await b.reload();
+  await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await b.click('[data-do=go-online]');
+  await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
+  check('the menu offers the saved match', /\S/.test(await text(b, 'online-saved')), await text(b, 'online-saved'));
+  await b.click('[data-do=rejoin-saved]');
+  await playing(b);
+  const after = await b.evaluate(() => ({ seat: window.trenches.view.seat, models: window.trenches.view.scene.models.length, connected: window.trenches.view.connected }));
+  check('rejoining gives the same seat and the same table', after.connected && after.seat === before.seat && after.models === before.models, JSON.stringify([before, after]));
+  // It keeps working: the rejoined seat's token was replaced and saved again.
+  const token = await b.evaluate(() => JSON.parse(localStorage.getItem('trenches.seat') ?? 'null')?.token ?? '');
+  check('the seat is saved again after a rejoin', token.length === 43, `${token.length}`);
+  await b.reload();
+  await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await b.click('[data-do=go-online]');
+  await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
+  await b.click('[data-do=rejoin-saved]');
+  await playing(b);
+  check('a second rejoin works with the newer token', true);
+  // A match the server no longer has is said in words and the saved seat goes away.
+  await b.evaluate(() => { document.getElementById('tomenu').click(); });
+  await b.evaluate(() => { const s = JSON.parse(localStorage.getItem('trenches.seat')); s.code = 'ZZZZZZ'; localStorage.setItem('trenches.seat', JSON.stringify(s)); });
+  await b.reload();
+  await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await b.click('[data-do=go-online]');
+  await b.click('[data-do=rejoin-saved]');
+  await b.waitForFunction(() => /no longer on the server|\S/.test(document.querySelector('[data-id=online-note]')?.textContent ?? '') && !/Rejoining/.test(document.querySelector('[data-id=online-note]').textContent), null, { timeout: 30000 });
+  check('a match the server does not have is refused in words', /\S/.test(await text(b, 'online-note')), await text(b, 'online-note'));
   const gone = await a.evaluate(() => { document.getElementById('tomenu').click(); return true; });
   void gone;
   check('no script errors', problems.length === 0, problems.slice(0, 3).join(' | '));
   await browser.close();
-} finally { vite.kill(); server.kill(); fs.rmSync(data, { recursive: true, force: true }); }
+} finally { vite.kill(); server.kill(); proxy?.close(); fs.rmSync(data, { recursive: true, force: true }); }
 console.log(failures ? `FAILED ${failures}` : 'ALL PASS');
 process.exit(failures ? 1 : 0);

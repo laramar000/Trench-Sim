@@ -1,0 +1,10 @@
+.git
+client
+web
+tests
+tools
+docs
+test-results
+**/bin
+**/obj
+HANDOFF.md

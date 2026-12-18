@@ -116,10 +116,25 @@ hot-seat (no seat switching). The page polls for the opponent's moves every 0.7 
 arrive. Host exports `OnlineStart`, `OnlineStatus`, `OnlineLeave`. Check: `node tools/web/online-check.mjs <publish-dir>`
 (needs `dotnet build src/Match.Server -c Release`; starts a real server and two pages: code, join, both place models,
 each sees the other's, wrong code and unreachable server said in words).
-Not in this slice: rejoining after closing the page (no saved seat in the browser yet), connection-state words on the
-match screen, the signed record (the hosted server keeps it).
+Rejoin and connection words (done): the engine asks the page to save the seat (`globalThis.trenchSeat`, defined in
+`main.ts`, backed by localStorage key `trenches.seat`; `MatchControllerOptions.SaveSeat/ForgetSavedSeat`, used when there is no
+`SessionStore`; `Web.Host/PageSeats.cs`) before the server drops the old token, so closing or reloading the page does not
+lose the seat. Play Online then shows "Your last match" with "Rejoin that match" (`Host.OnlineRejoin`) and "Forget it"; a match
+the server no longer has is said in words and the saved seat is dropped. On the match screen a strip (`#link`) says when the
+connection dropped (the controller reconnects by itself) with "Rejoin now" when it gave up (`PlayScreen.RejoinAsync`, act
+`rejoin`), and tells the other player when their opponent is away. One saved seat at a time. Check: `online-check.mjs` also cuts
+the guest's connection through a proxy (words on both pages, reconnect by itself), reloads the page and rejoins twice (the
+token is replaced each time), and rejoins a made-up code. Not in the page: the signed record (the hosted server keeps it).
 
 ### Hosting
+
+`deploy/` has the server as a container: `deploy/Dockerfile` (publishes `src/Match.Server`, data in a volume at `/data`) and
+`deploy/docker-compose.yml` with `deploy/Caddyfile` (Caddy gets the TLS certificate by itself and passes only `/match` on).
+On a machine with Docker, a domain name pointing at it and ports 80 and 443 open:
+`DOMAIN=play.example.org docker compose -f deploy/docker-compose.yml up -d --build`, then give the page `wss://play.example.org/match`.
+The published server was started on its own here (it serves its content and listens); the Docker files themselves were not
+built or run (no Docker daemon in the session). Matches in progress live in the server's memory: a restart ends them (a
+rejoin then says the match is gone).
 
 - **The page** is static: `cd web && node scripts/release.mjs`, upload `web/release` anywhere. For GitHub Pages the
   manual workflow `.github/workflows/web-pages.yml` builds and deploys it; turn Pages on first (Settings > Pages >

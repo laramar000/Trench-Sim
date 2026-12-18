@@ -74,6 +74,13 @@ export class Ui {
     this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(l.text)}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
       `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''));
 
+    // Online: the connection to the server (or the opponent's) dropped.
+    const link: string[] = [];
+    if (v.linkText && !v.ended) link.push(`<div class="bad" data-id="link-text">${esc(v.linkText)}</div>`);
+    if (v.opponentAway && !v.ended) link.push(`<div class="note" data-id="link-away">${esc(v.opponentAway)}</div>`);
+    if (v.canRejoin && !v.ended) link.push(Ui.btn('Rejoin now', { a: 'rejoin' }));
+    this.put('link', link.join(''));
+
     this.put('end', v.ended ? `<div class="box"><div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}</div>` : '', 'grid');
 
     if (v.bannerSeq !== this.bannerSeq) {

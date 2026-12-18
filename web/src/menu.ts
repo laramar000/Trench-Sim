@@ -1,5 +1,5 @@
 import { menuInfo, parseRoster, type Host } from './host';
-import { deleteRoster, onlineChoices, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster } from './store';
+import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster } from './store';
 import type { MenuInfo, RosterView } from './types';
 
 // The screens before a match (P4): main menu, Play (scenario, map, a roster or the practice warband for each seat),
@@ -7,7 +7,7 @@ import type { MenuInfo, RosterView } from './types';
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
   // Online (P8): one seat on a hosted server. An empty code hosts a match; a code joins it.
-  online?: { url: string; roster: string; code: string };
+  online?: { url: string; roster: string; code: string; rejoin?: boolean };
 }
 
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
@@ -118,6 +118,7 @@ export class Menu {
       <p class="small">Each player opens this page, puts in the same server address, and one hosts while the other joins with the code. The server decides everything; this page only shows it.</p>
       <div class="field"><label>Server address</label><input data-field="url" value="${esc(mine.url)}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
+      ${(() => { const seat = waiting ? null : savedSeat(); return seat ? `<h3>Your last match</h3><p data-id="online-saved">Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.</p>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'big primary')} ${Menu.b('Forget it', 'forget-saved')}` : ''; })()}
       <h3>Host a match</h3>
       <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
       <div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>${scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
@@ -141,6 +142,25 @@ export class Menu {
       online: { url: mine.url.trim(), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
     });
     if (problem) { this.onlineNote = problem; this.waiting = null; this.draw(); }
+  }
+
+  private async rejoinSaved(): Promise<void> {
+    const seat = savedSeat();
+    if (!seat) { this.onlineNote = 'There is no saved match.'; this.draw(); return; }
+    this.onlineNote = 'Rejoining…';
+    this.draw();
+    const choices = playChoices();
+    const problem = await this.start({
+      scenario: choices.scenario, map: '', rosterOne: '', rosterTwo: '',
+      online: { url: seat.server, roster: '', code: seat.code, rejoin: true },
+    });
+    if (problem) {
+      this.onlineNote = problem;
+      this.waiting = null;
+      // A match the server no longer has cannot be rejoined: drop the saved seat so the choice goes away.
+      if (/no longer on the server/.test(problem)) forgetSeat(seat.matchId, seat.seat);
+      this.draw();
+    }
   }
 
   // Hosting: the code to give out while the opponent has not come yet.
@@ -203,6 +223,8 @@ export class Menu {
       case 'go-online': this.go('online'); break;
       case 'host': void this.goOnline(true); break;
       case 'join': void this.goOnline(false); break;
+      case 'rejoin-saved': void this.rejoinSaved(); break;
+      case 'forget-saved': forgetSeat(); this.draw(); break;
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;

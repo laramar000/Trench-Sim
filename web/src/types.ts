@@ -31,7 +31,7 @@ export interface Preview {
 }
 export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null }
 export interface PlayView {
-  rev: number; seat: string; connected: boolean; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
+  rev: number; seat: string; connected: boolean; linkText: string | null; canRejoin: boolean; opponentAway: string | null; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
   activation: string | null; pending: string | null; roll: string | null; outcome: string | null; ended: boolean;
   banner: string | null; bannerSeq: number; scene: Scene | null; selected: string | null; selectedText: string | null;
   bar: { anchor: string | null; stats: string | null; items: BarItem[] };

@@ -30,7 +30,7 @@ internal sealed class WebGame
     // code it joins. The match screen works once the match has begun (`Started`).
     public static async Task<WebGame> StartOnlineAsync(string url, string scenario, string? map, string? roster, string? code)
     {
-        var controller = new MatchController(new MatchControllerOptions { Endpoint = new Uri(url), LogLines = 100_000 });
+        var controller = Controller(url);
         try
         {
             var answer = code is { Length: > 0 }
@@ -50,6 +50,40 @@ internal sealed class WebGame
             throw;
         }
     }
+
+    // The seats are kept by the page (localStorage), through trenchSeat: the WebAssembly file system is not kept.
+    private static MatchController Controller(string url) => new(new MatchControllerOptions
+    {
+        Endpoint = new Uri(url),
+        LogLines = 100_000,
+        SaveSeat = seat => Seats.Save(seat),
+        ForgetSavedSeat = (matchId, seat) => Seats.Forget(matchId, seat),
+    });
+
+    // Takes a seat saved by the page back (the page was closed or reloaded). Words when the server no longer has it.
+    public static async Task<WebGame> RejoinOnlineAsync(string url, string server, string code, string matchId, string seat, string token)
+    {
+        var controller = Controller(url);
+        try
+        {
+            var saved = new SavedSeat(server, code, matchId, Enum.Parse<Seat>(seat), token);
+            var answer = await controller.RejoinSavedAsync(saved, CancellationToken.None);
+            if (answer is not Welcome welcome)
+            {
+                throw new LocalServerException(answer is Rejected no ? RejoinWords(no) : "The server did not take the request.");
+            }
+            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code);
+        }
+        catch
+        {
+            await controller.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static string RejoinWords(Rejected no) => no.Code == nameof(ProtocolError.UnknownMatch)
+        ? "That match is no longer on the server (it ended, or the server restarted)."
+        : no.Text;
 
     public string Code => _code;
 
@@ -205,6 +239,7 @@ internal sealed class WebGame
             case "switch": screen.SwitchSeat(); break;
             case "tick": await screen.TickAsync(Num("t")); break;
             case "poll": break;
+            case "rejoin": await screen.RejoinAsync(); break;
         }
         await Settle();
         return ViewJson();
