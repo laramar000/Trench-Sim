@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Ui } from './ui';
 import { loadHost, parseView, type Host } from './host';
@@ -15,12 +16,12 @@ async function main(): Promise<void> {
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
   const host = await loadHost(base, (text) => { status.textContent = text; });
   status.textContent = 'Setting up the table…';
-  await board.load();
+  const boardReady = board.load();
   const overlay = new Overlay(board.stage);
-  const scenario = params.get('scenario') ?? 'ranged';
   let view!: PlayView;
   let sceneKey = '';
   let fitted = false;
+  let playing = false;
 
   // Every action goes to the rules engine one at a time; the view that comes back is what is drawn.
   let queue: Promise<unknown> = Promise.resolve();
@@ -40,45 +41,68 @@ async function main(): Promise<void> {
     overlay.draw(v);
     return v;
   };
+  let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: '', rosterOne: '', rosterTwo: '' };
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
-      if (a.a === 'new') { await start(); return view; }
+      if (a.a === 'new') { await begin(last); return view; }
       return render(parseView(await host.PlayAct(JSON.stringify(a))));
     });
     queue = next.catch(() => undefined);
     return next;
   };
   const ui = new Ui((a) => { void act(a); });
-  const start = async () => {
+
+  // Starts a hot-seat match; the problem in words, or null once the table is drawn.
+  const begin = async (request: StartRequest): Promise<string | null> => {
+    last = request;
+    await boardReady;
+    const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
+    if (started !== 'ok') return started;
     board.reset();
     sceneKey = '';
     fitted = false;
-    const started = await host.GameStart(scenario, Number(params.get('seed') ?? 1));
-    if (started !== 'ok') throw new Error(started);
     const bot = Number(params.get('bot') ?? 0);
     if (bot > 0) await host.GameBot(bot);
+    menu.hide();
+    playing = true;
+    document.body.classList.add('playing');
     await render(parseView(host.PlayView()));
+    return null;
   };
+  const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
+  document.getElementById('tomenu')!.addEventListener('click', () => {
+    playing = false;
+    document.body.classList.remove('playing');
+    menu.show('home');
+  });
   window.trenches = { board, host, view, act };
 
-  board.onClick = (at, shift) => { void act({ a: 'click', x: at.x, y: at.y, shift }); };
-  board.onRightClick = () => { void act({ a: 'right' }); };
+  board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
+  board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
   let hoverBusy = false;
   board.onHover = (at) => {
-    if (!view?.usesCursor || view.mines || hoverBusy) return;
+    if (!playing || !view?.usesCursor || view.mines || hoverBusy) return;
     hoverBusy = true;
     void act({ a: 'hover', x: at.x, y: at.y }).finally(() => { hoverBusy = false; });
   };
   window.addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || status.className !== 'done') return;
+    if (!playing || e.ctrlKey || e.metaKey || e.altKey || status.className !== 'done') return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     const handled = /^[a-zA-Z0-9]$/.test(e.key) || [' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
     if (!handled) return;
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });
-  setInterval(() => { if (view && !view.ended && view.autoEnd !== undefined) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
+  setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
 
-  await start();
+  // A link with ?scenario= goes straight to a match (the page checks use it); otherwise the menu opens.
+  if (params.has('scenario')) {
+    await boardReady;
+    const problem = await begin(last);
+    if (problem) throw new Error(problem);
+  } else {
+    menu.show('home');
+  }
   status.classList.add('done');
 }
 

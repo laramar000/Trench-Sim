@@ -42,3 +42,26 @@ export interface PlayView {
   hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
   feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
 }
+
+// The menu's data and the roster builder's view (P4): Client.Core's MenuInfo and RosterPage as JSON.
+export interface MenuInfo {
+  scenarios: { id: string; label: string; maps: { id: string; name: string }[] }[];
+  credits: { heading: string; text: string }[];
+  defaultMap: string;
+  version: string;
+}
+
+export interface RosterView {
+  name: string; factionId: string; variantId: string; listName: string; total: string; source: string;
+  factions: { id: string; name: string }[];
+  variants: { id: string; name: string }[];
+  rules: string[];
+  entries: { id: string; name: string; cost: string; limit: string }[];
+  models: { index: number; title: string; cost: string; selected: boolean }[];
+  selected: number; selectedTitle: string | null;
+  carried: { position: number; name: string; cost: string }[];
+  upgrades: { id: string; name: string; cost: string; bought: boolean }[];
+  ammunition: { index: number; label: string; canChange: boolean }[];
+  kit: { id: string; name: string; cost: string; rules: string }[];
+  check: string[]; match: string[]; message: string | null; playable: boolean;
+}

@@ -407,7 +407,7 @@ public sealed class RosterBuilder
             {
                 ready.RosterProblems.Count > 0 ? "For a match: fix the problems above first."
                 : ready.Refused.Count > 0 ? $"For a match: not yet; the game cannot play {ready.Refused.Count} thing{(ready.Refused.Count == 1 ? "" : "s")} below."
-                : $"For a match: ready ({ready.Models.Count} model{(ready.Models.Count == 1 ? "" : "s")}). Matches with your own roster come in a later stage.",
+                : $"For a match: ready ({ready.Models.Count} model{(ready.Models.Count == 1 ? "" : "s")}).",
             };
             lines.AddRange(ready.Refused.Select(r => "✕ Not playable yet: " + Sentence(r)));
             lines.AddRange(ready.PlayedWithout.Select(w => "– Played without: " + Sentence(w)));
@@ -439,9 +439,12 @@ public sealed class RosterBuilder
             : [];
 
     // Loads a saved roster; null and the reason when the file cannot be used here.
-    public string? Load(string folder, string file)
+    public string? Load(string folder, string file) => LoadText(File.ReadAllText(Path.Combine(folder, file)));
+
+    // The same from the roster file's text (the browser keeps saved rosters as text, not files).
+    public string? LoadText(string text)
     {
-        var loaded = WarbandRoster.Parse(File.ReadAllText(Path.Combine(folder, file)));
+        var loaded = WarbandRoster.Parse(text);
         if (loaded.Value is not { } roster)
         {
             return "This file cannot be read: " + string.Join("; ", loaded.Problems);

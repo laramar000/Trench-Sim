@@ -27,6 +27,7 @@
     <TrimmerRootAssembly Include="Roster" />
     <TrimmerRootAssembly Include="Match.Client" />
     <TrimmerRootAssembly Include="Client.Core" />
+    <TrimmerRootAssembly Include="Web.Host" />
   </ItemGroup>
 
   <!-- The in-page match host (P1): the server's transport-free Lobby and MatchHost, compiled in beside Sim. The Kestrel

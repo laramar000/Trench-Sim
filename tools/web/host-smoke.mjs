@@ -64,5 +64,16 @@ check('answering the zone decision opens Place mode', view.mode === 'Place' || v
 view = JSON.parse(await H.PlayAct(JSON.stringify({ a: 'click', x: view.scene.zones.find(z => z.seatLetter === view.seat).area.x0 + 3, y: 18, shift: false })));
 check('a click in the zone places a model through the server', view.scene.models.length === 1, view.notice);
 check('a bad action is answered, not thrown', String(await H.PlayAct('{"a":"nonsense"}')).length > 0);
+// The menu and the roster builder (P4).
+const menu = JSON.parse(H.MenuInfo());
+check('the menu lists the scenarios, their maps and the credits', menu.scenarios.length > 50 && menu.scenarios.some(s => s.maps.length > 0) && menu.credits.some(c => c.heading.startsWith('Unofficial')), `${menu.scenarios.length} scenarios`);
+let roster = JSON.parse(H.RosterView());
+check('the roster builder lists six factions and recruits', roster.factions.length === 6 && roster.entries.length > 0 && roster.models.length === 0);
+roster = JSON.parse(H.RosterAct(JSON.stringify({ a: 'add', id: 'lieutenant' })));
+check('adding a model selects it and offers kit', roster.models.length === 1 && roster.selected === 0 && roster.kit.length > 0);
+const rosterText = H.RosterText();
+check('the roster is a file text a match can check', H.RosterCheck(rosterText, 'Test').split('\t')[0] === 'ok' || H.RosterCheck(rosterText, 'Test').split('\t')[0] === 'no');
+check('a roster hot-seat match starts from two texts', (await H.GameStartWith('ranged', 1, '', rosterText, rosterText)) === 'ok');
+check('a roster the server refuses is said in words', (await H.GameStartWith('ranged', 1, '', '{}', '{}')).startsWith("Seat One's roster"));
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

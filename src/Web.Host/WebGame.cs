@@ -26,7 +26,7 @@ internal sealed class WebGame
         _code = code;
     }
 
-    public static async Task<WebGame> StartAsync(LocalRecorder recorder, string scenario, int seed)
+    public static async Task<WebGame> StartAsync(LocalRecorder recorder, string scenario, int seed, string? map = null, string? rosterOne = null, string? rosterTwo = null)
     {
         var maps = ScenarioCatalog.Maps;
         var server = new InPageServer(outbox => new Lobby(
@@ -37,7 +37,10 @@ internal sealed class WebGame
             Connect = (_, mirror, _) => Task.FromResult(ClientSession.Attach(server.Connect(), mirror)),
             LogLines = 100_000,
         });
-        var hot = await HotSeat.StartAsync(Controller, scenario, null, CancellationToken.None);
+        // With rosters both seats bring one and the match plays the scenario of its map (U171); otherwise the practice warbands.
+        var hot = rosterOne is not null && rosterTwo is not null
+            ? await HotSeat.StartWithRostersAsync(Controller, rosterOne, rosterTwo, MapChoices.RosterMap(scenario, map), CancellationToken.None)
+            : await HotSeat.StartAsync(Controller, scenario, map, null, CancellationToken.None);
         string? code = null;
         for (var wait = 0; code is null && wait < 2000; wait++)
         {

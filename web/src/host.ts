@@ -1,4 +1,4 @@
-import type { PlayView, Scene } from './types';
+import type { MenuInfo, PlayView, RosterView, Scene } from './types';
 
 // The .NET WebAssembly host (src/Web.Host): the rules engine, the server's match logic and the client's own logic.
 export interface Host {
@@ -8,6 +8,12 @@ export interface Host {
   GameScene(): string;
   PlayView(): string;
   PlayAct(action: string): Promise<string>;
+  MenuInfo(): string;
+  GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string): Promise<string>;
+  RosterCheck(text: string, name: string): string;
+  RosterView(): string;
+  RosterAct(action: string): string;
+  RosterText(): string;
 }
 
 export async function loadHost(base: string, progress: (text: string) => void): Promise<Host> {
@@ -45,4 +51,13 @@ export function readScene(host: Host): Scene {
 export function parseView(text: string): PlayView {
   if (!text || text.startsWith('ERROR')) throw new Error(text || 'No game started.');
   return JSON.parse(text) as PlayView;
+}
+
+export function menuInfo(host: Host): MenuInfo {
+  return JSON.parse(host.MenuInfo()) as MenuInfo;
+}
+
+export function parseRoster(text: string): RosterView {
+  if (!text || text.startsWith('ERROR')) throw new Error(text || 'The roster builder did not answer.');
+  return JSON.parse(text) as RosterView;
 }

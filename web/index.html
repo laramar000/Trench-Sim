@@ -35,6 +35,18 @@
   .tag.unit { font-weight: 600; padding: 0 3px; border-radius: 3px; background: rgba(20, 17, 13, 0.55); }
   .tag.unit.one { color: #9ec0ff; } .tag.unit.two { color: #ff9a92; } .tag.unit.active { outline: 1px solid #ffe08a; }
   .tag.zone { opacity: 0.7; letter-spacing: 1px; } .tag.objective { color: #f0d060; font-size: 13px; } .tag.preview { color: #bfffc9; font-weight: 600; }
+  #menu { position: fixed; inset: 0; overflow-y: auto; background: #14110d; display: none; z-index: 5; }
+  #menu .page { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; }
+  #menu h1 { font-size: 54px; letter-spacing: 3px; text-align: center; margin: 40px 0 28px; color: #f0d89a; }
+  #menu h2 { color: #f0d89a; margin: 8px 0 12px; } #menu h3 { color: #d8c690; margin: 22px 0 8px; font-size: 15px; border-bottom: 1px solid #3a3226; padding-bottom: 4px; }
+  #menu .menuitems { display: flex; flex-direction: column; gap: 12px; align-items: center; } #menu button.big { font-size: 18px; padding: 10px 28px; min-width: 280px; }
+  #menu button.primary { border-color: #8a7544; background: #3a3020; } #menu button.on { border-color: #c9a35a; }
+  #menu .field { display: flex; align-items: center; gap: 10px; margin: 8px 0; } #menu .field label { width: 130px; flex: none; opacity: 0.85; }
+  #menu select, #menu input[type=text], #menu input:not([type]) { flex: 1; font: inherit; font-size: 13px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 8px; min-width: 0; }
+  #menu .grid { display: flex; flex-wrap: wrap; gap: 6px; } #menu .row { display: flex; gap: 6px; margin: 4px 0; } #menu .grow { flex: 1; text-align: left; }
+  #menu .small { font-size: 12px; opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: 15px; }
+  #tomenu { position: fixed; right: 332px; bottom: 14px; display: none; } body:not(.menu).playing #tomenu { display: block; }
+  body.menu #view, body.menu .panel, body.menu #tomenu { display: none !important; }
   #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; background: #14110d; }
   #status.done { display: none; }
 </style>
@@ -53,6 +65,8 @@
 <div id="card" class="panel"></div>
 <div id="banner" class="panel"></div>
 <div id="end" class="panel"></div>
+<div id="menu"></div>
+<button id="tomenu">Menu</button>
 <div id="status">Loading the rules engine…</div>
 <script type="module" src="/src/main.ts"></script>
 </body>

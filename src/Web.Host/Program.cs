@@ -2,6 +2,7 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Text;
 using Match.Protocol;
 using Match.Server;
+using Client.Core;
 using Rules.Core.Dice;
 
 // The in-page match host (web pivot, docs/web.md): the server's Lobby running inside the page, with no sockets.
@@ -165,6 +166,41 @@ public static partial class Host
             return "ERROR " + problem.GetType().Name + ": " + problem.Message;
         }
     }
+
+    // The menu's data (P4): the scenarios with their maps, the credits and the version line, as JSON.
+    [JSExport]
+    public static string MenuInfo() => WebMenu.InfoJson();
+
+    // A hot-seat match from the menu: the chosen scenario and map, practice warbands or a saved roster (text) for each seat.
+    [JSExport]
+    public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo)
+    {
+        try
+        {
+            _game = await WebGame.StartAsync(_recorder, scenario, seed, map.Length == 0 ? null : map,
+                rosterOne.Length == 0 ? null : rosterOne, rosterTwo.Length == 0 ? null : rosterTwo);
+            return "ok";
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    // Checks a saved roster for a match before the menu offers it: "ok<TAB>what it plays without" or "no<TAB>why".
+    [JSExport]
+    public static string RosterCheck(string text, string name) => WebMenu.Check(text, name);
+
+    // The roster builder (P4): its view as JSON, and one action (JSON) that returns the view again.
+    [JSExport]
+    public static string RosterView() => WebMenu.RosterViewJson();
+
+    [JSExport]
+    public static string RosterAct(string action) => WebMenu.RosterActJson(action);
+
+    // The roster being built, as the file text to keep.
+    [JSExport]
+    public static string RosterText() => WebMenu.RosterText();
 
     private static WebGame? _game;
 

@@ -87,6 +87,40 @@ public sealed class HotSeat : IAsyncDisposable
         }
     }
 
+    // Web pivot P4: both seats bring a roster (the text of a saved roster file each), on the plain map or another; the server
+    // checks both and sets the match up when the second seat has joined (roster stage 5c, the same path as online play).
+    public static async Task<HotSeat> StartWithRostersAsync(Func<MatchController> newController, string rosterOne, string rosterTwo, string? map,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(newController);
+        var one = newController();
+        MatchController? two = null;
+        try
+        {
+            var created = await one.CreateWithRosterAsync(rosterOne, map, cancellationToken);
+            if (created is not Welcome welcome)
+            {
+                throw new LocalServerException(created is Rejected no ? "Seat One's roster: " + no.Text : "The server did not create the match.");
+            }
+            two = newController();
+            var joined = await two.JoinAsync(welcome.Code, rosterTwo, cancellationToken);
+            if (joined is not Welcome)
+            {
+                throw new LocalServerException(joined is Rejected no ? "Seat Two's roster: " + no.Text : "The second seat could not join the match.");
+            }
+            return new HotSeat(one, two, null);
+        }
+        catch
+        {
+            await one.DisposeAsync();
+            if (two is not null)
+            {
+                await two.DisposeAsync();
+            }
+            throw;
+        }
+    }
+
     // Why the seat cannot be switched now, or null.
     public string? SwitchBlocked() =>
         Controller.Snapshot().Feedback?.Kind == FeedbackKind.Sending || Busy?.Invoke() == true

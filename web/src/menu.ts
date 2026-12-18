@@ -1,0 +1,207 @@
+import { menuInfo, parseRoster, type Host } from './host';
+import { deleteRoster, playChoices, savePlayChoices, savedRosters, saveRoster } from './store';
+import type { MenuInfo, RosterView } from './types';
+
+// The screens before a match (P4): main menu, Play (scenario, map, a roster or the practice warband for each seat),
+// Build Your Own Roster and Credits. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
+export interface StartRequest { scenario: string; map: string; rosterOne: string; rosterTwo: string }
+
+const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+
+export class Menu {
+  private readonly root = document.getElementById('menu') as HTMLElement;
+  private info: MenuInfo;
+  private screen: 'home' | 'play' | 'roster' | 'credits' = 'home';
+  private roster: RosterView | null = null;
+  private playNote = '';
+  private rosterNote = '';
+  // What each saved roster said when the Play page checked it: "" playable, or why not.
+  private readonly verdicts = new Map<string, string>();
+
+  constructor(private readonly host: Host, private readonly start: (request: StartRequest) => Promise<string | null>) {
+    this.info = menuInfo(host);
+    this.root.addEventListener('click', (e) => this.click(e));
+    this.root.addEventListener('change', (e) => this.change(e));
+    this.root.addEventListener('input', (e) => this.input(e));
+  }
+
+  show(screen: 'home' | 'play' | 'roster' | 'credits' = 'home'): void {
+    document.body.classList.add('menu');
+    this.root.style.display = 'block';
+    this.go(screen);
+  }
+
+  hide(): void {
+    document.body.classList.remove('menu');
+    this.root.style.display = 'none';
+  }
+
+  private go(screen: 'home' | 'play' | 'roster' | 'credits'): void {
+    this.screen = screen;
+    this.playNote = '';
+    if (screen === 'roster') this.roster = parseRoster(this.host.RosterView());
+    if (screen === 'play') { const c = playChoices(); for (const n of [c.one, c.two]) if (n) this.checkRoster(n); }
+    this.draw();
+    this.root.scrollTop = 0;
+  }
+
+  private draw(): void {
+    const body = { home: () => this.home(), play: () => this.play(), roster: () => this.rosterScreen(), credits: () => this.credits() }[this.screen]();
+    this.root.innerHTML = `<div class="page" data-screen="${this.screen}">${body}</div>`;
+  }
+
+  private static b(label: string, id: string, extra = '', cls = '', enabled = true): string {
+    return `<button data-do="${esc(id)}" ${extra} class="${cls}" ${enabled ? '' : 'disabled'}>${esc(label)}</button>`;
+  }
+
+  // ---- home and credits ----
+
+  private home(): string {
+    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
+      <p class="small">${esc(this.info.version)}</p>`;
+  }
+
+  private credits(): string {
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Credits</h2>` +
+      this.info.credits.map((c) => `<p><b>${esc(c.heading)}:</b> ${esc(c.text)}</p>`).join('') + `<p class="small">${esc(this.info.version)}</p>`;
+  }
+
+  // ---- play ----
+
+  private play(): string {
+    const choices = playChoices();
+    const scenario = this.info.scenarios.find((s) => s.id === choices.scenario) ?? this.info.scenarios.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
+    const maps = scenario.maps;
+    const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
+    const rosterSelect = (seat: 'one' | 'two') => `<select data-field="${seat}"><option value="">Practice warband</option>` +
+      saved.map((n) => `<option value="${esc(n)}" ${choices[seat] === n ? 'selected' : ''}>${esc(n)}</option>`).join('') + `</select>`;
+    const verdict = (n: string) => (n && this.verdicts.has(n) && this.verdicts.get(n) !== '' ? `<div class="bad small">${esc(this.verdicts.get(n))}</div>` : '');
+    const mixed = (choices.one === '') !== (choices.two === '');
+    const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
+    const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
+      <h3>Hot-seat: both sides in this window</h3>
+      <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>Map</label><select data-field="map"><option value="">${esc(this.info.defaultMap)}</option>${maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
+      <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
+      <p class="small">Your own rosters come from Build Your Own Roster: both seats need one, each legal and playable. With rosters the match plays the scenario of the map chosen.</p>
+      ${Menu.b('Start hot-seat', 'start', '', 'big primary', !blocked)}
+      <p class="${note ? 'bad' : ''}" data-id="play-note">${esc(note)}</p>
+      <h3>Online</h3><p class="small">Playing against someone on another computer comes later; the match server will be hosted separately.</p>`;
+  }
+
+  private checkRoster(name: string): void {
+    const text = savedRosters()[name];
+    if (text === undefined) { this.verdicts.set(name, 'This roster is no longer saved.'); return; }
+    const [kind, detail] = this.host.RosterCheck(text, name).split('\t');
+    this.verdicts.set(name, kind === 'ok' ? '' : detail);
+  }
+
+  // ---- roster builder ----
+
+  private act(action: Record<string, unknown>): void {
+    this.roster = parseRoster(this.host.RosterAct(JSON.stringify(action)));
+    this.draw();
+  }
+
+  private rosterScreen(): string {
+    const r = this.roster!;
+    const kit = r.kit.map((k) => `<button data-do="kit" data-id="${esc(k.id)}" title="${esc(k.rules)}">Add ${esc(k.name)} · ${esc(k.cost)}</button>`).join('');
+    const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Build your own roster</h2>
+      <p class="small">${esc(r.source)}</p>
+      <div class="field"><label>Warband name</label><input data-field="name" value="${esc(r.name)}" maxlength="60"></div>
+      <div class="field"><label>Faction</label><select data-field="faction">${r.factions.map((f) => `<option value="${esc(f.id)}" ${f.id === r.factionId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
+      <div class="field"><label>List</label><select data-field="variant">${r.variants.map((v) => `<option value="${esc(v.id)}" ${v.id === r.variantId ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
+      <p class="total" data-id="total"><b>${esc(r.listName)}:</b> ${esc(r.total)}</p>
+      <h3>List rules</h3>${(r.rules.length ? r.rules : ['No special rules for this list.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}
+      <h3>Recruit</h3><div class="grid">${r.entries.map((e) => `<button data-do="add" data-id="${esc(e.id)}">Add ${esc(e.name)} · ${esc(e.cost)} · ${esc(e.limit)}</button>`).join('')}</div>
+      <h3>Your warband</h3>${r.models.length ? r.models.map((m) => `<div class="row"><button class="grow ${m.selected ? 'on' : ''}" data-do="select" data-index="${m.index}">${m.selected ? '▶ ' : ''}${esc(m.title)} · ${esc(m.cost)}</button><button data-do="remove" data-index="${m.index}">Remove</button></div>`).join('') : '<p class="small">No models yet. Recruit them above.</p>'}
+      <h3>Battlekit</h3>${r.selected < 0 ? '<p class="small">Choose a model in Your warband to give it battlekit.</p>' :
+        `<p><b>For ${esc(r.selectedTitle)}</b></p>` +
+        r.carried.map((c) => c.position < 0 ? `<p class="small">${esc(c.name)} · ${esc(c.cost)}</p>` : `<div><button data-do="unkit" data-index="${c.position}">Remove ${esc(c.name)} · ${esc(c.cost)}</button></div>`).join('') +
+        r.upgrades.map((u) => `<label class="check"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)} · ${esc(u.cost)}</label>`).join('') +
+        r.ammunition.map((a) => a.canChange ? `<div><button data-do="ammo" data-index="${a.index}">${esc(a.label)} (change)</button></div>` : `<p class="small">${esc(a.label)}</p>`).join('') +
+        (kit ? `<div class="grid">${kit}</div>` : '<p class="small">This model cannot be given battlekit.</p>')}
+      <h3>Check</h3><div data-id="check">${(r.check.length ? r.check : ['Legal, nothing to note.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}${r.match.map((l) => `<p class="small">${esc(l)}</p>`).join('')}</div>
+      <h3>Save and load</h3>${Menu.b('Save roster', 'save', '', 'primary')}<p data-id="roster-note" class="note">${esc(this.rosterNote || r.message || '')}</p>
+      <p class="small">Saved rosters in this browser:</p>${saved.length ? saved.map((n) => `<div class="row"><button class="grow" data-do="load" data-name="${esc(n)}">Load ${esc(n)}</button><button data-do="delete" data-name="${esc(n)}">Delete</button></div>`).join('') : '<p class="small">None yet.</p>'}`;
+  }
+
+  // ---- events ----
+
+  private click(e: Event): void {
+    const el = (e.target as HTMLElement).closest('[data-do]') as HTMLElement | null;
+    if (!el || (el as HTMLButtonElement).disabled) return;
+    const what = el.dataset.do!;
+    const id = el.dataset.id ?? '';
+    const index = Number(el.dataset.index ?? -1);
+    if (el instanceof HTMLInputElement) return; // checkboxes act on change
+    switch (what) {
+      case 'go-home': this.go('home'); break;
+      case 'go-play': this.go('play'); break;
+      case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
+      case 'go-credits': this.go('credits'); break;
+      case 'start': void this.begin(); break;
+      case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
+      case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
+      case 'save': {
+        const r = this.roster!;
+        const name = r.name.trim();
+        if (!name) { this.rosterNote = 'Give the warband a name first.'; this.draw(); break; }
+        saveRoster(name, this.host.RosterText());
+        this.verdicts.delete(name);
+        this.rosterNote = `Saved as ${name}.`;
+        this.draw();
+        break;
+      }
+      case 'load': {
+        const name = el.dataset.name!;
+        const text = savedRosters()[name];
+        this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
+        this.rosterNote = this.roster.message ?? '';
+        this.draw();
+        break;
+      }
+      case 'delete': deleteRoster(el.dataset.name!); this.verdicts.delete(el.dataset.name!); this.rosterNote = `Deleted ${el.dataset.name}.`; this.draw(); break;
+    }
+  }
+
+  private change(e: Event): void {
+    const el = e.target as HTMLInputElement | HTMLSelectElement;
+    if (el instanceof HTMLInputElement && el.dataset.do === 'upgrade') { this.rosterNote = ''; this.act({ a: 'upgrade', id: el.dataset.id }); return; }
+    const field = el.dataset.field;
+    if (!field) return;
+    if (this.screen === 'roster') {
+      if (field === 'faction' || field === 'variant') { this.rosterNote = ''; this.act({ a: field, id: el.value }); }
+      return;
+    }
+    const choices = playChoices();
+    if (field === 'scenario') { choices.scenario = el.value; choices.map = ''; }
+    else if (field === 'map') choices.map = el.value;
+    else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
+    savePlayChoices(choices);
+    this.draw();
+  }
+
+  // Typing a name is sent to the engine without drawing the page again, so the cursor stays where it is.
+  private input(e: Event): void {
+    const el = e.target as HTMLInputElement;
+    if (this.screen === 'roster' && el.dataset.field === 'name') {
+      this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'name', text: el.value })));
+    }
+  }
+
+  private async begin(): Promise<void> {
+    const choices = playChoices();
+    const text = (name: string) => (name ? savedRosters()[name] ?? '' : '');
+    for (const name of [choices.one, choices.two]) {
+      if (name) { this.checkRoster(name); if (this.verdicts.get(name)) { this.draw(); return; } }
+    }
+    this.playNote = 'Starting the match…';
+    this.draw();
+    const problem = await this.start({ scenario: choices.scenario, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two) });
+    if (problem) { this.playNote = problem; this.draw(); }
+  }
+}

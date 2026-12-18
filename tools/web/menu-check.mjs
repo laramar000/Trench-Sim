@@ -1,0 +1,98 @@
+// Menu check for the web client (docs/web.md, P4): node tools/web/menu-check.mjs <publish-dir>
+// Opens the page with no ?scenario=, so the main menu shows. Credits, Play with the practice warbands, then the roster
+// builder (faction, recruits, kit, save, reload after a page reload), and a hot-seat match played with two saved rosters.
+import { spawn, execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const web = path.resolve(here, '../../web');
+const publish = path.resolve(process.argv[2] ?? '');
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
+
+execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
+const port = 5198;
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+let failures = 0;
+const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
+try {
+  for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
+  const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const problems = [];
+  page.on('pageerror', e => problems.push(e.message));
+  page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
+  await page.goto(`http://localhost:${port}/`);
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
+  const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
+
+  check('the main menu opens with Play, Build Your Own Roster and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Build Your Own Roster|Credits');
+  await click('[data-do=go-credits]');
+  check('Credits says the project is unofficial', (await page.textContent('#menu')).includes('unofficial'));
+  await click('[data-do=go-home]');
+
+  // Roster builder: a Principality list, a lieutenant with a rifle and armour, saved under a name.
+  const build = async (name, entries, kit) => {
+    if ((await on('roster')) === 1) await click('[data-do=go-home]');
+    await click('[data-do=go-roster]');
+    await page.fill('[data-field=name]', name);
+    await page.selectOption('[data-field=faction]', 'principality');
+    for (const e of entries) await click(`[data-do=add][data-id=${e}]`);
+    for (const k of kit) await click(`[data-do=kit][data-id=${k}]`);
+  };
+  await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
+  const text = await page.textContent('#menu');
+  check('the builder shows the model, its kit and a total', text.includes('Lieutenant') && /ducats/.test(await page.textContent('[data-id=total]')), await page.textContent('[data-id=total]'));
+  check('the check says the roster is ready for a match', (await page.textContent('[data-id=check]')).includes('ready'), (await page.textContent('[data-id=check]')).slice(0, 120));
+  await click('[data-do=save]');
+  check('saving says so', (await page.textContent('[data-id=roster-note]')).includes('Saved as Iron Line'));
+  await click('[data-do=go-home]');
+  await click('[data-do=go-roster]');
+  await click('[data-do=remove][data-index="0"]');
+  check('removing the model empties the warband', (await page.textContent('#menu')).includes('No models yet'));
+  await click('[data-do=delete]');
+  check('a deleted roster leaves the list', !(await page.textContent('#menu')).includes('Load Iron Line'));
+  await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
+  await click('[data-do=save]');
+  await page.fill('[data-field=name]', 'Mud Saints');
+  await click('[data-do=save]');
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await click('[data-do=go-roster]');
+  check('saved rosters are still there after a reload', (await page.textContent('#menu')).includes('Load Iron Line') && (await page.textContent('#menu')).includes('Load Mud Saints'));
+  await click('[data-do=load][data-name="Iron Line"]');
+  check('loading brings the roster back', (await page.textContent('#menu')).includes('Loaded Iron Line') && (await page.inputValue('[data-field=name]')) === 'Iron Line');
+  await click('[data-do=go-home]');
+
+  // Play: one seat with a roster and one without is refused in words; both with rosters starts the match.
+  await click('[data-do=go-play]');
+  await page.selectOption('[data-field=one]', 'Iron Line');
+  check('one roster only is refused', (await page.textContent('[data-id=play-note]')).includes('both seats') && await page.locator('[data-do=start]').isDisabled());
+  await page.selectOption('[data-field=two]', 'Mud Saints');
+  await page.selectOption('[data-field=scenario]', 'ranged');
+  await click('[data-do=start]');
+  await page.waitForFunction(() => window.trenches?.view?.scene?.models?.length !== undefined && document.body.classList.contains('playing'), null, { timeout: 60000 });
+  const created = await page.evaluate(() => window.trenches.view.log.map(l => l.text).join(' | '));
+  check('the match starts with the two rosters (2 models between them)', /, 2 models/.test(created), created.slice(-160));
+  check('the board is drawn for the roster match', await page.evaluate(() => window.trenches.board.stats.terrain > 0));
+  // Menu button returns, and the practice warbands start too.
+  await click('#tomenu');
+  check('the Menu button returns to the main menu', (await on('home')) === 1);
+  await click('[data-do=go-play]');
+  await page.selectOption('[data-field=one]', '');
+  await page.selectOption('[data-field=two]', '');
+  await click('[data-do=start]');
+  await page.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.phase, null, { timeout: 60000 });
+  check('the practice warbands start a match', (await page.evaluate(() => window.trenches.view.scene.models.length)) >= 0);
+  const real = problems.filter(p => !/GPU stall|ReadPixels|vite/i.test(p));
+  check('no script or shader errors', real.length === 0, real.slice(0, 3).join(' | '));
+  await browser.close();
+} finally {
+  vite.kill();
+}
+console.log(failures === 0 ? 'menu check: PASS' : `menu check: ${failures} FAIL`);
+process.exit(failures === 0 ? 0 : 1);

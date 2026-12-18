@@ -36,12 +36,15 @@ public static class RosterMatch
 
     // Roster stage 5c (rosters online): one saved roster, checked here first so the player hears at once what is wrong;
     // Json is the roster file's text to send (the server checks it again itself).
-    public static Prepared PrepareOne(string folder, string file)
+    public static Prepared PrepareOne(string folder, string file) => PrepareText(File.ReadAllText(Path.Combine(folder, file)), file);
+
+    // The same from the roster's text (the browser keeps saved rosters as text); name is what the problem calls it.
+    public static Prepared PrepareText(string text, string name)
     {
         var builder = RosterBuilder.Shipped();
-        if (builder.Load(folder, file) is { } problem)
+        if (builder.LoadText(text) is { } problem)
         {
-            return new(null, $"Your roster {file}: {problem}", []);
+            return new(null, $"Your roster {name}: {problem}", []);
         }
         var ready = builder.MatchCheck();
         if (ready.RosterProblems.Count > 0)
