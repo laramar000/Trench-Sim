@@ -1,9 +1,16 @@
-# Deploys the match server (deploy/fly.toml) to Fly.io. Manual only: Actions > "Deploy match server" > Run workflow.
+# Deploys the match server (deploy/fly.toml) to Fly.io. Runs when files under deploy/, the server's sources or this file
+# change on the working branch (a push runs the workflow from its own branch, no merge needed), and by hand once this
+# file is on the default branch (Actions > "Deploy match server" > Run workflow).
 # Needs the repository secret FLY_API_TOKEN (a deploy token for the app trenches-match).
 name: Deploy match server
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/adoring-hamilton-s5yohc]
+    paths:
+      - deploy/**
+      - .github/workflows/fly-deploy.yml
 
 concurrency: fly-deploy
 
