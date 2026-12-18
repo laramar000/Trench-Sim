@@ -54,9 +54,9 @@ async function main(): Promise<void> {
   let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: '', rosterOne: '', rosterTwo: '' };
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
-      if (a.a === 'new') { await begin(last); return view; }
+      if (a.a === 'new') { if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
-      if (a.a !== 'hover' && a.a !== 'tick') board.animator.finish();
+      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') board.animator.finish();
       return render(parseView(await host.PlayAct(JSON.stringify(a))));
     });
     queue = next.catch(() => undefined);
@@ -68,6 +68,8 @@ async function main(): Promise<void> {
   const begin = async (request: StartRequest): Promise<string | null> => {
     last = request;
     await boardReady;
+    if (request.online) return beginOnline(request.online, request);
+    online = false;
     const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
     if (started !== 'ok') return started;
     board.reset();
@@ -82,8 +84,44 @@ async function main(): Promise<void> {
     await render(parseView(host.PlayView()));
     return null;
   };
+  // ---- online (P8): one seat on a hosted server ----
+  let online = false;
+  let waitToken = 0;
+  const enterMatch = async (): Promise<void> => {
+    board.reset();
+    host.GameSpeed(speedChoice.value);
+    sceneKey = '';
+    fitted = false;
+    menu.hide();
+    online = true;
+    playing = true;
+    document.body.classList.add('playing');
+    await render(parseView(host.PlayView()));
+  };
+  // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
+  // or when the wait was cancelled; otherwise the problem in words.
+  const beginOnline = async (o: { url: string; roster: string; code: string }, request: StartRequest): Promise<string | null> => {
+    const started = await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+    const [ok, code] = started.split('\t');
+    if (ok !== 'ok') return started;
+    const token = ++waitToken;
+    menu.showWaiting(code);
+    for (;;) {
+      const status = JSON.parse(host.OnlineStatus() || '{}') as { started?: boolean; connection?: string; text?: string };
+      if (token !== waitToken) return null;
+      if (status.started) break;
+      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); return status.text ?? 'The connection was lost.'; }
+      await new Promise((r) => setTimeout(r, 600));
+    }
+    await enterMatch();
+    return null;
+  };
+  const leaveOnline = (): void => { waitToken++; online = false; void host.OnlineLeave(); };
+
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
+  menu.cancelOnline = leaveOnline;
   document.getElementById('tomenu')!.addEventListener('click', () => {
+    if (online) leaveOnline();
     playing = false;
     document.body.classList.remove('playing');
     menu.show('home');
@@ -113,6 +151,8 @@ async function main(): Promise<void> {
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });
+  // Online, the opponent's moves arrive on their own: ask for the view now and then.
+  setInterval(() => { if (playing && online && view && !view.ended && !board.animator.busy) void act({ a: 'poll' }); }, 700);
   setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined && !board.animator.busy) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
 
   // A link with ?scenario= goes straight to a match (the page checks use it); otherwise the menu opens.

@@ -44,3 +44,15 @@ export function animationSpeed(): string {
 }
 
 export function setAnimationSpeed(speed: string): void { write('trenches.anim', speed); }
+
+// Online (P8): the server's address, the code last typed and the roster chosen for "You play".
+export interface OnlineChoices { url: string; roster: string; code: string }
+
+export function onlineChoices(): OnlineChoices {
+  const base = { url: 'ws://localhost:5080/match', roster: '', code: '' };
+  try { return { ...base, ...(JSON.parse(read('trenches.online') ?? '{}') as Partial<OnlineChoices>) }; } catch { return base; }
+}
+
+export function saveOnlineChoices(choices: OnlineChoices): void {
+  write('trenches.online', JSON.stringify(choices));
+}

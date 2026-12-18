@@ -25,6 +25,16 @@ public sealed class HotSeat : IAsyncDisposable
         _server = server;
     }
 
+    // Online (web pivot P8): one seat of a match on a hosted server. Both "seats" are the one controller, there is
+    // nothing to switch to, and the turn is never followed.
+    public static HotSeat Online(MatchController seat)
+    {
+        ArgumentNullException.ThrowIfNull(seat);
+        return new HotSeat(seat, seat, null) { FollowTurn = false, IsOnline = true };
+    }
+
+    public bool IsOnline { get; private init; }
+
     public MatchController One { get; }
 
     public MatchController Two { get; }
@@ -131,7 +141,7 @@ public sealed class HotSeat : IAsyncDisposable
     public bool Switch(Seat? to = null)
     {
         var target = to ?? Active.Opponent();
-        if (target == Active || SwitchBlocked() is not null)
+        if (IsOnline || target == Active || SwitchBlocked() is not null)
         {
             return false;
         }
@@ -194,7 +204,10 @@ public sealed class HotSeat : IAsyncDisposable
             return;
         }
         await One.DisposeAsync();
-        await Two.DisposeAsync();
+        if (!IsOnline)
+        {
+            await Two.DisposeAsync();
+        }
         if (_server is not null)
         {
             await _server.DisposeAsync();

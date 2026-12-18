@@ -104,3 +104,28 @@ text and wasm. Try it: `node scripts/serve.mjs release` then open http://localho
 `node tools/web/release-check.mjs` (serves the folder from a sub-folder, loads the page, checks for 4xx and errors).
 v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
 unsigned local records. Online play (P8) is not in the release. Nothing is published anywhere: that is the owner's call.
+
+## Online play (P8)
+
+The page can play one seat of a match on a hosted match server, using the same client logic as the desktop game
+(`MatchController` over the browser's own WebSocket: `ClientSession.ConnectAsync` skips the HTTP handler in the browser).
+Play Online: the server address (default `ws://localhost:5080/match`, kept in the browser), "You play" (a saved roster or
+the practice warband), Host a match (scenario and map from the Play page) shows a code; the other player types it and
+joins. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
+hot-seat (no seat switching). The page polls for the opponent's moves every 0.7 s and, while hosting, for the opponent to
+arrive. Host exports `OnlineStart`, `OnlineStatus`, `OnlineLeave`. Check: `node tools/web/online-check.mjs <publish-dir>`
+(needs `dotnet build src/Match.Server -c Release`; starts a real server and two pages: code, join, both place models,
+each sees the other's, wrong code and unreachable server said in words).
+Not in this slice: rejoining after closing the page (no saved seat in the browser yet), connection-state words on the
+match screen, the signed record (the hosted server keeps it).
+
+### Hosting
+
+- **The page** is static: `cd web && node scripts/release.mjs`, upload `web/release` anywhere. For GitHub Pages the
+  manual workflow `.github/workflows/web-pages.yml` builds and deploys it; turn Pages on first (Settings > Pages >
+  Source: GitHub Actions), then Actions > "Publish web page" > Run workflow. Nothing runs by itself.
+- **The match server** is `src/Match.Server` (`dotnet publish -c Release`, then `trench-server --address 0.0.0.0 --port 5080
+  --data <folder>`). A page served over https can only reach a `wss://` address, so put the server behind a reverse proxy
+  with a TLS certificate (Caddy or nginx; forward WebSocket upgrades on `/match`). The server has no accounts: a match code is
+  the only secret, and anyone who reaches the address can host. Keep `--data` on a disk that survives restarts (signed
+  records and the signing key live there).

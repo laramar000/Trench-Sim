@@ -30,7 +30,7 @@ try {
   const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
   const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
 
-  check('the main menu opens with Play, Build Your Own Roster and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Build Your Own Roster|Credits');
+  check('the main menu opens with Play, Play Online, Build Your Own Roster and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Play Online|Build Your Own Roster|Credits');
   await click('[data-do=go-credits]');
   check('Credits says the project is unofficial', (await page.textContent('#menu')).includes('unofficial'));
   await click('[data-do=go-home]');

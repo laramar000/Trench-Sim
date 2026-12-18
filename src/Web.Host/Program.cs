@@ -216,6 +216,48 @@ public static partial class Host
         }
     }
 
+    // Online (P8): host (empty code) or join (the code) a match on a server at the given ws:// or wss:// address, with a
+    // saved roster (text) or the practice warband. "ok<TAB>code" or the problem in words.
+    [JSExport]
+    public static async Task<string> OnlineStart(string url, string scenario, string map, string roster, string code)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            _game = await WebGame.StartOnlineAsync(url, scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster, code.Length == 0 ? null : code);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : ConnectProblem(problem);
+        }
+    }
+
+    private static string ConnectProblem(Exception problem) =>
+        problem is System.Net.WebSockets.WebSocketException or HttpRequestException or TaskCanceledException or OperationCanceledException
+            ? "Could not reach the server at that address. Check the address (ws:// or wss://) and that the server is running."
+            : problem.GetType().Name + ": " + problem.Message;
+
+    // Online: where the match stands before and after it begins, as JSON ({started, code, connection, text, away, seat}).
+    [JSExport]
+    public static string OnlineStatus() => _game?.StatusJson() ?? "";
+
+    // Leaves an online match (closes the connection).
+    [JSExport]
+    public static async Task OnlineLeave()
+    {
+        if (_game is { IsOnline: true } game)
+        {
+            _game = null;
+            await game.DisposeAsync();
+        }
+    }
+
     // Checks a saved roster for a match before the menu offers it: "ok<TAB>what it plays without" or "no<TAB>why".
     [JSExport]
     public static string RosterCheck(string text, string name) => WebMenu.Check(text, name);

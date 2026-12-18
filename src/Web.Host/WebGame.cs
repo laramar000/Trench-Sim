@@ -13,17 +13,65 @@ using Sim;
 // bot able to play commands so a board exists to draw. The page reads BoardScene as JSON; it never decides anything.
 internal sealed class WebGame
 {
-    private readonly InPageServer _server;
+    private readonly InPageServer? _server;
     private readonly HotSeat _hot;
     private readonly Bot _bot;
     private readonly string _code;
 
-    private WebGame(InPageServer server, HotSeat hot, Bot bot, string code)
+    private WebGame(InPageServer? server, HotSeat hot, Bot bot, string code)
     {
         _server = server;
         _hot = hot;
         _bot = bot;
         _code = code;
+    }
+
+    // Online (P8): one seat of a match on a hosted server. Hosting (no code) creates it and waits for the opponent; with a
+    // code it joins. The match screen works once the match has begun (`Started`).
+    public static async Task<WebGame> StartOnlineAsync(string url, string scenario, string? map, string? roster, string? code)
+    {
+        var controller = new MatchController(new MatchControllerOptions { Endpoint = new Uri(url), LogLines = 100_000 });
+        try
+        {
+            var answer = code is { Length: > 0 }
+                ? await (roster is null ? controller.JoinAsync(code, CancellationToken.None) : controller.JoinAsync(code, roster, CancellationToken.None))
+                : roster is null
+                    ? await controller.CreateAsync(scenario, map, CancellationToken.None)
+                    : await controller.CreateWithRosterAsync(roster, map, CancellationToken.None);
+            if (answer is not Welcome welcome)
+            {
+                throw new LocalServerException(answer is Rejected no ? no.Text : "The server did not take the request.");
+            }
+            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code);
+        }
+        catch
+        {
+            await controller.DisposeAsync();
+            throw;
+        }
+    }
+
+    public string Code => _code;
+
+    public ValueTask DisposeAsync() => _hot.DisposeAsync();
+
+    public bool IsOnline => _hot.IsOnline;
+
+    // True once both seats are in and the match has begun.
+    public bool Started => State.Phase is not (Phase.None or Phase.PreGame);
+
+    public string StatusJson()
+    {
+        var snap = _hot.Controller.Snapshot();
+        return JsonSerializer.Serialize(new OnlineStatus
+        {
+            Started = Started,
+            Code = _code,
+            Connection = snap.Connection.ToString(),
+            Text = snap.ConnectionText,
+            Away = snap.OpponentAway,
+            Seat = snap.Seat is { } seat ? Words.Seat(seat) : "",
+        }, Options);
     }
 
     public static async Task<WebGame> StartAsync(LocalRecorder recorder, string scenario, int seed, string? map = null, string? rosterOne = null, string? rosterTwo = null)
@@ -156,6 +204,7 @@ internal sealed class WebGame
             case "select": screen.Select(Text("m") is { Length: > 0 } id ? new ModelId(id) : null); break;
             case "switch": screen.SwitchSeat(); break;
             case "tick": await screen.TickAsync(Num("t")); break;
+            case "poll": break;
         }
         await Settle();
         return ViewJson();
@@ -166,6 +215,10 @@ internal sealed class WebGame
     // Lets the bot send up to `commands` commands (both seats), so the table fills. Returns how many it sent.
     public async Task<int> BotAsync(int commands)
     {
+        if (_hot.IsOnline)
+        {
+            return 0;
+        }
         var sent = 0;
         while (sent < commands && State.Phase != Phase.Ended)
         {
@@ -241,6 +294,21 @@ internal sealed class WebGame
 
     private async Task Settle()
     {
+        if (_server is null)
+        {
+            // Online: the answer to a command comes with the events it made; give the last ones a moment to land.
+            var session = _hot.One.Session;
+            for (var i = 0; session is not null && i < 20; i++)
+            {
+                var seen = session.Mirror.Events;
+                await Task.Delay(25);
+                if (session.Mirror.Events == seen && i > 0)
+                {
+                    break;
+                }
+            }
+            return;
+        }
         var count = _server.Lobby.LogOf(_code)!.Count;
         foreach (var session in new[] { _hot.One.Session!, _hot.Two.Session! })
         {
@@ -265,6 +333,16 @@ internal sealed class WebGame
 
         public override void Write(Utf8JsonWriter writer, ModelId value, JsonSerializerOptions options) => writer.WriteStringValue(value.Value);
     }
+}
+
+internal sealed class OnlineStatus
+{
+    public bool Started { get; set; }
+    public string Code { get; set; } = "";
+    public string Connection { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string? Away { get; set; }
+    public string Seat { get; set; } = "";
 }
 
 internal sealed class AnimView

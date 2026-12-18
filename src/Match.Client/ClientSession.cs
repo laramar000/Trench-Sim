@@ -111,6 +111,22 @@ public sealed class ClientSession : IAsyncDisposable
     {
         var socket = new ClientWebSocket();
         socket.Options.AddSubProtocol(subProtocol);
+        if (OperatingSystem.IsBrowser())
+        {
+            // In the browser the page's own WebSocket does the work: no HTTP handler can be built there (web pivot P8).
+            try
+            {
+                await socket.ConnectAsync(endpoint, cancellationToken);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+            var inPage = new ClientSession(socket, mirror ?? new MatchMirror());
+            inPage._receiving = Task.Run(inPage.ReceiveLoopAsync);
+            return inPage;
+        }
         // Each connection has its own HTTP handler, disposed with it. With the shared default handler, a TCP connect
         // that was still under way when the attempt was cancelled could finish later and linger in its pool. Settings
         // as for a plain ClientWebSocket: no cookies, no redirects, no connection kept for reuse.
