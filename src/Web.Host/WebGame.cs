@@ -107,6 +107,8 @@ internal sealed class WebGame
             return null;
         }
         var plan = Choreography.Of(fresh, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null, Speed);
+        // Each model's last hit, so a fall is thrown the way the hit sent it (Client.Core/RagdollImpacts).
+        var impacts = RagdollImpacts.Of(plan, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null);
         return new AnimView
         {
             Length = plan.Length,
@@ -123,6 +125,8 @@ internal sealed class WebGame
                 From = b.From is { } f ? new PointView(f.X, f.Y) : null,
                 At = b.At is { } a ? new PointView(a.X, a.Y) : null,
                 Size = b.Size,
+                Impact = b.Kind is BeatKind.Fall or BeatKind.Casualty && impacts.TryGetValue(b.Model, out var hit)
+                    ? new ImpactView { Dx = hit.DirX, Dy = hit.DirY, Strength = hit.Strength, Lift = hit.Lift, Hit = hit.Hit } : null,
             })],
         };
     }
@@ -195,6 +199,46 @@ internal sealed class WebGame
     // The board as the client draws it, from the seat shown now.
     public string SceneJson() => JsonSerializer.Serialize(_hot.Controller.Snapshot().Board, Options);
 
+    // A body's fall (Client.Core/Ragdoll): from the joints it stands with now (world inches, 15 x 3 numbers), thrown by
+    // push (table x, up, table y), on the terrain round it. Returns the frames as flat numbers, frames x 15 x 3, or "" when
+    // there is no table. `down` keeps a model Down over its base (Ragdoll.Down).
+    public string RagdollJson(string modelId, double[] joints, double ground, double pushX, double pushY, double pushZ, double height, double hit, bool down)
+    {
+        var scene = _hot.Controller.Snapshot().Board;
+        if (scene is null || joints.Length != Ragdoll.Joints * 3)
+        {
+            return "";
+        }
+        var standing = new Joint3[Ragdoll.Joints];
+        for (var j = 0; j < standing.Length; j++)
+        {
+            standing[j] = new Joint3(joints[j * 3], joints[j * 3 + 1], joints[j * 3 + 2]);
+        }
+        var id = new ModelId(modelId);
+        var hips = standing[(int)RagdollJoint.Hips];
+        var obstacles = scene.Models.Where(m => m.Id != id && Math.Sqrt((m.X - hips.X) * (m.X - hips.X) + (m.Y - hips.Z) * (m.Y - hips.Z)) < 6)
+            .Select(m => (m.X, m.Y, m.Radius)).ToArray();
+        var land = RagdollGround.Of(scene, hips.X, hips.Z, dressed: true);
+        var thrown = new Joint3(pushX, pushY, pushZ);
+        var frames = down
+            ? Ragdoll.Down(standing, ground, thrown, height, modelId, hit, obstacles, land)
+            : Ragdoll.Fall(standing, ground, thrown, height, modelId, hit, obstacles, land);
+        var text = new System.Text.StringBuilder("[");
+        var first = true;
+        foreach (var frame in frames)
+        {
+            foreach (var joint in frame)
+            {
+                foreach (var v in new[] { joint.X, joint.Y, joint.Z })
+                {
+                    text.Append(first ? "" : ",").Append(Math.Round(v, 4).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    first = false;
+                }
+            }
+        }
+        return text.Append(']').ToString();
+    }
+
     private async Task Settle()
     {
         var count = _server.Lobby.LogOf(_code)!.Count;
@@ -243,4 +287,14 @@ internal sealed class BeatView
     public PointView? From { get; set; }
     public PointView? At { get; set; }
     public double Size { get; set; }
+    public ImpactView? Impact { get; set; }
+}
+
+internal sealed class ImpactView
+{
+    public double Dx { get; set; }
+    public double Dy { get; set; }
+    public double Strength { get; set; }
+    public double Lift { get; set; }
+    public double Hit { get; set; }
 }

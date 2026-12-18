@@ -84,3 +84,11 @@ Still open: asset size (P6: figures load only when a model needs them, but the f
 
 - **P5 (animation):** `Web.Host/WebGame.cs` runs the client's own `Choreography.Of` over the events that arrived since the last reply and adds the beats to the view JSON as one `anim` key (sent once; `skip` for a first look or a catch-up of more than 20 events). `web/src/animation.ts` plays them: glides along the path, turns, lunge, lean, recoil, flinch, fall, rise, brace and reach as poses of each model's unit group; flash, tracer, puffs, blasts, lobs, gas and fire as short effects. Any command, key or click finishes playback at once (hover and the auto-end tick do not; auto-end waits for playback). Full / Fast / Off is a select on the page (`Host.GameSpeed`, kept in storage). The scene drawn is always the server's; beats only pose models on the way. Not ported: the ragdoll, walk cycle, wound reel by hit power, blood pools. Check: `node tools/web/anim-check.mjs <publish-dir> [scenario]` (gliding, effects, rest at the server's place, a command finishes playback, Off holds nothing).
 - **P6 (art size):** `tools/web/optimise_assets.py` re-encodes every figure's PNG textures as lossless WebP (`EXT_texture_webp`): 73.5 MiB to 27.0 MiB, same pixels. `web/scripts/prepare.mjs` keeps the result in `web/.assets-cache` (about 12 minutes once; `WEB_ASSETS=link` serves `client/assets` as is). The Godot client and the repository's art are untouched. Not done: mesh compression, terrain textures, texture streaming.
+
+## Ragdoll fall and walk cycle in the page (P5 follow-up)
+
+Figures keep their 16-bone skeletons in the page (`web/src/rig.ts`, a port of the desktop `PoseRig`/`PoseWalk`; the PSX
+shader skins). A walk: legs swing, knees bend, a step every 0.55 of the figure's height, at most 7 a second. A fall: the
+beat carries the hit's impact (`RagdollImpacts`), the page asks `Host.RagdollFall` (Client.Core's own `Ragdoll.Fall/Down`
+with terrain and neighbours), about 100 ms in WebAssembly, then plays the frames; Down models and fallen bodies lie in
+the last frame. A figure without a skeleton tips over as before. `anim-check.mjs` covers walks, skeletons and the fall.

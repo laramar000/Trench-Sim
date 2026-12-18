@@ -19,6 +19,12 @@ async function main(): Promise<void> {
   status.textContent = 'Setting up the table…';
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
+  // A body's fall comes from Client.Core's own solver, in the engine.
+  board.animator.simulate = (model, joints, ground, push, height, hit, down) => {
+    const text = host.RagdollFall(model, joints, ground, push[0], push[1], push[2], height, hit, down);
+    if (!text || text.startsWith('ERROR')) { if (text) console.warn(text); return null; }
+    return JSON.parse(text) as number[];
+  };
   let view!: PlayView;
   let sceneKey = '';
   let fitted = false;

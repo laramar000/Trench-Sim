@@ -9,6 +9,7 @@ export interface Host {
   PlayView(): string;
   PlayAct(action: string): Promise<string>;
   GameSpeed(speed: string): void;
+  RagdollFall(model: string, joints: number[], ground: number, pushX: number, pushY: number, pushZ: number, height: number, hit: number, down: boolean): string;
   MenuInfo(): string;
   GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string): Promise<string>;
   RosterCheck(text: string, name: string): string;

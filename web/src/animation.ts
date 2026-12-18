@@ -1,9 +1,12 @@
 import * as THREE from 'three';
+import { WALK, type Rig } from './rig';
 
 // What the battlefield plays for the new events of an update (web P5). The rules engine's own Choreography (Client.Core)
 // decides which beats there are and when; this file only draws them: glides, turns, lunges, flinches, falls and the
 // effects (flash, tracer, puff, blast). Display only: the scene drawn after the beats is always the server's.
+export interface Impact { dx: number; dy: number; strength: number; lift: number; hit: number }
 export interface BeatIn {
+  impact?: Impact | null;
   kind: string; start: number; seconds: number; model: string; other: string | null; hit: boolean;
   path: { x: number; y: number }[] | null; charging: string | null; from: { x: number; y: number } | null;
   at: { x: number; y: number } | null; size: number;
@@ -14,6 +17,10 @@ export interface AnimIn { skip: boolean; length: number; beats: BeatIn[] }
 export interface Unit {
   id: string; group: THREE.Group; pivot: THREE.Group; copy: THREE.Object3D; x: number; y: number; standing: number;
   yaw: number; lying: boolean; standY: number; lyingY: number; lyingZ: number;
+  /** The figure's height in inches, its skeleton (null: it tips over instead) and the fall it lies in (frames x 15 x 3). */
+  tall: number; rig: Rig | null; frames: number[] | null;
+  /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
+  fallen: boolean;
 }
 
 interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null }
@@ -35,8 +42,12 @@ export class Animator {
   private units = new Map<string, Unit>();
   private readonly shownYaw = new Map<string, number>();
   readonly fx = new THREE.Group();
+  /** Works a body's fall out (the host's Client.Core solver): flat joint frames, or null without a table. Set by the page. */
+  simulate: ((model: string, joints: number[], ground: number, push: [number, number, number], height: number, hit: number, down: boolean) => number[] | null) | null = null;
+  private readonly falls = new Map<string, number[] | null>();
+  private readonly posed = new Map<string, string>();
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
-  stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0 };
+  stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0, falls: 0, walks: 0 };
 
   constructor(stage: THREE.Scene, private readonly now: () => number = () => performance.now() / 1000) {
     stage.add(this.fx);
@@ -74,6 +85,8 @@ export class Animator {
 
   /** A new match remembers nothing of the last one. */
   reset(): void {
+    this.falls.clear();
+    this.posed.clear();
     this.units = new Map();
     this.finish();
   }
@@ -117,6 +130,7 @@ export class Animator {
   private pose(u: Unit, beats: Live[], t: number): void {
     let x = u.x, y = u.y, yaw = this.shownYaw.get(u.id) ?? u.yaw, tilt = u.lying ? 1 : 0, pitch = 0, crouch = 1;
     let dx = 0, dz = 0;
+    let walk: { phase: number; weight: number } | null = null, ragBeat: Live | null = null;
     const firstGlide = beats.find((b) => b.kind === 'Glide' && b.from);
     if (firstGlide?.from) { x = firstGlide.from.x; y = firstGlide.from.y; }
     const toward = (other: string | null, at: { x: number; y: number } | null) => {
@@ -133,6 +147,15 @@ export class Animator {
           else if (running) {
             const at = pointAlong(way, ease(p));
             x = at.x; y = at.y;
+            if (u.rig) {
+              // Walk cycle: a step every 0.55 of the figure's height along the way, at most 7 a second; fades in and out.
+              let length = 0;
+              for (let i = 1; i < way.length; i++) length += Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y);
+              const steps = length / (WALK.stepLength * u.tall), rate = steps / Math.max(b.seconds, 1e-6);
+              const slow = rate > WALK.maxStepsPerSecond ? WALK.maxStepsPerSecond / rate : 1;
+              const edge = Math.min(p, 1 - p) / 0.15;
+              walk = { phase: Math.PI * steps * ease(p) * slow, weight: ease(Math.min(1, edge)) };
+            }
           }
           break;
         }
@@ -159,6 +182,7 @@ export class Animator {
           }
           break;
         case 'Fall': case 'Casualty':
+          ragBeat = b;
           if (t < b.t0) tilt = 0; else if (running) tilt = ease(p); else tilt = 1;
           break;
         case 'Rise':
@@ -180,9 +204,44 @@ export class Animator {
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(pitch, yaw, 0);
     u.pivot.scale.set(1, crouch, 1);
-    u.copy.rotation.x = -Math.PI / 2 * tilt;
-    u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt;
-    u.copy.position.z = u.lyingZ * tilt;
+    if (u.rig) {
+      // A figure with a skeleton goes limp by its ragdoll (or walks); it never tips over as one piece.
+      u.copy.rotation.x = 0;
+      u.copy.position.set(0, u.standY, 0);
+      const key = walk ? `w${Math.round(walk.phase * 40)}:${Math.round(walk.weight * 20)}` : tilt > 0 ? `f${Math.round(tilt * 400)}:${u.frames ? 1 : 0}` : 'rest';
+      if (this.posed.get(u.id) !== key) {
+        this.posed.set(u.id, key);
+        if (walk && tilt === 0) { u.rig.poseWalk(walk.phase, walk.weight); this.stats.walks++; }
+        else if (tilt > 0) {
+          u.group.updateWorldMatrix(true, true);
+          u.frames ??= this.fallOf(u, ragBeat);
+          if (u.frames) u.rig.poseFrames(u.frames, tilt); else { u.rig.reset(); u.copy.rotation.x = -Math.PI / 2 * tilt; u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt; u.copy.position.z = u.lyingZ * tilt; }
+        } else u.rig.reset();
+      }
+    } else {
+      u.copy.rotation.x = -Math.PI / 2 * tilt;
+      u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt;
+      u.copy.position.z = u.lyingZ * tilt;
+    }
+  }
+
+  /** The fall a body lies in: thrown the way its last hit sent it (else backwards), worked out by Client.Core's solver. */
+  private fallOf(u: Unit, beat: Live | null): number[] | null {
+    if (!u.rig || !this.simulate) return null;
+    const impact = beat?.impact;
+    const push: [number, number, number] = impact
+      ? [impact.dx * impact.strength, impact.lift, impact.dy * impact.strength]
+      : [-Math.sin(u.pivot.rotation.y) * 0.5, 0, -Math.cos(u.pivot.rotation.y) * 0.5];
+    const down = beat ? beat.kind === 'Fall' : !u.fallen;
+    const key = `${u.id}|${u.x.toFixed(2)},${u.y.toFixed(2)}|${down}|${push.map((n) => n.toFixed(2)).join(',')}`;
+    if (this.falls.has(key)) return this.falls.get(key) ?? null;
+    // Standing: the pose at rest, at the place and facing it has now.
+    u.rig.reset();
+    u.group.updateWorldMatrix(true, true);
+    const frames = this.simulate(u.id, u.rig.standingWorld(), u.standing + 0.06, push, u.tall, impact?.hit ?? 0.65, down);
+    this.falls.set(key, frames);
+    this.stats.falls++;
+    return frames;
   }
 
   private effect(b: Live, t: number): void {

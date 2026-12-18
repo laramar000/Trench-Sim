@@ -65,8 +65,26 @@ try {
   check('effects are drawn while playing', run.effects > 0, `${run.effects} frames`);
   check('every beat that started finished', run.stats.finished >= run.stats.started, `${run.stats.started} started, ${run.stats.finished} finished`);
 
+  check('figures walk their moves', run.stats.walks > 0, `${run.stats.walks} walk poses`);
+  const limp = await page.evaluate(() => {
+    const t = window.trenches, a = t.board.animator;
+    const u = [...a.units.values()].find((x) => x.rig);
+    if (!u) return { rigged: 0 };
+    u.group.updateWorldMatrix(true, true);
+    const joints = u.rig.standingWorld();
+    const t0 = performance.now();
+    const text = t.host.RagdollFall(u.id, joints, u.standing + 0.06, 0, 0, -0.6, u.tall, 0.65, true);
+    const ms = performance.now() - t0;
+    const frames = text && !text.startsWith('ERROR') ? JSON.parse(text) : null;
+    return { rigged: [...a.units.values()].filter((x) => x.rig).length, ms, count: frames ? frames.length / 45 : 0, text: frames ? '' : text };
+  });
+  console.log(JSON.stringify(limp));
+  check('figures have skeletons', limp.rigged > 0, `${limp.rigged}`);
+  check('the engine works out a fall', limp.count > 1, `${limp.count} frames in ${Math.round(limp.ms)} ms ${limp.text}`);
+
   // At rest, every model is exactly where the server has it.
   await page.waitForFunction(() => !window.trenches.board.animator.busy, null, { timeout: 8000 });
+  await page.waitForFunction(() => window.trenches.board.animator.fx.children.length === 0, null, { timeout: 3000 }).catch(() => {});
   await page.waitForTimeout(200);
   const rest = await page.evaluate(() => {
     const t = window.trenches; let worst = 0;

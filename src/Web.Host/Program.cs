@@ -181,6 +181,20 @@ public static partial class Host
 
     private static Client.Core.AnimationSpeed _speed = Client.Core.AnimationSpeed.Full;
 
+    // A body's fall as a flat list of joint positions (see WebGame.RagdollJson); "" without a table.
+    [JSExport]
+    public static string RagdollFall(string model, double[] joints, double ground, double pushX, double pushY, double pushZ, double height, double hit, bool down)
+    {
+        try
+        {
+            return _game?.RagdollJson(model, joints, ground, pushX, pushY, pushZ, height, hit, down) ?? "";
+        }
+        catch (Exception problem)
+        {
+            return "ERROR " + problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
     // The menu's data (P4): the scenarios with their maps, the credits and the version line, as JSON.
     [JSExport]
     public static string MenuInfo() => WebMenu.InfoJson();

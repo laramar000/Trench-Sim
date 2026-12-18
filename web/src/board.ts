@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './animation';
+import { Rig } from './rig';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
 // x along the table, z down it (the table's y), height up. Decoration only: nothing here decides anything.
@@ -375,7 +377,7 @@ export class Board {
       standY = tall / 2; lyingY = m.radius * 0.7; lyingZ = 0;
     } else {
       this.stats.figures++;
-      copy = figure.clone(true);
+      copy = cloneSkinned(figure);
       copy.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const own = (o.material as THREE.ShaderMaterial).clone();
@@ -384,8 +386,10 @@ export class Board {
         if (!onTable) colour.multiplyScalar(0.45).setW(1);   // a body that fell: darkened, as the Godot client draws it
         o.material = own;
       });
-      const box = new THREE.Box3().setFromObject(copy);
-      const size = box.getSize(new THREE.Vector3());
+      // Measured once per figure file, at rest (a skinned figure measured detached would use stale bones).
+      const measured = figure.userData.box as { minY: number; sizeY: number; sizeZ: number };
+      const box = { min: { y: measured.minY } };
+      const size = { y: measured.sizeY, z: measured.sizeZ };
       const k = size.y > 0 ? tall / size.y : 1;
       copy.scale.setScalar(k);
       standY = -box.min.y * k;
@@ -395,7 +399,7 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy) : null, frames: null, fallen: !onTable });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {
@@ -403,20 +407,21 @@ export class Board {
     if (!loaded) {
       loaded = this.loader.loadAsync(`${this.base}assets/${file}`).then((gltf) => {
         const root = gltf.scene as THREE.Group;
-        // The figures carry a ragdoll skeleton (animation, later). Drawn at rest here, each skinned mesh becomes a plain
-        // mesh in the skeleton's bind pose: its own node transform is ignored for a skin, as glTF says.
-        const meshes: THREE.Mesh[] = [];
-        root.traverse((o) => { if (o instanceof THREE.Mesh) meshes.push(o); });
-        const flat = new THREE.Group();
-        for (const o of meshes) {
+        // The figures carry a 16-bone skeleton (ragdoll and walk cycle): the meshes stay skinned and use the PSX shader.
+        root.traverse((o) => {
+          if (!(o instanceof THREE.Mesh)) return;
           const source = o.material as THREE.MeshStandardMaterial;
-          const mesh = new THREE.Mesh(o.geometry, psxMaterial({ texture: source.map, shaded: !!o.geometry.getAttribute('color') }));
-          mesh.name = o.name || o.parent?.name || '';
-          mesh.userData.shared = true;
-          if ((o as THREE.SkinnedMesh).isSkinnedMesh) mesh.matrix.identity(); else { o.updateWorldMatrix(true, false); mesh.applyMatrix4(o.matrixWorld); }
-          flat.add(mesh);
-        }
-        return flat;
+          o.material = psxMaterial({ texture: source.map, shaded: !!o.geometry.getAttribute('color') });
+          if (!o.name) o.name = o.parent?.name ?? '';
+          o.userData.shared = true;
+          o.frustumCulled = false;
+        });
+        root.updateMatrixWorld(true);
+        root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.update(); });
+        const box = new THREE.Box3().setFromObject(root);
+        const size = box.getSize(new THREE.Vector3());
+        root.userData.box = { minY: box.min.y, sizeY: size.y, sizeZ: size.z };
+        return root;
       }).catch(() => null);
       this.figures.set(file, loaded);
     }

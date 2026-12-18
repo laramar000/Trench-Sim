@@ -5,6 +5,8 @@ import * as THREE from 'three';
 // grade drains colour. A texel whose alpha is under 0.75 glows. `fade` dissolves the figure (docs/art-pipeline.md names
 // the uniforms the client sets by name: albedo_tex, albedo_colour, glow, fade).
 const vertex = /* glsl */ `
+#include <common>
+#include <skinning_pars_vertex>
 uniform float snap_columns;
 varying vec3 vAffine;
 varying vec3 vNormal;
@@ -12,12 +14,17 @@ varying vec3 vNormal;
 varying vec3 vShade;
 #endif
 void main() {
-  vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+#include <beginnormal_vertex>
+#include <skinbase_vertex>
+#include <skinnormal_vertex>
+#include <begin_vertex>
+#include <skinning_vertex>
+  vec4 p = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
   vec2 grid = vec2(snap_columns, snap_columns * 0.5625);
   p.xy = floor(p.xy / p.w * grid + 0.5) / grid * p.w;
   gl_Position = p;
   vAffine = vec3(uv * p.w, p.w);
-  vNormal = normalize(mat3(modelMatrix) * normal);
+  vNormal = normalize(mat3(modelMatrix) * objectNormal);
 #ifdef USE_COLOR
   vShade = color.rgb;
 #endif
