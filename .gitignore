@@ -27,3 +27,5 @@ test-results/
 __pycache__/
 tools/art/.makehuman/
 web/.assets-cache
+web/release
+web/.wasm-publish

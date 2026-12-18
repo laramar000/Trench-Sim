@@ -9,7 +9,8 @@ import { animationSpeed, setAnimationSpeed } from './store';
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; act: (a: Record<string, unknown>) => Promise<PlayView> } }
 }
-const base = import.meta.env.BASE_URL;
+// Absolute, so the dynamic import of the WebAssembly loader (relative to this script, not the page) finds it too.
+const base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 const status = document.getElementById('status')!;
 const params = new URLSearchParams(location.search);
 

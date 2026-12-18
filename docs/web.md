@@ -92,3 +92,15 @@ shader skins). A walk: legs swing, knees bend, a step every 0.55 of the figure's
 beat carries the hit's impact (`RagdollImpacts`), the page asks `Host.RagdollFall` (Client.Core's own `Ragdoll.Fall/Down`
 with terrain and neighbours), about 100 ms in WebAssembly, then plays the frames; Down models and fallen bodies lie in
 the last frame. A figure without a skeleton tips over as before. `anim-check.mjs` covers walks, skeletons and the fall.
+
+## Static release (P7)
+
+`cd web && npm install && node scripts/release.mjs` makes `web/release/`: plain files (index.html, app/, wasm/, content/,
+assets/), no server code, about 36 MiB on disk and 30 MiB to download with gzip on. Any static host serves it from a site
+root or a sub-folder (the build uses a relative base). It runs a fresh `dotnet publish` of `src/Web.Host` (needs
+`dotnet workload install wasm-tools`) and the art cache (about 12 minutes the first time, then kept in
+`web/.assets-cache`). The host must send `.wasm` as `application/wasm` (all common ones do) and should gzip or brotli
+text and wasm. Try it: `node scripts/serve.mjs release` then open http://localhost:8080/. Check it:
+`node tools/web/release-check.mjs` (serves the folder from a sub-folder, loads the page, checks for 4xx and errors).
+v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
+unsigned local records. Online play (P8) is not in the release. Nothing is published anywhere: that is the owner's call.
