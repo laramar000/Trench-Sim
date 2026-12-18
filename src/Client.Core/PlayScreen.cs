@@ -1,0 +1,639 @@
+using Rules.Core;
+using Rules.Core.State;
+
+namespace Client.Core;
+
+// The match screen's logic with no drawing (web pivot, P3): a hot-seat, the Interaction (what is being chosen), the model
+// selected, and one JSON-friendly PlayView of everything a screen shows. The browser draws the view and sends back actions;
+// it decides nothing. The rules of what a click or key does are those of the Godot client's BoardView, kept here so they
+// run once, on x64 as well (tests) and in WebAssembly.
+public sealed class PlayScreen
+{
+    private readonly HotSeat _hot;
+    private ModelId? _lastActive;
+    private int _bannerSeq;
+    private string? _banner;
+    private Seat? _shown;
+    private int _rev;
+
+    public PlayScreen(HotSeat hot)
+    {
+        _hot = hot ?? throw new ArgumentNullException(nameof(hot));
+        Interaction.Send = (command, label) => _hot.Controller.SendAsync(command, label);
+        Interaction.NameOf = id => Scene?.Find(id)?.Name ?? id.Value;
+        Sync();
+    }
+
+    public Interaction Interaction { get; } = new();
+
+    public ModelId? Selected { get; private set; }
+
+    public BoardScene? Scene => _hot.Controller.Snapshot().Board;
+
+    // What the shown seat's screen holds now. Call after anything that may have changed it (a server event, an action).
+    public void Sync()
+    {
+        _hot.FollowIfNeeded();
+        var snap = _hot.Controller.Snapshot();
+        if (snap.Seat != _shown)
+        {
+            if (_shown is not null && snap.Seat is { } to)
+            {
+                _banner = HotSeat.TurnBanner(snap.State, to);
+                _bannerSeq++;
+            }
+            _shown = snap.Seat;
+        }
+        Interaction.Update(snap.State, snap.Seat);
+        if (Scene?.Find(Selected) is null)
+        {
+            Selected = null;
+        }
+        // When one of your models starts its activation, it becomes the selected model, so its action bar shows at once.
+        var active = snap.State.ActiveModel is { } a && snap.State.FindModel(a)?.Seat == snap.Seat ? a : (ModelId?)null;
+        if (active != _lastActive)
+        {
+            _lastActive = active;
+            if (active is not null && Scene?.Find(active) is not null)
+            {
+                Selected = active;
+            }
+        }
+        _rev++;
+    }
+
+    // ---- actions (each ends with Sync) ----
+
+    public void Select(ModelId? id)
+    {
+        Selected = Scene?.Find(id)?.Id;
+        Sync();
+    }
+
+    // A click on a model of yours that may activate chooses it to activate (nothing is sent until its first action).
+    public void ChooseUnit(ModelId? id)
+    {
+        Selected = Scene?.Find(id)?.Id;
+        if (id is { } wanted && Scene?.Find(wanted) is { Yours: true })
+        {
+            Interaction.Choose(wanted);
+        }
+        Sync();
+    }
+
+    public void Start(InteractionMode mode)
+    {
+        Interaction.Start(mode);
+        Sync();
+    }
+
+    public async Task PressBarAsync(int index)
+    {
+        var bar = Interaction.Bar(Selected);
+        if (index < 0 || index >= bar.Items.Count || !bar.Items[index].Enabled)
+        {
+            return;
+        }
+        var item = bar.Items[index];
+        switch (item.Kind)
+        {
+            case BarKind.Start:
+                Interaction.Start(item.Mode);
+                break;
+            case BarKind.Confirm:
+                await Interaction.ConfirmAsync();
+                break;
+            case BarKind.Pick when item.Model is { } model:
+                Interaction.PickToPlace(model);
+                break;
+            case BarKind.Undo:
+                Interaction.RemovePoint();
+                break;
+            case BarKind.Cancel:
+                Interaction.Cancel();
+                break;
+            case BarKind.Decide when item.Command is { } answer:
+                await Interaction.SendCommandAsync(answer, item.Label);
+                break;
+            case BarKind.Activate or BarKind.EndActivation when item.Command is { } command:
+                var name = Scene?.Find(Selected)?.Name ?? "the model";
+                await Interaction.SendCommandAsync(command, item.Kind == BarKind.Activate ? $"Activate {name}" : $"End {name}'s activation");
+                break;
+        }
+        Sync();
+    }
+
+    // A choice from the hint list (the decision card and the menu's list): sent as it is; the server decides.
+    public async Task PressHintAsync(int index)
+    {
+        var snap = _hot.Controller.Snapshot();
+        if (index >= 0 && index < snap.Hints.Count)
+        {
+            await _hot.Controller.SendAsync(snap.Hints[index].Command, snap.Hints[index].Label);
+        }
+        Sync();
+    }
+
+    public void PickCombat(int index)
+    {
+        var entries = Interaction.CombatEntries();
+        if (index >= 0 && index < entries.Count && entries[index].Enabled)
+        {
+            Interaction.ChooseCombat(entries[index].Mode, false, entries[index].Weapon);
+        }
+        Sync();
+    }
+
+    // A left click at a table point (inches), as BoardView.Click: the rules of what it does are the Interaction's.
+    public async Task ClickAsync(double x, double y, bool shift = false)
+    {
+        var scene = Scene;
+        var snapped = (X: Math.Round(x * 10) / 10, Y: Math.Round(y * 10) / 10);
+        if (Interaction.Mines is { } laying)
+        {
+            laying.Click(snapped.X, snapped.Y);
+            Sync();
+            return;
+        }
+        if (Interaction.Mode == InteractionMode.None && Interaction.ScatterCircle() is not null)
+        {
+            if (Interaction.ScatterAt(x, y) is { } landing)
+            {
+                await Interaction.SendCommandAsync(landing, $"Land the attack at {TablePoint.Of(landing.At)}");
+            }
+            Sync();
+            return;
+        }
+        if (Interaction.Mode == InteractionMode.None && Interaction.RaidClickAt(x, y) is { } raid)
+        {
+            await Interaction.SendCommandAsync(raid, raid is Rules.Core.Commands.PlaceCache ? "Place a Supply Cache" : "Set up a reinforcement");
+            Sync();
+            return;
+        }
+        var model = ModelAt(scene, x, y);
+        if (Interaction.Chosen is { } chosen && model is { Yours: true } other && other.Id != chosen && Interaction.CanChoose(other.Id))
+        {
+            ChooseUnit(other.Id);
+            return;
+        }
+        if (Interaction.Mode == InteractionMode.Combat)
+        {
+            // The attack is chosen first, from the Combat menu; a click on the battlefield chooses nothing until then.
+        }
+        else if (Interaction.IsTarget)
+        {
+            if (model is not null)
+            {
+                Interaction.SetTarget(model.Id);
+            }
+        }
+        else if (Interaction.UsesCursor)
+        {
+            var result = Interaction.ClickAt(snapped.X, snapped.Y, shift);
+            if (result == ClickResult.Send)
+            {
+                await Interaction.ConfirmAsync();
+            }
+        }
+        else
+        {
+            ChooseUnit(model?.Id);
+            return;
+        }
+        Sync();
+    }
+
+    private static ModelShape? ModelAt(BoardScene? scene, double x, double y)
+    {
+        if (scene is null)
+        {
+            return null;
+        }
+        foreach (var level in scene.StandingLevels)
+        {
+            if (scene.ModelAt(x, y, level) is { } found)
+            {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    public async Task ConfirmAsync()
+    {
+        if (Interaction.Mines is { Ready: true } laying)
+        {
+            await Interaction.SendCommandAsync(laying.Command, "Lay the Mine Markers");
+        }
+        else
+        {
+            await Interaction.ConfirmAsync();
+        }
+        Sync();
+    }
+
+    public void Cancel()
+    {
+        if (!Interaction.KeepActivation())
+        {
+            Interaction.Cancel();
+        }
+        Sync();
+    }
+
+    // Right click: cancels what is being chosen; with nothing, drops the selection.
+    public void RightClick()
+    {
+        if (Interaction.Mode != InteractionMode.None || Interaction.Notice is not null)
+        {
+            Interaction.Cancel();
+        }
+        else if (Interaction.Pending is null)
+        {
+            Interaction.Choose(null);
+            Selected = null;
+        }
+        Sync();
+    }
+
+    public void Undo()
+    {
+        if (Interaction.Mines is { } laying)
+        {
+            laying.Undo();
+        }
+        else
+        {
+            Interaction.RemovePoint();
+        }
+        Sync();
+    }
+
+    public void MineAction(string what)
+    {
+        if (Interaction.Mines is { } laying)
+        {
+            if (what == "clear")
+            {
+                laying.Clear();
+            }
+            else if (what == "fill")
+            {
+                laying.FillAtRandom(new Spread("web-mines"));
+            }
+        }
+        Sync();
+    }
+
+    public void Hover(double x, double y)
+    {
+        if (Interaction.UsesCursor && Interaction.Mines is null && Interaction.Pending is null)
+        {
+            Interaction.SetCursor(Math.Round(x * 10) / 10, Math.Round(y * 10) / 10);
+            Sync();
+        }
+    }
+
+    public void SwitchSeat()
+    {
+        _hot.Switch();
+        Sync();
+    }
+
+    public Task TickAsync(double nowSeconds) => TickInnerAsync(nowSeconds);
+
+    private async Task TickInnerAsync(double nowSeconds)
+    {
+        if (await Interaction.TickAutoEndAsync(nowSeconds) is not null)
+        {
+            Sync();
+        }
+    }
+
+    // A key, named as the browser names it (KeyboardEvent.key), as BoardView.HandleKey: the same keys do the same.
+    public async Task KeyAsync(string key, bool shift = false)
+    {
+        var upper = key.Length == 1 ? key.ToUpperInvariant() : key;
+        var mode = upper switch
+        {
+            "L" => InteractionMode.Place,
+            "M" => InteractionMode.Move,
+            "D" => InteractionMode.Dash,
+            "R" => InteractionMode.Retreat,
+            "S" => InteractionMode.Shoot,
+            "C" => InteractionMode.Combat,
+            "X" => InteractionMode.Fight,
+            "H" => InteractionMode.Treat,
+            "B" => InteractionMode.Detonate,
+            "I" => InteractionMode.Aim,
+            "V" => InteractionMode.Fortify,
+            "Y" => InteractionMode.Orthodoxy,
+            "Z" => InteractionMode.LayHands,
+            "W" => InteractionMode.Hide,
+            _ => InteractionMode.None,
+        };
+        if (mode != InteractionMode.None)
+        {
+            Start(mode);
+            return;
+        }
+        if (Interaction.Mode == InteractionMode.Combat && key.Length == 1 && char.IsDigit(key[0]))
+        {
+            var pick = key[0] switch
+            {
+                '1' => (InteractionMode.Shoot, 0),
+                '2' => (InteractionMode.Charge, 0),
+                '3' => (InteractionMode.Fight, 0),
+                '4' => (InteractionMode.Shoot, 1),
+                '5' => (InteractionMode.Fight, 1),
+                '6' => (InteractionMode.Shoot, ModelProfile.GrenadeWeapon),
+                '7' => (InteractionMode.Blast, 0),
+                '8' => (InteractionMode.Blast, 1),
+                '9' => (InteractionMode.Blast, ModelProfile.GrenadeWeapon),
+                '0' => (InteractionMode.Fight, Interaction.ZeroKeyWeapon),
+                _ => (InteractionMode.None, 0),
+            };
+            if (pick.Item1 != InteractionMode.None)
+            {
+                Interaction.ChooseCombat(pick.Item1, true, pick.Item2);
+                Sync();
+                return;
+            }
+        }
+        if (Interaction.Mode == InteractionMode.None && upper == "A")
+        {
+            if (Scene?.Find(Selected) is { Yours: true } model)
+            {
+                await Interaction.ActivateAsync(model.Id);
+            }
+            Sync();
+            return;
+        }
+        var step = shift ? Interaction.BigStep : Interaction.Step;
+        switch (key)
+        {
+            case "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" when Interaction.UsesCursor:
+                Interaction.MoveCursor(key == "ArrowLeft" ? -step : key == "ArrowRight" ? step : 0, key == "ArrowUp" ? -step : key == "ArrowDown" ? step : 0);
+                break;
+            case "Enter":
+                if (Interaction.IsPath)
+                {
+                    Interaction.AddPoint();
+                }
+                else
+                {
+                    await ConfirmAsync();
+                    return;
+                }
+                break;
+            case " ":
+                await ConfirmAsync();
+                return;
+            case "Backspace":
+                Interaction.RemovePoint();
+                break;
+            case "k" or "K":
+                Interaction.ToggleClimbSides();
+                break;
+            case "Escape":
+                Cancel();
+                return;
+            case "n" or "N" when Interaction.Mode != InteractionMode.None:
+                Interaction.NextChoice(!shift);
+                break;
+            case "p" or "P" when Interaction.Mode != InteractionMode.None:
+                Interaction.NextChoice(false);
+                break;
+            case "n" or "N" or "p" or "P":
+                Selected = Scene?.Next(Selected, upper == "N" && !shift)?.Id;
+                break;
+            case "j" or "J" when Interaction.Mode == InteractionMode.None:
+                Selected = Scene?.NextEligible(Selected, Interaction.CanChoose, !shift)?.Id ?? Selected;
+                break;
+            case "Tab":
+                SwitchSeat();
+                return;
+        }
+        Sync();
+    }
+
+    // ---- the view ----
+
+    public PlayView View()
+    {
+        var snap = _hot.Controller.Snapshot();
+        var bar = Interaction.Bar(Selected);
+        var preview = Interaction.Mode == InteractionMode.None ? null : Interaction.Preview;
+        var combat = Interaction.Mode == InteractionMode.Combat ? Interaction.CombatEntries() : [];
+        var verdicts = Interaction.IsTarget ? Interaction.TargetVerdicts() : [];
+        var view = snap.View;
+        return new PlayView
+        {
+            Rev = _rev,
+            Seat = snap.Seat is { } s ? Words.SeatLetter(s) : "",
+            Connected = snap.Connection == ConnectionState.Connected,
+            Status = view.Status,
+            Turn = view.Turn,
+            Phase = view.Phase,
+            YourMove = view.YourMove,
+            Seats = [.. view.Seats.Select(x => x.Text)],
+            Activation = view.Activation,
+            Pending = view.Pending,
+            Roll = view.Roll,
+            Outcome = view.Outcome,
+            Ended = snap.State.Phase == Phase.Ended,
+            Banner = _banner,
+            BannerSeq = _bannerSeq,
+            Scene = snap.Board,
+            Selected = Selected?.Value,
+            SelectedText = Scene?.Find(Selected)?.Text,
+            Bar = new BarView
+            {
+                Anchor = bar.Anchor?.Value,
+                Stats = bar.Items.Count > 0 ? Interaction.Stats : null,
+                Items = [.. bar.Items.Select((i, n) => new BarItemView { Index = n, Kind = i.Kind.ToString(), Label = i.Label, Tip = i.Tip, Enabled = i.Enabled, Key = i.Key })],
+            },
+            Combat = [.. combat.Select((c, n) => new CombatView { Index = n, Label = c.Label, Key = c.Key, Enabled = c.Enabled, Why = c.Why, Targets = c.Targets })],
+            Mode = Interaction.Mode.ToString(),
+            ModeWords = Interaction.Mode == InteractionMode.None ? "" : Interaction.Words(Interaction.Mode),
+            Lines = [.. Interaction.Lines()],
+            UsesCursor = Interaction.UsesCursor,
+            IsTarget = Interaction.IsTarget,
+            IsPath = Interaction.IsPath,
+            Cursor = Interaction.UsesCursor ? new PointView(Interaction.Cursor.X, Interaction.Cursor.Y) : null,
+            Reach = Interaction.Mode == InteractionMode.None ? null : Interaction.Reach(),
+            Waypoints = [.. Interaction.PathPoints().Select(p => new PointView(p.X, p.Y))],
+            Notice = Interaction.Notice,
+            Targets = [.. verdicts.Select(v => new TargetView { Model = v.Model.Value, Refusal = v.Refusal?.Text })],
+            Preview = preview is null ? null : new PreviewView
+            {
+                Kind = preview.Kind.ToString(),
+                Model = preview.Model.Value,
+                Target = preview.Target?.Value,
+                Legal = preview.Legal,
+                Headline = preview.Headline,
+                Tag = preview.Tag,
+                Refusal = preview.Refusal?.Text,
+                Facts = [.. preview.Facts],
+                Radius = preview.Radius,
+                Path = [.. preview.Path.Select(p => new PathPointView(p.At.X, p.At.Y, p.Inches, p.Height))],
+                ChargePath = [.. preview.ChargePath.Select(p => new PathPointView(p.At.X, p.At.Y, p.Inches, p.Height))],
+                Rays = [.. preview.Rays.Select(r => new RayView(r.From.X, r.From.Y, r.To.X, r.To.Y, r.BlockedBy))],
+                Left = preview.Left,
+            },
+            Mines = Interaction.Mines is { } laying ? new MinesView
+            {
+                Status = laying.Status,
+                Ready = laying.Ready,
+                Note = laying.Note,
+                Area = new RectView(laying.Area.X0, laying.Area.Y0, laying.Area.X1, laying.Area.Y1),
+                Shapes = [.. laying.Shapes.Select(m => new MineMarkView(m.Id, m.At.X, m.At.Y, m.Dud))],
+            } : null,
+            Hints = [.. snap.Hints.Select((h, n) => new HintView { Index = n, Label = h.Label, Decision = ActionHints.IsDecision(h.Command) })],
+            DecisionTitle = ActionHints.DecisionTitle(snap.Hints.Where(h => ActionHints.IsDecision(h.Command)).Select(h => h.Command)),
+            NotYetOffered = snap.NotYetOffered,
+            InputLocked = snap.InputLocked,
+            Feedback = snap.Feedback?.Text,
+            FeedbackKind = snap.Feedback?.Kind.ToString(),
+            AutoEnd = Interaction.AutoEndNote,
+            Log = [.. snap.Log.TakeLast(60).Select(l => new LogView
+            {
+                Seq = l.Seq,
+                Text = l.Text,
+                Dice = l.Dice,
+                Faces = l.Faces is null ? null : [.. l.Faces.Select(f => f.Kept ? f.Value : -f.Value)],
+                Why = l.Why,
+            })],
+        };
+    }
+}
+
+public sealed class PlayView
+{
+    public int Rev { get; init; }
+    public string Seat { get; init; } = "";
+    public bool Connected { get; init; }
+    public string Status { get; init; } = "";
+    public string Turn { get; init; } = "";
+    public string Phase { get; init; } = "";
+    public bool YourMove { get; init; }
+    public IReadOnlyList<string> Seats { get; init; } = [];
+    public string? Activation { get; init; }
+    public string? Pending { get; init; }
+    public string? Roll { get; init; }
+    public string? Outcome { get; init; }
+    public bool Ended { get; init; }
+    public string? Banner { get; init; }
+    public int BannerSeq { get; init; }
+    public BoardScene? Scene { get; init; }
+    public string? Selected { get; init; }
+    public string? SelectedText { get; init; }
+    public BarView Bar { get; init; } = new();
+    public IReadOnlyList<CombatView> Combat { get; init; } = [];
+    public string Mode { get; init; } = "None";
+    public string ModeWords { get; init; } = "";
+    public IReadOnlyList<string> Lines { get; init; } = [];
+    public bool UsesCursor { get; init; }
+    public bool IsTarget { get; init; }
+    public bool IsPath { get; init; }
+    public PointView? Cursor { get; init; }
+    public double? Reach { get; init; }
+    public IReadOnlyList<PointView> Waypoints { get; init; } = [];
+    public string? Notice { get; init; }
+    public IReadOnlyList<TargetView> Targets { get; init; } = [];
+    public PreviewView? Preview { get; init; }
+    public MinesView? Mines { get; init; }
+    public IReadOnlyList<HintView> Hints { get; init; } = [];
+    public string DecisionTitle { get; init; } = "";
+    public string? NotYetOffered { get; init; }
+    public string? InputLocked { get; init; }
+    public string? Feedback { get; init; }
+    public string? FeedbackKind { get; init; }
+    public string? AutoEnd { get; init; }
+    public IReadOnlyList<LogView> Log { get; init; } = [];
+}
+
+public sealed class BarView
+{
+    public string? Anchor { get; init; }
+    public string? Stats { get; init; }
+    public IReadOnlyList<BarItemView> Items { get; init; } = [];
+}
+
+public sealed class BarItemView
+{
+    public int Index { get; init; }
+    public string Kind { get; init; } = "";
+    public string Label { get; init; } = "";
+    public string Tip { get; init; } = "";
+    public bool Enabled { get; init; }
+    public string? Key { get; init; }
+}
+
+public sealed class HintView
+{
+    public int Index { get; init; }
+    public string Label { get; init; } = "";
+    public bool Decision { get; init; }
+}
+
+public sealed class CombatView
+{
+    public int Index { get; init; }
+    public string Label { get; init; } = "";
+    public string Key { get; init; } = "";
+    public bool Enabled { get; init; }
+    public string? Why { get; init; }
+    public int Targets { get; init; }
+}
+
+public sealed class TargetView
+{
+    public string Model { get; init; } = "";
+    public string? Refusal { get; init; }
+}
+
+public sealed class PreviewView
+{
+    public string Kind { get; init; } = "";
+    public string Model { get; init; } = "";
+    public string? Target { get; init; }
+    public bool Legal { get; init; }
+    public string Headline { get; init; } = "";
+    public string Tag { get; init; } = "";
+    public string? Refusal { get; init; }
+    public IReadOnlyList<string> Facts { get; init; } = [];
+    public double Radius { get; init; }
+    public IReadOnlyList<PathPointView> Path { get; init; } = [];
+    public IReadOnlyList<PathPointView> ChargePath { get; init; } = [];
+    public IReadOnlyList<RayView> Rays { get; init; } = [];
+    public double? Left { get; init; }
+}
+
+public sealed class MinesView
+{
+    public string Status { get; init; } = "";
+    public bool Ready { get; init; }
+    public string Note { get; init; } = "";
+    public RectView Area { get; init; } = new(0, 0, 0, 0);
+    public IReadOnlyList<MineMarkView> Shapes { get; init; } = [];
+}
+
+public sealed class LogView
+{
+    public int Seq { get; init; }
+    public string Text { get; init; } = "";
+    public string? Dice { get; init; }
+    public IReadOnlyList<int>? Faces { get; init; }
+    public string? Why { get; init; }
+}
+
+public sealed record PointView(double X, double Y);
+
+public sealed record PathPointView(double X, double Y, double Inches, double Height);
+
+public sealed record RayView(double X0, double Y0, double X1, double Y1, string? BlockedBy);
+
+public sealed record RectView(double X0, double Y0, double X1, double Y1);
+
+public sealed record MineMarkView(string Id, double X, double Y, bool Dud);

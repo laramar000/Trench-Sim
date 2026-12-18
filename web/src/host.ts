@@ -1,4 +1,4 @@
-import type { Scene } from './types';
+import type { PlayView, Scene } from './types';
 
 // The .NET WebAssembly host (src/Web.Host): the rules engine, the server's match logic and the client's own logic.
 export interface Host {
@@ -6,6 +6,8 @@ export interface Host {
   GameStart(scenario: string, seed: number): Promise<string>;
   GameBot(commands: number): Promise<number>;
   GameScene(): string;
+  PlayView(): string;
+  PlayAct(action: string): Promise<string>;
 }
 
 export async function loadHost(base: string, progress: (text: string) => void): Promise<Host> {
@@ -38,4 +40,9 @@ export function readScene(host: Host): Scene {
   const text = host.GameScene();
   if (!text || text.startsWith('ERROR')) throw new Error(text || 'No game started.');
   return JSON.parse(text) as Scene;
+}
+
+export function parseView(text: string): PlayView {
+  if (!text || text.startsWith('ERROR')) throw new Error(text || 'No game started.');
+  return JSON.parse(text) as PlayView;
 }

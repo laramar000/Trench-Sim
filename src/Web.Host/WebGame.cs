@@ -50,6 +50,47 @@ internal sealed class WebGame
         return new WebGame(server, hot, new Bot(new Random(seed)), code ?? throw new InvalidOperationException("The match has no code."));
     }
 
+    private PlayScreen? _screen;
+
+    // The match screen's logic (Client.Core/PlayScreen): what to draw, and the player's actions as clicks, keys and buttons.
+    public PlayScreen Screen => _screen ??= new PlayScreen(_hot);
+
+    public string ViewJson()
+    {
+        Screen.Sync();
+        return JsonSerializer.Serialize(Screen.View(), Options);
+    }
+
+    // One action from the page, as JSON {"a": "...", ...}. Returns the view after the server's answer has come back.
+    public async Task<string> ActAsync(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        var a = doc.RootElement;
+        double Num(string name) => a.TryGetProperty(name, out var v) ? v.GetDouble() : 0;
+        string Text(string name) => a.TryGetProperty(name, out var v) ? v.GetString() ?? "" : "";
+        bool Flag(string name) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+        var screen = Screen;
+        switch (Text("a"))
+        {
+            case "bar": await screen.PressBarAsync((int)Num("i")); break;
+            case "hint": await screen.PressHintAsync((int)Num("i")); break;
+            case "combat": screen.PickCombat((int)Num("i")); break;
+            case "click": await screen.ClickAsync(Num("x"), Num("y"), Flag("shift")); break;
+            case "hover": screen.Hover(Num("x"), Num("y")); break;
+            case "right": screen.RightClick(); break;
+            case "key": await screen.KeyAsync(Text("k"), Flag("shift")); break;
+            case "cancel": screen.Cancel(); break;
+            case "confirm": await screen.ConfirmAsync(); break;
+            case "undo": screen.Undo(); break;
+            case "mine": screen.MineAction(Text("w")); break;
+            case "select": screen.Select(Text("m") is { Length: > 0 } id ? new ModelId(id) : null); break;
+            case "switch": screen.SwitchSeat(); break;
+            case "tick": await screen.TickAsync(Num("t")); break;
+        }
+        await Settle();
+        return ViewJson();
+    }
+
     public MatchState State => _hot.One.Session!.Mirror.State;
 
     // Lets the bot send up to `commands` commands (both seats), so the table fills. Returns how many it sent.

@@ -18,3 +18,27 @@ export interface Scene {
   gasClouds: (Point & { reach: number })[]; caches: (Point & { destroyed: boolean })[]; relics: Point[];
   shrines: (Point & { radius: number; seat: string })[]; links: { one: string; two: string }[];
 }
+
+// The match screen (Client.Core PlayScreen, serialised by Web.Host): everything a screen shows, and nothing decided here.
+export interface BarItem { index: number; kind: string; label: string; tip: string; enabled: boolean; key: string | null }
+export interface CombatItem { index: number; label: string; key: string; enabled: boolean; why: string | null; targets: number }
+export interface Hint { index: number; label: string; decision: boolean }
+export interface PathPoint { x: number; y: number; inches: number; height: number }
+export interface Preview {
+  kind: string; model: string; target: string | null; legal: boolean; headline: string; tag: string; refusal: string | null;
+  facts: string[]; radius: number; path: PathPoint[]; chargePath: PathPoint[]; rays: { x0: number; y0: number; x1: number; y1: number; blockedBy: string | null }[];
+  left: number | null;
+}
+export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null }
+export interface PlayView {
+  rev: number; seat: string; connected: boolean; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
+  activation: string | null; pending: string | null; roll: string | null; outcome: string | null; ended: boolean;
+  banner: string | null; bannerSeq: number; scene: Scene | null; selected: string | null; selectedText: string | null;
+  bar: { anchor: string | null; stats: string | null; items: BarItem[] };
+  combat: CombatItem[]; mode: string; modeWords: string; lines: string[]; usesCursor: boolean; isTarget: boolean; isPath: boolean;
+  cursor: { x: number; y: number } | null; reach: number | null; waypoints: { x: number; y: number }[]; notice: string | null;
+  targets: { model: string; refusal: string | null }[]; preview: Preview | null;
+  mines: { status: string; ready: boolean; note: string; area: { x0: number; y0: number; x1: number; y1: number }; shapes: { id: string; x: number; y: number; dud: boolean }[] } | null;
+  hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
+  feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
+}

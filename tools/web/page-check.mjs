@@ -32,8 +32,6 @@ try {
   check('the page starts the engine and draws a board', started, started ? '' : await page.textContent('#status'));
   if (started) {
     await page.waitForTimeout(1500);
-    const stats = await page.evaluate(() => ({ ...window.trenches.board.stats }));
-    check('every model has its figure', stats.models > 0 && stats.figures >= stats.models && stats.plain === 0, JSON.stringify(stats));
     const shot = await page.screenshot();
     const png = await page.evaluate(async (b64) => {
       const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
@@ -45,21 +43,53 @@ try {
     check('the picture is not blank', png > 40, `${png} distinct colours`);
   }
   if (started) {
-    // Clicking a model's base selects it and shows its card; the bot's further moves redraw without errors.
-    const at = await page.evaluate(() => {
-      const t = window.trenches; const m = t.scene.models[0]; const v = t.board.camera.position.clone();
-      v.set(m.x, m.standing + 0.4, m.y).project(t.board.camera);
-      return { id: m.id, x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight };
-    });
-    await page.mouse.click(at.x, at.y);
-    await page.waitForTimeout(300);
-    const picked = await page.evaluate(() => ({ selected: window.trenches.board.selected, card: document.getElementById('card').style.display }));
-    check('clicking a model selects it and shows its card', picked.selected === at.id && picked.card === 'block', JSON.stringify(picked));
-    const before = await page.evaluate(() => window.trenches.scene.models.length);
-    await page.click('#bot');
-    await page.waitForTimeout(2500);
-    const after = await page.evaluate(() => ({ models: window.trenches.scene.models.length, labels: document.querySelectorAll('.tag.unit').length }));
-    check('the board redraws after the bot plays on, with a label for every model', after.labels === after.models && after.models >= 0, `${before} -> ${after.models} models, ${after.labels} labels`);
+    // Real mouse play (P3): take a zone, place every model by clicking, choose a unit, move it by clicking.
+    const view = () => page.evaluate(() => window.trenches.view);
+    const screenOf = (x, y, h = 0) => page.evaluate(([x, y, h]) => {
+      const t = window.trenches; const v = t.board.camera.position.clone(); v.set(x, h, y).project(t.board.camera);
+      const w = document.getElementById('view').clientWidth;
+      return { x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * innerHeight };
+    }, [x, y, h]);
+    let v = await view();
+    check('the match opens on a decision card', /YOUR CHOICE/.test(v.decisionTitle ?? ''), v.decisionTitle);
+    await page.click('#decision button'); await page.waitForTimeout(300);
+    let placed = 0;
+    for (let guard = 0; guard < 40; guard++) {
+      v = await view();
+      if (v.ended || !/Deployment/.test(v.phase)) break;
+      if (v.hints.some(h => h.decision)) { await page.click('#decision button'); await page.waitForTimeout(250); continue; }
+      if (v.mines) { await page.click('#mines button'); await page.waitForTimeout(250); await page.click('#mines button:has-text("Send")'); await page.waitForTimeout(400); continue; }
+      if (!v.yourMove) { await page.waitForTimeout(200); continue; }
+      if (v.mode !== 'Place') { await page.click('#bar button'); await page.waitForTimeout(250); continue; }
+      const zone = v.scene.zones.find(z => z.seatLetter === v.seat).area;
+      const n = v.scene.models.filter(m => m.seat === (v.seat === 'A' ? 'one' : 'two')).length;
+      const s = await screenOf(zone.x0 + zone.width / 2, 18 + 3 * (n % 2 ? 1 : -1) * Math.ceil(n / 2));
+      await page.mouse.move(s.x, s.y); await page.waitForTimeout(200);
+      await page.mouse.click(s.x, s.y); await page.waitForTimeout(500);
+      const w = await view();
+      if (w.scene.models.length > v.scene.models.length) placed++; else break;
+    }
+    check('every model is placed by clicking the table', placed >= 6, `${placed} placed`);
+    await page.waitForTimeout(1200);
+    const stats = await page.evaluate(() => ({ ...window.trenches.board.stats }));
+    check('every model has its figure', stats.models > 0 && stats.figures >= stats.models && stats.plain === 0, JSON.stringify(stats));
+    v = await view();
+    check('deployment ends and the activation phase opens', !/Deployment/.test(v.phase), v.phase);
+    for (let g = 0; g < 6 && v.hints.some(h => h.decision); g++) { await page.click('#decision button'); await page.waitForTimeout(300); v = await view(); }
+    const mine = v.scene.models.find(m => m.yours && m.eligible);
+    if (mine) {
+      const s = await screenOf(mine.x, mine.y, 0.5); await page.mouse.click(s.x, s.y); await page.waitForTimeout(300);
+      v = await view();
+      check('clicking a model chooses it and fills the unit card', v.selected === mine.id && (await page.evaluate(() => document.getElementById('card').style.display)) === 'block', v.selected);
+      await page.keyboard.press('m'); await page.waitForTimeout(300);
+      const t = await screenOf(mine.x + (mine.x < 18 ? 3 : -3), mine.y); await page.mouse.move(t.x, t.y); await page.waitForTimeout(250);
+      v = await view();
+      check('the Move preview shows a legal path', v.mode === 'Move' && v.preview && v.preview.legal, JSON.stringify(v.preview && v.preview.legal));
+      await page.mouse.click(t.x, t.y); await page.waitForTimeout(600);
+      v = await view();
+      check('the click sends the move and the activation starts', /Move/.test(v.activation ?? '') , v.activation);
+      check('the log shows the new events with dice', (await page.evaluate(() => document.querySelectorAll('#log .die').length)) > 0);
+    } else check('a unit is ready to activate', false, v.status);
   }
   const real = problems.filter(p => !/GPU stall|ReadPixels|vite/i.test(p));
   check('no script or shader errors', real.length === 0, real.slice(0, 3).join(' | '));

@@ -37,7 +37,7 @@ export class Board {
   private readonly ray = new THREE.Raycaster();
   /** The model picked by clicking its base (display only: picking decides nothing). */
   selected: string | null = null;
-  onSelect: (model: string | null) => void = () => {};
+  private readonly surfaces: THREE.Object3D[] = [];
   /** How many figures stood in the last drawn scene, how many fell back to a plain shape (for the page's checks). */
   stats = { figures: 0, plain: 0, terrain: 0, models: 0 };
 
@@ -55,13 +55,27 @@ export class Board {
     this.stage.add(sun);
     this.stage.add(this.content);
     const overlay = this.labels.domElement;
-    overlay.style.cssText = 'position:fixed;inset:0;pointer-events:none;';
+    overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
     window.addEventListener('resize', () => this.resize());
     this.resize();
+    // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };
     canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
-    canvas.addEventListener('pointerup', (e) => { if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) this.pick(e.clientX, e.clientY); });
+    canvas.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
+      if (e.button === 2) this.onRightClick();
+      else if (e.button === 0) { const at = this.pointAt(e.clientX, e.clientY); if (at) this.onClick(at, e.shiftKey); }
+    });
+    let hoverAt = '';
+    canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons !== 0) return;
+      const at = this.pointAt(e.clientX, e.clientY);
+      const key = at ? `${Math.round(at.x * 10)},${Math.round(at.y * 10)}` : '';
+      if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
+    });
     this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); });
   }
 
@@ -70,7 +84,7 @@ export class Board {
   }
 
   resize(): void {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = window.innerWidth - (window.innerWidth > 900 ? 340 : 0), h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
@@ -91,6 +105,7 @@ export class Board {
     const group = new THREE.Group();
     this.stats = { figures: 0, plain: 0, terrain: scene.terrain.length, models: scene.models.length };
     this.picks.length = 0;
+    this.surfaces.length = 0;
     await this.ground(group, scene);
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
@@ -109,33 +124,37 @@ export class Board {
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.content = group;
     this.stage.add(group);
-    if (this.selected && !scene.models.some((m) => m.id === this.selected)) this.select(null);
-    else this.mark();
-  }
-
-  /** The model whose base is under a screen point, by a ray at the level it stands on. Selecting never decides anything. */
-  private pick(clientX: number, clientY: number): void {
-    const rect = this.canvas.getBoundingClientRect();
-    this.ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), this.camera);
-    let best: { id: string; d: number } | null = null;
-    for (const p of this.picks) {
-      const level = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.standing + 0.6));
-      const hit = this.ray.ray.intersectPlane(level, new THREE.Vector3());
-      if (!hit) continue;
-      const d = Math.hypot(hit.x - p.x, hit.z - p.y);
-      if (d <= p.radius + 0.35 && (!best || d < best.d)) best = { id: p.id, d };
-    }
-    this.select(best?.id ?? null);
-  }
-
-  select(id: string | null): void {
-    this.selected = id;
-    this.onSelect(id);
     this.mark();
   }
 
+  /** What a left click lands on: a model's base (its centre, so the rules' own "model at" test finds it) or the surface point. */
+  pointAt(clientX: number, clientY: number): { x: number; y: number; model: string | null } | null {
+    const rect = this.canvas.getBoundingClientRect();
+    this.ray.setFromCamera(new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1), this.camera);
+    let best: { id: string; x: number; y: number; d: number } | null = null;
+    for (const p of this.picks) {
+      const hit = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.standing + 0.6)), new THREE.Vector3());
+      if (!hit) continue;
+      const d = Math.hypot(hit.x - p.x, hit.z - p.y);
+      if (d <= p.radius + 0.35 && (!best || d < best.d)) best = { id: p.id, x: p.x, y: p.y, d };
+    }
+    if (best) return { x: best.x, y: best.y, model: best.id };
+    const hits = this.ray.intersectObjects(this.surfaces, false);
+    const hit = hits[0]?.point ?? this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return hit ? { x: hit.x, y: hit.z, model: null } : null;
+  }
+
+  onClick: (at: { x: number; y: number; model: string | null }, shift: boolean) => void = () => {};
+  onRightClick: () => void = () => {};
+  onHover: (at: { x: number; y: number }) => void = () => {};
+
   private ring: THREE.Mesh | null = null;
-  /** Draws the selection ring under the chosen model (called after every redraw). */
+  /** Rings the model the screen has selected (the screen decides which). */
+  setSelected(id: string | null): void {
+    this.selected = id;
+    this.mark();
+  }
+
   mark(): void {
     if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }
     const p = this.picks.find((q) => q.id === this.selected);
@@ -227,8 +246,8 @@ export class Board {
       g.computeVertexNormals();
       return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? new THREE.Color(colour) : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
-    if (tops.length) group.add(make(tops, 0xffffff));
-    if (floors.length) group.add(make(floors, 0x8a7a60));
+    if (tops.length) { const t = make(tops, 0xffffff); this.surfaces.push(t); group.add(t); }
+    if (floors.length) { const f = make(floors, 0x8a7a60); this.surfaces.push(f); group.add(f); }
     if (walls.length) group.add(make(walls, 0x6a5a44));
   }
 
@@ -257,6 +276,7 @@ export class Board {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.width, top, part.depth), material);
       mesh.position.set(part.centreX, top / 2, part.centreY);
       group.add(mesh);
+      this.surfaces.push(mesh);
       if (file && !t.smoke) {
         this.texture(`${this.base}assets/${file}`).then((texture) => {
           const own = texture.clone();

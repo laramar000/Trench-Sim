@@ -55,5 +55,14 @@ const board = JSON.parse(H.GameScene());
 check('the board has a table, zones, terrain and models', board.width > 0 && board.zones.length === 2 && board.terrain.length > 0 && board.models.length > 0,
   `${board.width}x${board.depth}, ${board.terrain.length} terrain, ${board.models.length} models`);
 check('every model names its type and seat', board.models.every(m => m.type && (m.seat === 'one' || m.seat === 'two') && m.radius > 0));
+// The play screen (P3): the client's PlayScreen over the same game, driven by actions as the page sends them.
+check('a fresh game starts for play', (await H.GameStart('melee', 1)) === 'ok');
+let view = JSON.parse(H.PlayView());
+check('the play view names the phase, the bar and a decision', view.phase === 'Deployment' && Array.isArray(view.bar.items) && view.hints.some(h => h.decision), view.status);
+view = JSON.parse(await H.PlayAct(JSON.stringify({ a: 'hint', i: 0 })));
+check('answering the zone decision opens Place mode', view.mode === 'Place' || view.bar.items.length > 0, view.mode);
+view = JSON.parse(await H.PlayAct(JSON.stringify({ a: 'click', x: view.scene.zones.find(z => z.seatLetter === view.seat).area.x0 + 3, y: 18, shift: false })));
+check('a click in the zone places a model through the server', view.scene.models.length === 1, view.notice);
+check('a bad action is answered, not thrown', String(await H.PlayAct('{"a":"nonsense"}')).length > 0);
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

@@ -139,6 +139,33 @@ public static partial class Host
         }
     }
 
+    // The match screen (P3): its view as JSON, and one player action (JSON) that returns the view after the server's answer.
+    [JSExport]
+    public static string PlayView()
+    {
+        try
+        {
+            return _game?.ViewJson() ?? "";
+        }
+        catch (Exception problem)
+        {
+            return "ERROR " + problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    [JSExport]
+    public static async Task<string> PlayAct(string action)
+    {
+        try
+        {
+            return _game is null ? "" : await _game.ActAsync(action);
+        }
+        catch (Exception problem)
+        {
+            return "ERROR " + problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
     private static WebGame? _game;
 
     private static void Send(ConnectionId to, ServerMessage message) =>
