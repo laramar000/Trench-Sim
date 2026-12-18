@@ -1,7 +1,7 @@
 # The match server on Fly.io. Run every command from the repository root (see docs/web.md, "Fly.io").
 # Change "trenches-match" to a name nobody else has: the address becomes wss://<name>.fly.dev/match
 app = "trenches-match"
-primary_region = "ams"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"

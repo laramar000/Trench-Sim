@@ -134,13 +134,13 @@ From the repository root, with `flyctl` installed (https://fly.io/docs/flyctl/in
 ```bash
 fly auth signup
 fly apps create trenches-match
-fly volumes create match_data --size 1 --region ams --app trenches-match
+fly volumes create match_data --size 1 --region iad --app trenches-match
 fly deploy --config deploy/fly.toml --dockerfile deploy/Dockerfile --ha=false
 ```
 
 Use your own app name in all four commands and in `deploy/fly.toml`. The page then connects to
 `wss://<app name>.fly.dev/match`. Keep to one machine (`--ha=false`; two would split the matches). `fly logs` shows the server,
-`fly status` shows it running. Not run here (no Fly account in the session).
+`fly status` shows it running. Done so far (2026-12-18): the account, the app `trenches-match` and its 1 GB volume in `iad` exist. `fly deploy` could not run from the cloud session (flyctl's build link to Fly is a WebSocket, which the session's proxy does not carry), so the deploy is run from the owner's own computer.
 
 ### Hosting
 
