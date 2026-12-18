@@ -14,6 +14,7 @@ public static partial class Host
     private static readonly object Gate = new();
     private static readonly StringBuilder Out = new();
     private static Lobby? _lobby;
+    private static LocalRecorder _recorder = new();
 
     // Starts (or restarts) the host. Returns "ok" or why not. Dice come from the browser's random source.
     [JSExport]
@@ -22,11 +23,13 @@ public static partial class Host
         lock (Gate)
         {
             Out.Clear();
+            _recorder = new LocalRecorder();
             var maps = ScenarioCatalog.Maps;
             _lobby = new Lobby(
                 ScenarioCatalog.FromContent(),
                 () => new RandomDice(),
                 new Outbox(Send, close: connection => Out.Append(connection.Value).Append("\tclose\n")),
+                recorder: _recorder,
                 maps: maps,
                 rosters: RosterMatches.FromContent(maps));
             return "ok";
@@ -63,6 +66,44 @@ public static partial class Host
             _lobby!.Tick();
             return Drain();
         }
+    }
+
+    // What the matches reported since the last call, as lines "kind<TAB>matchId<TAB>base64". "started" is a match with
+    // no record yet (keep it until the same match's "closed"); "closed" carries the unsigned local record; "failed"
+    // says why a record could not be made.
+    [JSExport]
+    public static string TakeRecords()
+    {
+        lock (Gate)
+        {
+            var text = new StringBuilder();
+            foreach (var item in _recorder.Take())
+            {
+                var kind = item.Kind switch { LocalRecordItemKind.Started => "started", LocalRecordItemKind.Closed => "closed", _ => "failed" };
+                text.Append(kind).Append('\t').Append(item.MatchId).Append('\t')
+                    .Append(item.Problem is null ? Convert.ToBase64String(item.Bytes) : item.Problem.Replace('\t', ' ').Replace('\n', ' ')).Append('\n');
+            }
+            return text.ToString();
+        }
+    }
+
+    // Replays a stored local record (base64). Returns "kind<TAB>detail". Never "verified": nobody signed it.
+    [JSExport]
+    public static string ReplayRecord(string base64)
+    {
+        var replay = LocalRecord.Replay(Convert.FromBase64String(base64));
+        return $"{replay.Kind}\t{replay.Detail}";
+    }
+
+    // The client's own hot-seat (HotSeat, MatchController, Client.Core) over the in-page server, both seats played by
+    // the simulator's bot: proves the whole client stack runs here. Returns "events<TAB>hash<TAB>phase".
+    [JSExport]
+    public static async Task<string> PlayHotSeatWithBots(string scenario, int seed)
+    {
+        var maps = ScenarioCatalog.Maps;
+        var server = new InPageServer(outbox => new Lobby(
+            ScenarioCatalog.FromContent(), () => new RandomDice(), outbox, recorder: _recorder, maps: maps, rosters: RosterMatches.FromContent(maps)));
+        return await HotSeatBots.PlayAsync(server, scenario, seed);
     }
 
     private static void Send(ConnectionId to, ServerMessage message) =>

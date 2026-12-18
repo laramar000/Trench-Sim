@@ -48,6 +48,7 @@ public static class Program
                 "cleanup" => Cleanup(setup),
                 "play" => await PlayGame.Run(setup, opengl),
                 "showcase" => await AnimationShowcase.Run(setup, opengl),
+                "web" => await WebCheck.Run(setup),
                 "upload" => await ResultsUpload.SetUp(setup.Results),
                 _ => Usage(),
             };
@@ -84,6 +85,7 @@ public static class Program
             Console.WriteLine("    7  Play Trenches                opens the game on its main menu");
             Console.WriteLine("    8  Run the full tests           adds Release and the UI checks; about 15-25 minutes");
             Console.WriteLine("    9  Animation showcase           watch every animation close up; F5 again, F6 next");
+            Console.WriteLine("    W  Browser host check           the match host as WebAssembly in Node (needs Node and the wasm-tools workload)");
             Console.WriteLine($"    U  Send results to GitHub       {(ResultsUpload.Configured ? "ON: every run's results go to GitHub for Claude" : "off: set it up once so Claude can read results")}");
             Console.WriteLine("    Q  Quit");
             Console.Write("  Type a number and press Enter: ");
@@ -131,13 +133,16 @@ public static class Program
                 case "9":
                     last = await AnimationShowcase.Run(setup, opengl);
                     break;
+                case "W":
+                    last = await WebCheck.Run(setup);
+                    break;
                 case "U":
                     last = await ResultsUpload.SetUp(setup.Results);
                     break;
                 case "Q" or "":
                     return last;
                 default:
-                    Console.WriteLine("  Please type a number from 1 to 9, U or Q.");
+                    Console.WriteLine("  Please type a number from 1 to 9, W, U or Q.");
                     continue;
             }
             setup.Pause("Press Enter to go back to the menu.");
@@ -212,7 +217,7 @@ public static class Program
 
     private static int Usage()
     {
-        Console.WriteLine("  Usage: dotnet run --project tools/TestCenter -- [tests [--full] | match [ranged|melee|ranged-1v1 ... melee-3v3, ranged-towers, melee-towers, ranged-1v1-towers ... melee-3v3-towers, ranged-trench-warfare ... melee-3v3-trench-warfare] | editor | check [<record>] | cleanup | play | showcase]");
+        Console.WriteLine("  Usage: dotnet run --project tools/TestCenter -- [tests [--full] | match [ranged|melee|ranged-1v1 ... melee-3v3, ranged-towers, melee-towers, ranged-1v1-towers ... melee-3v3-towers, ranged-trench-warfare ... melee-3v3-trench-warfare] | editor | check [<record>] | cleanup | play | showcase | web]");
         Console.WriteLine("         [--godot <path>] [--no-questions] [--opengl]");
         return 3;
     }

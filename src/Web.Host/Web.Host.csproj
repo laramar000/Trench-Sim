@@ -16,6 +16,8 @@
     <ProjectReference Include="..\Rules.Core\Rules.Core.csproj" />
     <ProjectReference Include="..\Match.Protocol\Match.Protocol.csproj" />
     <ProjectReference Include="..\Roster\Roster.csproj" />
+    <ProjectReference Include="..\Match.Client\Match.Client.csproj" />
+    <ProjectReference Include="..\Client.Core\Client.Core.csproj" />
   </ItemGroup>
 
   <!-- The wire codec reads command and event types by reflection: keep their members when trimming. -->
@@ -23,6 +25,8 @@
     <TrimmerRootAssembly Include="Rules.Core" />
     <TrimmerRootAssembly Include="Match.Protocol" />
     <TrimmerRootAssembly Include="Roster" />
+    <TrimmerRootAssembly Include="Match.Client" />
+    <TrimmerRootAssembly Include="Client.Core" />
   </ItemGroup>
 
   <!-- The in-page match host (P1): the server's transport-free Lobby and MatchHost, compiled in beside Sim. The Kestrel

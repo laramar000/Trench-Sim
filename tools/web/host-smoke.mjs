@@ -34,5 +34,19 @@ const garbage = lines(H.Receive(3, 'not json'));
 check('garbage is refused, not fatal', garbage.length === 1 && garbage[0].msg.type === 'Rejected', garbage[0]?.msg.type);
 check('tick runs', typeof H.Tick() === 'string');
 check('disconnect runs', typeof H.Disconnect(2) === 'string');
+
+// The client's own hot-seat (HotSeat, MatchController, Client.Core) over the in-page server, both seats played by the bot.
+H.TakeRecords();
+const t0 = Date.now();
+const played = (await H.PlayHotSeatWithBots('ranged', 1)).split('\t');
+check('hot-seat match plays to the end in the page', played[2] === 'Ended' && +played[0] > 50, `${played[0]} events, ${Date.now() - t0} ms`);
+const records = H.TakeRecords().split('\n').filter(Boolean).map(l => l.split('\t'));
+const closed = records.filter(r => r[0] === 'closed');
+console.log(records.filter(r => r[0] === 'failed').map(r => 'record failed: ' + r[2]).join('\n'));
+check('a marker then one local record per match', records[0]?.[0] === 'started' && closed.length === 1 && closed[0][1] === records[0][1], records.map(r => r[0]).join(','));
+const replay = H.ReplayRecord(closed[0][2]).split('\t');
+check('the local record replays as completed and says unsigned', replay[0] === 'Completed' && replay[1].startsWith('Unsigned local record.'), replay[0]);
+const bytes = Buffer.from(closed[0][2], 'base64').toString('utf8').replace('"signed":false', '"signed":true');
+check('a record claiming to be signed is refused', H.ReplayRecord(Buffer.from(bytes).toString('base64')).startsWith('Invalid'));
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

@@ -155,6 +155,14 @@ public static class RecordVerifier
             return Invalid(VerdictReason.Malformed, "The body is not a well-formed record body.");
         }
 
+        return ReplayBody(record);
+    }
+
+    // Steps 7 to 11: the rules this build replays, the setup, every event against its stored hash, the result. Shared
+    // with LocalRecord, whose records carry no signature; what a Completed verdict from here proves is stated by the
+    // caller, never by this method.
+    internal static RecordVerdict ReplayBody(MatchRecordBody record)
+    {
         // 7. The rules this build replays. Never verify a record under rules other than its own.
         var engine = record.Engine;
         if (engine.RulesVersion != RecordFormat.RulesVersion

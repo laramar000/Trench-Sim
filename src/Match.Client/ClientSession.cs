@@ -13,7 +13,7 @@ public sealed class ClientSession : IAsyncDisposable
 {
     public const string SubProtocol = "trench-sim.v2";
 
-    private readonly ClientWebSocket _socket;
+    private readonly WebSocket _socket;
     private readonly Channel<ServerMessage> _answers = Channel.CreateUnbounded<ServerMessage>();
     private readonly SemaphoreSlim _requests = new(1, 1);
     private readonly SemaphoreSlim _sending = new(1, 1);
@@ -31,7 +31,7 @@ public sealed class ClientSession : IAsyncDisposable
     private Task _receiving = Task.CompletedTask;
     private HttpMessageInvoker? _invoker;
 
-    private ClientSession(ClientWebSocket socket, MatchMirror mirror)
+    private ClientSession(WebSocket socket, MatchMirror mirror)
     {
         _socket = socket;
         Mirror = mirror;
@@ -132,6 +132,16 @@ public sealed class ClientSession : IAsyncDisposable
             throw;
         }
         var session = new ClientSession(socket, mirror ?? new MatchMirror()) { _invoker = invoker };
+        session._receiving = Task.Run(session.ReceiveLoopAsync);
+        return session;
+    }
+
+    // A session over a socket that is already open: the in-page server's loopback in the browser build (docs/web.md),
+    // where there is no network. Everything else, the receive loop included, is as for a connection made here.
+    public static ClientSession Attach(WebSocket open, MatchMirror? mirror = null)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        var session = new ClientSession(open, mirror ?? new MatchMirror());
         session._receiving = Task.Run(session.ReceiveLoopAsync);
         return session;
     }
