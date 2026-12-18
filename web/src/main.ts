@@ -4,6 +4,7 @@ import { Overlay } from './overlay';
 import { Ui } from './ui';
 import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
+import { animationSpeed, setAnimationSpeed } from './store';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -29,6 +30,8 @@ async function main(): Promise<void> {
     view = v;
     window.trenches.view = v;
     ui.update(v);
+    // The new events' beats, before the redraw: the redraw poses models from them at once.
+    board.animator.schedule(v.anim);
     if (v.scene) {
       const key = JSON.stringify(v.scene);
       if (key !== sceneKey) {
@@ -45,6 +48,8 @@ async function main(): Promise<void> {
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
       if (a.a === 'new') { await begin(last); return view; }
+      // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
+      if (a.a !== 'hover' && a.a !== 'tick') board.animator.finish();
       return render(parseView(await host.PlayAct(JSON.stringify(a))));
     });
     queue = next.catch(() => undefined);
@@ -59,6 +64,7 @@ async function main(): Promise<void> {
     const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
     if (started !== 'ok') return started;
     board.reset();
+    host.GameSpeed(speedChoice.value);
     sceneKey = '';
     fitted = false;
     const bot = Number(params.get('bot') ?? 0);
@@ -76,6 +82,13 @@ async function main(): Promise<void> {
     menu.show('home');
   });
   window.trenches = { board, host, view, act };
+  const speedChoice = document.getElementById('anim') as HTMLSelectElement;
+  speedChoice.value = animationSpeed();
+  speedChoice.addEventListener('change', () => {
+    setAnimationSpeed(speedChoice.value);
+    host.GameSpeed(speedChoice.value);
+    board.animator.finish();
+  });
 
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
   board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
@@ -93,7 +106,7 @@ async function main(): Promise<void> {
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });
-  setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
+  setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined && !board.animator.busy) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
 
   // A link with ?scenario= goes straight to a match (the page checks use it); otherwise the menu opens.
   if (params.has('scenario')) {

@@ -41,6 +41,8 @@ export interface PlayView {
   mines: { status: string; ready: boolean; note: string; area: { x0: number; y0: number; x1: number; y1: number }; shapes: { id: string; x: number; y: number; dud: boolean }[] } | null;
   hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
   feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
+  /** The beats of the new events in this reply (sent once). */
+  anim?: import('./animation').AnimIn;
 }
 
 // The menu's data and the roster builder's view (P4): Client.Core's MenuInfo and RosterPage as JSON.

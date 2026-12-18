@@ -114,6 +114,7 @@ public static partial class Host
         try
         {
             _game = await WebGame.StartAsync(_recorder, scenario, seed);
+            _game.Speed = _speed;
             return "ok";
         }
         catch (Exception problem)
@@ -167,6 +168,19 @@ public static partial class Host
         }
     }
 
+    // How fast the battlefield plays what happened: "full", "fast" or "off" (display only).
+    [JSExport]
+    public static void GameSpeed(string speed)
+    {
+        _speed = speed switch { "fast" => Client.Core.AnimationSpeed.Fast, "off" => Client.Core.AnimationSpeed.Off, _ => Client.Core.AnimationSpeed.Full };
+        if (_game is not null)
+        {
+            _game.Speed = _speed;
+        }
+    }
+
+    private static Client.Core.AnimationSpeed _speed = Client.Core.AnimationSpeed.Full;
+
     // The menu's data (P4): the scenarios with their maps, the credits and the version line, as JSON.
     [JSExport]
     public static string MenuInfo() => WebMenu.InfoJson();
@@ -179,6 +193,7 @@ public static partial class Host
         {
             _game = await WebGame.StartAsync(_recorder, scenario, seed, map.Length == 0 ? null : map,
                 rosterOne.Length == 0 ? null : rosterOne, rosterTwo.Length == 0 ? null : rosterTwo);
+            _game.Speed = _speed;
             return "ok";
         }
         catch (Exception problem)

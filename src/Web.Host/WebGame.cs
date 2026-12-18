@@ -58,10 +58,73 @@ internal sealed class WebGame
     // The match screen's logic (Client.Core/PlayScreen): what to draw, and the player's actions as clicks, keys and buttons.
     public PlayScreen Screen => _screen ??= new PlayScreen(_hot);
 
+    // Animation (web P5): the beats the new events of an update play, from the client's own Choreography. Sent once with the
+    // view that first shows those events; hover and tick views carry none. Display only.
+    private int _lastSeq = -1;
+    private BoardScene? _drawnBefore;
+
+    public AnimationSpeed Speed { get; set; } = AnimationSpeed.Full;
+
+    // A new match remembers nothing of the last one (as BoardView.NewMatch does).
+    public void ForgetPlayback()
+    {
+        _lastSeq = -1;
+        _drawnBefore = null;
+    }
+
     public string ViewJson()
     {
         Screen.Sync();
-        return JsonSerializer.Serialize(Screen.View(), Options);
+        var view = Screen.View();
+        var anim = PlanAnimation();
+        var json = JsonSerializer.Serialize(view, Options);
+        // The animation rides along as one more key, so the view's own shape is unchanged.
+        return anim is null ? json : json[..^1] + ",\"anim\":" + JsonSerializer.Serialize(anim, Options) + "}";
+    }
+
+    private AnimView? PlanAnimation()
+    {
+        var snap = _hot.Controller.Snapshot();
+        var log = snap.Log;
+        var newest = log.Count == 0 ? 0 : log[^1].Seq;
+        var before = _drawnBefore;
+        if (_lastSeq >= 0 && newest < _lastSeq)
+        {
+            return null;
+        }
+        var first = _lastSeq < 0;
+        var jump = newest - _lastSeq > 20;
+        var from = _lastSeq;
+        _lastSeq = newest;
+        _drawnBefore = snap.Board;
+        if (first || jump || newest == from)
+        {
+            return first || jump ? new AnimView { Skip = true } : null;
+        }
+        var fresh = log.Where(l => l.Seq > from).ToList();
+        if (fresh.Count == 0)
+        {
+            return null;
+        }
+        var plan = Choreography.Of(fresh, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null, Speed);
+        return new AnimView
+        {
+            Length = plan.Length,
+            Beats = [.. plan.Beats.Select(b => new BeatView
+            {
+                Kind = b.Kind.ToString(),
+                Start = b.Start,
+                Seconds = b.Seconds,
+                Model = b.Model.Value,
+                Other = b.Other?.Value,
+                Hit = b.Hit,
+                Path = b.Motion is { } m ? [.. m.Path.Select(p => new PointView(p.X, p.Y))] : null,
+                Charging = b.Motion?.Charging?.Value,
+                From = b.From is { } f ? new PointView(f.X, f.Y) : null,
+                At = b.At is { } a ? new PointView(a.X, a.Y) : null,
+                Size = b.Size,
+            })],
+        };
     }
 
     // One action from the page, as JSON {"a": "...", ...}. Returns the view after the server's answer has come back.
@@ -158,4 +221,26 @@ internal sealed class WebGame
 
         public override void Write(Utf8JsonWriter writer, ModelId value, JsonSerializerOptions options) => writer.WriteStringValue(value.Value);
     }
+}
+
+internal sealed class AnimView
+{
+    public bool Skip { get; set; }
+    public double Length { get; set; }
+    public List<BeatView> Beats { get; set; } = [];
+}
+
+internal sealed class BeatView
+{
+    public string Kind { get; set; } = "";
+    public double Start { get; set; }
+    public double Seconds { get; set; }
+    public string Model { get; set; } = "";
+    public string? Other { get; set; }
+    public bool Hit { get; set; }
+    public List<PointView>? Path { get; set; }
+    public string? Charging { get; set; }
+    public PointView? From { get; set; }
+    public PointView? At { get; set; }
+    public double Size { get; set; }
 }

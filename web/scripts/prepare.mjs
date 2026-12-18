@@ -28,8 +28,20 @@ const files = [];
 })(path.join(pub, 'content'));
 fs.writeFileSync(path.join(pub, 'content/manifest.json'), JSON.stringify(files));
 
-// Art: the Godot project's assets, linked (P6 replaces this with compressed copies).
+// Art: the Godot project's assets with every figure's textures re-encoded as lossless WebP (tools/web/optimise_assets.py,
+// P6: 73 MiB -> 27 MiB, not one pixel changed). The result is kept in web/.assets-cache (about 12 minutes to make once;
+// delete the folder to make it again). WEB_ASSETS=link serves client/assets as they are instead.
 const link = path.join(pub, 'assets');
 fs.rmSync(link, { recursive: true, force: true });
-fs.symlinkSync(path.join(root, 'client/assets'), link, 'dir');
-console.log(`prepared: ${files.length} content files, wasm, assets link`);
+const cache = path.resolve(here, '../.assets-cache');
+let art = 'optimised';
+if (process.env.WEB_ASSETS === 'link') {
+  fs.symlinkSync(path.join(root, 'client/assets'), link, 'dir');
+  art = 'linked';
+} else {
+  if (!fs.existsSync(path.join(cache, 'catalog.json'))) {
+    execFileSync('python3', ['-I', path.join(root, 'tools/web/optimise_assets.py'), cache], { stdio: 'inherit' });
+  }
+  fs.symlinkSync(cache, link, 'dir');
+}
+console.log(`prepared: ${files.length} content files, wasm, ${art} assets`);

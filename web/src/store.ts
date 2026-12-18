@@ -36,3 +36,11 @@ export function playChoices(): PlayChoices {
 export function savePlayChoices(choices: PlayChoices): void {
   write('trenches.play', JSON.stringify(choices));
 }
+
+// How fast the battlefield plays what happened: full, fast or off.
+export function animationSpeed(): string {
+  const v = read('trenches.anim');
+  return v === 'fast' || v === 'off' ? v : 'full';
+}
+
+export function setAnimationSpeed(speed: string): void { write('trenches.anim', speed); }

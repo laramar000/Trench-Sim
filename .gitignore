@@ -26,3 +26,4 @@ ui-check-results/
 test-results/
 __pycache__/
 tools/art/.makehuman/
+web/.assets-cache

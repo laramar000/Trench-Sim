@@ -46,6 +46,7 @@
   #menu .grid { display: flex; flex-wrap: wrap; gap: 6px; } #menu .row { display: flex; gap: 6px; margin: 4px 0; } #menu .grow { flex: 1; text-align: left; }
   #menu .small { font-size: 12px; opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: 15px; }
   #tomenu { position: fixed; right: 332px; bottom: 14px; display: none; } body:not(.menu).playing #tomenu { display: block; }
+  #anim { position: fixed; right: 332px; bottom: 48px; display: none; font: inherit; font-size: 12px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
   body.menu #view, body.menu .panel, body.menu #tomenu { display: none !important; }
   #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; background: #14110d; }
   #status.done { display: none; }
@@ -67,6 +68,7 @@
 <div id="end" class="panel"></div>
 <div id="menu"></div>
 <button id="tomenu">Menu</button>
+<select id="anim" title="Animations"><option value="full">Animations: full</option><option value="fast">Animations: fast</option><option value="off">Animations: off</option></select>
 <div id="status">Loading the rules engine…</div>
 <script type="module" src="/src/main.ts"></script>
 </body>

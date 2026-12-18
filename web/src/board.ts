@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
 import type { Model, Rect, Scene, Terrain } from './types';
+import { Animator, type Unit } from './animation';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
 // x along the table, z down it (the table's y), height up. Decoration only: nothing here decides anything.
@@ -33,6 +34,9 @@ export class Board {
   private readonly labels = new CSS2DRenderer();
   private readonly facing = new Map<string, number>();
   private readonly lastAt = new Map<string, { x: number; y: number }>();
+  /** Every model drawn now, as the animator poses it. */
+  private units = new Map<string, Unit>();
+  readonly animator: Animator;
   private readonly picks: { id: string; x: number; y: number; radius: number; standing: number }[] = [];
   private readonly ray = new THREE.Raycaster();
   /** The model picked by clicking its base (display only: picking decides nothing). */
@@ -54,6 +58,7 @@ export class Board {
     sun.position.set(-20, 40, 10);
     this.stage.add(sun);
     this.stage.add(this.content);
+    this.animator = new Animator(this.stage);
     const overlay = this.labels.domElement;
     overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
@@ -76,7 +81,7 @@ export class Board {
       const key = at ? `${Math.round(at.x * 10)},${Math.round(at.y * 10)}` : '';
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
-    this.renderer.setAnimationLoop(() => { this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); });
   }
 
   async load(): Promise<void> {
@@ -117,6 +122,7 @@ export class Board {
     for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
     this.links(group, scene);
     this.facings(scene);
+    this.units = new Map();
     await Promise.all([...scene.models.map((m) => this.model(group, scene, m, true)), ...scene.fallen.map((m) => this.model(group, scene, m, false))]);
     if (token !== this.sceneToken) return;
     this.stage.remove(this.content);
@@ -124,6 +130,7 @@ export class Board {
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.content = group;
     this.stage.add(group);
+    this.animator.bind(this.units);
     this.mark();
   }
 
@@ -175,8 +182,14 @@ export class Board {
     }
   }
 
+  /** Where a model is drawn right now (for the page's checks): its place, facing and how far it has tipped over. */
+  poseOf(id: string): { x: number; z: number; yaw: number; tilt: number } | null {
+    const u = this.units.get(id);
+    return u ? { x: u.group.position.x, z: u.group.position.z, yaw: u.pivot.rotation.y, tilt: -u.copy.rotation.x / (Math.PI / 2) } : null;
+  }
+
   /** A new match: nothing of the last one is remembered. */
-  reset(): void { this.facing.clear(); this.lastAt.clear(); this.selected = null; }
+  reset(): void { this.facing.clear(); this.lastAt.clear(); this.selected = null; this.animator.reset(); }
 
   private label(group: THREE.Object3D, text: string, x: number, y: number, z: number, cls = 'tag'): void {
     const div = document.createElement('div');
@@ -332,53 +345,57 @@ export class Board {
     const seat = SEAT[m.seat];
     const standing = m.standing;
     const lying = !onTable || m.status === 'down';
+    // The unit sits where the model stands; everything of it is drawn relative to that, so the animator moves it whole.
+    const unit = new THREE.Group();
+    unit.position.set(m.x, standing, m.y);
+    group.add(unit);
     if (onTable) {
       // The base: a dark disc with a seat-coloured rim (decoration; the rules' radius).
       const base = new THREE.Mesh(new THREE.CylinderGeometry(m.radius, m.radius, 0.06, 28), new THREE.MeshLambertMaterial({ color: grimdark(seat) }));
-      base.position.set(m.x, standing + 0.03, m.y);
-      group.add(base);
+      base.position.set(0, 0.03, 0);
+      unit.add(base);
       this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
-      this.label(group, marks, m.x, standing + (lying ? 0.7 : 1.5), m.y, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
+      this.label(unit, marks, 0, lying ? 0.7 : 1.5, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;
     const figure = entry ? await this.figure(entry.file) : null;
     const tall = entry?.height ?? 1.1;
-    if (!figure) {
-      this.stats.plain++;
-      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.7, m.radius * 0.7, tall, 12), new THREE.MeshLambertMaterial({ color: seat }));
-      mesh.position.set(m.x, standing + tall / 2, m.y);
-      group.add(mesh);
-      return;
-    }
-    this.stats.figures++;
-    const copy = figure.clone(true);
-    copy.traverse((o) => {
-      if (!(o instanceof THREE.Mesh)) return;
-      const own = (o.material as THREE.ShaderMaterial).clone();
-      const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
-      if (o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent')) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
-      if (!onTable) colour.multiplyScalar(0.45).setW(1);   // a body that fell: darkened, as the Godot client draws it
-      o.material = own;
-    });
-    const box = new THREE.Box3().setFromObject(copy);
-    const size = box.getSize(new THREE.Vector3());
-    const k = size.y > 0 ? tall / size.y : 1;
-    copy.scale.setScalar(k);
     const yaw = this.facing.get(m.id) ?? Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
     // A pivot at the feet, turned to face: tipping the figure backwards inside it lays it on its back where it stood.
     const pivot = new THREE.Group();
-    copy.position.y = -box.min.y * k;
-    pivot.add(copy);
-    pivot.position.set(m.x, standing + 0.06, m.y);
+    pivot.position.set(0, 0.06, 0);
     pivot.rotation.y = yaw;
-    if (lying) {
-      copy.rotation.x = -Math.PI / 2;
-      copy.position.y = Math.min(size.z * k, 0.45) / 2 + 0.02;
-      copy.position.z = (tall * 0.45);
+    unit.add(pivot);
+    let copy: THREE.Object3D, standY: number, lyingY: number, lyingZ: number;
+    if (!figure) {
+      this.stats.plain++;
+      copy = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.7, m.radius * 0.7, tall, 12), new THREE.MeshLambertMaterial({ color: seat }));
+      standY = tall / 2; lyingY = m.radius * 0.7; lyingZ = 0;
+    } else {
+      this.stats.figures++;
+      copy = figure.clone(true);
+      copy.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const own = (o.material as THREE.ShaderMaterial).clone();
+        const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
+        if (o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent')) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
+        if (!onTable) colour.multiplyScalar(0.45).setW(1);   // a body that fell: darkened, as the Godot client draws it
+        o.material = own;
+      });
+      const box = new THREE.Box3().setFromObject(copy);
+      const size = box.getSize(new THREE.Vector3());
+      const k = size.y > 0 ? tall / size.y : 1;
+      copy.scale.setScalar(k);
+      standY = -box.min.y * k;
+      lyingY = Math.min(size.z * k, 0.45) / 2 + 0.02;
+      lyingZ = tall * 0.45;
     }
-    group.add(pivot);
+    pivot.add(copy);
+    copy.position.y = lying ? lyingY : standY;
+    if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

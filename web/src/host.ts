@@ -8,6 +8,7 @@ export interface Host {
   GameScene(): string;
   PlayView(): string;
   PlayAct(action: string): Promise<string>;
+  GameSpeed(speed: string): void;
   MenuInfo(): string;
   GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string): Promise<string>;
   RosterCheck(text: string, name: string): string;
