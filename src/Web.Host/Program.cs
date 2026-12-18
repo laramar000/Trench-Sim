@@ -106,6 +106,41 @@ public static partial class Host
         return await HotSeatBots.PlayAsync(server, scenario, seed);
     }
 
+    // A hot-seat match the page can look at (P2). Starts one (replacing any), returns "ok" or why not.
+    [JSExport]
+    public static async Task<string> GameStart(string scenario, int seed)
+    {
+        try
+        {
+            _game = await WebGame.StartAsync(_recorder, scenario, seed);
+            return "ok";
+        }
+        catch (Exception problem)
+        {
+            return problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    // Lets the bot play up to n commands so the table fills. Returns the number sent.
+    [JSExport]
+    public static async Task<int> GameBot(int commands) => _game is null ? -1 : await _game.BotAsync(commands);
+
+    // The board now (BoardScene as JSON), or "" before a game starts.
+    [JSExport]
+    public static string GameScene()
+    {
+        try
+        {
+            return _game?.SceneJson() ?? "";
+        }
+        catch (Exception problem)
+        {
+            return "ERROR " + problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    private static WebGame? _game;
+
     private static void Send(ConnectionId to, ServerMessage message) =>
         Out.Append(to.Value).Append('\t').Append(Encoding.UTF8.GetString(Codec.Encode(message))).Append('\n');
 

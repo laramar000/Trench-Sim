@@ -1,0 +1,41 @@
+import type { Scene } from './types';
+
+// The .NET WebAssembly host (src/Web.Host): the rules engine, the server's match logic and the client's own logic.
+export interface Host {
+  Start(): string;
+  GameStart(scenario: string, seed: number): Promise<string>;
+  GameBot(commands: number): Promise<number>;
+  GameScene(): string;
+}
+
+export async function loadHost(base: string, progress: (text: string) => void): Promise<Host> {
+  progress('Loading the rules engine…');
+  const { dotnet } = await import(/* @vite-ignore */ `${base}wasm/_framework/dotnet.js`);
+  const runtime = await dotnet.create();
+  const fs = runtime.Module.FS;
+  progress('Loading the rules data…');
+  const files: string[] = await (await fetch(`${base}content/manifest.json`)).json();
+  const made = new Set<string>();
+  const mkdirs = (dir: string) => {
+    let at = '';
+    for (const part of dir.split('/').filter(Boolean)) {
+      at += `/${part}`;
+      if (!made.has(at)) { try { fs.mkdir(at); } catch { /* exists */ } made.add(at); }
+    }
+  };
+  await Promise.all(files.map(async (name) => {
+    const bytes = new Uint8Array(await (await fetch(`${base}content/${name}`)).arrayBuffer());
+    mkdirs(`/content/${name.split('/').slice(0, -1).join('/')}`);
+    fs.writeFile(`/content/${name}`, bytes);
+  }));
+  const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName);
+  const host = exports.Host as Host;
+  if (host.Start() !== 'ok') throw new Error('The match host did not start.');
+  return host;
+}
+
+export function readScene(host: Host): Scene {
+  const text = host.GameScene();
+  if (!text || text.startsWith('ERROR')) throw new Error(text || 'No game started.');
+  return JSON.parse(text) as Scene;
+}

@@ -48,5 +48,12 @@ const replay = H.ReplayRecord(closed[0][2]).split('\t');
 check('the local record replays as completed and says unsigned', replay[0] === 'Completed' && replay[1].startsWith('Unsigned local record.'), replay[0]);
 const bytes = Buffer.from(closed[0][2], 'base64').toString('utf8').replace('"signed":false', '"signed":true');
 check('a record claiming to be signed is refused', H.ReplayRecord(Buffer.from(bytes).toString('base64')).startsWith('Invalid'));
+// The board the page draws (P2): a game the bot fills, read back as the client's BoardScene JSON.
+check('a viewable game starts', (await H.GameStart('ranged', 1)) === 'ok');
+check('the bot plays commands into it', (await H.GameBot(60)) === 60);
+const board = JSON.parse(H.GameScene());
+check('the board has a table, zones, terrain and models', board.width > 0 && board.zones.length === 2 && board.terrain.length > 0 && board.models.length > 0,
+  `${board.width}x${board.depth}, ${board.terrain.length} terrain, ${board.models.length} models`);
+check('every model names its type and seat', board.models.every(m => m.type && (m.seat === 'one' || m.seat === 'two') && m.radius > 0));
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

@@ -43,3 +43,15 @@ Decisions:
 - The raw `Host.Receive/Tick/Disconnect` facade stays (a second, separate Lobby for tools and a possible online client in the page); hot-seat goes through `InPageServer`.
 
 Not done: a real browser (Playwright) run of any of this; the bot in the page draws different moves than on x64 (LINQ), which is harmless here and noted above.
+
+## P2 first slice: the web client and a static board (2026-12-18)
+
+`web/` is the page: Vite + TypeScript + three.js (`npm install`, then `npm run prepare-assets -- <publish-dir>` fills `web/public` with the WebAssembly host, the rules content and a link to `client/assets`, then `npx vite`). `?scenario=<name>&seed=<n>&bot=<commands>` picks the match; the bot plays that many commands so a table exists to look at (real play comes in P3).
+
+What is there:
+- **Host facade** (`Web.Host/WebGame.cs`): `GameStart(scenario, seed)` runs the client's own `HotSeat` over the in-page server, `GameBot(n)` lets the bot send n commands, `GameScene()` returns the client's `BoardScene` as JSON (camelCase, enums as words, ids as strings). The browser build needs a `DefaultJsonTypeInfoResolver` in the options as well (options alone are not enough once the app is trimmed).
+- **Board** (`web/src/board.ts`): ground (catalog texture, tiled), zones tinted by seat, terrain boxes at the rules' heights with the catalog textures, trenches as dark recesses (real pits wait), objectives, mines, craters, gas, bases with a grimdark seat rim, and the painted figures from the catalog at their catalog heights, facing the table's middle. Orbit camera. Nothing decides anything.
+- **PSX shader** (`web/src/psx.ts`): a port of `psx_figure.gdshader` (vertex snap, affine textures, colour steps and dither, grimdark grade, glowing texels, `fade`); the Accent parts take the seat colour. The figures carry a 16-bone ragdoll skeleton: for now each skinned mesh is drawn as a plain mesh in the bind pose (poses and ragdoll come with P5).
+- **Checks:** `tools/web/host-smoke.mjs` (now 15 checks, with the board JSON) and `tools/web/page-check.mjs <publish-dir> [scenario]` (Vite + Playwright Chromium on software GL: the page starts, every model has its figure, the picture is not blank, no script or shader errors). Run here on `ranged`, `ranged-towers` and `melee-trench-warfare`: PASS.
+
+Looked at (software GL, Chromium): the `ranged` table with figures on bases, a Rifleman up close in the PSX look. Not done yet: towers are plain boxes (no ladders or platforms drawn), trenches are not pits, no labels, no selection or clicking, models do not turn, Down models are laid over crudely, no fallen bodies, and the art is served from the Godot assets folder uncompressed (about 69 MB; P6).
