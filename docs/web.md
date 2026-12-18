@@ -126,6 +126,22 @@ connection dropped (the controller reconnects by itself) with "Rejoin now" when 
 the guest's connection through a proxy (words on both pages, reconnect by itself), reloads the page and rejoins twice (the
 token is replaced each time), and rejoins a made-up code. Not in the page: the signed record (the hosted server keeps it).
 
+### Fly.io (the simplest host)
+
+Fly gives the server a secure address of its own, so no domain name or Caddy is needed. It needs an account with a card.
+From the repository root, with `flyctl` installed (https://fly.io/docs/flyctl/install/):
+
+```bash
+fly auth signup
+fly apps create trenches-match
+fly volumes create match_data --size 1 --region ams --app trenches-match
+fly deploy --config deploy/fly.toml --dockerfile deploy/Dockerfile --ha=false
+```
+
+Use your own app name in all four commands and in `deploy/fly.toml`. The page then connects to
+`wss://<app name>.fly.dev/match`. Keep to one machine (`--ha=false`; two would split the matches). `fly logs` shows the server,
+`fly status` shows it running. Not run here (no Fly account in the session).
+
 ### Hosting
 
 `deploy/` has the server as a container: `deploy/Dockerfile` (publishes `src/Match.Server`, data in a volume at `/data`) and

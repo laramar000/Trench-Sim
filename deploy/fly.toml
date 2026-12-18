@@ -1,0 +1,24 @@
+# The match server on Fly.io. Run every command from the repository root (see docs/web.md, "Fly.io").
+# Change "trenches-match" to a name nobody else has: the address becomes wss://<name>.fly.dev/match
+app = "trenches-match"
+primary_region = "ams"
+
+[build]
+  dockerfile = "Dockerfile"
+
+# Matches live in the server's memory, so there must be exactly one machine, and it must never be stopped to save money.
+[http_service]
+  internal_port = 5080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+# Records and the signing key survive restarts here.
+[mounts]
+  source = "match_data"
+  destination = "/data"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
