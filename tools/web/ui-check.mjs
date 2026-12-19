@@ -136,6 +136,13 @@ try {
   });
   check('the log rows are compact: number, mark, a coloured verb, the newest marked, a click points out the models', rows.rows > 0 && rows.seqs && rows.newest && rows.left && rows.hasStatus && (rows.verbs === 0 || rows.coloured), JSON.stringify(rows));
 
+  const dressing = await page.evaluate(() => {
+    const b = window.trenches.board; let dressed = 0, lumps = 0, scenery = 0;
+    b.content.traverse((o) => { if (o.isInstancedMesh) lumps += o.count; else if (o.isMesh && o.material?.vertexColors) { dressed++; if (o.geometry.boundingBox === null) o.geometry.computeBoundingBox(); if (o.geometry.boundingBox.max.y > 8) scenery++; } });
+    return { dressed, lumps, scenery, pieces: window.trenches.view.scene.terrain.filter((t) => t.depth === 0).length, fog: !!b.stage.fog, bg: b.stage.background.getHexString() };
+  });
+  check('the terrain is dressed (ruins, sandbags, wire, ladders), with ruins round the table and a mud-shade background', dressing.dressed >= dressing.pieces && dressing.lumps > 0 && dressing.scenery >= 1 && dressing.fog && dressing.bg === '382b1f', JSON.stringify(dressing));
+
   // 3c. The rest of the Godot client's controls: arrows pan, a double-click centres and then zooms, F1, text size, high contrast, the Menu's keys.
   const cam = () => page.evaluate(() => { const b = window.trenches.board; return { tx: b.controls.target.x, tz: b.controls.target.z, d: b.camera.position.distanceTo(b.controls.target) }; });
   const before = await cam();

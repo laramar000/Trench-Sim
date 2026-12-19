@@ -2860,7 +2860,7 @@ public partial class BoardView : SubViewportContainer
         _environment.Environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color,
-            BackgroundColor = new Color(0.17f, 0.18f, 0.19f),
+            BackgroundColor = new Color(0.22f, 0.17f, 0.12f), // a mud shade behind the table (2026-12-19, Jason): the web page uses the same
             AmbientLightSource = Godot.Environment.AmbientSource.Color,
             AmbientLightColor = new Color(0.70f, 0.72f, 0.78f),
             AmbientLightEnergy = 0.5f,

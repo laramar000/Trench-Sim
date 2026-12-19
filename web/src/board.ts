@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Pieces, ladder, rough, ruin, sandbags, scenery, spread, tower as towerDress } from './dress';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -51,7 +52,8 @@ export class Board {
   constructor(readonly canvas: HTMLCanvasElement, private readonly base: string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.stage.background = new THREE.Color(0x2b2e30); // the Godot client's plain colour behind the table (0.17, 0.18, 0.19); no skybox in either
+    this.stage.fog = new THREE.Fog(0x382b1f, 45, 170); // haze toward the mud colour, so the ruins round the table fade
+    this.stage.background = new THREE.Color(0x382b1f); // a mud shade behind the table, the same as the Godot client's (0.22, 0.17, 0.12)
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -224,6 +226,7 @@ export class Board {
     await this.ground(group, scene);
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
+    group.add(scenery(scene.width, scene.depth));
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
@@ -320,7 +323,7 @@ export class Board {
   }
 
   /** High contrast draws black behind the table, as the Godot client does. */
-  setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x2b2e30); }
+  setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x382b1f); this.stage.fog = new THREE.Fog(on ? 0x000000 : 0x382b1f, 45, 170); }
 
   mark(): void {
     if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }
@@ -442,24 +445,37 @@ export class Board {
     const file = this.fileOf(key);
     const trench = t.depth > 0;
     const top = trench ? 0 : Math.max(t.height, 0.05);
-    for (const part of t.parts as Rect[]) {
-      if (trench) continue;   // a pit is cut into the ground
+    // The solid body the rules see (a box of the footprint, inset where the dressing stands proud), textured as before.
+    const solid = (part: Rect, height: number, inset: number, pick: boolean): void => {
       const colour = t.smoke ? 0xb0b0b0 : t.objective ? 0xb89a52 : 0x7d7566;
-      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke, opacity: t.smoke ? 0.4 : 1, depthWrite: !t.smoke });
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(part.width, top, part.depth), material);
-      mesh.position.set(part.centreX, top / 2, part.centreY);
+      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke || !pick, opacity: t.smoke ? 0.4 : pick ? 1 : 0, depthWrite: !t.smoke && pick });
+      const w = Math.max(0.05, part.width - 2 * inset), d = Math.max(0.05, part.depth - 2 * inset);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), material);
+      mesh.position.set(part.centreX, height / 2, part.centreY);
       group.add(mesh);
       this.surfaces.push(mesh);
-      if (file && !t.smoke) {
+      if (file && !t.smoke && pick) {
         this.texture(`${this.base}assets/${file}`).then((texture) => {
           const own = texture.clone();
           own.needsUpdate = true;
-          own.repeat.set(Math.max(1, part.width / 3), Math.max(1, Math.max(top, part.depth) / 3));
+          own.repeat.set(Math.max(1, w / 3), Math.max(1, Math.max(height, d) / 3));
           material.map = own;
           material.color.set(0xffffff);
           material.needsUpdate = true;
         });
       }
+    };
+    // What the piece is dressed with (decoration only: inside the footprint and under its height).
+    const roll = spread(t.id);
+    const pieces = new Pieces(roll);
+    const bags: THREE.Matrix4[] = [];
+    for (const part of t.parts as Rect[]) {
+      if (trench) continue;   // a pit is cut into the ground
+      if (t.smoke) solid(part, top, 0, true);
+      else if (tower) { solid(part, top, 0.1, true); towerDress(pieces, roll, part, top, t.ladders); }
+      else if (t.profile === 'wall') { const r = ruin(pieces, roll, part, top); solid(part, r.core, r.inset, true); }
+      else if (t.profile === 'cover') { solid(part, top, 0, false); sandbags(pieces, roll, part, top, bags); }
+      else { solid(part, top, 0, true); rough(pieces, roll, part, t.height); }
       if (tower) {
         // The platform: a deck with a low rim, so a tower reads as somewhere to stand.
         const deck = new THREE.Mesh(new THREE.BoxGeometry(part.width + 0.15, 0.12, part.depth + 0.15), new THREE.MeshLambertMaterial({ color: 0x6b5836 }));
@@ -467,13 +483,15 @@ export class Board {
         group.add(deck);
       }
     }
-    // Ladders: a thin frame on the side the rules climb at.
-    for (const l of t.ladders) {
-      const alongX = Math.abs(l.at.x - t.area.centreX) / Math.max(t.area.width / 2, 0.01) > Math.abs(l.at.y - t.area.centreY) / Math.max(t.area.depth / 2, 0.01);
-      const out = 0.08;
-      const ladder = new THREE.Mesh(new THREE.BoxGeometry(alongX ? 0.12 : 0.5, top, alongX ? 0.5 : 0.12), new THREE.MeshLambertMaterial({ color: 0xa07a3c }));
-      ladder.position.set(l.at.x + (alongX ? Math.sign(l.at.x - t.area.centreX) * out : 0), top / 2, l.at.y + (alongX ? 0 : Math.sign(l.at.y - t.area.centreY) * out));
-      group.add(ladder);
+    // Ladders: two rails and rungs on the side the rules climb at.
+    for (const l of t.ladders) ladder(pieces, t.area, l.at, top);
+    const dressing = pieces.mesh();
+    if (dressing) group.add(dressing);
+    if (bags.length) {
+      const lumps = new THREE.InstancedMesh(new THREE.SphereGeometry(0.5, 7, 5), new THREE.MeshLambertMaterial({ color: 0xffffff }), bags.length);
+      const tint = new THREE.Color();
+      bags.forEach((m, i) => { lumps.setMatrixAt(i, m); lumps.setColorAt(i, tint.setHex([0x8e7f58, 0x7f7050, 0x93855f, 0x76694a][Math.floor(roll() * 4)]).multiplyScalar(0.88 + roll() * 0.26)); });
+      group.add(lumps);
     }
     if (t.objective) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0xe8c44a, side: THREE.DoubleSide }));
