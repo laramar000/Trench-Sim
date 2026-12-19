@@ -48,11 +48,12 @@ try {
     page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/ws:\/\/localhost:5193\/.*(ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET)/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
     await page.goto(`http://localhost:${pagePort}/`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-    await page.click('[data-do=go-online]');
+    await page.click('[data-do=go-play]'); await page.click('[data-do=go-online]');
     await page.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
     return page;
   };
   const a = await open('host'), b = await open('guest');
+  await b.click('[data-do=go-connect]');
   await b.fill('[data-field=url]', `ws://localhost:${proxyPort}/match`);
   // Problems are said in words, and the page stays usable.
   await b.fill('[data-field=code]', 'NOSUCHCODE');
@@ -127,7 +128,7 @@ try {
   const before = await b.evaluate(() => ({ seat: window.trenches.view.seat, models: window.trenches.view.scene.models.length }));
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-online]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
   await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
   check('the menu offers the saved match', /\S/.test(await text(b, 'online-saved')), await text(b, 'online-saved'));
   await b.click('[data-do=rejoin-saved]');
@@ -139,7 +140,7 @@ try {
   check('the seat is saved again after a rejoin', token.length === 43, `${token.length}`);
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-online]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
   await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
   await b.click('[data-do=rejoin-saved]');
   await playing(b);
@@ -149,7 +150,7 @@ try {
   await b.evaluate(() => { const s = JSON.parse(localStorage.getItem('trenches.seat')); s.code = 'ZZZZZZ'; localStorage.setItem('trenches.seat', JSON.stringify(s)); });
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-online]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
   await b.click('[data-do=rejoin-saved]');
   await b.waitForFunction(() => /no longer on the server|\S/.test(document.querySelector('[data-id=online-note]')?.textContent ?? '') && !/Rejoining/.test(document.querySelector('[data-id=online-note]').textContent), null, { timeout: 30000 });
   check('a match the server does not have is refused in words', /\S/.test(await text(b, 'online-note')), await text(b, 'online-note'));

@@ -47,9 +47,11 @@ try {
     await page.waitForTimeout(400);
     const menu = await page.evaluate(measure);
     check(`${shape.name}: the menu does not scroll sideways`, menu.scrollW <= menu.W + 1, `scrollWidth ${menu.scrollW} of ${menu.W}`);
-    for (const [go, name] of [['go-play', 'Play'], ['go-online', 'Online'], ['go-roster', 'roster builder']]) {
+    for (const [go, name] of [['go-play', 'Play'], ['go-online', 'Online'], ['go-connect', 'Connect'], ['go-roster', 'roster builder']]) {
       await page.goto(`http://localhost:${port}/`);
       await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+      if (go === 'go-online' || go === 'go-connect') await page.click('[data-do=go-play]');
+      if (go === 'go-connect') await page.click('[data-do=go-online]');
       await page.click(`[data-do=${go}]`, { timeout: 15000 });
       await page.waitForTimeout(500);
       const pm = await page.evaluate(() => { const m = document.getElementById('menu'); const bad = [...m.querySelectorAll('button, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > window.innerWidth + 1 || r.left < -1); }).map((e) => e.dataset.do || e.dataset.field || e.tagName); return { sw: m.scrollWidth, W: window.innerWidth, bad }; });
