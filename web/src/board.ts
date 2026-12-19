@@ -69,7 +69,7 @@ export class Board {
     this.resize();
     // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
     // A finger pans like the left mouse button; two fingers pinch to zoom and turn the view.
-    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }; // two fingers zoom and pan; the view turns by Q and E, as in the Godot client
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; // as the Godot client: drag to pan (Q and E turn the view)
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };

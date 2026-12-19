@@ -1,7 +1,8 @@
 import type { Board } from './board';
 import type { Host } from './host';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
-import { highContrast, setHighContrast, setTextScale, textScale } from './store';
+import { highContrast, interfaceScale, setHighContrast, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
+import type { Sounds } from './sound';
 
 // The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
 // the connection icon and its card, the unit card as a tab, the Menu drawer with "All choices", the key sheet and the scenario card.
@@ -18,6 +19,7 @@ export interface ChromeDeps {
   view: () => PlayView | undefined;
   online: () => boolean;
   leave: () => void;
+  sounds: Sounds;
 }
 
 export class Chrome {
@@ -35,8 +37,13 @@ export class Chrome {
     el('ic-keys').addEventListener('click', toggle('keys'));
     // Settings (Menu): text size and high contrast, kept between visits.
     const size = el('textsize') as HTMLSelectElement, contrast = el('contrastbox') as HTMLInputElement;
-    const applyLook = (): void => { document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); };
-    size.value = String(textScale()); contrast.checked = highContrast(); applyLook();
+    const scale = el('uiscale') as HTMLSelectElement, sound = el('soundbox') as HTMLInputElement;
+    const applyLook = (): void => { document.documentElement.style.setProperty('--us', String(scale.value)); this.d.sounds.enabled = sound.checked; document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); };
+    size.value = String(textScale()); scale.value = String(interfaceScale()); contrast.checked = highContrast(); sound.checked = soundOn(); applyLook();
+    scale.addEventListener('change', () => { setInterfaceScale(Number(scale.value)); applyLook(); });
+    sound.addEventListener('change', () => { if (sound.checked) this.d.sounds.unlock(); setSoundOn(sound.checked); applyLook(); if (sound.checked) this.d.sounds.play('Pass'); });
+    // Browsers start sound only after a click or key; the first one unlocks it when sound is on.
+    document.addEventListener('pointerdown', () => { if (sound.checked) this.d.sounds.unlock(); }, { once: false });
     size.addEventListener('change', () => { setTextScale(Number(size.value)); applyLook(); });
     contrast.addEventListener('change', () => { setHighContrast(contrast.checked); applyLook(); });
     el('ic-scenario').addEventListener('click', toggle('scenario'));

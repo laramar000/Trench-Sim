@@ -560,6 +560,7 @@ public sealed class PlayScreen
                 Dice = l.Dice,
                 Faces = l.Faces is null ? null : [.. l.Faces.Select(f => f.Kept ? f.Value : -f.Value)],
                 Why = l.Why,
+                Sound = l.Sound?.ToString(),
             })],
         };
     }
@@ -706,6 +707,9 @@ public sealed class LogView
     public string? Dice { get; init; }
     public IReadOnlyList<int>? Faces { get; init; }
     public string? Why { get; init; }
+
+    // The short sound this event asks for (YourMove, Activation, Pass, Fail, Scoring), when the player has sound on.
+    public string? Sound { get; init; }
 }
 
 public sealed record PointView(double X, double Y);

@@ -29,7 +29,7 @@ export interface Preview {
   facts: string[]; radius: number; path: PathPoint[]; chargePath: PathPoint[]; rays: { x0: number; y0: number; x1: number; y1: number; blockedBy: string | null }[];
   left: number | null;
 }
-export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null }
+export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null; sound: string | null }
 export interface PlayView {
   rev: number; seat: string; connected: boolean; linkText: string | null; canRejoin: boolean; opponentAway: string | null; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
   activation: string | null; pending: string | null; roll: string | null; outcome: string | null; ended: boolean;

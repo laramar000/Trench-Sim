@@ -163,6 +163,28 @@ try {
   check('high contrast makes the panels solid black', rules.contrast);
   check('the Menu lists the battlefield keys', /CAMERA/.test(rules.keysText) && /Shift\+F: reset the view/.test(rules.keysText), rules.keysText.slice(0, 80));
 
+  // 3d. Sound (off until turned on; cues from the engine's events) and the interface scale.
+  const sound = await page.evaluate(async () => {
+    const t = window.trenches, q = (id) => document.getElementById(id), pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const off = t.sounds.enabled;
+    q('menubtn').click(); await pause(100);
+    const box = q('soundbox'); box.checked = true; box.dispatchEvent(new Event('change')); await pause(100);
+    const on = t.sounds.enabled; t.sounds.played.length = 0;
+    const el = q('menubody').querySelector('button'), fontBefore = getComputedStyle(q('strip')).zoom;
+    const scale = q('uiscale'); scale.value = '1.5'; scale.dispatchEvent(new Event('change')); await pause(100);
+    const zoomAfter = getComputedStyle(q('strip')).zoom, wide = q('strip').getBoundingClientRect().width;
+    scale.value = '1'; scale.dispatchEvent(new Event('change')); await pause(100);
+    const wideBefore = q('strip').getBoundingClientRect().width;
+    q('menubtn').click(); await pause(100);
+    // play on until a cue comes: the bots' matches have activations at once
+    for (let i = 0; i < 40 && t.sounds.played.length === 0; i++) { await t.host.GameBot(1); await t.act({ a: 'poll' }); await pause(150); }
+    const played = [...t.sounds.played];
+    box.checked = false; box.dispatchEvent(new Event('change'));
+    return { off, on, zoomBefore: fontBefore, zoomAfter, wide, wideBefore, played };
+  });
+  check('sound is off until turned on, then the events\' cues play', sound.off === false && sound.on === true && sound.played.length > 0, JSON.stringify(sound.played));
+  check('interface scale 150% makes the panels larger', sound.wide > sound.wideBefore * 1.4, `${sound.wideBefore} -> ${sound.wide}`);
+
   // 4. Auto-play: the bots keep playing the match on their own.
   const auto = await page.evaluate(async () => {
     const t = window.trenches;

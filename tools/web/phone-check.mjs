@@ -120,7 +120,7 @@ try {
       const after = await tip();
       check(`${shape.name}: holding a finger on terrain describes it`, !early && /\S/.test(held) && /\S/.test(after), `held: ${held.slice(0, 40)}`);
     }
-    check(`${shape.name}: one finger pans and two fingers pinch (touch settings)`, await page.evaluate(() => { const c = window.trenches.board.controls; return c.touches.ONE === 1 && c.touches.TWO === 3; }));
+    check(`${shape.name}: one finger pans and two fingers pinch and pan (touch settings)`, await page.evaluate(() => { const c = window.trenches.board.controls; return c.touches.ONE === 1 && c.touches.TWO === 2; }));
     // The log can be opened and closed again by a button.
     const hasLogButton = await page.evaluate(() => !!document.getElementById('logbtn'));
     if (shape.width < 900) check(`${shape.name}: the log has its own Log button`, hasLogButton);

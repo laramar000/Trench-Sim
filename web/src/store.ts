@@ -85,3 +85,9 @@ export function textScale(): number { const v = Number(read('trenches.text')); r
 export function setTextScale(v: number): void { write('trenches.text', String(v)); }
 export function highContrast(): boolean { return read('trenches.contrast') === '1'; }
 export function setHighContrast(on: boolean): void { write('trenches.contrast', on ? '1' : '0'); }
+
+// Interface scale (buttons and panels, apart from the text size) and sound (off unless turned on), kept between visits.
+export function interfaceScale(): number { const v = Number(read('trenches.scale')); return [1, 1.25, 1.5].includes(v) ? v : 1; }
+export function setInterfaceScale(v: number): void { write('trenches.scale', String(v)); }
+export function soundOn(): boolean { return read('trenches.sound') === '1'; }
+export function setSoundOn(on: boolean): void { write('trenches.sound', on ? '1' : '0'); }

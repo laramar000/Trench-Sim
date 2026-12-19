@@ -3,13 +3,14 @@ import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Ui } from './ui';
 import { Chrome } from './chrome';
+import { Sounds } from './sound';
 import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
 
 declare global {
-  interface Window { trenches: { board: Board; host: Host; view: PlayView; act: (a: Record<string, unknown>) => Promise<PlayView> } }
+  interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
 }
 // Absolute, so the dynamic import of the WebAssembly loader (relative to this script, not the page) finds it too.
 // The engine saves an online seat here before the server drops the old token, and forgets it when the match is over.
@@ -39,6 +40,9 @@ async function main(): Promise<void> {
   };
   let view!: PlayView;
   let chrome: Chrome | undefined;
+  const sounds = new Sounds();
+  let heardSeq = -1, wasMyMove = false;
+  const baseTitle = document.title;
   let sceneKey = '';
   let fitted = false;
   let playing = false;
@@ -50,6 +54,15 @@ async function main(): Promise<void> {
     window.trenches.view = v;
     ui.update(v);
     chrome?.update(v);
+    // Sounds for the events that are new (not the ones a first view or a catch-up brings), and "your move" when the page is not in front.
+    const newest = v.log.length ? v.log[v.log.length - 1].seq : -1;
+    if (heardSeq >= 0 && newest - heardSeq <= 20) for (const l of v.log) if (l.seq > heardSeq && l.sound) sounds.play(l.sound);
+    heardSeq = newest;
+    const mine = v.yourMove && !v.ended && !!v.seat && online;
+    const away = document.hidden || !document.hasFocus();
+    if (mine && !wasMyMove && away) sounds.play('YourMove');
+    document.title = mine && away ? `● YOUR MOVE · ${baseTitle}` : baseTitle;
+    wasMyMove = mine;
     // The new events' beats, before the redraw: the redraw poses models from them at once.
     board.animator.schedule(v.anim);
     if (v.scene) {
@@ -87,6 +100,7 @@ async function main(): Promise<void> {
     if (started !== 'ok') return started;
     board.reset();
     applySpeed();
+    heardSeq = -1; wasMyMove = false;
     document.body.classList.remove('online');
     sceneKey = '';
     fitted = false;
@@ -107,6 +121,7 @@ async function main(): Promise<void> {
   const enterMatch = async (): Promise<void> => {
     board.reset();
     applySpeed();
+    heardSeq = -1; wasMyMove = false;
     document.body.classList.add('online');
     sceneKey = '';
     fitted = false;
@@ -145,7 +160,7 @@ async function main(): Promise<void> {
   menu.cancelOnline = leaveOnline;
   // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
   chrome = new Chrome({
-    host, board, view: () => view, online: () => online,
+    host, board, sounds, view: () => view, online: () => online,
     act: (a) => { void act(a); },
     leave: () => {
       if (online) leaveOnline();
@@ -154,7 +169,7 @@ async function main(): Promise<void> {
       menu.show('home');
     },
   });
-  window.trenches = { board, host, view, act };
+  window.trenches = { board, host, view, act, sounds };
   const speedChoice = document.getElementById('anim') as HTMLSelectElement;
   speedChoice.value = animationSpeed();
   speedChoice.addEventListener('change', () => {

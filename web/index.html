@@ -102,6 +102,11 @@
   #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: calc(18px * var(--ts, 1)); background: #14110d; }
   #status.done { display: none; }
 
+  /* Interface scale (Menu): buttons and panels larger or smaller, apart from the text size. Anchored boxes scale about the point they stand on. */
+  #strip, #leftcol, #signal, #signalcard, #icons, #menupanel, #log, #feedback, #link, #mines, .sheet, #anim, #auto { zoom: var(--us, 1); }
+  #bar.anchored, #combat.anchored { transform: scale(var(--us, 1)); transform-origin: 50% 100%; }
+  #bar:not(.anchored) { transform: translateX(-50%) scale(var(--us, 1)); transform-origin: 50% 100%; }
+  #decision { transform: translate(-50%, -50%) scale(var(--us, 1)); } #banner { transform: translateX(-50%) scale(var(--us, 1)); }
   /* High contrast (Menu): solid black panels, white text, bright borders. */
   body.contrast { --fg: #fff; }
   body.contrast .panel, body.contrast #menupanel, body.contrast #log, body.contrast .sheet, body.contrast #unittab, body.contrast #tip { background: #000 !important; color: #fff; border: 1px solid #fff; }
@@ -132,7 +137,9 @@
 <div id="signalcard" class="panel"></div>
 <div id="menupanel" class="panel"><div id="menubody"></div><div id="menusettings"><h4>Settings</h4>
   <label>Text <select id="textsize"><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
+  <label>Interface <select id="uiscale"><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
   <label><input type="checkbox" id="contrastbox"> High contrast</label>
+  <label><input type="checkbox" id="soundbox"> Sound</label>
   <details id="battlekeys"><summary>Battlefield keys</summary><pre id="battlekeystext"></pre></details></div></div>
 <div id="rulesgaps" class="dialog"><div class="sheet"><button class="close" data-close="rules" aria-label="Close">×</button><div id="rulesbody"></div></div></div>
 <div id="keysheet" class="dialog"><div class="sheet"><button class="close" data-close="keys" aria-label="Close">×</button><div id="keysbody"></div></div></div>
