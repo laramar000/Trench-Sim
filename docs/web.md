@@ -184,3 +184,9 @@ rejoin then says the match is gone).
 - Touch (2026-12-19, kept small on purpose): one finger pans, two fingers pinch to zoom and turn (`controls.touches`); holding a finger
   still on terrain for half a second shows its description, and it stays until the next touch. `phone-check.mjs` also checks that the
   Play, Online and roster builder pages fit a phone's width in both shapes.
+
+## Aim view, gun effects and sweeps (2026-12-19)
+
+- **Aim view** (`Board.aimAt/leaveAim`, `aimSync` in `web/src/main.ts`): while a model is choosing a target, the backquote key or the "Aim view" button puts the camera over the shooter's right shoulder (1.9" back, 0.65" to the side, above eye height), looking at the target's chest, with a red cross-hair. The target is the one the rules have chosen (`view.preview.target`); N, P or the arrow keys change it (the engine's own target cycling), Space fires, Esc or the button leaves, and the old camera comes back. It also shows blocked shots: the sight rays and the refusal stay on screen. Display only; no rules change. Check: `tools/web/aim-check.mjs`.
+- **Gun effects** (`web/src/animation.ts`): a star flash at the muzzle (not the chest) and one pooled `PointLight` that is always in the scene (so no shader is rebuilt when a shot is fired), a bullet streak from the muzzle (a miss flies on past, wide and low), smoke and a brass case that outlive the flash on their own clock (`extras`), and a firer's kick that only leans the body. Checked in `tools/web/anim-check.mjs` on a made-up clock.
+- **Sweeps**: `tools/web/scenarios-check.mjs` opens every ranged and melee scenario and lets auto-play run; `tools/web/roster-matches-check.mjs` builds a legal roster for each faction and plays twelve matches to the end. The setup bot (`WebGame.BotAsync`) treats the bot's proposals as ranked candidates, as the simulator's Runner does.

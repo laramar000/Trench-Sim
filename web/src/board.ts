@@ -111,7 +111,7 @@ export class Board {
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
     canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.onTerrain(null, 0, 0); });
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   async load(): Promise<void> {
@@ -325,6 +325,78 @@ export class Board {
     window.setTimeout(() => { const now = performance.now(); this.pointed = this.pointed.filter((r) => { if (r.until > now) return true; r.mesh.parent?.remove(r.mesh); return false; }); }, 2600);
   }
 
+  // ---- aim view: over the shooter's shoulder, looking at the target, as XCOM does ----
+  private tween: { t0: number; seconds: number; fromPos: THREE.Vector3; fromTarget: THREE.Vector3; toPos: THREE.Vector3; toTarget: THREE.Vector3 } | null = null;
+  private aim: { shooter: string; target: string; saved: { pos: THREE.Vector3; target: THREE.Vector3; maxPolar: number } } | null = null;
+  private reticle: HTMLElement | null = null;
+
+  get aiming(): boolean { return this.aim !== null; }
+  get aimTarget(): string | null { return this.aim?.target ?? null; }
+
+  private cameraStep(): void {
+    const w = this.tween;
+    if (!w) return;
+    const p = Math.min(1, (performance.now() / 1000 - w.t0) / w.seconds), k = p * p * (3 - 2 * p);
+    this.camera.position.lerpVectors(w.fromPos, w.toPos, k);
+    this.controls.target.lerpVectors(w.fromTarget, w.toTarget, k);
+    if (p >= 1) this.tween = null;
+  }
+
+  /** Where the camera stands to look from a shooter's shoulder at a target: a little behind and to the right, above the shoulder. */
+  private shoulder(shooter: string, target: string): { pos: THREE.Vector3; look: THREE.Vector3 } | null {
+    const a = this.units.get(shooter), z = this.units.get(target);
+    if (!a || !z) return null;
+    const dx = z.x - a.x, dy = z.y - a.y, n = Math.hypot(dx, dy) || 1, fx = dx / n, fy = dy / n;
+    const eye = a.standing + 0.06 + a.tall * 0.9;
+    // Right of the firing line is (−fy, fx) seen from above with x east and y south (the table's own axes).
+    const pos = new THREE.Vector3(a.x - fx * 1.9 - fy * 0.65, eye + 0.65, a.y - fy * 1.9 + fx * 0.65);
+    const look = new THREE.Vector3(z.x, z.standing + 0.06 + z.tall * 0.55, z.y);
+    return { pos, look };
+  }
+
+  /** Enters the aim view, or moves it to another target. Returns false when either model is not on the table. */
+  aimAt(shooter: string, target: string): boolean {
+    const view = this.shoulder(shooter, target);
+    if (!view) return false;
+    if (!this.aim) {
+      this.aim = { shooter, target, saved: { pos: this.camera.position.clone(), target: this.controls.target.clone(), maxPolar: this.controls.maxPolarAngle } };
+      this.controls.enabled = false;
+      this.controls.maxPolarAngle = Math.PI * 0.62;
+      document.body.classList.add('aiming');
+      if (this.ring) this.ring.visible = false;
+    } else { this.aim.shooter = shooter; this.aim.target = target; }
+    this.tween = { t0: performance.now() / 1000, seconds: 0.45, fromPos: this.camera.position.clone(), fromTarget: this.controls.target.clone(), toPos: view.pos, toTarget: view.look };
+    return true;
+  }
+
+  /** Back to the camera the player had. */
+  leaveAim(): void {
+    const a = this.aim;
+    if (!a) return;
+    this.aim = null;
+    this.controls.enabled = true;
+    this.controls.maxPolarAngle = a.saved.maxPolar;
+    document.body.classList.remove('aiming');
+    if (this.ring) this.ring.visible = true;
+    if (this.reticle) this.reticle.style.display = 'none';
+    this.tween = { t0: performance.now() / 1000, seconds: 0.45, fromPos: this.camera.position.clone(), fromTarget: this.controls.target.clone(), toPos: a.saved.pos, toTarget: a.saved.target };
+  }
+
+  /** The cross-hair on the target's chest while aiming. */
+  private aimReticle(): void {
+    if (!this.aim) return;
+    if (!this.reticle) {
+      this.reticle = document.createElement('div');
+      this.reticle.id = 'reticle';
+      this.reticle.innerHTML = '<i></i><i></i><i></i><i></i>';
+      document.body.appendChild(this.reticle);
+    }
+    const z = this.units.get(this.aim.target);
+    const at = z ? this.project(z.x, z.standing + 0.06 + z.tall * 0.55, z.y) : null;
+    this.reticle.style.display = at ? 'block' : 'none';
+    if (at) this.reticle.style.transform = `translate(${at.x}px, ${at.y}px)`;
+  }
+
   /** High contrast draws black behind the table, as the Godot client does. */
   setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x382b1f); this.stage.fog = new THREE.Fog(on ? 0x000000 : 0x382b1f, 45, 170); }
 
@@ -349,6 +421,7 @@ export class Board {
     const holder = new THREE.Group();
     holder.position.set(p.x, p.standing, p.y);
     holder.add(ring, column);
+    holder.visible = !this.aim; // the camera stands next to it while aiming
     this.ring = holder as unknown as THREE.Mesh;
     this.content.add(holder);
   }

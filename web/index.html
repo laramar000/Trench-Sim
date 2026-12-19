@@ -81,6 +81,15 @@
   #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: calc(12px * var(--ts, 1)); line-height: 1.4; }
   #tip b { display: block; color: #f0d89a; font-size: calc(13px * var(--ts, 1)); margin-bottom: 3px; } #tip div { margin-top: 3px; }
   #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
+  #aimbtn { position: fixed; right: 8px; top: 52px; z-index: 4; display: none; }
+  body:not(.menu).playing.canaim #aimbtn { display: block; }
+  #aimhud { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); z-index: 4; display: none; background: rgba(20,16,12,0.86); border: 1px solid #8a7440; border-radius: 4px; padding: 5px 12px; font-size: calc(13px * var(--ts, 1)); text-align: center; pointer-events: none; }
+  body.aiming #aimhud { display: block; }
+  body.aiming #leftcol, body.aiming .tag, body.aiming #bar { opacity: 0.9; }
+  #reticle { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 3; display: none; pointer-events: none; }
+  #reticle i { position: absolute; background: #ff5a4a; box-shadow: 0 0 4px #ff5a4a; }
+  #reticle i:nth-child(1) { left: -22px; top: -1px; width: 14px; height: 2px; } #reticle i:nth-child(2) { left: 8px; top: -1px; width: 14px; height: 2px; }
+  #reticle i:nth-child(3) { left: -1px; top: -22px; width: 2px; height: 14px; } #reticle i:nth-child(4) { left: -1px; top: 8px; width: 2px; height: 14px; }
   #auto { position: fixed; right: 12px; bottom: 48px; display: none; font-size: calc(12px * var(--ts, 1)); background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
   body:not(.menu).playing:not(.online) #auto { display: block; }
   /* Phones and small windows (under 900 px): the log is a drawer opened by the Log button, panels use the whole width, buttons are big enough for a finger. */
@@ -165,6 +174,8 @@
 </div>
 <select id="anim" title="Animations"><option value="full">Animations: full</option><option value="fast">Animations: fast</option><option value="off">Animations: off</option></select>
 <div id="tip"></div>
+<button id="aimbtn" title="Aim over the shoulder (` key)">Aim view</button>
+<div id="aimhud"></div>
 <label id="auto" title="Developer mode: the bots play both seats, and a new match starts when one ends"><input type="checkbox" id="autobox"> Auto-play (dev)</label>
 <div id="status">Loading the rules engine…</div>
 <script type="module" src="/src/main.ts"></script>

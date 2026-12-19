@@ -158,10 +158,11 @@ try {
   await page.mouse.dblclick(spot.x, spot.y); await page.waitForTimeout(300);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
+  const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
   await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(300);
   const zoomed = await cam();
-  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed]));
+  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore]));
   const rules = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);

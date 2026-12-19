@@ -75,8 +75,35 @@ async function main(): Promise<void> {
     }
     board.setSelected(v.selected);
     overlay.draw(v);
+    aimSync(v);
     return v;
   };
+  // ---- aim view: the camera over the shooter's shoulder, looking at the target the rules have chosen (N and P change it) ----
+  const aimbtn = document.getElementById('aimbtn') as HTMLButtonElement, aimhud = document.getElementById('aimhud')!;
+  let aimShooter: string | null = null;
+  const aimSync = (v: PlayView): void => {
+    const legal = v.targets.filter((t) => !t.refusal);
+    document.body.classList.toggle('canaim', (v.isTarget && !!v.selected && legal.length > 0 && !v.ended) || board.aiming);
+    if (!board.aiming) return;
+    if (!v.isTarget || v.selected !== aimShooter || v.ended) { board.leaveAim(); aimShooter = null; return; }
+    const t = v.preview?.target ?? null;
+    if (t && t !== board.aimTarget) board.aimAt(aimShooter!, t);
+    const n = legal.findIndex((x) => x.model === board.aimTarget);
+    aimhud.textContent = `Aim view · ${aimShooter!.toUpperCase()} at ${(board.aimTarget ?? '').toUpperCase()}${legal.length > 1 && n >= 0 ? ` (${n + 1} of ${legal.length})` : ''} · N / P or ← → change target · ${v.preview?.legal === false ? 'this shot is refused' : 'Space fires'} · Esc leaves`;
+  };
+  const enterAim = async (): Promise<void> => {
+    const v = view;
+    if (!v?.scene || !v.isTarget || !v.selected || board.aiming) return;
+    const legal = v.targets.filter((t) => !t.refusal);
+    const pick = v.preview?.target ?? legal[0]?.model;
+    if (!pick) return;
+    aimShooter = v.selected;
+    if (!v.preview?.target) { const m = v.scene.models.find((x) => x.id === pick); if (m) await act({ a: 'click', x: m.x, y: m.y, shift: false }); }
+    const now = view;
+    const t = now.preview?.target ?? pick;
+    if (!board.aimAt(aimShooter, t)) aimShooter = null; else aimSync(now);
+  };
+  aimbtn.addEventListener('click', () => { if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); });
   let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: '', rosterOne: '', rosterTwo: '' };
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
@@ -268,8 +295,14 @@ async function main(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (!playing || e.ctrlKey || e.metaKey || e.altKey || status.className !== 'done') return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-    const handled = /^[a-zA-Z0-9?+=_-]$/.test(e.key) || ['F1', 'F2', 'Home', ' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
+    const handled = /^[a-zA-Z0-9?+=_`-]$/.test(e.key) || ['F1', 'F2', 'Home', ' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
     if (!handled) return;
+    // The aim view: the backquote key opens and closes it; inside it the arrows change target (the rules' N and P) and Esc leaves it.
+    if (e.key === '`') { e.preventDefault(); if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); return; }
+    if (board.aiming) {
+      if (e.key === 'Escape') { e.preventDefault(); board.leaveAim(); aimShooter = null; return; }
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); void act({ a: 'key', k: e.key === 'ArrowRight' ? 'n' : 'p', shift: false }); return; }
+    }
     // Esc closes the key sheet or scenario card, and (with nothing being chosen) the log drawer, then the Menu; the game sees it otherwise.
     if (e.key === 'Escape' && chrome?.escape(view?.mode === 'None' && !view?.autoEnd)) { e.preventDefault(); return; }
     // Page keys: ?, G, U, F, Shift+F, Home, Q, E, T, + and -, F2.

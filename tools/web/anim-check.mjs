@@ -112,6 +112,39 @@ try {
     return longest;
   });
   check('Off does not hold the board', off === 0, `${off}`);
+  // A shot's gun effects, on a made-up clock: flash and light at the muzzle, a streak that flies (wide on a miss), a kick that
+  // leaves the firer where it stands, smoke and a spent case that outlive the flash; all gone once it is over.
+  const gun = await page.evaluate(async () => {
+    const t = window.trenches, a = t.board.animator, ms = t.view.scene.models;
+    a.finish();
+    const shooter = ms.find((m) => m.seat === 'one'), target = ms.find((m) => m.seat === 'two');
+    let clock = 500; a.now = () => clock; a.timeScale = 1;
+    const base = { path: null, charging: null, from: null, at: null, size: 1, other: target.id };
+    const run = (hit) => {
+      a.finish(); clock += 10;
+      a.schedule({ skip: false, length: 0.8, beats: [
+        { ...base, hit, kind: 'MuzzleFlash', start: 0, seconds: 0.16, model: shooter.id },
+        { ...base, hit, kind: 'Tracer', start: 0.03, seconds: 0.3, model: shooter.id },
+        { ...base, hit, kind: 'Recoil', start: 0, seconds: 0.4, model: shooter.id },
+      ] });
+      const out = {}; const t0 = clock;
+      clock = t0 + 0.04; a.frame(); out.flash = a.fx.children.length; out.light = a.glow.intensity;
+      const isStreak = (c) => c.type === 'Mesh' && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop === 0.022;
+      const streaks = a.fx.children.filter(isStreak);
+      out.streak = streaks.length === 1 && streaks[0].visible;
+      clock = t0 + 0.2; a.frame(); const s2 = a.fx.children.find(isStreak);
+      out.end = s2 ? s2.position.toArray() : null; out.kickLean = a.units.get(shooter.id).pivot.rotation.x;
+      out.stayed = Math.hypot(a.units.get(shooter.id).group.position.x - shooter.x, a.units.get(shooter.id).group.position.z - shooter.y);
+      clock = t0 + 0.30; a.frame(); out.smoke = a.fx.children.length;
+      clock = t0 + 5; a.frame(); a.frame(); out.after = a.fx.children.length; out.lightAfter = a.glow.intensity;
+      return out;
+    };
+    return { hit: run(true), miss: run(false), target: { x: target.x, y: target.y } };
+  });
+  check('a shot flashes at the muzzle with a light and a streak', gun.hit.flash >= 2 && gun.hit.light > 1 && gun.hit.streak, JSON.stringify(gun.hit));
+  check('the firer kicks back but stays where it stands', gun.hit.kickLean < -0.05 && gun.hit.stayed < 0.001, `lean ${gun.hit.kickLean?.toFixed(3)} moved ${gun.hit.stayed}`);
+  check('smoke and a case outlive the flash', gun.hit.smoke >= 2, `${gun.hit.smoke} effects at 0.3 s`);
+  check('every gun effect and the light are gone afterwards', gun.hit.after === 0 && gun.hit.lightAfter === 0 && gun.miss.after === 0, JSON.stringify([gun.hit.after, gun.hit.lightAfter, gun.miss.after]));
   check('no script or shader errors', problems.length === 0, problems.slice(0, 3).join(' | '));
   await browser.close();
 } finally { vite.kill(); }
