@@ -30,6 +30,8 @@ const COLOUR = {
   bag: [0x8e7f58, 0x7f7050, 0x93855f, 0x76694a],
   rubble: [0x77705f, 0x6b6453, 0x837b69],
   rust: [0x6e4b33, 0x5d4030],
+  concrete: [0x7d7b73, 0x73716a, 0x86837a],
+  tarp: [0x4b4f3a, 0x42462f],
   wire: [0x2f2f2f],
   mud: [0x3b2e21, 0x45372a],
 };
@@ -362,6 +364,87 @@ export function scenery(width: number, depth: number): THREE.Group {
     const z = side === 0 ? -margin - between(roll, 2, 22) : side === 1 ? depth + margin + between(roll, 4, 24) : between(roll, -4, depth + 14);
     tree(x, z, between(roll, 3.5, 7.5));
   }
+
+  // More landmarks (decoration only): a concrete bunker, a water tower, a collapsed bridge, a wrecked field gun and a burnt-out tank hulk.
+  const free = (x: number, z: number, radius: number): boolean => !buildings.some((b) => Math.hypot(b.x - x, b.z - z) < radius + 6);
+  const spot = (radius: number, tries = 30): { x: number; z: number } | null => {
+    for (let i = 0; i < tries; i++) {
+      const side = Math.floor(roll() * 3);
+      const x = side === 0 ? between(roll, -30, width + 30) : side === 1 ? -margin - between(roll, 5, 26) : width + margin + between(roll, 5, 26);
+      const z = side === 0 ? -margin - between(roll, 6, 30) : between(roll, -4, depth + 10);
+      if (free(x, z, radius)) { buildings.push({ x, z }); return { x, z }; }
+    }
+    return null;
+  };
+  const bunker = (x: number, z: number, yaw: number) => {
+    const w = 8, d = 5, h = 2.4;
+    const at = (lx: number, ly: number, lz: number) => ({ x: x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, y: ly, z: z - Math.sin(yaw) * lx + Math.cos(yaw) * lz });
+    const put = (pal: Palette, bw: number, bh: number, bd: number, lx: number, ly: number, lz: number, tilt = 0) => { const q = at(lx, ly, lz); p.box(pal, bw, bh, bd, q.x, q.y, q.z, yaw, tilt); };
+    put('concrete', w, h, d, 0, h / 2, 0);
+    put('concrete', w + 0.5, 0.35, d + 0.5, 0, h + 0.1, 0);
+    put('dark', 3.2, 0.45, 0.14, 0, h * 0.62, d / 2 + 0.04);          // firing slit
+    put('dark', 1.2, 1.7, 0.14, w / 2 - 1.3, 0.85, d / 2 + 0.04);      // door
+    put('rust', 1.3, 1.8, 0.1, w / 2 - 1.3, 0.9, d / 2 + 0.12, 0.2);  // door leaf hanging open
+    for (let i = 0; i < 9; i++) { const q = at(-w / 2 + 0.5 + i * (w - 1) / 8, h + 0.5, between(roll, -d / 4, d / 4)); p.lump('bag', 1.1, 0.45, 0.7, q.x, q.y, q.z, yaw); }
+    for (let i = 0; i < 6; i++) { const q = at(between(roll, -w, w), 0.2, d / 2 + between(roll, 0.5, 2)); p.lump('rubble', between(roll, 0.4, 1), between(roll, 0.25, 0.5), between(roll, 0.4, 0.9), q.x, q.y, q.z); }
+    put('concrete', 0.3, 0.5, d, -w / 2 + 0.2, h + 0.5, 0, 0.25);      // a cracked corner
+  };
+  const waterTower = (x: number, z: number) => {
+    const h = 11, r = 2.2;
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) p.rod('timber', 0.22, h, x + dx * 1.6, h / 2, z + dz * 1.6, 'y', 6);
+    for (const y of [3.2, 6.6, 9.6]) for (const [dx, dz, ax] of [[0, -1.6, 'x'], [0, 1.6, 'x'], [-1.6, 0, 'z'], [1.6, 0, 'z']] as const) p.rod('timber', 0.1, 3.4, x + dx, y, z + dz, ax, 5);
+    p.rod('rust', r, 3.4, x, h + 1.7, z, 'y', 12);
+    for (const y of [h + 0.7, h + 2.7]) { const g = new THREE.TorusGeometry(r + 0.05, 0.08, 4, 14); g.rotateX(Math.PI / 2); p.cone('dark', g, x, y, z); }
+    const roof = new THREE.ConeGeometry(r + 0.5, 1.6, 12);
+    p.cone('timber', roof, x, h + 4.2, z, 0);
+    p.box('dark', 0.5, 1.4, 0.1, x + r - 0.1, h + 1.0, z, 0, 0.5);       // a torn hole
+    p.rod('rust', 0.12, 4.5, x + 2.6, h - 1, z, 'y', 5);                  // the spout pipe
+    p.box('plank', 0.35, h - 1, 0.12, x + 1.9, (h - 1) / 2 + 0.3, z - 1.8, 0.3);   // a ladder strip
+  };
+  const bridge = (x: number, z: number, yaw: number) => {
+    const span = 16, wd = 4;
+    const at = (lx: number, ly: number, lz: number) => ({ x: x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, y: ly, z: z - Math.sin(yaw) * lx + Math.cos(yaw) * lz });
+    const put = (pal: Palette, bw: number, bh: number, bd: number, lx: number, ly: number, lz: number, tilt = 0, roll2 = 0) => { const q = at(lx, ly, lz); p.box(pal, bw, bh, bd, q.x, q.y, q.z, yaw, tilt, roll2); };
+    for (const side of [-1, 1]) {
+      put('stone', 3.2, 4.6, wd + 0.6, side * (span / 2), 2.3, 0);
+      put('stone', 3.6, 0.4, wd + 1, side * (span / 2), 4.8, 0);
+    }
+    put('stone', 5.5, 0.5, wd, -span / 2 + 3.6, 4.5, 0, 0.0);
+    put('stone', 4.2, 0.5, wd, span / 2 - 3.2, 3.6, 0, -0.55);             // a deck slab dropped to the water side
+    put('stone', 3.6, 0.5, wd, 0.6, 1.1, 0, 0.35, 0.1);                    // a slab fallen in the gap
+    for (const lz of [-wd / 2, wd / 2]) {
+      put('rust', 7, 0.28, 0.28, -2.5, 4.9, lz, 0.2);                      // twisted girders
+      put('rust', 5.5, 0.28, 0.28, 3.5, 3.3, lz, -0.65);
+    }
+    for (let i = 0; i < 8; i++) { const q = at(between(roll, -5, 5), 0.2, between(roll, -wd / 2, wd / 2)); p.lump('rubble', between(roll, 0.6, 1.5), between(roll, 0.4, 0.9), between(roll, 0.6, 1.3), q.x, q.y, q.z); }
+  };
+  const fieldGun = (x: number, z: number, yaw: number) => {
+    p.rod('timber', 0.9, 0.16, x - 0.9, 0.9, z, 'z', 10);                  // a wheel
+    p.rod('timber', 0.9, 0.16, x + 0.9, 0.9, z, 'z', 10);
+    p.rod('dark', 0.1, 1.9, x, 0.9, z, 'x', 5);
+    p.box('rust', 0.5, 0.5, 1.3, x, 1.2, z, yaw);
+    p.rod('rust', 0.22, 4.2, x + Math.sin(yaw) * 2.2, 1.5, z + Math.cos(yaw) * 2.2, 'z', 8);     // the barrel
+    p.box('rust', 2.4, 0.3, 0.1, x, 1.6, z - 0.7, yaw, 0.2);               // a bent shield
+    for (let i = 0; i < 5; i++) p.rod('rust', 0.11, 0.55, x + between(roll, 1.2, 3), 0.28, z + between(roll, -1.5, 1.5), 'y', 6);   // spent shells
+  };
+  const tankHulk = (x: number, z: number, yaw: number) => {
+    const at = (lx: number, ly: number, lz: number) => ({ x: x + Math.cos(yaw) * lx + Math.sin(yaw) * lz, y: ly, z: z - Math.sin(yaw) * lx + Math.cos(yaw) * lz });
+    const put = (pal: Palette, bw: number, bh: number, bd: number, lx: number, ly: number, lz: number, tilt = 0) => { const q = at(lx, ly, lz); p.box(pal, bw, bh, bd, q.x, q.y, q.z, yaw, tilt); };
+    put('rust', 7.5, 1.7, 3.6, 0, 1.4, 0);                                  // the hull
+    for (const side of [-1, 1]) { put('dark', 8.6, 0.9, 0.9, 0, 0.9, side * 2.0, side * 0.04); put('rust', 8.6, 0.2, 0.9, 0, 1.55, side * 2.0, 0.06); }
+    put('rust', 3.4, 1.2, 3, -1.2, 2.7, 0, 0.12);                           // a turret knocked askew
+    put('dark', 2.2, 0.35, 0.12, -1.2, 2.8, 1.55);                          // its scorched hatch
+    p.rod('rust', 0.16, 3.6, at(1.6, 2.9, 0).x, 2.9, at(1.6, 2.9, 0).z, 'x', 6);   // a bent gun
+    for (let i = 0; i < 5; i++) { const q = at(between(roll, -4, 4), 0.2, between(roll, -2.6, 2.6)); p.lump('rubble', between(roll, 0.5, 1.2), between(roll, 0.3, 0.7), between(roll, 0.5, 1.1), q.x, q.y, q.z); }
+  };
+  const turn = (): number => roll() * Math.PI * 2;
+  for (const [make, radius] of [
+    [(x: number, z: number) => bunker(x, z, turn()), 6], [(x: number, z: number) => bunker(x, z, turn()), 6],
+    [(x: number, z: number) => waterTower(x, z), 5], [(x: number, z: number) => waterTower(x, z), 5],
+    [(x: number, z: number) => bridge(x, z, turn()), 10], [(x: number, z: number) => bridge(x, z, turn()), 10],
+    [(x: number, z: number) => fieldGun(x, z, turn()), 4], [(x: number, z: number) => fieldGun(x, z, turn()), 4], [(x: number, z: number) => fieldGun(x, z, turn()), 4],
+    [(x: number, z: number) => tankHulk(x, z, turn()), 7], [(x: number, z: number) => tankHulk(x, z, turn()), 7],
+  ] as const) { const at = spot(radius); if (at) make(at.x, at.z); }
   const mesh = p.mesh();
   if (mesh) group.add(mesh);
   return group;
