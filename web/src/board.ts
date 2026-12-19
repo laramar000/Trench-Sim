@@ -68,24 +68,39 @@ export class Board {
     window.addEventListener('resize', () => this.resize());
     this.resize();
     // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
+    // A finger pans like the left mouse button; two fingers pinch to zoom and turn the view.
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };
-    canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+    // A finger cannot hover: holding it still on terrain for half a second shows what the piece is, until the next touch.
+    let hold: ReturnType<typeof setTimeout> | null = null;
+    const stopHold = (): void => { if (hold) { clearTimeout(hold); hold = null; } };
+    canvas.addEventListener('pointerdown', (e) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (e.pointerType !== 'touch') return;
+      this.onTerrain(null, 0, 0);
+      stopHold();
+      const x = e.clientX, y = e.clientY;
+      hold = setTimeout(() => { hold = null; const at = this.pointAt(x, y); if (at && !at.model) this.onTerrain(this.terrainAt(at.x, at.y), x, y); }, 500);
+    });
+    canvas.addEventListener('pointercancel', stopHold);
     canvas.addEventListener('pointerup', (e) => {
+      stopHold();
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
       if (e.button === 2) this.onRightClick();
       else if (e.button === 0) { const at = this.pointAt(e.clientX, e.clientY); if (at) this.onClick(at, e.shiftKey); }
     });
     let hoverAt = '';
     canvas.addEventListener('pointermove', (e) => {
-      if (e.buttons !== 0) return;
+      if (hold && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 8) stopHold();
+      if (e.pointerType === 'touch' || e.buttons !== 0) return;
       const at = this.pointAt(e.clientX, e.clientY);
       this.onTerrain(at && !at.model ? this.terrainAt(at.x, at.y) : null, e.clientX, e.clientY);
       const key = at ? `${Math.round(at.x * 10)},${Math.round(at.y * 10)}` : '';
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
-    canvas.addEventListener('pointerleave', () => this.onTerrain(null, 0, 0));
+    canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.onTerrain(null, 0, 0); });
     this.renderer.setAnimationLoop(() => { this.animator.frame(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 

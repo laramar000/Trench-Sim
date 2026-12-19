@@ -47,6 +47,14 @@ try {
     await page.waitForTimeout(400);
     const menu = await page.evaluate(measure);
     check(`${shape.name}: the menu does not scroll sideways`, menu.scrollW <= menu.W + 1, `scrollWidth ${menu.scrollW} of ${menu.W}`);
+    for (const [go, name] of [['go-play', 'Play'], ['go-online', 'Online'], ['go-roster', 'roster builder']]) {
+      await page.goto(`http://localhost:${port}/`);
+      await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+      await page.click(`[data-do=${go}]`, { timeout: 15000 });
+      await page.waitForTimeout(500);
+      const pm = await page.evaluate(() => { const m = document.getElementById('menu'); const bad = [...m.querySelectorAll('button, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > window.innerWidth + 1 || r.left < -1); }).map((e) => e.dataset.do || e.dataset.field || e.tagName); return { sw: m.scrollWidth, W: window.innerWidth, bad }; });
+      check(`${shape.name}: the ${name} page fits the width`, pm.sw <= pm.W + 1 && pm.bad.length === 0, `scrollWidth ${pm.sw} of ${pm.W}; off: ${pm.bad.slice(0, 5).join(', ')}`);
+    }
     // Then a match: the bot plays until a model can act.
     await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=7&bot=40`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
@@ -89,6 +97,30 @@ try {
       const sel = await page.evaluate(() => window.trenches.view.selected);
       check(`${shape.name}: a tap selects a model`, sel === tap.id, `wanted ${tap.id}, selected ${sel}`);
     }
+    // Holding a finger still on terrain for half a second shows what the piece is, and it stays after the finger lifts.
+    const spot = await page.evaluate(() => {
+      const b = window.trenches.board, W = window.innerWidth, H = window.innerHeight;
+      for (let y = H * 0.2; y < H * 0.8; y += 12) for (let x = 10; x < W - 10; x += 12) {
+        if (document.elementFromPoint(x, y)?.id !== 'view') continue;
+        const at = b.pointAt(x, y);
+        if (at && !at.model && b.terrainAt(at.x, at.y)) return { x, y };
+      }
+      return null;
+    });
+    if (!spot) check(`${shape.name}: holding a finger on terrain describes it`, true, '(NOT TESTED: no terrain piece in reach on screen)');
+    else {
+      const cdp = await ctx.newCDPSession(page);
+      const tip = () => page.evaluate(() => { const e = document.getElementById('tip'); return getComputedStyle(e).display !== 'none' ? e.textContent : ''; });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: spot.x, y: spot.y }] });
+      const early = await tip();
+      await page.waitForTimeout(700);
+      const held = await tip();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(200);
+      const after = await tip();
+      check(`${shape.name}: holding a finger on terrain describes it`, !early && /\S/.test(held) && /\S/.test(after), `held: ${held.slice(0, 40)}`);
+    }
+    check(`${shape.name}: one finger pans and two fingers pinch (touch settings)`, await page.evaluate(() => { const c = window.trenches.board.controls; return c.touches.ONE === 1 && c.touches.TWO === 3; }));
     // The log can be opened and closed again by a button.
     const hasLogButton = await page.evaluate(() => !!document.getElementById('logbtn'));
     if (shape.width < 900) check(`${shape.name}: the log has its own Log button`, hasLogButton);

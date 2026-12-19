@@ -181,3 +181,6 @@ rejoin then says the match is gone).
   start, a real tap selects a model. Not seen on a real phone.
 - The online check's connection-cut step failed here only because its publish folder held an older game core (built before the
   connection words existed); republished, it passes in full. Publish fresh before running it.
+- Touch (2026-12-19, kept small on purpose): one finger pans, two fingers pinch to zoom and turn (`controls.touches`); holding a finger
+  still on terrain for half a second shows its description, and it stays until the next touch. `phone-check.mjs` also checks that the
+  Play, Online and roster builder pages fit a phone's width in both shapes.
