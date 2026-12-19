@@ -12,7 +12,7 @@ export interface StartRequest {
 
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-type Screen = 'home' | 'play' | 'online' | 'roster' | 'credits';
+type Screen = 'home' | 'play' | 'online' | 'roster' | 'credits' | 'settings';
 
 export class Menu {
   private readonly root = document.getElementById('menu') as HTMLElement;
@@ -61,8 +61,13 @@ export class Menu {
   }
 
   private draw(): void {
-    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), roster: () => this.rosterScreen(), credits: () => this.credits() }[this.screen]();
+    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings() }[this.screen]();
+    // The Settings controls live in the match Menu; the main menu's Settings page borrows them (and gives them back before it redraws).
+    const sets = document.getElementById('menusettings');
+    if (sets) document.getElementById('menupanel')!.appendChild(sets);
     this.root.innerHTML = `<div class="page" data-screen="${this.screen}">${body}</div>`;
+    const slot = document.getElementById('homesettings');
+    if (slot && sets) slot.appendChild(sets);
   }
 
   private static b(label: string, id: string, extra = '', cls = '', enabled = true): string {
@@ -72,8 +77,12 @@ export class Menu {
   // ---- home and credits ----
 
   private home(): string {
-    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Play Online', 'go-online', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
+    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Play Online', 'go-online', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
       <p class="small">${esc(this.info.version)}</p>`;
+  }
+
+  private settings(): string {
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Settings</h2><div id="homesettings"></div>`;
   }
 
   private credits(): string {
@@ -247,6 +256,7 @@ export class Menu {
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;
+      case 'go-settings': this.go('settings'); break;
       case 'start': void this.begin(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;

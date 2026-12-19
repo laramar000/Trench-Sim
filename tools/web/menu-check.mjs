@@ -30,7 +30,10 @@ try {
   const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
   const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
 
-  check('the main menu opens with Play, Play Online, Build Your Own Roster and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Play Online|Build Your Own Roster|Credits');
+  check('the main menu opens with Play, Play Online, Build Your Own Roster, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Play Online|Build Your Own Roster|Settings|Credits');
+  await click('[data-do=go-settings]');
+  check('Settings holds text size, interface scale, high contrast and sound, and Back returns', (await page.locator('#menu #homesettings #textsize, #menu #homesettings #uiscale, #menu #homesettings #contrastbox, #menu #homesettings #soundbox').count()) === 4);
+  await click('[data-do=go-home]');
   await click('[data-do=go-credits]');
   check('Credits says the project is unofficial', (await page.textContent('#menu')).includes('unofficial'));
   await click('[data-do=go-home]');
