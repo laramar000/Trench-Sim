@@ -1,4 +1,4 @@
-# Publishes the static web release (web/release) to GitHub Pages. Runs when this file changes on the working branch (a push
+# Publishes the static web release (web/release) to GitHub Pages. Runs when this file, the page (web/), the engine (src/) or the content change on the working branch (a push
 # runs the workflow from its own branch) and by hand once it is on the default branch (Actions tab > "Publish web page" >
 # Run workflow). Turn Pages on first: Settings > Pages > Source: GitHub Actions. The deploy step also needs the branch
 # allowed: Settings > Environments > github-pages > Deployment branches (the default branch is allowed; this one is not).
@@ -10,6 +10,9 @@ on:
     branches: [claude/adoring-hamilton-s5yohc]
     paths:
       - .github/workflows/web-pages.yml
+      - web/**
+      - src/**
+      - content/**
 permissions:
   contents: read
   pages: write
