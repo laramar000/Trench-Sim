@@ -228,4 +228,29 @@ public sealed class PlayScreenTests
         Assert.True(player.Attacks >= 1 || scenario == "ranged-towers", $"no attack was made in {scenario}: placed {player.Placed}, moves {player.Moves}, dashes {player.Dashes}, ends {player.Ends}, decisions {player.Decisions}, steps {steps}; {view.Status}");
         Assert.True(view.Ended, $"stopped early at step {steps}: {view.Status} | {view.Phase} | mode {view.Mode} | {string.Join(" / ", view.Lines)} | bar {string.Join(", ", view.Bar.Items.Select(i => i.Label))} | stalls {player.Stalls}");
     }
+
+    // The match screen's furniture (the Godot client's connection icon, unit tab, key sheet and scenario card), as the page reads it.
+    [Fact]
+    public async Task TheViewCarriesTheConnectionTheUnitTabTheKeySheetAndTheScenarioCard()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var server = new InPageServer(outbox => new Lobby(ScenarioCatalog.FromContent(), () => new Rules.Core.Dice.RandomDice(), outbox, recorder: new LocalRecorder()));
+        await using var hot = await HotSeat.StartAsync(() => Controller(server), "melee", null, timeout.Token);
+        while (hot.One.Snapshot().Code is null || hot.Two.Snapshot().Seat is null)
+        {
+            await Task.Delay(5, timeout.Token);
+        }
+        var screen = new PlayScreen(hot);
+        var view = screen.View();
+        Assert.Equal(3, view.Link.Bars);
+        Assert.Equal("Connected", view.Link.Word);
+        Assert.Contains(view.Link.Details, l => l.StartsWith("Server: inpage://", StringComparison.Ordinal));
+        Assert.False(string.IsNullOrEmpty(view.Panel.Tab));
+        var options = new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web);
+        using var keys = System.Text.Json.JsonDocument.Parse(PlayScreen.KeySheetJson(options));
+        Assert.Equal(KeySheet.Groups.Count, keys.RootElement.GetProperty("groups").GetArrayLength());
+        using var card = System.Text.Json.JsonDocument.Parse(screen.ScenarioCardJson(options));
+        Assert.Equal(ScenarioCard.Title, card.RootElement.GetProperty("title").GetString());
+        Assert.True(card.RootElement.GetProperty("lines").GetArrayLength() > 0);
+    }
 }

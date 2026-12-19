@@ -1,0 +1,189 @@
+import type { Board } from './board';
+import type { Host } from './host';
+import type { KeySheetData, PlayView, ScenarioCardData } from './types';
+
+// The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
+// the connection icon and its card, the unit card as a tab, the Menu drawer with "All choices", the key sheet and the scenario card.
+// Only one of the Menu, the log, the key sheet and the scenario card is open at a time. What they say comes from Client.Core.
+type Open = 'menu' | 'log' | 'keys' | 'scenario' | null;
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const el = (id: string) => document.getElementById(id)!;
+
+export interface ChromeDeps {
+  host: Host;
+  board: Board;
+  act: (a: Record<string, unknown>) => void;
+  view: () => PlayView | undefined;
+  online: () => boolean;
+  leave: () => void;
+}
+
+export class Chrome {
+  private open: Open = null;
+  private unitOpen = false;
+  private signalOpen = false;
+  private keysBuilt = false;
+  private readonly shown = new Map<string, string>();
+  private scenarioText = '';
+
+  constructor(private readonly d: ChromeDeps) {
+    const toggle = (what: Exclude<Open, null>) => () => this.setOpen(this.open === what ? null : what);
+    el('logbtn').addEventListener('click', toggle('log'));
+    el('menubtn').addEventListener('click', toggle('menu'));
+    el('ic-keys').addEventListener('click', toggle('keys'));
+    el('ic-scenario').addEventListener('click', toggle('scenario'));
+    el('ic-centre').addEventListener('click', () => this.centreOnSelected());
+    el('ic-fit').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.fit(s); });
+    el('ic-reset').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.resetView(s); });
+    el('unittab').addEventListener('click', () => this.setUnit(!this.unitOpen));
+    el('signal').addEventListener('click', () => this.setSignal(!this.signalOpen));
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const close = t.closest('[data-close]') as HTMLElement | null;
+      if (close) { this.setOpen(null); return; }
+      if (t.closest('.dialog') && !t.closest('.sheet')) { this.setOpen(null); return; } // a click on the dark outside closes it
+      const go = (t.closest('[data-go]') as HTMLElement | null)?.dataset.go;
+      if (go === 'keys' || go === 'scenario') this.setOpen(go);
+      else if (go === 'leave') { this.setOpen(null); this.d.leave(); }
+      else if (go === 'switch') this.d.act({ a: 'switch' });
+      else if (go === 'copy') void this.copyCode();
+      const row = (t.closest('[data-row]') as HTMLElement | null)?.dataset.row;
+      if (row) this.centreOnTerrain(row);
+    });
+  }
+
+  get current(): Open { return this.open; }
+
+  setOpen(what: Open): void {
+    this.open = what;
+    const b = document.body.classList;
+    b.toggle('logopen', what === 'log');
+    b.toggle('menuopen', what === 'menu');
+    b.toggle('keysopen', what === 'keys');
+    b.toggle('scenarioopen', what === 'scenario');
+    el('logbtn').classList.toggle('on', what === 'log');
+    el('menubtn').classList.toggle('on', what === 'menu');
+    el('ic-keys').classList.toggle('on', what === 'keys');
+    el('ic-scenario').classList.toggle('on', what === 'scenario');
+    if (what === 'keys') this.buildKeys();
+    if (what === 'scenario') this.refreshScenario();
+  }
+
+  /** Esc with nothing being chosen: the key sheet or the scenario card, then the log drawer or the Menu. Returns whether it was used. */
+  escape(idle: boolean): boolean {
+    if (this.open === 'keys' || this.open === 'scenario') { this.setOpen(null); return true; }
+    if (!idle) return false;
+    if (this.open) { this.setOpen(null); return true; }
+    if (this.signalOpen) { this.setSignal(false); return true; }
+    return false;
+  }
+
+  /** Keys that belong to the page, not the game. Returns whether the key was taken. */
+  key(e: KeyboardEvent): boolean {
+    const v = this.d.view();
+    if (e.key === 'F2') { this.d.act({ a: 'switch' }); return true; }
+    if (e.key === '?') { this.setOpen(this.open === 'keys' ? null : 'keys'); return true; }
+    if (e.key === 'g' || e.key === 'G') { this.setOpen(this.open === 'scenario' ? null : 'scenario'); return true; }
+    if (this.open === 'keys' || this.open === 'scenario') return true; // a dialog is open: nothing reaches the game
+    if (e.key === 'u' || e.key === 'U') { this.setUnit(!this.unitOpen); return true; }
+    if (!v?.scene) return false;
+    switch (e.key) {
+      case 'f': this.d.board.fit(v.scene); return true;
+      case 'F': this.d.board.resetView(v.scene); return true;
+      case 'Home': this.centreOnSelected(); return true;
+      case 'q': case 'Q': this.d.board.turn(-1); return true;
+      case 'e': case 'E': this.d.board.turn(1); return true;
+      case 't': case 'T': this.d.board.toggleTop(); return true;
+      case '+': case '=': this.d.board.zoom(0.85); return true;
+      case '-': case '_': this.d.board.zoom(1 / 0.85); return true;
+    }
+    return false;
+  }
+
+  private centreOnSelected(): void {
+    const v = this.d.view();
+    if (!v?.scene) return;
+    const m = v.selected ? v.scene.models.find((x) => x.id === v.selected) : undefined;
+    if (m) this.d.board.centreAt(m.x, m.y); else this.d.board.centre(v.scene);
+  }
+
+  private centreOnTerrain(id: string): void {
+    const t = this.d.view()?.scene?.terrain.find((x) => x.id === id);
+    if (!t) return;
+    this.setOpen(null);
+    this.d.board.centreAt(t.area.centreX, t.area.centreY);
+  }
+
+  private setUnit(open: boolean): void {
+    this.unitOpen = open;
+    const v = this.d.view();
+    if (v) this.update(v);
+  }
+
+  private setSignal(open: boolean): void {
+    this.signalOpen = open;
+    el('signalcard').style.display = open ? 'block' : 'none';
+  }
+
+  private put(id: string, html: string): void {
+    if (this.shown.get(id) === html) return;
+    this.shown.set(id, html);
+    el(id).innerHTML = html;
+  }
+
+  private async copyCode(): Promise<void> {
+    try {
+      const code = (JSON.parse(this.d.host.OnlineStatus() || '{}') as { code?: string }).code;
+      if (code) await navigator.clipboard.writeText(code);
+    } catch { /* the browser refused: the code is on the waiting screen too */ }
+  }
+
+  update(v: PlayView): void {
+    // The connection icon: three bars, fewer when slow, a cross when the match has no connection.
+    const bars = v.link.bars;
+    const svg = bars < 0
+      ? '<svg viewBox="0 0 24 24"><path class="cross" d="M5 5L19 19M19 5L5 19"/></svg>'
+      : `<svg viewBox="0 0 24 24">${[[3, 15, 6], [10, 10, 11], [17, 4, 17]].map(([x, y, h], i) => `<rect class="bar${i < bars ? '' : ' off'}" x="${x}" y="${y}" width="4" height="${h}" rx="1"/>`).join('')}</svg>`;
+    this.put('signal', svg);
+    el('signal').classList.toggle('warn', bars >= 0 && bars < 3);
+    const details = v.link.details.join('\n');
+    el('signal').title = `${details}\nClick for these details on a card.`;
+    this.put('signalcard', v.link.details.map((l, i) => `<div${i === 0 ? ' class="word"' : ''}>${esc(l)}</div>`).join(''));
+
+    // The unit card: a tab; opened (click or U) it holds the unit's lines.
+    const refusal = !this.unitOpen && v.panel.refusal ? ` <span class="red">· ${esc(v.panel.refusal)}</span>` : '';
+    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab)}${refusal}`);
+    const card = el('card');
+    const lines = this.unitOpen ? v.panel.lines.map((l, i) => `<div${i === 0 ? ' class="head"' : ''}>${esc(l)}</div>`).join('') : '';
+    this.put('card', lines);
+    card.style.display = lines ? 'block' : 'none';
+
+    // The Menu: every choice the rules offer now (the decisions have their own card in the middle), and the rest.
+    const hints = v.hints.map((h) => `<button data-a='${esc(JSON.stringify({ a: 'hint', i: h.index })).replace(/'/g, '&#39;')}'>${esc(h.label)}</button>`).join('');
+    const code = this.d.online() ? '<button data-go="copy">Copy code</button>' : '';
+    const seat = !this.d.online() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
+    this.put('menubody',
+      `<h4>All choices</h4>${hints || '<div class="none">No choices wait for you now.</div>'}${v.notYetOffered ? `<div class="none">${esc(v.notYetOffered)}</div>` : ''}` +
+      `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button id="tomenu" data-go="leave">Leave the match</button>`);
+    if (this.open === 'scenario') this.refreshScenario();
+  }
+
+  private buildKeys(): void {
+    if (this.keysBuilt) return;
+    const data = JSON.parse(this.d.host.KeySheet()) as KeySheetData;
+    el('keysbody').innerHTML = `<h3>${esc(data.title)}</h3><div class="cols">${data.groups.map((g) =>
+      `<div class="group"><h4>${esc(g.group)}</h4>${g.entries.map((e) => `<div class="entry"><span class="keys">${e.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(e.what)}</span></div>`).join('')}</div>`).join('')}</div>`;
+    this.keysBuilt = true;
+  }
+
+  private refreshScenario(): void {
+    const text = this.d.host.ScenarioCard();
+    if (!text || text.startsWith('ERROR') || text === this.scenarioText) return;
+    this.scenarioText = text;
+    const c = JSON.parse(text) as ScenarioCardData;
+    el('scenariobody').innerHTML = `<h3>${esc(c.title)}</h3><div class="lines">${esc(c.lines.join('\n'))}</div>` +
+      `<div class="rows">${c.rows.map((r) => `<button data-row="${esc(r.id)}">${esc(r.text)}</button>`).join('')}</div>` +
+      (c.projection ? `<div class="preview">${esc(c.projection)}</div>` : '');
+  }
+}

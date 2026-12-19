@@ -90,6 +90,42 @@ try {
   check('Full plays at twice the plan, Fast as planned', times.full.scale === 2 && times.fast.scale === 1, JSON.stringify(times));
   check('Full takes several times as long as Fast', times.full.total > times.fast.total * 1.7 && times.full.total < times.fast.total * 7, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
 
+  // 3b. The Godot client's furniture: seven corner icons, the connection icon, the unit tab, one overlay at a time, Esc order.
+  await page.evaluate(async () => { const sel = document.getElementById('anim'); sel.value = 'fast'; sel.dispatchEvent(new Event('change')); await window.trenches.act({ a: 'new' }); });
+  await page.waitForTimeout(800);
+  const furniture = await page.evaluate(async () => {
+    const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none';
+    const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const icons = ['ic-centre', 'ic-fit', 'ic-reset', 'ic-scenario', 'ic-keys', 'logbtn', 'menubtn'].map((id) => !!q(id) && shown(id));
+    const out = { icons: icons.every(Boolean), order: [...q('icons').children].map((b) => b.id).join(',') };
+    out.logClosed = !shown('log');
+    q('logbtn').click(); await pause(100); out.logOpen = shown('log');
+    q('menubtn').click(); await pause(100); out.menuReplacesLog = shown('menupanel') && !shown('log');
+    q('ic-keys').click(); await pause(100); out.keysReplaceMenu = shown('keysheet') && !shown('menupanel');
+    out.keySheetText = q('keysbody').textContent;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100); out.escClosesKeys = !shown('keysheet');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g' })); await pause(150); out.gOpensScenario = shown('scenariocard') && /SCORING/.test(q('scenariobody').textContent);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' })); await pause(100); out.questionOpensKeys = shown('keysheet');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
+    q('menubtn').click(); await pause(100); out.menuHasChoices = /All choices/.test(q('menubody').textContent) && !!q('tomenu');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100); out.escClosesMenu = !shown('menupanel');
+    out.tabClosedAtFirst = !shown('card') && /▸/.test(q('unittab').textContent);
+    q('unittab').click(); await pause(100); out.tabOpens = shown('card') && /▾/.test(q('unittab').textContent);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' })); await pause(100); out.uCloses = !shown('card');
+    out.bars = !!q('signal').querySelector('.bar'); out.signalTitle = q('signal').title;
+    q('signal').click(); await pause(100); out.signalCard = shown('signalcard') && /Server:/.test(q('signalcard').textContent);
+    q('signal').click(); await pause(100);
+    return out;
+  });
+  check('seven corner icons in the Godot order', furniture.icons && furniture.order === 'ic-centre,ic-fit,ic-reset,ic-scenario,ic-keys,logbtn,menubtn', furniture.order);
+  check('the log is closed at first and the Menu takes its place', furniture.logClosed && furniture.logOpen && furniture.menuReplacesLog);
+  check('the key sheet replaces the Menu, names every group, and Esc closes it', furniture.keysReplaceMenu && /Camera/i.test(furniture.keySheetText) && /Window/i.test(furniture.keySheetText) && furniture.escClosesKeys);
+  check('G opens the scenario card and ? the key sheet', furniture.gOpensScenario && furniture.questionOpensKeys);
+  check('the Menu holds All choices and Leave the match; Esc closes it', furniture.menuHasChoices && furniture.escClosesMenu);
+  check('the unit card is a tab: closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
+  check('the connection icon has bars and a details card', furniture.bars && /Connected/.test(furniture.signalTitle) && furniture.signalCard, furniture.signalTitle.slice(0, 80));
+
   // 4. Auto-play: the bots keep playing the match on their own.
   const auto = await page.evaluate(async () => {
     const t = window.trenches;

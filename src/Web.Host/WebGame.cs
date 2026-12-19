@@ -137,6 +137,10 @@ internal sealed class WebGame
 
     private PlayScreen? _screen;
 
+    public string ScenarioCardJson() => Screen.ScenarioCardJson(Options);
+
+    public static string KeySheetJson() => PlayScreen.KeySheetJson(Options);
+
     // The match screen's logic (Client.Core/PlayScreen): what to draw, and the player's actions as clicks, keys and buttons.
     public PlayScreen Screen => _screen ??= new PlayScreen(_hot);
 

@@ -430,6 +430,47 @@ public sealed class PlayScreen
 
     // ---- the view ----
 
+    // The connection indicator (battlefield UI 3, stage U3): bars by the last round trip, the state in a word, and the details card.
+    private ConnectionView LinkView(ScreenState snap)
+    {
+        var controller = _hot.Controller;
+        var bars = ConnectionQuality.Bars(snap.Connection, snap.RoundTrips ?? RoundTrips.None);
+        return new ConnectionView
+        {
+            Bars = bars ?? -1,
+            Word = ConnectionQuality.StateWord(snap.Connection),
+            Details = [.. ConnectionQuality.Details(snap, controller.Endpoint.ToString(), controller.Now)],
+        };
+    }
+
+    // The unit card (stage U4): its closed form (the tab) and the lines it opens to.
+    private PanelView PanelOf(ScreenState snap)
+    {
+        var view = UnitPanel.Of(snap.State, snap.Board, Interaction, snap.Seat, Scene?.Find(Selected), null, null, TopHud.LastScoring(snap.Log));
+        return new PanelView { Tab = view.Tab, Lines = [.. view.Shown()], Refusal = view.Refusal };
+    }
+
+    // The scenario card (key G): the scenario's scoring and endings, and who controls each objective now. On request.
+    public string ScenarioCardJson(System.Text.Json.JsonSerializerOptions options)
+    {
+        var snap = _hot.Controller.Snapshot();
+        var card = ScenarioCard.Of(snap.State, snap.Seat);
+        return System.Text.Json.JsonSerializer.Serialize(new
+        {
+            title = card.Title,
+            lines = card.Lines,
+            rows = card.Rows.Select(r => new { id = r.ObjectiveId, text = r.Text }),
+            projection = card.Projection,
+        }, options);
+    }
+
+    // The key sheet (key ?): every key and mouse use, in groups.
+    public static string KeySheetJson(System.Text.Json.JsonSerializerOptions options) => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        title = KeySheet.Title,
+        groups = KeySheet.Groups.Select(g => new { group = g.Group, entries = g.Entries.Select(e => new { keys = e.Keys, what = e.What }) }),
+    }, options);
+
     public PlayView View()
     {
         var snap = _hot.Controller.Snapshot();
@@ -510,6 +551,8 @@ public sealed class PlayScreen
             Feedback = snap.Feedback?.Text,
             FeedbackKind = snap.Feedback?.Kind.ToString(),
             AutoEnd = Interaction.AutoEndNote,
+            Link = LinkView(snap),
+            Panel = PanelOf(snap),
             Log = [.. snap.Log.TakeLast(60).Select(l => new LogView
             {
                 Seq = l.Seq,
@@ -571,6 +614,23 @@ public sealed class PlayView
     public string? FeedbackKind { get; init; }
     public string? AutoEnd { get; init; }
     public IReadOnlyList<LogView> Log { get; init; } = [];
+    public ConnectionView Link { get; init; } = new();
+    public PanelView Panel { get; init; } = new();
+}
+
+public sealed class ConnectionView
+{
+    // 0 to 3 bars; -1 is a cross (no connection to the match).
+    public int Bars { get; init; }
+    public string Word { get; init; } = "";
+    public IReadOnlyList<string> Details { get; init; } = [];
+}
+
+public sealed class PanelView
+{
+    public string Tab { get; init; } = "";
+    public IReadOnlyList<string> Lines { get; init; } = [];
+    public string? Refusal { get; init; }
 }
 
 public sealed class BarView

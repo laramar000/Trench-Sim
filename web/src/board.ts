@@ -119,22 +119,65 @@ export class Board {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Looks at the middle of the table without changing the camera's angle or distance. */
-  centre(scene: Scene): void {
-    const target = new THREE.Vector3(scene.width / 2, 0, scene.depth / 2);
+  /** Looks at a table point (inches) without changing the camera's angle or distance. */
+  centreAt(x: number, y: number): void {
+    const target = new THREE.Vector3(x, 0, y);
     this.camera.position.add(target.clone().sub(this.controls.target));
     this.controls.target.copy(target);
     this.controls.update();
   }
 
-  /** Fits the camera to the table, looking from the south edge at an angle. */
-  fit(scene: Scene): void {
+  /** Looks at the middle of the table without changing the camera's angle or distance. */
+  centre(scene: Scene): void { this.centreAt(scene.width / 2, scene.depth / 2); }
+
+  /** Shows the whole table from where the camera is (it keeps the way it is turned and the angled or top-down choice). */
+  fit(scene: Scene): void { this.frame(scene, false); }
+
+  /** Angled, facing north, the whole table (the Godot client's Reset view). */
+  resetView(scene: Scene): void { this.topDown = false; this.frame(scene, true); }
+
+  private frame(scene: Scene, north: boolean): void {
     const cx = scene.width / 2, cz = scene.depth / 2;
     const reach = Math.max(scene.width, scene.depth);
-    this.controls.target.set(cx, 0, cz);
     // The distances below suit a wide window (about 1.5 wide to 1 high); a narrower one (a phone held upright) needs the camera further back.
     const back = Math.max(1, 1.5 / Math.max(0.3, this.camera.aspect));
-    this.camera.position.set(cx, reach * 0.8 * back, cz + reach * 0.72 * back);
+    let dx = 0, dz = 1;
+    if (!north) {
+      const ox = this.camera.position.x - this.controls.target.x, oz = this.camera.position.z - this.controls.target.z, len = Math.hypot(ox, oz);
+      if (len > 1e-3) { dx = ox / len; dz = oz / len; }
+    }
+    this.controls.target.set(cx, 0, cz);
+    if (this.topDown) this.camera.position.set(cx + dx * 0.01, reach * 1.5 * back, cz + dz * 0.01);
+    else this.camera.position.set(cx + dx * reach * 0.72 * back, reach * 0.8 * back, cz + dz * reach * 0.72 * back);
+    this.controls.update();
+  }
+
+  private topDown = false;
+
+  /** Q and E: turn the view a quarter turn round what it looks at. */
+  turn(quarters: number): void {
+    const t = this.controls.target, a = quarters * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+    const ox = this.camera.position.x - t.x, oz = this.camera.position.z - t.z;
+    this.camera.position.x = t.x + ox * c - oz * s;
+    this.camera.position.z = t.z + ox * s + oz * c;
+    this.controls.update();
+  }
+
+  /** T: top-down or angled, looking at the same place from the same distance. */
+  toggleTop(): void {
+    const t = this.controls.target, off = this.camera.position.clone().sub(t), dist = off.length();
+    this.topDown = !this.topDown;
+    const flat = Math.hypot(off.x, off.z) || 1;
+    const lean = this.topDown ? 0.02 : 0.74; // horizontal share of the distance: nearly none from above, as the starting view otherwise
+    const horiz = dist * lean, height = Math.sqrt(Math.max(0, dist * dist - horiz * horiz));
+    this.camera.position.set(t.x + off.x / flat * horiz, t.y + height, t.z + off.z / flat * horiz);
+    this.controls.update();
+  }
+
+  /** + and -: closer or further, towards what the camera looks at. */
+  zoom(factor: number): void {
+    const t = this.controls.target;
+    this.camera.position.sub(t).multiplyScalar(factor).add(t);
     this.controls.update();
   }
 

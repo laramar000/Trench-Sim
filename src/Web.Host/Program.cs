@@ -155,6 +155,13 @@ public static partial class Host
         }
     }
 
+    // The scenario card and the key sheet, as JSON, when the page opens them.
+    [JSExport]
+    public static string ScenarioCard() => _game?.ScenarioCardJson() ?? "";
+
+    [JSExport]
+    public static string KeySheet() => WebGame.KeySheetJson();
+
     [JSExport]
     public static async Task<string> PlayAct(string action)
     {

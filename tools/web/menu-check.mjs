@@ -80,6 +80,7 @@ try {
   check('the match starts with the two rosters (2 models between them)', /, 2 models/.test(created), created.slice(-160));
   check('the board is drawn for the roster match', await page.evaluate(() => window.trenches.board.stats.terrain > 0));
   // Menu button returns, and the practice warbands start too.
+  await click('#menubtn');
   await click('#tomenu');
   check('the Menu button returns to the main menu', (await on('home')) === 1);
   await click('[data-do=go-play]');

@@ -8,25 +8,45 @@
   html, body { margin: 0; height: 100%; background: #14110d; color: #d8cfbd; font-family: system-ui, sans-serif; overflow: hidden; }
   #view { position: fixed; left: 0; top: 0; display: block; }
   .panel { position: fixed; background: rgba(20, 17, 13, 0.82); border-radius: 4px; padding: 8px 10px; font-size: 13px; line-height: 1.4; display: none; }
-  #strip { left: 12px; top: 10px; display: block; max-width: 460px; text-shadow: 0 1px 2px #000; }
+  #strip { left: 48px; top: 10px; display: block; max-width: 460px; text-shadow: 0 1px 2px #000; }
   #strip b { font-size: 17px; margin-right: 6px; } #strip .seats { font-size: 12px; opacity: 0.85; margin-top: 4px; } #strip .act { color: #f0d89a; }
   .seat { padding: 0 5px; border-radius: 3px; font-weight: 600; } .seat.one { background: #2c4366; } .seat.two { background: #6a2a26; }
-  #bar { left: calc(50% - 170px); bottom: 14px; transform: translateX(-50%); text-align: center; max-width: 92vw; }
+  #bar { left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; max-width: 92vw; }
   #bar .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } #bar .stats { font-size: 12px; opacity: 0.8; margin-top: 5px; }
-  #combat { left: calc(50% - 170px); bottom: 82px; transform: translateX(-50%); display: none; } #combat button { display: block; width: 100%; text-align: left; margin: 3px 0; }
-  #decision { left: calc(50% - 170px); top: 22%; transform: translateX(-50%); min-width: 260px; text-align: center; border: 1px solid #8a7544; }
+  #combat { left: 50%; bottom: 82px; transform: translateX(-50%); display: none; } #combat button { display: block; width: 100%; text-align: left; margin: 3px 0; }
+  #decision { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 260px; text-align: center; border: 1px solid #8a7544; }
   #decision button, #mines button { display: block; width: 100%; margin: 5px 0; }
   #mines { left: 12px; top: 40%; max-width: 280px; border: 1px solid #8a7544; } #mines button { display: inline-block; width: auto; margin: 5px 4px 0 0; }
-  #info { left: 12px; bottom: 14px; max-width: 360px; font-size: 12px; } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
+  #info { max-width: 360px; font-size: 12px; } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
   #feedback { right: 12px; top: 54px; max-width: 380px; font-size: 12px; }
-  #choices { right: 12px; top: 94px; max-width: 280px; font-size: 12px; } #choices button { display: block; width: 100%; margin: 3px 0; text-align: left; }
   #log { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; display: none; font-size: 12px; z-index: 3; }
   body.logopen #log { display: block; }
   #log .entry { border-bottom: 1px solid #3a3226; padding: 4px 0; } #log .dice { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; }
   .die { font-style: normal; background: #e8e0cc; color: #14110d; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 3px; font-weight: 700; font-size: 12px; }
   .die.out { opacity: 0.4; text-decoration: line-through; }
-  #card { left: 12px; top: 120px; max-width: 300px; pointer-events: none; }
-  #banner { left: calc(50% - 170px); top: 12%; transform: translateX(-50%); font-size: 26px; font-weight: 700; letter-spacing: 1px; background: rgba(20, 17, 13, 0.9); border: 1px solid #8a7544; padding: 12px 24px; }
+  /* Bottom left: the unit card as a tab (opened by a click or U), with the action's preview above it. */
+  #leftcol { position: fixed; left: 12px; bottom: 14px; display: none; flex-direction: column; gap: 6px; align-items: flex-start; max-width: min(360px, 60vw); z-index: 2; }
+  body:not(.menu).playing #leftcol { display: flex; } #leftcol .panel { position: static; width: 100%; box-sizing: border-box; }
+  #card { max-height: 46vh; overflow-y: auto; } #card div { margin: 1px 0; } #card .head { color: #f0d89a; font-weight: 600; }
+  #unittab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: rgba(20, 17, 13, 0.82); } #unittab .red { color: #ff8a80; }
+  /* The connection icon (top left) and its details card. */
+  #signal { position: fixed; left: 8px; top: 8px; width: 36px; height: 36px; padding: 0; display: none; place-items: center; z-index: 4; } body:not(.menu).playing #signal { display: grid; }
+  #signal svg { width: 22px; height: 22px; } #signal .bar { fill: #7dff8f; } #signal .bar.off { fill: #4a4234; } #signal.warn .bar { fill: #f0d060; } #signal.warn .bar.off { fill: #4a4234; } #signal .cross { stroke: #ff8a80; stroke-width: 2.4; fill: none; stroke-linecap: round; }
+  #signalcard { left: 8px; top: 50px; max-width: 340px; border: 1px solid #5a4d38; z-index: 4; } #signalcard div { margin: 3px 0; } #signalcard .word { font-weight: 600; color: #f0d89a; }
+  /* The Menu: a drawer in the log's place (only one of the Menu, the log, the key sheet and the scenario card is open at a time). */
+  #menupanel { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; font-size: 12px; z-index: 3; }
+  body.menuopen #menupanel { display: block; } #menupanel h4 { margin: 12px 0 5px; color: #f0d89a; font-size: 13px; } #menupanel h4:first-child { margin-top: 0; }
+  #menupanel button { display: block; width: 100%; margin: 3px 0; text-align: left; } #menupanel .row2 { display: flex; gap: 6px; } #menupanel .row2 button { text-align: center; }
+  #menupanel .none { opacity: 0.7; margin: 3px 0; }
+  /* The key sheet and the scenario card: dialogs over the whole window (Esc closes them). */
+  .dialog { position: fixed; inset: 0; display: none; place-items: center; background: rgba(0, 0, 0, 0.55); z-index: 6; }
+  body.keysopen #keysheet, body.scenarioopen #scenariocard { display: grid; }
+  .sheet { position: relative; background: #1e1a14; border: 1px solid #8a7544; border-radius: 6px; padding: 16px 20px; max-width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow-y: auto; font-size: 13px; line-height: 1.45; }
+  .sheet .close { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; } .sheet h3 { margin: 0 0 10px; color: #f0d89a; font-size: 17px; padding-right: 36px; }
+  #keysbody .cols { columns: 2 340px; column-gap: 28px; } #keysbody .group { break-inside: avoid; margin-bottom: 12px; } #keysbody h4 { margin: 0 0 4px; color: #d8c690; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  #keysbody .entry { display: flex; gap: 8px; margin: 2px 0; } #keysbody .keys { flex: none; min-width: 112px; } #keysbody kbd { display: inline-block; font: 600 11px system-ui, sans-serif; background: #2a241b; border: 1px solid #6a5a40; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin: 0 2px 2px 0; color: #f1e8d4; }
+  #scenariobody .lines { white-space: pre-wrap; } #scenariobody .rows button { display: block; width: 100%; text-align: left; margin: 3px 0; } #scenariobody .preview { margin-top: 10px; color: #f0d89a; }
+  #banner { left: 50%; top: 12%; transform: translateX(-50%); font-size: 26px; font-weight: 700; letter-spacing: 1px; background: rgba(20, 17, 13, 0.9); border: 1px solid #8a7544; padding: 12px 24px; }
   #link { left: calc(50% - 150px); top: 10px; max-width: 420px; text-align: center; font-size: 13px; border-color: #a85a4a; } #link .bad { margin-bottom: 4px; } #link .note { margin-bottom: 4px; }
   #end { inset: 0; place-items: center; background: rgba(0, 0, 0, 0.6); } #end .box { background: #1e1a14; border: 1px solid #8a7544; padding: 24px 32px; text-align: center; } #end .big { font-size: 22px; margin-bottom: 14px; }
   button { font: inherit; font-size: 13px; color: #d8cfbd; background: #2a241b; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
@@ -48,7 +68,7 @@
   #menu .grid { display: flex; flex-wrap: wrap; gap: 6px; } #menu .row { display: flex; gap: 6px; margin: 4px 0; } #menu .grow { flex: 1; text-align: left; }
   #menu .small { font-size: 12px; opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: 15px; }
   #anim { position: fixed; right: 12px; bottom: 14px; display: none; font: inherit; font-size: 12px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
-  body.menu #view, body.menu .panel, body.menu #icons { display: none !important; }
+  body.menu #view, body.menu .panel, body.menu #icons, body.menu #signal, body.menu .dialog { display: none !important; }
   #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: 12px; line-height: 1.4; }
   #tip b { display: block; color: #f0d89a; font-size: 13px; margin-bottom: 3px; } #tip div { margin-top: 3px; }
   #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
@@ -62,22 +82,23 @@
   #icons button.on { border-color: #c9a84a; background: #3a3020; }
   @media (max-width: 900px) {
     #log { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; z-index: 3; border-top: 1px solid #8a7544; background: rgba(20, 17, 13, 0.96); }
-    #strip { max-width: calc(100vw - 150px); left: 8px; top: 6px; font-size: 12px; } #strip b { font-size: 14px; }
+    #strip { max-width: calc(100vw - 16px); left: 8px; top: 46px; font-size: 12px; } #strip b { font-size: 14px; }
     #bar, #combat, #decision, #banner { left: 50%; max-width: calc(100vw - 16px); }
     #bar { bottom: 52px; } #combat { bottom: 120px; max-height: 50vh; overflow-y: auto; }
     #bar.anchored, #combat.anchored { max-width: calc(100vw - 16px); }
-    #decision { top: 16%; min-width: 0; width: calc(100vw - 32px); max-width: 360px; } #banner { font-size: 20px; padding: 8px 16px; }
-    #link { left: 50%; transform: translateX(-50%); top: 56px; max-width: calc(100vw - 16px); width: max-content; }
-    #feedback { left: 8px; right: 8px; top: 62px; max-width: none; } #choices { left: 8px; right: auto; top: 100px; max-width: calc(100vw - 16px); }
-    #info { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); font-size: 11px; }
-    #card, #mines { left: 8px; top: 96px; max-width: calc(100vw - 16px); max-height: 50vh; overflow-y: auto; }
+    #decision { top: 40%; min-width: 0; width: calc(100vw - 32px); max-width: 360px; } #banner { font-size: 20px; padding: 8px 16px; }
+    #link { left: 50%; transform: translateX(-50%); top: 130px; max-width: calc(100vw - 16px); width: max-content; }
+    #feedback { left: 8px; right: 8px; top: 130px; max-width: none; }
+    #leftcol { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); } #info { font-size: 11px; }
+    #mines { left: 8px; top: 130px; max-width: calc(100vw - 16px); max-height: 50vh; overflow-y: auto; }
+    #menupanel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; border-top: 1px solid #8a7544; }
+    #icons { gap: 2px; right: 4px; } #icons button { width: 32px; height: 32px; }
     #anim { right: 8px; bottom: 8px; } #auto { right: 8px; bottom: 44px; }
-    #feedback { right: 8px; top: 54px; }
     #end .box { padding: 16px 18px; max-width: calc(100vw - 24px); }
     #menu h1 { font-size: 36px; margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
   }
-  @media (max-width: 900px), (pointer: coarse) { button, select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
+  @media (max-width: 900px), (pointer: coarse) { button:not(#icons button):not(#signal), select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
   #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; background: #14110d; }
   #status.done { display: none; }
 </style>
@@ -89,20 +110,26 @@
 <div id="combat" class="panel"></div>
 <div id="decision" class="panel"></div>
 <div id="mines" class="panel"></div>
-<div id="info" class="panel"></div>
 <div id="feedback" class="panel"></div>
-<div id="choices" class="panel"></div>
 <div id="log" class="panel"></div>
-<div id="card" class="panel"></div>
 <div id="banner" class="panel"></div>
 <div id="link" class="panel"></div>
 <div id="end" class="panel"></div>
+<div id="leftcol"><div id="info" class="panel"></div><div id="card" class="panel"></div><button id="unittab" title="The selected unit: click, or press U, to open or close its card"></button></div>
+<button id="signal" title="Connection" aria-label="Connection"></button>
+<div id="signalcard" class="panel"></div>
+<div id="menupanel" class="panel"><div id="menubody"></div></div>
+<div id="keysheet" class="dialog"><div class="sheet"><button class="close" data-close="keys" aria-label="Close">×</button><div id="keysbody"></div></div></div>
+<div id="scenariocard" class="dialog"><div class="sheet"><button class="close" data-close="scenario" aria-label="Close">×</button><div id="scenariobody"></div></div></div>
 <div id="menu"></div>
 <div id="icons">
-  <button id="logbtn" title="Combat log" aria-label="Combat log"><svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 18.3 4 17.5z"/><path d="M20 5.5C20 4.7 19.3 4 18.5 4H13v15h5.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M6.5 8H9M6.5 11H9M15 8h2.5M15 11h2.5"/></svg></button>
-  <button id="ic-centre" title="Centre the view on the table" aria-label="Centre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button>
-  <button id="ic-fit" title="Fit the whole table (reset the view)" aria-label="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-  <button id="tomenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <button id="ic-centre" title="Centre (Home): centre the camera on the selected unit and keep the zoom." aria-label="Centre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button>
+  <button id="ic-fit" title="Fit (F): show the whole table." aria-label="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="ic-reset" title="Reset view (Shift+F): angled view, facing north, the whole table." aria-label="Reset view"><svg viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.2-5.1"/><path d="M4.5 4.5v4h4"/></svg></button>
+  <button id="ic-scenario" title="Scenario (G): how Victory Points are scored, how the match ends, and who controls each objective now." aria-label="Scenario"><svg viewBox="0 0 24 24"><path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8v5M12 16v.5"/></svg></button>
+  <button id="ic-keys" title="Keys (?): every key and mouse use." aria-label="Keys"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.5M10.5 10h.5M14 10h.5M17 10h.5M8 14h8"/></svg></button>
+  <button id="logbtn" title="Combat log: what the server confirmed. Esc or this button closes it." aria-label="Combat log"><svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 18.3 4 17.5z"/><path d="M20 5.5C20 4.7 19.3 4 18.5 4H13v15h5.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M6.5 8H9M6.5 11H9M15 8h2.5M15 11h2.5"/></svg></button>
+  <button id="menubtn" title="Menu: all choices, the match code, the keys and leaving the match." aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 <select id="anim" title="Animations"><option value="full">Animations: full</option><option value="fast">Animations: fast</option><option value="off">Animations: off</option></select>
 <div id="tip"></div>

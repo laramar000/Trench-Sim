@@ -60,7 +60,7 @@ export class Ui {
     const info: string[] = [];
     if (v.mode !== 'None') info.push(`<b>${esc(v.modeWords)}</b>`);
     if (v.preview) info.push(`<div class="${v.preview.legal ? 'good' : 'bad'}">${esc(v.preview.tag)}</div>`);
-    for (const l of v.lines.slice(v.mode === 'None' ? 0 : 1)) info.push(`<div>${esc(l)}</div>`);
+    if (v.mode !== 'None') for (const l of v.lines.slice(1)) info.push(`<div>${esc(l)}</div>`); // nothing being chosen: the unit tab alone, as in the Godot client
     if (v.notice) info.push(`<div class="bad">${esc(v.notice)}</div>`);
     if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc keeps it going)</small></div>`);
     this.put('info', info.join(''));
@@ -68,11 +68,6 @@ export class Ui {
     const fb = v.feedback && !/^Done: bot\.?$/.test(v.feedback) ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';
     this.put('feedback', fb);
 
-    // Other choices the rules offer now (the ones that are not decisions), as a quiet list.
-    const others = v.hints.filter((h) => !h.decision);
-    this.put('choices', others.length ? `<div class="title">Also possible</div>` + others.map((h) => Ui.btn(h.label, { a: 'hint', i: h.index })).join('') : '');
-
-    this.put('card', v.selectedText ? esc(v.selectedText) : '');
     this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(plainMove(l.text))}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
       `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''), ''); // '' = let the stylesheet decide: the log is a drawer
 

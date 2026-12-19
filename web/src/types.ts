@@ -41,6 +41,10 @@ export interface PlayView {
   mines: { status: string; ready: boolean; note: string; area: { x0: number; y0: number; x1: number; y1: number }; shapes: { id: string; x: number; y: number; dud: boolean }[] } | null;
   hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
   feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
+  /** The connection indicator: 0-3 bars, -1 a cross; the state in a word and the details card's lines. */
+  link: { bars: number; word: string; details: string[] };
+  /** The unit card: its closed form (the tab) and the lines it opens to. */
+  panel: { tab: string; lines: string[]; refusal: string | null };
   /** The beats of the new events in this reply (sent once). */
   anim?: import('./animation').AnimIn;
 }
@@ -67,3 +71,7 @@ export interface RosterView {
   kit: { id: string; name: string; cost: string; rules: string }[];
   check: string[]; match: string[]; message: string | null; playable: boolean;
 }
+
+// The key sheet and the scenario card (Client.Core KeySheet and ScenarioCard), fetched when they are opened.
+export interface KeySheetData { title: string; groups: { group: string; entries: { keys: string[]; what: string }[] }[] }
+export interface ScenarioCardData { title: string; lines: string[]; rows: { id: string; text: string }[]; projection: string | null }

@@ -2,6 +2,7 @@ import { Board } from './board';
 import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Ui } from './ui';
+import { Chrome } from './chrome';
 import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
     return JSON.parse(text) as number[];
   };
   let view!: PlayView;
+  let chrome: Chrome | undefined;
   let sceneKey = '';
   let fitted = false;
   let playing = false;
@@ -47,13 +49,14 @@ async function main(): Promise<void> {
     view = v;
     window.trenches.view = v;
     ui.update(v);
+    chrome?.update(v);
     // The new events' beats, before the redraw: the redraw poses models from them at once.
     board.animator.schedule(v.anim);
     if (v.scene) {
       const key = JSON.stringify(v.scene);
       if (key !== sceneKey) {
         sceneKey = key;
-        if (!fitted) { board.fit(v.scene); fitted = true; }
+        if (!fitted) { board.resetView(v.scene); fitted = true; }
         await board.show(v.scene);
       }
     }
@@ -90,6 +93,7 @@ async function main(): Promise<void> {
     const bot = Number(params.get('bot') ?? 0);
     if (bot > 0) await host.GameBot(bot);
     menu.hide();
+    chrome?.setOpen(null);
     playing = true;
     document.body.classList.add('playing');
     await render(parseView(host.PlayView()));
@@ -107,6 +111,7 @@ async function main(): Promise<void> {
     sceneKey = '';
     fitted = false;
     menu.hide();
+    chrome?.setOpen(null);
     online = true;
     playing = true;
     document.body.classList.add('playing');
@@ -138,16 +143,16 @@ async function main(): Promise<void> {
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
-  const logButton = document.getElementById('logbtn')!;
-  const showLog = (open: boolean): void => { document.body.classList.toggle('logopen', open); logButton.classList.toggle('on', open); };
-  logButton.addEventListener('click', () => showLog(!document.body.classList.contains('logopen')));
-  document.getElementById('ic-centre')!.addEventListener('click', () => { if (view?.scene) board.centre(view.scene); });
-  document.getElementById('ic-fit')!.addEventListener('click', () => { if (view?.scene) board.fit(view.scene); });
-  document.getElementById('tomenu')!.addEventListener('click', () => {
-    if (online) leaveOnline();
-    playing = false;
-    document.body.classList.remove('playing');
-    menu.show('home');
+  // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
+  chrome = new Chrome({
+    host, board, view: () => view, online: () => online,
+    act: (a) => { void act(a); },
+    leave: () => {
+      if (online) leaveOnline();
+      playing = false;
+      document.body.classList.remove('playing');
+      menu.show('home');
+    },
   });
   window.trenches = { board, host, view, act };
   const speedChoice = document.getElementById('anim') as HTMLSelectElement;
@@ -242,10 +247,12 @@ async function main(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (!playing || e.ctrlKey || e.metaKey || e.altKey || status.className !== 'done') return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-    const handled = /^[a-zA-Z0-9]$/.test(e.key) || [' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
+    const handled = /^[a-zA-Z0-9?+=_-]$/.test(e.key) || ['F2', 'Home', ' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
     if (!handled) return;
-    // Esc closes the log drawer first, as in the Godot client; the game sees it only when the drawer is shut.
-    if (e.key === 'Escape' && document.body.classList.contains('logopen')) { e.preventDefault(); showLog(false); return; }
+    // Esc closes the key sheet or scenario card, and (with nothing being chosen) the log drawer, then the Menu; the game sees it otherwise.
+    if (e.key === 'Escape' && chrome?.escape(view?.mode === 'None' && !view?.autoEnd)) { e.preventDefault(); return; }
+    // Page keys: ?, G, U, F, Shift+F, Home, Q, E, T, + and -, F2.
+    if (chrome?.key(e)) { e.preventDefault(); return; }
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });
