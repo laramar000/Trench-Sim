@@ -138,6 +138,7 @@ async function main(): Promise<void> {
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
+  document.getElementById('logbtn')!.addEventListener('click', () => document.body.classList.toggle('logopen'));
   document.getElementById('tomenu')!.addEventListener('click', () => {
     if (online) leaveOnline();
     playing = false;

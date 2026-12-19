@@ -168,3 +168,16 @@ rejoin then says the match is gone).
 - **Terrain hover:** pointing at a terrain piece shows what it is and what it does (`terrain.ts`: the rules engine's own label plus a line for each effect: cover, sight, difficult, dangerous, impassable, Objective, ladders).
 - **Auto-play (developer mode):** the "Auto-play (dev)" box (hot-seat only) or `?auto=1` lets the bots play both seats at the chosen animation speed and starts a new match when one ends, so a game keeps running while you do something else (asks for a screen wake lock where the browser allows).
 - Check: `node tools/web/ui-check.mjs <publish-dir>` (10 checks; menu, page and anim checks still PASS).
+
+## Phones and scaled screens (2026-12-19)
+
+- **Fault fixed:** the canvas was drawn at the screen's pixel ratio without setting its CSS size (`setSize(.., false)`), so on any screen
+  with scaling above 100% (every phone, a PC at 125% or 150%) the table was drawn that much larger than the window and cropped.
+  `Board.resize` now sets the canvas style width and height. This also made `Board.project` (the action bar's anchor) wrong on such screens.
+- Under 900 px wide the log is a drawer opened by a Log button (top right), panels use the whole width, buttons and selects are at least
+  36 px high, and the starting camera pulls back for a narrow window (a phone held upright) so the whole table shows.
+- Check: `node tools/web/phone-check.mjs <publish-dir>` (portrait 390x844 and landscape 844x390, touch, pixel ratio 2): the canvas is the
+  window's size, no panel is off-screen, the log covers none of the table, buttons are 30 px or more, all models are on screen at the
+  start, a real tap selects a model. Not seen on a real phone.
+- The online check's connection-cut step failed here only because its publish folder held an older game core (built before the
+  connection words existed); republished, it passes in full. Publish fresh before running it.

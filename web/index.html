@@ -54,6 +54,29 @@
   #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
   #auto { position: fixed; right: 332px; bottom: 82px; display: none; font-size: 12px; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
   body:not(.menu).playing:not(.online) #auto { display: block; }
+  /* Phones and small windows (under 900 px): the log is a drawer opened by the Log button, panels use the whole width, buttons are big enough for a finger. */
+  #logbtn { position: fixed; right: 8px; top: 8px; display: none; z-index: 3; }
+  @media (max-width: 900px) {
+    #logbtn { display: none; } body:not(.menu).playing #logbtn { display: block; }
+    #log { display: none !important; top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; z-index: 3; border-top: 1px solid #8a7544; background: rgba(20, 17, 13, 0.96); }
+    body.logopen #log { display: block !important; }
+    #strip { max-width: calc(100vw - 150px); left: 8px; top: 6px; font-size: 12px; } #strip b { font-size: 14px; }
+    #bar, #combat, #decision, #banner { left: 50%; max-width: calc(100vw - 16px); }
+    #bar { bottom: 52px; } #combat { bottom: 120px; max-height: 50vh; overflow-y: auto; }
+    #bar.anchored, #combat.anchored { max-width: calc(100vw - 16px); }
+    #decision { top: 16%; min-width: 0; width: calc(100vw - 32px); max-width: 360px; } #banner { font-size: 20px; padding: 8px 16px; }
+    #link { left: 50%; transform: translateX(-50%); top: 56px; max-width: calc(100vw - 16px); width: max-content; }
+    #feedback { left: 8px; right: 8px; top: 62px; max-width: none; } #choices { left: 8px; right: auto; top: 100px; max-width: calc(100vw - 16px); }
+    #info { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); font-size: 11px; }
+    #card, #mines { left: 8px; top: 96px; max-width: calc(100vw - 16px); max-height: 50vh; overflow-y: auto; }
+    #tomenu { right: 8px; bottom: 8px; } #anim { right: 8px; bottom: 52px; } #auto { right: 8px; bottom: 96px; }
+    #tomenu { top: auto; } body:not(.menu).playing #tomenu { display: block; }
+    #logbtn { right: 8px; top: 8px; }
+    #end .box { padding: 16px 18px; max-width: calc(100vw - 24px); }
+    #menu h1 { font-size: 36px; margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
+    #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
+  }
+  @media (max-width: 900px), (pointer: coarse) { button, select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
   #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; background: #14110d; }
   #status.done { display: none; }
 </style>
@@ -74,6 +97,7 @@
 <div id="link" class="panel"></div>
 <div id="end" class="panel"></div>
 <div id="menu"></div>
+<button id="logbtn">Log</button>
 <button id="tomenu">Menu</button>
 <select id="anim" title="Animations"><option value="full">Animations: full</option><option value="fast">Animations: fast</option><option value="off">Animations: off</option></select>
 <div id="tip"></div>

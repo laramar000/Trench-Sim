@@ -96,6 +96,9 @@ export class Board {
   resize(): void {
     const w = window.innerWidth - (window.innerWidth > 900 ? 340 : 0), h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    // setSize(.., false) leaves the style alone, so with a pixel ratio above 1 the canvas would be drawn that much larger than the window.
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -106,7 +109,9 @@ export class Board {
     const cx = scene.width / 2, cz = scene.depth / 2;
     const reach = Math.max(scene.width, scene.depth);
     this.controls.target.set(cx, 0, cz);
-    this.camera.position.set(cx, reach * 0.85, cz + reach * 0.75);
+    // The distances below suit a wide window (about 1.5 wide to 1 high); a narrower one (a phone held upright) needs the camera further back.
+    const back = Math.max(1, 1.5 / Math.max(0.3, this.camera.aspect));
+    this.camera.position.set(cx, reach * 0.85 * back, cz + reach * 0.75 * back);
     this.controls.update();
   }
 

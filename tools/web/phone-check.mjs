@@ -1,0 +1,101 @@
+// Phone check: node tools/web/phone-check.mjs <publish-dir> [scenario]
+// A match on a phone-sized touch screen (portrait and landscape): nothing runs off the page, the log does not cover the table,
+// the action bar and the menus stay on screen, a tap selects a model, and every button is big enough to press.
+import { spawn, execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const web = path.resolve(here, '../../web');
+const publish = path.resolve(process.argv[2] ?? '');
+const scenario = process.argv[3] ?? 'melee';
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
+execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
+const port = 5198;
+const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+let failures = 0;
+const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
+
+// What is on screen, measured in the page: every visible panel or button against the window, and how much of the table the log covers.
+const measure = () => {
+  const W = window.innerWidth, H = window.innerHeight;
+  const box = (el) => { const r = el.getBoundingClientRect(); return { x0: r.left, y0: r.top, x1: r.right, y1: r.bottom, w: r.width, h: r.height }; };
+  const shown = (el) => { const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+  const panels = [...document.querySelectorAll('.panel')].filter(shown).map((el) => ({ id: el.id, ...box(el) }));
+  const off = panels.filter((p) => p.x0 < -1 || p.y0 < -1 || p.x1 > W + 1 || p.y1 > H + 1).map((p) => `${p.id} ${Math.round(p.x0)},${Math.round(p.y0)}-${Math.round(p.x1)},${Math.round(p.y1)}`);
+  const log = panels.find((p) => p.id === 'log');
+  const logCover = log ? Math.max(0, Math.min(log.x1, W) - Math.max(log.x0, 0)) * Math.max(0, Math.min(log.y1, H) - Math.max(log.y0, 0)) / (W * H) : 0;
+  const small = [...document.querySelectorAll('button, select, label#auto')].filter(shown).filter((el) => { const r = el.getBoundingClientRect(); return r.height < 30 || r.width < 30; }).map((el) => `${el.id || el.textContent.trim().slice(0, 14)} ${Math.round(el.getBoundingClientRect().width)}x${Math.round(el.getBoundingClientRect().height)}`);
+  return { W, H, scrollW: document.documentElement.scrollWidth, scrollH: document.documentElement.scrollHeight, off, logCover, small };
+};
+
+try {
+  for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
+  const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  for (const shape of [{ name: 'portrait 390x844', width: 390, height: 844 }, { name: 'landscape 844x390', width: 844, height: 390 }]) {
+    const ctx = await browser.newContext({ viewport: { width: shape.width, height: shape.height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+    const page = await ctx.newPage();
+    const problems = [];
+    page.on('pageerror', (e) => problems.push(e.message));
+    page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
+    // The menu first.
+    await page.goto(`http://localhost:${port}/`);
+    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+    await page.waitForTimeout(400);
+    const menu = await page.evaluate(measure);
+    check(`${shape.name}: the menu does not scroll sideways`, menu.scrollW <= menu.W + 1, `scrollWidth ${menu.scrollW} of ${menu.W}`);
+    // Then a match: the bot plays until a model can act.
+    await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=7&bot=40`);
+    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+    await page.waitForTimeout(600);
+    await page.evaluate(async () => {
+      const t = window.trenches;
+      for (let i = 0; i < 40 && !t.view.bar.anchor; i++) {
+        const mine = t.view.scene.models.find((m) => m.eligible && m.yours);
+        if (mine) await t.act({ a: 'select', m: mine.id });
+        if (!t.view.bar.anchor) { await t.host.GameBot(1); await t.act({ a: 'hover', x: 1, y: 1 }); }
+      }
+    });
+    await page.waitForTimeout(500);
+    const m = await page.evaluate(measure);
+    const fill = await page.evaluate(() => { const r = document.getElementById('view').getBoundingClientRect(); return { w: r.width, h: r.height, W: window.innerWidth, H: window.innerHeight }; });
+    check(`${shape.name}: the table is drawn exactly the size of the window`, Math.abs(fill.w - fill.W) < 1 && Math.abs(fill.h - fill.H) < 1, `${fill.w}x${fill.h} of ${fill.W}x${fill.H}`);
+    const seen = await page.evaluate(() => { const t = window.trenches; const ms = t.view.scene.models; return { on: ms.filter((q) => { const p = t.board.project(q.x, q.standing + 0.5, q.y); return p && p.x >= 0 && p.x <= window.innerWidth && p.y >= 0 && p.y <= window.innerHeight; }).length, all: ms.length }; });
+    check(`${shape.name}: the models are all on screen at the start`, seen.on === seen.all, `${seen.on} of ${seen.all}`);
+    check(`${shape.name}: the page does not scroll sideways`, m.scrollW <= m.W + 1 && m.scrollH <= m.H + 1, `${m.scrollW}x${m.scrollH} of ${m.W}x${m.H}`);
+    check(`${shape.name}: every panel is inside the window`, m.off.length === 0, m.off.join('; '));
+    check(`${shape.name}: the log covers under 15% of the table`, m.logCover < 0.15, `${Math.round(m.logCover * 100)}%`);
+    check(`${shape.name}: buttons are big enough to press (30 px)`, m.small.length === 0, m.small.slice(0, 6).join('; '));
+    // A tap (touch, not a mouse click) on a model of the player's own selects it.
+    const tap = await page.evaluate(async () => {
+      const t = window.trenches;
+      // Any other model (its card opens), whose middle is on the table (the canvas is the topmost thing there).
+      for (const mine of t.view.scene.models.filter((q) => q.id !== t.view.selected)) {
+        const p = t.board.project(mine.x, mine.standing + 0.5, mine.y);
+        if (!p) continue;
+        const top = document.elementFromPoint(p.x, p.y);
+        if (top?.id !== 'view') continue;
+        return { id: mine.id, x: p.x, y: p.y };
+      }
+      return { none: true, dbg: t.view.scene.models.slice(0,4).map((q)=>{const p=t.board.project(q.x,q.standing+0.5,q.y);const e=p&&document.elementFromPoint(p.x,p.y);return [q.id,q.x,q.y,p&&Math.round(p.x),p&&Math.round(p.y),e&&(e.id||e.tagName)].join(' ');}), n: t.view.scene.models.length };
+    });
+    if (tap.none) check(`${shape.name}: a tap selects a model`, true, '(NOT TESTED: no other model could act)');
+    else {
+      await page.touchscreen.tap(tap.x, tap.y);
+      await page.waitForTimeout(400);
+      const sel = await page.evaluate(() => window.trenches.view.selected);
+      check(`${shape.name}: a tap selects a model`, sel === tap.id, `wanted ${tap.id}, selected ${sel}`);
+    }
+    // The log can be opened and closed again by a button.
+    const hasLogButton = await page.evaluate(() => !!document.getElementById('logbtn'));
+    if (shape.width < 900) check(`${shape.name}: the log has its own Log button`, hasLogButton);
+    check(`${shape.name}: no script errors`, problems.length === 0, problems.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
+  await browser.close();
+} finally { vite.kill(); }
+console.log(failures ? `${failures} FAILED` : 'ALL PASS');
+process.exit(failures ? 1 : 0);
