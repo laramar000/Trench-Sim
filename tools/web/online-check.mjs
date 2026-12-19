@@ -70,6 +70,12 @@ try {
   await a.waitForSelector('[data-id=online-waiting]', { timeout: 30000 });
   const code = (await a.textContent('[data-id=online-waiting]')).replace(/^.*:\s*/, '').trim();
   check('hosting shows a code', /^[A-Z0-9]{4,12}$/.test(code), code);
+  await a.click('[data-do=copy-code]');
+  await a.waitForFunction(() => /\S/.test(document.querySelector('[data-id=copy-note]')?.textContent ?? ''), null, { timeout: 5000 });
+  check('Copy code says it copied the code', (await a.textContent('[data-id=copy-note]')).includes(code), await a.textContent('[data-id=copy-note]'));
+  await a.click('[data-do=copy-invite]');
+  await a.waitForFunction(() => /invite/.test(document.querySelector('[data-id=copy-note]')?.textContent ?? ''), null, { timeout: 5000 });
+  check('Copy invite message says it copied', /Copied the invite/.test(await a.textContent('[data-id=copy-note]')), await a.textContent('[data-id=copy-note]'));
   await b.fill('[data-field=code]', code);
   await b.click('[data-do=join]');
   const playing = (p) => p.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.scene, null, { timeout: 60000 });

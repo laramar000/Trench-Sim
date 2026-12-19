@@ -20,6 +20,7 @@ export class Menu {
   private screen: Screen = 'home';
   private onlineNote = '';
   private waiting: string | null = null;
+  private copyNote = '';
   private roster: RosterView | null = null;
   private playNote = '';
   private rosterNote = '';
@@ -126,7 +127,7 @@ export class Menu {
       <h3>Join a match</h3>
       <div class="field"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       ${Menu.b('Join', 'join', '', 'big primary', !waiting)}
-      ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Give this code to your opponent. The match starts when they join.</p>${Menu.b('Cancel', 'online-cancel')}` : ''}
+      ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Give this code to your opponent. The match starts when they join.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
       <p class="${this.onlineNote ? 'bad' : ''}" data-id="online-note">${esc(this.onlineNote)}</p>`;
   }
 
@@ -164,8 +165,25 @@ export class Menu {
   }
 
   // Hosting: the code to give out while the opponent has not come yet.
+  // Puts the code (or a whole invite message) on the clipboard, and says so on the page.
+  private async copy(codeOnly: boolean, url: string): Promise<void> {
+    const code = this.waiting ?? '';
+    const page = new URL('.', document.baseURI).href;
+    const text = codeOnly ? code : `Join my Trenches match: open ${page}, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`;
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      const box = document.createElement('textarea');
+      box.value = text; box.style.position = 'fixed'; box.style.opacity = '0'; document.body.appendChild(box); box.select();
+      try { ok = document.execCommand('copy'); } catch { ok = false; }
+      box.remove();
+    }
+    this.copyNote = ok ? (codeOnly ? `Copied the code ${code}.` : 'Copied the invite message.') : `Could not copy; the code is ${code}.`;
+    this.draw();
+  }
+
   showWaiting(code: string): void {
     this.waiting = code;
+    this.copyNote = '';
     this.onlineNote = '';
     this.draw();
   }
@@ -225,6 +243,7 @@ export class Menu {
       case 'join': void this.goOnline(false); break;
       case 'rejoin-saved': void this.rejoinSaved(); break;
       case 'forget-saved': forgetSeat(); this.draw(); break;
+      case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code', onlineChoices().url); break;
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;
