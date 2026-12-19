@@ -79,3 +79,9 @@ export function forgetSeat(matchId?: string, seat?: string): void {
     if (!now || ((matchId === undefined || now.matchId === matchId) && (seat === undefined || now.seat === seat))) localStorage.removeItem('trenches.seat');
   } catch { /* nothing kept */ }
 }
+
+// Text size and high contrast (the Godot client's accessibility settings), kept between visits.
+export function textScale(): number { const v = Number(read('trenches.text')); return [1, 1.25, 1.5].includes(v) ? v : 1; }
+export function setTextScale(v: number): void { write('trenches.text', String(v)); }
+export function highContrast(): boolean { return read('trenches.contrast') === '1'; }
+export function setHighContrast(on: boolean): void { write('trenches.contrast', on ? '1' : '0'); }

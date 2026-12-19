@@ -7,22 +7,22 @@
 <style>
   html, body { margin: 0; height: 100%; background: #14110d; color: #d8cfbd; font-family: system-ui, sans-serif; overflow: hidden; }
   #view { position: fixed; left: 0; top: 0; display: block; }
-  .panel { position: fixed; background: rgba(20, 17, 13, 0.82); border-radius: 4px; padding: 8px 10px; font-size: 13px; line-height: 1.4; display: none; }
+  .panel { position: fixed; background: rgba(20, 17, 13, 0.82); border-radius: 4px; padding: 8px 10px; font-size: calc(13px * var(--ts, 1)); line-height: 1.4; display: none; }
   #strip { left: 48px; top: 10px; display: block; max-width: 460px; text-shadow: 0 1px 2px #000; }
-  #strip b { font-size: 17px; margin-right: 6px; } #strip .seats { font-size: 12px; opacity: 0.85; margin-top: 4px; } #strip .act { color: #f0d89a; }
+  #strip b { font-size: calc(17px * var(--ts, 1)); margin-right: 6px; } #strip .seats { font-size: calc(12px * var(--ts, 1)); opacity: 0.85; margin-top: 4px; } #strip .act { color: #f0d89a; }
   .seat { padding: 0 5px; border-radius: 3px; font-weight: 600; } .seat.one { background: #2c4366; } .seat.two { background: #6a2a26; }
   #bar { left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; max-width: 92vw; }
-  #bar .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } #bar .stats { font-size: 12px; opacity: 0.8; margin-top: 5px; }
+  #bar .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } #bar .stats { font-size: calc(12px * var(--ts, 1)); opacity: 0.8; margin-top: 5px; }
   #combat { left: 50%; bottom: 82px; transform: translateX(-50%); display: none; } #combat button { display: block; width: 100%; text-align: left; margin: 3px 0; }
   #decision { left: 50%; top: 50%; transform: translate(-50%, -50%); min-width: 260px; text-align: center; border: 1px solid #8a7544; }
   #decision button, #mines button { display: block; width: 100%; margin: 5px 0; }
   #mines { left: 12px; top: 40%; max-width: 280px; border: 1px solid #8a7544; } #mines button { display: inline-block; width: auto; margin: 5px 4px 0 0; }
-  #info { max-width: 360px; font-size: 12px; } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
-  #feedback { right: 12px; top: 54px; max-width: 380px; font-size: 12px; }
-  #log { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; display: none; font-size: 12px; z-index: 3; }
+  #info { max-width: 360px; font-size: calc(12px * var(--ts, 1)); } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
+  #feedback { right: 12px; top: 54px; max-width: 380px; font-size: calc(12px * var(--ts, 1)); }
+  #log { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; display: none; font-size: calc(12px * var(--ts, 1)); z-index: 3; }
   body.logopen #log { display: block; }
   #log .entry { border-bottom: 1px solid #3a3226; padding: 4px 0; } #log .dice { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; }
-  .die { font-style: normal; background: #e8e0cc; color: #14110d; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 3px; font-weight: 700; font-size: 12px; }
+  .die { font-style: normal; background: #e8e0cc; color: #14110d; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 3px; font-weight: 700; font-size: calc(12px * var(--ts, 1)); }
   .die.out { opacity: 0.4; text-decoration: line-through; }
   /* Bottom left: the unit card as a tab (opened by a click or U), with the action's preview above it. */
   #leftcol { position: fixed; left: 12px; bottom: 14px; display: none; flex-direction: column; gap: 6px; align-items: flex-start; max-width: min(360px, 60vw); z-index: 2; }
@@ -34,45 +34,45 @@
   #signal svg { width: 22px; height: 22px; } #signal .bar { fill: #7dff8f; } #signal .bar.off { fill: #4a4234; } #signal.warn .bar { fill: #f0d060; } #signal.warn .bar.off { fill: #4a4234; } #signal .cross { stroke: #ff8a80; stroke-width: 2.4; fill: none; stroke-linecap: round; }
   #signalcard { left: 8px; top: 50px; max-width: 340px; border: 1px solid #5a4d38; z-index: 4; } #signalcard div { margin: 3px 0; } #signalcard .word { font-weight: 600; color: #f0d89a; }
   /* The Menu: a drawer in the log's place (only one of the Menu, the log, the key sheet and the scenario card is open at a time). */
-  #menupanel { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; font-size: 12px; z-index: 3; }
-  body.menuopen #menupanel { display: block; } #menupanel h4 { margin: 12px 0 5px; color: #f0d89a; font-size: 13px; } #menupanel h4:first-child { margin-top: 0; }
+  #menupanel { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; font-size: calc(12px * var(--ts, 1)); z-index: 3; }
+  body.menuopen #menupanel { display: block; } #menupanel h4 { margin: 12px 0 5px; color: #f0d89a; font-size: calc(13px * var(--ts, 1)); } #menupanel h4:first-child { margin-top: 0; }
   #menupanel button { display: block; width: 100%; margin: 3px 0; text-align: left; } #menupanel .row2 { display: flex; gap: 6px; } #menupanel .row2 button { text-align: center; }
   #menupanel .none { opacity: 0.7; margin: 3px 0; }
   /* The key sheet and the scenario card: dialogs over the whole window (Esc closes them). */
   .dialog { position: fixed; inset: 0; display: none; place-items: center; background: rgba(0, 0, 0, 0.55); z-index: 6; }
-  body.keysopen #keysheet, body.scenarioopen #scenariocard { display: grid; }
-  .sheet { position: relative; background: #1e1a14; border: 1px solid #8a7544; border-radius: 6px; padding: 16px 20px; max-width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow-y: auto; font-size: 13px; line-height: 1.45; }
-  .sheet .close { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; padding: 0; font-size: 18px; line-height: 1; } .sheet h3 { margin: 0 0 10px; color: #f0d89a; font-size: 17px; padding-right: 36px; }
-  #keysbody .cols { columns: 2 340px; column-gap: 28px; } #keysbody .group { break-inside: avoid; margin-bottom: 12px; } #keysbody h4 { margin: 0 0 4px; color: #d8c690; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
-  #keysbody .entry { display: flex; gap: 8px; margin: 2px 0; } #keysbody .keys { flex: none; min-width: 112px; } #keysbody kbd { display: inline-block; font: 600 11px system-ui, sans-serif; background: #2a241b; border: 1px solid #6a5a40; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin: 0 2px 2px 0; color: #f1e8d4; }
+  body.keysopen #keysheet, body.scenarioopen #scenariocard, body.rulesopen #rulesgaps { display: grid; }
+  .sheet { position: relative; background: #1e1a14; border: 1px solid #8a7544; border-radius: 6px; padding: 16px 20px; max-width: min(860px, calc(100vw - 24px)); max-height: calc(100vh - 40px); overflow-y: auto; font-size: calc(13px * var(--ts, 1)); line-height: 1.45; }
+  .sheet .close { position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; padding: 0; font-size: calc(18px * var(--ts, 1)); line-height: 1; } .sheet h3 { margin: 0 0 10px; color: #f0d89a; font-size: calc(17px * var(--ts, 1)); padding-right: 36px; }
+  #keysbody .cols { columns: 2 340px; column-gap: 28px; } #keysbody .group { break-inside: avoid; margin-bottom: 12px; } #keysbody h4 { margin: 0 0 4px; color: #d8c690; font-size: calc(12px * var(--ts, 1)); letter-spacing: 1px; text-transform: uppercase; }
+  #keysbody .entry { display: flex; gap: 8px; margin: 2px 0; } #keysbody .keys { flex: none; min-width: 112px; } #keysbody kbd { display: inline-block; font: 600 calc(11px * var(--ts, 1)) system-ui, sans-serif; background: #2a241b; border: 1px solid #6a5a40; border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin: 0 2px 2px 0; color: #f1e8d4; }
   #scenariobody .lines { white-space: pre-wrap; } #scenariobody .rows button { display: block; width: 100%; text-align: left; margin: 3px 0; } #scenariobody .preview { margin-top: 10px; color: #f0d89a; }
-  #banner { left: 50%; top: 12%; transform: translateX(-50%); font-size: 26px; font-weight: 700; letter-spacing: 1px; background: rgba(20, 17, 13, 0.9); border: 1px solid #8a7544; padding: 12px 24px; }
-  #link { left: calc(50% - 150px); top: 10px; max-width: 420px; text-align: center; font-size: 13px; border-color: #a85a4a; } #link .bad { margin-bottom: 4px; } #link .note { margin-bottom: 4px; }
-  #end { inset: 0; place-items: center; background: rgba(0, 0, 0, 0.6); } #end .box { background: #1e1a14; border: 1px solid #8a7544; padding: 24px 32px; text-align: center; } #end .big { font-size: 22px; margin-bottom: 14px; }
-  button { font: inherit; font-size: 13px; color: #d8cfbd; background: #2a241b; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  #banner { left: 50%; top: 12%; transform: translateX(-50%); font-size: calc(26px * var(--ts, 1)); font-weight: 700; letter-spacing: 1px; background: rgba(20, 17, 13, 0.9); border: 1px solid #8a7544; padding: 12px 24px; }
+  #link { left: calc(50% - 150px); top: 10px; max-width: 420px; text-align: center; font-size: calc(13px * var(--ts, 1)); border-color: #a85a4a; } #link .bad { margin-bottom: 4px; } #link .note { margin-bottom: 4px; }
+  #end { inset: 0; place-items: center; background: rgba(0, 0, 0, 0.6); } #end .box { background: #1e1a14; border: 1px solid #8a7544; padding: 24px 32px; text-align: center; } #end .big { font-size: calc(22px * var(--ts, 1)); margin-bottom: 14px; }
+  button { font: inherit; font-size: calc(13px * var(--ts, 1)); color: #d8cfbd; background: #2a241b; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
   button:hover:not(:disabled) { background: #3a3224; } button:disabled { opacity: 0.45; cursor: default; }
   button.confirm { border-color: #59ff73; } button.cancel { border-color: #8a4a44; } button.endactivation { border-color: #c9a35a; }
   .title { font-weight: 600; margin-bottom: 4px; color: #f0d89a; }
-  .tag { color: #f1e8d4; font-size: 11px; text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; transform: translateY(-4px); }
+  .tag { color: #f1e8d4; font-size: calc(11px * var(--ts, 1)); text-shadow: 0 1px 2px #000, 0 0 3px #000; white-space: nowrap; transform: translateY(-4px); }
   .tag.unit { font-weight: 600; padding: 0 3px; border-radius: 3px; background: rgba(20, 17, 13, 0.55); }
   .tag.unit.one { color: #9ec0ff; } .tag.unit.two { color: #ff9a92; } .tag.unit.active { outline: 1px solid #ffe08a; }
-  .tag.zone { opacity: 0.7; letter-spacing: 1px; } .tag.objective { color: #f0d060; font-size: 13px; } .tag.preview { color: #bfffc9; font-weight: 600; }
+  .tag.zone { opacity: 0.7; letter-spacing: 1px; } .tag.objective { color: #f0d060; font-size: calc(13px * var(--ts, 1)); } .tag.preview { color: #bfffc9; font-weight: 600; }
   #menu { position: fixed; inset: 0; overflow-y: auto; background: #14110d; display: none; z-index: 5; }
   #menu .page { max-width: 760px; margin: 0 auto; padding: 24px 20px 60px; }
-  #menu h1 { font-size: 54px; letter-spacing: 3px; text-align: center; margin: 40px 0 28px; color: #f0d89a; }
-  #menu h2 { color: #f0d89a; margin: 8px 0 12px; } #menu h3 { color: #d8c690; margin: 22px 0 8px; font-size: 15px; border-bottom: 1px solid #3a3226; padding-bottom: 4px; }
-  #menu .menuitems { display: flex; flex-direction: column; gap: 12px; align-items: center; } #menu button.big { font-size: 18px; padding: 10px 28px; min-width: 280px; }
+  #menu h1 { font-size: calc(54px * var(--ts, 1)); letter-spacing: 3px; text-align: center; margin: 40px 0 28px; color: #f0d89a; }
+  #menu h2 { color: #f0d89a; margin: 8px 0 12px; } #menu h3 { color: #d8c690; margin: 22px 0 8px; font-size: calc(15px * var(--ts, 1)); border-bottom: 1px solid #3a3226; padding-bottom: 4px; }
+  #menu .menuitems { display: flex; flex-direction: column; gap: 12px; align-items: center; } #menu button.big { font-size: calc(18px * var(--ts, 1)); padding: 10px 28px; min-width: 280px; }
   #menu button.primary { border-color: #8a7544; background: #3a3020; } #menu button.on { border-color: #c9a35a; }
   #menu .field { display: flex; align-items: center; gap: 10px; margin: 8px 0; } #menu .field label { width: 130px; flex: none; opacity: 0.85; }
-  #menu select, #menu input[type=text], #menu input:not([type]) { flex: 1; font: inherit; font-size: 13px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 8px; min-width: 0; }
+  #menu select, #menu input[type=text], #menu input:not([type]) { flex: 1; font: inherit; font-size: calc(13px * var(--ts, 1)); color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 8px; min-width: 0; }
   #menu .grid { display: flex; flex-wrap: wrap; gap: 6px; } #menu .row { display: flex; gap: 6px; margin: 4px 0; } #menu .grow { flex: 1; text-align: left; }
-  #menu .small { font-size: 12px; opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: 15px; }
-  #anim { position: fixed; right: 12px; bottom: 14px; display: none; font: inherit; font-size: 12px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
+  #menu .small { font-size: calc(12px * var(--ts, 1)); opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: calc(15px * var(--ts, 1)); }
+  #anim { position: fixed; right: 12px; bottom: 14px; display: none; font: inherit; font-size: calc(12px * var(--ts, 1)); color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
   body.menu #view, body.menu .panel, body.menu #icons, body.menu #signal, body.menu .dialog { display: none !important; }
-  #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: 12px; line-height: 1.4; }
-  #tip b { display: block; color: #f0d89a; font-size: 13px; margin-bottom: 3px; } #tip div { margin-top: 3px; }
+  #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: calc(12px * var(--ts, 1)); line-height: 1.4; }
+  #tip b { display: block; color: #f0d89a; font-size: calc(13px * var(--ts, 1)); margin-bottom: 3px; } #tip div { margin-top: 3px; }
   #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
-  #auto { position: fixed; right: 12px; bottom: 48px; display: none; font-size: 12px; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
+  #auto { position: fixed; right: 12px; bottom: 48px; display: none; font-size: calc(12px * var(--ts, 1)); background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
   body:not(.menu).playing:not(.online) #auto { display: block; }
   /* Phones and small windows (under 900 px): the log is a drawer opened by the Log button, panels use the whole width, buttons are big enough for a finger. */
   /* The corner icons (the Godot client's row): a book for the log, centre, fit, menu. Drawn with strokes so no font is needed. */
@@ -82,25 +82,37 @@
   #icons button.on { border-color: #c9a84a; background: #3a3020; }
   @media (max-width: 900px) {
     #log { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; z-index: 3; border-top: 1px solid #8a7544; background: rgba(20, 17, 13, 0.96); }
-    #strip { max-width: calc(100vw - 16px); left: 8px; top: 46px; font-size: 12px; } #strip b { font-size: 14px; }
+    #strip { max-width: calc(100vw - 16px); left: 8px; top: 46px; font-size: calc(12px * var(--ts, 1)); } #strip b { font-size: calc(14px * var(--ts, 1)); }
     #bar, #combat, #decision, #banner { left: 50%; max-width: calc(100vw - 16px); }
     #bar { bottom: 52px; } #combat { bottom: 120px; max-height: 50vh; overflow-y: auto; }
     #bar.anchored, #combat.anchored { max-width: calc(100vw - 16px); }
-    #decision { top: 40%; min-width: 0; width: calc(100vw - 32px); max-width: 360px; } #banner { font-size: 20px; padding: 8px 16px; }
+    #decision { top: 40%; min-width: 0; width: calc(100vw - 32px); max-width: 360px; } #banner { font-size: calc(20px * var(--ts, 1)); padding: 8px 16px; }
     #link { left: 50%; transform: translateX(-50%); top: 130px; max-width: calc(100vw - 16px); width: max-content; }
     #feedback { left: 8px; right: 8px; top: 130px; max-width: none; }
-    #leftcol { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); } #info { font-size: 11px; }
+    #leftcol { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); } #info { font-size: calc(11px * var(--ts, 1)); }
     #mines { left: 8px; top: 130px; max-width: calc(100vw - 16px); max-height: 50vh; overflow-y: auto; }
     #menupanel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; border-top: 1px solid #8a7544; }
     #icons { gap: 2px; right: 4px; } #icons button { width: 32px; height: 32px; }
     #anim { right: 8px; bottom: 8px; } #auto { right: 8px; bottom: 44px; }
     #end .box { padding: 16px 18px; max-width: calc(100vw - 24px); }
-    #menu h1 { font-size: 36px; margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
+    #menu h1 { font-size: calc(36px * var(--ts, 1)); margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
   }
   @media (max-width: 900px), (pointer: coarse) { button:not(#icons button):not(#signal), select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
-  #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: 18px; background: #14110d; }
+  #status { position: fixed; inset: 0; display: grid; place-items: center; font-size: calc(18px * var(--ts, 1)); background: #14110d; }
   #status.done { display: none; }
+
+  /* High contrast (Menu): solid black panels, white text, bright borders. */
+  body.contrast { --fg: #fff; }
+  body.contrast .panel, body.contrast #menupanel, body.contrast #log, body.contrast .sheet, body.contrast #unittab, body.contrast #tip { background: #000 !important; color: #fff; border: 1px solid #fff; }
+  body.contrast button, body.contrast select, body.contrast #auto { background: #000; color: #fff; border-color: #fff; }
+  body.contrast button:hover:not(:disabled) { background: #333; }
+  body.contrast .title, body.contrast #card .head, body.contrast #menupanel h4, body.contrast .sheet h3 { color: #ffe97a; }
+  body.contrast .good { color: #5cff7a; } body.contrast .bad { color: #ff6b60; } body.contrast .note { color: #ffe97a; }
+  body.contrast #log .entry { border-color: #777; } body.contrast .tag { color: #fff; }
+  #menusettings { margin-top: 12px; } #menusettings label { display: flex; align-items: center; gap: 8px; margin: 6px 0; } #menusettings select { flex: 1; }
+  #menusettings pre { white-space: pre-wrap; margin: 4px 0 0; font: inherit; opacity: 0.9; } #menusettings details summary { cursor: pointer; margin: 6px 0; }
+  .sheet .gap { margin: 6px 0; } .sheet .gap b { color: #f0d89a; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -118,7 +130,11 @@
 <div id="leftcol"><div id="info" class="panel"></div><div id="card" class="panel"></div><button id="unittab" title="The selected unit: click, or press U, to open or close its card"></button></div>
 <button id="signal" title="Connection" aria-label="Connection"></button>
 <div id="signalcard" class="panel"></div>
-<div id="menupanel" class="panel"><div id="menubody"></div></div>
+<div id="menupanel" class="panel"><div id="menubody"></div><div id="menusettings"><h4>Settings</h4>
+  <label>Text <select id="textsize"><option value="1">100%</option><option value="1.25">125%</option><option value="1.5">150%</option></select></label>
+  <label><input type="checkbox" id="contrastbox"> High contrast</label>
+  <details id="battlekeys"><summary>Battlefield keys</summary><pre id="battlekeystext"></pre></details></div></div>
+<div id="rulesgaps" class="dialog"><div class="sheet"><button class="close" data-close="rules" aria-label="Close">×</button><div id="rulesbody"></div></div></div>
 <div id="keysheet" class="dialog"><div class="sheet"><button class="close" data-close="keys" aria-label="Close">×</button><div id="keysbody"></div></div></div>
 <div id="scenariocard" class="dialog"><div class="sheet"><button class="close" data-close="scenario" aria-label="Close">×</button><div id="scenariobody"></div></div></div>
 <div id="menu"></div>

@@ -126,6 +126,43 @@ try {
   check('the unit card is a tab: closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
   check('the connection icon has bars and a details card', furniture.bars && /Connected/.test(furniture.signalTitle) && furniture.signalCard, furniture.signalTitle.slice(0, 80));
 
+  // 3c. The rest of the Godot client's controls: arrows pan, a double-click centres and then zooms, F1, text size, high contrast, the Menu's keys.
+  const cam = () => page.evaluate(() => { const b = window.trenches.board; return { tx: b.controls.target.x, tz: b.controls.target.z, d: b.camera.position.distanceTo(b.controls.target) }; });
+  const before = await cam();
+  await page.evaluate(() => { for (let i = 0; i < 3; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); });
+  const panned = await cam();
+  check('the arrow keys pan the view', Math.hypot(panned.tx - before.tx, panned.tz - before.tz) > 3 && Math.abs(panned.d - before.d) < 0.01, JSON.stringify([before, panned]));
+  const spot = await page.evaluate(async () => {
+    const t = window.trenches; const m = t.view.scene.models.find((x) => x.standing === 0) ?? t.view.scene.models[0];
+    const p = t.board.project(m.x, m.standing, m.y); return { id: m.id, x: p.x, y: p.y, mx: m.x, my: m.y };
+  });
+  await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); });
+  await page.mouse.dblclick(spot.x, spot.y); await page.waitForTimeout(300);
+  const centred = await cam();
+  await page.mouse.dblclick((await page.evaluate(([x, y]) => { const p = window.trenches.board.project(x, 0, y); return [p.x, p.y]; }, [spot.mx, spot.my]))[0], (await page.evaluate(([x, y]) => { const p = window.trenches.board.project(x, 0, y); return [p.x, p.y]; }, [spot.mx, spot.my]))[1]); await page.waitForTimeout(300);
+  const zoomed = await cam();
+  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed]));
+  const rules = await page.evaluate(async () => {
+    const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);
+    const opened = shown('rulesgaps') && /Rules in this build/.test(q('rulesbody').textContent);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
+    q('menubtn').click(); await pause(100);
+    const size = q('textsize'), before = parseFloat(getComputedStyle(q('menubody').querySelector('button')).fontSize);
+    size.value = '1.5'; size.dispatchEvent(new Event('change')); await pause(100);
+    const after = parseFloat(getComputedStyle(q('menubody').querySelector('button')).fontSize);
+    const box = q('contrastbox'); box.checked = true; box.dispatchEvent(new Event('change')); await pause(100);
+    const contrast = document.body.classList.contains('contrast') && getComputedStyle(q('menupanel')).backgroundColor === 'rgb(0, 0, 0)';
+    const keysText = q('battlekeystext').textContent;
+    box.checked = false; box.dispatchEvent(new Event('change')); size.value = '1'; size.dispatchEvent(new Event('change'));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
+    return { opened, before, after, contrast, keysText };
+  });
+  check('F1 opens the rules in this build, Esc closes it', rules.opened);
+  check('text size 150% enlarges the text', rules.after > rules.before * 1.4, `${rules.before} -> ${rules.after}`);
+  check('high contrast makes the panels solid black', rules.contrast);
+  check('the Menu lists the battlefield keys', /CAMERA/.test(rules.keysText) && /Shift\+F: reset the view/.test(rules.keysText), rules.keysText.slice(0, 80));
+
   // 4. Auto-play: the bots keep playing the match on their own.
   const auto = await page.evaluate(async () => {
     const t = window.trenches;

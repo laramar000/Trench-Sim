@@ -237,6 +237,7 @@ async function main(): Promise<void> {
   if (params.get('auto') === '1') { autoBox.checked = true; void autoLoop(); }
 
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
+  board.onDoubleClick = (at) => { if (playing) chrome?.doubleClick(at); };
   board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
   let hoverBusy = false;
   board.onHover = (at) => {
@@ -247,7 +248,7 @@ async function main(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (!playing || e.ctrlKey || e.metaKey || e.altKey || status.className !== 'done') return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
-    const handled = /^[a-zA-Z0-9?+=_-]$/.test(e.key) || ['F2', 'Home', ' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
+    const handled = /^[a-zA-Z0-9?+=_-]$/.test(e.key) || ['F1', 'F2', 'Home', ' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
     if (!handled) return;
     // Esc closes the key sheet or scenario card, and (with nothing being chosen) the log drawer, then the Menu; the game sees it otherwise.
     if (e.key === 'Escape' && chrome?.escape(view?.mode === 'None' && !view?.autoEnd)) { e.preventDefault(); return; }

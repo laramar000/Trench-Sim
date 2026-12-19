@@ -70,7 +70,7 @@ export class Board {
     // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
     // A finger pans like the left mouse button; two fingers pinch to zoom and turn the view.
     this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
-    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; // as the Godot client: drag to pan (Q and E turn the view)
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };
     // A finger cannot hover: holding it still on terrain for half a second shows what the piece is, until the next touch.
@@ -85,11 +85,19 @@ export class Board {
       hold = setTimeout(() => { hold = null; const at = this.pointAt(x, y); if (at && !at.model) this.onTerrain(this.terrainAt(at.x, at.y), x, y); }, 500);
     });
     canvas.addEventListener('pointercancel', stopHold);
+    let lastUp = { t: 0, x: 0, y: 0 };
     canvas.addEventListener('pointerup', (e) => {
       stopHold();
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
       if (e.button === 2) this.onRightClick();
-      else if (e.button === 0) { const at = this.pointAt(e.clientX, e.clientY); if (at) this.onClick(at, e.shiftKey); }
+      else if (e.button === 0) {
+        const now = performance.now(), second = now - lastUp.t < 400 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 8;
+        lastUp = second ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
+        const at = this.pointAt(e.clientX, e.clientY);
+        if (!at) return;
+        if (second) this.onDoubleClick(at); // the second press of a double-click is never a click
+        else this.onClick(at, e.shiftKey);
+      }
     });
     let hoverAt = '';
     canvas.addEventListener('pointermove', (e) => {
@@ -153,6 +161,31 @@ export class Board {
   }
 
   private topDown = false;
+
+  /** What the last double-click centred on, to tell a second one on the same thing (it zooms in). */
+  private focusKey: string | null = null;
+
+  /** A double-click: centre on a model or an objective keeping the zoom; on what is already centred, zoom in a step (down to 8 inches). */
+  focus(key: string, x: number, y: number): void {
+    const t = this.controls.target;
+    const centred = this.focusKey === key && Math.hypot(t.x - x, t.z - y) < 0.3;
+    this.centreAt(x, y);
+    this.focusKey = key;
+    if (!centred) return;
+    const off = this.camera.position.clone().sub(this.controls.target), dist = off.length();
+    if (dist > 8) { off.multiplyScalar(Math.max(8, dist * 0.6) / dist); this.camera.position.copy(this.controls.target).add(off); this.controls.update(); }
+  }
+
+  /** The arrow keys: pan along the table as the screen sees it (up is away from the camera). */
+  pan(right: number, away: number): void {
+    const f = new THREE.Vector3(this.controls.target.x - this.camera.position.x, 0, this.controls.target.z - this.camera.position.z);
+    if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
+    f.normalize();
+    const move = new THREE.Vector3(-f.z * right + f.x * away, 0, f.x * right + f.z * away);
+    this.camera.position.add(move);
+    this.controls.target.add(move);
+    this.controls.update();
+  }
 
   /** Q and E: turn the view a quarter turn round what it looks at. */
   turn(quarters: number): void {
@@ -255,6 +288,7 @@ export class Board {
 
   onClick: (at: { x: number; y: number; model: string | null }, shift: boolean) => void = () => {};
   onRightClick: () => void = () => {};
+  onDoubleClick: (at: { x: number; y: number; model: string | null }) => void = () => {};
   onHover: (at: { x: number; y: number }) => void = () => {};
 
   private ring: THREE.Mesh | null = null;

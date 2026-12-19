@@ -75,3 +75,4 @@ export interface RosterView {
 // The key sheet and the scenario card (Client.Core KeySheet and ScenarioCard), fetched when they are opened.
 export interface KeySheetData { title: string; groups: { group: string; entries: { keys: string[]; what: string }[] }[] }
 export interface ScenarioCardData { title: string; lines: string[]; rows: { id: string; text: string }[]; projection: string | null }
+export interface RulesGapsData { title: string; gaps: { gap: string; effect: string }[] }

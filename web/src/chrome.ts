@@ -1,11 +1,12 @@
 import type { Board } from './board';
 import type { Host } from './host';
-import type { KeySheetData, PlayView, ScenarioCardData } from './types';
+import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
+import { highContrast, setHighContrast, setTextScale, textScale } from './store';
 
 // The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
 // the connection icon and its card, the unit card as a tab, the Menu drawer with "All choices", the key sheet and the scenario card.
 // Only one of the Menu, the log, the key sheet and the scenario card is open at a time. What they say comes from Client.Core.
-type Open = 'menu' | 'log' | 'keys' | 'scenario' | null;
+type Open = 'menu' | 'log' | 'keys' | 'scenario' | 'rules' | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const el = (id: string) => document.getElementById(id)!;
@@ -32,6 +33,12 @@ export class Chrome {
     el('logbtn').addEventListener('click', toggle('log'));
     el('menubtn').addEventListener('click', toggle('menu'));
     el('ic-keys').addEventListener('click', toggle('keys'));
+    // Settings (Menu): text size and high contrast, kept between visits.
+    const size = el('textsize') as HTMLSelectElement, contrast = el('contrastbox') as HTMLInputElement;
+    const applyLook = (): void => { document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); };
+    size.value = String(textScale()); contrast.checked = highContrast(); applyLook();
+    size.addEventListener('change', () => { setTextScale(Number(size.value)); applyLook(); });
+    contrast.addEventListener('change', () => { setHighContrast(contrast.checked); applyLook(); });
     el('ic-scenario').addEventListener('click', toggle('scenario'));
     el('ic-centre').addEventListener('click', () => this.centreOnSelected());
     el('ic-fit').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.fit(s); });
@@ -44,7 +51,7 @@ export class Chrome {
       if (close) { this.setOpen(null); return; }
       if (t.closest('.dialog') && !t.closest('.sheet')) { this.setOpen(null); return; } // a click on the dark outside closes it
       const go = (t.closest('[data-go]') as HTMLElement | null)?.dataset.go;
-      if (go === 'keys' || go === 'scenario') this.setOpen(go);
+      if (go === 'keys' || go === 'scenario' || go === 'rules') this.setOpen(go);
       else if (go === 'leave') { this.setOpen(null); this.d.leave(); }
       else if (go === 'switch') this.d.act({ a: 'switch' });
       else if (go === 'copy') void this.copyCode();
@@ -62,17 +69,20 @@ export class Chrome {
     b.toggle('menuopen', what === 'menu');
     b.toggle('keysopen', what === 'keys');
     b.toggle('scenarioopen', what === 'scenario');
+    b.toggle('rulesopen', what === 'rules');
     el('logbtn').classList.toggle('on', what === 'log');
     el('menubtn').classList.toggle('on', what === 'menu');
     el('ic-keys').classList.toggle('on', what === 'keys');
     el('ic-scenario').classList.toggle('on', what === 'scenario');
     if (what === 'keys') this.buildKeys();
+    if (what === 'rules') this.buildRules();
+    if (what === 'menu') this.buildKeys();
     if (what === 'scenario') this.refreshScenario();
   }
 
   /** Esc with nothing being chosen: the key sheet or the scenario card, then the log drawer or the Menu. Returns whether it was used. */
   escape(idle: boolean): boolean {
-    if (this.open === 'keys' || this.open === 'scenario') { this.setOpen(null); return true; }
+    if (this.open === 'keys' || this.open === 'scenario' || this.open === 'rules') { this.setOpen(null); return true; }
     if (!idle) return false;
     if (this.open) { this.setOpen(null); return true; }
     if (this.signalOpen) { this.setSignal(false); return true; }
@@ -83,11 +93,18 @@ export class Chrome {
   key(e: KeyboardEvent): boolean {
     const v = this.d.view();
     if (e.key === 'F2') { this.d.act({ a: 'switch' }); return true; }
+    if (e.key === 'F1') { this.setOpen(this.open === 'rules' ? null : 'rules'); return true; }
     if (e.key === '?') { this.setOpen(this.open === 'keys' ? null : 'keys'); return true; }
     if (e.key === 'g' || e.key === 'G') { this.setOpen(this.open === 'scenario' ? null : 'scenario'); return true; }
-    if (this.open === 'keys' || this.open === 'scenario') return true; // a dialog is open: nothing reaches the game
+    if (this.open === 'keys' || this.open === 'scenario' || this.open === 'rules') return true; // a dialog is open: nothing reaches the game
     if (e.key === 'u' || e.key === 'U') { this.setUnit(!this.unitOpen); return true; }
     if (!v?.scene) return false;
+    // Arrows pan the view, unless a Move, Dash or Retreat uses them to move its cursor.
+    if (e.key.startsWith('Arrow') && !v.usesCursor) {
+      const step = e.shiftKey ? 6 : 2;
+      this.d.board.pan(e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0, e.key === 'ArrowUp' ? step : e.key === 'ArrowDown' ? -step : 0);
+      return true;
+    }
     switch (e.key) {
       case 'f': this.d.board.fit(v.scene); return true;
       case 'F': this.d.board.resetView(v.scene); return true;
@@ -99,6 +116,16 @@ export class Chrome {
       case '-': case '_': this.d.board.zoom(1 / 0.85); return true;
     }
     return false;
+  }
+
+  /** A double-click on a model or an objective, with nothing being chosen: centre on it keeping the zoom; again: zoom in. */
+  doubleClick(at: { x: number; y: number; model: string | null }): void {
+    const v = this.d.view();
+    if (!v?.scene || v.mode !== 'None') return;
+    const m = at.model ? v.scene.models.find((x) => x.id === at.model) : undefined;
+    if (m) { this.d.board.focus(`model:${m.id}`, m.x, m.y); return; }
+    const o = v.scene.terrain.find((t) => t.objective && at.x >= t.area.x0 && at.x <= t.area.x1 && at.y >= t.area.y0 && at.y <= t.area.y1);
+    if (o) this.d.board.focus(`objective:${o.id}`, o.area.centreX, o.area.centreY);
   }
 
   private centreOnSelected(): void {
@@ -165,13 +192,23 @@ export class Chrome {
     const seat = !this.d.online() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
     this.put('menubody',
       `<h4>All choices</h4>${hints || '<div class="none">No choices wait for you now.</div>'}${v.notYetOffered ? `<div class="none">${esc(v.notYetOffered)}</div>` : ''}` +
-      `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button id="tomenu" data-go="leave">Leave the match</button>`);
+      `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button data-go="rules">Rules in this build (F1)</button><button id="tomenu" data-go="leave">Leave the match</button>`);
     if (this.open === 'scenario') this.refreshScenario();
+  }
+
+  private rulesBuilt = false;
+  private buildRules(): void {
+    if (this.rulesBuilt) return;
+    const data = JSON.parse(this.d.host.RulesGaps()) as RulesGapsData;
+    el('rulesbody').innerHTML = `<h3>${esc(data.title)}</h3>${data.gaps.map((g) => `<div class="gap"><b>${esc(g.gap)}</b> ${esc(g.effect)}</div>`).join('')}`;
+    this.rulesBuilt = true;
   }
 
   private buildKeys(): void {
     if (this.keysBuilt) return;
     const data = JSON.parse(this.d.host.KeySheet()) as KeySheetData;
+    // The Menu's "Battlefield keys": the same list as plain text, each group in capitals.
+    el('battlekeystext').textContent = data.groups.map((g) => `${g.group.toUpperCase()}\n${g.entries.map((e) => `  ${e.keys.join(' / ')}: ${e.what}`).join('\n')}`).join('\n');
     el('keysbody').innerHTML = `<h3>${esc(data.title)}</h3><div class="cols">${data.groups.map((g) =>
       `<div class="group"><h4>${esc(g.group)}</h4>${g.entries.map((e) => `<div class="entry"><span class="keys">${e.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(e.what)}</span></div>`).join('')}</div>`).join('')}</div>`;
     this.keysBuilt = true;

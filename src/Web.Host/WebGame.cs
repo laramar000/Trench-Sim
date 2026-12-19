@@ -141,6 +141,12 @@ internal sealed class WebGame
 
     public static string KeySheetJson() => PlayScreen.KeySheetJson(Options);
 
+    public static string RulesGapsJson() => JsonSerializer.Serialize(new
+    {
+        title = RulesGaps.Title,
+        gaps = RulesGaps.All.Select(g => new { gap = g.Gap, effect = g.Effect }),
+    }, Options);
+
     // The match screen's logic (Client.Core/PlayScreen): what to draw, and the player's actions as clicks, keys and buttons.
     public PlayScreen Screen => _screen ??= new PlayScreen(_hot);
 

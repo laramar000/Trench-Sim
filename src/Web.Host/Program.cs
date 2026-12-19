@@ -162,6 +162,10 @@ public static partial class Host
     [JSExport]
     public static string KeySheet() => WebGame.KeySheetJson();
 
+    // What this build of the rules does not do yet (key F1), as JSON.
+    [JSExport]
+    public static string RulesGaps() => WebGame.RulesGapsJson();
+
     [JSExport]
     public static async Task<string> PlayAct(string action)
     {
