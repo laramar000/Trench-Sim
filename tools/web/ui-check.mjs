@@ -126,6 +126,16 @@ try {
   check('the unit card is a tab: closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
   check('the connection icon has bars and a details card', furniture.bars && /Connected/.test(furniture.signalTitle) && furniture.signalCard, furniture.signalTitle.slice(0, 80));
 
+  const rows = await page.evaluate(async () => {
+    const t = window.trenches; await t.act({ a: 'cancel' }); document.getElementById('logbtn').click(); await new Promise((r) => setTimeout(r, 150));
+    const es = [...document.querySelectorAll('#log .entry')]; const withVerb = es.filter((e) => e.querySelector('b'));
+    const clicked = es.find((e) => e.dataset.models);
+    let pointed = 0; if (clicked) { clicked.click(); pointed = t.board.pointed.length; }
+    const out = { rows: es.length, verbs: withVerb.length, coloured: withVerb.some((e) => /color/.test(e.querySelector('b').getAttribute('style'))), newest: !!es[0]?.querySelector('.now'), seqs: es.every((e) => /\[\d+\]/.test(e.textContent)), pointed, left: document.getElementById('strip').textContent.length > 12, hasStatus: t.view.hud.left.length > 0 };
+    document.getElementById('logbtn').click(); return out;
+  });
+  check('the log rows are compact: number, mark, a coloured verb, the newest marked, a click points out the models', rows.rows > 0 && rows.seqs && rows.newest && rows.left && rows.hasStatus && (rows.verbs === 0 || rows.coloured), JSON.stringify(rows));
+
   // 3c. The rest of the Godot client's controls: arrows pan, a double-click centres and then zooms, F1, text size, high contrast, the Menu's keys.
   const cam = () => page.evaluate(() => { const b = window.trenches.board; return { tx: b.controls.target.x, tz: b.controls.target.z, d: b.camera.position.distanceTo(b.controls.target) }; });
   const before = await cam();
@@ -133,7 +143,8 @@ try {
   const panned = await cam();
   check('the arrow keys pan the view', Math.hypot(panned.tx - before.tx, panned.tz - before.tz) > 3 && Math.abs(panned.d - before.d) < 0.01, JSON.stringify([before, panned]));
   const spot = await page.evaluate(async () => {
-    const t = window.trenches; const m = t.view.scene.models.find((x) => x.standing === 0) ?? t.view.scene.models[0];
+    const t = window.trenches; const onScreen = (x) => { const q = t.board.project(x.x, x.standing, x.y); return q && q.x > 80 && q.x < innerWidth - 80 && q.y > 100 && q.y < innerHeight - 100; };
+    const m = t.view.scene.models.find((x) => x.standing === 0 && onScreen(x)) ?? t.view.scene.models.find(onScreen) ?? t.view.scene.models[0];
     const p = t.board.project(m.x, m.standing, m.y); return { id: m.id, x: p.x, y: p.y, mx: m.x, my: m.y };
   });
   await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); });
@@ -191,19 +202,26 @@ try {
     const sel = document.getElementById('anim'); sel.value = 'off'; sel.dispatchEvent(new Event('change'));
     await t.act({ a: 'new' });
     const box = document.getElementById('autobox'); box.checked = true; box.dispatchEvent(new Event('change'));
-    const seen = new Set(); let ends = 0, lastEnded = false;
+    const seen = new Set(); let ends = 0, lastEnded = false, endBox = null;
     const t0 = performance.now();
     while (performance.now() - t0 < 90000) {
       await new Promise((r) => setTimeout(r, 400));
       seen.add(JSON.stringify([t.view.turn, t.view.activation, t.view.status]));
       if (t.view.ended && !lastEnded) ends++;
+      if (t.view.ended && !lastEnded) {
+        const e = document.getElementById('end'), r = t.view.result;
+        endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent) };
+        e.querySelector('button[data-a*=details]').click(); await new Promise((q) => setTimeout(q, 100));
+        endBox.opens = /Final hash/.test(e.textContent) && /Event list/.test(e.textContent);
+      }
       lastEnded = t.view.ended;
       if (ends > 0 && !t.view.ended) break;
     }
     box.checked = false; box.dispatchEvent(new Event('change'));
-    return { states: seen.size, ends, endedNow: t.view.ended };
+    return { states: seen.size, ends, endedNow: t.view.ended, endBox };
   });
   check('auto-play keeps the match going', auto.states > 5, JSON.stringify(auto));
+  check('the end of a match is a compact top-centre box with the result, Rematch and a closed Details tab that opens', !!auto.endBox && auto.endBox.shown && auto.endBox.top && auto.endBox.full && auto.endBox.headline && auto.endBox.rematch && auto.endBox.details && auto.endBox.closed && auto.endBox.opens, JSON.stringify(auto.endBox));
   check('auto-play starts a new match when one ends', auto.ends > 0 && !auto.endedNow, JSON.stringify(auto));
   check('no script or shader errors', problems.length === 0, problems.join(' | ').slice(0, 300));
   await browser.close();

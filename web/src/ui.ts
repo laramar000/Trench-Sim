@@ -6,6 +6,7 @@ type Act = (action: Record<string, unknown>) => void;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 // The log shows a move as its length, not as table coordinates ("moves to (21.7", 17.0") (cost 6.9")" becomes "moves 6.9""). Display only.
 const plainMove = (text: string): string => text.replace(/\b(moves|dashes|climbs|retreats) to \([\d.]+", [\d.]+"\) \(cost ([\d.]+)"?\)/, (_m, verb: string, cost: string) => `${verb} ${Number(cost).toFixed(1)}"`);
+const KIND_COLOUR: Record<string, string> = { Movement: '#8cbfff', Shooting: '#ffb359', Charge: '#ff8c4d', Fight: '#ff7373', Injury: '#ff5980', Status: '#d999ff', Activation: '#80f2f2', Scoring: '#8cff8c', MatchEnd: '#ffe64d' };
 const FEEDBACK: Record<string, string> = { Sending: 'SENT', Accepted: 'DONE', RulesRefused: 'REFUSED BY THE RULES', ProtocolRefused: 'NOT TAKEN', Stale: 'OUT OF DATE' };
 
 export class Ui {
@@ -13,11 +14,29 @@ export class Ui {
   private bannerSeq = 0;
   private bannerTimer = 0;
 
+  private readonly openSteps = new Set<number>();
+  private detailsOpen = false;
+  private lastFeedback = '';
+  private feedbackAt = 0;
+  private feedbackTimer = 0;
+  private last: PlayView | null = null;
+  onPoint: (ids: string[]) => void = () => {};
+  onLocal: (what: 'hash' | 'events') => void = () => {};
+  private redraw(): void { if (this.last) this.update(this.last); }
+
   constructor(private readonly act: Act) {
     document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      const tg = t.closest('button[data-steps]') as HTMLElement | null;
+      if (tg) { const n = Number(tg.dataset.steps); if (this.openSteps.has(n)) this.openSteps.delete(n); else this.openSteps.add(n); this.shown.delete('log'); this.redraw(); return; }
+      const row = t.closest('#log .entry') as HTMLElement | null;
+      if (row && row.dataset.models) { this.onPoint(row.dataset.models.split(',')); return; }
       const b = (e.target as HTMLElement).closest('button[data-a]') as HTMLButtonElement | null;
       if (!b || b.disabled) return;
-      this.act(JSON.parse(b.dataset.a!));
+      const a = JSON.parse(b.dataset.a!);
+      if (a.a === 'details') { this.detailsOpen = !this.detailsOpen; this.shown.delete('end'); this.redraw(); return; }
+      if (a.a === 'hash' || a.a === 'events') { this.onLocal(a.a); return; }
+      this.act(a);
     });
   }
 
@@ -34,10 +53,12 @@ export class Ui {
   }
 
   update(v: PlayView): void {
+    this.last = v;
+    // The top-left block (seat, turn, phase, objectives) and the status line under it; the top-centre block (whose move, VP): the Godot HUD's three places.
     const seat = v.seat ? `<span class="seat ${v.seat === 'A' ? 'one' : 'two'}">Seat ${v.seat}</span>` : '';
-    this.put('strip', `<b>Trenches</b> ${seat} <span>${esc(v.turn)}</span> <span>${esc(v.status)}</span>` +
-      `<div class="seats">${v.seats.map((s) => `<div>${esc(s)}</div>`).join('')}</div>` +
+    this.put('strip', `<b>Trenches</b> ${seat} <span>${esc(v.hud.left)}</span>` + (v.hud.status ? `<div class="statusline">${esc(v.hud.status)}</div>` : '') +
       (v.activation ? `<div class="act">${esc(v.activation)}</div>` : '') + (v.pending ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
+    this.put('topcentre', v.hud.centre ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
     const items = v.bar.items.map((i) => Ui.btn(i.key ? `${i.label} · ${i.key}` : i.label, { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase())).join('');
@@ -66,10 +87,27 @@ export class Ui {
     this.put('info', info.join(''));
 
     const fb = v.feedback && !/^Done: bot\.?$/.test(v.feedback) ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';
-    this.put('feedback', fb);
+    if (fb !== this.lastFeedback) { this.lastFeedback = fb; this.feedbackAt = performance.now(); }
+    const fresh = performance.now() - this.feedbackAt < 6000;
+    this.put('feedback', fb && fresh ? fb : '', 'block');
+    if (fb && fresh) { clearTimeout(this.feedbackTimer); this.feedbackTimer = window.setTimeout(() => this.put('feedback', '', 'block'), 6000 - (performance.now() - this.feedbackAt)); }
 
-    this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(plainMove(l.text))}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
-      `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''), ''); // '' = let the stylesheet decide: the log is a drawer
+    // The combat log as the Godot client paints it: a compact row (actor, a bold verb in its kind's colour, the rest), a ✓ or ✕ after the number,
+    // the newest row marked ▶, the turn headers lit, the dice under the row, and an ▸ toggle on the first row of an action. A click points out the row's models.
+    const rows = v.log.slice(-200);
+    const newest = rows.length ? rows[rows.length - 1].seq : -1;
+    const lastTurn = rows.reduce((n, l, i) => (/^--- Turn /.test(l.text) ? i : n), -1);
+    this.put('log', rows.map((l, i) => {
+      const colour = KIND_COLOUR[l.kind] ?? '#b3b3b3';
+      const head = (i === rows.length - 1 ? '<span class="now">▶</span> ' : '') + `<span class="seq${l.seq === newest || i === lastTurn ? ' bold' : ''}">[${l.seq}]</span>` +
+        (l.mark ? ` <span class="${l.mark === '✓' ? 'ok' : 'no'}">${l.mark}</span>` : '');
+      const body = l.verb ? `${l.actor ? esc(l.actor) + ' ' : ''}<b style="color:${colour}">${esc(l.verb)}</b> ${esc(plainMove(l.rest))}` : `<span style="color:${colour}">${esc(plainMove(l.rest || l.text))}</span>`;
+      const dice = l.faces ? `<div class="dice">${l.faces.map((f) => `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : '';
+      const open = l.steps && this.openSteps.has(l.seq);
+      const toggle = l.steps ? `<button class="steps" data-steps="${l.seq}">${open ? '▾' : '▸'}</button> ` : '';
+      const steps = open ? `<div class="stepsbody">${l.steps!.map((t) => `<div>${esc(plainMove(t))}</div>`).join('')}${l.stepsOutcome ? `<div class="note">${esc(l.stepsOutcome)}</div>` : ''}</div>` : '';
+      return `<div class="entry${i === lastTurn ? ' turnhead' : ''}" data-models="${esc((l.models ?? []).join(','))}"><div>${toggle}${head} ${body}</div>${dice}${steps}</div>`;
+    }).reverse().join(''), ''); // '' = let the stylesheet decide: the log is a drawer
 
     // Online: the connection to the server (or the opponent's) dropped.
     const link: string[] = [];
@@ -78,7 +116,18 @@ export class Ui {
     if (v.canRejoin && !v.ended) link.push(Ui.btn('Rejoin now', { a: 'rejoin' }));
     this.put('link', link.join(''));
 
-    this.put('end', v.ended ? `<div class="box"><div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}</div>` : '', 'grid');
+    // The end of the match: a compact box at the top centre (result large and coloured, score, why), Rematch (hot-seat) and a Details tab, closed at first.
+    const r = v.result;
+    if (r) {
+      const score = r.score ? esc(r.score).replace(/\bA\b/g, '<span class="one">A</span>').replace(/\bB\b/g, '<span class="two">B</span>') : '';
+      const det = this.detailsOpen
+        ? `<div class="details">${r.details.map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
+          `${r.summary.map((t) => `<div>${esc(t)}</div>`).join('')}${Ui.btn('Event list', { a: 'events' })}</div>` : '';
+      this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
+        `<div class="endrow">${r.aborted ? '' : Ui.btn('Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');
+    } else {
+      this.put('end', v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}` : '', 'block');
+    }
 
     if (v.bannerSeq !== this.bannerSeq) {
       this.bannerSeq = v.bannerSeq;

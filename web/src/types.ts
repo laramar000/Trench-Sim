@@ -29,7 +29,10 @@ export interface Preview {
   facts: string[]; radius: number; path: PathPoint[]; chargePath: PathPoint[]; rays: { x0: number; y0: number; x1: number; y1: number; blockedBy: string | null }[];
   left: number | null;
 }
-export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null; sound: string | null }
+export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null; sound: string | null;
+  kind: string; actor: string | null; verb: string | null; rest: string; mark: string; outcome: string; models: string[] | null; steps: string[] | null; stepsOutcome: string | null }
+export interface Hud { left: string; status: string; centre: string }
+export interface ResultBox { headline: string; tone: string; score: string | null; reason: string; deeds: string | null; details: string[]; summary: string[]; hash: string | null; aborted: boolean }
 export interface PlayView {
   rev: number; seat: string; connected: boolean; linkText: string | null; canRejoin: boolean; opponentAway: string | null; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
   activation: string | null; pending: string | null; roll: string | null; outcome: string | null; ended: boolean;
@@ -42,6 +45,7 @@ export interface PlayView {
   hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
   feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
   /** The connection indicator: 0-3 bars, -1 a cross; the state in a word and the details card's lines. */
+  hud: Hud; result: ResultBox | null;
   link: { bars: number; word: string; details: string[] };
   /** The unit card: its closed form (the tab) and the lines it opens to. */
   panel: { tab: string; lines: string[]; refusal: string | null };

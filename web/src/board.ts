@@ -298,6 +298,27 @@ export class Board {
     this.mark();
   }
 
+  private pointed: { mesh: THREE.Mesh; until: number }[] = [];
+  /** Rings the models a log row names for 2.5 s (the Godot client's PointOut); the camera moves only if one is off the screen. */
+  pointOut(ids: string[]): void {
+    for (const r of this.pointed) r.mesh.parent?.remove(r.mesh);
+    this.pointed = [];
+    let off = false;
+    for (const id of ids) {
+      const p = this.picks.find((q) => q.id === id);
+      if (!p) continue;
+      const mesh = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.1, p.radius + 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xff7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(p.x, p.standing + 0.12, p.y);
+      this.content.add(mesh);
+      this.pointed.push({ mesh, until: performance.now() + 2500 });
+      const s = this.project(p.x, p.standing, p.y);
+      if (!s || s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight) off = true;
+    }
+    if (off && this.pointed.length) { const first = this.picks.find((q) => q.id === ids[0]); if (first) this.centreAt(first.x, first.y); }
+    window.setTimeout(() => { const now = performance.now(); this.pointed = this.pointed.filter((r) => { if (r.until > now) return true; r.mesh.parent?.remove(r.mesh); return false; }); }, 2600);
+  }
+
   mark(): void {
     if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }
     const p = this.picks.find((q) => q.id === this.selected);

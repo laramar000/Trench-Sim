@@ -11,6 +11,7 @@
   #strip { left: 48px; top: 10px; display: block; max-width: 460px; text-shadow: 0 1px 2px #000; }
   #strip b { font-size: calc(17px * var(--ts, 1)); margin-right: 6px; } #strip .seats { font-size: calc(12px * var(--ts, 1)); opacity: 0.85; margin-top: 4px; } #strip .act { color: #f0d89a; }
   .seat { padding: 0 5px; border-radius: 3px; font-weight: 600; } .seat.one { background: #2c4366; } .seat.two { background: #6a2a26; }
+  #bar, #combat, #decision { z-index: 5; }
   #bar { left: 50%; bottom: 14px; transform: translateX(-50%); text-align: center; max-width: 92vw; }
   #bar .row { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; } #bar .stats { font-size: calc(12px * var(--ts, 1)); opacity: 0.8; margin-top: 5px; }
   #combat { left: 50%; bottom: 82px; transform: translateX(-50%); display: none; } #combat button { display: block; width: 100%; text-align: left; margin: 3px 0; }
@@ -18,7 +19,13 @@
   #decision button, #mines button { display: block; width: 100%; margin: 5px 0; }
   #mines { left: 12px; top: 40%; max-width: 280px; border: 1px solid #8a7544; } #mines button { display: inline-block; width: auto; margin: 5px 4px 0 0; }
   #info { max-width: 360px; font-size: calc(12px * var(--ts, 1)); } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
-  #feedback { right: 12px; top: 54px; max-width: 380px; font-size: calc(12px * var(--ts, 1)); }
+  #leftcol { pointer-events: none; } #leftcol #unittab, #leftcol #card { pointer-events: auto; }
+  #feedback { font-size: calc(12px * var(--ts, 1)); transition: opacity 0.4s; }
+  #topcentre { left: 50%; top: 10px; transform: translateX(-50%); text-align: center; font-weight: 600; text-shadow: 0 1px 2px #000; z-index: 1; } body:not(.menu).playing #topcentre:not(:empty) { display: block; }
+  #strip .statusline { font-size: calc(12px * var(--ts, 1)); opacity: 0.85; margin-top: 4px; }
+  #log .entry { cursor: pointer; border-bottom: 1px solid rgba(138, 117, 68, 0.2); padding: 3px 0; } #log .entry:hover { background: rgba(255, 255, 255, 0.05); } #log .turnhead { background: rgba(240, 216, 154, 0.08); }
+  #log .now { color: #f0d89a; } #log .seq { opacity: 0.6; } #log .seq.bold { opacity: 1; font-weight: 700; } #log .ok { color: #5fe07a; } #log .no { color: #ff5a4e; }
+  #log button.steps { background: none; border: 0; color: #d8cfbd; padding: 0 4px; cursor: pointer; } #log .stepsbody { margin: 3px 0 3px 16px; opacity: 0.9; }
   #log { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; display: none; font-size: calc(12px * var(--ts, 1)); z-index: 3; }
   body.logopen #log { display: block; }
   #log .entry { border-bottom: 1px solid #3a3226; padding: 4px 0; } #log .dice { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; }
@@ -48,7 +55,8 @@
   #scenariobody .lines { white-space: pre-wrap; } #scenariobody .rows button { display: block; width: 100%; text-align: left; margin: 3px 0; } #scenariobody .preview { margin-top: 10px; color: #f0d89a; }
   #banner { left: 50%; top: 12%; transform: translateX(-50%); font-size: calc(26px * var(--ts, 1)); font-weight: 700; letter-spacing: 1px; background: rgba(20, 17, 13, 0.9); border: 1px solid #8a7544; padding: 12px 24px; }
   #link { left: calc(50% - 150px); top: 10px; max-width: 420px; text-align: center; font-size: calc(13px * var(--ts, 1)); border-color: #a85a4a; } #link .bad { margin-bottom: 4px; } #link .note { margin-bottom: 4px; }
-  #end { inset: 0; place-items: center; background: rgba(0, 0, 0, 0.6); } #end .box { background: #1e1a14; border: 1px solid #8a7544; padding: 24px 32px; text-align: center; } #end .big { font-size: calc(22px * var(--ts, 1)); margin-bottom: 14px; }
+  #end { left: 50%; top: 40px; transform: translateX(-50%); min-width: 280px; max-width: min(460px, 92vw); text-align: center; border: 1px solid #8a7544; background: rgba(30, 26, 20, 0.95); z-index: 4; } #end .big { font-size: calc(22px * var(--ts, 1)); font-weight: 700; margin-bottom: 4px; }
+  #end .tone-Won { color: #5fe07a; } #end .tone-Lost { color: #ff5a4e; } #end .tone-Draw { color: #d8cfbd; } #end .tone-SeatWins { color: #f0d89a; } #end .tone-Aborted { color: #aaa; } #end .score { font-size: calc(18px * var(--ts, 1)); margin-bottom: 4px; } #end .one { color: #6fa8ff; } #end .two { color: #ff8a6f; } #end .endrow { margin-top: 8px; } #end .details { text-align: left; margin-top: 8px; border-top: 1px solid #5a4d38; padding-top: 6px; } #end .hash { word-break: break-all; font-size: calc(11px * var(--ts, 1)); }
   button { font: inherit; font-size: calc(13px * var(--ts, 1)); color: #d8cfbd; background: #2a241b; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 10px; cursor: pointer; }
   button:hover:not(:disabled) { background: #3a3224; } button:disabled { opacity: 0.45; cursor: default; }
   button.confirm { border-color: #59ff73; } button.cancel { border-color: #8a4a44; } button.endactivation { border-color: #c9a35a; }
@@ -94,7 +102,7 @@
     #menupanel { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; border-top: 1px solid #8a7544; }
     #icons { gap: 2px; right: 4px; } #icons button { width: 32px; height: 32px; }
     #anim { right: 8px; bottom: 8px; } #auto { right: 8px; bottom: 44px; }
-    #end .box { padding: 16px 18px; max-width: calc(100vw - 24px); }
+    #end { top: 84px; }
     #menu h1 { font-size: calc(36px * var(--ts, 1)); margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
   }
@@ -103,7 +111,7 @@
   #status.done { display: none; }
 
   /* Interface scale (Menu): buttons and panels larger or smaller, apart from the text size. Anchored boxes scale about the point they stand on. */
-  #strip, #leftcol, #signal, #signalcard, #icons, #menupanel, #log, #feedback, #link, #mines, .sheet, #anim, #auto { zoom: var(--us, 1); }
+  #strip, #topcentre, #end, #leftcol, #signal, #signalcard, #icons, #menupanel, #log, #feedback, #link, #mines, .sheet, #anim, #auto { zoom: var(--us, 1); }
   #bar.anchored, #combat.anchored { transform: scale(var(--us, 1)); transform-origin: 50% 100%; }
   #bar:not(.anchored) { transform: translateX(-50%) scale(var(--us, 1)); transform-origin: 50% 100%; }
   #decision { transform: translate(-50%, -50%) scale(var(--us, 1)); } #banner { transform: translateX(-50%) scale(var(--us, 1)); }
@@ -127,12 +135,12 @@
 <div id="combat" class="panel"></div>
 <div id="decision" class="panel"></div>
 <div id="mines" class="panel"></div>
-<div id="feedback" class="panel"></div>
 <div id="log" class="panel"></div>
 <div id="banner" class="panel"></div>
 <div id="link" class="panel"></div>
+<div id="topcentre" class="panel"></div>
 <div id="end" class="panel"></div>
-<div id="leftcol"><div id="info" class="panel"></div><div id="card" class="panel"></div><button id="unittab" title="The selected unit: click, or press U, to open or close its card"></button></div>
+<div id="leftcol"><div id="feedback" class="panel"></div><div id="info" class="panel"></div><div id="card" class="panel"></div><button id="unittab" title="The selected unit: click, or press U, to open or close its card"></button></div>
 <button id="signal" title="Connection" aria-label="Connection"></button>
 <div id="signalcard" class="panel"></div>
 <div id="menupanel" class="panel"><div id="menubody"></div><div id="menusettings"><h4>Settings</h4>

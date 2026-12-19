@@ -443,6 +443,36 @@ public sealed class PlayScreen
         };
     }
 
+    // The HUD (proposal G3, stage U2): the top-left block, the status line under it, and the top-centre.
+    private HudView HudOf(ScreenState snap)
+    {
+        var waiting = snap.Feedback?.Kind == FeedbackKind.Sending;
+        var places = TopHud.Split(snap.View, snap.Board, snap.Log, snap.Seat, waiting, Interaction.Prompt);
+        return new HudView { Left = places.Left, Status = places.Status, Centre = places.Centre };
+    }
+
+    // The end of the match (stage U6): the result large and coloured, the scores and why; under Details the result line, the final hash, the summary.
+    private ResultView? ResultOf(ScreenState snap)
+    {
+        var result = MatchResultView.Of(snap.State, snap.Seat, !_hot.IsOnline, snap.End);
+        if (result is null)
+        {
+            return null;
+        }
+        return new ResultView
+        {
+            Headline = result.Headline,
+            Tone = result.Tone.ToString(),
+            Score = result.Score,
+            Reason = result.Reason,
+            Deeds = result.Deeds,
+            Details = snap.End is { } end ? [.. end.Lines()] : [],
+            Summary = snap.End?.Summary is { } summary ? [.. summary.Lines()] : [],
+            Hash = snap.End?.Hash,
+            Aborted = snap.End?.Aborted == true,
+        };
+    }
+
     // The unit card (stage U4): its closed form (the tab) and the lines it opens to.
     private PanelView PanelOf(ScreenState snap)
     {
@@ -552,6 +582,8 @@ public sealed class PlayScreen
             FeedbackKind = snap.Feedback?.Kind.ToString(),
             AutoEnd = Interaction.AutoEndNote,
             Link = LinkView(snap),
+            Hud = HudOf(snap),
+            Result = ResultOf(snap),
             Panel = PanelOf(snap),
             Log = [.. snap.Log.TakeLast(60).Select(l => new LogView
             {
@@ -561,6 +593,15 @@ public sealed class PlayScreen
                 Faces = l.Faces is null ? null : [.. l.Faces.Select(f => f.Kept ? f.Value : -f.Value)],
                 Why = l.Why,
                 Sound = l.Sound?.ToString(),
+                Kind = l.Kind.ToString(),
+                Actor = l.Row?.Actor,
+                Verb = l.Row?.Verb,
+                Rest = l.Row?.Rest ?? l.Text.Trim(),
+                Mark = EventText.Mark(l.Outcome),
+                Outcome = l.Outcome.ToString(),
+                Models = l.Models is { Count: > 0 } ms ? [.. ms.Select(m => m.Value)] : null,
+                Steps = l.Action is { } a && a.FirstSeq == l.Seq ? [.. a.Steps] : null,
+                StepsOutcome = l.Action is { } b && b.FirstSeq == l.Seq ? b.Outcome : null,
             })],
         };
     }
@@ -616,6 +657,8 @@ public sealed class PlayView
     public string? AutoEnd { get; init; }
     public IReadOnlyList<LogView> Log { get; init; } = [];
     public ConnectionView Link { get; init; } = new();
+    public HudView Hud { get; init; } = new();
+    public ResultView? Result { get; init; }
     public PanelView Panel { get; init; } = new();
 }
 
@@ -710,6 +753,38 @@ public sealed class LogView
 
     // The short sound this event asks for (YourMove, Activation, Pass, Fail, Scoring), when the player has sound on.
     public string? Sound { get; init; }
+
+    // The row as the Godot client draws it: an actor, a bold verb coloured by the event's kind, and the rest; a ✓ or ✕ after the number;
+    // the models its event names (a click points them out); and, on the first row of an action, the steps and outcome it opens to.
+    public string Kind { get; init; } = "Other";
+    public string? Actor { get; init; }
+    public string? Verb { get; init; }
+    public string Rest { get; init; } = "";
+    public string Mark { get; init; } = "";
+    public string Outcome { get; init; } = "None";
+    public IReadOnlyList<string>? Models { get; init; }
+    public IReadOnlyList<string>? Steps { get; init; }
+    public string? StepsOutcome { get; init; }
+}
+
+public sealed class HudView
+{
+    public string Left { get; init; } = "";
+    public string Status { get; init; } = "";
+    public string Centre { get; init; } = "";
+}
+
+public sealed class ResultView
+{
+    public string Headline { get; init; } = "";
+    public string Tone { get; init; } = "";
+    public string? Score { get; init; }
+    public string Reason { get; init; } = "";
+    public string? Deeds { get; init; }
+    public IReadOnlyList<string> Details { get; init; } = [];
+    public IReadOnlyList<string> Summary { get; init; } = [];
+    public string? Hash { get; init; }
+    public bool Aborted { get; init; }
 }
 
 public sealed record PointView(double X, double Y);

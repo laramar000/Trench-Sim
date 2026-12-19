@@ -89,6 +89,11 @@ async function main(): Promise<void> {
     return next;
   };
   const ui = new Ui((a) => { void act(a); });
+  ui.onPoint = (ids) => board.pointOut(ids);
+  ui.onLocal = (what) => {
+    if (what === 'events') { document.getElementById('logbtn')!.click(); return; }
+    const h = view?.result?.hash; if (h) void navigator.clipboard?.writeText(h).catch(() => {});
+  };
 
   // Starts a hot-seat match; the problem in words, or null once the table is drawn.
   const begin = async (request: StartRequest): Promise<string | null> => {
