@@ -4,6 +4,8 @@ import type { PlayView } from './types';
 type Act = (action: Record<string, unknown>) => void;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+// The log shows a move as its length, not as table coordinates ("moves to (21.7", 17.0") (cost 6.9")" becomes "moves 6.9""). Display only.
+const plainMove = (text: string): string => text.replace(/\b(moves|dashes|climbs|retreats) to \([\d.]+", [\d.]+"\) \(cost ([\d.]+)"?\)/, (_m, verb: string, cost: string) => `${verb} ${Number(cost).toFixed(1)}"`);
 const FEEDBACK: Record<string, string> = { Sending: 'SENT', Accepted: 'DONE', RulesRefused: 'REFUSED BY THE RULES', ProtocolRefused: 'NOT TAKEN', Stale: 'OUT OF DATE' };
 
 export class Ui {
@@ -63,7 +65,7 @@ export class Ui {
     if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc keeps it going)</small></div>`);
     this.put('info', info.join(''));
 
-    const fb = v.feedback ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';
+    const fb = v.feedback && !/^Done: bot\.?$/.test(v.feedback) ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';
     this.put('feedback', fb);
 
     // Other choices the rules offer now (the ones that are not decisions), as a quiet list.
@@ -71,7 +73,7 @@ export class Ui {
     this.put('choices', others.length ? `<div class="title">Also possible</div>` + others.map((h) => Ui.btn(h.label, { a: 'hint', i: h.index })).join('') : '');
 
     this.put('card', v.selectedText ? esc(v.selectedText) : '');
-    this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(l.text)}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
+    this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(plainMove(l.text))}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
       `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''));
 
     // Online: the connection to the server (or the opponent's) dropped.

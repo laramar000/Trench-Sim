@@ -126,7 +126,7 @@ export class Board {
     this.controls.target.set(cx, 0, cz);
     // The distances below suit a wide window (about 1.5 wide to 1 high); a narrower one (a phone held upright) needs the camera further back.
     const back = Math.max(1, 1.5 / Math.max(0.3, this.camera.aspect));
-    this.camera.position.set(cx, reach * 0.85 * back, cz + reach * 0.75 * back);
+    this.camera.position.set(cx, reach * 0.8 * back, cz + reach * 0.72 * back);
     this.controls.update();
   }
 
