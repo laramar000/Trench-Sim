@@ -257,6 +257,9 @@ internal sealed class WebGame
 
     public MatchState State => _hot.One.Session!.Mirror.State;
 
+    // What the bot's last refused command was (empty when none): the setup stops there instead of asking again for ever.
+    public string BotNote { get; private set; } = "";
+
     // Lets the bot send up to `commands` commands (both seats), so the table fills. Returns how many it sent.
     public async Task<int> BotAsync(int commands)
     {
@@ -273,21 +276,30 @@ internal sealed class WebGame
             {
                 break;
             }
+            // The bot's proposals are candidates in order of preference (the simulator's Runner does the same): the first the
+            // match accepts is played, then the bot is asked again. When none is accepted the setup stops there.
+            var played = false;
+            string? lastRefusal = null;
             foreach (var command in proposed)
             {
-                if (sent >= commands)
-                {
-                    break;
-                }
                 var seat = CommandSeats.Of(command) ?? Seat.One;
                 _hot.Switch(seat);
                 var controller = seat == Seat.One ? _hot.One : _hot.Two;
-                if ((await controller.SendAsync(command, "bot", CancellationToken.None)).Kind != FeedbackKind.Accepted)
+                var feedback = await controller.SendAsync(command, "bot", CancellationToken.None);
+                if (feedback.Kind != FeedbackKind.Accepted)
                 {
-                    break;
+                    lastRefusal = $"{command.GetType().Name}: {feedback.Text}";
+                    continue;
                 }
                 sent++;
+                played = true;
                 await Settle();
+                break;
+            }
+            if (!played)
+            {
+                BotNote = lastRefusal ?? "";
+                break;
             }
         }
         await Settle();

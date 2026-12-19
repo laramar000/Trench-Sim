@@ -123,6 +123,10 @@ public static partial class Host
         }
     }
 
+    // The command the bot's last run stopped at because the match refused it (empty when it stopped for another reason).
+    [JSExport]
+    public static string GameBotNote() => _game?.BotNote ?? "";
+
     // Lets the bot play up to n commands so the table fills. Returns the number sent.
     [JSExport]
     public static async Task<int> GameBot(int commands) => _game is null ? -1 : await _game.BotAsync(commands);
