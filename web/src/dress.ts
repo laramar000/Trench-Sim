@@ -317,18 +317,18 @@ export function scenery(width: number, depth: number): THREE.Group {
   const margin = 3.5;
   const buildings: { x: number; z: number }[] = [];
   const tryBuilding = (x: number, z: number, w: number, d: number, h: number) => {
-    if (buildings.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(w, d) * 1.1 + 4)) return;
+    if (buildings.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(w, d) * 0.85 + 1.8)) return;
     buildings.push({ x, z });
     const r: Rect = { x0: x - w / 2, x1: x + w / 2, y0: z - d / 2, y1: z + d / 2, width: w, depth: d, centreX: x, centreY: z };
     const { core, inset } = ruin(p, roll, r, h);
     // The solid core, drawn as a mass the detail sits on.
     p.box('brick', w - 2 * inset, core, d - 2 * inset, x, core / 2, z);
   };
-  // Behind the table (north) and on both sides the ruins stand tall; in front (south) only low walls, so the camera's view stays open.
-  for (let i = 0; i < 9; i++) tryBuilding(between(roll, -34, width + 34), -margin - between(roll, 4, 40), between(roll, 5, 11), between(roll, 4, 8), between(roll, 6, 15));
-  for (let i = 0; i < 5; i++) tryBuilding(-margin - between(roll, 4, 36), between(roll, -6, depth + 20), between(roll, 4, 8), between(roll, 5, 11), between(roll, 5, 13));
-  for (let i = 0; i < 5; i++) tryBuilding(width + margin + between(roll, 4, 36), between(roll, -6, depth + 20), between(roll, 4, 8), between(roll, 5, 11), between(roll, 5, 13));
-  for (let i = 0; i < 4; i++) tryBuilding(between(roll, -20, width + 20), depth + margin + between(roll, 8, 34), between(roll, 4, 7), between(roll, 3, 5), between(roll, 1.2, 2.6));
+  // Behind the table (north) and on both sides the ruins stand tall and close together, a whole shelled town; in front (south) only low walls, so the camera's view stays open.
+  for (let i = 0; i < 30; i++) tryBuilding(between(roll, -60, width + 60), -margin - between(roll, 3, 60), between(roll, 4, 12), between(roll, 4, 9), between(roll, 5, 19));
+  for (let i = 0; i < 16; i++) tryBuilding(-margin - between(roll, 3, 50), between(roll, -30, depth + 30), between(roll, 4, 9), between(roll, 4, 11), between(roll, 4, 16));
+  for (let i = 0; i < 16; i++) tryBuilding(width + margin + between(roll, 3, 50), between(roll, -30, depth + 30), between(roll, 4, 9), between(roll, 4, 11), between(roll, 4, 16));
+  for (let i = 0; i < 8; i++) tryBuilding(between(roll, -40, width + 40), depth + margin + between(roll, 6, 50), between(roll, 4, 8), between(roll, 3, 6), between(roll, 1.2, 2.8));
   // A shelled church behind the table: a nave with lancet windows and a gable, a tower and a broken spire; and two factory chimneys.
   const church = (x: number, z: number) => {
     const w = 7, d = 15, h = 8;
@@ -366,7 +366,7 @@ export function scenery(width: number, depth: number): THREE.Group {
   }
 
   // More landmarks (decoration only): a concrete bunker, a water tower, a collapsed bridge, a wrecked field gun and a burnt-out tank hulk.
-  const free = (x: number, z: number, radius: number): boolean => !buildings.some((b) => Math.hypot(b.x - x, b.z - z) < radius + 6);
+  const free = (x: number, z: number, radius: number): boolean => !buildings.some((b) => Math.hypot(b.x - x, b.z - z) < radius + 1.5);
   const spot = (radius: number, tries = 30): { x: number; z: number } | null => {
     for (let i = 0; i < tries; i++) {
       const side = Math.floor(roll() * 3);

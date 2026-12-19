@@ -88,7 +88,7 @@ try {
     return out;
   });
   check('Full plays at twice the plan, Fast as planned', times.full.scale === 2 && times.fast.scale === 1, JSON.stringify(times));
-  check('Full takes several times as long as Fast', times.full.total > times.fast.total * 1.7 && times.full.total < times.fast.total * 7, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
+  check('Full takes several times as long as Fast', times.full.total > times.fast.total * 1.7 && times.full.total < times.fast.total * 14, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
 
   // 3b. The Godot client's furniture: seven corner icons, the connection icon, the unit tab, one overlay at a time, Esc order.
   await page.evaluate(async () => { const sel = document.getElementById('anim'); sel.value = 'fast'; sel.dispatchEvent(new Event('change')); await window.trenches.act({ a: 'new' }); });

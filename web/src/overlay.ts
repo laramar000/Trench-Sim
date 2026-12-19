@@ -72,6 +72,11 @@ export class Overlay {
       if (used) tag(used, end.x, end.height + 0.9, end.y);
     }
     if (p.target) { const t = at(p.target); if (t) ring(t.x, t.y, t.radius + 0.3, t.standing, colour, 0.14); }
-    for (const r of p.rays) line([new THREE.Vector3(r.x0, 0.9, r.y0), new THREE.Vector3(r.x1, 0.9, r.y1)], r.blockedBy ? BAD : GOOD, !!r.blockedBy);
+    // One quiet line for the line of sight (the nine sight rays were three loud green lines); none in the aim view, where the cross-hair says it.
+    if (p.rays.length > 0 && !document.body.classList.contains('aiming')) {
+      const clear = p.rays.some((r) => !r.blockedBy), n = p.rays.length;
+      const mx = (k: 'x0' | 'x1' | 'y0' | 'y1') => p.rays.reduce((a, r) => a + r[k], 0) / n;
+      line([new THREE.Vector3(mx('x0'), 0.9, mx('y0')), new THREE.Vector3(mx('x1'), 0.9, mx('y1'))], clear ? GOOD : BAD, !clear);
+    }
   }
 }

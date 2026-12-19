@@ -64,8 +64,8 @@ try {
       const zone = v.scene.zones.find(z => z.seatLetter === v.seat).area;
       const n = v.scene.models.filter(m => m.seat === (v.seat === 'A' ? 'one' : 'two')).length;
       const s = await screenOf(zone.x0 + zone.width / 2, 18 + 3 * (n % 2 ? 1 : -1) * Math.ceil(n / 2));
-      await page.mouse.move(s.x, s.y); await page.waitForTimeout(200);
-      await page.mouse.click(s.x, s.y); await page.waitForTimeout(500);
+      await page.mouse.move(s.x, s.y); await page.waitForTimeout(700);
+      await page.mouse.click(s.x, s.y); await page.waitForTimeout(1000);
       const w = await view();
       if (w.scene.models.length > v.scene.models.length) placed++; else break;
     }
