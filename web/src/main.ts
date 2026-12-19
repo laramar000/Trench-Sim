@@ -138,7 +138,11 @@ async function main(): Promise<void> {
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
-  document.getElementById('logbtn')!.addEventListener('click', () => document.body.classList.toggle('logopen'));
+  const logButton = document.getElementById('logbtn')!;
+  const showLog = (open: boolean): void => { document.body.classList.toggle('logopen', open); logButton.classList.toggle('on', open); };
+  logButton.addEventListener('click', () => showLog(!document.body.classList.contains('logopen')));
+  document.getElementById('ic-centre')!.addEventListener('click', () => { if (view?.scene) board.centre(view.scene); });
+  document.getElementById('ic-fit')!.addEventListener('click', () => { if (view?.scene) board.fit(view.scene); });
   document.getElementById('tomenu')!.addEventListener('click', () => {
     if (online) leaveOnline();
     playing = false;
@@ -164,7 +168,7 @@ async function main(): Promise<void> {
     if (!anchor || barEl.style.display === 'none') { clearAnchor(); return; }
     const head = board.project(anchor.x, anchor.standing + 2.1, anchor.y), feet = board.project(anchor.x, anchor.standing, anchor.y);
     if (!head || !feet) { clearAnchor(); return; }
-    const width = window.innerWidth - (window.innerWidth > 900 ? 340 : 0);
+    const width = window.innerWidth;
     const place = (el: HTMLElement, wantTop: number, left: number): void => {
       el.classList.add('anchored');
       el.style.bottom = 'auto';
@@ -240,6 +244,8 @@ async function main(): Promise<void> {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
     const handled = /^[a-zA-Z0-9]$/.test(e.key) || [' ', 'Enter', 'Escape', 'Backspace', 'Tab', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key);
     if (!handled) return;
+    // Esc closes the log drawer first, as in the Godot client; the game sees it only when the drawer is shut.
+    if (e.key === 'Escape' && document.body.classList.contains('logopen')) { e.preventDefault(); showLog(false); return; }
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });

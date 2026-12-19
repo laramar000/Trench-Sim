@@ -109,7 +109,7 @@ export class Board {
   }
 
   resize(): void {
-    const w = window.innerWidth - (window.innerWidth > 900 ? 340 : 0), h = window.innerHeight;
+    const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
     // setSize(.., false) leaves the style alone, so with a pixel ratio above 1 the canvas would be drawn that much larger than the window.
     this.canvas.style.width = `${w}px`;
@@ -117,6 +117,14 @@ export class Board {
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  /** Looks at the middle of the table without changing the camera's angle or distance. */
+  centre(scene: Scene): void {
+    const target = new THREE.Vector3(scene.width / 2, 0, scene.depth / 2);
+    this.camera.position.add(target.clone().sub(this.controls.target));
+    this.controls.target.copy(target);
+    this.controls.update();
   }
 
   /** Fits the camera to the table, looking from the south edge at an angle. */

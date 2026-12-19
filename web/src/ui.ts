@@ -74,7 +74,7 @@ export class Ui {
 
     this.put('card', v.selectedText ? esc(v.selectedText) : '');
     this.put('log', v.log.slice().reverse().map((l) => `<div class="entry"><div>${esc(plainMove(l.text))}</div>${l.faces ? `<div class="dice">${l.faces.map((f) =>
-      `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''));
+      `<i class="die${f < 0 ? ' out' : ''}">${Math.abs(f)}</i>`).join('')}</div>` : l.dice ? `<div class="dice">${esc(l.dice)}</div>` : ''}</div>`).join(''), ''); // '' = let the stylesheet decide: the log is a drawer
 
     // Online: the connection to the server (or the opponent's) dropped.
     const link: string[] = [];

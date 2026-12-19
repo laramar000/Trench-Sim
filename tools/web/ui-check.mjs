@@ -50,7 +50,7 @@ try {
     check('the bar is anchored', bar.anchored && bar.visible);
     const cx = bar.rect.x + bar.rect.w / 2;
     check('the bar is above the model\'s head', bar.rect.y + bar.rect.h <= bar.head.y + 1 || bar.rect.y >= bar.feet.y, `bar ${bar.rect.y.toFixed(0)}-${(bar.rect.y + bar.rect.h).toFixed(0)}, head ${bar.head.y.toFixed(0)}, feet ${bar.feet.y.toFixed(0)}`);
-    check('the bar is centred on the model', Math.abs(cx - bar.head.x) < 40 || bar.rect.x <= 9 || bar.rect.x + bar.rect.w >= 1000 - 340 - 9, `bar ${cx.toFixed(0)}, model ${bar.head.x.toFixed(0)}`);
+    check('the bar is centred on the model', Math.abs(cx - bar.head.x) < 40 || bar.rect.x <= 9 || bar.rect.x + bar.rect.w >= 1000 - 9, `bar ${cx.toFixed(0)}, model ${bar.head.x.toFixed(0)}`);
   }
 
   // 2. Hover over each kind of terrain the table has: the words name it and say what it does.

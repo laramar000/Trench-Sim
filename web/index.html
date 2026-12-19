@@ -18,9 +18,10 @@
   #decision button, #mines button { display: block; width: 100%; margin: 5px 0; }
   #mines { left: 12px; top: 40%; max-width: 280px; border: 1px solid #8a7544; } #mines button { display: inline-block; width: auto; margin: 5px 4px 0 0; }
   #info { left: 12px; bottom: 14px; max-width: 360px; font-size: 12px; } #info .good, .good { color: #7dff8f; } #info .bad, .bad { color: #ff8a80; } .note { color: #f0d89a; }
-  #feedback { right: 356px; top: 10px; max-width: 380px; font-size: 12px; }
-  #choices { right: 356px; top: 52px; max-width: 280px; font-size: 12px; } #choices button { display: block; width: 100%; margin: 3px 0; text-align: left; }
-  #log { right: 0; top: 0; bottom: 0; width: 320px; border-radius: 0; padding: 10px; overflow-y: auto; display: block; font-size: 12px; }
+  #feedback { right: 12px; top: 54px; max-width: 380px; font-size: 12px; }
+  #choices { right: 12px; top: 94px; max-width: 280px; font-size: 12px; } #choices button { display: block; width: 100%; margin: 3px 0; text-align: left; }
+  #log { right: 0; top: 52px; bottom: 0; width: 320px; background: rgba(20, 17, 13, 0.97); border-radius: 0; padding: 10px; overflow-y: auto; display: none; font-size: 12px; z-index: 3; }
+  body.logopen #log { display: block; }
   #log .entry { border-bottom: 1px solid #3a3226; padding: 4px 0; } #log .dice { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 3px; }
   .die { font-style: normal; background: #e8e0cc; color: #14110d; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 3px; font-weight: 700; font-size: 12px; }
   .die.out { opacity: 0.4; text-decoration: line-through; }
@@ -46,20 +47,21 @@
   #menu select, #menu input[type=text], #menu input:not([type]) { flex: 1; font: inherit; font-size: 13px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 5px 8px; min-width: 0; }
   #menu .grid { display: flex; flex-wrap: wrap; gap: 6px; } #menu .row { display: flex; gap: 6px; margin: 4px 0; } #menu .grow { flex: 1; text-align: left; }
   #menu .small { font-size: 12px; opacity: 0.8; margin: 4px 0; } #menu .top { margin-bottom: 6px; } #menu .check { display: block; margin: 4px 0; } #menu .total { font-size: 15px; }
-  #tomenu { position: fixed; right: 332px; bottom: 14px; display: none; } body:not(.menu).playing #tomenu { display: block; }
-  #anim { position: fixed; right: 332px; bottom: 48px; display: none; font: inherit; font-size: 12px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
-  body.menu #view, body.menu .panel, body.menu #tomenu { display: none !important; }
+  #anim { position: fixed; right: 12px; bottom: 14px; display: none; font: inherit; font-size: 12px; color: #d8cfbd; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 6px; } body:not(.menu).playing #anim { display: block; }
+  body.menu #view, body.menu .panel, body.menu #icons { display: none !important; }
   #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: 12px; line-height: 1.4; }
   #tip b { display: block; color: #f0d89a; font-size: 13px; margin-bottom: 3px; } #tip div { margin-top: 3px; }
   #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
-  #auto { position: fixed; right: 332px; bottom: 82px; display: none; font-size: 12px; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
+  #auto { position: fixed; right: 12px; bottom: 48px; display: none; font-size: 12px; background: #1e1a14; border: 1px solid #5a4d38; border-radius: 4px; padding: 3px 8px; cursor: pointer; user-select: none; }
   body:not(.menu).playing:not(.online) #auto { display: block; }
   /* Phones and small windows (under 900 px): the log is a drawer opened by the Log button, panels use the whole width, buttons are big enough for a finger. */
-  #logbtn { position: fixed; right: 8px; top: 8px; display: none; z-index: 3; }
+  /* The corner icons (the Godot client's row): a book for the log, centre, fit, menu. Drawn with strokes so no font is needed. */
+  #icons { position: fixed; right: 8px; top: 8px; display: none; gap: 4px; z-index: 4; } body:not(.menu).playing #icons { display: flex; }
+  #icons button { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; }
+  #icons svg { width: 20px; height: 20px; fill: none; stroke: #d8cfbd; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  #icons button.on { border-color: #c9a84a; background: #3a3020; }
   @media (max-width: 900px) {
-    #logbtn { display: none; } body:not(.menu).playing #logbtn { display: block; }
-    #log { display: none !important; top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; z-index: 3; border-top: 1px solid #8a7544; background: rgba(20, 17, 13, 0.96); }
-    body.logopen #log { display: block !important; }
+    #log { top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 42vh; z-index: 3; border-top: 1px solid #8a7544; background: rgba(20, 17, 13, 0.96); }
     #strip { max-width: calc(100vw - 150px); left: 8px; top: 6px; font-size: 12px; } #strip b { font-size: 14px; }
     #bar, #combat, #decision, #banner { left: 50%; max-width: calc(100vw - 16px); }
     #bar { bottom: 52px; } #combat { bottom: 120px; max-height: 50vh; overflow-y: auto; }
@@ -69,9 +71,8 @@
     #feedback { left: 8px; right: 8px; top: 62px; max-width: none; } #choices { left: 8px; right: auto; top: 100px; max-width: calc(100vw - 16px); }
     #info { left: 8px; bottom: 8px; max-width: calc(100vw - 150px); font-size: 11px; }
     #card, #mines { left: 8px; top: 96px; max-width: calc(100vw - 16px); max-height: 50vh; overflow-y: auto; }
-    #tomenu { right: 8px; bottom: 8px; } #anim { right: 8px; bottom: 52px; } #auto { right: 8px; bottom: 96px; }
-    #tomenu { top: auto; } body:not(.menu).playing #tomenu { display: block; }
-    #logbtn { right: 8px; top: 8px; }
+    #anim { right: 8px; bottom: 8px; } #auto { right: 8px; bottom: 44px; }
+    #feedback { right: 8px; top: 54px; }
     #end .box { padding: 16px 18px; max-width: calc(100vw - 24px); }
     #menu h1 { font-size: 36px; margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
@@ -97,8 +98,12 @@
 <div id="link" class="panel"></div>
 <div id="end" class="panel"></div>
 <div id="menu"></div>
-<button id="logbtn">Log</button>
-<button id="tomenu">Menu</button>
+<div id="icons">
+  <button id="logbtn" title="Combat log" aria-label="Combat log"><svg viewBox="0 0 24 24"><path d="M4 5.5C4 4.7 4.7 4 5.5 4H11v15H5.5C4.7 19 4 18.3 4 17.5z"/><path d="M20 5.5C20 4.7 19.3 4 18.5 4H13v15h5.5c.8 0 1.5-.7 1.5-1.5z"/><path d="M6.5 8H9M6.5 11H9M15 8h2.5M15 11h2.5"/></svg></button>
+  <button id="ic-centre" title="Centre the view on the table" aria-label="Centre"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></button>
+  <button id="ic-fit" title="Fit the whole table (reset the view)" aria-label="Fit"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="tomenu" title="Menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
 <select id="anim" title="Animations"><option value="full">Animations: full</option><option value="fast">Animations: fast</option><option value="off">Animations: off</option></select>
 <div id="tip"></div>
 <label id="auto" title="Developer mode: the bots play both seats, and a new match starts when one ends"><input type="checkbox" id="autobox"> Auto-play (dev)</label>
