@@ -34,6 +34,9 @@ try {
   await click('[data-do=go-settings]');
   check('Settings holds text size, interface scale, high contrast and sound, and Back returns', (await page.locator('#menu #homesettings #textsize, #menu #homesettings #uiscale, #menu #homesettings #contrastbox, #menu #homesettings #soundbox').count()) === 4);
   await click('[data-do=go-home]');
+  await click('[data-do=go-developer]');
+  check('the developer screen lists every scenario, the server and the saved seat, and Back returns', (await page.locator('#menu [data-do=dev-start]').count()) >= 10 && (await page.locator('#menu [data-id=dev-server]').count()) === 1 && (await page.locator('#menu [data-id=dev-seat]').count()) === 1, String(await page.locator('#menu [data-do=dev-start]').count()));
+  await click('[data-do=go-home]');
   await click('[data-do=go-credits]');
   check('Credits says the project is unofficial', (await page.textContent('#menu')).includes('unofficial'));
   await click('[data-do=go-home]');

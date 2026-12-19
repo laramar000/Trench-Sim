@@ -12,7 +12,7 @@ export interface StartRequest {
 
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-type Screen = 'home' | 'play' | 'online' | 'connect' | 'roster' | 'credits' | 'settings';
+type Screen = 'home' | 'play' | 'online' | 'connect' | 'roster' | 'credits' | 'settings' | 'developer';
 
 export class Menu {
   private readonly root = document.getElementById('menu') as HTMLElement;
@@ -61,7 +61,7 @@ export class Menu {
   }
 
   private draw(): void {
-    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), connect: () => this.connect(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings() }[this.screen]();
+    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), connect: () => this.connect(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings(), developer: () => this.developer() }[this.screen]();
     // The Settings controls live in the match Menu; the main menu's Settings page borrows them (and gives them back before it redraws).
     const sets = document.getElementById('menusettings');
     if (sets) document.getElementById('menupanel')!.appendChild(sets);
@@ -78,7 +78,19 @@ export class Menu {
 
   private home(): string {
     return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
-      <p class="small">${esc(this.info.version)}</p>`;
+      <p class="small">${esc(this.info.version)} <button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
+  }
+
+  // The developer screen (the Godot client's "·" button): every scenario with the practice warbands, the server address, the saved seat.
+  private developer(): string {
+    const mine = onlineChoices();
+    const seat = savedSeat();
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Developer</h2>
+      <p class="small">Every scenario, played hot-seat with the practice warbands on its own map.</p>
+      <div class="menuitems">${this.info.scenarios.map((sc) => Menu.b(`Start ${sc.label}`, 'dev-start', `data-id="${esc(sc.id)}"`)).join('')}</div>
+      <h3>Server</h3><p class="small" data-id="dev-server">${esc(mine.url || 'No server address saved.')}</p>
+      <h3>Saved seat</h3><p class="small" data-id="dev-seat">${seat ? `Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.` : 'None.'}</p>${seat ? Menu.b('Forget it', 'forget-saved') : ''}
+      <p class="small ${this.playNote ? 'bad' : ''}" data-id="dev-note">${esc(this.playNote)}</p>`;
   }
 
   private settings(): string {
@@ -277,6 +289,8 @@ export class Menu {
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;
       case 'go-settings': this.go('settings'); break;
+      case 'go-developer': this.go('developer'); break;
+      case 'dev-start': void this.startScenario(id); break;
       case 'start': void this.begin(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
@@ -338,6 +352,13 @@ export class Menu {
     if (this.screen === 'roster' && el.dataset.field === 'name') {
       this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'name', text: el.value })));
     }
+  }
+
+  private async startScenario(scenario: string): Promise<void> {
+    this.playNote = 'Starting the match…';
+    this.draw();
+    const problem = await this.start({ scenario, map: '', rosterOne: '', rosterTwo: '' });
+    if (problem) { this.playNote = problem; this.draw(); }
   }
 
   private async begin(): Promise<void> {
