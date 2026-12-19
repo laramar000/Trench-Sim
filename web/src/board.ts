@@ -348,8 +348,10 @@ export class Board {
     if (!a || !z) return null;
     const dx = z.x - a.x, dy = z.y - a.y, n = Math.hypot(dx, dy) || 1, fx = dx / n, fy = dy / n;
     const eye = a.standing + 0.06 + a.tall * 0.9;
+    // Stands further back for a distant or a big shooter so the target stays in the frame, and never closer than the shooter's own base.
+    const back = Math.max(a.tall * 1.1 + 0.9, Math.min(3.4, 1.5 + n * 0.1)), side = 0.45 + a.tall * 0.2;
     // Right of the firing line is (−fy, fx) seen from above with x east and y south (the table's own axes).
-    const pos = new THREE.Vector3(a.x - fx * 1.9 - fy * 0.65, eye + 0.65, a.y - fy * 1.9 + fx * 0.65);
+    const pos = new THREE.Vector3(a.x - fx * back - fy * side, eye + 0.55 + a.tall * 0.25, a.y - fy * back + fx * side);
     const look = new THREE.Vector3(z.x, z.standing + 0.06 + z.tall * 0.55, z.y);
     return { pos, look };
   }
@@ -364,7 +366,7 @@ export class Board {
       this.controls.maxPolarAngle = Math.PI * 0.62;
       document.body.classList.add('aiming');
       if (this.ring) this.ring.visible = false;
-    } else { this.aim.shooter = shooter; this.aim.target = target; }
+    } else { this.showShooter(true); this.aim.shooter = shooter; this.aim.target = target; }
     this.tween = { t0: performance.now() / 1000, seconds: 0.45, fromPos: this.camera.position.clone(), fromTarget: this.controls.target.clone(), toPos: view.pos, toTarget: view.look };
     return true;
   }
@@ -373,6 +375,7 @@ export class Board {
   leaveAim(): void {
     const a = this.aim;
     if (!a) return;
+    this.showShooter(true);
     this.aim = null;
     this.controls.enabled = true;
     this.controls.maxPolarAngle = a.saved.maxPolar;
@@ -382,9 +385,14 @@ export class Board {
     this.tween = { t0: performance.now() / 1000, seconds: 0.45, fromPos: this.camera.position.clone(), fromTarget: this.controls.target.clone(), toPos: a.saved.pos, toTarget: a.saved.target };
   }
 
+  /** The shooter stays in the picture at the edge of the frame; it is only hidden while the camera is still inside it, so it never blocks the view. */
+  private showShooter(on: boolean): void { const u = this.aim ? this.units.get(this.aim.shooter) : null; if (u) u.group.visible = on; }
+
   /** The cross-hair on the target's chest while aiming. */
   private aimReticle(): void {
     if (!this.aim) return;
+    const me = this.units.get(this.aim.shooter);
+    if (me) me.group.visible = Math.hypot(this.camera.position.x - me.x, this.camera.position.z - me.y) > 0.9 + me.tall * 0.25;
     if (!this.reticle) {
       this.reticle = document.createElement('div');
       this.reticle.id = 'reticle';

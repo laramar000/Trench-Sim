@@ -89,7 +89,7 @@ async function main(): Promise<void> {
     const t = v.preview?.target ?? null;
     if (t && t !== board.aimTarget) board.aimAt(aimShooter!, t);
     const n = legal.findIndex((x) => x.model === board.aimTarget);
-    aimhud.textContent = `Aim view · ${aimShooter!.toUpperCase()} at ${(board.aimTarget ?? '').toUpperCase()}${legal.length > 1 && n >= 0 ? ` (${n + 1} of ${legal.length})` : ''} · N / P or ← → change target · ${v.preview?.legal === false ? 'this shot is refused' : 'Space fires'} · Esc leaves`;
+    aimhud.textContent = `Aim view · ${aimShooter!.toUpperCase()} at ${(board.aimTarget ?? '').toUpperCase()}${legal.length > 1 && n >= 0 ? ` (${n + 1} of ${legal.length})` : ''} · N / P, ← → or rest the pointer on one to change target · ${v.preview?.legal === false ? 'this shot is refused' : 'Space fires'} · Esc leaves`;
   };
   const enterAim = async (): Promise<void> => {
     const v = view;
@@ -286,8 +286,14 @@ async function main(): Promise<void> {
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
   board.onDoubleClick = (at) => { if (playing) chrome?.doubleClick(at); };
   board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
-  let hoverBusy = false;
+  let hoverBusy = false, aimHover: ReturnType<typeof setTimeout> | null = null;
   board.onHover = (at) => {
+    // In the aim view, resting the pointer on another legal target (about a quarter second) aims at it.
+    if (aimHover) { clearTimeout(aimHover); aimHover = null; }
+    if (playing && board.aiming && view?.scene) {
+      const v = view, m = v.targets.filter((t) => !t.refusal && t.model !== board.aimTarget).map((t) => v.scene!.models.find((x) => x.id === t.model)).find((x) => x && Math.hypot(x.x - at.x, x.y - at.y) <= x.radius + 0.35);
+      if (m) { aimHover = setTimeout(() => { aimHover = null; if (board.aiming) void act({ a: 'click', x: m.x, y: m.y, shift: false }); }, 260); return; }
+    }
     if (!playing || !view?.usesCursor || view.mines || hoverBusy) return;
     hoverBusy = true;
     void act({ a: 'hover', x: at.x, y: at.y }).finally(() => { hoverBusy = false; });
