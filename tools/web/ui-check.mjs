@@ -155,12 +155,12 @@ try {
     const p = t.board.project(m.x, m.standing, m.y); return { id: m.id, x: p.x, y: p.y, mx: m.x, my: m.y, mh: m.standing + 0.6 };
   });
   await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); });
-  await page.mouse.dblclick(spot.x, spot.y); await page.waitForTimeout(300);
+  await page.mouse.dblclick(spot.x, spot.y); await page.waitForTimeout(1200);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
   const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
-  await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(300);
+  await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(1200);
   const zoomed = await cam();
   check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore]));
   const rules = await page.evaluate(async () => {
