@@ -75,15 +75,18 @@ export interface PsxOptions { colour?: THREE.Color; texture: THREE.Texture | nul
 export function psxMaterial(options: PsxOptions): THREE.ShaderMaterial {
   const texture = options.texture ?? white();
   texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
+  // Close up the texels stay square (the painted look); from a distance they blend through mipmaps instead of shimmering into mush.
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
   const material = new THREE.ShaderMaterial({
     vertexShader: vertex,
     fragmentShader: fragment,
     uniforms: {
       albedo_tex: { value: texture },
       albedo_colour: { value: new THREE.Vector4(...(options.colour ? [options.colour.r, options.colour.g, options.colour.b] : [1, 1, 1]), 1) },
-      snap_columns: { value: 220 },
+      snap_columns: { value: 1920 },
       colour_steps: { value: 32 },
       dither: { value: 0.35 },
       grime_dark: { value: 0.62 },

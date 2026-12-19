@@ -23,6 +23,9 @@ function grimdark(c: THREE.Color): THREE.Color {
     (s.r + (grey - s.r) * 0.45) * 0.6, (s.g + (grey - s.g) * 0.45) * 0.6, (s.b + (grey - s.b) * 0.45) * 0.6, THREE.SRGBColorSpace);
 }
 
+/** How much larger than the catalogue height the figures are drawn (display only). */
+const FIGURE_SCALE = 1.3;
+
 export class Board {
   readonly renderer: THREE.WebGLRenderer;
   readonly camera: THREE.PerspectiveCamera;
@@ -50,8 +53,9 @@ export class Board {
   stats = { figures: 0, plain: 0, terrain: 0, models: 0 };
 
   constructor(readonly canvas: HTMLCanvasElement, private readonly base: string) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // Never draw below 1.5x (a plain screen is supersampled, so small figures keep their detail).
+    this.renderer.setPixelRatio(Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
     this.stage.fog = new THREE.Fog(0x382b1f, 45, 170); // haze toward the mud colour, so the ruins round the table fade
     this.stage.background = new THREE.Color(0x382b1f); // a mud shade behind the table, the same as the Godot client's (0.22, 0.17, 0.12)
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
@@ -639,12 +643,12 @@ export class Board {
       if (m.active) { rim.userData.base = new THREE.Color(seat); this.pulses.push(rim); }
       this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
-      this.label(unit, marks, 0, lying ? 0.7 : 1.5, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
+      this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;
     const figure = entry ? await this.figure(entry.file) : null;
-    const tall = entry?.height ?? 1.1;
+    const tall = (entry?.height ?? 1.1) * FIGURE_SCALE;   // drawn a third larger than true scale so they read from the camera (decoration only; bases and rules are unchanged)
     const yaw = this.facing.get(m.id) ?? Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
     // A pivot at the feet, turned to face: tipping the figure backwards inside it lays it on its back where it stood.
     const pivot = new THREE.Group();
