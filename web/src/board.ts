@@ -51,7 +51,7 @@ export class Board {
   constructor(readonly canvas: HTMLCanvasElement, private readonly base: string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    this.stage.background = new THREE.Color(0x14110d);
+    this.stage.background = new THREE.Color(0x2b2e30); // the Godot client's plain colour behind the table (0.17, 0.18, 0.19); no skybox in either
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -318,6 +318,9 @@ export class Board {
     if (off && this.pointed.length) { const first = this.picks.find((q) => q.id === ids[0]); if (first) this.centreAt(first.x, first.y); }
     window.setTimeout(() => { const now = performance.now(); this.pointed = this.pointed.filter((r) => { if (r.until > now) return true; r.mesh.parent?.remove(r.mesh); return false; }); }, 2600);
   }
+
+  /** High contrast draws black behind the table, as the Godot client does. */
+  setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x2b2e30); }
 
   mark(): void {
     if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }

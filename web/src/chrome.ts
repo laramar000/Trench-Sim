@@ -38,7 +38,7 @@ export class Chrome {
     // Settings (Menu): text size and high contrast, kept between visits.
     const size = el('textsize') as HTMLSelectElement, contrast = el('contrastbox') as HTMLInputElement;
     const scale = el('uiscale') as HTMLSelectElement, sound = el('soundbox') as HTMLInputElement;
-    const applyLook = (): void => { document.documentElement.style.setProperty('--us', String(scale.value)); this.d.sounds.enabled = sound.checked; document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); };
+    const applyLook = (): void => { document.documentElement.style.setProperty('--us', String(scale.value)); this.d.sounds.enabled = sound.checked; document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); this.d.board.setHighContrast(contrast.checked); };
     size.value = String(textScale()); scale.value = String(interfaceScale()); contrast.checked = highContrast(); sound.checked = soundOn(); applyLook();
     scale.addEventListener('change', () => { setInterfaceScale(Number(scale.value)); applyLook(); });
     sound.addEventListener('change', () => { if (sound.checked) this.d.sounds.unlock(); setSoundOn(sound.checked); applyLook(); if (sound.checked) this.d.sounds.play('Pass'); });
