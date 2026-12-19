@@ -585,7 +585,7 @@ public sealed class PlayScreen
             Hud = HudOf(snap),
             Result = ResultOf(snap),
             Panel = PanelOf(snap),
-            Log = [.. snap.Log.TakeLast(60).Select(l => new LogView
+            Log = [.. snap.Log.TakeLast(200).Select(l => new LogView
             {
                 Seq = l.Seq,
                 Text = l.Text,
