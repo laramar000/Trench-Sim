@@ -53,6 +53,9 @@ export class Animator {
     stage.add(this.fx);
   }
 
+  /** How much longer than the engine's plan everything plays (Full is slowed so each step can be followed; Fast is as planned). */
+  timeScale = 1;
+
   get busy(): boolean { return this.live.length > 0 && this.now() < this.end; }
 
   /** Takes the beats of an update, after whatever still plays (or now, if nothing does). */
@@ -62,8 +65,12 @@ export class Animator {
     const now = this.now();
     if (this.live.length === 0) this.end = now;
     const start = Math.max(now, this.end);
-    for (const b of anim.beats) this.live.push({ ...b, t0: start + b.start, t1: start + b.start + b.seconds, spawned: false, fx: null });
-    this.end = Math.max(this.end, start + anim.length);
+    const k = this.timeScale;
+    for (const b of anim.beats) {
+      const seconds = b.seconds * k;
+      this.live.push({ ...b, seconds, start: b.start * k, t0: start + b.start * k, t1: start + b.start * k + seconds, spawned: false, fx: null });
+    }
+    this.end = Math.max(this.end, start + anim.length * k);
     this.stats.scheduled += anim.beats.length;
   }
 

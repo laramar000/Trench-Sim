@@ -39,6 +39,7 @@ export class Board {
   /** Every model drawn now, as the animator poses it. */
   private units = new Map<string, Unit>();
   readonly animator: Animator;
+  private scene: Scene | null = null;
   private readonly picks: { id: string; x: number; y: number; radius: number; standing: number }[] = [];
   private readonly ray = new THREE.Raycaster();
   /** The model picked by clicking its base (display only: picking decides nothing). */
@@ -80,10 +81,12 @@ export class Board {
     canvas.addEventListener('pointermove', (e) => {
       if (e.buttons !== 0) return;
       const at = this.pointAt(e.clientX, e.clientY);
+      this.onTerrain(at && !at.model ? this.terrainAt(at.x, at.y) : null, e.clientX, e.clientY);
       const key = at ? `${Math.round(at.x * 10)},${Math.round(at.y * 10)}` : '';
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); });
+    canvas.addEventListener('pointerleave', () => this.onTerrain(null, 0, 0));
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   async load(): Promise<void> {
@@ -110,6 +113,7 @@ export class Board {
   async show(scene: Scene): Promise<void> {
     const token = ++this.sceneToken;
     const group = new THREE.Group();
+    this.scene = scene;
     this.stats = { figures: 0, plain: 0, terrain: scene.terrain.length, models: scene.models.length };
     this.picks.length = 0;
     this.surfaces.length = 0;
@@ -151,6 +155,31 @@ export class Board {
     const hits = this.ray.intersectObjects(this.surfaces, false);
     const hit = hits[0]?.point ?? this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     return hit ? { x: hit.x, y: hit.z, model: null } : null;
+  }
+
+  /** Called after every drawn frame (the page keeps its panels beside the models with it). */
+  onFrame: () => void = () => {};
+  /** The terrain piece under the pointer (null: none), with the pointer's place on the page. */
+  onTerrain: (piece: Terrain | null, clientX: number, clientY: number) => void = () => {};
+
+  /** The terrain piece at a table point: the smallest one whose parts hold it (a tower over the ground it stands on). */
+  terrainAt(x: number, y: number): Terrain | null {
+    let best: Terrain | null = null, bestArea = Infinity;
+    for (const t of this.scene?.terrain ?? []) {
+      const parts = t.parts.length ? t.parts : [t.area];
+      if (!parts.some((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1)) continue;
+      const area = t.area.width * t.area.depth;
+      if (area < bestArea) { best = t; bestArea = area; }
+    }
+    return best;
+  }
+
+  /** Where a point of the table is on the page (client pixels), or null when it is behind the camera or off the board. */
+  project(x: number, y: number, z: number): { x: number; y: number } | null {
+    const v = new THREE.Vector3(x, y, z).project(this.camera);
+    if (v.z > 1 || Math.abs(v.x) > 1.2 || Math.abs(v.y) > 1.2) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
   }
 
   onClick: (at: { x: number; y: number; model: string | null }, shift: boolean) => void = () => {};

@@ -4,6 +4,7 @@ import { Overlay } from './overlay';
 import { Ui } from './ui';
 import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
+import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
 
 declare global {
@@ -82,7 +83,8 @@ async function main(): Promise<void> {
     const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
     if (started !== 'ok') return started;
     board.reset();
-    host.GameSpeed(speedChoice.value);
+    applySpeed();
+    document.body.classList.remove('online');
     sceneKey = '';
     fitted = false;
     const bot = Number(params.get('bot') ?? 0);
@@ -93,12 +95,15 @@ async function main(): Promise<void> {
     await render(parseView(host.PlayView()));
     return null;
   };
+  // Full plays everything twice as slowly as the engine plans it, so each step can be followed; Fast is the plan as it stands.
+  const applySpeed = (): void => { host.GameSpeed(speedChoice.value); board.animator.timeScale = speedChoice.value === 'full' ? 2 : 1; };
   // ---- online (P8): one seat on a hosted server ----
   let online = false;
   let waitToken = 0;
   const enterMatch = async (): Promise<void> => {
     board.reset();
-    host.GameSpeed(speedChoice.value);
+    applySpeed();
+    document.body.classList.add('online');
     sceneKey = '';
     fitted = false;
     menu.hide();
@@ -144,9 +149,82 @@ async function main(): Promise<void> {
   speedChoice.value = animationSpeed();
   speedChoice.addEventListener('change', () => {
     setAnimationSpeed(speedChoice.value);
-    host.GameSpeed(speedChoice.value);
+    applySpeed();
     board.animator.finish();
   });
+
+  // The action bar stands above the head of the model it belongs to (and the attack menu above the bar), kept on the page.
+  const barEl = document.getElementById('bar')!, combatEl = document.getElementById('combat')!;
+  const clearAnchor = (): void => {
+    for (const el of [barEl, combatEl]) { if (el.classList.contains('anchored')) { el.classList.remove('anchored'); el.style.left = el.style.top = el.style.bottom = ''; } }
+  };
+  board.onFrame = () => {
+    const anchor = playing && view?.scene && view.bar.anchor ? view.scene.models.find((m) => m.id === view.bar.anchor) : undefined;
+    if (!anchor || barEl.style.display === 'none') { clearAnchor(); return; }
+    const head = board.project(anchor.x, anchor.standing + 2.1, anchor.y), feet = board.project(anchor.x, anchor.standing, anchor.y);
+    if (!head || !feet) { clearAnchor(); return; }
+    const width = window.innerWidth - (window.innerWidth > 900 ? 340 : 0);
+    const place = (el: HTMLElement, wantTop: number, left: number): void => {
+      el.classList.add('anchored');
+      el.style.bottom = 'auto';
+      el.style.left = `${Math.max(8, Math.min(width - el.offsetWidth - 8, left))}px`;
+      el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, wantTop))}px`;
+    };
+    const w = barEl.offsetWidth, h = barEl.offsetHeight;
+    let top = head.y - h - 10;
+    if (top < 54) top = feet.y + 18; // no room above: just under the model's feet
+    const left = head.x - w / 2;
+    place(barEl, top, left);
+    if (combatEl.style.display !== 'none' && combatEl.innerHTML) {
+      const ch = combatEl.offsetHeight;
+      const above = top - ch - 6;
+      place(combatEl, above >= 8 ? above : top + h + 6, left);
+    } else if (combatEl.classList.contains('anchored')) { combatEl.classList.remove('anchored'); combatEl.style.left = combatEl.style.top = combatEl.style.bottom = ''; }
+  };
+
+  // What a terrain piece is and does, beside the pointer.
+  const tip = document.getElementById('tip')!;
+  board.onTerrain = (piece, x, y) => {
+    if (!piece || !playing) { tip.style.display = 'none'; return; }
+    const info = describeTerrain(piece);
+    tip.replaceChildren();
+    const b = document.createElement('b'); b.textContent = info.title; tip.append(b);
+    for (const line of info.lines) { const d = document.createElement('div'); d.textContent = line; tip.append(d); }
+    tip.style.display = 'block';
+    tip.style.left = `${Math.min(x + 16, window.innerWidth - tip.offsetWidth - 8)}px`;
+    tip.style.top = `${Math.min(y + 16, window.innerHeight - tip.offsetHeight - 8)}px`;
+  };
+
+  // Auto-play (a developer's mode): the bots play both seats at the chosen animation speed, and a new match starts when one
+  // ends, so a game keeps running while you do something else.
+  const autoBox = document.getElementById('autobox') as HTMLInputElement;
+  let autoRunning = false;
+  let wakeLock: { release(): Promise<void> } | null = null;
+  const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  const autoLoop = async (): Promise<void> => {
+    if (autoRunning) return;
+    autoRunning = true;
+    try { wakeLock = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { wakeLock = null; }
+    while (autoBox.checked) {
+      if (!playing || online || !view) { await pause(500); continue; }
+      if (view.ended) { await pause(4000); if (autoBox.checked && view.ended) await act({ a: 'new' }); continue; }
+      if (board.animator.busy) { await pause(120); continue; }
+      const step = queue.then(async () => {
+        if (!autoBox.checked || online || view.ended) return;
+        const sent = await host.GameBot(1);
+        await render(parseView(host.PlayView()));
+        if (sent === 0) await pause(1000); // the bot has nothing to send (a decision it cannot make): wait, do not spin
+      });
+      queue = step.catch(() => undefined);
+      await step.catch((problem) => console.warn(problem));
+      await pause(450);
+    }
+    autoRunning = false;
+    void wakeLock?.release().catch(() => undefined);
+    wakeLock = null;
+  };
+  autoBox.addEventListener('change', () => { if (autoBox.checked) void autoLoop(); });
+  if (params.get('auto') === '1') { autoBox.checked = true; void autoLoop(); }
 
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
   board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
