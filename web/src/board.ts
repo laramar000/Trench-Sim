@@ -111,7 +111,7 @@ export class Board {
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
     canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.onTerrain(null, 0, 0); });
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.controls.update(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   async load(): Promise<void> {
@@ -222,6 +222,7 @@ export class Board {
     this.scene = scene;
     this.stats = { figures: 0, plain: 0, terrain: scene.terrain.length, models: scene.models.length };
     this.picks.length = 0;
+    this.pulses.length = 0;
     this.surfaces.length = 0;
     await this.ground(group, scene);
     this.zones(group, scene);
@@ -295,6 +296,8 @@ export class Board {
   onHover: (at: { x: number; y: number }) => void = () => {};
 
   private ring: THREE.Mesh | null = null;
+  private readonly pulses: THREE.Mesh[] = [];
+  private ringMaterial: THREE.MeshBasicMaterial | null = null;
   /** Rings the model the screen has selected (the screen decides which). */
   setSelected(id: string | null): void {
     this.selected = id;
@@ -325,14 +328,29 @@ export class Board {
   /** High contrast draws black behind the table, as the Godot client does. */
   setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x382b1f); this.stage.fog = new THREE.Fog(on ? 0x000000 : 0x382b1f, 45, 170); }
 
+  /** The selected ring breathes and the active model's rim glows, slowly (decoration). */
+  private pulse(): void {
+    const k = 0.55 + 0.45 * Math.sin(performance.now() / 1000 * 3.2);
+    if (this.ringMaterial) this.ringMaterial.opacity = 0.5 + 0.5 * k;
+    for (const r of this.pulses) { if (!r.parent) continue; const m = r.material as THREE.MeshBasicMaterial; m.color.copy(r.userData.base as THREE.Color).multiplyScalar(0.7 + 0.6 * k); }
+  }
+
   mark(): void {
-    if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; }
+    if (this.ring) { this.ring.parent?.remove(this.ring); this.ring = null; this.ringMaterial = null; }
     const p = this.picks.find((q) => q.id === this.selected);
     if (!p) return;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.12, p.radius + 0.26, 32), new THREE.MeshBasicMaterial({ color: 0xffe08a, side: THREE.DoubleSide }));
-    this.ring.rotation.x = -Math.PI / 2;
-    this.ring.position.set(p.x, p.standing + 0.1, p.y);
-    this.content.add(this.ring);
+    this.ringMaterial = new THREE.MeshBasicMaterial({ color: 0xffe08a, side: THREE.DoubleSide, transparent: true });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.14, p.radius + 0.3, 32), this.ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.1, 0);
+    // A soft light column over the selected model, so it stands out from the others.
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(p.radius + 0.1, p.radius + 0.1, 2.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    column.position.set(0, 1.1, 0);
+    const holder = new THREE.Group();
+    holder.position.set(p.x, p.standing, p.y);
+    holder.add(ring, column);
+    this.ring = holder as unknown as THREE.Mesh;
+    this.content.add(holder);
   }
 
   /** Facing is kept between redraws: the way a model last moved, else toward the middle of the table (the Godot client's rule). */
@@ -532,6 +550,12 @@ export class Board {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(m.radius, m.radius, 0.06, 28), new THREE.MeshLambertMaterial({ color: grimdark(seat) }));
       base.position.set(0, 0.03, 0);
       unit.add(base);
+      // A bright rim in the seat colour so each side reads at a glance (a Down model's rim turns red).
+      const rim = new THREE.Mesh(new THREE.RingGeometry(m.radius - 0.02, m.radius + 0.1, 32), new THREE.MeshBasicMaterial({ color: m.status === 'down' ? 0xd23a2a : seat, side: THREE.DoubleSide }));
+      rim.rotation.x = -Math.PI / 2;
+      rim.position.set(0, 0.075, 0);
+      unit.add(rim);
+      if (m.active) { rim.userData.base = new THREE.Color(seat); this.pulses.push(rim); }
       this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
       this.label(unit, marks, 0, lying ? 0.7 : 1.5, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
