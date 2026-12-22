@@ -124,8 +124,13 @@ body, accent = MODULES["Body"], MODULES["Accent"]
 CUR = "Body"
 def module(name):
     global CUR; CUR = name; MODULES.setdefault(name, [])
+RIGID = False   # while True, parts added belong to the face (a mask's fittings): they turn whole with the head (dynamic_warp)
 def add(o, m):
+    if RIGID: _whole(o)
     o.data.materials.append(M[m]); MODULES["Accent" if m in ("accent", "accentcloth") else CUR].append(o); return o
+def _whole(o):
+    at = o.data.attributes.get("headrigid") or o.data.attributes.new("headrigid", 'FLOAT', 'POINT')
+    for d in at.data: d.value = 1.0
 def skin(verts, edges, radii, m, subdiv=1):
     me = bpy.data.meshes.new("s"); me.from_pydata(verts, edges, [])
     o = bpy.data.objects.new("s", me); scn.collection.objects.link(o)
@@ -1489,7 +1494,8 @@ def ww1_painted_mask(glow=False):
     fb = FACE_BOX; mc = fb["mid"] - fb["fwd"] * 0.048 - fb["up"] * 0.02   # the mask's centre, as ww1_gas_mask()
     head_ = next(o for o in MODULES["Body"] if o.name.startswith("Sphere") and o.data.materials[0].name == "hood")   # the plain head human_body() made
     module("Helmet")
-    MODULES["Body"].remove(head_); MODULES["Helmet"].append(head_)
+    MODULES["Body"].remove(head_); MODULES["Helmet"].append(head_); _whole(head_)
+    global RIGID; RIGID = True
     head_.data.update(); bpy.context.view_layer.update()   # its vertices were moved by hand: refresh before ray casting
     def face(a_, u_):   # the masked face's surface at (across, up) from the mask's centre
         o_ = mc + fb["ax"] * a_ + fb["up"] * u_
@@ -1529,7 +1535,7 @@ def ww1_painted_mask(glow=False):
         for a_, b_ in zip(pts, pts[1:]): bar(a_, b_, 0.006, "webbing", sides=4)
         if len(pts) > 1:
             for e_ in (pts[0], pts[-1]): box(tuple(e_), (0.01, 0.018, 0.02), "bezel", rot=rot)
-    MASK = can1
+    MASK = can1; RIGID = False
     snout = s0
     def paint(C, base, p, n, ao):
         def lit(c, n, ao, metal=False, p=None): return psx_lit(c, n, ao, metal, 0.0, p, C["mud"])
@@ -2106,9 +2112,16 @@ def shock_trooper():
     for x in (-1, 1):   # iron lames over each shoulder, down onto the upper arm
         ok, sh_, nrm, _ = human_.ray_cast(Vector((0.7 * x, -0.03, 1.85)), Vector((-x, 0, -0.75)).normalized())   # down onto the shoulder
         if not ok: continue
-        pl = sphere(tuple(sh_ + nrm * 0.022), 1, "iron", (0.07, 0.08, 0.022), seg=8, rings=5)   # a curved plate lying on it
-        pl.rotation_mode = 'QUATERNION'; pl.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(nrm)
-        m3 = pl.rotation_quaternion.to_matrix(); LAMES.append((sh_ + nrm * 0.022, m3.col[0].normalized(), m3.col[1].normalized()))
+        for k_, (c_, ra_, rb_) in enumerate(((sh_ + nrm * 0.026, 0.074, 0.084), (sh_ + nrm * 0.012 + Vector((0.045 * x, 0, -0.045)), 0.058, 0.07))):
+            n_ = nrm if k_ == 0 else (nrm + Vector((0.7 * x, 0, -0.2))).normalized()
+            pl = sphere(tuple(c_), 1, "iron", (ra_, rb_, 0.028), seg=16, rings=9)   # a domed plate lying on it
+            pl.rotation_mode = 'QUATERNION'; pl.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(n_)
+            m3 = pl.rotation_quaternion.to_matrix(); ax_, ay_ = m3.col[0].normalized(), m3.col[1].normalized(); LAMES.append((c_, ax_, ay_))
+            ring_ = [c_ + ax_ * (ra_ * 0.97 * math.cos(math.tau * i_ / 18)) + ay_ * (rb_ * 0.97 * math.sin(math.tau * i_ / 18)) for i_ in range(19)]
+            for a_, b_ in zip(ring_, ring_[1:]): bar(a_, b_, 0.0065, "iron", sides=5)
+            for i_ in range(5):
+                t_ = math.tau * (i_ + 0.5) / 5
+                sphere(tuple(c_ + ax_ * (ra_ * 0.66 * math.cos(t_)) + ay_ * (rb_ * 0.66 * math.sin(t_)) + n_ * 0.022), 0.0075, "iron", seg=6, rings=4)
     module("Hip")
     # the grenade bag on the left hip, over the tunic skirt (solid since the detail pass, 2026-11-10); three stick
     # grenades' handles stand out of it
@@ -2318,14 +2331,14 @@ def lieutenant():
     # Lieutenant (2026-11-03, third Principality figure, class B, 32 mm): an original WWI-crusader officer on the owner's
     # reference images as cues, not a copy of the miniature, the art or any paint job. A long green greatcoat worn open
     # with broad lapels over a steel breastplate with medals, a Sam Browne belt and cross strap, breeches, puttees and
-    # ankle boots; an open-faced sallet in the seat colour (owner's sallet references: not a WWI helmet) over a mail collar, a blank mannequin face (owner:
+    # ankle boots; a crested steel helmet in the seat colour (officer_helm) over a mail collar, a blank mannequin face (owner:
     # no gas mask on this one);
     # standing easy, the left fist on the hip, a curved sword resting on the right shoulder, a large oval shield with a
     # patriarchal cross slung on the back (LEADER). Painted PSX look (2026-11-10, as the Combat Engineer): a smooth
     # low-poly body, the greatcoat's long skirt draped, toeless boot hulls; the breastplate with its lames, rivets and
     # medals, the lapels, collar, Sam Browne belt and cross strap, the coat's seams, pockets, buttons and half belt, the
     # map case on the right hip, the breeches, puttees, boots and gloves painted (ww1_paint for the legs and sleeves).
-    # Solid only for the silhouette: Coat (the long skirt), Helmet (the sallet with its raised visor, the mail collar), Back (shield), Weapon
+    # Solid only for the silhouette: Coat (the long skirt), Helmet (the crested helm, the mail collar), Back (shield), Weapon
     # (sword), Accent (the helm and the shield's face).
     global BODY_BUDGET, TEX_SIZES, PAINT; BODY_BUDGET = 1000; TEX_SIZES = {"Body": 1024, "Coat": 1024, "Back": 512, "Weapon": 512, "Hip": 512, "Helmet": 512}
     from mathutils import noise as _nz
@@ -2348,7 +2361,7 @@ def lieutenant():
     coat = cloth_cone(0, 0.005, 0.99, 0.3, 0.18, 0.26, "greatcoat", sy=0.82, keep=FRONT(32), tris=130, thick=0.012, extra=under, rows=8)
     hem_c = min(v.co.z for v in coat.data.vertices)
     module("Helmet")
-    c0 = sallet(closed=False)   # open: the face shows under the brow
+    c0 = officer_helm()   # the face shows under the brim
     # a mail collar round the neck under the helm, down onto the shoulders
     nz = NECK.z if hasattr(NECK, "z") else c0.z - 0.16
     bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.095, radius2=0.064, depth=0.1, end_fill_type='NOTHING', location=(c0.x, c0.y + 0.012, nz + 0.02))
@@ -2660,6 +2673,94 @@ def sallet(closed=False, m="accent", k=0.86):
     f0, f1 = S(math.radians(-24), zs + 0.02, 0.006), S(math.radians(-22), zs + 0.085, 0.006)
     bar(f0, f1, 0.008, "brass", sides=4)                                          # the brass flame, a small sword
     bar(S(math.radians(-30), zs + 0.033, 0.007), S(math.radians(-17), zs + 0.033, 0.007), 0.004, "brass", sides=3)
+    return c0
+
+def officer_helm(m="accent", k=0.9):
+    # The Lieutenant's helmet (the owner, 2026-12-22: the swung-up visor "looks STUPID"): a domed steel helm in the seat
+    # colour with a level flared brim edged in iron, a comb from brow to nape with a brass edge, a brass patriarchal
+    # cross on the front, hinged cheek plates and a leather chin strap. The face stays open. Built round the head, which
+    # is shrunk by k to sit inside. Returns the head's centre.
+    global RIGID
+    heads = [o for o in MODULES["Body"] if o.data.materials and o.data.materials[0].name in ("mannequin", "hood") and len(o.data.vertices) > 40]
+    hd_ = max(heads, key=lambda o: max((o.matrix_world @ v.co).z for v in o.data.vertices))
+    vs = [hd_.matrix_world @ v.co for v in hd_.data.vertices]
+    lo = Vector((min(v.x for v in vs), min(v.y for v in vs), min(v.z for v in vs))); hi = Vector((max(v.x for v in vs), max(v.y for v in vs), max(v.z for v in vs)))
+    c0 = (lo + hi) / 2; sw, sd, sh = (hi.x - lo.x) / 2 * k, (hi.y - lo.y) / 2 * k, (hi.z - lo.z) / 2 * k
+    mi = hd_.matrix_world.inverted()
+    for v in hd_.data.vertices: v.co = mi @ (c0 + (hd_.matrix_world @ v.co - c0) * k)
+    _whole(hd_); RIGID = True   # head and helm turn as one
+    W, F, B = sw + 0.012, sd + 0.012, sd + 0.016
+    zs = FACE_BOX["mid"].z
+    zb = zs + 0.036                       # the brow line
+    top = c0.z + sh + 0.028
+    N = 24
+    def brim_z(a): return zb - 0.014 * max(0.0, -math.cos(a))          # a little lower at the back
+    def ring(a, ws, z, out=0.0):
+        s_, c_ = math.sin(a), math.cos(a)
+        return Vector((c0.x + (W * ws + out) * s_, c0.y - ((F if c_ > 0 else B) * ws + out) * c_, z))
+    def mesh(name, verts, faces, t):
+        import bmesh as _bm
+        me = bpy.data.meshes.new(name); me.from_pydata([tuple(v) for v in verts], [], faces)
+        bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+        for f in me.polygons: f.use_smooth = True
+        o = bpy.data.objects.new(name, me); scn.collection.objects.link(o)
+        sol = o.modifiers.new("sol", "SOLIDIFY"); sol.thickness = t; sol.offset = 0.0
+        add(o, m); return o
+    # the dome
+    prof = [(1.0, 0.0), (0.985, 0.28), (0.92, 0.54), (0.78, 0.76), (0.56, 0.91), (0.3, 0.98)]
+    verts = [ring(2 * math.pi * i / N, ws, brim_z(2 * math.pi * i / N) + (top - brim_z(2 * math.pi * i / N)) * h) for ws, h in prof for i in range(N)]
+    apex = len(verts); verts.append(Vector((c0.x, c0.y, top)))
+    faces = [(j * N + i, j * N + (i + 1) % N, (j + 1) * N + (i + 1) % N, (j + 1) * N + i) for j in range(len(prof) - 1) for i in range(N)]
+    faces += [((len(prof) - 1) * N + i, (len(prof) - 1) * N + (i + 1) % N, apex) for i in range(N)]
+    mesh("helmdome", verts, faces, 0.006)
+    # the brim: flared and dipping, longer at the brow and the nape than at the sides
+    def lip(a): c_ = math.cos(a); return ring(a, 1.0, brim_z(a) - 0.016, 0.02 + 0.014 * c_ * c_ + (0.008 if c_ < 0 else 0.0))
+    bv = [ring(2 * math.pi * i / N, 1.0, brim_z(2 * math.pi * i / N) + 0.002) for i in range(N)] + [lip(2 * math.pi * i / N) for i in range(N)]
+    mesh("helmbrim", bv, [(i, (i + 1) % N, N + (i + 1) % N, N + i) for i in range(N)], 0.007)
+    for i in range(N): bar(lip(2 * math.pi * i / N), lip(2 * math.pi * (i + 1) / N), 0.0065, "iron", sides=4)
+    for i in range(N): bar(ring(2 * math.pi * i / N, 1.0, brim_z(2 * math.pi * i / N) + 0.012, 0.003), ring(2 * math.pi * (i + 1) / N, 1.0, brim_z(2 * math.pi * (i + 1) / N) + 0.012, 0.003), 0.0075, "iron", sides=4)   # the band
+    for i in range(1, N, 3): sphere(tuple(ring(2 * math.pi * i / N, 1.0, brim_z(2 * math.pi * i / N) + 0.012, 0.01)), 0.0055, "brass", seg=5, rings=3)
+    # the comb: a raised ridge over the dome from brow to nape
+    def over(t, out):     # t from the brow (0) over the crown to the nape (1)
+        a = math.pi * t; c_, s_ = math.cos(a), math.sin(a)
+        y = -(F if c_ > 0 else B) * math.copysign(abs(c_) ** 0.72, c_) * (1 + out * 2.2)
+        base = zb if c_ > 0 else zb - 0.014
+        return Vector((c0.x, c0.y + y, base + (top - base) * s_ ** 0.62 + out * s_))
+    M = 16; ts = [0.07 + 0.86 * j / M for j in range(M + 1)]
+    cv = [over(t, -0.004) for t in ts] + [over(t, 0.01 + 0.02 * math.sin(math.pi * j / M)) for j, t in enumerate(ts)]
+    mesh("helmcomb", cv, [(j, j + 1, M + 2 + j, M + 1 + j) for j in range(M)], 0.014)
+    for j in range(M): bar(cv[M + 1 + j], cv[M + 2 + j], 0.0065, "brass", sides=4)
+    # the patriarchal cross on the front, matching the shield
+    def front(x, z, out=0.012):
+        h = min(1.0, max(0.0, (z - zb) / (top - zb)))
+        ws = 1.0
+        for (w0, h0), (w1, h1) in zip(prof, prof[1:]):
+            if h0 <= h <= h1: ws = w0 + (w1 - w0) * (h - h0) / (h1 - h0)
+        return Vector((c0.x + x, c0.y - F * ws * math.sqrt(max(0.0, 1 - (x / (W * ws)) ** 2)) - out, z))
+    z0 = zb + 0.02
+    bar(front(0, z0), front(0, z0 + 0.062), 0.006, "brass", sides=4)
+    for hz, hw in ((0.046, 0.015), (0.027, 0.023)): bar(front(-hw, z0 + hz), front(hw, z0 + hz), 0.0055, "brass", sides=4)
+    # the neck guard: two overlapping lames from under the brim down over the nape to the mail collar
+    M2 = 10; angs = [math.radians(98 + 164 * j / M2) for j in range(M2 + 1)]
+    z_hi, z_lo = zb - 0.012, lo.z + 0.022
+    for (t0, t1, o0, o1) in ((0.0, 0.58, -0.004, 0.006), (0.48, 1.0, -0.002, 0.016)):
+        rows = [[ring(a_, 1.0, z_hi + (z_lo - z_hi) * t, o) for a_ in angs] for t, o in ((t0, o0), (t1, o1))]
+        mesh("napeguard", rows[0] + rows[1], [(j, j + 1, M2 + 2 + j, M2 + 1 + j) for j in range(M2)], 0.008)
+        for a_, b_ in zip(rows[1], rows[1][1:]): bar(a_, b_, 0.005, "iron", sides=4)
+        for q in (1, M2 // 2, M2 - 1): sphere(tuple(rows[1][q] + Vector((0, 0.006, 0.012))), 0.0055, "brass", seg=5, rings=3)
+    # cheek plates hinged under the brim, and the chin strap
+    chin = Vector((c0.x, FACE_BOX["mid"].y, lo.z + 0.012))
+    for x in (-1, 1):
+        a0 = x * math.radians(72)
+        def cp(da, z, out): return ring(a0 + x * da, 0.99, z, out)
+        zc = zs - 0.066
+        pts = [cp(-0.22, brim_z(a0), 0.0), cp(0.34, brim_z(a0), 0.0), cp(0.3, zs - 0.02, 0.002), cp(0.1, zc, -0.008), cp(-0.16, zs - 0.035, -0.002)]
+        mesh("cheek", pts, [(0, 1, 2, 3, 4)], 0.008)
+        for a_, b_ in zip(pts[1:] + pts[:1], pts[2:] + pts[:2]): bar(a_, b_, 0.005, "iron", sides=4)
+        sphere(tuple(cp(0.04, brim_z(a0) - 0.02, 0.008)), 0.009, "brass", seg=6, rings=4)
+        ch = Vector((c0.x + x * sw * 0.42, c0.y - sd * 0.8, lo.z + 0.022))
+        bar(pts[3], ch, 0.0055, "leather", sides=4); bar(ch, chin + Vector((0, -0.002, -0.004)), 0.0055, "leather", sides=4)
+    RIGID = False
     return c0
 
 def blind_marksman():
@@ -2979,9 +3080,9 @@ def trench_cleric():
         if not ok: continue
         shoulders[x] = sh_
         tl = math.radians(10)
-        box(tuple(sh_ + Vector((0.04 * x, 0, -0.005))), (0.14, 0.15, 0.085), "olive", rot=(0, x * tl, 0))          # the boxy pauldron
-        box(tuple(sh_ + Vector((0.042 * x, 0, 0.05))), (0.16, 0.17, 0.02), "accent", rot=(0, x * tl, 0))           # its slab, in the seat colour
-        box(tuple(sh_ + Vector((0.06 * x, 0, -0.068))), (0.11, 0.14, 0.03), "olive", rot=(0, x * math.radians(14), 0))   # the second lame down the arm
+        dome_pad(sh_ + Vector((0.04 * x, 0, -0.005)), 0.075, 0.08, 0.045, "olive", x * tl, low=0.045)          # the boxy pauldron
+        dome_pad(sh_ + Vector((0.042 * x, 0, 0.032)), 0.084, 0.09, 0.03, "accent", x * tl, low=0.008)           # its slab, in the seat colour
+        dome_pad(sh_ + Vector((0.06 * x, 0, -0.062)), 0.057, 0.072, 0.018, "olive", x * math.radians(14), low=0.022)   # the second lame down the arm
         if x > 0:
             sc_ = sh_ + Vector((0.045, 0.04, 0.105)); box(tuple(sc_), (0.05, 0.014, 0.1), "gilt")           # the shrine's body
             box(tuple(sc_ + Vector((-0.032, -0.006, -0.01))), (0.018, 0.01, 0.08), "gilt")                  # its folded wings
@@ -3107,13 +3208,6 @@ def trench_cleric():
             if n.z < -0.5: return lit(C["olived"], n, ao, metal=True, p=p)
             sx_ = 1 if x > 0 else -1; sh_ = shoulders.get(sx_)
             if sh_ is not None:
-                rv = []
-                for cx_, cz_, ang_, offs in ((0.04, 0.022, 10, (-0.05, -0.017, 0.017, 0.05)), (0.06, -0.068, 14, (-0.035, 0.0, 0.035))):
-                    for dx in offs:
-                        for fy in (-1, 1):
-                            rv.append(sh_ + Vector((cx_ * sx_ + dx * math.cos(math.radians(ang_)), fy * (0.075 if cz_ > 0 else 0.07), cz_ - dx * math.sin(math.radians(ang_ * sx_)))))
-                d_ = psx_dot(p, rv, C, 0.0055)
-                if d_ is not None: return d_
                 if abs(z - (sh_.z - 0.05)) < 0.0065: return C["ink"]
                 if abs(z - (sh_.z + 0.034)) < 0.004 and abs(n.z) < 0.5: return C["olivel"].lerp(C["ironl"], 0.5)   # the bright rolled edge under the slab
                 if _nz.noise(p * 22 + Vector((1, 5, 2))) > 0.6: return lit(C["olive"].lerp(C["ironl"], 0.45), n, ao, metal=True, p=p)   # scuffs
@@ -3364,22 +3458,10 @@ def combat_engineer():
     bar(brow(0, zs + 0.022), brow(0, zs + 0.088), 0.0065, "brass", sides=4)                  # the brass cross on the brow
     bar(brow(-0.024, zs + 0.064), brow(0.024, zs + 0.064), 0.0065, "brass", sides=4)
     module("Chest")
-    def shell(c, d, r, L, ang=105, rows=3, taper=0.88):   # a plain curved plate over the top of an arm along d, radius r, length L
-        d = d.normalized(); side = d.cross(Vector((0, 0, 1))).normalized(); up = side.cross(d).normalized(); n = 7
-        vs = [tuple(c + d * (L * j / rows) + (side * math.sin(math.radians(-ang + 2 * ang * i / (n - 1))) + up * math.cos(math.radians(-ang + 2 * ang * i / (n - 1)))) * (r * (1 - (1 - taper) * j / rows))) for j in range(rows + 1) for i in range(n)]
-        fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(rows) for i in range(n - 1)]
-        me = bpy.data.meshes.new("shell"); me.from_pydata(vs, [], fs)
-        bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces)
-        f0 = bm.faces[0]
-        if f0.normal.dot(f0.calc_center_median() - c) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
-        bm.to_mesh(me); bm.free()
-        for p_ in me.polygons: p_.use_smooth = True
-        o = bpy.data.objects.new("shell", me); scn.collection.objects.link(o); o.modifiers.new("sol", "SOLIDIFY").thickness = 0.012
-        return add(o, "engplate")
     SHELLS = []   # (start, direction, radius, length) of each pauldron, for its painted rim and rivets
     for s, x in (("L", 1), ("R", -1)):   # the pauldrons: one curved cap over each shoulder, the left one bigger
         sh_ = shoulders[s] + Vector((0, 0, 0.05)); ad = (elbows[s] - sh_).normalized(); k = 1.0 if x > 0 else 0.85
-        shell(sh_ + Vector((0.02 * x, 0, -0.05 * k)) - ad * 0.05, ad, 0.08 * k, 0.16 * k)
+        psx_shell(sh_ + Vector((0.02 * x, 0, -0.05 * k)) - ad * 0.05, ad, 0.08 * k, 0.16 * k, "engplate")
         SHELLS.append((sh_ + Vector((0.02 * x, 0, -0.05 * k)) - ad * 0.05, ad, 0.08 * k, 0.16 * k))
     module("Back")
     box((0.0, 0.11, 1.2), (0.22, 0.12, 0.26), "leather")                                     # the pack
@@ -4749,7 +4831,8 @@ def castigator():
         q = v.co - centre; u_, a_ = q.dot(fb["up"]), q.dot(fb["ax"])
         v.co += fb["fwd"] * 0.03 * min(max(0.0, (-0.01 - u_) / 0.09) * max(0.0, 1 - abs(a_) / 0.06), 1.0) ** 0.7
     mk.modifiers.new("sol", "SOLIDIFY").thickness = 0.008; bpy.ops.object.select_all(action='DESELECT'); mk.select_set(True)
-    bpy.context.view_layer.objects.active = mk; bpy.ops.object.shade_smooth(); add(mk, "rubber")
+    bpy.context.view_layer.objects.active = mk; bpy.ops.object.shade_smooth(); add(mk, "rubber"); _whole(mk)
+    global RIGID; RIGID = True
     def on_mask(a_, u_, out=0.0):
         k = 1 - (a_ / 0.086) ** 2 - (u_ / 0.122) ** 2
         return centre + fb["ax"] * a_ + fb["up"] * u_ + fb["fwd"] * (0.092 * max(k, 0.0) ** 0.5 + out)
@@ -4770,6 +4853,7 @@ def castigator():
     for t_ in (0.016, 0.036, 0.056):   # its pressed ribs in relief
         bpy.ops.mesh.primitive_torus_add(major_radius=0.041, minor_radius=0.0042, major_segments=14, minor_segments=5, location=tuple(can0 + down * t_))
         bpy.context.object.rotation_mode = 'QUATERNION'; bpy.context.object.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(down); add(bpy.context.object, "iron")
+    RIGID = False
     ht = crown - Vector((0, 0, 0.03))   # the hat sits down over the crown
     bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.09, depth=0.25, location=tuple(ht + Vector((0, 0, 0.125))))
     bpy.context.object.scale = (1, 1.08, 1); add(bpy.context.object, "hat")
@@ -5917,12 +6001,52 @@ def sanctified_giant():
         return skin(p, n, ao, grime=0.5 * max(0.0, (0.5 - z) / 0.4))
     PAINT = paint
 
-def psx_shell(c, d, r, L, m, ang=105, rows=3, taper=0.88, n=7, thick=0.012):
+def trim(o, m, lift=0.0, bead=0.0065, studs=True):
+    # A pad's rolled rim and rivets in the round (2026-12-22, the owner: "make all shoulder pads look better"): a bead
+    # along the plate's open edges and a dome-headed rivet inside every other stretch of it. lift: how far the plate's
+    # outer face stands off the mesh (a solidify growing outward).
+    from mathutils.bvhtree import BVHTree
+    me = o.data; bpy.context.view_layer.update(); mw = o.matrix_world
+    vs = [mw @ v.co for v in me.vertices]; uses = {}
+    for p_ in me.polygons:
+        for k in p_.edge_keys: uses[k] = uses.get(k, 0) + 1
+    rim = [k for k, n_ in uses.items() if n_ == 1]
+    if not rim: return
+    tree = BVHTree.FromPolygons(vs, [list(p_.vertices) for p_ in me.polygons])
+    nm = [(mw.to_3x3() @ v.normal).normalized() for v in me.vertices]
+    for a_, b_ in rim:
+        a, b = vs[a_] + nm[a_] * lift, vs[b_] + nm[b_] * lift; d_ = (b - a).normalized() * (bead * 0.6)
+        bar(a - d_, b + d_, bead, m, sides=4)
+    if not studs: return
+    ring = sorted({i for k in rim for i in k}); mid = sum((vs[i] for i in ring), Vector()) / len(ring); last = []
+    for i in ring:
+        q = vs[i] + (mid - vs[i]).normalized() * 0.02
+        hit = tree.find_nearest(q)[0]
+        if hit is None or any((hit - e).length < 0.036 for e in last): continue
+        last.append(hit)
+        sphere(tuple(hit + nm[i] * (lift + 0.0015)), 0.0065, m, seg=5, rings=3)
+def dome_pad(c, rx, ry, top, m, tilt=0.0, low=0.035, sq=0.6):
+    # A squarish domed shoulder pad round c (half widths rx, ry, its crown `top` above c, its rim `low` below), rolled
+    # rim and rivets (trim). tilt: radians about the y axis.
+    n, J = 20, 5; rot = Matrix.Rotation(tilt, 3, 'Y')
+    def sp(v, e): return math.copysign(abs(v) ** e, v)
+    vs = [tuple(c + rot @ Vector((0, 0, top)))]
+    for j in range(1, J + 1):
+        t = j / J * math.pi / 2; w = math.sin(t) ** sq; z = -low + (top + low) * max(math.cos(t), 0.0) ** sq
+        vs += [tuple(c + rot @ Vector((rx * w * sp(math.cos(2 * math.pi * k / n), sq), ry * w * sp(math.sin(2 * math.pi * k / n), sq), z))) for k in range(n)]
+    fs = [(0, 1 + k, 1 + (k + 1) % n) for k in range(n)]
+    fs += [(1 + j * n + k, 1 + (j + 1) * n + k, 1 + (j + 1) * n + (k + 1) % n, 1 + j * n + (k + 1) % n) for j in range(J - 1) for k in range(n)]
+    me = bpy.data.meshes.new("pad"); me.from_pydata(vs, [], fs); me.update()
+    for p_ in me.polygons: p_.use_smooth = True
+    o = bpy.data.objects.new("pad", me); scn.collection.objects.link(o); add(o, m); trim(o, m, bead=0.007)
+    return o
+def psx_shell(c, d, r, L, m, ang=105, rows=3, taper=0.88, n=7, thick=0.012, rim=True):
     # a plain curved plate over the top of an arm along d (radius r, length L), as the Combat Engineer's pauldrons; returns
     # (object, frame): frame(p) -> (t 0..1 along it, angle in degrees from its top) for painting its edges and rivets
     import bmesh as _bm
     d = d.normalized(); side = d.cross(Vector((0, 0, 1))).normalized(); up = side.cross(d).normalized()
-    vs = [tuple(c + d * (L * j / rows) + (side * math.sin(math.radians(-ang + 2 * ang * i / (n - 1))) + up * math.cos(math.radians(-ang + 2 * ang * i / (n - 1)))) * (r * (1 - (1 - taper) * j / rows))) for j in range(rows + 1) for i in range(n)]
+    rows, n = max(rows, 4), max(n, 11)
+    vs = [tuple(c + d * (L * j / rows) + (side * math.sin(math.radians(-ang + 2 * ang * i / (n - 1))) + up * math.cos(math.radians(-ang + 2 * ang * i / (n - 1)))) * (r * (1 - (1 - taper) * j / rows) * (1 + 0.1 * math.sin(math.pi * j / rows)))) for j in range(rows + 1) for i in range(n)]
     fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(rows) for i in range(n - 1)]
     me = bpy.data.meshes.new("shell"); me.from_pydata(vs, [], fs)
     bm = _bm.new(); bm.from_mesh(me); _bm.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -5932,6 +6056,7 @@ def psx_shell(c, d, r, L, m, ang=105, rows=3, taper=0.88, n=7, thick=0.012):
     for p_ in me.polygons: p_.use_smooth = True
     o = bpy.data.objects.new("shell", me); scn.collection.objects.link(o); o.modifiers.new("sol", "SOLIDIFY").thickness = thick
     add(o, m)
+    if rim: trim(o, m)
     def frame(p):
         q = p - c; t = q.dot(d) / L; return t, math.degrees(math.atan2(q.dot(side), q.dot(up)))
     return o, frame
@@ -8273,7 +8398,7 @@ def night_commando():
         if bm.faces[0].normal.dot(bm.faces[0].calc_center_median() - c_) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(me); bm.free()
         for p_ in me.polygons: p_.use_smooth = True
-        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.012; sm.offset = 1.0; add(o_, "bronze")
+        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.012; sm.offset = 1.0; add(o_, "bronze"); trim(o_, "bronze", lift=0.012, studs=True)
         DOMES.append((c_, pole))
         b_ = c_ + pole * (r0 + 0.004); BOSS.append(b_)   # the boss on its crown
         bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.026, depth=0.016, location=tuple(b_))
@@ -9068,7 +9193,7 @@ def goetic_warlock():
         if bm.faces[0].normal.dot(bm.faces[0].calc_center_median() - c_) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(me); bm.free()
         for p_ in me.polygons: p_.use_smooth = True
-        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.014; sm.offset = 1.0; add(o_, "bronze")
+        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.014; sm.offset = 1.0; add(o_, "bronze"); trim(o_, "bronze", lift=0.014, bead=0.01)
         DOMES.append((c_, pole, r0))
         # the fin: a tall wing curving round the side and back of the head, flaring up and out, its inside toward the head
         fv = []; FR, FC = 7, 5; cx_, cy_ = NECK.x, NECK.y + 0.03
@@ -9096,6 +9221,8 @@ def goetic_warlock():
     # ---- the skull, its muzzle and filter (Helmet): small, sunk between the pauldrons ----
     module("Helmet")
     HC = FM + FU * 0.004
+    FA = FU.cross(FF).normalized()
+    if FA.x < 0: FA = -FA
     _tube([NECK - FU * 0.03, (NECK + HC) / 2 - FU * 0.03, HC - FU * 0.055], 0.052, 0.042, "flesh", sides=8, sub=2)   # the neck, a thick dark cord of sinew from the collar to the skull
     sphere(tuple(HC), 1, "skull", scale=(0.066, 0.092, 0.092), seg=12, rings=8)   # (a sphere's axes are the world's: the head frame is near them, the face looking along -y)
     sphere(tuple(HC - FU * 0.068 + FF * 0.02), 1, "skull", scale=(0.048, 0.05, 0.056), seg=8, rings=5)   # the jaw
@@ -9107,7 +9234,7 @@ def goetic_warlock():
         bpy.ops.mesh.primitive_torus_add(major_radius=0.05 - 0.016 * t_, minor_radius=0.0055, major_segments=12, minor_segments=5, location=tuple(MZ0.lerp(MZ1, t_)))
         o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((MZ1 - MZ0).normalized()); add(o_, "filter")
     for sg in (-1, 1):   # a squat side filter off each cheek of the muzzle
-        c0 = MZ0.lerp(MZ1, 0.3) + Vector((0.034 * sg, 0, -0.008)); cd = Vector((0.8 * sg, -0.45, -0.4)).normalized()
+        c0 = MZ0.lerp(MZ1, 0.3) + FA * (0.034 * sg) - FU * 0.008; cd = (FA * (0.8 * sg) + FF * 0.45 - FU * 0.4).normalized()
         bar(c0, c0 + cd * 0.05, 0.026, "filter", sides=10)
         bpy.ops.mesh.primitive_torus_add(major_radius=0.025, minor_radius=0.005, major_segments=10, minor_segments=4, location=tuple(c0 + cd * 0.048))
         o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(cd); add(o_, "filter")
@@ -9374,7 +9501,7 @@ def sin_eater():
         if bm.faces[0].normal.dot(bm.faces[0].calc_center_median() - c_) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
         bm.to_mesh(me); bm.free()
         for p_ in me.polygons: p_.use_smooth = True
-        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.016; sm.offset = 1.0; add(o_, "pauldron")
+        o_ = bpy.data.objects.new("dome", me); scn.collection.objects.link(o_); sm = o_.modifiers.new("sol", "SOLIDIFY"); sm.thickness = 0.016; sm.offset = 1.0; add(o_, "pauldron"); trim(o_, "pauldron", lift=0.016, bead=0.01)
         DOMES.append((c_, pole, r0, e1))
         for ang_, ln_ in ((0, 0.1), (38, 0.075), (-38, 0.075)):   # a spike on the crown and one each side of it
             dd = (pole * math.cos(math.radians(ang_)) + e1 * math.sin(math.radians(ang_))).normalized()
@@ -10109,6 +10236,7 @@ for name, o in OBJS.items():
             HEM.balance()
         bpy.ops.object.mode_set(mode='EDIT')
     size = (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)   # one 128x128 texture for the body, 64x64 for each module (larger classes more)
+    if tris(o) > 2500: size = max(size, 1024)   # rims and rivets make many small islands: a smaller sheet went blocky
     if os.environ.get("FIG_FAST"): size = 64
     # packed tight (2026-11-12): the default packing left half the texture empty, so painted lines fell under a texel
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.03)
@@ -10245,11 +10373,13 @@ def dynamic_warp():
             az = min((min((v.co - f[0]).length for v in vs), f[0].z) for f in FISTS.values())[1]
             for v in vs: v.co = twist(v.co, az)
             continue
-        for v in vs:
+        whole = o.data.attributes.get("headrigid")
+        for i, v in enumerate(vs):
             p = v.co
             if lk and name in ("Body", "Helmet", "Accent"):
                 e = p - NECK; t = e.dot(HEAD_AXIS); rad = (e - HEAD_AXIS * t).length
-                p = Matrix.Rotation(lk * sstep(t / 0.07) * sstep((0.26 - rad) / 0.08), 3, HEAD_AXIS) @ e + NECK
+                w_ = 1.0 if whole is not None and whole.data[i].value > 0.5 else sstep(t / 0.07) * sstep((0.26 - rad) / 0.08)
+                p = Matrix.Rotation(lk * w_, 3, HEAD_AXIS) @ e + NECK
             v.co = twist(p, p.z)
         o.data.update()
 if WARP is not None:

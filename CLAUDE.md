@@ -1400,3 +1400,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   required it, the owner's approval still pending (revert that commit if he says no): all 32 figures rebuilt (solid gas-mask fittings, finer cloth with pleats painted in, banshee wire,
   bombard witch cape, night commando mail), with `tools/art/make_figures.py` and raised triangle rows in
   `UnitFiguresTests`. Essentials 2,770/0 and the web anim and page checks passed with them in place.
+- 2026-12-22, Jason approved ("1") and it is committed: gas mask muzzles centred (rigid with the head), shoulder pads
+  redone (rims, rivets, domed pads; 15 figures) and a new Lieutenant helmet (`officer_helm`: crested, brimmed, cheek
+  plates, neck guard). The web page needs publishing again to show them (owner's call).
