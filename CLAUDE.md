@@ -54,6 +54,9 @@ Working branch: **`m7-client`** (all current work). Older milestone branches m0-
 
 - Inspect first, smallest fix, never claim a check that was not run. Report: Changes, Cause, Tests, Verification
   gaps, Commit.
+- 2026-12-22, the owner, a standing rule for the game's screens: "Every piece of on-screen text must fight for its
+  existence." Add no label, hint or message that the player can do without; when touching a screen, cut what is not
+  earning its place.
 - 2026-12-12, the owner: "It doesnt always need a test run. Dont get hung up on the test run unless it is somehow
   absolutely necessary to keep the project going." A Windows Test Center run is the owner's to do when he chooses: do
   not wait on it or keep asking for it; finish on the checks this session can run and say what was not run.
