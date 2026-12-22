@@ -10,6 +10,7 @@ const vertex = /* glsl */ `
 uniform float snap_columns;
 varying vec3 vAffine;
 varying vec3 vNormal;
+varying vec3 vViewNormal;
 #ifdef USE_COLOR
 varying vec3 vShade;
 #endif
@@ -25,6 +26,7 @@ void main() {
   gl_Position = p;
   vAffine = vec3(uv * p.w, p.w);
   vNormal = normalize(mat3(modelMatrix) * objectNormal);
+  vViewNormal = normalize(normalMatrix * objectNormal);
 #ifdef USE_COLOR
   vShade = color.rgb;
 #endif
@@ -42,8 +44,11 @@ uniform float glow;
 uniform float fade;
 uniform vec3 light_dir;
 uniform float ambient;
+uniform float fill;
+uniform float rim;
 varying vec3 vAffine;
 varying vec3 vNormal;
+varying vec3 vViewNormal;
 #ifdef USE_COLOR
 varying vec3 vShade;
 #endif
@@ -54,20 +59,32 @@ float bayer4(vec2 f) {
   float m[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
   return m[i] / 16.0 - 0.5;
 }
+// The painting, the grade, the light and the colour steps are all worked in screen (sRGB) values, as the textures were
+// painted. Stepping linear values crushed every dark cloth to black and turned khaki olive.
+vec3 toScreen(vec3 c) {
+  return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c));
+}
 void main() {
   if (fade < 1.0 && bayer4(gl_FragCoord.xy) + 0.5 >= fade) discard;
   vec4 tex = texture2D(albedo_tex, vAffine.xy / vAffine.z) * albedo_colour;
 #ifdef USE_COLOR
   tex.rgb *= vShade;
 #endif
-  float grey = dot(tex.rgb, vec3(0.3, 0.59, 0.11));
-  vec3 graded = mix(tex.rgb, vec3(grey), grime_desat) * grime_tint * grime_dark;
-  vec3 c = graded + bayer4(gl_FragCoord.xy) * dither / colour_steps;
+  vec3 screen = toScreen(tex.rgb);
+  float grey = dot(screen, vec3(0.3, 0.59, 0.11));
+  vec3 graded = mix(screen, vec3(grey), grime_desat) * grime_tint * grime_dark;
+  vec3 n = normalize(vNormal);
+  // A warm key light, and a cool fill from behind it so a figure's far side still shows its detail.
+  float key = max(dot(n, light_dir), 0.0);
+  float back = max(dot(n, normalize(vec3(-light_dir.x, 0.35, -light_dir.z))), 0.0);
+  vec3 shade = vec3(ambient) + vec3(1.0, 0.95, 0.86) * key * (1.0 - ambient) + vec3(0.72, 0.82, 1.0) * back * fill;
+  // A thin cold edge lifts the silhouette off the mud.
+  float edge = pow(1.0 - clamp(abs(normalize(vViewNormal).z), 0.0, 1.0), 3.0);
+  vec3 c = graded * shade + vec3(0.62, 0.68, 0.78) * edge * rim * (0.35 + grey);
+  c += bayer4(gl_FragCoord.xy) * dither / colour_steps;
   float lit = step(0.75, tex.a);
-  float shade = ambient + (1.0 - ambient) * max(dot(normalize(vNormal), light_dir), 0.0);
-  vec3 rgb = floor(c * shade * colour_steps + 0.5) / colour_steps * lit + tex.rgb * glow * (1.0 - lit);
+  vec3 rgb = floor(clamp(c, 0.0, 1.0) * colour_steps + 0.5) / colour_steps * lit + screen * glow * (1.0 - lit);
   gl_FragColor = vec4(rgb, 1.0);
-#include <colorspace_fragment>
 }`;
 
 export interface PsxOptions { colour?: THREE.Color; texture: THREE.Texture | null; shaded: boolean }
@@ -89,13 +106,15 @@ export function psxMaterial(options: PsxOptions): THREE.ShaderMaterial {
       snap_columns: { value: 1920 },
       colour_steps: { value: 32 },
       dither: { value: 0.35 },
-      grime_dark: { value: 0.62 },
-      grime_desat: { value: 0.55 },
-      grime_tint: { value: new THREE.Vector3(1.0, 0.93, 0.82) },
+      grime_dark: { value: 0.9 },
+      grime_desat: { value: 0.3 },
+      grime_tint: { value: new THREE.Vector3(1.0, 0.96, 0.9) },
       glow: { value: 1 },
       fade: { value: 1 },
       light_dir: { value: new THREE.Vector3(0.35, 0.8, 0.45).normalize() },
-      ambient: { value: 0.55 },
+      ambient: { value: 0.62 },
+      fill: { value: 0.28 },
+      rim: { value: 0.3 },
     },
   });
   material.vertexColors = options.shaded;
