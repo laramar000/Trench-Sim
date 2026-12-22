@@ -126,23 +126,23 @@ public class UnitFiguresTests
     // Sin Eater 4,300 (class D, 50 mm, 2026-12-17, on the owner's references, drawn 1.5" braced and wide; its helm, pauldrons, spikes, thigh plates, knee cops, maul, skulls, apron and cape solid).
     public static TheoryData<string, int, int, float> Figures => new()
     {
-        { "units/rifleman.glb", 1600, 1024, 0.9f }, { "units/skirmisher.glb", 1600, 1024, 0.9f }, { "units/shield.glb", 1900, 1024, 0.9f },
-        { "units/standard.glb", 1700, 1024, 0.9f }, { "units/trench-pilgrim.glb", 1300, 1024, 0.9f },
-        { "units/stigmatic-nun.glb", 1400, 1024, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1600, 1024, 0.9f },
-        { "units/war-prophet.glb", 2100, 1024, 0.9f }, { "units/castigator.glb", 2400, 1024, 0.9f },
-        { "units/reliquary-walker.glb", 7000, 1024, 1.1f }, { "units/sanctified-giant.glb", 4900, 1024, 1.1f },
-        { "units/yeoman.glb", 1500, 1024, 0.9f }, { "units/shock-trooper.glb", 2000, 1024, 0.9f },
-        { "units/lieutenant.glb", 2900, 1024, 0.9f }, { "units/blind-marksman.glb", 2300, 1024, 0.9f },
-        { "units/trench-cleric.glb", 2400, 1024, 0.9f },
+        { "units/rifleman.glb", 1900, 1024, 0.9f }, { "units/skirmisher.glb", 1600, 1024, 0.9f }, { "units/shield.glb", 2300, 1024, 0.9f },
+        { "units/standard.glb", 2000, 1024, 0.9f }, { "units/trench-pilgrim.glb", 1300, 1024, 0.9f },
+        { "units/stigmatic-nun.glb", 1400, 1024, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1800, 1024, 0.9f },
+        { "units/war-prophet.glb", 2900, 1024, 0.9f }, { "units/castigator.glb", 4500, 1024, 0.9f },
+        { "units/reliquary-walker.glb", 7600, 1024, 1.1f }, { "units/sanctified-giant.glb", 4900, 1024, 1.1f },
+        { "units/yeoman.glb", 3000, 1024, 0.9f }, { "units/shock-trooper.glb", 3500, 1024, 0.9f },
+        { "units/lieutenant.glb", 3500, 1024, 0.9f }, { "units/blind-marksman.glb", 2800, 1024, 0.9f },
+        { "units/trench-cleric.glb", 3200, 1024, 0.9f },
         { "units/combat-engineer.glb", 3300, 1024, 0.9f },
         { "units/mechanized-heavy-infantry.glb", 4500, 1024, 1.1f }, { "units/combat-medic.glb", 1600, 1024, 0.9f },
         { "units/holy-warrior.glb", 2700, 1024, 0.9f },
-        { "units/heretic-trooper.glb", 3100, 1024, 0.9f }, { "units/heretic-priest.glb", 3100, 1024, 0.9f },
-        { "units/brand-sworn-heavy-infantry.glb", 2400, 1024, 0.9f },
+        { "units/heretic-trooper.glb", 6100, 1024, 0.9f }, { "units/heretic-priest.glb", 4100, 1024, 0.9f },
+        { "units/brand-sworn-heavy-infantry.glb", 2900, 1024, 0.9f },
         { "units/assault-beast.glb", 3000, 1024, 1.8f },
-        { "units/wretched.glb", 2900, 1024, 0.9f }, { "units/night-commando.glb", 3700, 1024, 0.9f },
-        { "units/chorister.glb", 3300, 1024, 0.9f },
-        { "units/bombard-witch.glb", 4500, 1024, 0.9f }, { "units/goetic-warlock.glb", 5000, 1024, 0.9f }, { "units/sin-eater.glb", 4300, 1024, 1.5f }, { "units/scripture-guardian.glb", 5000, 1024, 0.9f }, { "units/barbed-wire-banshee.glb", 9500, 1024, 1.6f },
+        { "units/wretched.glb", 2900, 1024, 0.9f }, { "units/night-commando.glb", 4000, 1024, 0.9f },
+        { "units/chorister.glb", 4200, 1024, 0.9f },
+        { "units/bombard-witch.glb", 6500, 1024, 0.9f }, { "units/goetic-warlock.glb", 6800, 1024, 0.9f }, { "units/sin-eater.glb", 5000, 1024, 1.5f }, { "units/scripture-guardian.glb", 6700, 1024, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 1024, 1.6f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

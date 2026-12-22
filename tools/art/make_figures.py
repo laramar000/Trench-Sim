@@ -83,7 +83,8 @@ M.update({"habit": spattered("habit", "d8d0bc", spots=0.36, scale=7.0), "plate":
           "hull": spattered("hull", "6e5e4c", blood="5a0f0c", mud="4a3a2a", spots=0.4, scale=6.0),   # the Reliquary Walker (2026-11-03)
           "tunic": spattered("tunic", "6e6040", spots=0.22, scale=9), "breeches": mat("breeches", "625636", 0.3, 16),   # the Trench Pilgrim's WW1 kit (2026-11-03)
           "puttee": mat("puttee", "4a4630", 0.3, 30), "webbing": mat("webbing", "a49468", 0.25, 24),
-          "maskcloth": mat("maskcloth", "5e5e48", 0.3, 30), "lens": mat("lens", "b8a878", 0.08, 8),   # the WWI gas mask (2026-11-03)
+          "maskcloth": mat("maskcloth", "5e5e48", 0.3, 30), "glass": mat("glass", "4e5a4c", 0.05, 8), "bezel": mat("bezel", "6e7072", 0.2, 20),
+          "gmk": mat("gmk", "3a3c30", 0.2, 20), "can": mat("can", "4b4c4d", 0.2, 20), "lens": mat("lens", "b8a878", 0.08, 8),   # the WWI gas mask (2026-11-03)
           "cloak": spattered("cloak", "46553a", spots=0.25, scale=8),   # the Blind Marksman's cloak (2026-11-03)
           "greatcoat": spattered("greatcoat", "55603f", spots=0.22, scale=9),   # the Lieutenant's greatcoat (2026-11-03)
           "assault": spattered("assault", "4c4f47", spots=0.25, scale=9),   # the Shock Trooper's dark grey kit (2026-11-03)
@@ -145,7 +146,29 @@ def bar(a, b, w, m, sides=6):
     return add(o, m)
 def box(loc, size, m, rot=(0,0,0)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=loc, rotation=rot); o = bpy.context.object; o.scale = size; return add(o, m)
-def drape(o, pinned, colliders, frames=60, tris=None, thick=0.008, bend=0.3):
+def pleat(o, folds, deep):
+    # Folds in a hung cloth (2026-12-21, the owner: "do a pass on all of the cloth"): ridges pressed outward, deepening
+    # from the pinned top to the hem, and remembered in the "fold" attribute (-1 trough .. 1 ridge) so the bake paints
+    # them too. Outward only, so nothing sinks into what the cloth lies on.
+    from mathutils import noise as nz
+    me = o.data
+    if not me.vertices: return
+    zs = [v.co.z for v in me.vertices]; top, low = max(zs), min(zs)
+    long_ = min(1.0, max(0.0, (top - low - 0.2) / 0.55))   # a short skirt or apron hardly folds: pressed deep it ballooned
+    deep *= long_
+    cx = sum(v.co.x for v in me.vertices) / len(zs); cy = sum(v.co.y for v in me.vertices) / len(zs)
+    wide = max(v.co.x for v in me.vertices) - min(v.co.x for v in me.vertices)
+    round_ = max(v.co.y for v in me.vertices) - min(v.co.y for v in me.vertices) > wide * 0.5   # a tube or cape, else a flat panel
+    me.update(); ns = [v.normal.copy() for v in me.vertices]
+    at = me.attributes.get("fold") or me.attributes.new("fold", 'FLOAT', 'POINT')
+    for i, v in enumerate(me.vertices):
+        a = math.atan2(v.co.x - cx, v.co.y - cy) * folds if round_ else (v.co.x - cx) / max(wide, 0.05) * folds * 1.6
+        w = math.sin(a + 2.2 * nz.noise(Vector((v.co.x * 5, v.co.y * 5, v.co.z * 1.5))))
+        ramp = min(1.0, max(0.0, (top - v.co.z) / max(0.05, (top - low) * 0.55)))
+        out = Vector((ns[i].x, ns[i].y, 0.0))
+        if out.length > 1e-4: v.co += out.normalized() * (deep * ramp * (0.5 + 0.5 * w))
+        at.data[i].value = w * (0.35 + 0.65 * ramp) * (0.4 + 0.6 * long_)
+def drape(o, pinned, colliders, frames=60, tris=None, thick=0.008, bend=0.3, folds=11, deep=0.016):
     # Cloth by simulation (owner, 2026-11-03: hand-shaped cloth looked wrong): the cloth hangs from its pinned vertices
     # under gravity and settles on the colliders (the posed body), then is frozen, reduced to `tris` and given thickness.
     # The cloth must start clear of the colliders.
@@ -170,6 +193,7 @@ def drape(o, pinned, colliders, frames=60, tris=None, thick=0.008, bend=0.3):
     sm = o.modifiers.new("sm", "SMOOTH"); sm.factor = 0.5; sm.iterations = 3; sm.vertex_group = "inner"; bpy.ops.object.modifier_apply(modifier="sm")
     o.vertex_groups.remove(o.vertex_groups["inner"])
     scn.frame_set(1)
+    pleat(o, folds, deep)
     if tris:
         n = sum(len(f.vertices) - 2 for f in o.data.polygons)
         if n > tris:
@@ -182,6 +206,7 @@ def drape(o, pinned, colliders, frames=60, tris=None, thick=0.008, bend=0.3):
     return o
 def cloth_cone(cx, cy, z_top, z_bot, r_top, r_bot, m, sy=0.8, keep=None, ragged=0.0, rnd=None, tris=200, thick=0.01,
                extra=(), stand=None, segs=24, rows=8, frames=50, mono=True):
+    segs, rows, tris = int(segs * 1.6), int(rows * 1.5), int(tris * 2.4) if tris else tris
     # A tube of cloth (robe, habit, hood, mantle, cape) round (cx, cy) from z_top down to z_bot, laid out clear of the
     # body (each ring ray-cast onto it from outside, never narrower than the ring above, so it hangs over the legs),
     # then hung from its top ring by drape(). keep(angle, z) cuts openings: angle 0 is the front (-y), +pi/2 is +x.
@@ -218,6 +243,8 @@ def cloth_panel(top, length, m, out=Vector((0, -1, 0)), extra=(), cols=6, rows=1
     # A hanging panel (tabard, flap) from its top edge (a list of points), laid out in front of the body and of `extra`
     # (along `out`), then hung from that edge by drape().
     col = [bpy.data.objects["human"], *extra]
+    if length > 0.45 and m != "mail":   # only a long panel takes finer cloth: a small one crumpled with it
+        cols, rows, tris = int(cols * 1.6), int(rows * 1.4), int(tris * 2.6) if tris else tris
     tl, tr = Vector(top[0]), Vector(top[-1]); verts = []
     for j in range(rows + 1):
         for i in range(cols + 1):
@@ -231,7 +258,7 @@ def cloth_panel(top, length, m, out=Vector((0, -1, 0)), extra=(), cols=6, rows=1
     faces = [(j * (cols + 1) + i, j * (cols + 1) + i + 1, (j + 1) * (cols + 1) + i + 1, (j + 1) * (cols + 1) + i) for j in range(rows) for i in range(cols)]
     me = bpy.data.meshes.new("panel"); me.from_pydata(verts, [], faces)
     o = bpy.data.objects.new("panel", me); scn.collection.objects.link(o)
-    drape(o, list(range(cols + 1)), col, frames=frames, tris=tris, thick=thick, bend=bend)
+    drape(o, list(range(cols + 1)), col, frames=frames, tris=tris, thick=thick, bend=bend, folds=7, deep=0.0 if m == "mail" else 0.012)
     for v in o.data.vertices: v.co += out * 0.016   # clear of the thickness the cloth under it grew outward
     return add(o, "accentcloth" if m == "accent" else m)
 FRONT = lambda w: (lambda a, z: abs(math.remainder(a, 2 * math.pi)) > math.radians(w))   # keep(): open at the front
@@ -1452,48 +1479,102 @@ def psx_kit(C, base, p, n, ao):
     if base == "leather": return lit(C["leatherl"] if s > 0.6 else C["leather"], grime=0.15)
     if base == "dark": return C["ink"]
     return None
-def ww1_painted_mask():
-    # The WWI gas mask painted on the canvas hood (the Yeoman, then the Shock Trooper): the masked head moved into its own
-    # Helmet node (its own texture, room for the eyepieces); only the squat filter drum on the chin is solid. Leaves the
-    # Helmet module current. Returns paint(C, base, p, n, ao) for the drum and the hood (None elsewhere); C is the WW1
-    # palette with hood, mask, maskd, lens, lensd and lensl.
+def ww1_painted_mask(glow=False):
+    # The WWI gas mask on the canvas hood (the Yeoman, the Shock Trooper, the Heretic Trooper): the face piece painted on
+    # the masked head (moved into its own Helmet node), and its fittings solid (2026-12-21, the owner: "make the gas masks
+    # look better"): two smoked lenses deep in iron rims, a moulded snout, a ribbed filter can on the chin, a valve, and
+    # straps with buckles round the head. glow: the lenses burn (the texels marked as glowing). Leaves the Helmet module
+    # current; its last part is the filter can's face. MASK holds the can's far end. Returns paint(C, base, p, n, ao).
+    global MASK
     fb = FACE_BOX; mc = fb["mid"] - fb["fwd"] * 0.048 - fb["up"] * 0.02   # the mask's centre, as ww1_gas_mask()
     head_ = next(o for o in MODULES["Body"] if o.name.startswith("Sphere") and o.data.materials[0].name == "hood")   # the plain head human_body() made
     module("Helmet")
     MODULES["Body"].remove(head_); MODULES["Helmet"].append(head_)
-    # the filter drum screwed onto the chin, angled down
-    dn = (fb["fwd"] * 0.85 - fb["up"] * 0.5).normalized(); s0 = mc - fb["up"] * 0.075
     head_.data.update(); bpy.context.view_layer.update()   # its vertices were moved by hand: refresh before ray casting
-    hits = [at_ for u_ in (-0.075, -0.06, -0.045, -0.03) for ok_, at_, *_ in [head_.ray_cast(mc + fb["up"] * u_ + fb["fwd"] * 0.4, -fb["fwd"])] if ok_]
-    snout = (hits[0] if hits else s0 + fb["fwd"] * 0.06) - fb["fwd"] * 0.012   # set into the face piece, no gap
-    bar(snout - dn * 0.03, snout + dn * 0.07, 0.04, "iron", sides=8)
+    def face(a_, u_):   # the masked face's surface at (across, up) from the mask's centre
+        o_ = mc + fb["ax"] * a_ + fb["up"] * u_
+        ok_, at_, *_ = head_.ray_cast(o_ + fb["fwd"] * 0.4, -fb["fwd"])
+        return at_ if ok_ else o_ + fb["fwd"] * 0.05
+    def turned(o, axis): o.rotation_mode = 'QUATERNION'; o.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(axis); return o
+    def ring_(at, r, minor, axis, m, n=14):
+        bpy.ops.mesh.primitive_torus_add(major_radius=r, minor_radius=minor, major_segments=n, minor_segments=5, location=tuple(at))
+        return add(turned(bpy.context.object, axis), m)
+    def disc(at, r, depth, axis, m, n=12):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=n, radius=r, depth=depth, location=tuple(at))
+        return add(turned(bpy.context.object, axis), m)
+    EYES = []
+    for sg in (-1, 1):   # the eyepieces, toed out: a barrel set into the cloth, a heavy rim, the lens sunk inside it
+        ed = (fb["fwd"] + fb["ax"] * (sg * 0.34)).normalized(); e0 = face(sg * 0.038, 0.028)
+        disc(e0, 0.031, 0.022, ed, "bezel", n=14)
+        ring_(e0 + ed * 0.012, 0.029, 0.0065, ed, "bezel")
+        disc(e0 + ed * 0.012, 0.0235, 0.005, ed, "glass", n=14)
+        EYES.append((e0 + ed * 0.0145, ed))
+    dn = (fb["fwd"] * 0.85 - fb["up"] * 0.5).normalized()
+    s0 = face(0.0, -0.058) - fb["fwd"] * 0.014; s1 = s0 + dn * 0.05
+    _cone(s0, s1, 0.047, 0.031, "gmk", sides=12)                          # the snout, from the cheeks to the mount
+    ring_(s1, 0.031, 0.006, dn, "bezel", n=12)                             # the threaded collar
+    can1 = s1 + dn * 0.064
+    disc(s1 + dn * 0.032, 0.042, 0.062, dn, "can", n=14)                   # the filter can
+    for t_ in (0.012, 0.032, 0.052): ring_(s1 + dn * t_, 0.043, 0.0042, dn, "can")   # its pressed ribs
+    disc(can1 + dn * 0.003, 0.033, 0.006, dn, "can", n=12)                  # the perforated face
+    v0 = face(0.0, -0.098)
+    disc(v0 + fb["fwd"] * 0.006, 0.015, 0.016, fb["fwd"], "bezel", n=8)     # the outlet valve under the snout
+    rot = (0, 0, math.atan2(fb["fwd"].x, -fb["fwd"].y))
+    for u_ in (0.042, -0.05):   # the straps round the back of the head, laid on it, a buckle where each leaves the face piece
+        pts = []
+        for k in range(7):
+            t = math.pi * k / 6; o_ = fb["ax"] * math.cos(t) - fb["fwd"] * math.sin(t); far = mc + fb["up"] * u_ + o_ * 0.3
+            ok_, at_, *_ = head_.ray_cast(far, -o_)
+            if ok_: pts.append(at_ + o_ * 0.004)
+        for a_, b_ in zip(pts, pts[1:]): bar(a_, b_, 0.006, "webbing", sides=4)
+        if len(pts) > 1:
+            for e_ in (pts[0], pts[-1]): box(tuple(e_), (0.01, 0.018, 0.02), "bezel", rot=rot)
+    MASK = can1
+    snout = s0
     def paint(C, base, p, n, ao):
         def lit(c, n, ao, metal=False, p=None): return psx_lit(c, n, ao, metal, 0.0, p, C["mud"])
-        if base == "iron" and (p - snout).length < 0.1:   # the drum: a screw ring, a perforated face
-            t = (p - snout).dot(dn)
-            if t > 0.064:
-                e = p - (snout + dn * t); return C["ink"] if (e.x * 160) % 1.0 < 0.35 and (e.z * 160) % 1.0 < 0.35 else lit(C["metal"], n, ao, p=p)
-            if abs(t - 0.012) < 0.007: return C["ink"] if abs(t - 0.012) > 0.0045 else lit(C["metall"], n, ao, metal=True, p=p)
-            return lit(C["ironl"] if n.dot(PSX_LIGHT) > 0.6 else C["iron"], n, ao, metal=True, p=p)
+        from mathutils import noise as _nz
+        s_ = n.dot(PSX_LIGHT)
+        if base == "glass":   # smoked glass: dark, paler at its foot, one slanting streak of sky (no pupil, no white disc)
+            e1, ed = min(EYES, key=lambda e_: (p - e_[0]).length); q = p - e1; q -= ed * q.dot(ed)
+            a_, u_ = q.dot(fb["ax"]), q.dot(fb["up"]); r_ = q.length
+            streak = abs(u_ - a_ * 0.9 - 0.007) < 0.0028 and r_ < 0.017
+            if glow:
+                if r_ > 0.02: return (*C["lensd"], 1.0)
+                return (*(C["lensl"] if streak else (C["lensd"] if u_ < -0.008 else C["lens"])), 1.0)
+            if r_ > 0.02: return C["ink"]
+            if streak: return C["lensl"]
+            return C["lens"] if u_ < -0.006 - a_ * 0.3 else C["lensd"]
+        if base == "bezel":   # bare iron, rubbed bright on top, dark underneath
+            if _nz.noise(p * 60) > 0.55: return lit(C["mud"], n, ao, p=p)
+            return lit(C["metall"] if s_ > 0.45 else (C["metal"] if s_ > -0.2 else C["irond"]), n, ao, metal=True, p=p)
+        if base == "gmk":   # the snout: proofed cloth gathered into rubber, seamed down the middle
+            q = p - s0
+            if abs(q.dot(fb["ax"])) < 0.0035 or (q.dot(dn) * 90) % 1.0 < 0.14: return C["ink"]
+            return lit(C["mask"] if s_ > 0.1 else C["maskd"], n, ao, p=p)
+        if base == "can":   # the filter: drab painted tin, a stencilled band, chipped to iron, its face drilled
+            q = p - s1; t = q.dot(dn)
+            if t > 0.063 and n.dot(dn) > 0.7:
+                e = q - dn * t; r_ = e.length
+                if r_ > 0.026: return lit(C["metall"], n, ao, metal=True, p=p)
+                a_, u_ = e.dot(fb["ax"]) * 130, e.dot(dn.cross(fb["ax"])) * 130
+                return C["ink"] if math.hypot(a_ % 1.0 - 0.5, u_ % 1.0 - 0.5) < 0.3 else lit(C["iron"], n, ao, metal=True, p=p)
+            if _nz.noise(p * 70) > 0.5: return lit(C["metal"], n, ao, metal=True, p=p)
+            if 0.038 < t < 0.047: return lit(C["webbingl"], n, ao, p=p)
+            return lit(C["ironl"] if s_ > 0.5 else (C["iron"] if s_ > -0.2 else C["irond"]), n, ao, metal=True, p=p)
         if base == "hood":
             q = p - mc; a, u, f = q.dot(fb["ax"]), q.dot(fb["up"]), q.dot(fb["fwd"])
             if f > -0.01:
-                for ex in (-0.041, 0.041):
-                    dd = math.hypot(a - ex, u - 0.03)
-                    if dd < 0.037:
-                        if dd > 0.033: return C["ink"]
-                        if dd > 0.024: return lit(C["metall"] if u > 0.03 else C["metal"], n, ao, metal=True, p=p)   # the thick rim
-                        if dd > 0.021: return C["ink"]
-                        if math.hypot(a - ex + 0.008, u - 0.04) < 0.006: return C["lensl"]                          # a glint, no pupil
-                        return C["lensd"] if u < 0.022 else C["lens"]
-                if math.hypot(a, u + 0.075) < 0.045: return lit(C["metal"], n, ao, metal=True, p=p)                    # the drum's mount
+                dd = min(math.hypot(a - ex, u - 0.028) for ex in (-0.038, 0.038))
+                if dd < 0.041: return C["ink"] if dd < 0.037 else lit(C["maskd"], n, ao, p=p)
                 e = (a / 0.088) ** 2 + ((u + 0.015) / 0.122) ** 2
                 if e < 1.0:   # the proofed-cloth face piece: an ink edge, a seam down the middle, creases at the cheeks
                     if e > 0.86: return C["ink"]
-                    if abs(a) < 0.004 and u < -0.03: return C["ink"]
+                    if 0.7 < e < 0.77 and (math.atan2(a, u) * 14) % 1.0 < 0.55: return lit(C["webbingd"], n, ao, p=p)   # the edge stitching
+                    if abs(a) < 0.004 and u > 0.05: return C["ink"]
                     c = C["maskd"] if math.sin(a * 220 + u * 60) > 0.85 and abs(a) > 0.05 else C["mask"]
                     return lit(c, n, ao, p=p)
-            for su in (0.035, -0.055):   # the elastic straps round the back of the head
+            for su in (0.042, -0.05):   # the straps painted under the solid ones
                 if abs(u - su) < 0.011 and f < 0.02: return C["ink"] if abs(u - su) > 0.007 else lit(C["webbing"], n, ao, p=p)
             return lit(C["hood"], n, ao, p=p)
         return None
@@ -1881,7 +1962,7 @@ def yeoman():
     box(tuple(ET), (0.075, 0.014, 0.085), "iron")
     bar(ET + Vector((0, 0.004, 0.04)), ET + Vector((0, 0.01, 0.17)), 0.011, "wood", sides=4)
     module("Body")
-    C = psx_palette(**{**WW1, **dict(hood="5e5646", hoodd="3c362a", mask="565a44", maskd="383b2c", lens="b8b090", lensd="8a8468", lensl="e0dcc0",
+    C = psx_palette(**{**WW1, **dict(hood="5e5646", hoodd="3c362a", mask="565a44", maskd="383b2c", lens="56665a", lensd="232c26", lensl="c4d4c8",
                                      stripe="a89a74", stripei="5a1e16", tinl="70726c", rust="5a3a24")})
     def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
     # detail pass (2026-11-10): landmarks for the painted sleeve chevrons and the unit patch
@@ -2077,7 +2158,7 @@ def shock_trooper():
 
     # ---- the paint ----
     C = psx_palette(**{**WW1, **dict(tunic="48493e", tunicd="2b2c25", tunicl="606154", breeches="414237", breechesd="282921",
-                    hood="4c4e46", hoodd="303229", mask="4a4e40", maskd="2f3229", lens="b8b090", lensd="8a8468", lensl="e0dcc0",
+                    hood="4c4e46", hoodd="303229", mask="4a4e40", maskd="2f3229", lens="56665a", lensd="232c26", lensl="c4d4c8",
                     plate="676b63", plated="3a3d37", platel="969a8f", boot="221d18", bootd="15120f", bootl="3e342a",
                     pad="6e4c30", padd="45301e", padl="8e6842", bag="5a523c", bagd="3a3528", bagl="726a50",
                     rust="5a3a24", rustd="3e2818", band="5e1a14", bandl="7a2a1e", gren="44483a", grend="2a2d24")})
@@ -4672,10 +4753,23 @@ def castigator():
     def on_mask(a_, u_, out=0.0):
         k = 1 - (a_ / 0.086) ** 2 - (u_ / 0.122) ** 2
         return centre + fb["ax"] * a_ + fb["up"] * u_ + fb["fwd"] * (0.092 * max(k, 0.0) ** 0.5 + out)
+    for x in (-0.034, 0.034):   # the sealed eyepieces in relief: a heavy riveted-shut rim, a plate, a welded cross on it
+        ed = (fb["fwd"] + fb["ax"] * (0.3 if x > 0 else -0.3)).normalized(); e = on_mask(x, 0.035, 0.002)
+        q_ = Vector((0, 0, 1)).rotation_difference(ed)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.022, minor_radius=0.0065, major_segments=12, minor_segments=5, location=tuple(e + ed * 0.006))
+        bpy.context.object.rotation_mode = 'QUATERNION'; bpy.context.object.rotation_quaternion = q_; add(bpy.context.object, "metal")
+        bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.019, depth=0.008, location=tuple(e + ed * 0.004))
+        bpy.context.object.rotation_mode = 'QUATERNION'; bpy.context.object.rotation_quaternion = q_; add(bpy.context.object, "iron")
+        for sg_ in (-1, 1):   # crossed: one bar alone read as a shut eye
+            d_ = (fb["ax"] + fb["up"] * sg_).normalized() * 0.019
+            bar(e + ed * 0.01 - d_, e + ed * 0.01 + d_, 0.0042, "dark", sides=4)
     snout = on_mask(0.0, -0.06, 0.025); down = (fb["fwd"] * 0.7 - fb["up"] * 0.71).normalized()   # the mouthpiece points down
     bar(snout - down * 0.01, snout + down * 0.02, 0.03, "rubber", sides=10)                  # the snout's collar
     can0, can1 = snout + down * 0.02, snout + down * 0.084
     bar(can0, can1, 0.04, "iron", sides=12)                                                  # the filter canister
+    for t_ in (0.016, 0.036, 0.056):   # its pressed ribs in relief
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.041, minor_radius=0.0042, major_segments=14, minor_segments=5, location=tuple(can0 + down * t_))
+        bpy.context.object.rotation_mode = 'QUATERNION'; bpy.context.object.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(down); add(bpy.context.object, "iron")
     ht = crown - Vector((0, 0, 0.03))   # the hat sits down over the crown
     bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.09, depth=0.25, location=tuple(ht + Vector((0, 0, 0.125))))
     bpy.context.object.scale = (1, 1.08, 1); add(bpy.context.object, "hat")
@@ -6906,17 +7000,8 @@ def heretic_trooper():
         u_ = Vector((math.sin(a_), -math.cos(a_), 0)); ok, at_, *_ = cape.ray_cast(Vector((NECK.x, NECK.y + 0.015, z_)) + u_, -u_)
         return at_ + u_ * out if ok else None
     fb = FACE_BOX; MC = fb["mid"] - fb["fwd"] * 0.048 - fb["up"] * 0.02   # the mask's centre, as ww1_painted_mask()
-    mask = ww1_painted_mask()   # leaves the Helmet module current; its last part is the filter drum
-    dn = (fb["fwd"] * 0.85 - fb["up"] * 0.5).normalized(); DRUM = Vector(MODULES["Helmet"][-1].location) + dn * 0.05   # the drum's open end
-    # the mask given form (the owner, 2026-11-16: "fix gas mask": it was flat paint on a ball, its lenses wider than the
-    # face): two solid eyepieces set in the face piece, toed out, and a rubber muzzle the drum screws into
-    head_ = MODULES["Helmet"][0]; MUZ = DRUM - dn * 0.1
-    sphere(tuple(MUZ), 1, "muzzle", (0.05, 0.05, 0.05), seg=8, rings=5)
-    EYES = []
-    for sg in (-1, 1):
-        ok_, at_, *_ = head_.ray_cast(MC + fb["ax"] * (sg * 0.036) + fb["up"] * 0.03 + fb["fwd"] * 0.4, -fb["fwd"])
-        ed = (fb["fwd"] + fb["ax"] * (sg * 0.3)).normalized(); e0 = (at_ if ok_ else MC + fb["ax"] * (sg * 0.036) + fb["up"] * 0.03 + fb["fwd"] * 0.05)
-        bar(e0 - ed * 0.014, e0 + ed * 0.02, 0.03, "eyepiece", sides=8); EYES.append((e0 + ed * 0.02, ed))
+    mask = ww1_painted_mask(glow=True)   # leaves the Helmet module current
+    dn = (fb["fwd"] * 0.85 - fb["up"] * 0.5).normalized(); DRUM = MASK   # the can's far end, where the hose leaves it
     # the helm: a dome, a short peak over the eyes, the skirt flared and low over the ears and the nape. Built in the
     # head's own frame and sized from the head (the owner, 2026-11-16: "make the helmet and the head look more natural
     # together", "the proportions are weird": it was level over a bowed head and twice the head's width).
@@ -7010,20 +7095,6 @@ def heretic_trooper():
             if _nz.noise(p * 55) > k_: return lt(C["metal"])
             if runs and _nz.noise(Vector((x * 40, y * 40, z * 8))) > 0.42: return lt(C["helmd"])
             return lt(C["helml"] if s_ > 0.6 else C["helm"])
-        if base == "eyepiece":   # an iron ring round burning glass (four values: the bake marks the texel as glowing)
-            e1, ed = min(EYES, key=lambda e_: (p - e_[0]).length); q = p - e1; r_ = (q - ed * q.dot(ed)).length
-            if n.dot(ed) > 0.6:
-                if r_ > 0.0235: return lt(C["metall"] if q.dot(fb["up"]) > 0 else C["metal"], metal=True)
-                if r_ > 0.0195: return C["ink"]
-                g_ = q - fb["up"] * 0.008 + fb["ax"] * 0.007
-                if (g_ - ed * g_.dot(ed)).length < 0.0055: return (*C["lensl"], 1.0)
-                return (*(C["lensd"] if q.dot(fb["up"]) < -0.006 else C["lens"]), 1.0)
-            return C["ink"] if q.dot(ed) < -0.027 else lt(C["iron"] if s_ > 0.2 else C["irond"], metal=True)
-        if base == "muzzle":   # black rubber, a seam down its middle, a pale worn rim where the drum screws in
-            q = p - MUZ; t_ = q.dot(dn)
-            if t_ > 0.03: return C["ink"] if t_ < 0.036 else lt(C["metal"], metal=True)
-            if abs(q.dot(fb["ax"])) < 0.004: return C["ink"]
-            return lt(C["maskl"] if s_ > 0.75 else (C["mask"] if s_ > 0.0 else C["maskd"]))
         if base == "patch":   # pale linen, frayed dark at the edge, stitched on with black thread, the mark's arrow daubed in ink (no dots: with them it read as a face)
             pu = math.remainder(math.atan2(x - NECK.x, -(y - NECK.y - 0.015)) - PA, 2 * math.pi) / pa_; pv = (z - PZ) / pz_
             m_ = max(abs(pu), abs(pv))
@@ -7035,7 +7106,7 @@ def heretic_trooper():
         if base == "hood":   # the hood of proofed canvas, the black rubber face piece on it, the straps that hold it
             q = p - MC; a, u, f = q.dot(fb["ax"]), q.dot(fb["up"]), q.dot(fb["fwd"])
             if f > -0.01:
-                dd = min(math.hypot(a - ex, u - 0.03) for ex in (-0.036, 0.036))
+                dd = min(math.hypot(a - ex, u - 0.03) for ex in (-0.038, 0.038))
                 e = (a / 0.088) ** 2 + ((u + 0.015) / 0.122) ** 2
                 if e < 1.0:
                     if dd < 0.03: return C["ink"]                                            # under an eyepiece
@@ -8156,7 +8227,10 @@ def night_commando():
     for sy in (-1, 1):
         w0 = surf(Vector((0, 0.6 * sy, 0.98)), Vector((0, -sy, 0))) or Vector((0, 0.12 * sy, 0.98))
         MAIL.append(cloth_panel([w0 + Vector((0.14, 0.02 * sy, 0)), w0 + Vector((-0.14, 0.02 * sy, 0))], 0.5, "mail", out=Vector((0, sy, 0)),
-                                cols=5, rows=6, ragged=0.05, rnd=rnd, tris=60, bend=1.0))
+                                cols=7, rows=8, ragged=0.05, rnd=rnd, tris=170, bend=1.0))
+        top_ = max(v.co.z for v in MAIL[-1].data.vertices)
+        for v in MAIL[-1].data.vertices:   # pleats that deepen toward the hem
+            v.co.y += sy * 0.012 * (0.5 + 0.5 * math.sin(v.co.x * 75 + sy)) * min(1.0, max(0.0, (top_ - v.co.z) / 0.18))
     # ---- the greaves (Hip): curved bronze plates down the shins ----
     module("Hip")
     SHELLS = []
@@ -8379,15 +8453,18 @@ def night_commando():
                 if abs(abs(q.dot(XX)) - 0.075) < 0.006 or abs(abs(q.dot(TU)) - 0.09) < 0.006: return C["metall"] if ((q.dot(XX) + q.dot(TU)) * 40) % 1.0 < 0.35 else C["ink"]
             b_ = blood(p, -0.15)
             return b_ if b_ is not None else bronze(n, ao, p, 0.58)
-        if base == "mail":   # mail: rows of rings, rust and blood toward the hem
-            r0 = z * 72; row = math.floor(r0); c0 = x * 72 + 0.5 * (row % 2)
+        if base == "mail":   # mail: hanging rows of rings, dark in the pleats, rust and blood toward the hem
+            r0 = z * 38; row = math.floor(r0); c0 = x * 38 + 0.5 * (row % 2)
             fx, fz = c0 % 1.0 - 0.5, r0 % 1.0 - 0.5; d_ = math.hypot(fx, fz)
-            if d_ < 0.17 or (d_ > 0.5 and fz < 0): return C["ink"]
-            if z < 0.7 + GROUND:
+            pleat = math.sin(x * 75 + (1 if y > 0 else -1)) * (1 if y > 0 else -1)
+            if z < 0.62 + GROUND:
                 b_ = blood(p, 0.0)
                 if b_ is not None: return b_
-            if _nz.noise(p * 30) > 0.45: return lit(C["bronzed"], n, ao, p=p)   # rust
-            return lit(C["maill"] if (s_ > 0.3 and fz > 0) else C["mailc"], n, ao, metal=True, p=p)
+            if _nz.noise(p * 11 + Vector((4, 1, 8))) > 0.3: return lit(C["bronzed"], n, ao, p=p)   # rust in patches
+            if d_ < 0.2 and fz < 0.1: return C["ink"]
+            if pleat < -0.55: return lit(C["mailc"].lerp(C["ink"], 0.45), n, ao, metal=True, p=p)   # solid ink here read as slits
+            if pleat > 0.5 and fz > 0.05: return lit(C["maill"], n, ao, metal=True, p=p)
+            return lit(C["mailc"], n, ao, metal=True, grime=0.2, p=p)
         if base == "vial":   # steel canisters: a glowing window down the side, a glowing cap, dark bands
             c0, cd = min(CAN, key=lambda c: segd(p, c[0], c[0] + c[1] * 0.15)[0]); t = (p - c0).dot(cd) / 0.15
             if t > 0.86: return (*C["acidl"], 1.0)   # glowing (four values)
@@ -8761,7 +8838,7 @@ def bombard_witch():
     # laid out by hand, not draped (a draped cape fell flat against the dress), as the Chorister's cape: its top rows cast
     # from above the neck onto the shoulders, then hanging down clear of the body and dress, flaring toward the ground in
     # loose folds; open at the front
-    NA, RW = 20, 8; O_ = NECK + Vector((0, 0.01, 0.3)); rows_ = []
+    NA, RW = 42, 8; O_ = NECK + Vector((0, 0.01, 0.3)); rows_ = []
     angs = [math.radians(72) + (2 * math.pi - 2 * math.radians(72)) * i / NA for i in range(NA + 1)]   # angle 0 is the front: from the left shoulder round the back to the right (wider, its edges lay across the chest)
     AX = Vector((NECK.x, NECK.y + 0.01, 0))
     for jr, (rho, cap) in enumerate(((0.075, 0.012), (0.13, 0.03), (0.19, 0.06))):   # over the shoulders: dropped straight down onto them
@@ -8783,7 +8860,7 @@ def bombard_witch():
             hit = _cast([human_, robe], ax + u * 0.7, -u, 0.0); r_ = prev[i]
             if hit is not None and (hit - ax).to_2d().length < 0.3: r_ = max(r_, (hit - ax).to_2d().length + 0.016)
             prev[i] = r_
-            fl = r_ + 0.2 * t ** 1.6 + 0.02 * t * math.sin(7 * a)   # flaring, in folds
+            fl = r_ + 0.2 * t ** 1.6 + 0.045 * t * math.sin(7 * a)   # flaring, in folds
             pts.append(ax + u * fl + Vector((0, 0, rnd.uniform(0.0, 0.07) if j == RW else 0.0)))
         rows_.append(pts)
     RW = len(rows_) - 1
@@ -8794,7 +8871,7 @@ def bombard_witch():
     if f0.normal.dot(f0.calc_center_median() - Vector((NECK.x, NECK.y, f0.calc_center_median().z))) < 0: _bm.ops.reverse_faces(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
     for p_ in me.polygons: p_.use_smooth = True
-    cape = bpy.data.objects.new("cape", me); scn.collection.objects.link(cape); cape.modifiers.new("sol", "SOLIDIFY").thickness = 0.01; add(cape, "cape")
+    cape = bpy.data.objects.new("cape", me); scn.collection.objects.link(cape); cape.modifiers.new("sol", "SOLIDIFY").thickness = 0.01; add(cape, "cape"); pleat(cape, 9, 0.012)
     # ---- the strap in the seat colour down the front, its cartridges (Accent, Chest) ----
     module("Body")
     sx_ = 0.06; ST = _cast([human_], Vector((sx_, -0.8, NECK.z - 0.09)), Vector((0, 1, 0)), 0.006) or Vector((sx_, -0.12, NECK.z - 0.09))
@@ -8831,7 +8908,7 @@ def bombard_witch():
 
     # ---- the paint ----
     C = psx_palette(**{**WW1, **KIT, **dict(dress="18171c", dressd="0b0a0e", dressl="2a2830", robe="18171c", robed="0b0a0e", robel="2a2830",
-                    cape="1a191c", caped="0c0b0e", capel="2c2a30", plate="2a2826", plated="141312", platel="4a4642", etch="5e5a52", etchl="85807a",
+                    cape="2c2a32", caped="17161b", capel="4a4652", plate="2a2826", plated="141312", platel="4a4642", etch="5e5a52", etchl="85807a",
                     sleeve="161519", sleevel="26242a", bombw="3a3c34", bombwd="22231e", bombwl="5a5c52", stencil="a09a82",
                     fire="ff9a30", firel="ffe080", smoke="6a6a66", smoked="54544f", smokel="86867f", cart="7a5c22", cartl="b08a3a")})
     def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
@@ -8862,7 +8939,15 @@ def bombard_witch():
             if 0.028 < h < 0.034 or 0.15 < h < 0.156: return lit(C["etch"], n, ao, p=p)
             if y < 0 and abs(x) < 0.006 and h > 0.15: return lit(C["etch"], n, ao, p=p)
             return psx_robe(C, "robe", p, n, ao, hem, blood=0.0)
-        if base == "cape": return wool("cape", n, ao, p, s_)
+        if base == "cape":   # the folds painted where they were built, a worn trim along the hem and the open front
+            a = math.atan2(x - NECK.x, -(y - (NECK.y + 0.01)) / 0.9); f_ = math.sin(7 * a)
+            if z < CZ1 + 0.13:
+                if CZ1 + 0.085 < z < CZ1 + 0.1: return lit(C["etch"], n, ao, p=p)
+                if z < CZ1 + 0.075 and _nz.noise(p * 30) > 0.25: return lit(C["caped"], n, ao, p=p)
+            if abs(abs(a) - math.radians(76)) < 0.035: return lit(C["etch"], n, ao, p=p)
+            if f_ > 0.72: return lit(C["capel"], n, ao, p=p)
+            if f_ < -0.6: return C["ink"]
+            return wool("cape", n, ao, p, s_)
         if base == "helm": return etched(p, n, ao, s_, 1.3)
         if base == "ruff":   # dark linen in tight pleats, the fold lines inked, the rim worn grey
             a = math.atan2(x - NECK.x, -(y - NECK.y)); f_ = (a * N_ / (2 * math.pi)) % 1.0
@@ -9018,6 +9103,14 @@ def goetic_warlock():
     _cone(MZ0, MZ1, 0.05, 0.034, "filter", sides=8)   # the muzzle of the mask
     bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.031, depth=0.03, location=tuple(MZ1 + FF * 0.012))   # the round filter on its tip
     o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(FF); add(o_, "filter")
+    for t_ in (0.15, 0.5, 0.85):   # ribs pressed round the muzzle
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.05 - 0.016 * t_, minor_radius=0.0055, major_segments=12, minor_segments=5, location=tuple(MZ0.lerp(MZ1, t_)))
+        o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference((MZ1 - MZ0).normalized()); add(o_, "filter")
+    for sg in (-1, 1):   # a squat side filter off each cheek of the muzzle
+        c0 = MZ0.lerp(MZ1, 0.3) + Vector((0.034 * sg, 0, -0.008)); cd = Vector((0.8 * sg, -0.45, -0.4)).normalized()
+        bar(c0, c0 + cd * 0.05, 0.026, "filter", sides=10)
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.025, minor_radius=0.005, major_segments=10, minor_segments=4, location=tuple(c0 + cd * 0.048))
+        o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(cd); add(o_, "filter")
     # ---- the sash in the seat colour (Accent) ----
     module("Accent")
     sz = surf(Vector((0.1, -0.6, HIPS.z + 0.06)), Vector((0, 1, 0))) or Vector((0.1, -0.12, HIPS.z + 0.06))
@@ -9667,7 +9760,7 @@ def barbed_wire_banshee():
     from mathutils import noise as _nz
     import random as _random
     import bmesh as _bm
-    for k_, c_ in (("shroud", "2a3240"), ("hoodc", "232a38"), ("tatter", "2a3240"), ("wire", "7a4636"), ("barb", "b0a898"), ("bag", "6a6244"), ("tomb", "6a6e68"),
+    for k_, c_ in (("shroud", "2a3240"), ("hoodc", "232a38"), ("tatter", "2a3240"), ("wire", "4a3430"), ("barb", "7a746a"), ("bag", "6a6244"), ("tomb", "6a6e68"),
                    ("post", "3a4a3a"), ("shaft", "3a2e22"), ("blade", "8a8e92"), ("armc", "8a92a0"), ("ember", "ff7a20")):
         M.setdefault(k_, mat(k_, c_, 0.3, 18))   # told apart when painted
     def pose(r):
@@ -9714,7 +9807,7 @@ def barbed_wire_banshee():
         sol = o.modifiers.new("sol", "SOLIDIFY"); sol.thickness = thick; sol.use_rim = False; sol.offset = 0.0
         for p_ in me.polygons: p_.use_smooth = True
         return add(o, m)
-    def wire(pts, r=0.011, gap=0.07, m="wire", twist=0.016, n=4):
+    def wire(pts, r=0.015, gap=0.06, m="wire", twist=0.016, n=4):
         # barbed wire: a twisted strand with a pair of crossed barbs every `gap`
         sm = spl(pts, n); fr = frames(sm); cs = []; acc = 0.0
         for i, (q, d, nn, bn) in enumerate(fr):
@@ -9727,7 +9820,7 @@ def barbed_wire_banshee():
                 acc = 0.0; q, d, nn, bn = fr[i]; ang = rnd.uniform(0, math.pi)
                 for s_ in (0, math.pi / 2):
                     e = nn * math.cos(ang + s_) + bn * math.sin(ang + s_)
-                    _cone(q - e * 0.03, q + e * 0.03, 0.0055, 0.0, "barb", sides=3)
+                    _cone(q - e * 0.038, q + e * 0.038, 0.008, 0.0, "barb", sides=3)
     NX, NY, NZ = NECK.x, NECK.y, NECK.z
     fb = FACE_BOX; FM = fb["mid"]
     # ---- the cairn of sandbags it rises from, and a gravestone (Chest) ----
@@ -9811,8 +9904,8 @@ def barbed_wire_banshee():
     # ---- barbed wire (Back): long loops writhing out from the hands, shoulders and hood, ending in curls ----
     WIRES = []
     fL = FISTS["L"][0]
-    def loop(st, pts_rel, r=0.011):
-        pts = [st] + [st + q for q in pts_rel]; WIRES.append(pts); wire(pts, r=r)
+    def loop(st, pts_rel, r=0.015):
+        pts = [st] + [st + q * 0.72 for q in pts_rel]; WIRES.append(pts); wire(pts, r=r)
     loop(fL + Vector((0, 0.02, 0)), [Vector((0.1, 0.06, 0.12)), Vector((0.24, 0.16, 0.22)), Vector((0.32, 0.2, 0.06)), Vector((0.26, 0.08, -0.1)), Vector((0.14, 0.04, -0.04)), Vector((0.12, 0.12, 0.04))])
     loop(fL + Vector((0.0, 0.02, 0.0)), [Vector((0.0, 0.14, 0.08)), Vector((-0.1, 0.3, 0.2)), Vector((-0.22, 0.34, 0.34)), Vector((-0.34, 0.26, 0.4)), Vector((-0.36, 0.14, 0.3)), Vector((-0.28, 0.14, 0.26))])
     loop(fR + Vector((0, 0.02, 0)), [Vector((-0.1, 0.08, 0.0)), Vector((-0.24, 0.05, 0.14)), Vector((-0.34, 0.1, 0.04)), Vector((-0.38, 0.22, -0.12)), Vector((-0.28, 0.28, -0.2)), Vector((-0.2, 0.22, -0.14))])
@@ -9835,7 +9928,7 @@ def barbed_wire_banshee():
 
     # ---- the paint ----
     C = psx_palette(**{**WW1, **KIT, **dict(shroud="2e3848", shroudd="161c28", shroudl="4a586c", tatter="2e3848", tatterd="161c28", tatterl="4a586c", hoodc="2a3242", hoodcd="12161e", hoodcl="48566a",
-                    armc="8a92a0", armcd="565e6c", armcl="b0b8c4", wire="8a4a38", wired="4a241a", wirel="b8704c", barb="c8c0b0", barbd="7a7466", bag="6a6244", bagd="3e3a26", bagl="8a8058",
+                    armc="8a92a0", armcd="565e6c", armcl="b0b8c4", wire="4e3a34", wired="261a16", wirel="7a5a48", barb="8e877a", barbd="4a453e", bag="6a6244", bagd="3e3a26", bagl="8a8058",
                     tomb="6a6e68", tombd="3e423e", tombl="8a8e86", post="3a4a3a", postd="1e281e", shaft="3a2e22", shaftd="1e1610", blade="9a9ea2", bladed="505458", ember="ff7a20", embed="c83a10",
                     hole="050508", eye="ff5a18", moss="3e5a34")})
     def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
@@ -10066,6 +10159,7 @@ for name, o in OBJS.items():
         # whole, softer line, not a row of dashes; a texel with no sample inside any face takes one from just outside
         V, names, out_ = o.data.vertices, [m_.name for m_ in o.data.materials], [None] * (size * size)
         SS = 3; acc = {}; legs_down = GROUND > 0 and name in ("Body", "Boots")
+        fold_ = o.data.attributes.get("fold")
         for p in o.data.polygons:
             a, b, c = [Vector((u.x * size, u.y * size)) for u in uvs(p)]
             d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
@@ -10077,7 +10171,12 @@ for name, o in OBJS.items():
                 if min(l1, l2, l3) < tol: return None
                 pt = vs[0] * l1 + vs[1] * l2 + vs[2] * l3
                 if legs_down: pt.z -= GROUND * (1 - sstep((pt.z - 0.5) / 0.4))   # a legs() stance: the legs painted as if the feet stood on the plain floor
-                return paint_(mn, pt, (ns[0] * l1 + ns[1] * l2 + ns[2] * l3).normalized(), ao[t * 4], tx, ty)
+                r_ = paint_(mn, pt, (ns[0] * l1 + ns[1] * l2 + ns[2] * l3).normalized(), ao[t * 4], tx, ty)
+                if fold_ is None or len(r_) > 3: return r_
+                i0, i1, i2 = p.vertices[0], p.vertices[1], p.vertices[2]
+                f_ = fold_.data[i0].value * l1 + fold_.data[i1].value * l2 + fold_.data[i2].value * l3
+                k_ = 1.0 + (0.2 if f_ > 0 else 0.34) * f_
+                return (min(1.0, r_[0] * k_), min(1.0, r_[1] * k_), min(1.0, r_[2] * k_))
             for ty in range(max(0, int(min(a.y, b.y, c.y))), min(size, int(max(a.y, b.y, c.y)) + 1)):
                 for tx in range(max(0, int(min(a.x, b.x, c.x))), min(size, int(max(a.x, b.x, c.x)) + 1)):
                     t = ty * size + tx
