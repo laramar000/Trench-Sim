@@ -198,3 +198,8 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
   blasts, flame, gas, footsteps, falls) and a quiet war far off during a match. A skipped animation takes its sounds with it.
 - **Guide** (`web/src/guide.ts`): four lines over the main menu on the first visit, and from "How to play". Links with
   `?scenario=` never show it.
+
+## Campaign (2026-12-23)
+
+Main menu, Campaign: rules, files and limits in `docs/campaign.md`. Check: `tools/web/campaign-check.mjs <publish-dir> [screenshot-dir]`
+(three matches from new campaign to winner with real clicks, a match left half-way, a reload, export and import, a phone).

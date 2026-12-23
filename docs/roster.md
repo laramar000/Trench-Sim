@@ -149,6 +149,9 @@ goes on the first gun that can take it. The builder's "used for: ... (change)" b
 `variant` and `budgetGlory` (default 0) are optional. A piece of kit may be listed twice (two pistols). A piece bought
 from another faction's armoury is written `kit@faction`, e.g. `"bolt-action-rifle@principality"`.
 
+Campaign play (docs/campaign.md) sends its forces with `"campaign": true` and, on a model, `"marks": [ "<skill or injury id>", ... ]`.
+Marks are refused in any other roster.
+
 ## Roster validator
 
 `RosterValidator.Check(roster, faction, catalogue)` returns the problems that make a roster illegal, notes for things
