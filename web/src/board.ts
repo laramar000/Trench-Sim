@@ -5,6 +5,8 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
+import { Pipeline, SUN, sky, standard, upgrade } from './high';
+import { highGraphics } from './store';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './animation';
 import { Rig } from './rig';
@@ -52,6 +54,13 @@ export class Board {
   /** How many figures stood in the last drawn scene, how many fell back to a plain shape (for the page's checks). */
   stats = { figures: 0, plain: 0, terrain: 0, models: 0 };
 
+  private readonly ambient = new THREE.AmbientLight(0xffffff, 1.6);
+  private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
+  private readonly pipeline: Pipeline;
+  private environment: THREE.Texture | null = null;
+  /** "High" graphics (docs/rendering.md); false is the look before it. */
+  high = highGraphics();
+
   constructor(readonly canvas: HTMLCanvasElement, private readonly base: string) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     // Never draw below 1.5x (a plain screen is supersampled, so small figures keep their detail).
@@ -62,17 +71,17 @@ export class Board {
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
     this.controls.maxPolarAngle = Math.PI * 0.47;
-    this.stage.add(new THREE.AmbientLight(0xffffff, 1.6));
-    const sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
-    sun.position.set(-20, 40, 10);
-    this.stage.add(sun);
+    this.stage.add(this.ambient);
+    this.sun.position.set(-20, 40, 10);
+    this.stage.add(this.sun, this.sun.target);
     this.stage.add(this.content);
     this.animator = new Animator(this.stage);
     const overlay = this.labels.domElement;
     overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
     window.addEventListener('resize', () => this.resize());
-    this.resize();
+    this.pipeline = new Pipeline(this.renderer);
+    this.look();
     // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
     // A finger pans like the left mouse button; two fingers pinch to zoom and turn the view.
     this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }; // two fingers zoom and pan; the view turns by Q and E, as in the Godot client
@@ -115,7 +124,84 @@ export class Board {
       if (at && key !== hoverAt) { hoverAt = key; this.onHover(at); }
     });
     canvas.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') this.onTerrain(null, 0, 0); });
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.renderer.render(this.stage, this.camera); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.loop();
+  }
+
+  private loop(): void {
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
+  }
+
+  private draw(): void {
+    if (this.high) this.pipeline.render(this.stage, this.camera, this.animator.moving);
+    else { this.renderer.setRenderTarget(null); this.renderer.render(this.stage, this.camera); }
+  }
+
+  /** Lights, sky, shadows and tone mapping for the chosen graphics. */
+  private look(): void {
+    const high = this.high;
+    // Classic supersamples from 1.5x; High anti-aliases over time, so it draws at the screen's own size up to 1.5x.
+    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.5) : Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
+    this.renderer.toneMapping = high ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = high;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.environment ??= high ? sky(this.renderer) : null;
+    this.stage.environment = high ? this.environment : null;
+    this.stage.environmentIntensity = 0.85;
+    this.ambient.intensity = high ? 0 : 1.6;
+    this.sun.intensity = high ? 2.6 : 2.2;
+    this.sun.castShadow = high;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.stage.fog = high ? new THREE.FogExp2(0x4a3a2b, 0.0078) : new THREE.Fog(0x382b1f, 45, 170);
+    this.resize();
+  }
+
+  /** The sun and its shadow cover the table. */
+  private sunOver(scene: Scene): void {
+    const centre = new THREE.Vector3(scene.width / 2, 0, scene.depth / 2), reach = Math.hypot(scene.width, scene.depth) / 2 + 4;
+    this.sun.target.position.copy(centre);
+    this.sun.position.copy(centre).addScaledVector(SUN, reach * 2);
+    const c = this.sun.shadow.camera;
+    c.left = c.bottom = -reach;
+    c.right = c.top = reach;
+    c.near = 1;
+    c.far = reach * 4;
+    c.updateProjectionMatrix();
+  }
+
+  /** Switches between Classic and High and redraws the table. */
+  async setGraphics(high: boolean): Promise<void> {
+    if (high === this.high) return;
+    this.high = high;
+    this.figures.clear();
+    this.look();
+    if (this.scene) await this.show(this.scene);
+  }
+
+  /** What a frame of the table now shown costs in each mode, in milliseconds (the graphics chip is waited for). */
+  async measure(frames = 40): Promise<{ high: boolean; ms: number; calls: number; triangles: number }[]> {
+    const was = this.high, found = [];
+    const gl = this.renderer.getContext(), pixel = new Uint8Array(4);
+    this.renderer.setAnimationLoop(null);
+    for (const high of [false, true]) {
+      await this.setGraphics(high);
+      this.renderer.info.autoReset = false;
+      for (let i = 0; i < 4; i++) this.draw();
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      this.renderer.info.reset();
+      const start = performance.now();
+      // The view drifts, as when it is being dragged: the dearest case for High.
+      const home = this.camera.position.clone();
+      for (let i = 0; i < frames; i++) { this.camera.position.x = home.x + Math.sin(i / 6) * 0.4; this.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); }
+      this.camera.position.copy(home);
+      found.push({ high, ms: (performance.now() - start) / frames, calls: Math.round(this.renderer.info.render.calls / frames), triangles: Math.round(this.renderer.info.render.triangles / frames) });
+      this.renderer.info.autoReset = true;
+    }
+    await this.setGraphics(was);
+    this.loop();
+    return found;
   }
 
   async load(): Promise<void> {
@@ -131,6 +217,7 @@ export class Board {
     this.labels.setSize(w, h);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.pipeline?.resize();
   }
 
   /** Looks at a table point (inches) without changing the camera's angle or distance. */
@@ -248,6 +335,7 @@ export class Board {
     this.pulses.length = 0;
     this.surfaces.length = 0;
     await this.ground(group, scene);
+    group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
     group.add(scenery(scene.width, scene.depth));
@@ -264,6 +352,8 @@ export class Board {
     this.units = new Map();
     await Promise.all([...scene.models.map((m) => this.model(group, scene, m, true)), ...scene.fallen.map((m) => this.model(group, scene, m, false))]);
     if (token !== this.sceneToken) return;
+    if (this.high) upgrade(group);
+    this.sunOver(scene);
     this.stage.remove(this.content);
     this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -479,7 +569,7 @@ export class Board {
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.1, 0);
     // A soft light column over the selected model, so it stands out from the others.
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(p.radius + 0.1, p.radius + 0.1, 2.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    const column = new THREE.Mesh(new THREE.CylinderGeometry(p.radius + 0.1, p.radius + 0.1, 2.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: this.high ? 0.06 : 0.16, side: THREE.DoubleSide, depthWrite: false }));
     column.position.set(0, 1.1, 0);
     const holder = new THREE.Group();
     holder.position.set(p.x, p.standing, p.y);
@@ -715,10 +805,18 @@ export class Board {
       copy = cloneSkinned(figure);
       copy.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
-        const own = (o.material as THREE.ShaderMaterial).clone();
-        const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
-        if (o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent')) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
-        if (!onTable) colour.multiplyScalar(0.45).setW(1);   // a body that fell: darkened, as the Godot client draws it
+        const own = (o.material as THREE.Material).clone();
+        const accent = o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent');
+        const dim = onTable ? 1 : 0.45;   // a body that fell is darkened, as the Godot client draws it
+        if (own instanceof THREE.ShaderMaterial) {
+          const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
+          if (accent) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
+          if (!onTable) colour.multiplyScalar(dim).setW(1);
+        } else {
+          const colour = (own as THREE.MeshStandardMaterial).color;
+          if (accent) colour.copy(grimdark(seat));
+          colour.multiplyScalar(dim);
+        }
         o.material = own;
       });
       // Measured once per figure file, at rest (a skinned figure measured detached would use stale bones).
@@ -746,7 +844,12 @@ export class Board {
         root.traverse((o) => {
           if (!(o instanceof THREE.Mesh)) return;
           const source = o.material as THREE.MeshStandardMaterial;
-          o.material = psxMaterial({ texture: source.map, shaded: !!o.geometry.getAttribute('color') });
+          if (this.high) {
+            const map = source.map;
+            if (map) { map.magFilter = THREE.NearestFilter; map.anisotropy = 8; map.needsUpdate = true; }   // the painted texels stay square
+            o.material = standard(map, { vertexColors: !!o.geometry.getAttribute('color'), side: source.side });
+            o.castShadow = o.receiveShadow = true;
+          } else o.material = psxMaterial({ texture: source.map, shaded: !!o.geometry.getAttribute('color') });
           if (!o.name) o.name = o.parent?.name ?? '';
           o.userData.shared = true;
           o.frustumCulled = false;

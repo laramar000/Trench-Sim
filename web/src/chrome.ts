@@ -3,7 +3,7 @@ import type { Host } from './host';
 import { clean } from './ui';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
 import { watchTips } from './roster';
-import { highContrast, interfaceScale, setHighContrast, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
+import { highContrast, interfaceScale, setHighContrast, setHighGraphics, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
 import type { Sounds } from './sound';
 
 // The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
@@ -48,6 +48,17 @@ export class Chrome {
     const size = el('textsize') as HTMLSelectElement, contrast = el('contrastbox') as HTMLInputElement;
     const scale = el('uiscale') as HTMLSelectElement, sound = el('soundbox') as HTMLInputElement;
     const applyLook = (): void => { document.documentElement.style.setProperty('--us', String(scale.value)); this.d.sounds.enabled = sound.checked; document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); this.d.board.setHighContrast(contrast.checked); };
+    const graphics = el('graphics') as HTMLSelectElement;
+    graphics.value = this.d.board.high ? 'high' : 'classic';
+    graphics.addEventListener('change', () => { setHighGraphics(graphics.value === 'high'); void this.d.board.setGraphics(graphics.value === 'high'); });
+    el('measure').addEventListener('click', () => {
+      const out = el('measured');
+      if (!this.d.board.stats.terrain) { out.textContent = 'Start a match first.'; return; }
+      out.textContent = 'Measuring…';
+      setTimeout(() => void this.d.board.measure().then((rows) => {
+        out.textContent = rows.map((m) => `${m.high ? 'High' : 'Classic'}: ${m.ms.toFixed(1)} ms a frame (${Math.round(1000 / m.ms)} fps at most)`).join(' · ');
+      }), 50);
+    });
     size.value = String(textScale()); scale.value = String(interfaceScale()); contrast.checked = highContrast(); sound.checked = soundOn(); applyLook();
     scale.addEventListener('change', () => { setInterfaceScale(Number(scale.value)); applyLook(); });
     sound.addEventListener('change', () => { if (sound.checked) this.d.sounds.unlock(); setSoundOn(sound.checked); applyLook(); if (sound.checked) this.d.sounds.play('Pass'); });

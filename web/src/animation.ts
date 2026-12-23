@@ -63,6 +63,9 @@ export class Animator {
 
   get busy(): boolean { return this.live.length > 0 && this.now() < this.end; }
 
+  /** Anything on the table still changing (for the High graphics, which redraw shadows and motion only then). */
+  get moving(): boolean { return this.live.length > 0 || this.extras.length > 0 || this.fx.children.length > 0; }
+
   /** Takes the beats of an update, after whatever still plays (or now, if nothing does). */
   schedule(anim: AnimIn | undefined): void {
     if (!anim) return;

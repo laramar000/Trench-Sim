@@ -95,3 +95,17 @@ export function setSoundOn(on: boolean): void { write('trenches.sound', on ? '1'
 // The roster builder's compact look (Settings).
 export const compactRoster = (): boolean => read('trenches.compactRoster') === '1';
 export const setCompactRoster = (on: boolean): void => write('trenches.compactRoster', on ? '1' : '0');
+
+// Graphics: High or Classic. Until the player chooses: High on a computer with a graphics chip, Classic on a phone or where
+// the browser draws in software.
+export const highGraphics = (): boolean => {
+  const chosen = read('trenches.graphics');
+  if (chosen) return chosen === 'high';
+  if (window.matchMedia('(pointer: coarse)').matches) return false;
+  const gl = document.createElement('canvas').getContext('webgl2');
+  const info = gl?.getExtension('WEBGL_debug_renderer_info');
+  const chip = info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return !!gl && !/swiftshader|llvmpipe|software/i.test(chip);
+};
+export const setHighGraphics = (on: boolean): void => write('trenches.graphics', on ? 'high' : 'classic');

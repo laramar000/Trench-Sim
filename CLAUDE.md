@@ -1430,3 +1430,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 - 2026-12-23, kit in the builder is grouped by type in collapsing sections; the match unit card lists abilities with
   tooltips. Next: Jason asked for a rendering upgrade (PBR, IBL, shadows, post effects) keeping the PSX textures, with
   performance recorded; tag `pre-render-upgrade` is the backup of the look before it.
+- 2026-12-23, rendering upgrade: Menu Graphics High / Classic (`web/src/high.ts`, `docs/rendering.md`, PSX textures
+  kept), "Measure graphics cost" button. Backup of the old code is commit 03f91ca (tag push refused, 403). Waiting on
+  Jason's measurement on his PC to decide whether High is worth it.
