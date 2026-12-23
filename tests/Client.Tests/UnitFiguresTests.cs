@@ -124,25 +124,27 @@ public class UnitFiguresTests
     // Scripture Guardian 5,000 (class C, 40 mm, 2026-12-17; the owner lifted the limits for it: a hooded hump with 24 candles, two crosses, a sun-ray mask, a book and a scroll-case, drawn 1.7").
     // Barbed Wire Banshee 9,500 (class B, 32 mm, 2026-12-17; the owner lifted the limits: a lofted cowl with ember eyes, a shroud tearing into burning tatters over a cairn of sandbags, a wired spear, a gravestone, stakes and loops of barbed wire, drawn 1.4"; wide: the wire loops reach out).
     // Sin Eater 4,300 (class D, 50 mm, 2026-12-17, on the owner's references, drawn 1.5" braced and wide; its helm, pauldrons, spikes, thigh plates, knee cops, maul, skulls, apron and cape solid).
+    // 2026-12-23, sharper figures: a texture is as large as what it covers asks for, at most 2,048 px (docs/art-pipeline.md).
+    // The Assault Beast and the Wretched were built with the rimmed, riveted plates the other figures already had.
     public static TheoryData<string, int, int, float> Figures => new()
     {
-        { "units/rifleman.glb", 1900, 1024, 0.9f }, { "units/skirmisher.glb", 1600, 1024, 0.9f }, { "units/shield.glb", 7000, 1024, 0.9f },
-        { "units/standard.glb", 2000, 1024, 0.9f }, { "units/trench-pilgrim.glb", 1300, 1024, 0.9f },
-        { "units/stigmatic-nun.glb", 1400, 1024, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1800, 1024, 0.9f },
-        { "units/war-prophet.glb", 5900, 1024, 0.9f }, { "units/castigator.glb", 4500, 1024, 0.9f },
-        { "units/reliquary-walker.glb", 7600, 1024, 1.1f }, { "units/sanctified-giant.glb", 4900, 1024, 1.1f },
-        { "units/yeoman.glb", 3000, 1024, 0.9f }, { "units/shock-trooper.glb", 6400, 1024, 0.9f },
-        { "units/lieutenant.glb", 5000, 1024, 0.9f }, { "units/blind-marksman.glb", 2800, 1024, 0.9f },
-        { "units/trench-cleric.glb", 7000, 1024, 0.9f },
-        { "units/combat-engineer.glb", 5000, 1024, 0.9f },
-        { "units/mechanized-heavy-infantry.glb", 10600, 1024, 1.1f }, { "units/combat-medic.glb", 1600, 1024, 0.9f },
-        { "units/holy-warrior.glb", 8300, 1024, 0.9f },
-        { "units/heretic-trooper.glb", 7600, 1024, 0.9f }, { "units/heretic-priest.glb", 8700, 1024, 0.9f },
-        { "units/brand-sworn-heavy-infantry.glb", 8500, 1024, 0.9f },
-        { "units/assault-beast.glb", 3000, 1024, 1.8f },
-        { "units/wretched.glb", 2900, 1024, 0.9f }, { "units/night-commando.glb", 14600, 1024, 0.9f },
-        { "units/chorister.glb", 4200, 1024, 0.9f },
-        { "units/bombard-witch.glb", 6500, 1024, 0.9f }, { "units/goetic-warlock.glb", 17500, 1024, 0.9f }, { "units/sin-eater.glb", 11500, 1024, 1.5f }, { "units/scripture-guardian.glb", 6700, 1024, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 1024, 1.6f },
+        { "units/rifleman.glb", 1900, 2048, 0.9f }, { "units/skirmisher.glb", 1600, 2048, 0.9f }, { "units/shield.glb", 7000, 2048, 0.9f },
+        { "units/standard.glb", 2000, 2048, 0.9f }, { "units/trench-pilgrim.glb", 1300, 2048, 0.9f },
+        { "units/stigmatic-nun.glb", 1400, 2048, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1800, 2048, 0.9f },
+        { "units/war-prophet.glb", 5900, 2048, 0.9f }, { "units/castigator.glb", 4500, 2048, 0.9f },
+        { "units/reliquary-walker.glb", 7600, 2048, 1.1f }, { "units/sanctified-giant.glb", 4900, 2048, 1.1f },
+        { "units/yeoman.glb", 3000, 2048, 0.9f }, { "units/shock-trooper.glb", 6400, 2048, 0.9f },
+        { "units/lieutenant.glb", 5000, 2048, 0.9f }, { "units/blind-marksman.glb", 2800, 2048, 0.9f },
+        { "units/trench-cleric.glb", 7000, 2048, 0.9f },
+        { "units/combat-engineer.glb", 5000, 2048, 0.9f },
+        { "units/mechanized-heavy-infantry.glb", 10600, 2048, 1.1f }, { "units/combat-medic.glb", 1600, 2048, 0.9f },
+        { "units/holy-warrior.glb", 8300, 2048, 0.9f },
+        { "units/heretic-trooper.glb", 7600, 2048, 0.9f }, { "units/heretic-priest.glb", 8700, 2048, 0.9f },
+        { "units/brand-sworn-heavy-infantry.glb", 8500, 2048, 0.9f },
+        { "units/assault-beast.glb", 9900, 2048, 1.8f },
+        { "units/wretched.glb", 6000, 2048, 0.9f }, { "units/night-commando.glb", 14600, 2048, 0.9f },
+        { "units/chorister.glb", 4200, 2048, 0.9f },
+        { "units/bombard-witch.glb", 6500, 2048, 0.9f }, { "units/goetic-warlock.glb", 17500, 2048, 0.9f }, { "units/sin-eater.glb", 11500, 2048, 1.5f }, { "units/scripture-guardian.glb", 6700, 2048, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 2048, 1.6f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its
