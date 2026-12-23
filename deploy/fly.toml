@@ -6,7 +6,10 @@ primary_region = "iad"
 [build]
   dockerfile = "Dockerfile"
 
-# Matches live in the server's memory, so there must be exactly one machine, and it must never be stopped to save money.
+# The server takes up to 5 seconds to close its connections and finish its records; Fly's default would cut it off then.
+kill_timeout = 15
+
+# One server holds all its matches in memory (and in /data), so there must be exactly one machine, and it must never be stopped to save money.
 [http_service]
   internal_port = 5080
   force_https = true
@@ -14,7 +17,7 @@ primary_region = "iad"
   auto_start_machines = false
   min_machines_running = 1
 
-# Records and the signing key survive restarts here.
+# Records, the signing key and the matches in play survive restarts and deploys here.
 [mounts]
   source = "match_data"
   destination = "/data"
