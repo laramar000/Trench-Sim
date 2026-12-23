@@ -1033,6 +1033,12 @@ public static class Reducer
             Require(e is GloriousDeedCompleted, "A Glorious Deed was just completed; it is announced before anything else happens.");
             return;
         }
+        // A model a weapon pushes away (U190, U200) moves before anything else: before RELOAD ends the activation, or a
+        // Perversion is asked.
+        if (state.PushOwed is not null && e is CannonPushed)
+        {
+            return;
+        }
         if (state.GasOwed is { } gas)
         {
             // Don't Breathe (U179): a live Gas Mine leaves its Gas Cloud before anything else happens.
@@ -1201,12 +1207,6 @@ public static class Reducer
                 Require(e is DecisionRequested { Kind: DecisionKind.TimeSlip } asked && asked.Seat == state.FindModel(slipping)!.Seat,
                     "The player of a model with Time Slip is asked whether it slips away once an attack at it fails.");
             }
-            return;
-        }
-
-        // A model that weapon pushes away (U190, U200) moves before anything else: before RELOAD ends the activation too.
-        if (state.PushOwed is not null && e is CannonPushed)
-        {
             return;
         }
 
