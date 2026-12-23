@@ -1,0 +1,30 @@
+{
+  "format": 1,
+  "id": "from-below",
+  "name": "From Below",
+  "notes": "Layout for Scenario VIII, From Below (U192): the No Man's Land archetype, zones 24\" apart; three 4\" Ichor Pits on the centre line, nothing within 1\" of them.",
+  "width": "36",
+  "height": "36",
+  "archetype": "no-mans-land",
+  "supports": [
+    "from-below"
+  ],
+  "zones": [
+    { "id": "west", "rect": ["0", "0", "6", "36"] },
+    { "id": "east", "rect": ["30", "0", "36", "36"] }
+  ],
+  "objectives": [],
+  "terrain": [
+    { "id": "pit-1", "rect": ["16", "4", "20", "8"], "profile": "low", "kind": ["difficult"] },
+    { "id": "pit-2", "rect": ["16", "16", "20", "20"], "profile": "low", "kind": ["difficult"] },
+    { "id": "pit-3", "rect": ["16", "28", "20", "32"], "profile": "low", "kind": ["difficult"] },
+    { "id": "obj-1", "rect": ["10", "4", "14", "8"], "profile": "cover" },
+    { "id": "obj-2", "rect": ["10", "28", "14", "32"], "profile": "cover" },
+    { "id": "obj-3", "rect": ["22", "4", "26", "8"], "profile": "cover" },
+    { "id": "obj-4", "rect": ["22", "28", "26", "32"], "profile": "cover" },
+    { "id": "wall-1", "rect": ["13", "11", "19", "12"], "profile": "wall" },
+    { "id": "wall-2", "rect": ["17", "24", "23", "25"], "profile": "wall" },
+    { "id": "rough-1", "rect": ["7", "14", "11", "22"], "profile": "low", "kind": ["difficult"] },
+    { "id": "rough-2", "rect": ["25", "14", "29", "22"], "profile": "low", "kind": ["difficult"] }
+  ]
+}

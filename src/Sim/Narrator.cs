@@ -123,6 +123,9 @@ public static class Narrator
         CacheAttacked c => $"  {c.Model} attacks Supply Cache {c.Cache} ({(c.Kind == AttackKind.Melee ? "melee" : "a HEAVY shot")}): roll {c.Check.Dice.Total}: {c.Check.Outcome}{(c.Destroyed ? ", the cache is destroyed" : ", it holds")}.",
         CachesScored c => $"Supply Caches scored: the attacker scores {c.AttackerPoints} VP, the defender {c.DefenderPoints} VP.",
         RelicsScored r => $"Reliquaries scored in Turn {r.Turn}: One scores {r.One} VP, Two {r.Two} VP.",
+        SamplesHandled h => $"{h.Model} {Sampled(h)}{(h.Pit is null ? "" : $" from {h.Pit}")}.",
+        PitReacted p => $"  {p.Model} takes 1 BLOOD MARKER from the Ichor Pit.",
+        PitInjured x => $"  {x.Model} in the Ichor Pit: Injury Roll {x.Injury.Total}: {x.Result}.",
         MarkChosen m => m.Model is null ? $"{m.Seat} secretly names a Mark." : $"{m.Seat} secretly names {m.Model} as a Mark.",
         AssetChosen a => a.Model is null ? $"{a.Seat} has named its Marks and its Asset in secret." : $"{a.Seat} secretly names {a.Model} as its Asset.",
         UnforeseenRolled u => u.Event is { } happening ? $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, then {u.Table}: {Rules.Core.Scenarios.HuntForHeroes.Name(happening)}{UnforeseenEffect(happening)}" : $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, nothing happens.",
@@ -164,6 +167,15 @@ public static class Narrator
         SelfActionKind.ElementGas => "Elemental Change to GAS",
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         _ => "Laying on of Hands",
+    };
+
+    private static string Sampled(SamplesHandled h) => h.Kind switch
+    {
+        SampleKind.Take => h.Count == 1 ? "takes a sample" : $"takes {h.Count} samples",
+        SampleKind.Give => $"gives {h.Count} to {h.Target}",
+        SampleKind.Collect => $"takes {h.Count} from {h.Target}",
+        SampleKind.Steal => $"steals {h.Count} from {h.Target}",
+        _ => $"secures {h.Count}",
     };
 
     private static string SelfActionResult(SelfActionRolled rolled) => rolled.Action switch

@@ -618,6 +618,21 @@ public sealed class Interaction
             {
                 items.Add(new(BarKind.Decide, $"Claim {relic}", $"Claim Reliquary ACTION: a Success Roll; on a Success {relic} is your side's for the rest of the Turn.", Command: claim));
             }
+            // U192: From Below, one button per sample ACTION the model can take now.
+            if (_state.Pending is null && legal.OfType<EndActivation>().Any() && Rules.Core.Scenarios.FromBelow.Is(_state.Setup) && _state.FindModel(active) is { } handler)
+            {
+                foreach (var kind in Enum.GetValues<SampleKind>())
+                {
+                    foreach (var other in Rules.Core.Scenarios.FromBelow.NeedsTarget(kind) ? _state.Models.Where(m => m.Id != active).Cast<ModelState?>() : [null])
+                    {
+                        var count = Rules.Core.Scenarios.FromBelow.Available(_state, handler, kind, other);
+                        if (count > 0 && new HandleSamples(seat, active, kind, count) { Target = other?.Id } is var sample && TurnSequence.Check(_state, sample) is null)
+                        {
+                            items.Add(new(BarKind.Decide, Client.Core.Words.Sample(kind, other is null ? null : NameOf(other.Id), count), Client.Core.Words.SampleTip(kind), Command: sample));
+                        }
+                    }
+                }
+            }
             // U179: Don't Breathe, an attacking ELITE model places or detonates its Demo Charge.
             if (_state.Pending is null && legal.OfType<EndActivation>().Any())
             {

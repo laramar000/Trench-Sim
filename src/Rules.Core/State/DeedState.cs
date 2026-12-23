@@ -43,6 +43,11 @@ public enum GloriousDeed
     IronLungs,             // Scenario X: a warband controls a Bunker within 6" of a Gas Cloud at the end of two Turns running
     PoisonousRage,         // Scenario X: a model within 6" of a Gas Cloud takes an enemy Out of Action with a Melee Attack
     DangerousFall,         // Scenario II: a friendly model makes an enemy model Fall into a crater (U191)
+    ForScience,            // Scenario VIII: one model takes three Ichor Samples (U192)
+    IchorFrenzy,           // Scenario VIII: a sample taken while wholly within the enemy Deployment Zone
+    SadisticWretch,        // Scenario VIII: an enemy forced into an Ichor Pit is taken Out of Action
+    VialThief,             // Scenario VIII: a sample stolen from an enemy is secured
+    SplashBack,            // Scenario VIII: a model that began its activation in a pit takes an enemy Out of Action in melee
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

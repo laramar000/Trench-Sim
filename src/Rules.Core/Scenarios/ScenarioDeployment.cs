@@ -15,12 +15,16 @@ public static class ScenarioDeployment
         {
             return seat == state.Attacker ? [.. DontBreathe.Bunkers(state).Select(b => b.Id)] : null;
         }
+        if (FromBelow.Is(state.Setup))
+        {
+            return [.. FromBelow.Pits(state).Select(p => p.Id)];
+        }
         return (HighGround.Is(state.Setup) || HuntForHeroes.Is(state.Setup)) && Board.ScenarioOf(state) is { } scenario ? scenario.ObjectiveIds : null;
     }
 
     public static Length? Gap(MatchState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return HuntForHeroes.Is(state.Setup) ? HuntForHeroes.InfiltratorGap : DontBreathe.Is(state.Setup) ? DontBreathe.InfiltratorGap : null;
+        return HuntForHeroes.Is(state.Setup) ? HuntForHeroes.InfiltratorGap : DontBreathe.Is(state.Setup) ? DontBreathe.InfiltratorGap : FromBelow.Is(state.Setup) ? FromBelow.InfiltratorGap : null;
     }
 }

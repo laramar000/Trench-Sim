@@ -87,6 +87,9 @@ public class ClientCoreTests
         seen.TryAdd(typeof(ShrineToppled), new ShrineToppled("shrine-a1"));
         seen.TryAdd(typeof(PleasuresGiven), new PleasuresGiven(new ModelId("a1"), new ModelId("a2")));
         seen.TryAdd(typeof(CharmUsed), new CharmUsed(new ModelId("a1")));
+        seen.TryAdd(typeof(SamplesHandled), new SamplesHandled(new ModelId("a1"), SampleKind.Take, null, 1, "pit-1"));
+        seen.TryAdd(typeof(PitReacted), new PitReacted(new ModelId("a1")));
+        seen.TryAdd(typeof(PitInjured), new PitInjured(new ModelId("a1"), Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2))));
         seen.TryAdd(typeof(HatredRolled), new HatredRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
         // The High Ground (U174): no bot match plays it here.
         seen.TryAdd(typeof(PriorityChosen), new PriorityChosen(Seat.One, "obj-5"));
@@ -190,7 +193,7 @@ public class ClientCoreTests
         {
             typeof(RollOffResolved), typeof(DashRolled), typeof(SideClimbRolled), typeof(RangedSuccessRolled), typeof(MeleeSuccessRolled),
             typeof(MoraleCheckRolled), typeof(InjuryRolled), typeof(ChargeRolled), typeof(ShootingTargetRolled), typeof(GameLengthRolled),
-            typeof(MineExploded), typeof(TreatRolled),
+            typeof(MineExploded), typeof(TreatRolled), typeof(PitInjured),
         };
         foreach (var e in Matches.Value.SelectMany(m => m.Log))
         {

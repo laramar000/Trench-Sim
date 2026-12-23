@@ -306,6 +306,12 @@ public static class StateHash
             var rf = state.Reinforcing;
             Line(sb, "reinforcing", $"{rf.ReinforcedTurn};" + (rf.Wave is { } w ? $"{w.Limit}:{w.First}:{w.One}:{w.Two}:{w.Last?.ToString() ?? "-"}" : "-"));
         }
+        if (state.Below is { } below)
+        {
+            Line(sb, "samples", $"{string.Join(",", below.Taken)};{string.Join(",", below.Loose.Select(l => $"{l.At}:{l.Count}"))};"
+                + $"{string.Join(",", below.Carried.Select(c => $"{c.Model.Value}:{c.Count}:{c.Stolen}"))};{string.Join(",", below.Extractors.Select(x => x.Value))};"
+                + $"{below.Reacting?.Value ?? "-"};{string.Join(",", below.Injuries.Select(i => $"{i.Model.Value}:{i.Causer?.Value ?? "-"}"))};{below.StartedInPit?.Value ?? "-"}");
+        }
         Optional("relics", !state.RelicClaims.IsEmpty, string.Join(";", state.RelicClaims.Select(c => $"{c.Relic}:{c.Seat}:{c.Model.Value}")));
         Optional("relics.scored", state.RelicsScoredTurn > 0, state.RelicsScoredTurn);
         // U178: Hunt for Heroes. The Marks and Assets are secret until revealed, so only how many were named is written.

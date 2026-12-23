@@ -150,6 +150,9 @@ public enum MineKnown
     Live,
 }
 
+// From Below (U192): samples in a pit, loose, or carried.
+public sealed record SampleShape(string Id, double X, double Y, int Count, bool Carried);
+
 // Relic Hunt (U177): a Reliquary still on the table, and the seat that claimed it this Turn (or null). Drawn only.
 public sealed record RelicShape(string Id, double X, double Y, Seat? ClaimedBy)
 {
@@ -236,10 +239,33 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     // Relic Hunt (U177): the Reliquaries still on the table this Turn.
     public IReadOnlyList<RelicShape> Relics { get; init; } = [];
 
+    // From Below (U192): the samples left in each pit, lying loose, or carried (drawn at the carrier).
+    public IReadOnlyList<SampleShape> Samples { get; init; } = [];
+
     // Bodies (Jason, 2026-11-23): the models Out of Action, each at the last place the table had it (given by the caller's
     // StatusTracker: the server clears it), drawn lying where they fell. Never on the table: nothing selects, blocks or sees
     // by them. Display only.
     public IReadOnlyList<ModelShape> Fallen { get; init; } = [];
+
+    private static List<SampleShape> SamplesOf(MatchState state)
+    {
+        var shapes = new List<SampleShape>();
+        if (!Rules.Core.Scenarios.FromBelow.Is(state.Setup))
+        {
+            return shapes;
+        }
+        foreach (var pit in Rules.Core.Scenarios.FromBelow.Pits(state))
+        {
+            var r = pit.Footprint.Bounds;
+            shapes.Add(new(pit.Id, TableRect.Inches(Rules.Core.Geometry.Length.FromThousandths((r.Min.X.Thousandths + r.Max.X.Thousandths) / 2)),
+                TableRect.Inches(Rules.Core.Geometry.Length.FromThousandths((r.Min.Y.Thousandths + r.Max.Y.Thousandths) / 2)), Rules.Core.Scenarios.FromBelow.SamplesIn(state, pit.Id), false));
+        }
+        var below = state.Below ?? BelowState.Empty;
+        shapes.AddRange(below.Loose.Select((l, i) => new SampleShape($"loose-{i}", TableRect.Inches(l.At.X), TableRect.Inches(l.At.Y), l.Count, false)));
+        shapes.AddRange(below.Carried.Where(c => state.FindModel(c.Model)?.Position is not null)
+            .Select(c => new SampleShape(c.Model.Value, TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.X), TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.Y), c.Count, true)));
+        return shapes;
+    }
 
     // Null when the match has no battlefield yet (before the Welcome, or a setup without a scenario).
     public static BoardScene? Of(MatchState state, Seat? you, ContentNames names, IReadOnlyDictionary<ModelId, Point2>? fallen = null)
@@ -309,6 +335,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
                 ? [.. Rules.Core.Scenarios.RelicHunt.Active(Math.Max(1, state.Turn)).Select(r => new RelicShape(r.Id, TableRect.Inches(r.At.X), TableRect.Inches(r.At.Y),
                     state.RelicClaims.FirstOrDefault(c => c.Relic == r.Id)?.Seat))]
                 : [],
+            Samples = SamplesOf(state),
             MineArea = state.Pending is { Kind: DecisionKind.LayMines } && state.Attacker is { } attacker
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
                 && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking,

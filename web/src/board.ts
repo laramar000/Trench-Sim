@@ -237,6 +237,7 @@ export class Board {
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
     for (const c of scene.caches) this.crate(group, c.x, c.y, c.destroyed, `C${c.id.split('-').pop()}${c.destroyed ? ' x' : ''}`);
     for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
+    for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, 0x7fbf5a, `${s.count}`);
     for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
     this.links(group, scene);
     this.facings(scene);

@@ -56,6 +56,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{SupplyRaidSuffix}"] = Setup(path, maps[SupplyRaidMap], size, SupplyRaid.Definition);
             }
+            // U192: Scenario VIII on its map ("ranged-from-below", "melee-2v2-from-below").
+            all[name + FromBelowSuffix] = Setup(path, maps[FromBelowMap], definition: FromBelow.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{FromBelowSuffix}"] = Setup(path, maps[FromBelowMap], size, FromBelow.Definition);
+            }
             // U177: Scenario III on its map ("ranged-relic-hunt", "melee-2v2-relic-hunt").
             all[name + RelicHuntSuffix] = Setup(path, maps[RelicHuntMap], definition: RelicHunt.Definition);
             foreach (var size in TestSizes)
@@ -143,6 +149,7 @@ public static class ScenarioSetups
             [HighGround.ScenarioId] = HighGround.Definition,
             [SupplyRaid.ScenarioId] = SupplyRaid.Definition,
             [RelicHunt.ScenarioId] = RelicHunt.Definition,
+            [FromBelow.ScenarioId] = FromBelow.Definition,
             [HuntForHeroes.ScenarioId] = HuntForHeroes.Definition,
             [DontBreathe.ScenarioId] = DontBreathe.Definition,
         };
@@ -225,6 +232,8 @@ public static class ScenarioSetups
     public const string SupplyRaidMap = "supply-raid";
     public const string RelicHuntSuffix = "-relic-hunt";
     public const string RelicHuntMap = "relic-hunt";
+    public const string FromBelowSuffix = "-from-below";
+    public const string FromBelowMap = "from-below";
     public const string HuntForHeroesSuffix = "-hunt-for-heroes";
     public const string HuntForHeroesMap = "hunt-for-heroes";
     public const string DontBreatheSuffix = "-dont-breathe";

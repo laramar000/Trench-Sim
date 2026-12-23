@@ -37,11 +37,11 @@ public class MapFileTests
         // High Ground ones (HighGroundTests), since U176 eight Supply Raid ones (SupplyRaidTests), since U177 eight Relic
         // Hunt ones (RelicHuntTests), since U178 eight Hunt for Heroes ones (HuntForHeroesTests), since U179 eight Don't
         // Breathe ones (DontBreatheTests).
-        Assert.Equal(80, all.Count);
+        Assert.Equal(88, all.Count);
         foreach (var (name, setup) in all.Where(s => !s.Key.EndsWith(ScenarioSetups.TrenchWarfareSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.FieldsOfGlorySuffix, StringComparison.Ordinal)
             && !s.Key.EndsWith(ScenarioSetups.GreatWarSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.HighGroundSuffix, StringComparison.Ordinal)
             && !s.Key.EndsWith(ScenarioSetups.SupplyRaidSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.RelicHuntSuffix, StringComparison.Ordinal)
-            && !s.Key.EndsWith(ScenarioSetups.HuntForHeroesSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.DontBreatheSuffix, StringComparison.Ordinal)))
+            && !s.Key.EndsWith(ScenarioSetups.HuntForHeroesSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.DontBreatheSuffix, StringComparison.Ordinal) && !s.Key.EndsWith(ScenarioSetups.FromBelowSuffix, StringComparison.Ordinal)))
         {
             var coded = name.EndsWith(ScenarioSetups.TowersSuffix, StringComparison.Ordinal)
                 ? ClaimNoMansLand.CreateTowersSetup(setup.Models)
@@ -58,7 +58,7 @@ public class MapFileTests
     {
         var maps = MapFiles.LoadFolder(Maps);
         // Since stage S7 with five presets (PresetMapTests).
-        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dont-breathe", "dust", "fields-of-glory", "great-war", "high-ground", "hunt-for-heroes", "relic-hunt", "ruined-village", "shell-holes", "supply-raid", "trench-warfare"],
+        Assert.Equal(["broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dont-breathe", "dust", "fields-of-glory", "from-below", "great-war", "high-ground", "hunt-for-heroes", "relic-hunt", "ruined-village", "shell-holes", "supply-raid", "trench-warfare"],
             maps.Keys.Order(StringComparer.Ordinal));
         string[] trench = [ScenarioSetups.TrenchWarfareMap, "dust", "broken-line"];
         Assert.True(maps[ScenarioSetups.FieldsOfGloryMap].IsFor(FieldsOfGlory.ScenarioId));
@@ -68,7 +68,7 @@ public class MapFileTests
         Assert.True(maps[ScenarioSetups.RelicHuntMap].IsFor(Rules.Core.Scenarios.RelicHunt.ScenarioId));
         Assert.True(maps[ScenarioSetups.HuntForHeroesMap].IsFor(Rules.Core.Scenarios.HuntForHeroes.ScenarioId));
         Assert.True(maps[ScenarioSetups.DontBreatheMap].IsFor(Rules.Core.Scenarios.DontBreathe.ScenarioId));
-        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap && m.Id != ScenarioSetups.GreatWarMap && m.Id != ScenarioSetups.HighGroundMap && m.Id != ScenarioSetups.SupplyRaidMap && m.Id != ScenarioSetups.RelicHuntMap && m.Id != ScenarioSetups.HuntForHeroesMap && m.Id != ScenarioSetups.DontBreatheMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
+        Assert.All(maps.Values.Where(m => !trench.Contains(m.Id) && m.Id != ScenarioSetups.FieldsOfGloryMap && m.Id != ScenarioSetups.GreatWarMap && m.Id != ScenarioSetups.HighGroundMap && m.Id != ScenarioSetups.SupplyRaidMap && m.Id != ScenarioSetups.RelicHuntMap && m.Id != ScenarioSetups.HuntForHeroesMap && m.Id != ScenarioSetups.DontBreatheMap && m.Id != ScenarioSetups.FromBelowMap), m => Assert.True(m.IsFor(ClaimNoMansLand.ScenarioId)));
         Assert.All(trench, id => Assert.True(maps[id].IsFor(Rules.Core.Scenarios.TrenchWarfare.ScenarioId)));
     }
 

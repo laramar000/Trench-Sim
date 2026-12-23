@@ -1409,3 +1409,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 - 2026-12-23: web page text trimmed to that rule (match strip, unit tab, Menu, menus, roster builder). Animations moved
   into the Menu's Settings; Auto-play shows only with `?dev` or `?auto=1`. Online check draws twice a second (two
   software-drawn tables were too slow). `scenarios-check.mjs` not run after the trim.
+- 2026-12-23, Jason set the goal "complete 2" (build the missing scenarios; no approval needed). Official rules site
+  refuses fetches; rules come from trench-companion.com scenario pages plus the community 1.1 changelog (not committed).
+  U192 From Below built (`Scenarios/FromBelow.cs`, command `HandleSamples`, `BelowState`, map `from-below`, tests
+  `FromBelowSoakTests`). Next: Armoured Train (V), Dragon Hunt (VI).

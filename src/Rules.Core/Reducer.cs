@@ -121,6 +121,9 @@ public static class Reducer
             CloudShot x => OnCloudShot(state, x),
             CachesScored x => OnCachesScored(state, x),
             RelicsScored x => OnRelicsScored(state, x),
+            SamplesHandled x => OnSamplesHandled(state, x),
+            PitReacted x => OnPitReacted(state, x),
+            PitInjured x => OnPitInjured(state, x),
             MarkChosen x => OnMarkChosen(state, x),
             AssetChosen x => OnAssetChosen(state, x),
             UnforeseenRolled x => OnUnforeseenRolled(state, x),
@@ -203,6 +206,8 @@ public static class Reducer
         next = LedgesDue(state, e, next);
         next = CharmLapses(next, e);
         next = PitPushes(state, e, next);
+        // From Below (U192): Volatile Reaction, the pits' Injury Rolls and dropped samples.
+        next = PitHazards(state, e, next);
         // Rules 1.1 Call of the Flesh (U187): its first ACTION taken (or its activation over), the lured model is free.
         next = next.Lured is { } lured && (next.ActiveModel != lured || next.Actions != ActionsTaken.None) ? next with { Lured = null } : next;
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
@@ -340,6 +345,132 @@ public static class Reducer
         }
         var field = scenario.Battlefield;
         return Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
+    }
+
+    private static MatchState PitHazards(MatchState before, GameEvent e, MatchState after)
+    {
+        if (!FromBelow.Is(after.Setup))
+        {
+            return after;
+        }
+        var below = after.Below ?? BelowState.Empty;
+        foreach (var carried in below.Carried)
+        {
+            // A carrier taken Out of Action drops its samples where it was (or where the event left it).
+            if (after.FindModel(carried.Model) is { Status: ModelStatus.OutOfAction } && (before.FindModel(carried.Model)?.Position ?? after.FindModel(carried.Model)?.Position) is { } at)
+            {
+                below = below with { Carried = below.Carried.Remove(carried), Loose = below.Loose.Add(new LooseSamples(at, carried.Count)) };
+            }
+        }
+        if (e is ActivationStarted && after.ActiveModel is { } starting)
+        {
+            below = below with { StartedInPit = FromBelow.PitTouched(after, Board.BodyOf(after, after.FindModel(starting)!)!) is null ? null : starting };
+        }
+        // An ACTION newly taken by a model that was in contact when it took it.
+        if (before.ActiveModel is { } actor && (after.Actions & ~before.Actions) != ActionsTaken.None
+            && before.FindModel(actor) is { } acting && FromBelow.InLivePit(before, acting))
+        {
+            below = below with { Reacting = actor };
+        }
+        if (e is ActivationEnded ended && after.FindModel(ended.Model) is { } done && FromBelow.InLivePit(after, done))
+        {
+            below = below with { Injuries = below.Injuries.Add(new PitOwed(done.Id, null)) };
+        }
+        var (moved, cause) = e switch
+        {
+            SamaelBurned s => ((ModelId?)s.Target, (ModelId?)s.Caster),
+            PuppetMoved p => (p.Model, before.Puppet?.Priest),
+            LureMoved l => (l.Model, null),
+            _ => (null, null),
+        };
+        if (moved is { } id && before.FindModel(id) is { } was && after.FindModel(id) is { } now && !FromBelow.InLivePit(before, was) && FromBelow.InLivePit(after, now))
+        {
+            below = below with { Injuries = below.Injuries.Add(new PitOwed(id, cause)) };
+        }
+        return below == (after.Below ?? BelowState.Empty) ? after : after with { Below = below };
+    }
+
+    private static MatchState OnSamplesHandled(MatchState state, SamplesHandled e)
+    {
+        var model = Active(state, e.Model, "A sample ACTION");
+        var other = e.Target is { } t ? state.FindModel(t) : null;
+        var flag = SampleFlag(e.Kind);
+        Require(Enum.IsDefined(e.Kind) && state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(flag), "That ACTION can be taken once per activation.");
+        Require(FromBelow.Refusal(state, model, e.Kind, other, e.Count) is null, "That sample ACTION is not possible.");
+        Require(e.Pit == (e.Kind == SampleKind.Take ? FromBelow.PitWithSamples(state, model) : null), "A sample comes from the pit in contact.");
+        var below = state.Below ?? BelowState.Empty;
+        var vp = 0;
+        switch (e.Kind)
+        {
+            case SampleKind.Take when e.Pit is { } pit:
+                below = WithCarried(below with { Taken = below.Taken.Add(pit), Extractors = below.Extractors.Add(e.Model) }, e.Model, 1, 0);
+                break;
+            case SampleKind.Take:
+                var touched = FromBelow.LooseTouched(state, model).ToHashSet();
+                below = WithCarried(below with
+                {
+                    Loose = [.. below.Loose.Where((_, i) => !touched.Contains(i))],
+                    Extractors = below.Extractors.AddRange(Enumerable.Repeat(e.Model, e.Count)),
+                }, e.Model, e.Count, 0);
+                break;
+            case SampleKind.Secure:
+                vp = e.Count;
+                below = below with { Carried = [.. below.Carried.Where(c => c.Model != e.Model)] };
+                break;
+            default:
+                var from = e.Kind == SampleKind.Give ? e.Model : e.Target!.Value;
+                var to = e.Kind == SampleKind.Give ? e.Target!.Value : e.Model;
+                var held = below.Carried.First(c => c.Model == from);
+                // Samples already stolen from an enemy stay marked as stolen when they change hands.
+                var stolen = e.Kind == SampleKind.Steal ? e.Count : Math.Min(held.Stolen, e.Count);
+                below = below with { Carried = [.. below.Carried.Where(c => c.Model != from)] };
+                if (held.Count > e.Count)
+                {
+                    below = WithCarried(below, from, held.Count - e.Count, held.Stolen - (e.Kind == SampleKind.Steal ? 0 : stolen));
+                }
+                below = WithCarried(below, to, e.Count, stolen);
+                break;
+        }
+        var next = state with { Actions = state.Actions | flag, Below = below };
+        return vp == 0 ? next : TurnRules.WithSeat(next, model.Seat, next.SeatFor(model.Seat) with { VictoryPoints = next.SeatFor(model.Seat).VictoryPoints + vp });
+    }
+
+    private static BelowState WithCarried(BelowState below, ModelId model, int count, int stolen)
+    {
+        var held = below.Carried.FirstOrDefault(c => c.Model == model);
+        var rest = below.Carried.Where(c => c.Model != model);
+        return below with { Carried = [.. rest.Append(new CarriedSamples(model, held.Count + count, held.Stolen + stolen)).OrderBy(c => c.Model.Value, StringComparer.Ordinal)] };
+    }
+
+    internal static ActionsTaken SampleFlag(SampleKind kind) => kind switch
+    {
+        SampleKind.Take => ActionsTaken.TakeSample,
+        SampleKind.Give or SampleKind.Collect => ActionsTaken.TradeSample,
+        SampleKind.Steal => ActionsTaken.StealSample,
+        _ => ActionsTaken.SecureSample,
+    };
+
+    private static MatchState OnPitReacted(MatchState state, PitReacted e)
+    {
+        Require(state.Below?.Reacting == e.Model && state.InProgress is null && state.Pending is null, "No Volatile Reaction is owed.");
+        var next = state with { Below = state.Below! with { Reacting = null } };
+        var model = state.FindModel(e.Model)!;
+        return model.Status == ModelStatus.OutOfAction ? next
+            : TurnRules.WithModel(next, model with { BloodMarkers = Math.Min(BloodMarkers.Max, model.BloodMarkers + 1) });
+    }
+
+    private static MatchState OnPitInjured(MatchState state, PitInjured e)
+    {
+        Require(state.Below is { Injuries: [var head, ..] } && head.Model == e.Model && state.InProgress is null && state.Pending is null,
+            "Only the next model a pit holds makes its Injury Roll.");
+        var model = state.FindModel(e.Model)!;
+        var profile = state.Setup!.ProfileOf(e.Model)!;
+        Require(e.Injury.NetDice == 0 && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([profile.Armour])
+            && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down), "A pit's Injury Roll is plain, against the model's armour.");
+        Require(e.Tough == ToughSaves(state, model, e.Injury.Outcome) && e.Spared == MementoSaves(state, model, e.Injury.Outcome)
+            && e.Warded == Wards(state, model, e.ResultMarkers), "The model's own rules apply to the pit's Injury Roll.");
+        var hurt = Hurt(model, e.Result, Math.Min(BloodMarkers.Max, model.BloodMarkers + e.PlacedMarkers), e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        return TurnRules.WithModel(state with { Below = state.Below! with { Injuries = state.Below!.Injuries.RemoveAt(0) } }, hurt);
     }
 
     private static MatchState OnCannonPushed(MatchState state, CannonPushed e)

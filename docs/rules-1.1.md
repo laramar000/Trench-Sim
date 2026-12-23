@@ -157,3 +157,7 @@ enough, the item is flagged, not guessed.
 
 Patrons, the Campaign Phase, promotions, skills and campaign glory-item rules are not modelled (the build plays single
 games). Glory items that a single game uses keep their entries in the roster data, changed in stage 4.
+
+## Scenarios built after the 1.1 update
+
+- VIII From Below (U192): built. Source: a public compendium page and the community 1.0.2-to-1.1 changelog.

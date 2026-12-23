@@ -1088,6 +1088,9 @@ public static partial class TurnSequence
                 run.Emit(new MartyrdomTriggered(c.Model, hit, close));
                 break;
             }
+            case HandleSamples c:
+                ExecuteSample(run, c);
+                break;
             case TakeSelfAction c:
                 run.Emit(new SelfActionDeclared(c.Model, c.Action) { Target = c.Target, Movers = c.Movers });
                 Offer(run);
@@ -1835,6 +1838,53 @@ public static partial class TurnSequence
         var charge = Scenarios.DontBreathe.ChargeOf(state, c.Model)!;
         var bunker = Scenarios.DontBreathe.Bunkers(state).First(b => b.Id == charge.Bunker);
         run.Emit(new DemoDetonated(c.Model, charge.Bunker, Scenarios.DontBreathe.NearBunker(state, bunker)));
+    }
+
+    private static void AdvancePit(Run run, MatchState s, IDiceSource dice)
+    {
+        var owed = s.Below!.Injuries[0];
+        var model = s.FindModel(owed.Model)!;
+        var injury = InjuryRoll.Roll(dice, 0, 0, [s.Setup!.ProfileOf(model.Id)!.Armour], model.Status == ModelStatus.Down);
+        var hit = new PitInjured(model.Id, injury)
+        {
+            Tough = Reducer.ToughSaves(s, model, injury.Outcome),
+            Spared = Reducer.MementoSaves(s, model, injury.Outcome),
+        };
+        run.Emit(hit with { Warded = Reducer.Wards(s, model, hit.ResultMarkers) });
+        var after = run.State;
+        if (after.Phase != Phase.Ended && after.FindModel(model.Id)!.Status == ModelStatus.OutOfAction && !Reducer.HasModelOnBattlefield(after, model.Seat))
+        {
+            run.Emit(new MatchEnded(model.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+        }
+    }
+
+    private static Rejection? ValidateSample(MatchState state, HandleSamples c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!Enum.IsDefined(c.Kind))
+        {
+            return new(ReasonCode.InvalidChoice, "That is not one of the choices on offer.", Scenarios.FromBelow.Ref);
+        }
+        if (state.Actions.HasFlag(Reducer.SampleFlag(c.Kind)))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "That ACTION can be taken only once per activation.", RefActions);
+        }
+        var other = c.Target is { } t ? state.FindModel(t) : null;
+        if (c.Target is not null && other is null)
+        {
+            return new(ReasonCode.UnknownModel, "There is no such model.", Scenarios.FromBelow.Ref);
+        }
+        return Scenarios.FromBelow.Refusal(state, actor!, c.Kind, other, c.Count) is { } why ? new(ReasonCode.NotACandidate, why, Scenarios.FromBelow.Ref) : null;
+    }
+
+    private static void ExecuteSample(Run run, HandleSamples c)
+    {
+        var s = run.State;
+        var pit = c.Kind == SampleKind.Take ? Scenarios.FromBelow.PitWithSamples(s, s.FindModel(c.Model)!) : null;
+        run.Emit(new SamplesHandled(c.Model, c.Kind, c.Target, c.Count, pit));
     }
 
     private static void AdvanceExplosion(Run run, MatchState s, IDiceSource dice)

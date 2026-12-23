@@ -226,6 +226,12 @@ public sealed record TakeSelfAction(Seat Seat, ModelId Model, SelfActionKind Act
 // than the D6 rolled (its own place: it stays).
 public sealed record PullStrings(Seat Seat, Point2 At) : Command;
 
+// From Below (U192): a sample ACTION: Count markers taken, passed to or from Target, stolen or secured.
+public sealed record HandleSamples(Seat Seat, ModelId Model, SampleKind Kind, int Count) : Command
+{
+    public ModelId? Target { get; init; }
+}
+
 // Rules 1.1 (U149): answers the SplitTarget decision (asked once the Temporal Assassin's Charge Bonus is rolled): it splits
 // through time, Target its second target (a model it could have chosen for the Charge).
 public sealed record NameSplitTarget(Seat Seat, ModelId Target) : Command;

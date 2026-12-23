@@ -40,6 +40,10 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
         [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall];
 
+    // U192: Scenario VIII, From Below (rules 1.1).
+    private static readonly ImmutableArray<GloriousDeed> BelowDeeds =
+        [GloriousDeed.ForScience, GloriousDeed.IchorFrenzy, GloriousDeed.SadisticWretch, GloriousDeed.SplashBack, GloriousDeed.VialThief];
+
     // U179: Scenario X, Don't Breathe (p. 189). Deep Breaths is not built: moving into a Gas Cloud's 6" only places a
     // BLOOD MARKER as a model activates, which never takes a model Out of Action by itself.
     private static readonly ImmutableArray<GloriousDeed> BreatheDeeds =
@@ -92,6 +96,11 @@ public static class Deeds
         GloriousDeed.CastThemDown => "Cast Them Down",
         GloriousDeed.ProtectTheRelic => "Protect the Relic",
         GloriousDeed.RelicHunter => "Relic Hunter",
+        GloriousDeed.ForScience => "For Science",
+        GloriousDeed.IchorFrenzy => "Ichor Frenzy",
+        GloriousDeed.SadisticWretch => "Sadistic Wretch",
+        GloriousDeed.VialThief => "Vial Thief",
+        GloriousDeed.SplashBack => "Splash Back",
         GloriousDeed.Sniper => "Sniper",
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
@@ -134,6 +143,11 @@ public static class Deeds
         GloriousDeed.CastThemDown => "a model takes an enemy model Down by a ledge and it Falls 3\" or more",
         GloriousDeed.ProtectTheRelic => "a model takes Out of Action an enemy model within 1\" of a Reliquary",
         GloriousDeed.RelicHunter => "one model claims two different Reliquaries",
+        GloriousDeed.ForScience => "one model takes three Ichor Samples",
+        GloriousDeed.IchorFrenzy => "a model takes a sample while wholly within the enemy Deployment Zone",
+        GloriousDeed.SadisticWretch => "an enemy forced into an Ichor Pit is taken Out of Action",
+        GloriousDeed.VialThief => "a sample stolen from an enemy is secured",
+        GloriousDeed.SplashBack => "a model that began its activation in a pit takes an enemy Out of Action with a Melee Attack",
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
@@ -158,8 +172,16 @@ public static class Deeds
         RelicHunt.ScenarioId => RelicDeeds,
         HuntForHeroes.ScenarioId => HuntDeeds,
         DontBreathe.ScenarioId => BreatheDeeds,
+        FromBelow.ScenarioId => BelowDeeds,
         _ => [],
     };
+
+    // Ichor Frenzy (U192): the whole base inside the enemy's Deployment Zone.
+    private static bool WhollyInEnemyZone(MatchState state, ModelState model) =>
+        Board.ScenarioOf(state) is { } scenario && state.SeatFor(model.Seat.Opponent()).ZoneId is { } zoneId
+        && scenario.Battlefield.Zone(zoneId) is { } zone && Board.BodyOf(state, model) is { } body
+        && body.Centre.X - body.Radius >= zone.Area.Bounds.Min.X && body.Centre.X + body.Radius <= zone.Area.Bounds.Max.X
+        && body.Centre.Y - body.Radius >= zone.Area.Bounds.Min.Y && body.Centre.Y + body.Radius <= zone.Area.Bounds.Max.Y;
 
     // The deeds state after an event (applied to before, giving after), with any deed it completed owed.
     internal static MatchState Track(MatchState before, GameEvent e, MatchState after)
@@ -283,6 +305,30 @@ public static class Deeds
                 }
             }
         }
+        // U192, From Below.
+        if (e is SamplesHandled handled && before.FindModel(handled.Model) is { } handler)
+        {
+            if (handled.Kind == SampleKind.Take)
+            {
+                if (after.Below!.Extractors.Count(x => x == handled.Model) >= FromBelow.ForScienceAt)
+                {
+                    Complete(GloriousDeed.ForScience, handler.Seat, handled.Model);
+                }
+                if (WhollyInEnemyZone(before, handler))
+                {
+                    Complete(GloriousDeed.IchorFrenzy, handler.Seat, handled.Model);
+                }
+            }
+            if (handled.Kind == SampleKind.Secure && before.Below!.Carried.Any(c => c.Model == handled.Model && c.Stolen > 0))
+            {
+                Complete(GloriousDeed.VialThief, handler.Seat, handled.Model);
+            }
+        }
+        if (e is PitInjured && before.Below is { Injuries: [{ Causer: { } forcer } forced, ..] } && after.FindModel(forced.Model) is { Status: ModelStatus.OutOfAction } lost
+            && after.FindModel(forcer) is { } wretch && wretch.Seat != lost.Seat)
+        {
+            Complete(GloriousDeed.SadisticWretch, wretch.Seat, forcer);
+        }
         // U175 Back to the Mud: the Fall off an Objective's ledge that an enemy model caused took the model Out of Action.
         if (e is ModelFell fell && before.LedgeFall is { OnObjective: true, Cause: { } cause } ledge && ledge.Model == fell.Model
             && after.FindModel(fell.Model) is { Status: ModelStatus.OutOfAction } && after.FindModel(cause) is { } causer)
@@ -395,6 +441,10 @@ public static class Deeds
                     if (attack.Kind == AttackKind.Melee && deeds.Contains(GloriousDeed.PoisonousRage) && DontBreathe.Breathes(before, attacker))
                     {
                         Complete(GloriousDeed.PoisonousRage, attacker.Seat, attacker.Id);
+                    }
+                    if (attack.Kind == AttackKind.Melee && active && before.Below?.StartedInPit == attacker.Id && attacker.Seat != hurt.Seat)
+                    {
+                        Complete(GloriousDeed.SplashBack, attacker.Seat, attacker.Id);
                     }
                     if (attack.Kind == AttackKind.Melee && attack.DiveAttack)
                     {

@@ -120,6 +120,10 @@ public enum ActionsTaken : long
     LightOfSamael = 1L << 31, // rules 1.1 Light of Samael, a Cast Spell ACTION (U182)
     CharmOfAcedia = 1L << 32, // rules 1.1 Charm of Acedia, a Cast Spell ACTION (U184)
     CallOfTheFlesh = 1L << 33, // rules 1.1 Call of the Flesh, a Cast Spell ACTION (U187)
+    TakeSample = 1L << 34,   // From Below sample ACTIONS (U192)
+    TradeSample = 1L << 35,
+    StealSample = 1L << 36,
+    SecureSample = 1L << 37,
 }
 
 public enum RollStage
@@ -383,6 +387,9 @@ public sealed record MatchState
     // Relic Hunt (U177): the Reliquaries claimed this Turn (cleared when a Turn starts); RelicsScoredTurn the last Turn
     // whose claims have scored.
     public ImmutableArray<RelicClaim> RelicClaims { get; init; } = [];
+
+    // From Below (U192): the samples; null until something happens to them.
+    public BelowState? Below { get; init; }
     public int RelicsScoredTurn { get; init; }
 
     // Hunt for Heroes (U178): the last Turn whose Unforeseen Event roll was made; the last Turn Rising Fog and Rain, Mud

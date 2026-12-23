@@ -15,7 +15,7 @@ export interface Point { id: string; x: number; y: number }
 export interface Scene {
   width: number; depth: number; zones: Zone[]; terrain: Terrain[]; models: Model[]; fallen: Model[];
   mines: (Point & { radius: number; known: string })[]; craters: (Point & { radius: number; depth: number })[];
-  gasClouds: (Point & { reach: number })[]; caches: (Point & { destroyed: boolean })[]; relics: Point[];
+  gasClouds: (Point & { reach: number })[]; caches: (Point & { destroyed: boolean })[]; relics: Point[]; samples: (Point & { count: number; carried: boolean })[];
   shrines: (Point & { radius: number; seat: string })[]; links: { one: string; two: string }[];
 }
 

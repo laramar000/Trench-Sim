@@ -41,6 +41,10 @@ public sealed record ScenarioRules(
         {
             return HuntForHeroesRules(setup, hunt);
         }
+        if (setup?.Scenario is not null && FromBelow.Is(setup))
+        {
+            return FromBelowRules(setup);
+        }
         if (setup?.Scenario is not null && RelicHunt.Is(setup))
         {
             return RelicHuntRules(setup);
@@ -172,6 +176,31 @@ public sealed record ScenarioRules(
             "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U177).",
             "A Reliquary is a point; within 1\" is measured from the model's base (U177).",
             "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U192: Scenario VIII.
+    private static ScenarioRules FromBelowRules(MatchSetup setup) => new(
+        FromBelow.ScenarioId,
+        "From Below (Scenario VIII)",
+        FromBelow.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            $"Three Ichor Pits, Difficult terrain, each holding {FromBelow.SamplesPerPit} samples.",
+            "While a pit holds samples: a model touching it that takes an ACTION takes 1 BLOOD MARKER after it; one that ends its activation touching it, or is forced into it, takes an Injury Roll.",
+            "Sample ACTIONS, no roll: take from a pit or the ground, trade with a friend touching, steal from a Down enemy touching, secure at a Deployment Zone's table edge (1 VP each).",
+            "A model taken Out of Action drops its samples where it was. INFILTRATORS setting up by their own rule keep 6\" from the pits.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield, or that flees, loses at once.",
+        ],
+        [
+            "The table is a fixed layout with the pits on the centre line; the terrain roll-off is not played (U192).",
+            "Touching a pit means the base overlaps or meets it (U192).",
             DeedsCounted,
         ]);
 

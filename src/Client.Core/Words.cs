@@ -110,6 +110,32 @@ public static class Words
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
     }
 
+    // From Below (U192): the sample ACTIONS.
+    public static string Sample(SampleKind kind, string? other, int count) => kind switch
+    {
+        SampleKind.Take => "Take Sample",
+        SampleKind.Give => $"Give {count} to {other}",
+        SampleKind.Collect => $"Take {count} from {other}",
+        SampleKind.Steal => $"Steal {count} from {other}",
+        _ => $"Secure {count}",
+    };
+
+    public static string SampleTip(SampleKind kind) => kind switch
+    {
+        SampleKind.Take => "An ACTION, no roll: take a sample from the pit or the ground.",
+        SampleKind.Secure => "An ACTION, no roll: 1 VP for each sample.",
+        _ => "An ACTION, no roll: samples change hands.",
+    };
+
+    public static string Sampled(SampleKind kind, ModelId? target, int count) => kind switch
+    {
+        SampleKind.Take => count == 1 ? "takes a sample" : $"takes {count} samples",
+        SampleKind.Give => $"gives {count} to {target}",
+        SampleKind.Collect => $"takes {count} from {target}",
+        SampleKind.Steal => $"steals {count} from {target}",
+        _ => $"secures {count}",
+    };
+
     // Roster stage R6b/R6e (U118, U121): the ACTIONS of TakeSelfAction, for the log, the dice popup and the notes.
     public static string SelfAction(SelfActionKind action) => action switch
     {

@@ -84,6 +84,8 @@ public static class CommandParser
             "asset" => new ChooseAsset(seat, One(args) == "none" ? null : Model(One(args))),
             "cache" => new PlaceCache(seat, Point(One(args))),
             "claim" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.ClaimRelic),
+            "sample" => new HandleSamples(seat, Model(Arg(args, 0)), Enum.Parse<SampleKind>(Arg(args, 1), ignoreCase: true), int.Parse(Arg(args, 2), CultureInfo.InvariantCulture))
+                { Target = args.Length > 3 ? Model(Arg(args, 3)) : null },
             "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
             "raid" => new AttackCache(seat, Model(Arg(args, 0)), Arg(args, 1), Arg(args, 2).ToLowerInvariant() switch
             {

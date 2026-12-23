@@ -213,6 +213,21 @@ public sealed class Bot(Random rng)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.ClaimRelic);
         }
+        // From Below (U192): handle samples whenever it can (no trading: it would only pass them round).
+        if (Rules.Core.Scenarios.FromBelow.Is(state.Setup))
+        {
+            foreach (var kind in new[] { SampleKind.Secure, SampleKind.Take, SampleKind.Steal })
+            {
+                foreach (var other in kind == SampleKind.Steal ? state.Models.Where(m => m.Seat != seat).Cast<ModelState?>() : [null])
+                {
+                    var count = Rules.Core.Scenarios.FromBelow.Available(state, model, kind, other);
+                    if (count > 0 && !state.Actions.HasFlag(kind == SampleKind.Secure ? ActionsTaken.SecureSample : kind == SampleKind.Take ? ActionsTaken.TakeSample : ActionsTaken.StealSample))
+                    {
+                        yield return new HandleSamples(seat, model.Id, kind, count) { Target = other?.Id };
+                    }
+                }
+            }
+        }
         // Roster stage R5h (U113): a model with a Medi-kit treats itself or a friend first, when it can (no random
         // numbers are drawn here, so setups without one play as before).
         if (profile.Treats && !state.Actions.HasFlag(ActionsTaken.Treat))
@@ -605,6 +620,22 @@ public sealed class Bot(Random rng)
             && Rules.Core.Scenarios.RelicHunt.Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id)).Select(r => r.At).ToList() is { Count: > 0 } relics)
         {
             return relics.OrderBy(r => Distance2(r, model.Position!.Value)).First();
+        }
+        // From Below (U192): a carrier heads for the nearer table edge, others for a pit that still has samples.
+        if (Rules.Core.Scenarios.FromBelow.Is(state.Setup) && rng.Next(100) < 70)
+        {
+            var at = model.Position!.Value;
+            if (Rules.Core.Scenarios.FromBelow.Carried(state, model.Id) > 0)
+            {
+                var width = scenario.Battlefield.Width;
+                return new Point2(at.X.Thousandths * 2 < width.Thousandths ? Length.Zero : width, at.Y);
+            }
+            var pits = Rules.Core.Scenarios.FromBelow.Pits(state).Where(p => Rules.Core.Scenarios.FromBelow.SamplesIn(state, p.Id) > 0)
+                .Select(p => new Point2(Length.FromThousandths(p.Footprint.Bounds.Min.X.Thousandths - 400), Length.FromThousandths((p.Footprint.Bounds.Min.Y.Thousandths + p.Footprint.Bounds.Max.Y.Thousandths) / 2))).ToList();
+            if (pits.Count > 0)
+            {
+                return pits.OrderBy(p => Distance2(p, at)).First();
+            }
         }
         // Don't Breathe (U179): a model still carrying its Demo Charge heads for the nearest Bunker most of the time.
         if (Rules.Core.Scenarios.DontBreathe.Is(state.Setup) && Rules.Core.Scenarios.DontBreathe.HasCharge(state, model)
