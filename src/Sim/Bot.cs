@@ -809,7 +809,7 @@ public sealed class Bot(Random rng)
     }
 
     // From the edge nearest another top straight across the gap (U198).
-    private static IEnumerable<ImmutableArray<Point2>> JumpPaths(Battlefield field, Point2 from, Length radius)
+    internal static IEnumerable<ImmutableArray<Point2>> JumpPaths(Battlefield field, Point2 from, Length radius)
     {
         if (Towers.TowerAt(field, from) is not { } on)
         {
@@ -829,7 +829,7 @@ public sealed class Bot(Random rng)
 
     // Paths up or down a ladder: from the ground to a ladder's foot, up to its top and one step on; or from a platform
     // to a ladder's top, down to its foot and one step away.
-    private static IEnumerable<ImmutableArray<Point2>> ClimbPaths(Battlefield field, Point2 from, Length radius)
+    internal static IEnumerable<ImmutableArray<Point2>> ClimbPaths(Battlefield field, Point2 from, Length radius)
     {
         var on = Towers.TowerAt(field, from);
         var paths = new List<ImmutableArray<Point2>>();

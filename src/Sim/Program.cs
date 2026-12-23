@@ -2,6 +2,21 @@ using Sim;
 
 // dotnet run --project src/Sim -- --seed 42
 // dotnet run --project src/Sim -- --seeds 1-20 [--melee | --content path] [--max-commands n] [--events]
+// dotnet run --project src/Sim -- --duel 20 [name part]   (the smarter computer player against the plain bot, every scenario)
+if (args is ["--duel", var games, ..])
+{
+    var folder = Path.GetDirectoryName(Content.DefaultPath())!;
+    var ok = true;
+    foreach (var (name, setup) in ScenarioSetups.FromFolder(folder).Where(s => !ScenarioSetups.TestSizes.Any(n => s.Key.Contains($"-{n}v{n}", StringComparison.Ordinal)))
+        .Where(s => args.Length < 3 || s.Key.Contains(args[2], StringComparison.Ordinal)))
+    {
+        var score = Duel.Play(name, setup, Content.Load(name.StartsWith("melee", StringComparison.Ordinal) ? Content.MeleePath() : Content.DefaultPath()), int.Parse(games));
+        Console.WriteLine(score);
+        ok &= score.Unfinished.Count == 0;
+    }
+    return ok ? 0 : 1;
+}
+
 var seedFrom = 1;
 var seedTo = 1;
 var path = Content.DefaultPath();
