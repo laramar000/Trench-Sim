@@ -1297,7 +1297,7 @@ def heaps():
     mound("pile", pile, 9, 1.0).node("pile")
 
 
-def rough_patch(name, seed):
+def rough_patch(name, seed, tex="scree"):
     """A yard and a half of ground broken up by shelling: an uneven sheet of brick and mud just proud of the earth. Models stand on
     the ground itself, so it stays thin, and its edge is torn so two side by side run together."""
     r = random.Random(seed)
@@ -1317,7 +1317,7 @@ def rough_patch(name, seed):
     for i in range(n):
         for j in range(n):
             q = [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)]
-            uv = [atlas.uv("scree", v[0] / 2 + 0.5, 0.5 - v[2] / 2) for v in q]
+            uv = [atlas.uv(tex, v[0] / 2 + 0.5, 0.5 - v[2] / 2) for v in q]
             shade = [0.62 if v[1] < 0.01 else 0.8 + v[1] * 4 for v in q]
             for tri in ((0, 1, 2), (0, 2, 3)):
                 p.face([q[k] for k in tri], [uv[k] for k in tri], [shade[k] for k in tri])
@@ -1897,7 +1897,7 @@ def coverings():
             for _ in range(3):
                 stone_faces(p, [[(a * 0.16 + x, b * 0.12 + y, c * 0.05 - 0.03) for a, b, c in f] for x, y in ((r.random() - 0.5, 0.2 + r.random() * 0.6),) for f in lump(0.5, r.randint(1, 99), (1, 0.8, 0.9), 0.3, 1, 0.3)], "rock", 0, 0.9)
         p.node(f"face_{name}")
-    for name, tex, bump in (("flags", "flags", 0.0), ("cobbles", "cobbles", 0.0), ("slab", "slab", 0.0), ("mosaic", "mosaic", 0.0), ("plate", "plate", 0.0), ("earth", "earth", 0.03), ("turf", "turf", 0.035), ("churned", "churned", 0.05)):
+    for name, tex, bump in (("flags", "flags", 0.0), ("cobbles", "cobbles", 0.0), ("slab", "slab", 0.0), ("mosaic", "mosaic", 0.0), ("plate", "plate", 0.0), ("earth", "earth", 0.03), ("turf", "turf", 0.035), ("churned", "churned", 0.05), ("snow", "snow", 0.0), ("ash", "ash", 0.0), ("soot", "soot", 0.0)):
         p = Piece()
         n = 5 if bump else 1
         jag = {(i, j): 0 if i in (0, n) or j in (0, n) else (r.random() - 0.5) * bump for i in range(n + 1) for j in range(n + 1)}
@@ -2629,6 +2629,8 @@ def beyond():
 
 other_walls()
 coverings()
+for i, seed in enumerate((511, 512)):
+    rough_patch(f"torn_{i}", seed, "churned")
 parapets()
 graves()
 bones()

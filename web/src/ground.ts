@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { spread } from './dress';
+import { spread } from './spread';
+import { THEMES, type Theme } from './theme';
 
 // The High graphics ground: churned mud with wheel ruts, boot prints, stones and standing water, painted in code at the
 // same square-texel density as the rest of the art. Puddles are smooth and dark, so they mirror the sky. Decoration
@@ -25,10 +26,11 @@ function lattice(roll: () => number, px: number, py: number): (x: number, y: num
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** A mud picture `width` x `depth` inches. With `tile` it repeats without a seam and has no ruts (for the land round the table). */
-export function mud(width: number, depth: number, tile = false): Mud {
-  const key = `${width}x${depth}${tile ? 't' : ''}`;
+export function mud(width: number, depth: number, tile = false, theme: Theme = THEMES.mud): Mud {
+  const key = `${width}x${depth}${tile ? 't' : ''}${theme === THEMES.mud ? '' : ` ${theme.name}`}`;
   const kept = made.get(key);
   if (kept) return kept;
+  if (made.size > 6) { for (const old of made.values()) { old.map.dispose(); old.rough.dispose(); old.normal.dispose(); } made.clear(); }
   const roll = spread(`mud-${key}`);
   const w = Math.min(1280, Math.round(width * PER_INCH)), h = Math.min(1280, Math.round(depth * PER_INCH));
   const height = new Float32Array(w * h), water = new Float32Array(w * h);
@@ -96,7 +98,7 @@ export function mud(width: number, depth: number, tile = false): Mud {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       const wet = pool(x, y) * 0.78 + poolEdge(x, y) * 0.22 + (0.52 - height[i]) * 0.45;
-      water[i] = smooth(0.63, 0.67, wet);
+      water[i] = smooth(theme.wet, theme.wet + 0.04, wet);
     }
   }
   const canvas = (paint: (i: number, out: Uint8ClampedArray, o: number, x: number, y: number) => void) => {
@@ -110,14 +112,19 @@ export function mud(width: number, depth: number, tile = false): Mud {
     t.anisotropy = 8;
     return t;
   };
-  const tint = octave(6), speck = octave(0.09);
+  const tint = octave(6), speck = octave(0.09), lie = octave(4), lieEdge = octave(0.7);
+  // Snow, ash or soot lies in drifts: thick in some patches, trodden through in others, never on open water.
+  const fallen = (i: number, x: number, y: number) => theme.cover ? smooth(1 - theme.cover - 0.1, 1 - theme.cover + 0.12, lie(x, y) * 0.5 + lieEdge(x, y) * 0.22 + height[i] * 0.62 - 0.12) * (1 - water[i]) : 0;
   const map = canvas((i, out, o, x, y) => {
     const v = 0.58 + (height[i] - 0.5) * 0.9 + (speck(x, y) - 0.5) * 0.35, warm = tint(x, y);
     // Three muds (umber, ochre clay, grey silt), mixed by patch, darkened as they get wet, then stepped like a painted picture.
-    let r = (86 + 26 * warm) * v + 8, g = (64 + 18 * warm) * v + 7, b = (43 + 8 * warm) * v + 6;
-    if (stone[i]) { r = 70 + 50 * v; g = 66 + 46 * v; b = 58 + 40 * v; }
+    let r = (theme.soil[0] + theme.warm[0] * warm) * v + 8, g = (theme.soil[1] + theme.warm[1] * warm) * v + 7, b = (theme.soil[2] + theme.warm[2] * warm) * v + 6;
+    if (stone[i]) { r = theme.stone[0] * (1 + 0.7 * v); g = theme.stone[1] * (1 + 0.7 * v); b = theme.stone[2] * (1 + 0.7 * v); }
     const damp = smooth(0.55, 0.3, height[i]) * 0.3 + water[i] * 0.55;
     r *= 1 - damp; g *= 1 - damp; b *= 1 - damp * 0.9;
+    if (water[i] > 0) { r += (theme.water[0] - r) * water[i] * 0.6; g += (theme.water[1] - g) * water[i] * 0.6; b += (theme.water[2] - b) * water[i] * 0.6; }
+    const cover = fallen(i, x, y), lay = 0.8 + 0.4 * v;
+    if (cover > 0) { r += (theme.fall[0] * lay - r) * cover; g += (theme.fall[1] * lay - g) * cover; b += (theme.fall[2] * lay - b) * cover; }
     const step = (c: number) => Math.round(c / 7) * 7;
     out[o] = step(r); out[o + 1] = step(g); out[o + 2] = step(b);
   });
@@ -125,7 +132,7 @@ export function mud(width: number, depth: number, tile = false): Mud {
   map.magFilter = THREE.NearestFilter;
   const rough = canvas((i, out, o, x, y) => {
     const dry = 0.93 - smooth(0.55, 0.3, height[i]) * 0.35 + (speck(x, y) - 0.5) * 0.12;
-    out[o] = out[o + 1] = out[o + 2] = 255 * (dry + (0.05 - dry) * water[i]);
+    out[o] = out[o + 1] = out[o + 2] = 255 * (dry + (Math.max(0.05, theme.gloss) - dry) * water[i]);
   });
   const level = (x: number, y: number) => { const i = ((y + h) % h) * w + ((x + w) % w); return height[i] * (1 - water[i]) + 0.4 * water[i]; };
   const normal = canvas((_i, out, o, x, y) => {

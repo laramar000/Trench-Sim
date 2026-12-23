@@ -62,7 +62,9 @@ function made(seed, size = 48, cell = 8) {
   return { id: `made-${seed}`, width: size, height: size, zones: [], objectives: [], terrain };
 }
 
+const extra = value('--maps');   // a folder of generated battlefields to draw as well
 const tables = [
+  ...(extra ? fs.readdirSync(extra).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(extra, f), 'utf8'))) : []),
   ...fs.readdirSync(path.join(root, 'content/maps')).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(root, 'content/maps', f), 'utf8'))),
   ...[1, 2, 3, 4, 5, 6].map((n) => made(n)),
 ].filter((m) => !only || only.some((o) => (o.endsWith('*') ? m.id.startsWith(o.slice(0, -1)) : m.id === o)));
@@ -87,6 +89,8 @@ try {
     if (board.high !== high) await board.setGraphics(high);
     await board.load();
     board.renderer.setAnimationLoop(null);
+    window.dressReport = null;
+    if (board.kit) { const { dressReport } = await import('/src/build.ts'); window.dressReport = (s) => dressReport(board.kit, s); }
     window.frames = (n) => { for (let i = 0; i < n; i++) { board.controls.update(); board.draw(); } };
   }, high);
   await page.waitForTimeout(1500);
@@ -102,10 +106,11 @@ try {
       r.info.autoReset = false; r.info.reset();
       r.shadowMap.autoUpdate = false; window.frames(1);
       const out = { built, calls: r.info.render.calls, triangles: r.info.render.triangles };
-      const dress = window.dressReport?.(s);
-      return { ...out, dress };
+      const dress = window.dressReport?.(s), again = window.dressReport?.(s);
+      return { ...out, dress, same: dress?.sum === again?.sum };
     }, s);
-    console.log(`${map.id.padEnd(28)} ${String(found.calls).padStart(4)} calls ${String(found.triangles).padStart(8)} triangles, built in ${found.built.toFixed(0)} ms${found.dress ? `, ${found.dress.theme}: ${found.dress.made.join(' ')}` : ''}`);
+    console.log(`${map.id.padEnd(28)} ${String(found.calls).padStart(4)} calls ${String(found.triangles).padStart(8)} triangles, built in ${found.built.toFixed(0)} ms${found.dress ? `, ${found.dress.theme}, ${new Set(found.dress.pieces.map((p) => p.set)).size} sets for ${found.dress.pieces.length} pieces` : ''}`);
+    if (flag('--sets') && found.dress) for (const p of found.dress.pieces) console.log(`   ${p.id.padEnd(22)} ${p.set.padEnd(22)} ${String(p.triangles).padStart(6)} triangles, drawn in ${p.squashed.toFixed(2)}`);
     seen.set(map.id, found);
     if (shots) {
       fs.mkdirSync(shots, { recursive: true });
@@ -125,6 +130,18 @@ try {
       }
     }
   }
+  const pieces = [...seen].flatMap(([map, f]) => (f.dress?.pieces ?? []).map((p) => ({ ...p, map })));
+  const say = (list, what) => list.slice(0, 6).map((p) => `${p.map}/${p.id} (${p.set}) ${what(p).toFixed(3)}`).join(', ');
+  const out = pieces.filter((p) => p.out > 0.12), over = pieces.filter((p) => p.over > 0.01), empty = pieces.filter((p) => p.triangles < 12);
+  check('every piece is dressed inside its footprint', out.length === 0, say(out, (p) => p.out));
+  check('and under its height', over.length === 0, say(over, (p) => p.over));
+  check('and is not empty', pieces.length > 0 && empty.length === 0, say(empty, (p) => p.triangles));
+  check('the same layout is always dressed the same', [...seen.values()].every((f) => f.same));
+  check('different layouts are dressed differently', new Set([...seen.values()].map((f) => f.dress?.sum)).size === seen.size);
+  const used = new Map();
+  for (const p of pieces) used.set(p.set, (used.get(p.set) ?? 0) + 1);
+  console.log(`${used.size} sets used: ${[...used].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(', ')}`);
+  console.log(`themes: ${[...seen].map(([m, f]) => `${m} ${f.dress?.theme}`).join(', ')}`);
   check('no script or shader errors', problems.length === 0, problems.slice(0, 3).join(' | '));
 } finally {
   await browser?.close();
