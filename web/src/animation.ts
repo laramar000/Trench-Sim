@@ -266,7 +266,8 @@ export class Animator {
           break;
         case 'Recoil':
           // A firer's kick: the body snaps back at once and settles slowly. It stays where it stands (only its lean and crouch move).
-          if (running) {
+          // Only a gun kicks: a figure without one is casting (motions.ts).
+          if (running && (u.rig?.mover.gun ?? true)) {
             const kick = p < 0.12 ? p / 0.12 : Math.pow(1 - (p - 0.12) / 0.88, 2);
             pitch -= (0.16 + 0.04 * Math.min(b.size, 3)) * kick;
             crouch = Math.min(crouch, 1 - 0.03 * kick);
@@ -367,6 +368,7 @@ export class Animator {
     const t = this.now();
     this.linger('muzzleSparks', at, 0.22);
     this.linger('gunSmoke', at, 0.9);
+    if (this.units.get(b.model)?.rig?.mover.gun === false) return;   // no gun in its hands: no brass case
     const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 5), new THREE.MeshBasicMaterial({ color: 0xd8b04a }));
     casing.position.copy(at);
     this.fx.add(casing);

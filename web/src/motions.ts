@@ -27,8 +27,11 @@ interface Bearing {
   two?: boolean;
   /** A blow: swung overhead, thrust, or clawed. */
   blow?: 'chop' | 'stab' | 'claw';
-  /** A shot: a long gun to the shoulder, a heavy one from the hip, an arm out straight, a thing held out as it is, or none. */
-  shot?: 'shoulder' | 'hip' | 'arm' | 'show' | 'none';
+  /** A shot, by what the figure holds. A gun: a long one to the shoulder, a heavy one from the hip, a pistol with that arm
+   *  alone. No gun: a cast (the arm, or both, winds up and is flung forward and up, with no kick), or only a heave of the body. */
+  shot?: 'shoulder' | 'hip' | 'arm' | 'cast' | 'none';
+  /** In a cast, what is held keeps its own way up (else it is swung upright, never levelled at the target). */
+  asIs?: boolean;
   /** Goes on all fours, or glides without steps. */
   gait?: 'fours' | 'float';
   /** Share of the ordinary stride (long robes, short legs) and of a blow's reach. */
@@ -43,36 +46,36 @@ interface Bearing {
 
 const BEARINGS: Record<string, Bearing> = {
   'assault-beast': { gait: 'fours', blow: 'claw', shot: 'none', bare: true },
-  'barbed-wire-banshee': { gait: 'float', blow: 'stab', shot: 'arm' },
+  'barbed-wire-banshee': { gait: 'float', blow: 'stab', shot: 'cast' },
   'blind-marksman': { two: true, blow: 'stab', shot: 'shoulder' },
-  'bombard-witch': { gait: 'float', shot: 'show' },
-  'brand-sworn-heavy-infantry': { two: true, shot: 'hip', flip: true },
-  castigator: { lob: 1, guard: true, shot: 'show', stride: 0.8 },
-  chorister: { blow: 'claw', shot: 'show', aim: 0, stride: 0.6 },
+  'bombard-witch': { gait: 'float', shot: 'cast', asIs: true },
+  'brand-sworn-heavy-infantry': { two: true, shot: 'cast', flip: true },
+  castigator: { lob: 1, guard: true, shot: 'cast', asIs: true, stride: 0.8 },
+  chorister: { blow: 'claw', shot: 'cast', asIs: true, aim: 0, stride: 0.6 },
   'combat-engineer': { two: true, blow: 'stab', shot: 'shoulder' },
   'combat-medic': { shot: 'arm' },
-  'ecclesiastic-prisoner': { blow: 'claw', shot: 'show', bare: true },
-  'goetic-warlock': { blow: 'claw', shot: 'show', bare: true, stride: 0.8 },
-  'heretic-priest': { strike: 0, flip: true, shot: 'show', stride: 0.7 },
+  'ecclesiastic-prisoner': { two: true, blow: 'stab', shot: 'none', bare: true },   // both hands locked in the board
+  'goetic-warlock': { blow: 'claw', shot: 'cast', bare: true, stride: 0.8 },
+  'heretic-priest': { strike: 0, flip: true, shot: 'cast', asIs: true, stride: 0.7 },
   'heretic-trooper': { two: true, blow: 'stab', shot: 'shoulder' },
-  'holy-warrior': { two: true, shot: 'hip' },
-  lieutenant: { shot: 'arm' },
+  'holy-warrior': { two: true, shot: 'cast' },
+  lieutenant: { shot: 'cast' },
   'mechanized-heavy-infantry': { two: true, blow: 'stab', shot: 'hip', stride: 0.8 },
-  'night-commando': { blow: 'claw', shot: 'show', bare: true },
+  'night-commando': { blow: 'claw', shot: 'cast', bare: true },
   'reliquary-walker': { lob: 1, shot: 'none', swing: 0.7 },
   rifleman: { two: true, blow: 'stab', shot: 'shoulder' },
-  'sanctified-giant': { two: true, shot: 'hip', dir: [-0.76, 0.62, 0.15] },
-  'scripture-guardian': { lob: 1, strike: 0, shot: 'show', stride: 0.5, swing: 0.7 },
-  shield: { lob: 1, guard: true, shot: 'arm' },
-  'shock-trooper': { two: true, shot: 'hip' },
-  'sin-eater': { two: true, shot: 'hip', flip: true, stride: 0.8 },
+  'sanctified-giant': { two: true, shot: 'cast', dir: [-0.76, 0.62, 0.15] },
+  'scripture-guardian': { lob: 1, strike: 0, shot: 'cast', asIs: true, stride: 0.5, swing: 0.7 },
+  shield: { lob: 1, guard: true, shot: 'cast' },
+  'shock-trooper': { two: true, shot: 'cast' },
+  'sin-eater': { two: true, shot: 'cast', flip: true, stride: 0.8 },
   skirmisher: { two: true, blow: 'stab', shot: 'shoulder' },
   standard: { two: true, flip: true, blow: 'stab', shot: 'none', strike: 0, aim: 0 },
   'stigmatic-nun': { strike: 0, shot: 'arm', stride: 0.7 },
   'trench-cleric': { lob: 1, shot: 'arm', stride: 0.8 },
   'trench-pilgrim': { two: true, blow: 'stab', shot: 'shoulder' },
-  'war-prophet': { flip: true, shot: 'show', stride: 0.7, swing: 0.8 },
-  wretched: { shot: 'show', aim: 0 },
+  'war-prophet': { flip: true, shot: 'cast', asIs: true, stride: 0.7, swing: 0.8 },
+  wretched: { shot: 'cast', asIs: true, aim: 0 },
   yeoman: { two: true, blow: 'stab', shot: 'shoulder' },
 };
 
@@ -146,6 +149,9 @@ export class Mover {
 
   private strikeSide(): Side { return this.b.strike ?? 1; }
   private aimSide(): Side { return this.b.aim ?? 1; }
+  private shotKind(): NonNullable<Bearing['shot']> { return this.b.shot ?? 'cast'; }
+  /** Whether it holds a gun: only then does a shot kick, throw out a case or leave from the weapon's tip. */
+  get gun(): boolean { const s = this.shotKind(); return s !== 'cast' && s !== 'none'; }
 
   /** Poses the figure: breathing, then the walk, then the actions under way at moment t, each laid over the one before. */
   pose(t: number, walk: Walk | null, acts: Act[], breath: number): void {
@@ -168,7 +174,7 @@ export class Mover {
   /** Where the aimed gun's muzzle is now, in the world (null: no gun held to aim). */
   muzzle(): THREE.Vector3 | null {
     const side = this.aimSide(), axis = this.axis[side];
-    if (!axis || (this.b.shot ?? 'arm') === 'show' || this.b.shot === 'none') return null;
+    if (!axis || !this.gun) return null;
     return this.rig.carried(side === 0 ? J.HandL : J.HandR, this.R(side === 0 ? J.HandL : J.HandR).add(axis.dir.clone().multiplyScalar(axis.front)));
   }
 
@@ -226,12 +232,14 @@ export class Mover {
     return p;
   }
 
-  // Up to the aim, a sharp kick at the shot that settles, and down again.
+  // A gun: up to the aim, a sharp kick at the shot that settles, and down again. No gun: wound up, flung forward as the shot
+  // leaves, held a moment and down again.
   private shoot(under: Pose, a: Act, t: number): Pose {
-    const clip = this.clip('shoot'), up = smooth((t - a.t0) / Math.max((a.hit - a.t0) * 0.85, 1e-6));
+    const clip = this.clip('shoot'), lead = a.hit - a.t0, up = smooth((t - a.t0) / Math.max(lead * (this.gun ? 0.85 : 0.6), 1e-6));
     const after = t - a.hit, tail = a.t1 - a.hit;
-    const kick = after < 0 ? 0 : after < tail * 0.06 ? after / (tail * 0.06) : Math.pow(clamp01(1 - (after - tail * 0.06) / (tail * 0.4)), 2);
-    return mix(under, mix(clip[0].pose, clip[1].pose, kick), up * (1 - smooth((after - tail * 0.45) / (tail * 0.55))));
+    const second = !this.gun ? smooth((after + lead * 0.35) / (lead * 0.35 + tail * 0.08))
+      : after < 0 ? 0 : after < tail * 0.06 ? after / (tail * 0.06) : Math.pow(clamp01(1 - (after - tail * 0.06) / (tail * 0.4)), 2);
+    return mix(under, mix(clip[0].pose, clip[1].pose, second), up * (1 - smooth((after - tail * 0.45) / (tail * 0.55))));
   }
 
   // The keyed poses of a motion for this figure, worked out once.
@@ -242,12 +250,25 @@ export class Mover {
   }
 
   private aimed(): Clip {
-    const b = this.b, side = this.aimSide(), o = out(side), arm = this.arm[side], shot = b.shot ?? 'arm', axis = this.axis[side];
+    const b = this.b, side = this.aimSide(), o = out(side), arm = this.arm[side], shot = this.shotKind(), axis = this.axis[side];
     const key = (chest: THREE.Quaternion, hipQ: THREE.Quaternion, hip: THREE.Vector3, reach: THREE.Vector3, dir: THREE.Vector3 | null, at: number): Key => ({ chest, hipQ, hip, reach, dir, at });
     if (shot === 'none') {
+      // Drawn back, then heaved forward.
       const a = rest(), k = rest();
-      a.chestQ.copy(turn(5)); k.chestQ.copy(turn(-7)); k.hip.z = -0.03;
+      a.chestQ.copy(turn(-6)); a.hip.z = -0.02; k.chestQ.copy(turn(12)); k.hip.z = 0.035;
       return [{ at: 0, pose: a }, { at: 1, pose: k }];
+    }
+    if (shot === 'cast') {
+      const way = (x: number, y: number, z: number) => (b.asIs ? null : V(x, y, z));
+      const made = this.keys([
+        key(turn(-7, o * 20), turn(-2, o * 7), V(0, -0.01, -0.025), b.two ? V(-0.22, -0.05, 0.35) : V(0.25, 0.4, 0.05), way(0.1, 1, -0.35), 0),
+        key(turn(10, -o * 10), turn(3, -o * 4), V(0, -0.025, 0.05), b.two ? V(-0.15, 0.4, 0.55) : V(-0.1, 0.25, 0.82), way(0, 0.85, 0.5), 1),
+      ], side);
+      for (const m of made) {
+        m.pose.headQ.copy(turn(-2, -o * 6));
+        if (b.guard) { m.pose.hand[0].p.set(0, 0.05, 0.1); m.pose.hand[0].q.copy(turn(-10)); }
+      }
+      return made;
     }
     const fwd = V(0, 0.02, 1), climb = V(0, 0.17, 1);
     if (shot === 'shoulder') {
@@ -265,9 +286,8 @@ export class Mover {
       for (const m of made) m.pose.headQ.copy(turn(0, -o * 16));
       return made;
     }
-    // One arm out straight: a pistol levelled, or the thing held out (its own way up).
-    const dir = shot === 'arm' ? fwd : null;
-    const made = this.keys([key(turn(4, -o * 10), turn(1, -o * 4), V(0, -0.01, 0.02), V(-0.16, 0.0, 0.93), dir, 0), key(turn(-4, -o * 2), turn(0, -o * 3), V(0, 0, -0.012), V(-0.12, 0.16, 0.78), dir ? V(0, 0.36, 1) : null, 1)], side);
+    // One arm out straight: a pistol levelled.
+    const made = this.keys([key(turn(4, -o * 10), turn(1, -o * 4), V(0, -0.01, 0.02), V(-0.16, 0.0, 0.93), fwd, 0), key(turn(-4, -o * 2), turn(0, -o * 3), V(0, 0, -0.012), V(-0.12, 0.16, 0.78), V(0, 0.36, 1), 1)], side);
     for (const m of made) m.pose.headQ.copy(turn(0, o * 10));
     return made;
   }

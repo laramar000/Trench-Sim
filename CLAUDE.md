@@ -1445,3 +1445,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   (`AssetManifest.MaxTotalBytes`) is now 512 MB (8 MB a file stays). Watch the real costs: repository history (about
   440 MB now; GitHub likes under 1 GB) and the page's download on a phone. His phone: Classic 15.2 ms a frame, High
   24.1 ms; the PC is expected to run well (not measured).
+- 2026-12-23, Jason: "1" = improve the figures, starting with shots. Done (web only, `web/src/motions.ts`,
+  `animation.ts`; a sonnet agent, reviewed): only a figure holding a gun aims, kicks and throws a case; the rest cast
+  (arm wound up and flung forward, blade or pole never level) or heave. Muzzle flash and tracer still play (the attack is
+  the rules'). Seen as still renders only.
