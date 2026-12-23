@@ -21,6 +21,10 @@ Menu, Settings, **Graphics**. Both keep the painted PSX textures with square tex
 | Depth of field | Aim view only, fading with it: sharp at the target, soft beyond, the shooter's shoulder slightly soft; no cost otherwise | Gathered at half size; no bokeh shapes |
 | Other | Vignette, fine film grain | |
 
+**Phone tier** (High on a touch screen, `phoneTier` in `high.ts`): the same sky, materials, glow and sun shadow, drawn
+straight to the screen. No velocity, occlusion, anti-aliasing, motion blur, bloom or depth of field passes, no derived normal
+and roughness maps, a 1024 px shadow map with plain filtering.
+
 The PSX shader's vertex wobble, affine texture warp and colour stepping are Classic only.
 
 Shadows and velocities are redrawn only while something moves. The default is High, except on a touch screen or where the
@@ -38,6 +42,18 @@ drifting, waits for the graphics chip each frame, and says milliseconds a frame.
 | Jason's phone, 2026-12-23 | 15.2 ms | 24.1 ms |
 
 The software figures say High does about four times the work there. They do not say what a graphics chip will do.
+Jason's phone times are for the full High, before the phone tier; the tier has not been timed on a phone.
+
+Phone-shaped page (390 x 844 touch, pixel ratio 1.5), software drawing, on a heavily loaded 4-core machine (2026-12-23):
+compare the columns with each other, not with other rows.
+
+| | Classic | High |
+| --- | --- | --- |
+| Before the phone tier | 287 ms | 1089 ms |
+| Phone tier | 210 ms | 541 ms |
+
+Per pass, full High there (ms a frame): scene and shadows 513, anti-aliasing 168, motion blur 98, velocity 97, bloom 80,
+occlusion 42, tone, vignette and grain 40. The phone tier keeps only the first.
 
 ## Terrain kit
 
