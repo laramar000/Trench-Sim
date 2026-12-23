@@ -49,7 +49,7 @@ export interface PlayView {
   hud: Hud; result: ResultBox | null;
   link: { bars: number; word: string; details: string[] };
   /** The unit card: its closed form (the tab) and the lines it opens to. */
-  panel: { tab: string; lines: string[]; refusal: string | null };
+  panel: { tab: string; lines: string[]; refusal: string | null; abilities: { name: string; summary: string }[] };
   /** The beats of the new events in this reply (sent once). */
   anim?: import('./animation').AnimIn;
 }
@@ -73,7 +73,7 @@ export interface RosterView {
   carried: { position: number; name: string; cost: string }[];
   upgrades: { id: string; name: string; cost: string; bought: boolean; rules: string }[];
   ammunition: { index: number; label: string; canChange: boolean }[];
-  kit: { id: string; name: string; cost: string; rules: string }[];
+  kit: { id: string; name: string; cost: string; rules: string; category: string }[];
   check: string[]; match: string[]; message: string | null; playable: boolean;
 }
 

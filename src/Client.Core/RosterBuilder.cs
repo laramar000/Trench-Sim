@@ -62,6 +62,23 @@ public sealed class RosterBuilder
         return new RosterBuilder(catalogue, factions);
     }
 
+    // What each unit of the shipped lists can do, by the unit's name, for the match screen's unit card.
+    private static readonly Lazy<Dictionary<string, IReadOnlyList<AbilityRow>>> UnitAbilities = new(() =>
+    {
+        var found = new Dictionary<string, IReadOnlyList<AbilityRow>>(StringComparer.Ordinal);
+        foreach (var faction in Shipped()._factions)
+        {
+            foreach (var entry in faction.Models.Concat(faction.Variants.SelectMany(v => v.AddModels)))
+            {
+                found.TryAdd(entry.Name, [.. entry.Abilities.Select(a => new AbilityRow(a.Name, a.Summary))]);
+            }
+        }
+        return found;
+    });
+
+    public static IReadOnlyList<AbilityRow> AbilitiesOfUnit(string? unit) =>
+        unit is not null && UnitAbilities.Value.TryGetValue(unit, out var rows) ? rows : [];
+
     // The invented practice catalogue and faction, kept so the builder's own tests do not depend on book values.
     public static RosterBuilder Practice()
     {

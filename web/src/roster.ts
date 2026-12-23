@@ -6,9 +6,12 @@ import type { RosterView } from './types';
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const short = (cost: string): string => cost.replace(/ ducats$/, '');
 
-export interface RosterScreenState { view: RosterView; saved: string[]; note: string; compact: boolean; hiring: boolean }
+export interface RosterScreenState { view: RosterView; saved: string[]; note: string; compact: boolean; hiring: boolean; open: Set<string> }
 
-export function rosterHtml({ view: r, saved, note, compact, hiring }: RosterScreenState): string {
+// The kit sections, in the order they are listed. A category not named here goes under Special.
+const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
+
+export function rosterHtml({ view: r, saved, note, compact, hiring, open }: RosterScreenState): string {
   const options = (list: { id: string; name: string }[], on: string) => list.map((o) => `<option value="${esc(o.id)}" ${o.id === on ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
   const money = /(\d+) of (\d+) ducats/.exec(r.total);
   const spent = money ? Math.min(100, (100 * Number(money[1])) / Math.max(1, Number(money[2]))) : 0;
@@ -23,12 +26,16 @@ export function rosterHtml({ view: r, saved, note, compact, hiring }: RosterScre
   const recruit = r.entries.map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');
 
   const item = (label: string, cost: string, attrs: string, on: boolean) => `<button class="line ${on ? 'on' : ''}" ${attrs}><span>${esc(label)}</span><em>${esc(short(cost))}</em></button>`;
-  const kit = r.selected < 0 ? '' : [
+  // A collapsing section; the page remembers which are open while it redraws.
+  const group = (title: string, lines: string[]) => (lines.length ? `<details class="cat" data-cat="${esc(title)}" ${open.has(title) ? 'open' : ''}><summary>${esc(title)}<small>${lines.length}</small></summary><div class="items">${lines.join('')}</div></details>` : '');
+  const known = GROUPS.flatMap(([, c]) => c);
+  const carriedLines = r.selected < 0 ? [] : [
     ...r.carried.map((c) => (c.position < 0 ? `<div class="line on fixed"><span>${esc(c.name)}</span><em>${esc(short(c.cost))}</em></div>` : item(c.name, c.cost, `data-do="unkit" data-index="${c.position}" title="Remove"`, true))),
-    ...r.upgrades.map((u) => `<label class="line ${u.bought ? 'on' : ''}" ${u.rules ? `data-tip="${esc(u.rules)}"` : ''}><span class="${u.rules ? 'term' : ''}"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)}</span><em>${esc(short(u.cost))}</em></label>`),
     ...r.ammunition.map((a) => (a.canChange ? `<button class="line" data-do="ammo" data-index="${a.index}" title="Change the gun"><span>${esc(a.label)}</span><em>⇄</em></button>` : `<div class="line fixed"><span>${esc(a.label)}</span></div>`)),
-    ...r.kit.map((k) => item(k.name, k.cost, `data-do="kit" data-id="${esc(k.id)}" data-tip="${esc(k.rules)}"`, false)),
-  ].join('');
+  ];
+  const kit = r.selected < 0 ? '' : (carriedLines.length ? `<div class="items">${carriedLines.join('')}</div>` : '') +
+    GROUPS.map(([title, cats]) => group(title, r.kit.filter((k) => cats.includes(k.category.toLowerCase()) || (title === 'Special' && !known.includes(k.category.toLowerCase()))).map((k) => item(k.name, k.cost, `data-do="kit" data-id="${esc(k.id)}" data-tip="${esc(k.rules)}"`, false)))).join('') +
+    group('Upgrades', r.upgrades.map((u) => `<label class="line ${u.bought ? 'on' : ''}" ${u.rules ? `data-tip="${esc(u.rules)}"` : ''}><span class="${u.rules ? 'term' : ''}"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)}</span><em>${esc(short(u.cost))}</em></label>`));
 
   // An ability: bold and underlined; hovering it (or tapping it) says what it does.
   const abilities = (m: RosterView['models'][number]) => (m.abilities.length ? `<div class="abilities">${m.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '');
@@ -62,10 +69,13 @@ export function fillPortraits(root: HTMLElement): void {
 
 // One floating box for every [data-tip] on the page: shown while the pointer or the keyboard focus is on it.
 export function watchTips(root: HTMLElement): void {
-  const box = document.createElement('div');
-  box.id = 'rtip';
-  box.hidden = true;
-  document.body.appendChild(box);
+  let box = document.getElementById('rtip') as HTMLDivElement;
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'rtip';
+    box.hidden = true;
+    document.body.appendChild(box);
+  }
   const show = (e: Event) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
     if (!el || !el.dataset.tip) { box.hidden = true; return; }

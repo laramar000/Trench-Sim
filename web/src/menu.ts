@@ -34,6 +34,7 @@ export class Menu {
   private roster: RosterView | null = null;
   private playNote = '';
   private rosterNote = '';
+  private readonly openKit = new Set<string>(); // kit sections left open
   private hiring = false; // the compact builder's recruit list is open
   // What each saved roster said when the Play page checked it: "" playable, or why not.
   private readonly verdicts = new Map<string, string>();
@@ -44,6 +45,10 @@ export class Menu {
   constructor(private readonly host: Host, private readonly start: (request: StartRequest) => Promise<string | null>) {
     this.info = menuInfo(host);
     watchTips(this.root);
+    this.root.addEventListener('toggle', (e) => {
+      const d = e.target as HTMLDetailsElement;
+      if (d.dataset.cat) { if (d.open) this.openKit.add(d.dataset.cat); else this.openKit.delete(d.dataset.cat); }
+    }, true);
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => this.change(e));
     this.root.addEventListener('input', (e) => this.input(e));
@@ -252,7 +257,7 @@ export class Menu {
 
   private rosterScreen(): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, compact: compactRoster(), hiring: this.hiring });
+    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, compact: compactRoster(), hiring: this.hiring, open: this.openKit });
   }
 
   // ---- events ----

@@ -35,6 +35,9 @@ public sealed record UnitPanelView(
     // (or the card's title when no unit is shown), its state and its Blood Markers. The rest opens from it.
     public string Tab { get; init; } = "";
 
+    // The shown unit's type, so a page can list its abilities.
+    public string? UnitType { get; init; }
+
     // Every line shown without opening Details (for tests and the UI check).
     public IEnumerable<string> Shown()
     {
@@ -232,6 +235,7 @@ public static class UnitPanel
         {
             Pointing = PointingAt(state, interaction, unit, pointing),
             Tab = unit is null ? title : $"{Heading(unit)} · {Words.Status(unit.Status)}{(unit.BloodMarkers > 0 ? $" · BM {unit.BloodMarkers}" : "")}",
+            UnitType = unit?.Type,
         };
     }
 

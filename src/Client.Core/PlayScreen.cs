@@ -477,7 +477,7 @@ public sealed class PlayScreen
     private PanelView PanelOf(ScreenState snap)
     {
         var view = UnitPanel.Of(snap.State, snap.Board, Interaction, snap.Seat, Scene?.Find(Selected), null, null, TopHud.LastScoring(snap.Log));
-        return new PanelView { Tab = view.Tab, Lines = [.. view.Shown()], Refusal = view.Refusal };
+        return new PanelView { Tab = view.Tab, Lines = [.. view.Shown()], Refusal = view.Refusal, Abilities = RosterBuilder.AbilitiesOfUnit(view.UnitType) };
     }
 
     // The scenario card (key G): the scenario's scoring and endings, and who controls each objective now. On request.
@@ -672,6 +672,7 @@ public sealed class ConnectionView
 
 public sealed class PanelView
 {
+    public IReadOnlyList<RosterBuilder.AbilityRow> Abilities { get; init; } = [];
     public string Tab { get; init; } = "";
     public IReadOnlyList<string> Lines { get; init; } = [];
     public string? Refusal { get; init; }

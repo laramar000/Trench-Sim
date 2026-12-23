@@ -146,6 +146,13 @@
   .rb .card > button[data-do=select] { height: auto; }
   #rtip { position: fixed; z-index: 30; max-width: 320px; background: #0d0c0a; color: #e8e2d4; border: 1px solid #d9b56a; border-radius: 8px; padding: 9px 12px; font-size: calc(13px * var(--ts, 1)); line-height: 1.4; pointer-events: none; }
   #rtip[hidden] { display: none; }
+  .rb .cat { border-bottom: 1px solid #2a2620; width: 100%; } .rb .cat summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; padding: 10px 2px; font-weight: 600; }
+  .rb .cat summary::-webkit-details-marker { display: none; } .rb .cat summary::before { content: '▸'; color: #8d8577; width: 1em; } .rb .cat[open] summary::before { content: '▾'; }
+  .rb .cat summary small { margin-left: auto; color: #8d8577; font-weight: 400; }
+  .rb .cat .items { padding: 0 0 8px 1.4em; }
+  .rb.compact .chips .items { display: flex; flex-wrap: wrap; gap: 7px; width: 100%; }
+  #card .abilities { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 4px; }
+  #card .abilities span { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: help; pointer-events: auto; }
   .rb.compact main { display: block; } .rb.compact .hero { background: none; padding: 16px 0; min-height: 0; }
   .rb.compact .fighter { border-bottom: 1px solid #26231f; } .rb.compact .fighter.open { background: #1c1a16; border-radius: 10px; }
   .rb.compact .who { display: grid; grid-template-columns: 11em 1fr auto; gap: 10px; text-align: left; padding: 13px 12px; } .rb.compact .who span { color: #8d8577; }

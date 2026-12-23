@@ -1427,3 +1427,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   is the normal one; the dark single list is "Compact roster builder" in the main Settings. Abilities are bold and
   underlined with a tooltip (their `summary`); upgrades and kit have one too (`[data-tip]`, box `#rtip`). The match
   screen's unit card has no ability tooltips yet.
+- 2026-12-23, kit in the builder is grouped by type in collapsing sections; the match unit card lists abilities with
+  tooltips. Next: Jason asked for a rendering upgrade (PBR, IBL, shadows, post effects) keeping the PSX textures, with
+  performance recorded; tag `pre-render-upgrade` is the backup of the look before it.

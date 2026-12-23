@@ -48,7 +48,10 @@ try {
     await page.fill('[data-field=name]', name);
     await page.selectOption('[data-field=faction]', 'principality');
     for (const e of entries) await click(`[data-do=add][data-id=${e}]`);
-    for (const k of kit) await click(`[data-do=kit][data-id=${k}]`);
+    for (const k of kit) {
+      await page.evaluate(() => document.querySelectorAll('#menu details.cat').forEach((d) => { d.open = true; }));
+      await click(`[data-do=kit][data-id=${k}]`);
+    }
   };
   await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
   const text = await page.textContent('#menu');

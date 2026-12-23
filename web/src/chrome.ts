@@ -2,6 +2,7 @@ import type { Board } from './board';
 import type { Host } from './host';
 import { clean } from './ui';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
+import { watchTips } from './roster';
 import { highContrast, interfaceScale, setHighContrast, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
 import type { Sounds } from './sound';
 
@@ -58,6 +59,7 @@ export class Chrome {
     el('ic-centre').addEventListener('click', () => this.centreOnSelected());
     el('ic-fit').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.fit(s); });
     el('ic-reset').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.resetView(s); });
+    watchTips(el('card'));
     el('unittab').addEventListener('click', () => this.setUnit(!this.unitOpen));
     el('signal').addEventListener('click', () => this.setSignal(!this.signalOpen));
     document.addEventListener('click', (e) => {
@@ -196,7 +198,8 @@ export class Chrome {
     this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab.replace(/ · Standing$/, ''))}`);
     const card = el('card');
     const lines = this.unitOpen ? v.panel.lines.map((l, i) => `<div${i === 0 ? ' class="head"' : ''}>${esc(l)}</div>`).join('') : '';
-    this.put('card', lines);
+    const able = lines && v.panel.abilities.length ? `<div class="abilities">${v.panel.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '';
+    this.put('card', lines + able);
     card.style.display = lines ? 'block' : 'none';
 
     // The Menu: every choice the rules offer now (the decisions have their own card in the middle), and the rest.
