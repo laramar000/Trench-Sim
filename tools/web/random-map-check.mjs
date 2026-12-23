@@ -42,16 +42,19 @@ try {
   const ready = async (page, load) => { await load(); await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 }); };
   const chosen = (p) => p.evaluate(() => ({ map: document.getElementById('mapview')?.dataset.map ?? null, name: document.getElementById('mapview')?.getAttribute('aria-label'), rects: document.querySelectorAll('#mapview rect').length, drawn: document.getElementById('mapview')?.innerHTML }));
   const playing = (p) => p.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.scene, null, { timeout: 60000 });
-  // The table as the match has it, and as the map made from the id shown has it.
-  const table = (p) => p.evaluate(() => JSON.stringify(window.trenches.view.scene.terrain.map((t) => t.id).sort()));
-  const count = (p, scenario, map) => p.evaluate(([s, m]) => JSON.parse(window.trenches.host.MapPreview(s, m)).pieces.length, [scenario, map]);
+  // Whether the match's table is the one drawn from above: every rectangle the same.
+  const same = (p, scenario, map) => p.evaluate(([s, m]) => {
+    const text = (rects) => rects.map((r) => r.map((n) => n.toFixed(2)).join()).sort().join(' ');
+    const shown = text(JSON.parse(window.trenches.host.MapPreview(s, m)).pieces.flatMap((x) => x.rects));
+    return shown.length > 0 && shown === text(window.trenches.view.scene.terrain.flatMap((t) => (t.parts?.length ? t.parts : [t.area]).map((r) => [r.x0, r.y0, r.x1, r.y1])));
+  }, [scenario, map]);
 
   const a = await open('one');
   await a.click('[data-do=go-play]');
   const own = await chosen(a);
   check('the scenario\'s own map is shown from above', own.map === '' && own.rects > 5, String(own.name));
   check('one obvious button', (await a.textContent('[data-do=random-map]')) === 'Random battlefield');
-  const scenarios = await a.evaluate(() => [...document.querySelectorAll('[data-field=scenario] option')].map((o) => o.value));
+  const scenarios = await a.evaluate(() => [...document.querySelectorAll('[data-field=scenario] option')].map((o) => o.value).filter((v) => !/-\dv\d/.test(v))); // the small test sizes share their maps
   const slow = [];
   for (const scenario of scenarios) {
     await a.selectOption('[data-field=scenario]', scenario);
@@ -77,8 +80,7 @@ try {
   if (shots) await a.screenshot({ path: path.join(shots, 'random-play.png') });
   await a.click('[data-do=start]');
   await playing(a);
-  const made = JSON.parse(await table(a));
-  check('the hot-seat match is on the map that was shown', made.length === await count(a, 'melee-trench-warfare', shown.map) && made.some((id) => id.startsWith('trench-')), `${made.length} pieces`);
+  check('the hot-seat match is on the map that was shown', await same(a, 'melee-trench-warfare', shown.map), shown.map);
   if (shots) { await a.waitForTimeout(3000); await a.screenshot({ path: path.join(shots, 'random-match.png') }); }
   await a.evaluate(() => document.getElementById('tomenu').click());
 
@@ -103,7 +105,7 @@ try {
   await Promise.all([playing(a), playing(b)]);
   const whole = (p) => p.evaluate(() => JSON.stringify(window.trenches.view.scene.terrain));
   const [ta, tb] = [await whole(a), await whole(b)];
-  check('both players have the same table', ta === tb && JSON.parse(ta).length === await count(a, 'melee', hosted.map), `${hosted.map} ${JSON.parse(ta).length} pieces`);
+  check('both players have the same table', ta === tb && await same(a, 'melee', hosted.map), hosted.map);
   await ready(b, () => b.reload());
   await toConnect();
   await b.click('[data-do=rejoin-saved]');

@@ -51,7 +51,7 @@ Stage S8: a map can also be made from a seed. Its id names the kind, the generat
 example `generated-trench-lines-v1-42`, so a match record that names the map says how to make it again, and the
 record's map hash says it was that map (`trench-cli verify` makes it again to check the setup). The same id gives
 the same map on every machine and build: the generator uses its own SplitMix64 numbers and whole half-inches,
-and a test pins the hash of one map. A change that moves any map must raise `MapGenerator.Version`.
+and a test pins the hash of one map. Version 1 is finished: its maps must never move.
 
 Every generated map keeps the set-up rules of its archetype for a base up to 1" radius (each try that does not is
 thrown away and the next one, from the same seed, is made). `MapFiles.ToJson` writes one as a map file.
@@ -66,8 +66,30 @@ Cover and Wall pieces does not run on it; the generator's spacing (below) keeps 
 | `decimated-ruins` | Decimated Ruins (p. 66, U90) | Six ruined buildings and two ruined corners chained 3"-9" apart, then difficult ground and landmarks. No scenario this build plays uses it yet |
 
 Stage S9: `generated-claim-no-mans-land` or `generated-trench-warfare` (no version or seed) asks the server for a new
-map: the server picks the seed and the record names the map, for example `generated-claim-no-mans-land-v1-1234`.
+map: the server picks the seed and the record names the map, for example `generated-claim-no-mans-land-v2-1234`.
 The client's Map picker offers these as "Random map (a new one each match)".
+
+## Random battlefields (generator version 2)
+
+`src/Sim/MapBattlefields.cs`: one kind of random map per scenario (and `claim-no-mans-land-towers`, always with
+climbable towers), for example `generated-dragon-hunt-v2-48213`. Version 1 (above) is unchanged, so its ids still make
+the same maps; `generated-<kind>` with no version now asks for the newest version that knows the kind. A change that
+moves any version 2 map must raise `MapGenerator.LatestVersion` and keep version 2 (`RandomBattlefieldTests` pins them).
+
+- What a scenario needs comes first (Objectives on their printed places, towers, pits, wagons, Bunkers, the defender's
+  trenches, clear Reliquary places), varied only as far as the scenario allows.
+- The rest follows one of seven styles, picked by the seed: trench lines, ruined village, shelled ground, city ruins,
+  redoubt, graveyard, shattered works. Between them they use walls, cover, ruins, difficult ground, trenches, towers and
+  low platforms with ladders, and smoke. No dangerous ground (U89). The Dragon's ground has no towers or trenches.
+- Every piece between the zones is laid twice, turned half round the middle or mirrored across it, so both sides face
+  the same ground.
+- A try is thrown away when a straight lane between the zones is left open, more than 60 in 100 lines between the zones
+  are clear, a 60 mm base cannot get everywhere on the ground, or the set-up checks (`MapLayout`) fail.
+
+On the web page: "Random battlefield" on the Play and online pages (then "Roll again"), with the chosen map drawn from
+above. The page picks the seed and sends the map's id, so both players, a rejoin and the match's record have that map; a
+hosted server must be a build that has generator version 2, or it answers "No such map on this server".
+Check: `node tools/web/random-map-check.mjs <publish-dir>`.
 
 ## Adding a map
 
