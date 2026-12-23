@@ -93,11 +93,12 @@ function fromPainting(source: THREE.Texture): Painted | null {
   const image = source.image as (CanvasImageSource & { width: number; height: number }) | undefined;
   let made: Painted | null = null;
   if (image?.width) {
-    const w = image.width, h = image.height;
+    // At most 1,024 px a side: the light needs no more, and a 2,048 px figure texture would cost four times the memory.
+    const shrink = Math.min(1, 1024 / Math.max(image.width, image.height)), w = Math.round(image.width * shrink), h = Math.round(image.height * shrink);
     const canvas = document.createElement('canvas');
     canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
-    ctx.drawImage(image, 0, 0);
+    ctx.drawImage(image, 0, 0, w, h);
     const px = ctx.getImageData(0, 0, w, h).data;
     const height = new Float32Array(w * h), glow = new Uint8Array(w * h * 4);
     let glows = false;
@@ -123,6 +124,11 @@ function fromPainting(source: THREE.Texture): Painted | null {
   painted.set(source, made);
   return made;
 }
+
+/** A figure's texture read a little finer than the usual mipmap level, so its painted lines stay crisp from the table camera (as psx.ts does). */
+export const crisp: THREE.Material['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -0.5 )'));
+};
 
 export function standard(map: THREE.Texture | null, from: { color?: THREE.Color; vertexColors?: boolean; transparent?: boolean; opacity?: number; side?: THREE.Side; depthWrite?: boolean }): THREE.MeshStandardMaterial {
   const detail = map ? fromPainting(map) : null;

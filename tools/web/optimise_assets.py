@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Web art (docs/web.md, P6): copies client/assets to <out> for the page, with every figure's PNG textures re-encoded as
 lossless WebP (EXT_texture_webp). Lossless: not one pixel changes, the files are about half the size. The Godot client keeps
-using client/assets as it is; nothing in the repository is rewritten.
+using client/assets as it is; nothing in the repository is rewritten. Run again, it only makes what has changed.
 
     python3 tools/web/optimise_assets.py <out-dir>
 """
+import hashlib
 import io
 import json
-import shutil
+import multiprocessing
 import struct
 import sys
 from pathlib import Path
@@ -99,29 +100,44 @@ def repack(data: bytes) -> bytes:
     return write_glb(doc, bytes(out))
 
 
+def make(job: tuple[Path, Path]) -> tuple[int, int, str]:
+    path, target = job
+    target.parent.mkdir(parents=True, exist_ok=True)
+    data = path.read_bytes()
+    before, problem = len(data), ""
+    if path.suffix == ".glb":
+        try:
+            data = repack(data)
+        except (ValueError, KeyError) as error:
+            problem = f"kept as it is: {path.name}: {error}"
+    target.write_bytes(data)
+    return before, len(data), problem
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         print(__doc__)
         return 2
     out = Path(sys.argv[1]).resolve()
+    # What each file in <out> was made from: only new and changed art is made again, and art that is gone goes.
+    record = out / ".sources.json"
+    known = json.loads(record.read_text()) if record.exists() else {}
+    sources = {p.relative_to(SOURCE).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(SOURCE.rglob("*")) if p.is_file()}
     if out.exists():
-        shutil.rmtree(out)
+        for old in out.rglob("*"):
+            if old.is_file() and old != record and old.relative_to(out).as_posix() not in sources:
+                old.unlink()
+    jobs = [(SOURCE / name, out / name) for name, made in sources.items() if known.get(name) != made or not (out / name).exists()]
     before = after = 0
-    for path in sorted(SOURCE.rglob("*")):
-        if path.is_dir():
-            continue
-        target = out / path.relative_to(SOURCE)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        data = path.read_bytes()
-        if path.suffix == ".glb":
-            before += len(data)
-            try:
-                data = repack(data)
-            except (ValueError, KeyError) as problem:
-                print(f"kept as it is: {path.name}: {problem}")
-            after += len(data)
-        target.write_bytes(data)
-    print(f"figures: {before / 1048576:.1f} MiB -> {after / 1048576:.1f} MiB")
+    with multiprocessing.Pool() as pool:
+        for was, now, problem in pool.imap_unordered(make, jobs):
+            before += was
+            after += now
+            if problem:
+                print(problem)
+    out.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps(sources, indent=0))
+    print(f"art: {len(jobs)} of {len(sources)} files made, {before / 1048576:.1f} MiB -> {after / 1048576:.1f} MiB")
     return 0
 
 

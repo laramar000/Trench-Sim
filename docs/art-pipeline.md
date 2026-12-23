@@ -100,6 +100,10 @@ size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron 
 Texture sizes (2026-11-11, the owner: clean fine detail): every figure's body and every module texture is 512 px (the file-size limit in `UnitFiguresTests` is doubled to match); older text above giving 128 or 256 px is superseded.
 Detail pass (2026-11-12, the owner: highest quality): every body, coat and robe texture is 1,024 px, the other modules stay 512 px. The bake packs each UV layout tight (the default packing left half of a texture empty) and paints every texel as the mean of 3 x 3 samples, so a painted line thinner than a texel stays a whole line, not a row of dashes.
 Dynamic poses (2026-11-12, the owner: "more dynamic and less static"): every figure is in action. In `make_figures.py` a pose calls `legs()` for its stance (feet placed by inverse kinematics; the pelvis stays put and the ground rises to the feet, `GROUND`, so the painters' heights hold) and sets `TWIST` (shoulders against hips) and `LOOK` (head on the neck), which warp the finished, painted figure; `WARP` is a figure's own warp (the Holy Warrior's sword turned into a high guard, the Reliquary Walker's stride). Grounded kit adds `GROUND` to its heights. `FIG_FAST=1` builds a figure unpainted in seconds, to check a pose; the `FIG` line's `feet=` must be 0 (else a part hangs below the feet) and `raw=` is the height in metres before scaling. Catalog heights follow one true scale (2026-11-13, the owner: "sizes are all wrong scale properly"): height = `raw` x 0.70 inches for every human figure, whatever it carries or wears (a helmeted rifleman 1.2"; a banner pole, a raised sword or a tall cap adds height, a crouch takes it away, the body stays one size), 1.6" for the Sanctified Giant (x 0.93) and 1.45" for the Mechanized Heavy Infantry (x 0.85, 7.25 ft at 1" = 5 ft, 1.23" wide on its 40 mm base): the owner, 2026-11-13, after trying 2.0", 1.85" and 1.55": "reduce size of both large non shrine units", smaller than the Walker and bigger than normal units (lore research: the official lore gives the Anchorite Shrine 12 to 15 ft and calls machine armour a far smaller personal suit, and publishes no height for it, so the Reliquary Walker at 2.71" stands 1.87 times the Mechanized), x 1.13 for the Reliquary Walker. `psx_showcase.gd` draws each figure at its catalog height.
+Texture density (2026-12-23, sharper figures): a module's texture is now as large as what it covers asks for, at least 900
+texels to an inch of the figure as drawn (`DENSITY`; steps of 128 px, never under its `TEX_SIZES` size, at most 2,048 px).
+Before, one size a module gave anything from 200 (a pauldron rim, the walker's hull) to 6,000 (a pouch), so close up some
+parts were blocks beside crisp ones. The page reads figure textures a little finer than the usual mipmap level too.
 A script figure sets these with `BODY_BUDGET` and `TEX_SIZES` (texture size by module name). `render_turnaround.py`
 takes the catalog height as an optional last argument, so a large figure is shown at its drawn size on its base.
 
@@ -244,3 +248,10 @@ when its figure is made.
 | The Sultanate | Fāris | 32 | B elite | SULTANATE, ELITE, STRONG |
 | The Sultanate | Homunculus | 25 | A infantry | SULTANATE, ARTIFICIAL |
 | The Sultanate | Silahdar | 32 | B elite | SULTANATE, ELITE, LEADER, NEGATE, STRONG, TOUGH |
+
+## The Dragon (Dragon Hunt)
+
+`client/assets/units/dragon.glb`, built by `tools/art/make_dragon.py` (Blender for the skin, everything painted in numpy;
+about 2 minutes, `FAST=1` for a quick look) and drawn by `web/src/dragon.ts`. It is not a unit: no seat colour, no
+16-bone ragdoll skeleton, its own skeleton with the motions `idle` and `down`. Its iron platform stands 3" up as drawn,
+over the middle of its 120 mm base; a model on the Dragon elsewhere stands on whatever part of it is under its base.

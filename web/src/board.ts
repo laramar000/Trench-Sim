@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
-import { Pipeline, SUN, sky, standard, upgrade } from './high';
+import { Pipeline, SUN, crisp, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
 import { photographedSky, type Sky } from './sky';
 import { mud, mudMaterial } from './ground';
@@ -849,6 +849,7 @@ export class Board {
       copy.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const own = (o.material as THREE.Material).clone();
+        if (this.high) own.onBeforeCompile = crisp;
         const accent = o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent');
         const dim = onTable ? 1 : 0.45;   // a body that fell is darkened, as the Godot client draws it
         if (own instanceof THREE.ShaderMaterial) {

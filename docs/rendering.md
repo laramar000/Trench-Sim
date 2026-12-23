@@ -48,4 +48,4 @@ places it. Decoration only: pieces stay inside the rules' footprint and height (
 the wire on low ground stand a little higher), and the pointer still lands on the same unseen boxes. Posts of sandbags are
 hollow, because models in Cover stand on the ground. If the file does not load, the plain boxes are drawn.
 
-After rebuilding the kit, delete `web/.assets-cache/terrain/kit.glb` so `prepare.mjs` copies the new one.
+`prepare.mjs` picks up a rebuilt kit by itself (since 2026-12-23 it makes every changed art file again).
