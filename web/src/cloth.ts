@@ -76,6 +76,7 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
       if (high < 0.15 && !/Body/.test(part) && name === 'ecclesiastic-prisoner') { chain(piece); continue; }
       if (high < 0.15 && name !== 'reliquary-walker') continue;   // (boots stay on the feet)
       const body = /Body/.test(part) && low < 0.05 && high > legs.hip[0].y + 0.1;   // the man himself
+      if (body && UNSEEN.has(name)) slim(g, w, piece, legs);
       // Cloth goes round both legs; a greave, a boot or a pouch is on one.
       const cloth = !body && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
       if (cloth) skirts.push(piece); else if (name === 'reliquary-walker' || !/Body/.test(part)) rest.push(piece);
@@ -84,6 +85,7 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
   });
   const cloth = parts.flatMap((p) => p.skirts.flatMap((s) => s.map((n) => p.w.place[n])));
   trunk(parts, legs, name);
+  if (name !== 'reliquary-walker') for (const part of parts) greaves(part, legs);
   if (cloth.length < 12) return null;
   const hipY = (legs.hip[0].y + legs.hip[1].y) / 2, kneeY = Math.min(legs.knee[0].y, legs.knee[1].y) + 0.01, shin = kneeY;
   const sorted = cloth.map((p) => p.y).sort((a, b) => a - b), hemY = sorted[Math.floor(sorted.length * 0.02)];
@@ -126,9 +128,14 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
       while (list.length < 4) list.push([0, 0]);
       for (const i of w.members[n]) { index.setXYZW(i, list[0][0], list[1][0], list[2][0], list[3][0]); weight.setXYZW(i, list[0][1] / all, list[1][1] / all, list[2][1] / all, list[3][1] / all); }
     };
+    // A skirt with a lining is two sheets: a point of the second hangs where the nearest of the first does, so neither pokes through.
+    const outer: number[] = [];
+    const sheet = (n: number): THREE.Vector3 => { let best = 0.03 * 0.03, at = w.place[n]; for (const m of outer) { const d = w.place[m].distanceToSquared(w.place[n]); if (d < best) { best = d; at = w.place[m]; } } return at; };
     for (const piece of skirts) {
-      for (const n of piece) {
-        if (w.place[n].y < top + 0.02) give(n, strips(w.place[n]));
+      const hung = piece.map((n) => sheet(n));
+      outer.push(...piece);
+      for (const [k, n] of piece.entries()) {
+        if (w.place[n].y < top + 0.02) give(n, strips(hung[k]));
         else {   // what the skirt runs up into (a coat's back, a scarf) keeps its trunk, not a thigh or a forearm
           const i = w.members[n][0], own: [number, number][] = [];
           for (let c = 0; c < 4; c++) { const b = index.getComponent(i, c), x = weight.getComponent(i, c); if (x > 0) own.push([b, x]); }
@@ -148,6 +155,50 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
     index.needsUpdate = weight.needsUpdate = true;
   }
   return { first, middle, top, bend, hem, atTop, atBend, atHem, legs, thick: 0.075, offBend, offHem };
+}
+
+/** Closed robes cut so close that a knee comes through: the legs under them, never seen there, are drawn in to the bone. */
+const UNSEEN = new Set(['stigmatic-nun', 'trench-cleric']);
+function slim(g: THREE.BufferGeometry, w: Weld, piece: number[], legs: Legs): void {
+  const at = g.getAttribute('position') as THREE.BufferAttribute;
+  for (const n of piece) {
+    const p = w.place[n], s = p.x > (legs.hip[0].x + legs.hip[1].x) / 2 ? 0 : 1, hip = legs.hip[s], knee = legs.knee[s], ankle = legs.ankle[s];
+    const share = smooth((hip.y - 0.05 - p.y) / 0.1) * smooth((p.y - knee.y * 0.75) / (knee.y * 0.25));
+    if (share <= 0) continue;
+    const [a, b] = p.y > knee.y ? [hip, knee] : [knee, ankle], axis = a.clone().lerp(b, clamp01((a.y - p.y) / Math.max(a.y - b.y, 1e-4)));
+    p.lerp(axis.setY(p.y), 0.65 * share);
+    for (const i of w.members[n]) at.setXYZ(i, p.x, p.y, p.z);
+  }
+  at.needsUpdate = true;
+}
+
+/** A greave, a thigh plate or a knee cop goes round one leg: it is whole on that bone, with the rims and rivets that sit on
+ *  it, and is no part of a skirt that touches it. (What is found here is taken out of the pieces that may hang from one.) */
+function greaves(part: { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; rest: number[][] }, legs: Legs): void {
+  const { mesh, w } = part, index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+  const bone = (n: string) => mesh.skeleton.bones.findIndex((b) => b.name === n || b.name === n.replace('.', ''));
+  const bones: [number, THREE.Vector3, THREE.Vector3][] = ([0, 1] as const).flatMap((s) => [[bone(['upperleg.L', 'upperleg.R'][s]), legs.hip[s], legs.knee[s]], [bone(['lowerleg.L', 'lowerleg.R'][s]), legs.knee[s], legs.ankle[s]]] as [number, THREE.Vector3, THREE.Vector3][]);
+  const put = (piece: number[], to: number) => { for (const n of piece) for (const i of w.members[n]) { index.setXYZW(i, to, 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); } };
+  const plates: { piece: number[]; to: number }[] = [], left: number[][] = [], hipY = Math.max(legs.hip[0].y, legs.hip[1].y);
+  for (const piece of part.rest) {
+    let to = -1, best = 0.13;
+    if (piece.length > 24 && piece.every((n) => w.place[n].y < hipY + 0.03)) for (const [b, from, end] of bones) {
+      const way = end.clone().sub(from), sum = V(); let far = 0;
+      for (const n of piece) { const p = w.place[n].clone().sub(from), d = p.addScaledVector(way, -clamp01(p.dot(way) / way.lengthSq())); sum.add(d); far += d.length(); }
+      if (sum.length() / Math.max(far, 1e-9) < 0.75 && far / piece.length < best) { best = far / piece.length; to = b; }
+    }
+    if (to >= 0) { put(piece, to); plates.push({ piece, to }); } else left.push(piece);
+  }
+  const near = (piece: number[], other: number[]) => { let d = Infinity; for (const n of piece) for (const m of other) d = Math.min(d, w.place[n].distanceTo(w.place[m])); return d; };
+  part.rest = left.filter((piece) => {
+    if (piece.length > 24) return true;
+    let to = -1, best = 0.03;
+    for (const plate of plates) { const d = near(piece, plate.piece); if (d < best) { best = d; to = plate.to; } }
+    if (to < 0 || part.skirts.some((s) => near(piece, s) < best)) return true;
+    put(piece, to);
+    return false;
+  });
+  index.needsUpdate = weight.needsUpdate = true;
 }
 
 /** What lies above the hips is the trunk's, not a thigh's that happens to be near it. */
@@ -249,8 +300,9 @@ export class Skirt {
     const cover = (now: THREE.Vector3[], then: THREE.Vector3[], d: THREE.Vector3, reach: number, thick: number, hinge: number, drop: number): number => {
       let most = 0;
       now.forEach((p, i) => {
-        const out = p.dot(d) + thick, was = then[i].dot(d) + thick, bare = Math.max(0, was - reach), moved = Math.max(0, out - was);
-        const need = out - reach - bare * (1 - smooth(moved / 0.1));
+        // (Between two strips the cloth is a straight line, closer in than either: hence a little more.)
+        const out = p.dot(d) * 1.13 + thick, was = then[i].dot(d) * 1.13 + thick, bare = Math.max(0, was - reach), moved = Math.max(0, out - was);
+        const need = out - reach - bare * (1 - smooth(moved / 0.06));
         if (need > 0) most = Math.max(most, Math.atan2(need, Math.max(0.05, Math.min(drop, hinge - p.y))));
       });
       return most;
