@@ -62,6 +62,13 @@ export interface MenuInfo {
   version: string;
 }
 
+/** A map seen from above, in inches with y north; every rectangle is [x1, y1, x2, y2]. */
+export interface MapPreview {
+  name: string; width: number; height: number; zones: number[][];
+  pieces: { kind: 'wall' | 'tower' | 'trench' | 'smoke' | 'ruin' | 'cover' | 'rough' | 'low'; rects: number[][] }[];
+  objectives: number[][];
+}
+
 export interface RosterView {
   name: string; factionId: string; variantId: string; listName: string; total: string; source: string;
   factions: { id: string; name: string }[];

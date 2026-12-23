@@ -1,4 +1,4 @@
-import type { MenuInfo, PlayView, RosterView, Scene } from './types';
+import type { MapPreview, MenuInfo, PlayView, RosterView, Scene } from './types';
 
 // The .NET WebAssembly host (src/Web.Host): the rules engine, the server's match logic and the client's own logic.
 export interface Host {
@@ -18,6 +18,8 @@ export interface Host {
   OnlineLeave(): Promise<void>;
   RagdollFall(model: string, joints: number[], ground: number, pushX: number, pushY: number, pushZ: number, height: number, hit: number, down: boolean): string;
   MenuInfo(): string;
+  RandomMap(scenario: string): string;
+  MapPreview(scenario: string, map: string): string;
   GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string): Promise<string>;
   RosterCheck(text: string, name: string): string;
   RosterView(): string;
@@ -64,6 +66,12 @@ export function parseView(text: string): PlayView {
 
 export function menuInfo(host: Host): MenuInfo {
   return JSON.parse(host.MenuInfo()) as MenuInfo;
+}
+
+/** The map from above, or null when there is no such map for the scenario. */
+export function mapPreview(host: Host, scenario: string, map: string): MapPreview | null {
+  const text = host.MapPreview(scenario, map);
+  return text ? JSON.parse(text) as MapPreview : null;
 }
 
 export function parseRoster(text: string): RosterView {
