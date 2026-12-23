@@ -29,6 +29,7 @@ if len(sys.argv) < 4 or sys.argv[-4] != "--figure":
     sys.exit(0)
 # Builds one modelled figure (Body textured PSX-style + untextured Accent) in headless Blender.
 import bpy, bmesh, math, os, sys
+import numpy as np
 from mathutils import Vector, Euler, Matrix
 role, outdir, mhdir = sys.argv[-3], sys.argv[-2], sys.argv[-1]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import makehuman_body as human
@@ -10213,6 +10214,16 @@ def accent_cloth(m, p, n, ao, tx, ty):
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
+DENSITY = 1000
+def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
+    import json
+    zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
+    try:
+        for e_ in json.load(open(os.path.join(HERE, "..", "..", "client", "assets", "catalog.json")))["entries"].values():
+            if isinstance(e_, dict) and e_.get("file") == f"units/{role}.glb": tall = e_.get("height", 1.1)
+    except OSError: pass
+    return tall / (max(zs) - min(zs))
+SCALE_DRAWN = drawn_scale()
 for name, o in OBJS.items():
     only(o)
     bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.mesh.quads_convert_to_tris()
@@ -10235,23 +10246,33 @@ for name, o in OBJS.items():
             for i_, q_ in enumerate(pts_): HEM.insert(q_, i_)
             HEM.balance()
         bpy.ops.object.mode_set(mode='EDIT')
-    size = (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)   # one 128x128 texture for the body, 64x64 for each module (larger classes more)
-    if tris(o) > 2500: size = max(size, 1024)   # rims and rivets make many small islands: a smaller sheet went blocky
-    if os.environ.get("FIG_FAST"): size = 64
     # packed tight (2026-11-12): the default packing left half the texture empty, so painted lines fell under a texel
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.03)
-    bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=6 / size, shape_method='CONCAVE')
-    bpy.ops.object.mode_set(mode='OBJECT')
+    # The sheet's size follows what it covers (2026-12-23): at least DENSITY texels to an inch of the figure as drawn, so a
+    # sleeve is as crisp as a buckle (before, one size a module: from 200 to 6,000 texels an inch); never under the old size.
+    area = sum(p_.area for p_ in o.data.polygons) or 1e-9
+    size = 64 if os.environ.get("FIG_FAST") else (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)
+    if size > 64 and tris(o) > 2500: size = max(size, 1024)
+    for try_ in range(4):
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=6 / size, shape_method='CONCAVE')
+        bpy.ops.object.mode_set(mode='OBJECT')
+        uv_ = o.data.uv_layers.active.data; filled = 0.0
+        for p_ in o.data.polygons:
+            a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
+        dense = size * math.sqrt(filled / area) / SCALE_DRAWN
+        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048: print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        size = min(2048, math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn
-    scn.cycles.samples = 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = list(img.pixels)
-    scn.cycles.samples = 32; bpy.ops.object.bake(type='AO'); ao = list(img.pixels)
-    px = []
-    for i in range(0, len(col), 4):
-        for c in range(3):
-            v = (col[i+c]*(0.55+0.45*ao[i+c])) ** (1/2.2); px.append((round(v*31)/31) ** 2.2)   # 15-bit colour
-        px.append(1.0)
+    def pixels():
+        a_ = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a_); return a_
+    scn.cycles.samples = 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = pixels()
+    scn.cycles.samples = 32; bpy.ops.object.bake(type='AO'); ao = pixels()
+    px = (np.round((col * (0.55 + 0.45 * ao)) ** (1 / 2.2) * 31) / 31) ** 2.2   # 15-bit colour
+    px[3::4] = 1.0
+    ao = ao.astype(float)[::4].tolist()   # the painters read one value a texel, as plain numbers
     # a face smaller than a texel in the UV map is never baked, or samples another island's bleed, and reads as a
     # black blot (the Lieutenant's face, 2026-11-03): its texels, and any unbaked texel, take its material's own colour
     uvl = o.data.uv_layers.active.data
@@ -10283,12 +10304,24 @@ for name, o in OBJS.items():
         for t in holes: px[t * 4:t * 4 + 3] = rgb
     paint_ = accent_cloth if name == "Accent" else PAINT
     if paint_ is not None and not os.environ.get("FIG_FAST"):   # painted: each texel coloured from the surface point it maps to, then grown 4 texels past each island (FIG_FAST: a quick unpainted build, to check a pose)
-        # each texel is the mean of SS x SS samples inside its faces (2026-11-12): a line thinner than a texel stays a
-        # whole, softer line, not a row of dashes; a texel with no sample inside any face takes one from just outside
+        # each texel first takes the colour at its middle; where that differs from a neighbour's (a line, a rim, a stitch)
+        # it becomes the mean of four samples inside its faces (2026-12-23), so an edge is whole and clean, not a row of
+        # dashes; a texel with no sample inside any face takes one from just outside
         V, names, out_ = o.data.vertices, [m_.name for m_ in o.data.materials], [None] * (size * size)
-        SS = 3; acc = {}; legs_down = GROUND > 0 and name in ("Body", "Boots")
+        SS = 2; acc = {}; inside = set(); legs_down = GROUND > 0 and name in ("Body", "Boots")
         fold_ = o.data.attributes.get("fold")
-        for p in o.data.polygons:
+        for pass_ in (0, 1):
+          if pass_ == 1:   # the texels to look at closer
+            flat = np.full((size * size, 3), np.nan, np.float32)
+            for t_, c_ in enumerate(out_):
+                if c_ is not None: flat[t_] = c_[:3]
+            flat = flat.reshape(size, size, 3); edge = np.zeros((size, size), bool)
+            for ax_ in (0, 1):
+                df = np.nanmax(np.abs(np.diff(flat, axis=ax_)), axis=2, initial=0.0) > 0.05
+                if ax_ == 0: edge[1:] |= df; edge[:-1] |= df
+                else: edge[:, 1:] |= df; edge[:, :-1] |= df
+            edge = edge.reshape(-1).tolist(); del flat
+          for p in o.data.polygons:
             a, b, c = [Vector((u.x * size, u.y * size)) for u in uvs(p)]
             d = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y)
             if abs(d) < 1e-9: continue
@@ -10299,7 +10332,7 @@ for name, o in OBJS.items():
                 if min(l1, l2, l3) < tol: return None
                 pt = vs[0] * l1 + vs[1] * l2 + vs[2] * l3
                 if legs_down: pt.z -= GROUND * (1 - sstep((pt.z - 0.5) / 0.4))   # a legs() stance: the legs painted as if the feet stood on the plain floor
-                r_ = paint_(mn, pt, (ns[0] * l1 + ns[1] * l2 + ns[2] * l3).normalized(), ao[t * 4], tx, ty)
+                r_ = paint_(mn, pt, (ns[0] * l1 + ns[1] * l2 + ns[2] * l3).normalized(), ao[t], tx, ty)
                 if fold_ is None or len(r_) > 3: return r_
                 i0, i1, i2 = p.vertices[0], p.vertices[1], p.vertices[2]
                 f_ = fold_.data[i0].value * l1 + fold_.data[i1].value * l2 + fold_.data[i2].value * l3
@@ -10308,19 +10341,26 @@ for name, o in OBJS.items():
             for ty in range(max(0, int(min(a.y, b.y, c.y))), min(size, int(max(a.y, b.y, c.y)) + 1)):
                 for tx in range(max(0, int(min(a.x, b.x, c.x))), min(size, int(max(a.x, b.x, c.x)) + 1)):
                     t = ty * size + tx
+                    if pass_ == 0:
+                        if t in inside: continue
+                        r_ = at(tx + 0.5, ty + 0.5, 0.0)
+                        if r_ is not None: out_[t] = r_; inside.add(t)
+                        elif out_[t] is None: out_[t] = at(tx + 0.5, ty + 0.5, -0.05)
+                        continue
+                    if not edge[t]: continue
                     for sy in range(SS):
                         for sx in range(SS):
                             r_ = at(tx + (sx + 0.5) / SS, ty + (sy + 0.5) / SS, 0.0)
                             if r_ is None: continue
                             s_ = acc.setdefault(t, [0.0, 0.0, 0.0, 0, 0])
                             s_[0] += r_[0]; s_[1] += r_[1]; s_[2] += r_[2]; s_[3] += 1; s_[4] += len(r_) > 3
-                    if t not in acc and out_[t] is None: out_[t] = at(tx + 0.5, ty + 0.5, -0.05)
         # a painter marks a texel that glows by returning four values (2026-11-16, the Heretic Trooper's lenses): the
         # texel's alpha is then 0.5, and the client's figure shader draws it at its own colour, unlit and ungraded
         for t, s_ in acc.items(): out_[t] = (s_[0] / s_[3], s_[1] / s_[3], s_[2] / s_[3]) + ((1.0,) if s_[4] * 2 > s_[3] else ())
+        todo = [t for t in range(size * size) if out_[t] is None]
         for _ in range(4):
             grow = {}
-            for t in range(size * size):
+            for t in todo:
                 if out_[t] is None:
                     for q in (t - 1, t + 1, t - size, t + size):
                         if 0 <= q < size * size and out_[q] is not None: grow[t] = out_[q]; break
@@ -10331,7 +10371,7 @@ for name, o in OBJS.items():
             dz = (BAYER[(t // size % 4) * 4 + t % 4] / 16 - 0.47) / 31
             px[t * 4:t * 4 + 3] = [round(max(0.0, min(1.0, c[k] + dz)) * 31) / 31 for k in range(3)]
             if len(c) > 3: px[t * 4 + 3] = 0.5
-    img.pixels = px; img.pack()
+    img.pixels.foreach_set(px.astype(np.float32)); img.update(); img.pack()
     m = bpy.data.materials.new(f"{role}{name}"); m.use_nodes = True; b = m.node_tree.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = 1.0
     tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; tn.interpolation = 'Closest'

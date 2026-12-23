@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Scene } from './types';
 
 // Dragon Hunt's Dragon (client/assets/units/dragon.glb, built by tools/art/make_dragon.py): one beast, kept from one
@@ -18,7 +19,10 @@ export class Dragon {
   private readonly mixer: THREE.AnimationMixer;
   private readonly poses = new Map<string, THREE.AnimationAction>();
   private pose = '';
-  private solid: THREE.Object3D[] = [];
+  /** A twin never drawn, already where and how the Dragon will be once it has arrived: what stands on it is measured there. */
+  private readonly settled: THREE.Object3D;
+  private readonly settledMixer: THREE.AnimationMixer;
+  private readonly solid: THREE.SkinnedMesh[] = [];
   private from = new THREE.Vector3();
   private to = new THREE.Vector3();
   private yaw = 0;
@@ -32,8 +36,10 @@ export class Dragon {
     this.holder.add(root);
     this.mixer = new THREE.AnimationMixer(root);
     for (const clip of root.userData.clips as THREE.AnimationClip[]) this.poses.set(clip.name, this.mixer.clipAction(clip));
+    this.settled = clone(root);
+    this.settledMixer = new THREE.AnimationMixer(this.settled);
     // What a model can stand on: the body and the iron, not the wings, horns and teeth.
-    root.traverse((o) => { if (o instanceof THREE.SkinnedMesh && !/^(Wings|Bone)/.test(o.name)) this.solid.push(o); });
+    this.settled.traverse((o) => { if (o instanceof THREE.SkinnedMesh && !/^(Wings|Bone)/.test(o.name)) this.solid.push(o); });
   }
 
   /** Tells it where it now stands (the board puts its holder on the new table); moving = the page's animations are on. */
@@ -55,6 +61,9 @@ export class Dragon {
     const pose = d.down ? 'down' : 'idle', next = this.poses.get(pose);
     if (next && pose !== this.pose) {
       const before = this.poses.get(this.pose);
+      this.settledMixer.stopAllAction();
+      this.settledMixer.clipAction(next.getClip()).reset().play();
+      this.settledMixer.update(0);
       next.reset().play();
       if (before && moving) before.crossFadeTo(next, 0.8, false); else before?.stop();
       this.pose = pose;
@@ -82,18 +91,15 @@ export class Dragon {
 
   /** How high a model's base sits on it at a table point: on its platform, or on the hide or ground under it further out. */
   heightAt(x: number, y: number, radius: number): number {
-    const at = this.holder.position.clone(), yaw = this.holder.rotation.y;
-    this.holder.position.copy(this.to);
-    this.holder.rotation.y = this.goal;
-    this.holder.updateWorldMatrix(true, true);
-    this.root.traverse((o) => { if (o instanceof THREE.SkinnedMesh) { o.skeleton.update(); o.computeBoundingSphere(); } });
+    this.settled.position.copy(this.to);
+    this.settled.rotation.y = this.goal;
+    this.settled.updateMatrixWorld(true);
+    for (const o of this.solid) { o.skeleton.update(); o.computeBoundingSphere(); }
     const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
     const found = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dy]) => {
       ray.set(new THREE.Vector3(x + dx * radius * 0.6, BACK + 0.06, y + dy * radius * 0.6), down);
       return ray.intersectObjects(this.solid, false)[0]?.point.y ?? 0;
     });
-    this.holder.position.copy(at);
-    this.holder.rotation.y = yaw;
     return Math.min(BACK, Math.max(...found));
   }
 }
