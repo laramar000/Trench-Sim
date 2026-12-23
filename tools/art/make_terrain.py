@@ -763,17 +763,20 @@ def mosaic(n, seed):
 def churned(n, seed):
     """Broken ground: black wet clods, pale stone and brick turned up. Darker and harsher than the ground round it, so it shows."""
     v = noise(n, n, 6, 4, seed)
-    img = flat(n, n, 0x2c2219) * (0.35 + 1.25 * v)[..., None]
+    img = flat(n, n, 0x33271b) * (0.4 + 1.25 * v)[..., None]
     lit = np.clip((v - np.roll(np.roll(v, 1, 0), 1, 1)) * 14, -0.45, 0.7)
     img *= (1 + lit)[..., None]
     r = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:n, 0:n]
-    for _ in range(n * n // 95):
-        x, y, a, b, t = r.random() * n, r.random() * n, 1.2 + r.random() * 3.6, 1 + r.random() * 1.9, r.random() * math.pi
+    lies = noise(n, n, 4, 3, seed + 6)
+    for _ in range(n * n // 90):
+        x, y, a, b, t = r.random() * n, r.random() * n, 1.0 + r.random() * 2.8, 0.9 + r.random() * 1.5, r.random() * math.pi
+        if lies[int(y), int(x)] < 0.42 + 0.3 * r.random():
+            continue
         dx, dy = (xx - x + n / 2) % n - n / 2, (yy - y + n / 2) % n - n / 2
         p, q = dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t)
         inside = (np.abs(p) < a) & (np.abs(q) < b)
-        c = hexed([0x6a4a3a, 0x74503f, 0x7d7666, 0x8a8372, 0x5a5146, 0x67523a][r.integers(6)]) * (0.75 + 0.45 * r.random())
+        c = hexed([0x54392c, 0x5c4234, 0x605a4d, 0x6c6658, 0x463f36, 0x4f3e2b][r.integers(6)]) * (0.75 + 0.45 * r.random())
         img[np.roll(np.roll(inside, 1, 0), 1, 1)] *= 0.45
         img[inside] = c
         img[inside & (q < -b + 1)] = np.clip(c * 1.3, 0, 1)
@@ -914,6 +917,37 @@ for name, picture in {
     "shroud": cloth_paint(334, 0x77705e), "canvas": cloth_paint(335, 0x4a4a34), "banner": cloth_paint(336, 0x2b2320),
     "track": track_paint(), "bone": bone_paint(), "brass": brass_paint(), "skull": skull_face(),
 }.items():
+    atlas.add(name, picture)
+
+
+def drift(n, seed, colour, low, contrast=0.35):
+    """What the sky lays on everything: snow, ash or soot, seen from above."""
+    v = noise(n, n, 4, 4, seed)
+    img = flat(n, n, colour) * (1 - contrast + contrast * 1.5 * v)[..., None]
+    mix(img, low, np.clip(noise(n, n, 5, 3, seed + 1) * 2.4 - 1.35, 0, 1) * 0.6)
+    return speckle(img, 0.08, seed)
+
+
+def roof_paint(seed):
+    """Slates in courses, a few slipped or gone."""
+    img = flat(64, 64, 0x15120f)
+    r = np.random.default_rng(seed)
+    for row in range(8):
+        for col in range(-1, 8):
+            if r.random() < 0.1:
+                continue
+            x0, y0 = col * 8 + (row % 2) * 4, row * 8 + int(r.random() < 0.15) * 2
+            c = hexed([0x3d3f42, 0x35363a, 0x494844, 0x2f3033][r.integers(4)]) * (0.85 + 0.35 * r.random())
+            a, b = max(0, x0), min(64, x0 + 7)
+            if b > a:
+                img[y0:min(64, y0 + 8), a:b] = c
+                img[min(63, y0 + 7), a:b] = c * 0.45
+                img[y0:min(64, y0 + 8), a] = c * 1.25
+    lichen(img, seed, 0.4)
+    return speckle(img, 0.15, seed)
+
+
+for name, picture in {"snow": drift(64, 390, 0xb9bcc0, 0x8b8f98, 0.22), "ash": drift(64, 392, 0x77736c, 0x3f3b37), "soot": drift(64, 394, 0x1f1b18, 0x0d0b0a, 0.5), "slates": roof_paint(396)}.items():
     atlas.add(name, picture)
 # Candle flame and ember: they glow in the High graphics (an alpha under three quarters is the figures' own mark for it).
 for name, colour in {"flame": 0xffb347, "ember": 0xc8421a}.items():
@@ -1137,7 +1171,7 @@ def panel(name):
     f = Piece()
     f.face([(-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, STOREY, 0), (-W / 2, STOREY, 0)], [atlas.uv(name, *q) for q in ((0, 0), (1, 0), (1, 1), (0, 1))])
     f.face([(W / 2, 0, 0), (-W / 2, 0, 0), (-W / 2, STOREY, 0), (W / 2, STOREY, 0)], [atlas.uv("inside", *q) for q in ((0, 0), (1, 0), (1, 1), (0, 1))], 0.6)
-    f.node("far_stakes")
+    f.node(name.replace("storey_", "far_"))
 
 
 def crown(name):
@@ -2387,6 +2421,212 @@ def small_bag():
     p.node("bag_2")
 
 
+def camp():
+    """More of what an army and a dead village leave: shelter, fire, water, the machinery of both."""
+    r = random.Random(131)
+    p = Piece()                                        # a well with its windlass, 0.6 across, 1.0 high
+    for row in range(3):
+        for k in range(9):
+            a = 2 * math.pi * (k + 0.5 * (row % 2)) / 9
+            p.box(-0.1, 0, -0.045, 0.1, 0.105, 0.045, "stone", shade=0.8 + 0.25 * r.random(), skip="u", tilt=turned((math.sin(a) * 0.25, row * 0.11, math.cos(a) * 0.25), yaw=a))
+    p.face([(math.cos(a) * 0.21, 0.2, -math.sin(a) * 0.21) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)], [atlas.uv("dark", 0.5, 0.5)] * 9)
+    for s in (-1, 1):
+        p.box(s * 0.28 - 0.03, 0, -0.03, s * 0.28 + 0.03, 0.92, 0.03, "beam", "end", along="y")
+        p.box(-0.36, -0.015, 0, 0.36, 0.015, 0.24, "planks", shade=0.9, tilt=turned((0, 0.98, 0), pitch=s * 0.6) if s > 0 else (lambda q: turned((0, 0.98, 0), pitch=-0.6)((q[0], q[1], -q[2]))))
+    tube(p, [(-0.3, 0.72, 0), (0.3, 0.72, 0)], [0.035, 0.035], "bark", 5, 1.1)
+    p.node("well")
+    p = Piece()                                        # a brazier of coals on three legs, 0.4 high
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        tube(p, [(math.cos(a) * 0.16, 0, math.sin(a) * 0.16), (math.cos(a) * 0.09, 0.2, math.sin(a) * 0.09)], [0.014, 0.014], "iron", 4, 1, False)
+    lathe(p, [(0.14, 0.09), (0.32, 0.15)], "iron", 8, 0.85)
+    lathe(p, [(0.32, 0.145), (0.16, 0.085)], "iron", 8, 0.5)
+    for k in range(9):
+        a, d = r.random() * 6.28, r.random() * 0.1
+        p.box(-0.032, 0, -0.03, 0.032, 0.05, 0.03, "ember" if k % 3 else "flame", shade=1.0, skip="u", tilt=turned((math.cos(a) * d, 0.27 + r.random() * 0.03, math.sin(a) * d), yaw=a, roll=r.random() * 0.5))
+    p.node("brazier")
+    p = Piece()                                        # a ridge tent of patched canvas, half down: 1.0 x 0.8 x 0.62
+    n = 5
+    for s in (-1, 1):
+        for k in range(n):
+            x0, x1 = -0.5 + k / n, -0.5 + (k + 1) / n
+            sag = lambda x: 0.6 - 0.16 * (1 - (2 * x) ** 2) - (0.16 if x > 0.3 else 0)
+            out = lambda x: 0.36 + 0.05 * math.sin(x * 17)
+            q = [(x0, 0, s * out(x0)), (x1, 0, s * out(x1)), (x1, sag(x1), 0), (x0, sag(x0), 0)]
+            uv = [(k / n, 0), ((k + 1) / n, 0), ((k + 1) / n, 1), (k / n, 1)]
+            p.face(q if s > 0 else q[::-1], [atlas.uv("canvas", *u) for u in (uv if s > 0 else uv[::-1])], [0.75, 0.75, 1.1, 1.1] if s > 0 else [1.1, 1.1, 0.75, 0.75])
+    p.face([(-0.499, 0, 0.36), (-0.499, 0.6, 0), (-0.499, 0, -0.36)], [atlas.uv("dark", 0.5, 0.5)] * 3)
+    tube(p, [(-0.51, 0, 0), (-0.51, 0.62, 0)], [0.02, 0.02], "bark", 4, 1.1)
+    p.node("tent")
+    p = Piece()                                        # an iron cage hung on a gibbet, somebody still in it: 1.35 high
+    p.box(-0.35, 0, -0.04, -0.27, 1.32, 0.04, "beam", "end", along="y")
+    p.box(-0.35, 1.24, -0.035, 0.14, 1.31, 0.035, "beam", "end")
+    p.box(-0.17, -0.025, -0.025, 0.17, 0.025, 0.025, "beam", "end", tilt=turned((-0.2, 1.12, 0), roll=0.78))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        tube(p, [(0.05, 1.12, 0), (0.05 + math.cos(a) * 0.13, 1.0, math.sin(a) * 0.13), (0.05 + math.cos(a) * 0.14, 0.62, math.sin(a) * 0.14), (0.05, 0.5, 0)], [0.011] * 4, "iron", 3, 1.1, False)
+    p.box(0.04, 1.1, -0.008, 0.06, 1.26, 0.008, "iron", along="y")
+    p.add(skull_faces(), turned((0.05, 0.8, 0.01), yaw=0.3, roll=0.25, scale=0.7))
+    for k in range(4):
+        p.box(-0.09, 0, -0.012, 0.09, 0.024, 0.012, "bone", shade=0.95, tilt=turned((0.05, 0.62 + k * 0.035, 0), yaw=k * 1.1, roll=0.3 * (k % 2)))
+    p.node("gibbet")
+    p = Piece()                                        # a wayside cross of rough timber, leaning: 1.3 high
+    lean = turned((0, 0, 0), roll=0.07)
+    p.box(-0.05, 0, -0.045, 0.05, 1.3, 0.045, "beam", "end", along="y", tilt=lean)
+    p.box(-0.34, 0.86, -0.05, 0.34, 0.95, 0.05, "beam", "end", tilt=lean)
+    for k in range(5):
+        a = 1.2 * k
+        stone_faces(p, [[(q[0] * 0.16 + math.cos(a) * 0.13, q[1] * 0.12, q[2] * 0.16 + math.sin(a) * 0.13) for q in f] for f in lump(0.5, 900 + k, (1, 0.8, 0.9), 0.3, 1, 0.3)], "rock", 0.045, 0.9)
+    for k in range(4):                                 # wire wound round it
+        lathe(p, [(0.5 + k * 0.07, 0.078), (0.512 + k * 0.07, 0.078)], "iron", 5, 1.2, 1.0, lean)
+    p.node("cross_wayside")
+    p = Piece()                                        # part of a roof that came down whole: rafters under slates, 1.0 x 1.0, 0.5 high
+    slope = turned((0, 0.02, 0.5), pitch=0.46)
+    for i in range(4):
+        for j in range(4):
+            if (i, j) in ((3, 3), (0, 3), (3, 2)):
+                continue
+            quad(p, *[slope((x, 0.03, z)) for x, z in ((-0.5 + i / 4, -j / 4), (-0.5 + (i + 1) / 4, -j / 4), (-0.5 + (i + 1) / 4, -(j + 1) / 4), (-0.5 + i / 4, -(j + 1) / 4))], "slates", 1.15, (i / 4, (i + 1) / 4), (j / 4, (j + 1) / 4))
+    for x in (-0.44, -0.12, 0.2, 0.44):
+        p.box(x - 0.03, -0.03, -1.04, x + 0.03, 0.025, 0.0, "beam", "end", along="z", shade=0.85, tilt=slope)
+    for z in (-0.3, -0.78):
+        p.box(-0.5, 0.0, z, 0.5, 0.028, z + 0.05, "beam", "end", shade=0.8, tilt=slope)
+    p.node("roof_fallen")
+    p = Piece()                                        # steps going up to nothing: 0.6 wide, 0.9 long along x, 0.7 high
+    for k in range(5):
+        p.box(-0.45 + k * 0.18, 0, -0.3 + 0.03 * (k == 3), 0.45 - 0.1 * (k == 4), 0.14 * (k + 1), 0.3 - 0.06 * (k == 4), "stone", shade=0.8 + 0.06 * k, skip="u")
+    p.node("steps")
+    p = Piece()                                        # a chimney stack left standing: 0.42 across, 2" high and a pot
+    for k in range(8):
+        y, w = k * 0.25, 0.21 - (0.03 if k > 2 else 0)
+        p.box(-w, y, -w * 0.8, w, y + 0.25, w * 0.8, "raw", shade=0.75 + 0.08 * (k % 3), skip="u")
+    p.box(-0.23, 1.75, -0.19, 0.23, 1.83, 0.19, "stone")
+    p.box(-0.12, 0.02, 0.14, 0.12, 0.42, 0.172, "dark", skip="b")
+    lathe(p, [(2.0, 0.075), (2.22, 0.06)], "brass", 7, 0.8)
+    p.node("chimney")
+    p = Piece()                                        # railway wheels on an axle, for the wagons: gauge 1.2 along z, 0.5 across
+    for s in (-1, 1):
+        lathe(p, [(0, 0.0), (0, 0.23), (0.03, 0.23), (0.03, 0.26), (0.05, 0.26), (0.05, 0.06), (0.09, 0.05), (0.09, 0.0)], "iron", 12, 1.05, 1.0, lambda q, s=s: (q[0], 0.26 + q[2] * s, s * (0.6 + q[1])))
+    tube(p, [(0, 0.26, -0.6), (0, 0.26, 0.6)], [0.04, 0.04], "iron", 6, 0.8, False)
+    p.node("bogie")
+    p = Piece()                                        # split logs stacked between stakes: 0.9 x 0.4 x 0.4
+    for row, n in enumerate((4, 3, 2)):
+        for k in range(n):
+            z, y, q = (k - (n - 1) / 2) * 0.125, 0.065 + row * 0.11, 0.064
+            tube(p, [(-0.44 + 0.04 * r.random(), y, z), (0.44 - 0.04 * r.random(), y, z)], [q, q * 0.93], "bark", 6, 1.15, True)
+            ring = [(-0.42, y + math.sin(a) * q * 0.95, z - math.cos(a) * q * 0.95) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            p.face(ring, [atlas.uv("end", 0.5 + 0.45 * math.cos(a), 0.5 + 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)], 1.0)
+    p.node("logpile")
+    p = Piece()                                        # an iron bedstead, sprung: 0.45 x 1.0 along z
+    for z, h in ((-0.48, 0.45), (0.48, 0.32)):
+        for x in (-0.2, -0.07, 0.07, 0.2):
+            p.box(x - 0.012, 0 if abs(x) > 0.1 else 0.14, z - 0.012, x + 0.012, h, z + 0.012, "iron", along="y", skip="tu", shade=1.15)
+        p.box(-0.21, h - 0.02, z - 0.015, 0.21, h + 0.01, z + 0.015, "iron", shade=1.2)
+    p.box(-0.2, 0.13, -0.48, 0.2, 0.2, 0.46, "shroud", along="z", tilt=lambda q: (q[0], q[1] - 0.05 * (1 - (q[0] / 0.2) ** 2), q[2]))
+    p.node("bedstead")
+
+
+def beyond():
+    """The big things on the skyline: made at the size of a figure's world, scaled up where they stand."""
+    r = random.Random(151)
+    p = Piece()                                        # a telegraph pole, 5" high, a wire or two hanging
+    tube(p, [(0, 0, 0), (0.05, 2.5, 0), (0.02, 5, 0)], [0.09, 0.08, 0.06], "bark", 6, 1.1)
+    for y, l in ((4.6, 0.7), (4.2, 0.55)):
+        p.box(-l, y, -0.05, l, y + 0.1, 0.05, "beam", "end", tilt=lambda q, y=y: (q[0], q[1] + (0.12 * q[0] if y < 4.5 else 0), q[2]))
+        for x in (-0.9, -0.45, 0.45, 0.9):
+            p.box(x * l - 0.03, y + 0.1, -0.03, x * l + 0.03, y + 0.21, 0.03, "marble", along="y", skip="u")
+    tube(p, [(0.63, 4.75, 0), (0.9, 3.0, 0.2), (1.4, 0.05, 0.5)], [0.012] * 3, "iron", 3, 0.8, False)
+    p.node("pole")
+    p = Piece()                                        # a crashed biplane, nose down, tail up: 5 across the wings
+    down = turned((0, 0.95, 0), roll=-0.42, yaw=0.0)
+    body = [(-2.2, 0.08), (-1.2, 0.2), (0.2, 0.3), (1.0, 0.33), (1.35, 0.26), (1.4, 0.0)]
+    lathe(p, body, "canvas", 8, 1.05, 1.0, lambda q: down((q[1], q[0], q[2])))
+    for y, a in ((-0.22, 0.05), (0.62, -0.03)):
+        for s in (-1, 1):
+            if y > 0 and s < 0:
+                long, sag = 1.5, 0.5                   # one top wing has folded
+            else:
+                long, sag = 2.4, 0.04
+            pts = [(0.75, y, 0), (0.75, y - sag, s * long), (0.05, y - sag, s * long), (-0.05, y, 0)]
+            m = [down(q) for q in pts]
+            order = m if s < 0 else m[::-1]
+            uv = [atlas.uv("shroud", *u) for u in ((0, 0), (0, 1), (1, 1), (1, 0))]
+            uv = uv if s < 0 else uv[::-1]
+            p.face(order[::-1], uv[::-1], 1.0)
+            p.face([(q[0], q[1] - 0.04, q[2]) for q in order], uv, 0.6)
+            for k in range(1, 4):                      # ribs showing through the cloth
+                z = s * long * k / 4
+                p.box(-0.04, -0.03, -0.02, 0.76, 0.03, 0.02, "beam", shade=0.8, tilt=lambda q, z=z, y=y, sag=sag, long=long: down((q[0], q[1] + y - sag * abs(z) / long, q[2] + z)))
+    for z in (-1.4, 1.4):
+        for x in (0.1, 0.65):
+            tube(p, [down((x, -0.22, z)), down((x, 0.6 - (0.45 if z < 0 else 0.02), z))], [0.025, 0.025], "beam", 4, 0.9, False)
+    for pts in ([(-2.2, 0.05, 0), (-1.75, 0.1, 0), (-1.9, 0.75, 0), (-2.35, 0.65, 0)], [(-1.75, 0.08, -0.7), (-1.75, 0.08, 0.7), (-2.2, 0.08, 0.6), (-2.2, 0.08, -0.6)]):
+        m = [down(q) for q in pts]
+        for f in (m, m[::-1]):
+            p.face(f, [atlas.uv("banner", *u) for u in ((0, 0), (1, 0), (1, 1), (0, 1))], 1.3)
+    p.box(1.38, -0.85, -0.05, 1.44, 0.75, 0.05, "beam", "end", along="y", tilt=down)
+    w = wheel_faces(0.27, 6, 0.06)
+    for s in (-1, 1):
+        p.add(w, lambda q, s=s: down((q[0] + 0.85, q[1] - 0.75, q[2] + s * 0.5)))
+        tube(p, [down((0.85, -0.75, s * 0.5)), down((0.6, -0.25, s * 0.2))], [0.03, 0.03], "iron", 4, 1, False)
+    p.node("biplane")
+    p = Piece()                                        # a four-sided spire, its slates half gone: 2 across, 5 high
+    n = 8
+    for side in range(4):
+        m = turned((0, 0, 0), yaw=side * math.pi / 2)
+        for k in range(n):
+            a, b = 1 - k / n * 0.96, 1 - (k + 1) / n * 0.96
+            for j in range(4):
+                if r.random() < 0.14 + 0.05 * k * (side == 1):
+                    continue
+                s0, s1 = j / 2 - 1, (j + 1) / 2 - 1
+                quad(p, *[m(q) for q in ((s0 * a, k * 5 / n, a), (s1 * a, k * 5 / n, a), (s1 * b, (k + 1) * 5 / n, b), (s0 * b, (k + 1) * 5 / n, b))], "slates", 1.1 - 0.1 * (side % 2))
+        for k in range(n):                             # the timbers inside show where they are gone
+            a, b = (1 - k / n * 0.96) * 0.95, (1 - (k + 1) / n * 0.96) * 0.95
+            quad(p, *[m(q) for q in ((-a, k * 5 / n, a), (a, k * 5 / n, a), (b, (k + 1) * 5 / n, b), (-b, (k + 1) * 5 / n, b))], "dark" if k % 2 else "beam", 0.45)
+    p.box(-0.04, 4.9, -0.04, 0.04, 5.9, 0.04, "iron", along="y")
+    p.box(-0.26, 5.45, -0.03, 0.26, 5.53, 0.03, "iron")
+    p.node("spire")
+    p = Piece()                                        # a water tank on a trestle: 5.4 high
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            tube(p, [(sx * 0.95, 0, sz * 0.95), (sx * 0.62, 3.6, sz * 0.62)], [0.09, 0.075], "bark", 5, 1.1, False)
+    for y in (1.1, 2.3, 3.45):
+        k = 0.95 - 0.33 * y / 3.6
+        for a in range(4):
+            m = turned((0, y, 0), yaw=a * math.pi / 2)
+            p.box(-k, -0.05, k - 0.04, k, 0.05, k + 0.04, "beam", "end", tilt=m, shade=0.9)
+            if y < 3:
+                p.box(-k * 1.15, -0.035, k - 0.05, k * 1.15, 0.035, k, "beam", "end", tilt=lambda q, m=m, a=a: m((q[0], q[1] + q[0] * 0.55 * (1 if a % 2 else -1) + 0.55, q[2] - 0.05)), shade=0.8)
+    lathe(p, [(3.6, 0.0), (3.6, 0.95), (4.15, 0.98), (4.75, 0.95)], "barrel", 14, 1.0, 1.0, wrap=3)
+    lathe(p, [(4.75, 1.08), (5.35, 0.0)], "slates", 14, 1.05, 1.0, wrap=3)
+    for k in range(3):
+        a = 0.6 + 0.12 * k
+        p.box(-0.09, 0, 0.0, 0.09, 0.25, 0.03, "dark", tilt=turned((math.sin(a) * 0.96, 3.75 + k * 0.17, math.cos(a) * 0.96), yaw=a, roll=0.3))
+    p.node("tank")
+    p = Piece()                                        # a windmill's cap and sails, for a tower 1.0 across: sails 4 long, torn
+    lathe(p, [(0, 0.62), (0.3, 0.58), (0.62, 0.32), (0.75, 0.0)], "slates", 10, 1.0, 1.0, wrap=2)
+    tube(p, [(0, 0.25, 0.2), (0, 0.3, 0.95)], [0.08, 0.07], "bark", 6, 1.0)
+    for k in range(4):
+        m = turned((0, 0.3, 0.86), roll=k * math.pi / 2 + 0.35)
+        long = 2.1 if k != 2 else 1.0
+        p.box(0, -0.035, -0.03, long, 0.035, 0.03, "beam", "end", tilt=m)
+        for j in range(3, int(long * 6)):
+            p.box(j / 6 - 0.012, -0.02, -0.012, j / 6 + 0.012, 0.42, 0.012, "beam", along="y", tilt=m, shade=0.8, skip="tu")
+        if k in (0, 3):
+            quad(p, *[m(q) for q in ((0.5, 0, 0.02), (1.3, 0, 0.02), (1.2, 0.4, 0.02), (0.5, 0.4, 0.02))], "shroud", 1.0)
+            quad(p, *[m(q) for q in ((0.5, 0.4, 0.01), (1.2, 0.4, 0.01), (1.3, 0, 0.01), (0.5, 0, 0.01))], "shroud", 0.7)
+    p.node("sails")
+    p = Piece()                                        # a searchlight on its carriage: 1.1 high
+    p.box(-0.35, 0.18, -0.25, 0.35, 0.26, 0.25, "plate")
+    for sx in (-1, 1):
+        p.add(wheel_faces(0.17, 6, 0.05), turned((sx * 0.25, 0.17, 0.28)))
+        p.add(wheel_faces(0.17, 6, 0.05), turned((sx * 0.25, 0.17, -0.28)))
+        p.box(sx * 0.3 - 0.02, 0.26, -0.04, sx * 0.3 + 0.02, 0.75, 0.04, "iron", along="y")
+    lathe(p, [(-0.2, 0.0), (-0.2, 0.22), (0.18, 0.28), (0.18, 0.24), (0.1, 0.0)], "iron", 12, 1.0, 1.0, lambda q: turned((0, 0.75, 0), pitch=-0.5)((q[0], q[2], q[1])))
+    p.node("searchlight")
+
+
 other_walls()
 coverings()
 parapets()
@@ -2399,6 +2639,8 @@ obstacles()
 craters()
 trenchwork()
 small_bag()
+camp()
+beyond()
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True, export_apply=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_image_format="AUTO", export_materials="EXPORT")
