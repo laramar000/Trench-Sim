@@ -63,6 +63,24 @@ public static class PerkRules
         }
         var ranged = kind == AttackKind.Ranged;
         var armed = shooter.Using(kind, weapon);
+        var spoken = ranged && armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Spoken);
+        if (spoken && armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Nears) && ShortRange(state, armed, from, to))
+        {
+            parts.Add(new("within 9\"", 1));
+        }
+        // An ACTION's own Success Roll is no Ranged or Melee Attack (U205).
+        if (spoken)
+        {
+            return parts;
+        }
+        if (ranged && Smoked(state, from, to))
+        {
+            parts.Add(new("Smokescreen", -1));
+        }
+        if (!ranged && Cloaked(state, attackerId))
+        {
+            parts.Add(new("Bestial Skin Cloak", 1));
+        }
         if (ranged && struck.Perks.HasFlag(Perks.Whirling))
         {
             parts.Add(new("Whirling Dervish", -1));
@@ -136,7 +154,15 @@ public static class PerkRules
                 }
             }
         }
-        if (kind == AttackKind.Ranged && struck.Perks.HasFlag(Perks.SemiCorporeal))
+        if (keywords.HasFlag(WeaponKeywords.Weighs) && struck.Armour < 0)
+        {
+            parts.Add(new("the target's Armour", -struck.Armour));
+        }
+        if (keywords.HasFlag(WeaponKeywords.Accuses) && state.InProgress is { Critical: true } && target.BloodMarkers > 0)
+        {
+            parts.Add(new("its BLOOD MARKERS", target.BloodMarkers));
+        }
+        if (kind == AttackKind.Ranged && !keywords.HasFlag(WeaponKeywords.Spoken) && struck.Perks.HasFlag(Perks.SemiCorporeal))
         {
             parts.Add(new("Semi-corporeal", -1));
         }
@@ -166,6 +192,10 @@ public static class PerkRules
         if (kind == AttackKind.Melee && keywords.HasFlag(WeaponKeywords.Ambush) && state.FindModel(targetId) is { ActivatedThisTurn: false })
         {
             parts.Add(new("not yet Activated this Turn", 2));
+        }
+        if (keywords.HasFlag(WeaponKeywords.Accuses) && state.FindModel(targetId) is { BloodMarkers: > 0 and var held })
+        {
+            parts.Add(new("its BLOOD MARKERS", held));
         }
         if (kind == AttackKind.Melee && keywords.HasFlag(WeaponKeywords.RoundShield) && Has(state, targetId, Perks.Shielded))
         {
@@ -228,6 +258,48 @@ public static class PerkRules
     // Thunder Bombard: a model its blast catches without a direct hit is taken Down; its Injury Roll does not count.
     internal static bool Flattens(MatchState state, RollInProgress progress) =>
         progress is { Kind: AttackKind.Ranged, Martyrdom: false } && Reducer.AttackProfile(state, progress).RangedWeaponKeywords.HasFlag(WeaponKeywords.Flattens) && !Direct(state, progress);
+
+    // Divine Judgement (U205): Out of Action is Down instead.
+    internal static bool Spares(MatchState state, RollInProgress progress, InjuryOutcome outcome) => outcome == InjuryOutcome.OutOfAction
+        && progress is { Kind: AttackKind.Ranged, Martyrdom: false } && Reducer.AttackProfile(state, progress).RangedWeaponKeywords.HasFlag(WeaponKeywords.Merciful);
+
+    // ---- Battlekit (U204) ----
+
+    private static bool Cloaked(MatchState state, ModelId model) => Has(state, model, Perks.BeastCloak) && state.FindModel(model) is { } m && !m.KitSpent.HasFlag(KitUses.BeastCloak);
+
+    // Which quarters of the battlefield the line between the two bases crosses, against those in smoke.
+    private static bool Smoked(MatchState state, ModelBody from, ModelBody to) => state.SmokeQuarters != 0 && Board.ScenarioOf(state) is { } s
+        && Enumerable.Range(0, 4).Any(q => (state.SmokeQuarters & (1 << q)) != 0 && Quarter(s.Battlefield, q).SegmentCrossesInside(from.Centre, to.Centre));
+
+    private static Footprint Quarter(Battlefield field, int quarter)
+    {
+        var (w, h) = (field.Width.Thousandths, field.Height.Thousandths);
+        var (x, y) = (quarter % 2 * (w / 2), quarter / 2 * (h / 2));
+        return Footprint.Of(new Rect(new Point2(Length.FromThousandths(x), Length.FromThousandths(y)), new Point2(Length.FromThousandths(x + w / 2), Length.FromThousandths(y + h / 2))));
+    }
+
+    // As the first Turn starts: the quarter each Smokescreen's bearer was set up in.
+    private static int Swathed(MatchState state)
+    {
+        var field = Board.ScenarioOf(state)!.Battlefield;
+        return state.Models.Where(m => m.Position is not null && Has(state, m.Id, Perks.Smokescreen)).Aggregate(0, (all, m) =>
+            all | 1 << ((m.Position!.Value.X.Thousandths * 2 >= field.Width.Thousandths ? 1 : 0) + (m.Position!.Value.Y.Thousandths * 2 >= field.Height.Thousandths ? 2 : 0)));
+    }
+
+    // Great Banner: a Morale Check is not rolled.
+    public static bool BannerFlies(MatchState state, Seat seat) => Any(state, Perks.GreatBanner) && state.Models.Any(m => m.Seat == seat && m.Position is not null && Has(state, m.Id, Perks.GreatBanner));
+
+    // Piece of Silver: the bearer whose next 6 this attack roll takes.
+    private static ModelState? Lucky(MatchState state, RollInProgress p) => p.Stage is RollStage.ShotRoll or RollStage.FightRoll && !Burning(state, p) && Any(state, Perks.LuckySilver) && state.FindModel(p.Actor) is { } actor
+        ? state.Models.FirstOrDefault(m => m.Seat == actor.Seat && m.Position is not null && m.LuckSpent < 3 && Has(state, m.Id, Perks.LuckySilver)) : null;
+
+    internal static IDiceSource Luck(MatchState state, IDiceSource dice) => state.InProgress is { } p && !state.CharmUsed && Lucky(state, p) is not null ? new FirstSix(dice) : dice;
+
+    // Wrathful Cherub Face: why the active model cannot do that now, or null. `retreat`: a Retreat; `risky`: it needs a Risky roll.
+    public static string? Overawed(MatchState state, ModelState model, bool retreat, bool risky) =>
+        retreat || state.Setup?.ProfileOf(model.Id) is not { } p || p.Traits.HasFlag(ModelTraits.Fear) || state.Actions != ActionsTaken.None && !risky || !EnemyWithin(state, model, Perks.CherubFace, Touch) ? null
+        : state.Actions == ActionsTaken.None ? "Wrathful Cherub Face: a model that starts its activation within 1\" of it can only Retreat."
+        : "Wrathful Cherub Face: no ACTION with a Risky roll within 1\" of it.";
 
     // Machine Armour, Tank Palanquin, Winged Plate: a Down result on the Injury Table is a Minor Hit instead.
     internal static bool Steadies(MatchState state, ModelId model, InjuryOutcome outcome) => outcome == InjuryOutcome.Down && Has(state, model, Perks.Steadfast);
@@ -296,7 +368,7 @@ public static class PerkRules
     }
 
     // Whether the match has any of these rules, for the client's breakdown of a roll.
-    public static bool Play(MatchSetup setup) => setup.Models.Any(m => m.Profile is { } p && (p.Perks != Perks.None || p.HasOwnWeaponRules));
+    public static bool Play(MatchSetup setup) => setup.Models.Any(m => m.Profile is { } p && (p.Perks != Perks.None || p.Rites != Rites.None || p.HasOwnWeaponRules));
 
     // Tank-Splitter Sword: the first die of its Injury Roll on a target with Armour is a 6.
     internal static bool SplitsArmour(MatchState state, RollInProgress progress) => !progress.Martyrdom && progress.Target is { } struck && state.Setup!.ProfileOf(struck)!.Armour < 0
@@ -310,6 +382,14 @@ public static class PerkRules
         if (Has(state, model, Perks.Quickened))
         {
             parts.Add(new("Startling Speed or Thunderbolt", 1));
+        }
+        if (RiteRules.BoostOf(state, model).HasFlag(Boosts.Fired))
+        {
+            parts.Add(new("Holy Diesel Engine", 2));
+        }
+        if (Cloaked(state, model))
+        {
+            parts.Add(new("Bestial Skin Cloak", 1));
         }
         if (Has(state, model, Perks.Weighed))
         {
@@ -386,7 +466,8 @@ public static class PerkRules
     // ---- What happens after an event ----
 
     private const Perks Afterwards = Perks.NeverBleeds | Perks.Regenerates | Perks.Stigmata | Perks.DiseaseCarrier | Perks.BrokenCrown | Perks.DarkBlessing
-        | Perks.PrizeSpecimens | Perks.Penitent | Perks.Tabot | Perks.Retribution | Perks.LeechGrip;
+        | Perks.PrizeSpecimens | Perks.Penitent | Perks.Tabot | Perks.Retribution | Perks.LeechGrip
+        | Perks.StartsDown | Perks.BeastCloak | Perks.DesertWind | Perks.Smokescreen | Perks.LuckySilver;
 
     internal static MatchState Aftermath(MatchState before, GameEvent e, MatchState next)
     {
@@ -400,6 +481,11 @@ public static class PerkRules
         {
             var spent = next.FindModel(shooter)!;
             next = TurnRules.WithModel(next, spent with { WeaponsSpent = spent.WeaponsSpent | (1 << gun) });
+        }
+        // Holy Diesel Engine: it Dashes, with 1 BLOOD MARKER.
+        if (e is DashDeclared dash && RiteRules.BoostOf(next, dash.Model) is var boost && boost.HasFlag(Boosts.Fired))
+        {
+            next = Reducer.BleedFrom(next, next.FindModel(dash.Model)!, 1) with { Boost = (boost & ~Boosts.Fired) is var kept && kept == Boosts.None ? null : new(dash.Model, kept) };
         }
         // The weapon's own markers on its bearer.
         if (e is MeleeSuccessRolled { Check.Outcome: not SuccessOutcome.Failure } hit && before.InProgress is { } swing && Reducer.AttackProfile(before, swing).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Recoils))
@@ -417,6 +503,24 @@ public static class PerkRules
         }
         switch (e)
         {
+            // Battlekit (U204).
+            case ModelDeployed or ReinforcementPlaced:
+                foreach (var set in next.Models.Where(m => m.Position is not null && before.FindModel(m.Id)!.Position is null && m.Status == ModelStatus.Standing && Has(next, m.Id, Perks.StartsDown)).ToList())
+                {
+                    next = TurnRules.WithModel(next, set with { Status = ModelStatus.Down });
+                }
+                break;
+            case TurnStarted turn:
+                next = next with { SmokeQuarters = turn.Turn == 1 ? Swathed(next) : next.SmokeQuarters, Models = [.. next.Models.Select(m => m.KitSpent.HasFlag(KitUses.BeastCloak) ? m with { KitSpent = m.KitSpent & ~KitUses.BeastCloak } : m)] };
+                break;
+            case MeleeAttackDeclared or DashDeclared when next.InProgress is { } rolling && Cloaked(next, rolling.Actor):
+                var cloaked = next.FindModel(rolling.Actor)!;
+                next = TurnRules.WithModel(next, cloaked with { KitSpent = cloaked.KitSpent | KitUses.BeastCloak });
+                break;
+            case RangedSuccessRolled { Check.Automatic: false } or PointSuccessRolled { Check.Automatic: false } or MeleeSuccessRolled { Check.Automatic: false }
+                when before.InProgress is { } thrown && Lucky(before, thrown) is { } bearer && next.FindModel(bearer.Id) is { } now:
+                next = TurnRules.WithModel(next, now with { LuckSpent = now.LuckSpent + 1 });
+                break;
             case ActivationStarted started:
                 next = Activated(before, next, started.Model);
                 break;
@@ -475,6 +579,10 @@ public static class PerkRules
     private static MatchState Activated(MatchState before, MatchState next, ModelId id)
     {
         var model = next.FindModel(id)!;
+        if (Any(next, Perks.DesertWind) && Board.BodyOf(next, model) is { } windward && EnemiesWithin(next, model, windward, Length.FromInches(24)).Any(m => m.Status == ModelStatus.Standing && Has(next, m.Id, Perks.DesertWind)))
+        {
+            next = next with { Boost = new(id, Boosts.Slowed) };
+        }
         if (Has(next, id, Perks.Regenerates) && model.BloodMarkers > 0 && !Reducer.MarkersLocked(next, model, model.Seat))
         {
             next = TurnRules.WithModel(next, model with { BloodMarkers = model.BloodMarkers - 1 });
@@ -504,7 +612,7 @@ public static class PerkRules
     private static MatchState Infect(MatchState state, ModelId id, int count) => state.FindModel(id) is { } m
         ? TurnRules.WithModel(state, m with { InfectionMarkers = Math.Min(BloodMarkers.Max, m.InfectionMarkers + count) }) : state;
 
-    private static MatchState Bless(MatchState state, ModelId id) => state.FindModel(id) is { Status: not ModelStatus.OutOfAction } m
+    internal static MatchState Bless(MatchState state, ModelId id) => state.FindModel(id) is { Status: not ModelStatus.OutOfAction } m
         ? TurnRules.WithModel(state, m with { BlessingMarkers = Math.Min(BloodMarkers.Max, m.BlessingMarkers + 1) }) : state;
 
     // Law of Hell: a model that has just taken an enemy ELITE model Out of Action goes free: it leaves the battlefield, unless
@@ -534,6 +642,7 @@ public static class PerkRules
             RollStage.ShotRoll => HitParts(next, p.Actor, p.Target, AttackKind.Ranged, p.Weapon),
             RollStage.FightRoll => HitParts(next, p.Actor, p.Target, AttackKind.Melee, p.Weapon).Concat(p.OffHand ? OffHandParts(next, p.Actor, p.Weapon) : []),
             RollStage.DashRoll => RollParts(next, p.Actor, plain: false).Concat(DashParts(next, p.Actor)),
+            RollStage.SelfRoll when RiteRules.Penalty(next, p.SelfAction, p.Target) is > 0 and var harder => RollParts(next, p.Actor, plain: true).Append(new("a base of 40 mm or larger", -harder)),
             RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => RollParts(next, p.Actor, plain: true),
             RollStage.InjuryRoll when p.Target is { } target && !(p.Martyrdom && target == p.Actor) => InjuryParts(next, p.Actor, target, p.Kind, p.Martyrdom && !p.Gut ? null : Reducer.AttackProfile(next, p)),
             _ => null,

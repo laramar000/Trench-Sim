@@ -73,6 +73,14 @@ public static class StateHash
         {
             Line(sb, "shotWeapon", state.ShotWeapon);
         }
+        if (state.Boost is { } boost)
+        {
+            Line(sb, "boost", $"{boost.Model.Value}:{boost.What}");
+        }
+        if (state.SmokeQuarters != 0)
+        {
+            Line(sb, "smoke", state.SmokeQuarters);
+        }
         if (state.Volley is { } volley)
         {
             Line(sb, "volley", $"{volley.Weapon}:{volley.Left}:{string.Join(";", volley.Targets.Select(t => t.Value))}{(volley.Reload ? ":reload" : "")}");
@@ -379,7 +387,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}"));
         }
         return sb.ToString();
     }
@@ -473,6 +481,7 @@ public static class StateHash
             + (p.Traits == ModelTraits.None ? "" : $",traits={p.Traits}")
             // Rules 1.1 (U200), only when present.
             + (p.Perks == Perks.None ? "" : $",perks={p.Perks}")
+            + (p.Rites == Rites.None ? "" : $",rites={p.Rites}")
             // Roster stage R5c: battlekit that changes Injury Rolls, only when present.
             + (p.InjuryDiceTaken == 0 ? "" : $",injuryDiceTaken={p.InjuryDiceTaken}")
             + (p.MeleeInjuryBonus == 0 ? "" : $",meleeInjuryBonus={p.MeleeInjuryBonus}")

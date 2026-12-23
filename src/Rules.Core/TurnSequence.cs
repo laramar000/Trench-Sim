@@ -337,6 +337,11 @@ public static partial class TurnSequence
             return new(ReasonCode.ActionExcluded, ActionLimits.VolleyReloadText, ActionLimits.Ref);
         }
 
+        if (CherubRefusal(state, command) is { } awed)
+        {
+            return awed;
+        }
+
         if (command is SpendMarkers spend)
         {
             return ValidateSpend(state, spend);
@@ -497,6 +502,7 @@ public static partial class TurnSequence
             FightModel c => ValidateFight(state, c),
             AttackCache c => ValidateAttackCache(state, c),
             AttackShrine c => ValidateAttackShrine(state, c),
+            UseRite c => ValidateRite(state, c),
             ShootCloud c => ValidateShootCloud(state, c),
             PlaceDemo c => ValidateDemo(state, c.Seat, c.Model, place: true),
             DetonateDemo c => ValidateDemo(state, c.Seat, c.Model, place: false),
@@ -610,6 +616,7 @@ public static partial class TurnSequence
         FightModel c => c.Seat,
         AttackCache c => c.Seat,
         AttackShrine c => c.Seat,
+        UseRite c => c.Seat,
         ShootCloud c => c.Seat,
         PlaceDemo c => c.Seat,
         DetonateDemo c => c.Seat,
@@ -621,7 +628,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or PlaceTerrain or FinishTerrain or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or PlaceTerrain or FinishTerrain or AttackShrine or UseRite or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -741,6 +748,9 @@ public static partial class TurnSequence
                 break;
             case ShootCloud c:
                 ExecuteShootCloud(run, c, dice);
+                break;
+            case UseRite c:
+                run.Emit(new RiteUsed(c.Model, c.Rite) { Target = c.Target });
                 break;
             case AttackShrine c:
                 ExecuteAttackShrine(run, c, dice);
@@ -1452,7 +1462,7 @@ public static partial class TurnSequence
         var wasShaken = s.SeatFor(seat).Shaken;
         // Provisional rule R3: a Morale Check is a plain Success Roll (pp. 21, 50); the only modifier is LEADER's +1 DICE
         // (p. 55, U106).
-        var check = SuccessRoll.Roll(dice, TurnRules.LeaderDice(s, seat));
+        var check = PerkRules.BannerFlies(s, seat) ? SuccessRoll.Automatic(Math.Max(0, TurnRules.LeaderDice(s, seat)), 0, false) : SuccessRoll.Roll(dice, TurnRules.LeaderDice(s, seat));
         run.Emit(new MoraleCheckRolled(seat, check, TurnRules.DownOrOut(s, seat), TurnRules.WarbandSize(s, seat), wasShaken));
         if (check.Outcome != SuccessOutcome.Failure)
         {

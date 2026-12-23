@@ -106,10 +106,27 @@ public static class Words
             ActionsTaken.Orthodoxy => "Enforced Orthodoxy",
             ActionsTaken.LayingOnHands => "Laying on of Hands",
             ActionsTaken.Mend => "Mend",
+            ActionsTaken.SpeakBlessing => "Speak a Blessing",
+            ActionsTaken.GodIsWithUs => "God is With Us!",
+            ActionsTaken.Arise => "Arise and be Healed!",
+            ActionsTaken.AwaySerpents => "Away, Serpents!",
+            ActionsTaken.GoeticGaze => "Goetic Gaze",
+            ActionsTaken.BlessedPsalm => "Blessed Psalm",
+            ActionsTaken.BreakVessel => "Sin Vessel",
+            ActionsTaken.Word => "its own attack ACTION",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
     }
+
+    // Rules 1.1 (U204): what UseRite did.
+    public static string Rite(Rules.Core.Events.RiteUsed used) => used.Rite switch
+    {
+        Rites.BlessedPsalm => $"gives a Blessing Marker to {used.Target}",
+        Rites.BreakVessel => "breaks its Sin Vessel: 2 Sin Markers",
+        Rites.WindAmulet => "uses its Wind Amulet: +3\" Movement",
+        _ => "fires up its Holy Diesel Engine",
+    };
 
     // From Below (U192): the sample ACTIONS.
     public static string Sample(SampleKind kind, string? other, int count) => kind switch
@@ -156,12 +173,18 @@ public static class Words
         SelfActionKind.ClaimRelic => "Claim Reliquary",
         SelfActionKind.UnlockWagon => "Unlock Wagon",
         SelfActionKind.DrawSupplies => "Draw Supplies",
+        SelfActionKind.SpeakBlessing => "Speak a Blessing",
+        SelfActionKind.GodIsWithUs => "God is With Us!",
+        SelfActionKind.Arise => "Arise and be Healed!",
+        SelfActionKind.AwaySerpents => "Away, Serpents!",
+        SelfActionKind.GoeticGaze => "Goetic Gaze",
         _ => "Laying on of Hands",
     };
 
     public static string SelfActionWithArticle(SelfActionKind action) => action switch
     {
         SelfActionKind.Aim => "an Aim",
+        SelfActionKind.Arise or SelfActionKind.AwaySerpents => $"an {SelfAction(action)}",
         SelfActionKind.EnforcedOrthodoxy => "an Enforced Orthodoxy",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"an {SelfAction(action)}",
         SelfActionKind.UnlockWagon => "an Unlock Wagon",
@@ -184,6 +207,10 @@ public static class Words
         SelfActionKind.ClaimRelic => "CLAIMS",
         SelfActionKind.UnlockWagon => "UNLOCKS",
         SelfActionKind.DrawSupplies => "DRAWS",
+        SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs => "BLESSES",
+        SelfActionKind.Arise => "HEALS",
+        SelfActionKind.AwaySerpents => "REBUKES",
+        SelfActionKind.GoeticGaze => "GAZES",
         _ => "LAYS ON HANDS",
     };
 
@@ -205,6 +232,10 @@ public static class Words
         SelfActionKind.ClaimRelic => ("CLAIMED", "CLAIM FAILED"),
         SelfActionKind.UnlockWagon => ("UNLOCKED", "STILL LOCKED"),
         SelfActionKind.DrawSupplies => ("SUPPLIES DRAWN", "DRAW FAILED"),
+        SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs => ("BLESSED", "UNHEARD"),
+        SelfActionKind.Arise => ("HEALED", "UNHEARD"),
+        SelfActionKind.AwaySerpents => ("CAST DOWN", "STANDS FIRM"),
+        SelfActionKind.GoeticGaze => ("BLEEDS", "LOOKS AWAY"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
@@ -224,6 +255,10 @@ public static class Words
         SelfActionKind.Hide => HideResult,
         SelfActionKind.UnlockWagon => "the wagon is open",
         SelfActionKind.DrawSupplies => "the crate is emptied",
+        SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs => $"{rolled.Target} gets 1 Blessing Marker",
+        SelfActionKind.Arise => $"{(rolled.StoodUp.IsEmpty ? "" : $"{rolled.Target} stands up, ")}{rolled.Removed} marker{(rolled.Removed == 1 ? "" : "s")} off {rolled.Target}",
+        SelfActionKind.AwaySerpents => $"{rolled.Target} is taken Down",
+        SelfActionKind.GoeticGaze => $"{(rolled.Check.Outcome == Rules.Core.Dice.SuccessOutcome.CriticalSuccess ? 2 : 1)} Blood Marker{(rolled.Check.Outcome == Rules.Core.Dice.SuccessOutcome.CriticalSuccess ? "s" : "")} on {rolled.Target}",
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => MineSet,
         SelfActionKind.Defuse => MineDefused,

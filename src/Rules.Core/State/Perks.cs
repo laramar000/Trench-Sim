@@ -126,4 +126,31 @@ public enum Perks : long
 
     // Semi-corporeal: -1 INJURY DICE to Ranged Attacks that hit it.
     SemiCorporeal = 1L << 47,
+
+    // Battlekit (U204). Golden Calf Altar: ground within 3" is Difficult for enemies.
+    AltarBearer = 1L << 48,
+
+    // Cruel Helmet: it is set up Down.
+    StartsDown = 1L << 49,
+
+    // Great Banner: its warband's Morale Checks are Successes while it is on the battlefield.
+    GreatBanner = 1L << 50,
+
+    // Bestial Skin Cloak: +1 DICE on its first Melee Attack or Dash of each Turn.
+    BeastCloak = 1L << 51,
+
+    // Banner of Desert Wind: enemies that activate within 24" have -1" Movement, unless it is Down.
+    DesertWind = 1L << 52,
+
+    // Smokescreen: -1 DICE to Ranged Attacks across the quarter of the battlefield it was set up in.
+    Smokescreen = 1L << 53,
+
+    // Piece of Silver: the first die of its side's first three attack rolls is a 6 while it is in play.
+    LuckySilver = 1L << 54,
+
+    // Wrathful Cherub Face: an enemy without FEAR within 1" as it activates may only Retreat; within 1" it takes no Risky ACTION.
+    CherubFace = 1L << 55,
+
+    // A Trench Companion: not counted for Morale Checks.
+    Companion = 1L << 56,
 }

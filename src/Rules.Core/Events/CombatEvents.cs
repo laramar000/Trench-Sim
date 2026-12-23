@@ -199,7 +199,7 @@ public sealed record RangedAttackDeclared : GameEvent
     public bool Elevated { get; init; }
 
     // Roster stage R3 (U100): the weapon that shoots, 0 or 1 (the model's second ranged weapon). Left off the wire when 0.
-    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 || ModelProfile.IsWorks(value) ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades), 5 to 7 (Burning Inferno) or 8 and 9 (defence works)."); }
+    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 || ModelProfile.IsWorks(value) || value == ModelProfile.WordWeapon ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades), 5 to 7 (Burning Inferno) or 8 and 9 (defence works)."); }
 
     private readonly int _weapon;
 
@@ -838,6 +838,12 @@ public sealed record PleasuresGiven(ModelId Giver, ModelId? Target) : GameEvent;
 // Rules 1.1 Field Shrine (U189): set up wholly within its model's deployment zone (At null: not set up); attacked as if
 // an enemy model (a Success or Critical Success removes it); caught in a BLAST and removed.
 public sealed record ShrinePlaced(ModelId Owner, string Shrine, Point2? At) : GameEvent;
+
+// Rules 1.1 (U204): what UseRite did.
+public sealed record RiteUsed(ModelId Model, Rites Rite) : GameEvent
+{
+    public ModelId? Target { get; init; }
+}
 
 public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kind, int Weapon, SuccessRollResult Check) : GameEvent
 {

@@ -245,7 +245,7 @@ internal static class Board
     // Movement for this activation: the profile's Movement, halved after standing up (Core p. 20, U30).
     public static Length Allowance(MatchState state, ModelState model)
     {
-        var movement = state.Setup!.ProfileOf(model.Id)!.Movement;
+        var movement = RiteRules.MovementOf(state, model.Id);
         return state.MovementHalved ? Length.FromThousandths(movement.Thousandths / 2) : movement;
     }
 
@@ -264,15 +264,15 @@ internal static class Board
     public static Battlefield MoveField(MatchState state, ModelState mover)
     {
         var field = Footing(state, mover, ScenarioOf(state)!.Battlefield);
-        if (field.Airborne || field.SureFooted || state.Setup is not { } setup || !setup.Models.Any(m => m.Seat != mover.Seat && m.Profile is { Daemonium: true }))
+        if (field.Airborne || field.SureFooted || state.Setup is not { } setup || !setup.Models.Any(m => m.Seat != mover.Seat && m.Profile is { } p && (p.Daemonium || p.Perks.HasFlag(Perks.AltarBearer))))
         {
             return field;
         }
         var slow = new List<Footprint>();
-        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && setup.ProfileOf(m.Id)!.Daemonium))
+        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer))))
         {
             var body = BodyOf(state, demon)!;
-            slow.AddRange(CircleBands(body.Centre, DaemoniumReach.Thousandths + body.Radius.Thousandths));
+            slow.AddRange(CircleBands(body.Centre, (setup.ProfileOf(demon.Id)!.Daemonium ? DaemoniumReach : AltarReach).Thousandths + body.Radius.Thousandths));
         }
         return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
     }
@@ -287,6 +287,7 @@ internal static class Board
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Battlefield, Battlefield> OnSureFeet = [];
 
     private static readonly Length DaemoniumReach = Length.FromInches(6);
+    private static readonly Length AltarReach = Length.FromInches(3);
 
     private static IEnumerable<Footprint> CircleBands(Point2 centre, long radius)
     {
@@ -576,14 +577,15 @@ internal static class Board
         {
             return Refuse(ReasonCode.TargetHidden, "That model is hidden: it cannot be chosen as the target of a Ranged Attack (a BLAST can still catch it).");
         }
-        if (IsEngaged(state, attacker))
+        var spoken = profile.RangedWeaponKeywords.HasFlag(WeaponKeywords.Spoken);
+        if (!spoken && IsEngaged(state, attacker))
         {
             return Refuse(ReasonCode.AttackerEngaged, "A model within 1\" of an enemy cannot make a Ranged Attack.");
         }
-        var intoMelee = FriendsNear(state, attacker, to).Count > 0;
+        var intoMelee = !spoken && FriendsNear(state, attacker, to).Count > 0;
 
         var cover = Cover.Of(scenario.Battlefield, from, to);
-        if (cover.Sight.Visibility == Visibility.None)
+        if (cover.Sight.Visibility == Visibility.None && !profile.RangedWeaponKeywords.HasFlag(WeaponKeywords.Unseen))
         {
             return Refuse(ReasonCode.NoLineOfSight, "The target is not in the attacker's Line of Sight.", "1.0.2 p. 30");
         }
@@ -835,7 +837,7 @@ internal static class Board
         {
             return Refuse(ReasonCode.ModelNotStanding, "A Down model cannot shoot.");
         }
-        if (!owned.Has(AttackKind.Ranged, weapon) || ModelProfile.IsWorks(weapon))
+        if (!owned.Has(AttackKind.Ranged, weapon) || ModelProfile.IsWorks(weapon) || weapon == ModelProfile.WordWeapon)
         {
             return Refuse(ReasonCode.NoRangedWeapon, ModelProfile.IsWorks(weapon) ? "The defence works' guns are aimed at a model." : NoSuchGun(weapon));
         }
@@ -1099,7 +1101,7 @@ internal static class Board
     public static Length ChargeReach(MatchState state, ModelState model, int bonus)
     {
         var profile = state.Setup!.ProfileOf(model.Id)!;
-        var movement = profile.Movement;
+        var movement = RiteRules.MovementOf(state, model.Id);
         // Rules 1.1 Charge of Hatred (U183): it charges as if its Movement were 12", with no Charge Bonus.
         var total = profile.ChargeOfHatred ? Charging.MaxMovement
             : Length.FromThousandths(Math.Min(movement.Thousandths + bonus * 1000L, Charging.MaxMovement.Thousandths));

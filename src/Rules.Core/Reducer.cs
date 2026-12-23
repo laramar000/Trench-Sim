@@ -51,7 +51,7 @@ public static class Reducer
         }
         state = ForgoAttacks(state, e);
         // Rules 1.1 Charm of Acedia (U184): an automatic Success only straight after the charm is used.
-        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed || PerkRules.Burning(state, state.InProgress), "A roll is an automatic Success only by Charm of Acedia, straight after it is used, or with a FLAMETHROWER.");
+        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed || PerkRules.Burning(state, state.InProgress) || e is MoraleCheckRolled steady && PerkRules.BannerFlies(state, steady.Seat), "A roll is an automatic Success only by Charm of Acedia, straight after it is used, or with a FLAMETHROWER.");
         Require(!PerkRules.Burning(state, state.InProgress) || CheckOf(e) is null or { Automatic: true }, "A FLAMETHROWER's attack is a Success with no roll.");
         Require(!state.CharmUsed || CheckOf(e) is { Automatic: true }, "A Charm of Acedia that is used makes the next Success Roll automatic.");
         state = state.CharmUsed ? state with { CharmUsed = false } : state;
@@ -194,6 +194,7 @@ public static class Reducer
             LureMoved x => OnLureMoved(state, x),
             ShrinePlaced x => OnShrinePlaced(state, x),
             ShrineAttacked x => OnShrineAttacked(state, x),
+            RiteUsed x => OnRiteUsed(state, x),
             ShrineToppled x => OnShrineToppled(state, x),
             CannonPushed x => OnCannonPushed(state, x),
             TerrainBegun x => OnTerrainBegun(state, x),
@@ -311,6 +312,21 @@ public static class Reducer
         Require(e.At is not { } at || Board.ShrineRefusal(state, owner!, at) is null, "A Field Shrine is set up wholly within its model's deployment zone, clear of terrain and bases.");
         var next = state with { Pending = null, ShrinesAsked = state.ShrinesAsked.Add(e.Owner) };
         return e.At is { } placed ? next with { Shrines = next.Shrines.Add(new FieldShrine(e.Shrine, owner!.Seat, e.Owner, placed)) } : next;
+    }
+
+    // Rules 1.1 (U204): battlekit or an ability used with no roll.
+    private static MatchState OnRiteUsed(MatchState state, RiteUsed e)
+    {
+        var model = Active(state, e.Model, "That ACTION");
+        Require(state.InProgress is null && state.Retreat is null && RiteRules.Has(state, e.Model, e.Rite) && RiteRules.UseRefusal(state, model, e.Rite, e.Target) is null, "That cannot be used now.");
+        return RiteRules.Use(state, e);
+    }
+
+    // BLOOD MARKERS a rule places on a model outside an Injury Roll: a Sacrificial Lamb keeps off the first.
+    internal static MatchState BleedFrom(MatchState state, ModelState model, int count)
+    {
+        var warded = Wards(state, model, count);
+        return TurnRules.WithModel(state, model with { WardSpent = model.WardSpent || warded, BloodMarkers = Math.Min(BloodMarkers.Max, model.BloodMarkers + count - (warded ? 1 : 0)) });
     }
 
     private static MatchState OnShrineAttacked(MatchState state, ShrineAttacked e)
@@ -1270,6 +1286,11 @@ public static class Reducer
                 Require(e is ActivationEnded left && left.Model == active, "A model that escaped ends its activation.");
                 return;
             }
+            // Rules 1.1 (U200): held Down, it cannot stand up; its player ends the activation.
+            if (PerkRules.HeldDown(state, active))
+            {
+                return;
+            }
             if (state.Actions == ActionsTaken.None && !state.MovementHalved)
             {
                 // U30: a Down model stands up as soon as its activation starts.
@@ -1764,6 +1785,7 @@ public static class Reducer
             Aiming = false,
             CounterCharging = false,
             MovementHalved = false,
+            Boost = null,
             ActionsAtCharge = ActionsTaken.None,
             Split = null,
             SpellsCast = [],
@@ -1797,7 +1819,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -1825,7 +1847,7 @@ public static class Reducer
         Require(e.ModelsDownOrOut == TurnRules.DownOrOut(state, e.Seat)
             && e.WarbandSize == TurnRules.WarbandSize(state, e.Seat)
             && e.WasShaken == state.SeatFor(e.Seat).Shaken, "Counts do not match the state.");
-        Require(e.Check.NetDice == TurnRules.LeaderDice(state, e.Seat) && !e.Check.Risky, "The Morale Check's dice do not match the state.");
+        Require(e.Check.Automatic == PerkRules.BannerFlies(state, e.Seat) && e.Check.NetDice == TurnRules.LeaderDice(state, e.Seat) && !e.Check.Risky, "The Morale Check's dice do not match the state.");
         var failed = e.Check.Outcome == Dice.SuccessOutcome.Failure;
         var seat = state.SeatFor(e.Seat) with
         {
@@ -2042,7 +2064,9 @@ public static class Reducer
         Require(e.Action != SelfActionKind.ClaimRelic || RelicHunt.ClaimRefusal(state, model) is null, "A Claim Reliquary ACTION needs an unclaimed Reliquary within 1\".");
         Require(e.Action is not (SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies) || ArmouredTrain.ActionRefusal(state, model, e.Action) is null,
             "Unlock Wagon needs a locked door, Draw Supplies a crate, within 1\".");
-        Require(e.Action == SelfActionKind.LayingOnHands
+        var rite = RiteRules.RiteOf(e.Action) != Rites.None;
+        Require(rite ? RiteRules.Refusal(state, model, e.Action, e.Target) is null
+            : e.Action == SelfActionKind.LayingOnHands
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
             : e.Action == SelfActionKind.Mend
             ? e.Target is { } mended && MendRefusal(state, model, mended) is null
@@ -2075,16 +2099,21 @@ public static class Reducer
         }
         Require(e.Check.Risky == SelfActionRisky(state, model, e.Action) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The ACTION's Success Roll is Risky (never for Laying on of Hands), with the spent markers as penalty dice.");
-        var stood = e.Succeeded && e.Action == SelfActionKind.EnforcedOrthodoxy ? OrthodoxyStands(state, model) : [];
+        var stood = e.Succeeded && e.Action == SelfActionKind.EnforcedOrthodoxy ? OrthodoxyStands(state, model) : RisesNow(state, e.Action, e.Target, e.Succeeded);
         var removed = e.Succeeded && e.Action == SelfActionKind.LayingOnHands ? HandsRemove(state, e.Target!.Value, e.Check) : 0;
         // U163: a Mend removes D3 markers (the D3 is in the event), as many as the model has.
-        var mendCan = e.Succeeded && e.Action == SelfActionKind.Mend ? Math.Min(3, state.FindModel(e.Target!.Value)!.Markers) : 0;
-        Require(e.StoodUp.SequenceEqual(stood) && (e.Action == SelfActionKind.Mend ? e.Removed >= Math.Min(1, mendCan) && e.Removed <= mendCan : e.Removed == removed),
+        var mendCan = e.Succeeded && e.Action == SelfActionKind.Mend ? Math.Min(3, state.FindModel(e.Target!.Value)!.Markers)
+            : e.Succeeded && e.Action == SelfActionKind.Arise ? RiteRules.Removable(state, model, state.FindModel(e.Target!.Value)!) : 0;
+        Require(e.StoodUp.SequenceEqual(stood) && (e.Action is SelfActionKind.Mend or SelfActionKind.Arise ? e.Removed >= Math.Min(1, mendCan) && e.Removed <= mendCan : e.Removed == removed),
             "The ACTION's result must be what the rules give.");
         var next = state with { InProgress = null, MustEndActivation = e.Check.RiskyFailure && RiskyEnds(state, e.Model) };
         if (!e.Succeeded)
         {
             return next;
+        }
+        if (RiteRules.RiteOf(e.Action) != Rites.None)
+        {
+            return RiteRules.Succeed(next, e);
         }
         switch (e.Action)
         {
@@ -2163,6 +2192,10 @@ public static class Reducer
         return RamTargets(state, model).IsEmpty ? "There is no standing model within 1\" to ram." : null;
     }
 
+    // U204: the Down model an Arise and be Healed! stands up.
+    internal static ImmutableArray<ModelId> RisesNow(MatchState state, SelfActionKind action, ModelId? target, bool succeeded) =>
+        succeeded && action == SelfActionKind.Arise && target is { } id && state.FindModel(id) is { Status: ModelStatus.Down } ? [id] : [];
+
     // The Standing models on the battlefield within 1" of the rammer, friend or foe, in the setup's order.
     internal static ImmutableArray<ModelId> RamTargets(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is { } from
@@ -2195,6 +2228,7 @@ public static class Reducer
         SelfActionKind.UnlockWagon => ActionsTaken.UnlockWagon,
         SelfActionKind.DrawSupplies => ActionsTaken.DrawSupplies,
         SelfActionKind.ClaimRelic => ActionsTaken.ClaimRelic,
+        _ when RiteRules.RiteOf(action) != Rites.None => RiteRules.FlagOf(action),
         _ => ActionsTaken.LayingOnHands,
     };
 
@@ -2219,6 +2253,7 @@ public static class Reducer
         SelfActionKind.Mend => profile.Mends,
         SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies => false,
         SelfActionKind.ClaimRelic => false,
+        _ when RiteRules.RiteOf(action) is var rite && rite != Rites.None => profile.Rites.HasFlag(rite),
         _ => profile.LaysOnHands,
     };
 
@@ -2228,7 +2263,7 @@ public static class Reducer
     {
         SelfActionKind.Aim => AimDice,
         SelfActionKind.EnforcedOrthodoxy => 1,
-        SelfActionKind.LayingOnHands => profile.HealingWaters ? 1 : 0,
+        SelfActionKind.LayingOnHands or SelfActionKind.Arise => profile.HealingWaters ? 1 : 0,
         SelfActionKind.Hide => 1,
         SelfActionKind.SetMine => 2,
         SelfActionKind.Loudspeakers => 2,
@@ -2239,7 +2274,8 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        DragonHunt.Rides(state, model) || PerkRules.Buzzed(state, model.Id) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
+        RiteRules.RiteOf(action) != Rites.None ? DragonHunt.Rides(state, model) || PerkRules.Buzzed(state, model.Id) || RiteRules.IsRisky(action)
+        : DragonHunt.Rides(state, model) || PerkRules.Buzzed(state, model.Id) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -3535,8 +3571,11 @@ public static class Reducer
             && facts.AttackerLevel == e.AttackerLevel && facts.TargetLevel == e.TargetLevel && facts.Elevated == e.Elevated, "The declared modifiers do not match the positions.");
         Require(facts.IntoMelee == e.IntoMelee, "A target within 1\" of a friendly model needs the D6 that decides who is shot, and no other does.");
         // The declared facts with the weapon's keywords and the attacker's own dice (roster stages R1, R2).
-        var (bonus, penalty, later) = AttackDice.Shot(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon), e.LongRange, e.InCover, e.Elevated, state.Setup.ProfileOf(e.Target),
-            Whispers(state, state.FindModel(e.Target)!), AimedDice(state, e.Attacker));
+        // U205: an ACTION's own Success Roll is no Ranged Attack.
+        var gun = state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon);
+        var spoken = gun.RangedWeaponKeywords.HasFlag(WeaponKeywords.Spoken);
+        var (bonus, penalty, later) = AttackDice.Shot(gun, e.LongRange, e.InCover, e.Elevated, spoken ? null : state.Setup.ProfileOf(e.Target),
+            !spoken && Whispers(state, state.FindModel(e.Target)!), spoken ? 0 : AimedDice(state, e.Attacker));
         // Hunt for Heroes (U190): the defence works is used for this Turn; a model that fires a Gun Battery does not move
         // in this activation.
         var works = Board.WorksUsedBy(state, attacker, e.Weapon);
@@ -3546,7 +3585,7 @@ public static class Reducer
             Actions = state.Actions | ShotAction(e.Weapon) | stays,
             WorksUsed = works is { } used ? state.WorksUsed.Add(used.Id) : state.WorksUsed,
             Casting = null,
-            ShotWeapon = e.Weapon,
+            ShotWeapon = e.Weapon == ModelProfile.WordWeapon ? state.ShotWeapon : e.Weapon,
             InProgress = new RollInProgress(e.IntoMelee ? RollStage.TargetRoll : RollStage.ShotRoll, e.Attacker, e.Target, bonus, penalty, InjuryDiceLater: later, Weapon: e.Weapon),
         };
     }
@@ -3555,9 +3594,10 @@ public static class Reducer
     // before; any other ranged weapon the Shoot ACTION's limits.
     private static bool ShotAllowed(MatchState state, ModelId attacker, int weapon) => ModelProfile.InfernoCost(weapon) is > 0 and var cost
         ? state.Casting is { Spell: SpellKind.BurningInferno } casting && casting.Caster == attacker && casting.Cost == cost
+        : weapon == ModelProfile.WordWeapon ? !state.Actions.HasFlag(ActionsTaken.Word)
         : !ActionLimits.ShootTaken(state, weapon) && ActionLimits.ShootExcluded(state, attacker, weapon) is null;
 
-    internal static ActionsTaken ShotAction(int weapon) => ModelProfile.InfernoCost(weapon) > 0 ? ActionsTaken.Inferno : ActionsTaken.Shoot;
+    internal static ActionsTaken ShotAction(int weapon) => ModelProfile.InfernoCost(weapon) > 0 ? ActionsTaken.Inferno : weapon == ModelProfile.WordWeapon ? ActionsTaken.Word : ActionsTaken.Shoot;
 
     private static MatchState OnRangedSuccessRolled(MatchState state, RangedSuccessRolled e)
     {
@@ -3796,7 +3836,7 @@ public static class Reducer
         Require(state.Foreseen is null ? !e.Cloaked && !e.Proud : (state.Foreseen.Asked || state.Foreseen.ProudAsked) && state.Foreseen.Target == e.Target && state.Foreseen.Injury.Equals(e.Injury) && e.Cloaked == state.Foreseen.Cloaked && e.Proud == state.Foreseen.Proud,
             "A roll shown for Oracle Beast Cloak is the one that takes effect, once its player has answered, and is No Effect only when the spell was cast.");
         Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome, e.Bloodbath)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
-        Require(e.Flattened == PerkRules.Flattens(state, progress) && e.Steadied == (PerkRules.Steadies(state, target.Id, e.Injury.Outcome) && !e.Cloaked && !e.Proud), "A Down result is a Minor Hit only for a model whose armour says so, and a blast flattens only with a Thunder Bombard.");
+        Require(e.Flattened == (PerkRules.Flattens(state, progress) || PerkRules.Spares(state, progress, e.Injury.Outcome) && !e.Cloaked) && e.Steadied == (PerkRules.Steadies(state, target.Id, e.Injury.Outcome) && !e.Cloaked && !e.Proud), "A Down result is a Minor Hit only for a model whose armour says so, and a blast flattens only with a Thunder Bombard.");
         Require(e.Spared == (!e.Cloaked && MementoSaves(state, target, e.Injury.Outcome)), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.

@@ -115,6 +115,9 @@ public sealed record ReadyModel(
     // Rules 1.1 (U200): BLESSED (X), and what its abilities, upgrades and battlekit do (Rules.Core Perks).
     public int Blessed { get; init; }
     public IReadOnlyList<string> Perks { get; init; } = [];
+
+    // Rules 1.1 (U204, U205): the ACTIONs of their own they give (Rules.Core Rites).
+    public IReadOnlyList<string> Rites { get; init; } = [];
     // U171: the model's Cost in ducats and in Glory (Great War scores it).
     public int CostDucats { get; init; }
     public int CostGlory { get; init; }
@@ -369,7 +372,7 @@ public sealed record MatchReady(
                     {
                         w.WriteBoolean("rangedAlsoMelee", true);
                     }
-                    foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("perks", m.Perks), ("element", m.Element is { } element ? [element] : []) })
+                    foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("perks", m.Perks), ("rites", m.Rites), ("element", m.Element is { } element ? [element] : []) })
                     {
                         if (words.Count > 0)
                         {
@@ -587,6 +590,20 @@ public static class MatchReadiness
         ["Awaited"] = ["Awaited"],
     };
 
+    // Rules 1.1 (U204, U205): abilities that are an ACTION of their own, by the ability's name, as Rules.Core Rites.
+    private static readonly Dictionary<string, string> AbilityRites = new(StringComparer.Ordinal)
+    {
+        ["God is With Us! ACTION"] = "GodIsWithUs",
+        ["Arise and be Healed! ACTION"] = "Arise",
+        ["Away Serpents! ACTION"] = "AwaySerpents",
+        ["Goetic Gaze ACTION"] = "GoeticGaze",
+        ["Blessed Psalm ACTION"] = "BlessedPsalm",
+        ["Divine Judgement ACTION"] = "DivineJudgement",
+        ["Price of Greed ACTION"] = "PriceOfGreed",
+        ["Day of His Wrath ACTION"] = "DayOfHisWrath",
+        ["Vengeful Scripture ACTION"] = "VengefulScripture",
+    };
+
     // Abilities that matter only between games, or add only a Glorious Deed or a limit to the roster.
     private static readonly HashSet<string> CampaignAbilities = new(StringComparer.Ordinal)
     {
@@ -692,6 +709,7 @@ public static class MatchReadiness
         var refused = new List<string>();
         var without = new List<string>();
         var models = new List<ReadyModel>();
+        var dogs = new List<ReadyModel>();
         var entries = faction.As(roster.Variant)?.Models ?? [];
         var armouryItems = faction.As(roster.Variant)?.Armoury ?? [];
         var variant = faction.Variants.FirstOrDefault(v => v.Id == roster.Variant);
@@ -730,6 +748,9 @@ public static class MatchReadiness
             var (hasCover, digsIn) = (false, false);
             var (burnsAtEnd, burnsWhenOut) = (false, false);
             var (treats, healingWaters, grinds, martyrdom) = (false, false, false, false);
+            var rites = new HashSet<string>(StringComparer.Ordinal);
+            var dog = new HashSet<string>(StringComparer.Ordinal);
+            CatalogueEntry? swarm = null;
             var minehelm = false;
             var mends = false;
             var shrine = false;
@@ -743,7 +764,7 @@ public static class MatchReadiness
                 without.Add($"{who}: its keywords ({string.Join(", ", unplayed.Select(KeywordText))})");
             }
             // Roster stage R6a (U117): the abilities the engine plays, by name; the rest are named.
-            var abilities = entry.Abilities.Select(a => a.Name).Where(a => PlayedAbilities.Contains(a) || AbilityPerks.ContainsKey(a) || CampaignAbilities.Contains(a)).ToHashSet(StringComparer.Ordinal);
+            var abilities = entry.Abilities.Select(a => a.Name).Where(a => PlayedAbilities.Contains(a) || AbilityPerks.ContainsKey(a) || AbilityRites.ContainsKey(a) || CampaignAbilities.Contains(a)).ToHashSet(StringComparer.Ordinal);
             if (entry.Abilities.Where(a => !abilities.Contains(a.Name)).Select(a => a.Name).ToList() is { Count: > 0 } skipped)
             {
                 without.Add($"{who}: its abilities ({string.Join(", ", skipped)})");
@@ -752,6 +773,7 @@ public static class MatchReadiness
             perks.UnionWith(abilities.SelectMany(a => AbilityPerks.GetValueOrDefault(a) ?? []));
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
+            rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
             if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
             {
                 perks.Add("Sightless");
@@ -898,7 +920,14 @@ public static class MatchReadiness
                     case KitCategory.Equipment when piece.Keywords.Any(k => k.Id == "AMMUNITION"):
                         ammunition.Add(piece);
                         break;
-                    case KitCategory.Equipment when PlayedEquipment.TryGetValue(piece.Id, out var played):
+                    case KitCategory.Special when DogTraining.Contains(piece.Id):
+                        dog.Add(piece.Id);
+                        break;
+                    case KitCategory.Special when piece.Id == SwarmMantle:
+                        swarm = piece;
+                        without.Add($"{who}: Swarm Mantle's kill on a fourth hit (p. {piece.Rule?.Page})");
+                        break;
+                    case KitCategory.Equipment or KitCategory.Special when PlayedEquipment.TryGetValue(piece.Id, out var played):
                         // A Shovel's keywords are named below, unless it is the model's second Shovel.
                         if (played.AsWeapon is null || digger is not null)
                         {
@@ -930,6 +959,10 @@ public static class MatchReadiness
                         shrine |= played.Shrine;
                         talismans += played.Talisman ? 1 : 0;
                         perks.UnionWith(played.Perks ?? []);
+                        if (played.Rite is { } rite)
+                        {
+                            rites.Add(rite);
+                        }
                         blessed += played.Blessed;
                         if (played.AsWeapon is { } use && digger is null)
                         {
@@ -946,6 +979,10 @@ public static class MatchReadiness
                         break;
                     case KitCategory.Equipment when piece.Rule is null && piece.Keywords.Count > 0 && piece.Keywords.All(k => Gain(k, new Gains([], []))):
                         Without(who, piece, without, diceToo: true, gains);
+                        break;
+                    case KitCategory.Equipment or KitCategory.Special when piece.Id != RocketGrenade:
+                        // Terrain set up in play, and the like: the model plays without it.
+                        without.Add($"{who}: {piece.Name}");
                         break;
                     default:
                         refused.Add($"{who}: {piece.Name} (the engine has no {Words(piece.Category)} yet)");
@@ -983,8 +1020,19 @@ public static class MatchReadiness
             // Roster stage R6d (U120): an ability that fights without a weapon gives a model with no other Melee Weapon (nor a
             // dual-purpose Pistol) its attack: no weapon DICE, INJURY DICE or modifier (U114), with the keywords the ability
             // names. With a weapon it fights with that, and the ability's attack is named.
+            if (swarm is not null)
+            {
+                // Rules 1.1 (U204): it fights with the swarm, CLEAVE 4, and carries no weapon.
+                var form = new CatalogueEntry("natural-weapon", swarm.Name, KitCategory.Melee, 0, null, false, null, [new("CLEAVE", 4, null)], 0, 0, 0, null, [], swarm.Source, DataStatus.Verified, null, Naming.Keep, false);
+                if (guns.Count + blades.Count > 0 || grenade is not null)
+                {
+                    without.Add($"{who}: its other weapons (a Swarm Mantle fights with its swarm)");
+                }
+                (blades, guns, grenade) = ([form], [], null);
+                ammunition.Clear();
+            }
             var horde = false;
-            if (NaturalWeapon(abilities, entry) is { } found)
+            if (swarm is null && NaturalWeapon(abilities, entry) is { } found)
             {
                 // Rules 1.1 (U162): with a Minehelm its Melee Attacks lose Feeble Flailing's -1 DICE.
                 var natural = minehelm && martyrdom && found.Dice < 0 ? found with { Dice = 0 } : found;
@@ -1123,6 +1171,7 @@ public static class MatchReadiness
                 SwiftDash = upgradeDash || abilities.Contains(FrighteningSpeed) || abilities.Contains(LopingDash) || abilities.Contains(MadDash),
                 QuickToRise = abilities.Contains(FrighteningSpeed) || abilities.Contains(RelentlessAbility),
                 Perks = [.. perks.Order(StringComparer.Ordinal)],
+                Rites = [.. rites.Order(StringComparer.Ordinal)],
                 Blessed = blessed,
                 UndeadFortitude = abilities.Contains(UndeadFortitude) && !model.Upgrades.Contains(SwarmHost),
                 AbioticLife = abilities.Contains(AbioticLife),
@@ -1200,8 +1249,52 @@ public static class MatchReadiness
                 ready = WithElement(ready, element);
             }
             models.Add(Unburdened(ready, abilities, grenade));
+            if (dog.Contains(TrenchDog))
+            {
+                dogs.Add(Dog(name, ready, dog, faction.Id == "cult" || roster.Variant == "gilded-knights"));
+                if (dog.Contains("loyal-hound") || dog.Contains("mercy-dog"))
+                {
+                    without.Add($"{who}: its dog's {string.Join(" and ", new[] { dog.Contains("loyal-hound") ? "FIRETEAM" : null, dog.Contains("mercy-dog") ? "dragging a Down friend" : null }.OfType<string>())}");
+                }
+            }
+            else if (dog.Count > 0)
+            {
+                without.Add($"{who}: a dog's Special Training (it has no Trench Companion)");
+            }
         }
+        // Rules 1.1 (U204): the Chalice of Rot is drunk before the match: up to four Plague Thralls, or else one ELITE model.
+        if (roster.Models.Any(m => m.Kit.Concat(entries.FirstOrDefault(e => e.Id == m.Entry)?.StartsWith ?? []).Any(k => KitRef.Split(k).Kit == "chalice-of-rot")) && refused.Count == 0 && models.Count == roster.Models.Count)
+        {
+            var thralls = Enumerable.Range(0, models.Count).Where(i => roster.Models[i].Entry.Contains("thrall", StringComparison.Ordinal)).Take(4).ToList();
+            foreach (var i in thralls.Count > 0 ? thralls : [.. Enumerable.Range(0, models.Count).Where(i => models[i].Traits.Contains("Elite")).Take(1)])
+            {
+                models[i] = models[i] with { Perks = [.. models[i].Perks.Append("Quickened").Distinct().Order(StringComparer.Ordinal)] };
+            }
+        }
+        // The dogs come last, so every other model keeps its number.
+        models.AddRange(dogs);
         return new MatchReady(models, refused, without.Distinct().ToList(), check.Problems);
+    }
+
+    private const string SwarmMantle = "swarm-mantle";
+    private const string TrenchDog = "trench-dog";
+    private static readonly HashSet<string> DogTraining = new(StringComparer.Ordinal) { TrenchDog, "loyal-hound", "guard-dog", "hellhound", "martyrdom-dog", "mercy-dog" };
+
+    // Rules 1.1 (U204): a Trench Companion, a model of its own on a 25 mm base, with its owner's warband keywords.
+    private static ReadyModel Dog(string owner, ReadyModel master, HashSet<string> training, bool gas)
+    {
+        var hound = training.Contains("hellhound");
+        return new ReadyModel($"{owner}'s dog", 8, 25, 0, 0, false, 0, true, 0)
+        {
+            MeleeWeaponDice = hound ? 1 : 0,
+            MeleeWeaponKeywords = hound ? [gas ? "Gas" : "Fire"] : [],
+            Negates = hound ? ["Fire"] : [],
+            Traits = [.. master.Traits.Where(t => t is "Principality" or "Cult" or "Pilgrim" or "Heretic")],
+            Agile = true,
+            Martyrdom = training.Contains("martyrdom-dog"),
+            Treats = training.Contains("mercy-dog"),
+            Perks = training.Contains("guard-dog") ? ["Companion", "Watchdog"] : ["Companion"],
+        };
     }
 
     private static int Clamp(int modifier) => Math.Clamp(modifier, -MaxModifier, MaxModifier);
@@ -1583,10 +1676,26 @@ public static class MatchReadiness
     // Cover's -2 DICE against the model.
     private sealed record PlayedPiece(int RangedDice = 0, int MeleeDice = 0, string? Trait = null, string? NotFor = null, int InjuryDiceTaken = 0, int MeleeInjury = 0,
         bool KeepsGoing = false, int ClimbDice = 0, bool Fanfare = false, bool BlendsIn = false, bool Whispers = false, bool Warded = false,
-        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false, bool Shrine = false, string[]? Perks = null, int Blessed = 0);
+        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false, bool Shrine = false, string[]? Perks = null, int Blessed = 0, string? Rite = null);
 
     private static readonly Dictionary<string, PlayedPiece> PlayedEquipment = new(StringComparer.Ordinal)
     {
+        // Rules 1.1 (U204).
+        ["cruel-helmet"] = new(Perks: ["StartsDown"], Unplayed: "drawing out its wearer's suffering"),
+        ["great-banner-of-the-principality"] = new(Perks: ["GreatBanner"]),
+        ["homunculus-bird"] = new(Perks: ["BirdWarded"], Unplayed: "roll for an enemy that retreats from it"),
+        ["standard-of-greed"] = new(Perks: ["HoldsDown"], Unplayed: "roll for an enemy that charges into its reach"),
+        ["holy-diesel-engine"] = new(Rite: "DieselEngine"),
+        ["chalice-of-rot"] = new(),
+        ["bestial-skin-cloak"] = new(Perks: ["BeastCloak"]),
+        ["book-of-battle-prayers"] = new(Rite: "SpeakBlessing", Perks: ["NoDash"]),
+        ["golden-calf-altar"] = new(Perks: ["AltarBearer"], Unplayed: "set down on its own"),
+        ["wind-amulet"] = new(Rite: "WindAmulet"),
+        ["banner-of-desert-wind"] = new(Perks: ["DesertWind"]),
+        ["smokescreen"] = new(Perks: ["Smokescreen"]),
+        ["piece-of-silver"] = new(Perks: ["LuckySilver"]),
+        ["sin-vessel"] = new(Rite: "BreakVessel"),
+        ["wrathful-cherub-face"] = new(Perks: ["CherubFace"]),
         ["unholy-relic"] = new(),
         ["troop-flag"] = new(),
         // Rules 1.1 (U189): the Field Shrine, set up after its model deploys.

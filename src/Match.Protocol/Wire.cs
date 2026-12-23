@@ -355,6 +355,8 @@ public static class Wire
             (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Target)),
             (typeof(SelfActionRolled), nameof(SelfActionRolled.Target)),
             (typeof(ChargeDeclared), nameof(ChargeDeclared.RedirectedFrom)),
+            (typeof(UseRite), nameof(UseRite.Target)),
+            (typeof(RiteUsed), nameof(RiteUsed.Target)),
         ];
 
         // Optional flags left out when false, for the same reason (every match before dual-purpose weapons).
@@ -529,6 +531,7 @@ public static class Wire
             (typeof(PointAttackDeclared), nameof(PointAttackDeclared.Weapon)),
             (typeof(ModelProfile), nameof(ModelProfile.Traits)),
             (typeof(ModelProfile), nameof(ModelProfile.Perks)),
+            (typeof(ModelProfile), nameof(ModelProfile.Rites)),
             (typeof(ModelProfile), nameof(ModelProfile.InjuryDiceTaken)),
             (typeof(ModelProfile), nameof(ModelProfile.MeleeInjuryBonus)),
             (typeof(ModelProfile), nameof(ModelProfile.ClimbDice)),

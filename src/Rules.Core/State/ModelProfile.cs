@@ -152,7 +152,8 @@ public sealed record ModelProfile
         | WeaponKeywords.Flattens | WeaponKeywords.Quiet | WeaponKeywords.ShortRange | WeaponKeywords.Ambush | WeaponKeywords.RoundShield | WeaponKeywords.Flamethrower
         | WeaponKeywords.PushesFar | WeaponKeywords.Pushes | WeaponKeywords.Recoils | WeaponKeywords.Pays | WeaponKeywords.Inverts | WeaponKeywords.Condemns
         | WeaponKeywords.Splits | WeaponKeywords.FellArrows | WeaponKeywords.Minimum | WeaponKeywords.MainHand | WeaponKeywords.Once
-        | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice;
+        | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice
+        | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses;
 
     public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
 
@@ -174,6 +175,9 @@ public sealed record ModelProfile
 
     // Rules 1.1 (U200): what its abilities, upgrades and battlekit do beside its numbers.
     public Perks Perks { get; init; }
+
+    // Rules 1.1 (U204, U205): the ACTIONs of their own they give.
+    public Rites Rites { get; init; }
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -705,6 +709,7 @@ public sealed record ModelProfile
         >= InfernoWeapon and <= InfernoWeapon + 2 => kind == AttackKind.Ranged && BurningInferno,
         // Hunt for Heroes (U190): the defence works' guns; whether the model may use one now is the rules' (Board.WorksRefusal).
         BatteryWeapon or EmplacementWeapon => kind == AttackKind.Ranged,
+        WordWeapon => kind == AttackKind.Ranged && RiteRules.WordOf(Rites) is not null,
         _ => false,
     };
 
@@ -729,6 +734,9 @@ public sealed record ModelProfile
     public const int BatteryWeapon = 8;
 
     public const int EmplacementWeapon = 9;
+
+    // Rules 1.1 (U205): Divine Judgement, Price of Greed, Day of His Wrath or Vengeful Scripture, an ACTION of its own.
+    public const int WordWeapon = 10;
 
     public static readonly Weapon GrandCannon = new(Length.FromInches(48), injuryDice: 2, keywords: WeaponKeywords.Heavy | WeaponKeywords.IgnoreArmour);
 
@@ -757,12 +765,12 @@ public sealed record ModelProfile
         }
         if (kind == AttackKind.Ranged)
         {
-            var w = weapon == GrenadeWeapon ? Grenade! : weapon == BatteryWeapon ? GrandCannon : weapon == EmplacementWeapon ? MachineGun
+            var w = weapon == GrenadeWeapon ? Grenade! : weapon == BatteryWeapon ? GrandCannon : weapon == EmplacementWeapon ? MachineGun : weapon == WordWeapon ? RiteRules.WordOf(Rites)!
                 : InfernoCost(weapon) is > 0 and var cost ? Inferno(cost) : SecondRangedWeapon!;
             return new ModelProfile(Movement, BaseRadius, w.Range, w.InjuryModifier, Armour, HasMeleeWeapon, MeleeInjuryModifier)
             {
                 RangedAlsoMelee = w.AlsoMelee,
-                RangedDice = RangedDice,
+                RangedDice = w.Keywords.HasFlag(WeaponKeywords.Spoken) ? 0 : RangedDice,
                 MeleeDice = MeleeDice,
                 RangedWeaponDice = w.Dice,
                 RangedWeaponInjuryDice = w.InjuryDice,
@@ -777,6 +785,7 @@ public sealed record ModelProfile
                 Negates = Negates,
                 Traits = Traits,
                 Perks = Perks,
+                Rites = Rites,
                 InjuryDiceTaken = InjuryDiceTaken,
                 MeleeInjuryBonus = MeleeInjuryBonus,
                 KeepsGoingAfterRisky = KeepsGoingAfterRisky,
@@ -892,6 +901,7 @@ public sealed record ModelProfile
                 Negates = Negates,
                 Traits = Traits,
                 Perks = Perks,
+                Rites = Rites,
                 InjuryDiceTaken = InjuryDiceTaken,
                 MeleeInjuryBonus = MeleeInjuryBonus,
                 KeepsGoingAfterRisky = KeepsGoingAfterRisky,
@@ -1007,6 +1017,7 @@ public sealed record ModelProfile
             Negates = Negates,
             Traits = Traits,
             Perks = Perks,
+            Rites = Rites,
             InjuryDiceTaken = InjuryDiceTaken,
             MeleeInjuryBonus = MeleeInjuryBonus,
             KeepsGoingAfterRisky = KeepsGoingAfterRisky,

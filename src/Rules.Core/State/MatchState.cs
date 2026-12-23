@@ -130,6 +130,14 @@ public enum ActionsTaken : long
     CarryCrate = 1L << 40,
     DropCrate = 1L << 41,
     EscapeCrate = 1L << 42,
+    SpeakBlessing = 1L << 43, // rules 1.1 ACTIONs of abilities and battlekit (U204, U205)
+    GodIsWithUs = 1L << 44,
+    Arise = 1L << 45,
+    AwaySerpents = 1L << 46,
+    GoeticGaze = 1L << 47,
+    BlessedPsalm = 1L << 48,
+    BreakVessel = 1L << 49,
+    Word = 1L << 50,
 }
 
 public enum RollStage
@@ -184,6 +192,11 @@ public enum SelfActionKind
     ClaimRelic,        // Relic Hunt (U177): Claim Reliquary ACTION, any model within 1" of a Reliquary
     UnlockWagon,       // Armoured Train (U193): any model at a locked wagon's door
     DrawSupplies,      // Armoured Train (U193): any model within 1" of a Supply Crate
+    SpeakBlessing,     // rules 1.1 (U204, RiteRules), each with a Target: a Book of Battle Prayers
+    GodIsWithUs,
+    Arise,
+    AwaySerpents,
+    GoeticGaze,
 }
 
 public enum AttackKind
@@ -469,6 +482,12 @@ public sealed record MatchState
     // Rules 1.1 (U203): the Ranged Attacks an AUTOMATIC weapon (or a Submachine Gun) may still make this activation; null
     // when there are none.
     public ShotsLeft? Volley { get; init; }
+
+    // Rules 1.1 (U204): what changes the active model's Movement or next Dash in this activation; null for nothing.
+    public Boost? Boost { get; init; }
+
+    // Rules 1.1 (U204): the quarters of the battlefield swathed in smoke, bits 1 to 8 (west or east, south or north).
+    public int SmokeQuarters { get; init; }
 
     public ImmutableArray<ModelId> ChargedThisTurn { get; init; } = [];
 

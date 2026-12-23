@@ -39,11 +39,12 @@ public class MatchReadinessTests
     [Fact]
     public void KitTheEngineCannotPlayIsRefusedByName()
     {
-        var builder = Principality(("lieutenant", ["pistol", "binoculars"]));
+        // All equipment is played now, or named as played without; an Alchemist still has to choose its element.
+        var builder = Of("sultanate", "alchemist", "pistol");
         var ready = builder.MatchCheck();
         Assert.False(ready.Ok);
-        Assert.Contains(ready.Refused, r => r.Contains("Binoculars", StringComparison.Ordinal) && r.Contains("no equipment", StringComparison.Ordinal));
-        Assert.Contains(builder.MatchLines, l => l.StartsWith("✕ Not playable yet:", StringComparison.Ordinal) && l.Contains("Binoculars", StringComparison.Ordinal));
+        Assert.Contains(ready.Refused, r => r.Contains("choose its element", StringComparison.Ordinal));
+        Assert.Contains(builder.MatchLines, l => l.StartsWith("✕ Not playable yet:", StringComparison.Ordinal) && l.Contains("choose its element", StringComparison.Ordinal));
     }
 
     private static RosterBuilder Of(string faction, string entry, params string[] kit)
@@ -117,7 +118,9 @@ public class MatchReadinessTests
     {
         var ready = Principality(("lieutenant", ["automatic-rifle"])).MatchCheck();
         Assert.True(ready.Ok);
-        Assert.Contains(ready.PlayedWithout, w => w.EndsWith("Automatic Rifle's AUTOMATIC", StringComparison.Ordinal));
+        // Rules 1.1 (U203): AUTOMATIC is played; the Lieutenant's own ACTION is not.
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("AUTOMATIC", StringComparison.Ordinal));
+        Assert.Contains(ready.PlayedWithout, w => w.Contains("Hold Your Fire!", StringComparison.Ordinal));
         // Rules 1.1 (U138): ELITE is played now (the PILGRIM Dash rule looks for it), so the Lieutenant's keywords are all played.
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("its keywords", StringComparison.Ordinal));
     }
@@ -152,14 +155,14 @@ public class MatchReadinessTests
         Assert.Empty(ready.Refused);
         var json = ready.ToContentJson("k", "K");
         var models = Sim.Content.Parse(json).Single().Models;
-        Assert.Equal((WeaponKeywords.Critical | WeaponKeywords.Risky, WeaponKeywords.Critical | WeaponKeywords.Heavy), (models[0].Profile.RangedWeaponKeywords, models[0].Profile.MeleeWeaponKeywords));
+        Assert.Equal((WeaponKeywords.Critical | WeaponKeywords.Risky | WeaponKeywords.CriticalPierces, WeaponKeywords.Critical | WeaponKeywords.Heavy), (models[0].Profile.RangedWeaponKeywords, models[0].Profile.MeleeWeaponKeywords));
         Assert.Equal(WeaponKeywords.Pistol, models[1].Profile.RangedWeaponKeywords);
         Assert.Equal(models[0].Profile, ContentNames.Parse(json).Single().Models[0].Profile);
         Assert.DoesNotContain(ready.PlayedWithout, w => new[] { "CRITICAL", "RISKY", "PISTOL", "HEAVY" }.Any(k => w.Contains(k, StringComparison.Ordinal)));
         // Roster stage R2b: the Machine Gun's HEAVY and RELOAD and the Automatic Rifle's ASSAULT are played.
         var guns = Principality(("lieutenant", ["machine-gun"]), ("lieutenant", ["automatic-rifle"])).MatchCheck();
         var gunModels = Sim.Content.Parse(guns.ToContentJson("g", "G")).Single().Models;
-        Assert.Equal((WeaponKeywords.Heavy | WeaponKeywords.Reload, WeaponKeywords.Assault),
+        Assert.Equal((WeaponKeywords.Heavy | WeaponKeywords.Reload | WeaponKeywords.Automatic3, WeaponKeywords.Assault | WeaponKeywords.Automatic2 | WeaponKeywords.SameTarget),
             (gunModels[0].Profile.RangedWeaponKeywords, gunModels[1].Profile.RangedWeaponKeywords));
     }
 
@@ -207,7 +210,7 @@ public class MatchReadinessTests
     public void BlastAndScatterArePlayed()
     {
         // Roster stages R4b and R4c (U102, U103): a Grenade Launcher's BLAST 3" on the gun, a Satchel Charge's BLAST 3" and
-        // SCATTER on the grenade; neither is named under "plays without" (its CONSUMABLE still is).
+        // SCATTER on the grenade; neither is named under "plays without", nor its CONSUMABLE.
         var ready = Principality(("yeoman", ["grenade-launcher"]), ("lieutenant", ["bolt-action-rifle", "satchel-charge"])).MatchCheck();
         Assert.True(ready.Ok, string.Join("; ", ready.Refused.Concat(ready.RosterProblems)));
         var models = Sim.Content.Parse(ready.ToContentJson("b", "B")).Single().Models;
@@ -220,7 +223,7 @@ public class MatchReadinessTests
         Assert.Equal(WeaponKeywords.Scatter, profile.Grenade.Keywords & WeaponKeywords.Scatter);
         Assert.Equal(WeaponKeywords.Scatter, profile.Using(AttackKind.Ranged, ModelProfile.GrenadeWeapon).RangedWeaponKeywords & WeaponKeywords.Scatter);
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("BLAST", StringComparison.Ordinal) || w.Contains("SCATTER", StringComparison.Ordinal));
-        Assert.Contains(ready.PlayedWithout, w => w.Contains("CONSUMABLE", StringComparison.Ordinal));
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("CONSUMABLE", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -278,7 +281,7 @@ public class MatchReadinessTests
 
         var relic = Of("heretics", "heretic-trooper", "unholy-relic").MatchCheck();
         Played(relic, "Unholy Relic");
-        Assert.Equal(ModelTraits.Fear, Loaded(relic).Traits);
+        Assert.Equal(ModelTraits.Fear | ModelTraits.Heretic, Loaded(relic).Traits);
 
         var capirote = Of("pilgrims", "trench-pilgrim", "iron-capirote").MatchCheck();
         Played(capirote, "Iron Capirote");
@@ -891,10 +894,11 @@ public class MatchReadinessTests
         var sapper = Of("sultanate", "sapper", "alaybozan", "corrosive-ammunition").MatchCheck();
         Assert.Empty(sapper.Refused);
         Assert.True(Loaded(sapper).RangedWeaponKeywords.HasFlag(WeaponKeywords.ArmourPiercing));
-        // The Swarm Host strain needs flying movement.
+        // The Swarm Host strain flies (U202).
         var thrall = Of("cult", "plague-thrall");
         thrall.ToggleUpgrade("swarm-host");
-        Assert.Contains(thrall.MatchCheck().Refused, r => r.Contains("Swarm Host", StringComparison.Ordinal));
+        Assert.Empty(thrall.MatchCheck().Refused);
+        Assert.True(Loaded(thrall.MatchCheck()).Perks.HasFlag(Perks.Flying));
         // U162: a Minehelm is played on a Martyrdom Device's bearer, and its Melee Attacks lose Feeble Flailing's -1 DICE.
         var prisoner = Of("pilgrims", "ecclesiastic-prisoner", "minehelm");
         prisoner.ToggleUpgrade("martyrdom-device");
@@ -1105,13 +1109,78 @@ public class MatchReadinessTests
         Assert.Equal(WeaponKeywords.Fire, Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[0].Profile.Negates);
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("DEMONIC", StringComparison.Ordinal));
 
-        // Incendiary Grenades: FIRE is played, its own rule (a Critical gives IGNORE ARMOUR, p. 78) is named.
+        // Incendiary Grenades: FIRE is played, and so is its own rule (a Critical gives IGNORE ARMOUR, p. 78; U200).
         var fire = Principality(("lieutenant", ["incendiary-grenades"])).MatchCheck();
         Assert.True(fire.Ok, string.Join("; ", fire.Refused.Concat(fire.RosterProblems)));
         Assert.Equal(WeaponKeywords.Fire, Sim.Content.Parse(fire.ToContentJson("f", "F")).Single().Models[0].Profile.Grenade!.Keywords & WeaponKeywords.Fire);
-        Assert.Contains(fire.PlayedWithout, w => w.Contains("Incendiary Grenades's own rule (p. 78)", StringComparison.Ordinal));
+        Assert.DoesNotContain(fire.PlayedWithout, w => w.Contains("Incendiary Grenades", StringComparison.Ordinal));
         var medic = Principality(("lieutenant", ["bolt-action-rifle", "binoculars"])).MatchCheck();
-        Assert.Contains(medic.Refused, r => r.Contains("Binoculars (the engine has no equipment yet)", StringComparison.Ordinal));
+        Assert.Empty(medic.Refused);
+        Assert.True(Loaded(medic).Perks.HasFlag(Perks.Watchful));
+        // A piece's own rule the engine does not play is named.
+        Assert.Contains(Of("pilgrims", "castigator", "punt-gun").MatchCheck().PlayedWithout, w => w.Contains("Punt Gun's own rule", StringComparison.Ordinal));
+    }
+
+    // Rules 1.1 (U204): battlekit that was refused is played, through a perk or an ACTION of its own.
+    [Theory]
+    [InlineData("heretics", "heretic-priest", "wind-amulet", Perks.None, Rites.WindAmulet)]
+    [InlineData("heretics", "heretic-priest", "golden-calf-altar", Perks.AltarBearer, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "smokescreen", Perks.Smokescreen, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "book-of-battle-prayers", Perks.NoDash, Rites.SpeakBlessing)]
+    [InlineData("heretics", "heretic-priest", "homunculus-bird", Perks.BirdWarded, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "standard-of-greed", Perks.HoldsDown, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "great-banner-of-the-principality", Perks.GreatBanner, Rites.None)]
+    [InlineData("pilgrims", "war-prophet", "holy-diesel-engine", Perks.None, Rites.DieselEngine)]
+    [InlineData("pilgrims", "war-prophet", "wrathful-cherub-face", Perks.CherubFace, Rites.None)]
+    [InlineData("sultanate", "yuzbasi", "banner-of-desert-wind", Perks.DesertWind, Rites.None)]
+    public void BattlekitIsPlayedInAMatch(string faction, string entry, string kit, Perks perk, Rites rites)
+    {
+        var ready = Of(faction, entry, kit).MatchCheck();
+        Assert.Empty(ready.Refused);
+        var profile = Loaded(ready);
+        Assert.Equal(perk, profile.Perks & perk);
+        Assert.Equal(rites, profile.Rites);
+        var json = ready.ToContentJson("k", "K");
+        Assert.Equal(profile, ContentNames.Parse(json).Single().Models[0].Profile);
+    }
+
+    // Rules 1.1 (U204): a Trench Companion is a model of its own, after the warband's others; its training is on it.
+    [Fact]
+    public void ADogIsAModelOfItsOwn()
+    {
+        var ready = Of("pilgrims", "war-prophet", "trench-dog", "martyrdom-dog").MatchCheck();
+        Assert.Empty(ready.Refused);
+        var models = Sim.Content.Parse(ready.ToContentJson("d", "D")).Single().Models;
+        Assert.Equal(2, models.Count);
+        var dog = models[1].Profile;
+        Assert.True(dog.Martyrdom && dog.Agile && dog.HasMeleeWeapon && dog.Perks == Perks.Companion);
+        Assert.Equal(8_000, dog.Movement.Thousandths);
+        var hound = Sim.Content.Parse(Of("heretics", "heretic-priest", "trench-dog", "hellhound").MatchCheck().ToContentJson("d", "D")).Single().Models[1].Profile;
+        Assert.Equal((WeaponKeywords.Fire, WeaponKeywords.Fire, 1), (hound.MeleeWeaponKeywords, hound.Negates, hound.MeleeWeaponDice));
+        // A Swarm Mantle fights with its swarm.
+        var swarm = Loaded(Of("cult", "corpse-guard", "swarm-mantle").MatchCheck());
+        Assert.Equal((4, true), (swarm.MeleeWeaponCleave, swarm.HasMeleeWeapon));
+    }
+
+    // Rules 1.1 (U204, U205): the ACTIONs of the Cleric, the Warlock and the hired models are played by name.
+    [Theory]
+    [InlineData("principality", null, "trench-cleric", Rites.GodIsWithUs)]
+    [InlineData("principality", "abyssinian-expedition", "holy-warrior", Rites.GodIsWithUs | Rites.BlessedPsalm | Rites.Arise)]
+    [InlineData("pilgrims", "lambsblood-cavalcade", "war-prophet", Rites.DayOfHisWrath)]
+    [InlineData("heretics", "gilded-knights", "heretic-priest", Rites.PriceOfGreed)]
+    [InlineData("heretics", null, "goetic-warlock", Rites.GoeticGaze)]
+    [InlineData("principality", null, "witchburner", Rites.DivineJudgement)]
+    [InlineData("principality", null, "scripture-guardian", Rites.VengefulScripture)]
+    public void AbilitiesThatAreActionsArePlayed(string faction, string? variant, string entry, Rites rites)
+    {
+        var builder = RosterBuilder.Shipped();
+        builder.ChooseFaction(faction);
+        if (variant is not null)
+        {
+            builder.ChooseVariant(variant);
+        }
+        builder.Add(entry);
+        Assert.Equal(rites, Loaded(builder.MatchCheck()).Rites & rites);
     }
 
     [Fact]

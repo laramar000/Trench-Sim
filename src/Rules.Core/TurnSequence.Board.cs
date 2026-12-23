@@ -150,6 +150,10 @@ public static partial class TurnSequence
                 ? new(ReasonCode.ActionAlreadyTaken, "Burning Inferno has already been cast this activation.", Spells.Ref)
                 : null;
         }
+        if (weapon == ModelProfile.WordWeapon)
+        {
+            return state.Actions.HasFlag(ActionsTaken.Word) ? new(ReasonCode.ActionAlreadyTaken, "That ACTION can be taken only once per activation.", RefActions) : null;
+        }
         if (ActionLimits.ShootTaken(state, weapon))
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
@@ -294,6 +298,11 @@ public static partial class TurnSequence
             return c.Target is not { } puppet ? new(ReasonCode.UnknownModel, "A Puppet Master ACTION needs a target.", Board.RefPuppet)
                 : Board.PuppetRefusal(state, actor!, puppet) is { } puppetWhy ? new(ReasonCode.TargetOutOfRange, puppetWhy, Board.RefPuppet) : null;
         }
+        // Rules 1.1 (U204).
+        if (RiteRules.RiteOf(c.Action) != Rites.None)
+        {
+            return RiteRules.Refusal(state, actor!, c.Action, c.Target) is { } riteWhy ? new(ReasonCode.NotACandidate, riteWhy, RiteRules.Ref) : null;
+        }
         // Roster stage R6e (U121): a Laying on of Hands is taken on a friend with a BLOOD MARKER; no other ACTION has a target.
         // Rules 1.1 (U163): a Mend is taken on a friendly ARTIFICIAL model with markers.
         if (c.Action == SelfActionKind.Mend)
@@ -339,6 +348,30 @@ public static partial class TurnSequence
     }
 
     // Rules 1.1 Court variant spells (U166): a Cast Spell ACTION aimed at one model, once per activation each.
+    private static Rejection? ValidateRite(MatchState state, UseRite c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var model) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!RiteRules.Has(state, c.Model, c.Rite))
+        {
+            return new(ReasonCode.NoSuchAction, "This model has nothing of that kind to use.", RiteRules.Ref);
+        }
+        return RiteRules.UseRefusal(state, model!, c.Rite, c.Target) is { } why ? new(ReasonCode.NotACandidate, why, RiteRules.Ref) : null;
+    }
+
+    // Wrathful Cherub Face (U204): what the active model may not do beside it.
+    private static Rejection? CherubRefusal(MatchState state, Command command)
+    {
+        if (state.Pending is not null || state.InProgress is not null || state.ActiveModel is not { } active || ActingSeat(command) != state.FindModel(active)!.Seat || command is EndActivation
+            || PerkRules.Overawed(state, state.FindModel(active)!, command is RetreatModel, command is DashModel or TreatModel || command is TakeSelfAction s && Enum.IsDefined(s.Action) && Reducer.SelfActionRisky(state, state.FindModel(active)!, s.Action)) is not { } why)
+        {
+            return null;
+        }
+        return new(ReasonCode.ActionExcluded, why, PerkRules.Ref);
+    }
+
     private static Rejection? ValidateHex(MatchState state, CastHex c)
     {
         if (ValidateActing(state, c.Seat, c.Caster, out var caster) is { } rejection)
@@ -1423,9 +1456,10 @@ public static partial class TurnSequence
                 run.Emit(new SelfActionRolled(progress.Actor, progress.SelfAction, roll)
                 {
                     Target = progress.Target,
-                    StoodUp = helped && progress.SelfAction == SelfActionKind.EnforcedOrthodoxy ? Reducer.OrthodoxyStands(s, actor) : [],
+                    StoodUp = helped && progress.SelfAction == SelfActionKind.EnforcedOrthodoxy ? Reducer.OrthodoxyStands(s, actor) : Reducer.RisesNow(s, progress.SelfAction, progress.Target, helped),
                     Removed = !helped ? 0 : progress.SelfAction == SelfActionKind.LayingOnHands ? Reducer.HandsRemove(s, progress.Target!.Value, roll)
-                        : progress.SelfAction == SelfActionKind.Mend ? Math.Min((dice.RollD6() + 1) / 2, s.FindModel(progress.Target!.Value)!.Markers) : 0,
+                        : progress.SelfAction == SelfActionKind.Mend ? Math.Min((dice.RollD6() + 1) / 2, s.FindModel(progress.Target!.Value)!.Markers)
+                        : progress.SelfAction == SelfActionKind.Arise ? Math.Min((dice.RollD6() + 1) / 2, RiteRules.Removable(s, actor, s.FindModel(progress.Target!.Value)!)) : 0,
                 });
                 if (run.State.MustEndActivation)
                 {
@@ -1495,7 +1529,7 @@ public static partial class TurnSequence
                 var risky = Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged);
                 var check = PerkRules.Burning(s, progress)
                     ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky)
-                    : Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky);
+                    : Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice, risky);
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1554,7 +1588,7 @@ public static partial class TurnSequence
             }
             case RollStage.FightRoll:
             {
-                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice,
+                var check = Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice,
                     risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
@@ -1679,7 +1713,7 @@ public static partial class TurnSequence
                     Spared = !cloak && Reducer.MementoSaves(s, target, injury.Outcome),
                     Cloaked = cloak,
                     Proud = s.Foreseen is { Proud: true },
-                    Flattened = PerkRules.Flattens(s, progress),
+                    Flattened = PerkRules.Flattens(s, progress) || PerkRules.Spares(s, progress, injury.Outcome) && !cloak,
                     Steadied = PerkRules.Steadies(s, target.Id, injury.Outcome) && !cloak && s.Foreseen is not { Proud: true },
                 };
                 rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
@@ -1696,7 +1730,7 @@ public static partial class TurnSequence
                 {
                     run.Emit(new MatchEnded(target.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
                 }
-                else if (run.State.ActiveModel == actor.Id && !progress.Martyrdom && run.State.InProgress is null && run.State.FindModel(actor.Id)!.Status == ModelStatus.OutOfAction && actor.Id != target.Id)
+                else if (run.State.ActiveModel == actor.Id && !progress.Martyrdom && run.State is { InProgress: null, ReloadEnds: false, MustEndActivation: false } && run.State.FindModel(actor.Id)!.Status == ModelStatus.OutOfAction && actor.Id != target.Id)
                 {
                     // Rules 1.1 (U200) Law of Hell: it has gone free, so its activation is over.
                     run.Emit(new ActivationEnded(actor.Id, ActivationEndReason.TakenDown));

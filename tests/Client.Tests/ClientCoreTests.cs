@@ -188,6 +188,8 @@ public class ClientCoreTests
         // Roster stage R6b: no bot model has Aim or Fortify.
         seen.TryAdd(typeof(SelfActionDeclared), new SelfActionDeclared(new ModelId("a1"), SelfActionKind.Fortify));
         seen.TryAdd(typeof(SelfActionRolled), new SelfActionRolled(new ModelId("a1"), SelfActionKind.Aim, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 2, 0, risky: true)));
+        // Battlekit used without a roll (U204): no bot model has any.
+        seen.TryAdd(typeof(RiteUsed), new RiteUsed(new ModelId("a1"), Rites.WindAmulet));
         // Hateful (U125): no bot model has it.
         seen.TryAdd(typeof(ChargeCompelled), new ChargeCompelled(new ModelId("a1"), new ModelId("b1")));
         var all = typeof(GameEvent).Assembly.GetTypes().Where(t => t.IsSubclassOf(typeof(GameEvent)) && !t.IsAbstract).ToList();

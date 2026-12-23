@@ -123,4 +123,15 @@ public enum WeaponKeywords : long
     Automatic3 = 1L << 42,
     SameTarget = 1L << 43,
     Twice = 1L << 44,
+
+    // The attacks that are ACTIONs of their own (U205, RiteRules). Spoken: a plain Success Roll, not a Ranged Attack: none of
+    // the shooter's own dice, and it may be made while engaged. Unseen: no Line of Sight needed. Merciful: Out of Action is
+    // Down instead. Weighs: +1 INJURY DICE for each -1 of the target's Armour. Nears: +1 DICE within half its range. Accuses:
+    // +1 INJURY MODIFIER for each BLOOD MARKER on the target, and as many INJURY DICE on a Critical.
+    Spoken = 1L << 45,
+    Unseen = 1L << 46,
+    Merciful = 1L << 47,
+    Weighs = 1L << 48,
+    Nears = 1L << 49,
+    Accuses = 1L << 50,
 }

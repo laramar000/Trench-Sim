@@ -44,6 +44,7 @@ public static class Narrator
         DiveDeclined d => $"  {d.Model} just jumps down.",
         DiveRolled d => $"  {d.Model} Diving Charge roll {d.Check.Dice.Total}: {d.Check.Outcome}{(d.Check.Outcome == SuccessOutcome.Failure ? " (Down, then it Falls)" : " (no Fall, +1 DICE on its next Melee Attack)")}.",
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
+        RiteUsed r => $"  {r.Model} {Rite(r)}.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
         CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
         TerrainBegun t => $"{t.First} places the first piece of terrain.",
@@ -183,6 +184,11 @@ public static class Narrator
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         SelfActionKind.UnlockWagon => "Unlock Wagon",
         SelfActionKind.DrawSupplies => "Draw Supplies",
+        SelfActionKind.SpeakBlessing => "Speak a Blessing",
+        SelfActionKind.GodIsWithUs => "God is With Us!",
+        SelfActionKind.Arise => "Arise and be Healed!",
+        SelfActionKind.AwaySerpents => "Away, Serpents!",
+        SelfActionKind.GoeticGaze => "Goetic Gaze",
         _ => "Laying on of Hands",
     };
 
@@ -195,6 +201,15 @@ public static class Narrator
         _ => $"secures {h.Count}",
     };
 
+    // Rules 1.1 (U204): what UseRite did.
+    private static string Rite(Rules.Core.Events.RiteUsed used) => used.Rite switch
+    {
+        Rites.BlessedPsalm => $"gives a Blessing Marker to {used.Target}",
+        Rites.BreakVessel => "breaks its Sin Vessel: 2 Sin Markers",
+        Rites.WindAmulet => "uses its Wind Amulet: +3\" Movement",
+        _ => "fires up its Holy Diesel Engine",
+    };
+
     private static string SelfActionResult(SelfActionRolled rolled) => rolled.Action switch
     {
         SelfActionKind.Aim => "its Ranged Attacks get +2 DICE this activation",
@@ -203,6 +218,10 @@ public static class Narrator
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.UnlockWagon => "the wagon is open",
         SelfActionKind.DrawSupplies => "the crate is emptied",
+        SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs => $"{rolled.Target} gets 1 Blessing Marker",
+        SelfActionKind.Arise => $"{(rolled.StoodUp.IsEmpty ? "" : $"{rolled.Target} stands up, ")}{rolled.Removed} marker{(rolled.Removed == 1 ? "" : "s")} off {rolled.Target}",
+        SelfActionKind.AwaySerpents => $"{rolled.Target} is taken Down",
+        SelfActionKind.GoeticGaze => $"{(rolled.Check.Outcome == SuccessOutcome.CriticalSuccess ? 2 : 1)} Blood Marker{(rolled.Check.Outcome == SuccessOutcome.CriticalSuccess ? "s" : "")} on {rolled.Target}",
         SelfActionKind.SetMine => "the terrain piece it touches is MINED",
         SelfActionKind.Defuse => "the terrain piece it touches is no longer MINED",
         SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved",

@@ -124,6 +124,7 @@ public static class ActionHints
         PlaceCrater => "Place a Crater Marker",
         PlaceTerrain t => $"Place {t.Piece}",
         FinishTerrain => "Place no more terrain",
+        UseRite => "Use it now",
         AttackShrine => "Attack the enemy Field Shrine",
         GivePleasures => "Pick the model for Forbidden Pleasures",
         StandProud => "Cast Too Proud to Fall: stay standing",

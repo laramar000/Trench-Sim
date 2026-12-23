@@ -58,6 +58,7 @@ public static class Content
                         FlameWeapon = m.TryGetProperty("flameWeapon", out var flameWeapon) ? flameWeapon.GetInt32() : 0,
                         Traits = Traits(m),
                         Perks = Perks(m),
+                        Rites = Rites(m),
                         InjuryDiceTaken = Dice(m, "injuryDiceTaken"),
                         MeleeInjuryBonus = Dice(m, "meleeInjuryBonus"),
                         KeepsGoingAfterRisky = m.TryGetProperty("keepsGoingAfterRisky", out var keeps) && keeps.GetBoolean(),
@@ -195,6 +196,12 @@ public static class Content
         model.TryGetProperty("perks", out var value)
             ? value.EnumerateArray().Aggregate(Rules.Core.State.Perks.None, (all, p) => all | (Enum.TryParse<Perks>(p.GetString(), out var perk) && Enum.IsDefined(perk) ? perk : throw new FormatException($"Unknown perk {p.GetString()}.")))
             : Rules.Core.State.Perks.None;
+
+    // Rules 1.1 (U204, U205): the ACTIONs of their own they give (Rules.Core Rites); none when not given.
+    private static Rites Rites(JsonElement model) =>
+        model.TryGetProperty("rites", out var value)
+            ? value.EnumerateArray().Aggregate(Rules.Core.State.Rites.None, (all, r) => all | (Enum.TryParse<Rites>(r.GetString(), out var rite) && Enum.IsDefined(rite) ? rite : throw new FormatException($"Unknown rite \"{r.GetString()}\".")))
+            : Rules.Core.State.Rites.None;
 
     private static ModelTraits Trait(string name) =>
         Enum.GetValues<ModelTraits>().FirstOrDefault(t => t != ModelTraits.None && t.ToString() == name) is var t && t != ModelTraits.None
