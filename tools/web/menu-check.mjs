@@ -30,7 +30,16 @@ try {
   const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
   const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
 
-  check('the main menu opens with Play, Build Your Own Roster, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Build Your Own Roster|Settings|Credits');
+  check('the first visit opens the guide', (await page.locator('#guide li').count()) > 0);
+  await click('#guide [data-guide=close]');
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  check('it does not open by itself again', (await page.locator('#guide').count()) === 0);
+  await click('[data-do=go-guide]');
+  check('How to play opens it again', (await page.locator('#guide').count()) === 1);
+  await page.keyboard.press('Escape');
+  check('Esc closes it', (await page.locator('#guide').count()) === 0);
+  check('the main menu opens with Play, Build Your Own Roster, How to play, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Build Your Own Roster|How to play|Settings|Credits');
   await click('[data-do=go-settings]');
   check('Settings holds text size, interface scale, high contrast and sound, and Back returns', (await page.locator('#menu #homesettings #textsize, #menu #homesettings #uiscale, #menu #homesettings #contrastbox, #menu #homesettings #soundbox').count()) === 4);
   await click('[data-do=go-home]');

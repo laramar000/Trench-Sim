@@ -46,6 +46,7 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 } })).newPage();
     // Two live tables drawn in software starve each other; this check is about the server, so draw twice a second.
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
+    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide: menu-check covers it
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/ws:\/\/localhost:5193\/.*(ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET)/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
     await page.goto(`http://localhost:${pagePort}/`);

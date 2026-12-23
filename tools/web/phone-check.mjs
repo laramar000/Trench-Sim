@@ -38,6 +38,7 @@ try {
   for (const shape of [{ name: 'portrait 390x844', width: 390, height: 844 }, { name: 'landscape 844x390', width: 844, height: 390 }]) {
     const ctx = await browser.newContext({ viewport: { width: shape.width, height: shape.height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
+    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide: menu-check covers it
     const problems = [];
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });

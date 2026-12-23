@@ -1,3 +1,4 @@
+import { openGuide } from './guide';
 import { fillPortraits, rosterHtml, watchTips } from './roster';
 import { menuInfo, parseRoster, type Host } from './host';
 import { compactRoster, deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, setCompactRoster } from './store';
@@ -96,7 +97,7 @@ export class Menu {
   // ---- home and credits ----
 
   private home(): string {
-    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
+    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('How to play', 'go-guide', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
       <p class="small"><button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
   }
 
@@ -282,6 +283,7 @@ export class Menu {
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;
+      case 'go-guide': openGuide(); break;
       case 'go-settings': this.go('settings'); break;
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;

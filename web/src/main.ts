@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { firstVisitGuide } from './guide';
 import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Ui } from './ui';
@@ -340,6 +341,7 @@ async function main(): Promise<void> {
     if (problem) throw new Error(problem);
   } else {
     menu.show('home');
+    firstVisitGuide();
   }
   status.classList.add('done');
 }
