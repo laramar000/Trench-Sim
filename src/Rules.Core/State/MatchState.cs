@@ -252,6 +252,10 @@ public sealed record RollInProgress(
 // free attack (Free true), in order: each with its weapon (0, or 1 for the second Melee Weapon) and whether it is the
 // Off-Hand weapon (-1 DICE, p. 45). The active model's are optional: anything else it does ends them. A free attack's
 // CLEAVE attacks follow one after another against the retreating model.
+// Rules 1.1 (U203): Left more Ranged Attacks with that weapon, after ones at Targets; Reload: the weapon has RELOAD, so nothing
+// else may be done but shoot on or end the activation.
+public sealed record ShotsLeft(int Weapon, int Left, ImmutableArray<ModelId> Targets, bool Reload);
+
 public sealed record MeleeAttacksLeft(ModelId Attacker, bool Free, ImmutableArray<MeleeAttackSlot> Next);
 
 public sealed record MeleeAttackSlot(int Weapon, bool OffHand);
@@ -462,6 +466,10 @@ public sealed record MatchState
 
     public MeleeAttacksLeft? AttacksLeft { get; init; }
 
+    // Rules 1.1 (U203): the Ranged Attacks an AUTOMATIC weapon (or a Submachine Gun) may still make this activation; null
+    // when there are none.
+    public ShotsLeft? Volley { get; init; }
+
     public ImmutableArray<ModelId> ChargedThisTurn { get; init; } = [];
 
     // Roster stage R5g (U112): BLOOD MARKERS the last event owes nearby enemies (a Crown of Hellfire's bearer ended its
@@ -548,7 +556,7 @@ public sealed record MatchState
 
     // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action, pushed next
     // (From: where the attacking model stands).
-    public (ModelId Model, Point2 From)? PushOwed { get; init; }
+    public (ModelId Model, Point2 From, bool Far)? PushOwed { get; init; }
 
     public ImmutableArray<ModelId> ShrinesAsked { get; init; } = [];
 

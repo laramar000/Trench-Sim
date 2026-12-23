@@ -121,6 +121,10 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
         }
+        if (action == ActionsTaken.Dash && PerkRules.DashRefusal(state, model!, result.Cost) is { } slow)
+        {
+            return new(ReasonCode.MoveIllegal, slow, PerkRules.Ref);
+        }
         return action == ActionsTaken.Dash && PilgrimDashRefusal(state, id, path.IsDefault ? [] : path) is { } pilgrim
             ? new(ReasonCode.MoveIllegal, pilgrim, Board.RefPilgrim)
             : null;
@@ -146,7 +150,7 @@ public static partial class TurnSequence
                 ? new(ReasonCode.ActionAlreadyTaken, "Burning Inferno has already been cast this activation.", Spells.Ref)
                 : null;
         }
-        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (ActionLimits.ShootTaken(state, weapon))
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
         }
@@ -814,7 +818,7 @@ public static partial class TurnSequence
 
     // Roster stage R5d (U108): the bonus dice a Dash roll (Musical Instrument within 4") and a climb roll (Mountaineer
     // Kit) would start with now, and whether a failed Risky roll ends the model's activation (not with a Crucifix).
-    public static int DashDice(MatchState state, ModelId model) => state.FindModel(model) is { } m ? Reducer.DashDice(state, m) : 0;
+    public static int DashDice(MatchState state, ModelId model) => state.FindModel(model) is { } m ? Reducer.DashDice(state, m) + PerkRules.DashParts(state, model).Sum(p => p.Value) : 0;
 
     public static int ClimbDice(MatchState state, ModelId model, bool jump = false) => Reducer.ClimbDice(state, model, jump);
 
@@ -1069,14 +1073,13 @@ public static partial class TurnSequence
         {
             return null;
         }
-        var cost = Math.Max(target.Status == ModelStatus.Down ? BloodbathDownCost : BloodbathStandingCost, BloodbathLeast);
+        var cost = Math.Max((target.Status == ModelStatus.Down ? BloodbathDownCost : BloodbathStandingCost) - (!progress.Martyrdom && PerkRules.Has(state, progress.Actor, Perks.Almoner) ? 1 : 0), BloodbathLeast);
         return target.Markers >= cost ? cost : null;
     }
 
     internal const int BloodbathStandingCost = 6;
     internal const int BloodbathDownCost = 3;
-    // Rules 1.1: whatever lowers it, a Bloodbath Roll never costs fewer than 2 BLOOD MARKERS (nothing the engine plays lowers
-    // it yet).
+    // Rules 1.1: whatever lowers it, a Bloodbath Roll never costs fewer than 2 BLOOD MARKERS (Plague Almoner lowers it by 1, U200).
     internal const int BloodbathLeast = 2;
 
     // ---- executing ----
@@ -1406,7 +1409,7 @@ public static partial class TurnSequence
             {
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
-                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor));
+                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor) || PerkRules.Buzzed(s, actor.Id));
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1489,7 +1492,10 @@ public static partial class TurnSequence
             {
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
-                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged));
+                var risky = Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged);
+                var check = PerkRules.Burning(s, progress)
+                    ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky)
+                    : Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky);
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1549,7 +1555,7 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice,
-                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
+                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1568,7 +1574,7 @@ public static partial class TurnSequence
             case RollStage.ChargeRoll:
             {
                 // Roster stage R6a (U117): Shock Charge rolls 1 extra D6 and keeps the highest.
-                var bonus = Roll(dice);
+                var bonus = PerkRules.Has(s, progress.Actor, Perks.HeavyTread) ? (Roll(dice) + 1) / 2 : Roll(dice);
                 if (s.Setup!.ProfileOf(progress.Actor)!.ExtraChargeDie)
                 {
                     var extra = Roll(dice);
@@ -1645,7 +1651,7 @@ public static partial class TurnSequence
                 var modifiers = Reducer.InjuryModifiers(s, progress, target.Id);
                 // Roster stage R5j (U115): a Martyrdom Device's bearer rolls 4D6 added together.
                 // Rules 1.1 (U159): a roll already shown for Oracle Beast Cloak keeps its dice.
-                var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
+                var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(PerkRules.SplitsArmour(s, progress) ? new FirstSix(dice) : dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
                     deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
                     bloodbath: progress.Bloodbath);
                 if (s.Foreseen is null && injury.Outcome != InjuryOutcome.NoEffect && Reducer.CloakReady(s, target.Id))
@@ -1673,6 +1679,8 @@ public static partial class TurnSequence
                     Spared = !cloak && Reducer.MementoSaves(s, target, injury.Outcome),
                     Cloaked = cloak,
                     Proud = s.Foreseen is { Proud: true },
+                    Flattened = PerkRules.Flattens(s, progress),
+                    Steadied = PerkRules.Steadies(s, target.Id, injury.Outcome) && !cloak && s.Foreseen is not { Proud: true },
                 };
                 rolled = rolled with { Warded = Reducer.Wards(s, target, Reducer.BloodFromHit(s, progress, rolled.ResultMarkers + rolled.ExtraMarkers)) };
                 // Rules 1.1 (U150): Mortal Suffering.
@@ -1681,12 +1689,17 @@ public static partial class TurnSequence
                 // Hunt for Heroes (U190): Unstoppable Object, at once.
                 if (run.State.PushOwed is { } push)
                 {
-                    var die = dice.RollD6();
+                    var die = push.Far ? dice.RollD6() : (dice.RollD6() + 1) / 2;
                     run.Emit(new CannonPushed(push.Model, die, Scenarios.DontBreathe.BlownTo(run.State, run.State.FindModel(push.Model)!, push.From, die)));
                 }
                 if (rolled.Result == InjuryOutcome.OutOfAction && !Reducer.HasModelOnBattlefield(run.State, target.Seat))
                 {
                     run.Emit(new MatchEnded(target.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
+                }
+                else if (run.State.ActiveModel == actor.Id && !progress.Martyrdom && run.State.InProgress is null && run.State.FindModel(actor.Id)!.Status == ModelStatus.OutOfAction && actor.Id != target.Id)
+                {
+                    // Rules 1.1 (U200) Law of Hell: it has gone free, so its activation is over.
+                    run.Emit(new ActivationEnded(actor.Id, ActivationEndReason.TakenDown));
                 }
                 else if (progress.Martyrdom && target.Id == actor.Id && run.State.FindModel(actor.Id)!.Status != ModelStatus.Standing
                     && run.State.ActiveModel == actor.Id)
@@ -1774,6 +1787,7 @@ public static partial class TurnSequence
                 Negated = s.Setup.ProfileOf(model.Id)!.Negates.HasFlag(WeaponKeywords.Shrapnel),
                 Tough = Reducer.ToughSaves(s, model, injury.Outcome),
                 Spared = Reducer.MementoSaves(s, model, injury.Outcome),
+                Steadied = PerkRules.Steadies(s, model.Id, injury.Outcome),
             };
             // Roster stage R5e (U109): the Sacrificial Lamb's blood keeps off the first BLOOD MARKER.
             run.Emit(exploded with { Warded = Reducer.Wards(s, model, exploded.ResultMarkers + exploded.ExtraMarkers()) });

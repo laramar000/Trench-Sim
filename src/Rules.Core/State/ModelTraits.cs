@@ -45,4 +45,7 @@ public enum ModelTraits
     // unless a Bloodbath Roll caused it; its own player cannot remove its BLOOD MARKERS; NEGATE FEAR and NEGATE GAS come
     // with it (MatchReadiness), TOUGH never does.
     Golem = 8192,
+
+    // Rules 1.1 (U200): HERETIC, which Divine Judgement, the Gavel of Justice and Dark Blessing look for.
+    Heretic = 16384,
 }

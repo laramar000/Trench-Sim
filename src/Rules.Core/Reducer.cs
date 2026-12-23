@@ -51,7 +51,8 @@ public static class Reducer
         }
         state = ForgoAttacks(state, e);
         // Rules 1.1 Charm of Acedia (U184): an automatic Success only straight after the charm is used.
-        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed, "A roll is an automatic Success only by Charm of Acedia, straight after it is used.");
+        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed || PerkRules.Burning(state, state.InProgress), "A roll is an automatic Success only by Charm of Acedia, straight after it is used, or with a FLAMETHROWER.");
+        Require(!PerkRules.Burning(state, state.InProgress) || CheckOf(e) is null or { Automatic: true }, "A FLAMETHROWER's attack is a Success with no roll.");
         Require(!state.CharmUsed || CheckOf(e) is { Automatic: true }, "A Charm of Acedia that is used makes the next Success Roll automatic.");
         state = state.CharmUsed ? state with { CharmUsed = false } : state;
 
@@ -208,6 +209,10 @@ public static class Reducer
             LedgeRolled x => OnLedgeRolled(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
+        // Rules 1.1 (U200): the dice of abilities and battlekit on a roll this event set up; what they do afterwards.
+        next = PerkRules.Enter(state, next);
+        next = PerkRules.Aftermath(state, e, next);
+        next = PerkRules.Volley(state, e, next);
         // Roster stage R5f (U110): a dug-in model that has moved away from where it started is dug in no more.
         next = Undig(next, e);
         next = Unhide(state, e, next);
@@ -240,7 +245,8 @@ public static class Reducer
         // The High Ground (U174): an enemy taken Out of Action by a Diving Charge's Melee Attack scores 1.
         next = DiveScore(state, e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
-        return e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
+        next = e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
+        return PerkRules.Freed(state, e, next);
     }
 
     // Rules 1.1 Charm of Acedia (U184): the Success Roll an event carries, if any.
@@ -764,7 +770,7 @@ public static class Reducer
 
     private static MatchState OnCannonPushed(MatchState state, CannonPushed e)
     {
-        Require(state.PushOwed is { } owed && owed.Model == e.Model && e.Die is >= 1 and <= 6, "Only a model a Gun Battery hit is pushed, a D6\".");
+        Require(state.PushOwed is { } owed && owed.Model == e.Model && e.Die >= 1 && e.Die <= (owed.Far ? 6 : 3), "Only a model a cannon or bomb hit is pushed, a D6\" or a D3\".");
         var model = state.FindModel(e.Model)!;
         Require(e.To == DontBreathe.BlownTo(state, model, state.PushOwed!.Value.From, e.Die), "It is pushed straight away from the attacking model, stopping at models, Impassable terrain and terrain it would climb.");
         var next = state with { PushOwed = null };
@@ -900,7 +906,10 @@ public static class Reducer
 
     // The weapon an attack in progress is made with (roster stage R3). A Martyrdom Device's detonation (U115) has no
     // weapon: no injury modifier or keywords of its own.
-    internal static ModelProfile AttackProfile(MatchState state, RollInProgress progress) => progress.Martyrdom
+    internal static ModelProfile AttackProfile(MatchState state, RollInProgress progress) =>
+        progress.Martyrdom ? OwnAttackProfile(state, progress) : PerkRules.Situational(state, progress, OwnAttackProfile(state, progress));
+
+    private static ModelProfile OwnAttackProfile(MatchState state, RollInProgress progress) => progress.Martyrdom
         ? progress.Gut
             // Rules 1.1 (U156): a Bursting Gut's hits are GAS and place INFECTION MARKERS (its 3" reach as the "range").
             ? new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.FromInches(3))
@@ -1328,7 +1337,7 @@ public static class Reducer
 
     private static PendingDecision? MarkerOfferOwed(MatchState state)
     {
-        if (state.Pending is not null || state.Foreseen is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor)
+        if (state.Pending is not null || state.Foreseen is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor || PerkRules.Burning(state, progress))
         {
             return null;
         }
@@ -1647,7 +1656,7 @@ public static class Reducer
         }
         // Roster stage R5f (U110): a model with a Shovel set up on Open terrain is dug in there.
         var dug = e.Position is { } start && state.Setup!.ProfileOf(e.Model)!.DigsIn && Board.OnOpenTerrain(state, start) ? e.Position : null;
-        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.Position, DugInAt = dug }) with { LastDeployer = e.Seat };
+        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.Position, DugInAt = dug, BlessingMarkers = Math.Max(model!.BlessingMarkers, state.Setup!.ProfileOf(e.Model)?.Blessed ?? 0) }) with { LastDeployer = e.Seat };
     }
 
     private static MatchState OnPhaseEntered(MatchState state, PhaseEntered e)
@@ -1931,7 +1940,7 @@ public static class Reducer
         Require(Board.ScenarioOf(state) is not null && state.Phase == Phase.Activation && state.ActiveModel == e.Model
             && state.Actions == ActionsTaken.None && !state.MovementHalved && state.InProgress is null, "A model stands up only at the start of its activation.");
         var model = state.FindModel(e.Model)!;
-        Require(model.Status == ModelStatus.Down && model.Position is not null, "Only a Down model on the table stands up.");
+        Require(model.Status == ModelStatus.Down && model.Position is not null && !PerkRules.HeldDown(state, model.Id), "Only a Down model on the table that nothing holds down stands up.");
         // Roster stage R6c (U119): Frightening Speed keeps its Movement whole.
         var quick = state.Setup!.ProfileOf(e.Model)!.QuickToRise;
         Require(e.Quick == quick, "A model's Movement is halved when it stands up, unless it has Frightening Speed.");
@@ -1946,7 +1955,7 @@ public static class Reducer
         var model = Active(state, e.Model, "A Dash");
         Require(state.InProgress is null && !state.Actions.HasFlag(ActionsTaken.Dash), "A Dash can be taken once per activation.");
         Require(ActionLimits.MoveExcluded(state, e.Model) is null, ActionLimits.HeavyText);
-        Require(Board.CheckMove(state, model, e.Path).IsLegal, "A Dash must follow a legal path.");
+        Require(Board.CheckMove(state, model, e.Path) is { IsLegal: true } dash && PerkRules.DashRefusal(state, model, dash.Cost) is null, "A Dash must follow a legal path.");
         return state with
         {
             Actions = state.Actions | ActionsTaken.Dash,
@@ -2136,7 +2145,7 @@ public static class Reducer
         Require(!progress.BlastQueue.IsDefaultOrEmpty && e.Target == progress.BlastQueue[0] && e.StoodUp.IsEmpty && e.Removed == 0,
             "The Living Battering Ram rolls against each model within 1\" in turn.");
         var target = state.FindModel(e.Target!.Value)!;
-        Require(e.Check.Risky == DragonHunt.Rides(state, state.FindModel(e.Model)!) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
+        Require(e.Check.Risky == (DragonHunt.Rides(state, state.FindModel(e.Model)!) || PerkRules.Buzzed(state, e.Model)) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
             "The Living Battering Ram's roll is a plain Success Roll, -1 DICE against a base of 40 mm or larger.");
         var rest = progress.BlastQueue.RemoveAt(0);
         var next = state with { InProgress = rest.IsEmpty ? null : progress with { BlastQueue = rest } };
@@ -2230,7 +2239,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        DragonHunt.Rides(state, model) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
+        DragonHunt.Rides(state, model) || PerkRules.Buzzed(state, model.Id) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -2915,8 +2924,11 @@ public static class Reducer
     // of the Serpent Moon, all added up and floored together (U128).
     internal static int[] InjuryModifiers(MatchState state, RollInProgress progress, ModelId target)
     {
-        var modifiers = AttackDice.InjuryModifiers(AttackProfile(state, progress), state.Setup!.ProfileOf(target)!, progress.Kind);
-        return progress.Moon > 0 ? [.. modifiers, -progress.Moon] : [.. modifiers];
+        var armed = AttackProfile(state, progress);
+        var modifiers = AttackDice.InjuryModifiers(armed, state.Setup!.ProfileOf(target)!, progress.Kind);
+        // Rules 1.1 (U200): the weapon's own rule (Headtaker, Shotel).
+        var more = progress.Martyrdom ? 0 : PerkRules.ModifierParts(state, target, progress.Kind, armed).Sum(p => p.Value);
+        return [.. modifiers, .. progress.Moon > 0 ? [-progress.Moon] : Array.Empty<int>(), .. more != 0 ? [more] : Array.Empty<int>()];
     }
 
     // Rules 1.1 (U159): the model an Injury Roll was just rolled for, if its player is still to be asked about Oracle Beast
@@ -3043,7 +3055,7 @@ public static class Reducer
         && state.InProgress is null && state.Retreat is null && state.Pending is null && state.MineStop is null
         && (state.FindModel(command.Fiend) is not { Status: ModelStatus.Standing, Position: not null } || state.MustEndActivation || state.ReloadEnds
             || state.Actions.HasFlag(order switch { FiendOrder.Fight => ActionsTaken.Fight, FiendOrder.Move => ActionsTaken.Move, _ => ActionsTaken.Shoot })
-                && state.AttacksLeft is not { Free: false, Next.Length: > 0 });
+                && state.AttacksLeft is not { Free: false, Next.Length: > 0 } && state.Volley is null);
 
     // Rules 1.1 (U156): the Bursting Gut's own turn in its queue: no roll, the Thrall is taken Out of Action.
     // Rules 1.1 (U164): the Thrall's player keeps its Bursting Gut this time.
@@ -3543,7 +3555,7 @@ public static class Reducer
     // before; any other ranged weapon the Shoot ACTION's limits.
     private static bool ShotAllowed(MatchState state, ModelId attacker, int weapon) => ModelProfile.InfernoCost(weapon) is > 0 and var cost
         ? state.Casting is { Spell: SpellKind.BurningInferno } casting && casting.Caster == attacker && casting.Cost == cost
-        : !state.Actions.HasFlag(ActionsTaken.Shoot) && ActionLimits.ShootExcluded(state, attacker, weapon) is null;
+        : !ActionLimits.ShootTaken(state, weapon) && ActionLimits.ShootExcluded(state, attacker, weapon) is null;
 
     internal static ActionsTaken ShotAction(int weapon) => ModelProfile.InfernoCost(weapon) > 0 ? ActionsTaken.Inferno : ActionsTaken.Shoot;
 
@@ -3784,6 +3796,7 @@ public static class Reducer
         Require(state.Foreseen is null ? !e.Cloaked && !e.Proud : (state.Foreseen.Asked || state.Foreseen.ProudAsked) && state.Foreseen.Target == e.Target && state.Foreseen.Injury.Equals(e.Injury) && e.Cloaked == state.Foreseen.Cloaked && e.Proud == state.Foreseen.Proud,
             "A roll shown for Oracle Beast Cloak is the one that takes effect, once its player has answered, and is No Effect only when the spell was cast.");
         Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome, e.Bloodbath)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
+        Require(e.Flattened == PerkRules.Flattens(state, progress) && e.Steadied == (PerkRules.Steadies(state, target.Id, e.Injury.Outcome) && !e.Cloaked && !e.Proud), "A Down result is a Minor Hit only for a model whose armour says so, and a blast flattens only with a Thunder Bombard.");
         Require(e.Spared == (!e.Cloaked && MementoSaves(state, target, e.Injury.Outcome)), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
@@ -3801,9 +3814,11 @@ public static class Reducer
         };
         state = Drain(state, progress, blood + infection);
         // Hunt for Heroes (U190): Unstoppable Object.
-        if (progress.Weapon == ModelProfile.BatteryWeapon && hurt.Status != ModelStatus.OutOfAction && state.FindModel(progress.Actor)?.Position is { } firedFrom)
+        // Rules 1.1 (U200): a Grand Cannon's D6", an Infernal Bomb's or a Gas Bomb's D3".
+        var pushes = profile.AttackKeywords(progress.Kind) & (WeaponKeywords.PushesFar | WeaponKeywords.Pushes);
+        if ((progress.Weapon == ModelProfile.BatteryWeapon || pushes != 0) && !progress.Martyrdom && target.Id != attacker.Id && hurt.Status != ModelStatus.OutOfAction && state.FindModel(progress.Actor)?.Position is { } firedFrom)
         {
-            state = state with { PushOwed = (target.Id, firedFrom) };
+            state = state with { PushOwed = (target.Id, firedFrom, pushes != WeaponKeywords.Pushes) };
         }
         if (suffering)
         {
@@ -4014,7 +4029,7 @@ public static class Reducer
     {
         Require(state.InProgress is { Stage: RollStage.ChargeRoll } p && p.Actor == e.Model && p.Target == e.Target && state.Pending is null, "No Charge Bonus is waiting.");
         // Roster stage R6a (U117): Shock Charge rolls 2D6 and keeps the highest.
-        Require(state.Setup!.ProfileOf(e.Model)!.ExtraChargeDie ? e.Dropped is >= 1 and <= 6 && e.Dropped <= e.Die : e.Dropped == 0,
+        Require(state.Setup!.ProfileOf(e.Model)!.ExtraChargeDie ? e.Dropped is >= 1 and <= 6 && e.Dropped <= e.Die : e.Dropped == 0 && (e.Die <= 3 || !PerkRules.Has(state, e.Model, Perks.HeavyTread)),
             "The Charge Bonus is one D6, or the highest of two with Shock Charge.");
         return state with { InProgress = state.InProgress! with { Stage = RollStage.ChargeMove, ChargeDie = e.Die } };
     }
@@ -4524,6 +4539,7 @@ public static class Reducer
         var armour = state.Setup!.ProfileOf(e.Model)!.Armour;
         Require(e.Injury.NetDice == 0 && !e.Injury.Deadly && e.Injury.Modifier == InjuryRoll.CombineModifiers([armour]) && e.Injury.TargetAlreadyDown == (model.Status == ModelStatus.Down),
             "A mine's Injury Roll has no extra dice and no weapon modifier, only the model's armour.");
+        Require(e.Steadied == PerkRules.Steadies(state, e.Model, e.Injury.Outcome), "A Down result is a Minor Hit only for a model whose armour says so.");
         Require(e.Negated == state.Setup!.ProfileOf(e.Model)!.Negates.HasFlag(WeaponKeywords.Shrapnel), "A mine adds its SHRAPNEL Blood Marker unless the model has NEGATE SHRAPNEL.");
         Require(e.Tough == ToughSaves(state, model, e.Injury.Outcome), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
         Require(e.Spared == MementoSaves(state, model, e.Injury.Outcome), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
@@ -4818,7 +4834,7 @@ public static class Reducer
         Require(Reinforcements.Refusal(state, e.Seat, model!, e.At) is null, "A reinforcement must be set up at a legal point.");
         var wave = state.Reinforcing.Wave!;
         wave = e.Seat == Seat.One ? wave with { One = wave.One + 1, Last = e.Seat } : wave with { Two = wave.Two + 1, Last = e.Seat };
-        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.At }) with { Pending = null, Reinforcing = state.Reinforcing with { Wave = wave } };
+        return TurnRules.WithModel(state, model! with { Deployed = true, Position = e.At, BlessingMarkers = Math.Max(model!.BlessingMarkers, state.Setup!.ProfileOf(model.Id)?.Blessed ?? 0) }) with { Pending = null, Reinforcing = state.Reinforcing with { Wave = wave } };
     }
 
     private static MatchState OnReinforcementsDone(MatchState state, ReinforcementsDone e)

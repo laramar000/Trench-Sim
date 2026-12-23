@@ -330,6 +330,13 @@ public static partial class TurnSequence
             return new(ReasonCode.MatchNotStarted, "The match has not been started.", RefTurn);
         }
 
+        // Rules 1.1 (U203): a RELOAD weapon that shoots on: nothing but its next attack.
+        if (state.Volley is { Reload: true } volley && state.Pending is null && state.InProgress is null && command is not EndActivation
+            && !(command is Shoot shot && shot.Weapon == volley.Weapon || command is ShootPoint spot && spot.Weapon == volley.Weapon))
+        {
+            return new(ReasonCode.ActionExcluded, ActionLimits.VolleyReloadText, ActionLimits.Ref);
+        }
+
         if (command is SpendMarkers spend)
         {
             return ValidateSpend(state, spend);
@@ -781,7 +788,7 @@ public static partial class TurnSequence
                     // Don't Breathe (U179): Activated within 6" of a Gas Cloud's centre.
                     run.Emit(new GasBreathed(c.Model));
                 }
-                if (run.State.Setup!.Scenario is not null && run.State.FindModel(c.Model)!.Status == ModelStatus.Down)
+                if (run.State.Setup!.Scenario is not null && run.State.FindModel(c.Model)!.Status == ModelStatus.Down && !PerkRules.HeldDown(run.State, c.Model))
                 {
                     run.Emit(new ModelStoodUp(c.Model) { Quick = run.State.Setup.ProfileOf(c.Model)!.QuickToRise });
                 }

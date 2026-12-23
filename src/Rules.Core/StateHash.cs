@@ -73,6 +73,10 @@ public static class StateHash
         {
             Line(sb, "shotWeapon", state.ShotWeapon);
         }
+        if (state.Volley is { } volley)
+        {
+            Line(sb, "volley", $"{volley.Weapon}:{volley.Left}:{string.Join(";", volley.Targets.Select(t => t.Value))}{(volley.Reload ? ":reload" : "")}");
+        }
         if (state.AttacksLeft is { } left)
         {
             Line(sb, "attacksLeft", $"{left.Attacker.Value}:{Bool(left.Free)}:{string.Join(";", left.Next.Select(n => $"{n.Weapon}{(n.OffHand ? "o" : "")}"))}");
@@ -137,7 +141,7 @@ public static class StateHash
         }
         if (state.PushOwed is { } push)
         {
-            Line(sb, "pushOwed", $"{push.Model.Value}:{Point(push.From)}");
+            Line(sb, "pushOwed", $"{push.Model.Value}:{Point(push.From)}{(push.Far ? "" : ":D3")}");
         }
         if (!state.Craters.IsDefaultOrEmpty)
         {
@@ -375,7 +379,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : ""));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}"));
         }
         return sb.ToString();
     }
@@ -467,6 +471,8 @@ public static class StateHash
             + (p.RangedWeaponBlast == 0 ? "" : $",blast={p.RangedWeaponBlast}")
             // Roster stage R5b: FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY and LEADER, only when present.
             + (p.Traits == ModelTraits.None ? "" : $",traits={p.Traits}")
+            // Rules 1.1 (U200), only when present.
+            + (p.Perks == Perks.None ? "" : $",perks={p.Perks}")
             // Roster stage R5c: battlekit that changes Injury Rolls, only when present.
             + (p.InjuryDiceTaken == 0 ? "" : $",injuryDiceTaken={p.InjuryDiceTaken}")
             + (p.MeleeInjuryBonus == 0 ? "" : $",meleeInjuryBonus={p.MeleeInjuryBonus}")
@@ -493,6 +499,7 @@ public static class StateHash
             + (p.Martyrdom ? ",martyrdom=yes" : "")
             // Roster stage R5k: Talismans, only when present.
             + (p.Talismans == 0 ? "" : $",talismans={p.Talismans}")
+            + (p.Blessed == 0 ? "" : $",blessed={p.Blessed}")
             // U171: the model's cost, only when present.
             + (p.CostDucats == 0 ? "" : $",costDucats={p.CostDucats}")
             + (p.CostGlory == 0 ? "" : $",costGlory={p.CostGlory}")

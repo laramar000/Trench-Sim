@@ -329,11 +329,17 @@ public static class Previews
         {
             return new(ReasonCode.TooManyWaypoints, $"A move has at most {Rules.Core.Events.ModelMoved.MaxWaypoints} waypoints.", RefMove);
         }
-        var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), sideClimb: true);
+        var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), retreat: PerkRules.Unheld(state, model!), sideClimb: true);
         facts.Add($"Distance {Inch(result.Cost)} of {Inch(Allowance(state, model!))} allowed{(state.MovementHalved ? " (halved after standing up)" : "")}.");
         if (kind == PreviewKind.Dash)
         {
             facts.Add("A Dash is a Risky Success Roll: the dice decide whether the model moves (server).");
+            // Rules 1.1 (U200).
+            if (result.IsLegal && PerkRules.DashRefusal(state, model!, result.Cost) is { } slow)
+            {
+                return new(ReasonCode.MoveIllegal, slow, PerkRules.Ref);
+            }
+            facts.AddRange(PerkRules.DashParts(state, id).Concat(PerkRules.RollParts(state, id, plain: false)).Select(p => $"{p.Value:+0;-0} DICE on the Dash roll: {p.Reason}."));
             // Rules 1.1 (U138).
             if (result.IsLegal && TurnSequence.PilgrimDashRefusal(state, id, path) is { } pilgrim)
             {
@@ -420,6 +426,10 @@ public static class Previews
         if (!IsEngaged(state, model!))
         {
             return new(ReasonCode.NotEngaged, "Only a model within 1\" of an enemy can Retreat.", RefRetreat);
+        }
+        if (PerkRules.Embraced(state, model!))
+        {
+            return new(ReasonCode.MoveIllegal, PerkRules.EmbraceText, PerkRules.Ref);
         }
         var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), retreat: true);
         facts.Add($"Distance {Inch(result.Cost)} of {Inch(Allowance(state, model!))} allowed.");
@@ -520,7 +530,7 @@ public static class Previews
         {
             return rejection;
         }
-        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (ActionLimits.ShootTaken(state, weapon))
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Shoot ACTION can be taken only once per activation.", RefActions);
         }
@@ -567,6 +577,10 @@ public static class Previews
         if (!Measure.IsWithin(from, to, Rules.Core.Scenarios.HuntForHeroes.RangeOf(state, profile)))
         {
             return new(ReasonCode.TargetOutOfRange, "The target is beyond the weapon's range.", RefAttack);
+        }
+        if (PerkRules.TooClose(profile, from, to.Centre, to.Radius))
+        {
+            return new(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText, RefAttack);
         }
         var longRange = !Measure.IsWithin(from, to, Length.FromThousandths(Rules.Core.Scenarios.HuntForHeroes.RangeOf(state, profile).Thousandths / 2));
         isLong = longRange;
@@ -644,7 +658,7 @@ public static class Previews
         {
             facts.Add(CounterChargeFact);
         }
-        if (IsEngaged(state, charger))
+        if (IsEngaged(state, charger) && !PerkRules.Unheld(state, charger))
         {
             return new(ReasonCode.AlreadyEngaged, "A model already within 1\" of an enemy cannot take a Charge ACTION.", "1.0.2 p. 34");
         }

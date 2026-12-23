@@ -243,7 +243,7 @@ public sealed record InjuryRolled : GameEvent
 
     // Roster stage R4a (U101): the extra BLOOD MARKERS the weapon's SHRAPNEL, GAS and FIRE put on the target (0 to 3),
     // added to the result's own; left out when 0.
-    public int ExtraMarkers { get => _extra; init => _extra = value is >= 0 and <= 3 ? value : throw new ArgumentOutOfRangeException(nameof(ExtraMarkers), "SHRAPNEL, GAS and FIRE put 0 to 3 extra markers."); }
+    public int ExtraMarkers { get => _extra; init => _extra = value is >= 0 and <= 5 ? value : throw new ArgumentOutOfRangeException(nameof(ExtraMarkers), "SHRAPNEL, GAS, FIRE and a Gavel of Justice put 0 to 5 extra markers."); }
 
     private readonly int _extra;
 
@@ -259,7 +259,16 @@ public sealed record InjuryRolled : GameEvent
 
     // The result the model takes, and the BLOOD MARKERS it gives (TOUGH's Down or Memento Mori's No Effect instead of
     // Out of Action).
-    public InjuryOutcome Result => Cloaked || Spared || Proud ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+    public InjuryOutcome Result => Cloaked || Spared || Proud ? InjuryOutcome.NoEffect : Flattened ? InjuryOutcome.Down : Steadied ? InjuryOutcome.MinorHit : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    // Rules 1.1 (U200): the Down result counts as a Minor Hit (Machine Armour, Winged Plate); left out when false.
+    public bool Steadied { get => _steadied; init => _steadied = value && Injury.Outcome != InjuryOutcome.Down ? throw new ArgumentException("Only a Down result counts as a Minor Hit instead.", nameof(Steadied)) : value; }
+
+    private readonly bool _steadied;
+
+    // Rules 1.1 (U200): a Thunder Bombard's blast beside its direct hit: the model is taken Down whatever the roll; left out
+    // when false.
+    public bool Flattened { get; init; }
 
     // Rules 1.1 (U181): Too Proud to Fall was cast: the Down result is ignored and the model stays standing, but its BLOOD
     // MARKERS are placed and TOUGH stays spent; left out when false.

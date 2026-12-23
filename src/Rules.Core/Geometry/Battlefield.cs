@@ -309,6 +309,11 @@ public sealed record Battlefield
     // 6" of an enemy with the ability), added for that move only (Board.MoveField). Empty on a scenario's own table.
     public ImmutableArray<Footprint> SlowGround { get; init; } = [];
 
+    // Rules 1.1 (U202): the table as a model that is not slowed by Difficult ground sees it (NEGATE DIFFICULT TERRAIN), or as
+    // one that flies over it does (FLYING). Never part of a map.
+    public bool SureFooted { get; init; }
+    public bool Airborne { get; init; }
+
     // Hunt for Heroes Deep Craters (U191): the pits made during the game (Board.ScenarioOf). Empty on a scenario's own table.
     public ImmutableArray<Pit> Pits { get; init; } = [];
 

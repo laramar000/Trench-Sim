@@ -111,6 +111,10 @@ public sealed record ReadyModel(
 
     // Roster stage R5k (U116): Talismans (Blessed Icon, Unholy Trinket), each used once per game after a failed Risky roll.
     public int Talismans { get; init; }
+
+    // Rules 1.1 (U200): BLESSED (X), and what its abilities, upgrades and battlekit do (Rules.Core Perks).
+    public int Blessed { get; init; }
+    public IReadOnlyList<string> Perks { get; init; } = [];
     // U171: the model's Cost in ducats and in Glory (Great War scores it).
     public int CostDucats { get; init; }
     public int CostGlory { get; init; }
@@ -365,7 +369,7 @@ public sealed record MatchReady(
                     {
                         w.WriteBoolean("rangedAlsoMelee", true);
                     }
-                    foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("element", m.Element is { } element ? [element] : []) })
+                    foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("perks", m.Perks), ("element", m.Element is { } element ? [element] : []) })
                     {
                         if (words.Count > 0)
                         {
@@ -384,7 +388,7 @@ public sealed record MatchReady(
                         ("meleeWeaponInjuryDice", m.MeleeWeaponInjuryDice), ("meleeWeaponCleave", m.MeleeWeaponCleave),
                         ("imperviousArmour", m.ImperviousArmour), ("rangedWeaponBlast", m.RangedWeaponBlast),
                         ("injuryDiceTaken", m.InjuryDiceTaken), ("meleeInjuryBonus", m.MeleeInjuryBonus),
-                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("costDucats", m.CostDucats), ("costGlory", m.CostGlory), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
+                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("blessed", m.Blessed), ("costDucats", m.CostDucats), ("costGlory", m.CostGlory), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
                     })
                     {
                         if (dice != 0)
@@ -462,7 +466,9 @@ public static class MatchReadiness
     // Roster stage R6f (U122): what an upgrade the engine plays gives, beside its keywords (STRONG, FEAR): Ranged or Melee
     // DICE, a Melee Characteristic set to a number (Kavass: +0 instead of -1), +1 DICE to the Dash roll, Counter-Charge,
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
-    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null);
+    private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null,
+        // Rules 1.1 (U200): Rules.Core Perks, a Movement or base it sets, INFECTION on its Melee Attacks, or a part not played.
+        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
@@ -519,9 +525,158 @@ public static class MatchReadiness
         ["daemonium-meridianum"] = new(),
         ["call-of-the-flesh"] = new(),
         ["kavass"] = new(MeleeTo: 0),
+        // Rules 1.1 (U200): the ranks, strains, secrets and Homunculus parts. The ones that only open the armoury or lift a
+        // limit do nothing in a match.
+        ["envious-eyes"] = new(),
+        ["knight-of-the-rotten-cross"] = new(),
+        ["seal-of-solomon"] = new(),
+        ["human-hands"] = new(),
+        ["two-heads"] = new(),
+        ["plague-almoner"] = new(Perks: ["Almoner"]),
+        [KnightCompanion] = new(),
+        [SwarmHost] = new(Perks: ["Flying"], Movement: 6),
+        ["leech-grip"] = new(MeleeTo: 0, Perks: ["LeechGrip"]),
+        ["tapeworm-throng"] = new(Perks: ["Throng"]),
+        ["infested-carcass"] = new(Infects: true),
+        ["maddening-buzzing"] = new(Perks: ["Buzzing"]),
+        ["bombardment-horde"] = new(RangedDice: 1, MeleeTo: 0, Unplayed: "swapping AUTOMATIC for BLAST and SCATTER"),
+        ["berserker"] = new(Perks: ["NeverBleeds"]),
+        ["wrath-of-god"] = new(Perks: ["NeverBleeds"], BaseMm: 32),
+        ["chewa"] = new(Perks: ["Chewa"]),
+        [MachineArmourInstead] = new(BaseMm: 40, Perks: ["Steadfast", "HeavyTread"]),
+        ["mirage-of-time"] = new(Perks: ["Blurred"]),
+        ["thunderbolt"] = new(MoreMovement: 2, Perks: ["Quickened"]),
+        ["philosophy-poetry-and-theology"] = new(Perks: ["Steadies"]),
+        ["elemental-resistance"] = new(Perks: ["FireProofed", "GasProofed"]),
+        ["regenerative-tissue"] = new(),
+        ["terrifying-appearance"] = new(),
+        ["startling-speed"] = new(Perks: ["Quickened"]),
+        ["hypnotic-eyes"] = new(Perks: ["Hypnotic"]),
+        ["hawk-eyes"] = new(RangedDice: 1),
+        ["inhuman-strength"] = new(MeleeDice: 1, BaseMm: 32),
+        ["massive-size"] = new(BaseMm: 50),
+        ["gargantuan-size"] = new(BaseMm: 60),
+        ["wings"] = new(Movement: 8, Perks: ["Flying"]),
+        [AdditionalArm] = new(),
     };
 
     private const int ZealotBaseMm = 32;
+    private const string KnightCompanion = "knight-companion";
+    private const string MachineArmourInstead = "machine-armour-instead";
+    private const string AdditionalArm = "additional-arm";
+
+    // Rules 1.1 (U200): what abilities and battlekit do beside their keywords, by the ability's name or the piece's id, as
+    // Rules.Core Perks.
+    private static readonly Dictionary<string, string[]> AbilityPerks = new(StringComparer.Ordinal)
+    {
+        ["Wailing Wire"] = ["WailingWire"],
+        ["Unholy Hymns"] = ["UnholyHymns"],
+        ["Whirling Dervish"] = ["Whirling"],
+        ["Temporal Fugue"] = ["Blurred"],
+        ["Blessed Stigmata"] = ["Stigmata"],
+        ["Disease Carrier"] = ["DiseaseCarrier"],
+        ["Dark Blessing"] = ["DarkBlessing"],
+        ["Prize Specimens"] = ["PrizeSpecimens"],
+        ["Pin"] = ["Pins"],
+        ["Barbed Embrace"] = ["Embrace"],
+        ["Goaded Forth"] = ["GoadedForth"],
+        ["Law of Hell"] = ["LawOfHell"],
+        ["Unstoppable"] = ["Unstoppable"],
+        ["Slow"] = ["SlowDash"],
+        ["Dignified Conduct"] = ["NoDash"],
+        ["Awaited"] = ["Awaited"],
+    };
+
+    // Abilities that matter only between games, or add only a Glorious Deed or a limit to the roster.
+    private static readonly HashSet<string> CampaignAbilities = new(StringComparer.Ordinal)
+    {
+        "Chattel", "Curse on Creation", "Resurrection", "Re-creation", "Witch Battery",
+    };
+
+    private const string RelentlessAbility = "Relentless";
+    private const string LightningSpeed = "Lightning Speed";
+    private const string PummellingBlows = "Pummelling Blows";
+
+    // The special rules of a warband that every one of its models plays.
+    private static readonly Dictionary<string, string> WarbandPerks = new(StringComparer.Ordinal)
+    {
+        ["Semi-corporeal"] = "SemiCorporeal",
+        ["Brave"] = "Steadies",
+    };
+
+    private const string GrenadeMasters = "Masters of the Grenade";
+    private const int GrenadeMastersInches = 4;
+    private const string LightMachineArmour = "Celtic Machine Armour";
+
+    private static readonly Dictionary<string, string[]> KitPerks = new(StringComparer.Ordinal)
+    {
+        ["machine-armour"] = ["Steadfast", "HeavyTread"],
+        ["tank-palanquin"] = ["Steadfast", "HeavyTread"],
+        ["winged-plate"] = ["Steadfast", "Flying"],
+        ["carrion-wing-harness"] = ["Flying"],
+        ["alchemist-armour"] = ["FireProofed", "GasProofed"],
+        ["engineer-body-armour"] = ["ShrapnelProofed"],
+        ["fire-shield"] = ["FireProofed"],
+        ["iron-penitent-plate"] = ["Penitent", "Weighed"],
+        ["damascus-armour"] = [],
+        ["blasphemous-staff"] = ["StaffOfRites"],
+    };
+
+    // Armour that sets the model's Movement or base.
+    private static readonly Dictionary<string, (int? Movement, int BaseMm)> KitFrames = new(StringComparer.Ordinal)
+    {
+        ["machine-armour"] = (null, 40),
+        ["tank-palanquin"] = (null, 50),
+        ["winged-plate"] = (10, 0),
+        ["carrion-wing-harness"] = (8, 0),
+    };
+
+    // A weapon's own rule as the engine plays it (Rules.Core WeaponKeywords from PiercesDown on); none for rules that only
+    // say the weapon is part of the model.
+    private static readonly Dictionary<string, string[]> OwnRules = new(StringComparer.Ordinal)
+    {
+        ["automatic-rifle"] = ["SameTarget"],
+        ["submachine-gun"] = ["Twice"],
+        ["misericordia"] = ["PiercesDown"],
+        ["incendiary-grenades"] = ["CriticalPierces"],
+        ["molotov-cocktail"] = ["CriticalPierces"],
+        ["sniper-rifle"] = ["CriticalPierces"],
+        ["infested-rifle"] = ["CriticalInfects"],
+        ["thunder-bombard"] = ["DirectHit", "Flattens"],
+        ["infernal-bomb"] = ["DirectHit", "Pushes"],
+        ["gas-bombs"] = ["Pushes"],
+        ["silenced-pistol"] = ["Quiet"],
+        ["heavy-shotgun"] = ["ShortRange"],
+        ["headtaker"] = ["Ambush"],
+        ["shotel"] = ["RoundShield"],
+        ["grand-cannon"] = ["PushesFar"],
+        ["mobile-grand-cannon"] = ["PushesFar"],
+        ["anti-tank-hammer"] = ["Recoils"],
+        ["coin-hammer"] = ["Pays"],
+        ["ophidian-rifle"] = ["Inverts"],
+        ["gavel-of-justice"] = ["Condemns"],
+        ["tank-splitter-sword"] = ["Splits"],
+        ["bow-of-lethe"] = ["FellArrows"],
+        ["trench-mortar"] = ["Minimum"],
+        ["flail-scourge"] = ["MainHand"],
+        ["satchel-charge"] = ["Once"],
+        [RocketGrenade] = ["Once", "PushesFar"],
+        ["blasphemous-staff"] = [],
+        ["bonebreaker-mace"] = [],
+        ["catherine-wheel"] = [],
+        ["chainsaw-mouth"] = [],
+        ["shredding-claws"] = [],
+        [FlameCannonKit] = [],
+    };
+
+    private const string RocketGrenade = "rocket-propelled-grenade";
+    private const string SniperScope = "sniper-scope";
+
+    // Pieces that matter only between games.
+    private static readonly HashSet<string> CampaignKit = new(StringComparer.Ordinal)
+    {
+        "battlefield-title", "field-hospital", "hallowed-reliquary", "knighthood", "resurrection-engine", "salvage-golem", "the-black-codex",
+    };
 
     // U170: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm).
     public static int OvalAsRoundMm(int width, int length) => (int)Math.Floor(Math.Sqrt((double)width * length));
@@ -539,6 +694,8 @@ public static class MatchReadiness
         var models = new List<ReadyModel>();
         var entries = faction.As(roster.Variant)?.Models ?? [];
         var armouryItems = faction.As(roster.Variant)?.Armoury ?? [];
+        var variant = faction.Variants.FirstOrDefault(v => v.Id == roster.Variant);
+        var rules = faction.SpecialRules.Concat(variant?.SpecialRules ?? []).Select(r => r.Name).ToHashSet(StringComparer.Ordinal);
         var number = 0;
         foreach (var model in roster.Models)
         {
@@ -577,6 +734,7 @@ public static class MatchReadiness
             var mends = false;
             var shrine = false;
             var talismans = 0;
+            var blessed = 0;
             CatalogueEntry? digger = null;
             string? diggerUse = null;
             var ammunition = new List<CatalogueEntry>();
@@ -585,11 +743,20 @@ public static class MatchReadiness
                 without.Add($"{who}: its keywords ({string.Join(", ", unplayed.Select(KeywordText))})");
             }
             // Roster stage R6a (U117): the abilities the engine plays, by name; the rest are named.
-            var abilities = entry.Abilities.Select(a => a.Name).Where(PlayedAbilities.Contains).ToHashSet(StringComparer.Ordinal);
+            var abilities = entry.Abilities.Select(a => a.Name).Where(a => PlayedAbilities.Contains(a) || AbilityPerks.ContainsKey(a) || CampaignAbilities.Contains(a)).ToHashSet(StringComparer.Ordinal);
             if (entry.Abilities.Where(a => !abilities.Contains(a.Name)).Select(a => a.Name).ToList() is { Count: > 0 } skipped)
             {
                 without.Add($"{who}: its abilities ({string.Join(", ", skipped)})");
             }
+            var perks = new HashSet<string>(StringComparer.Ordinal);
+            perks.UnionWith(abilities.SelectMany(a => AbilityPerks.GetValueOrDefault(a) ?? []));
+            perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
+            perks.UnionWith(gains.Perks);
+            if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
+            {
+                perks.Add("Sightless");
+            }
+            var (movement, infects, companion, extraArm) = (entry.MovementInches, false, false, false);
             var baseMm = entry.BaseLengthMm is { } oval ? OvalAsRoundMm(entry.BaseWidthMm, oval) : entry.BaseWidthMm;
             var (upgradeDash, upgradeCounter, upgradeMehteran, upgradeCleave, upgradeHunts) = (false, false, false, 0, false);
             string? element = null;
@@ -599,12 +766,6 @@ public static class MatchReadiness
                 if (upgradeId == MartyrdomUpgrade && entry.Upgrades.Any(u => u.Id == upgradeId))
                 {
                     martyrdom = true;
-                }
-                // Rules 1.1: the Swarm Host strain makes a Thrall fly and takes Undead Fortitude away; the engine has no
-                // flying movement, so the model is refused rather than played as it was.
-                else if (upgradeId == SwarmHost && entry.Upgrades.FirstOrDefault(u => u.Id == upgradeId) is { } swarm)
-                {
-                    refused.Add($"{who}: {swarm.Name} (flying movement is not built yet)");
                 }
                 // Roster stage R6f (U122): the upgrades the engine plays: their keywords and what PlayedUpgrades says.
                 else if (entry.Upgrades.FirstOrDefault(u => u.Id == upgradeId) is { } upgrade && PlayedUpgrades.TryGetValue(upgrade.Id, out var played))
@@ -622,6 +783,16 @@ public static class MatchReadiness
                     upgradeHunts |= played.Hunts;
                     upgradeCleave = Math.Max(upgradeCleave, played.Cleave);
                     element = played.Element ?? element;
+                    perks.UnionWith(played.Perks ?? []);
+                    movement = (played.Movement ?? movement) + played.MoreMovement;
+                    infects |= played.Infects;
+                    baseMm = Math.Max(baseMm, played.BaseMm);
+                    companion |= upgrade.Id == KnightCompanion;
+                    extraArm |= upgrade.Id == AdditionalArm;
+                    if (played.Unplayed is { } rest)
+                    {
+                        without.Add($"{who}: {upgrade.Name} {rest}");
+                    }
                     if (played.BaseFor == entry.Id)
                     {
                         baseMm = ZealotBaseMm;
@@ -653,23 +824,42 @@ public static class MatchReadiness
                 });
             var guns = new List<CatalogueEntry>();
             var blades = new List<CatalogueEntry>();
-            var armour = entry.Armour;
+            var armour = model.Upgrades.Contains(MachineArmourInstead) ? -MaxModifier : entry.Armour;
             var impervious = 0;
             CatalogueEntry? grenade = null;
+            var scoped = false;
             foreach (var piece in kit)
             {
+                perks.UnionWith(KitPerks.GetValueOrDefault(piece.Id) ?? []);
+                if (KitFrames.TryGetValue(piece.Id, out var frame))
+                {
+                    movement = frame.Movement ?? movement;
+                    baseMm = Math.Max(baseMm, frame.BaseMm);
+                }
+                if (piece.Category == KitCategory.Shield)
+                {
+                    perks.Add("Shielded");
+                }
                 switch (piece.Category)
                 {
+                    case var _ when CampaignKit.Contains(piece.Id):
+                        break;
+                    case KitCategory.Special when piece.Id == RocketGrenade && guns.Count < 2:
+                        guns.Add(piece);
+                        break;
+                    case KitCategory.Equipment when piece.Id == SniperScope:
+                        scoped = true;
+                        break;
                     case KitCategory.Ranged when guns.Count < 2 && piece.RangeInches is { } range && range <= MaxRangeInches:
                         guns.Add(piece);
                         // Rules 1.1 (U160): the Flame Cannon's line is played.
-                        Without(who, piece, without, ruleToo: piece.Id != FlameCannonKit);
+                        Without(who, piece, without, ruleToo: !OwnRules.ContainsKey(piece.Id));
                         break;
                     case KitCategory.Melee when blades.Count < 2:
                         blades.Add(piece);
                         // Rules 1.1 (U158): Abyssal Claws as its first Melee Weapon play their rule, except after a free strike.
                         var claws = piece.Id == AbyssalClawsKit && blades.Count == 1;
-                        Without(who, piece, without, ruleToo: !claws);
+                        Without(who, piece, without, ruleToo: !claws && !OwnRules.ContainsKey(piece.Id));
                         if (claws)
                         {
                             without.Add($"{who}: Abyssal Claws' move after a free strike (p. {piece.Rule?.Page})");
@@ -689,11 +879,15 @@ public static class MatchReadiness
                         }
                         // Roster stage R5f (U110): a shield with COVER gives the model the keyword (p. 54).
                         hasCover |= piece.Keywords.Any(k => k.Id == "COVER");
-                        Without(who, piece, without, diceToo: true, gains);
+                        Without(who, piece, without, diceToo: true, gains, ruleToo: !KitPerks.ContainsKey(piece.Id));
+                        if (piece.Id is "carrion-wing-harness" or "tank-palanquin" && piece.Rule is { } armourRule)
+                        {
+                            without.Add(piece.Id == "tank-palanquin" ? $"{who}: Tank Palanquin's extra height (p. {armourRule.Page})" : $"{who}: Carrion-Wing Harness's extra Melee Attack (p. {armourRule.Page})");
+                        }
                         break;
                     case KitCategory.Grenade when grenade is null && piece.RangeInches is { } throwRange && throwRange <= MaxRangeInches:
                         grenade = piece;
-                        Without(who, piece, without);
+                        Without(who, piece, without, ruleToo: !OwnRules.ContainsKey(piece.Id));
                         break;
                     case KitCategory.Grenade when grenade is not null:
                         refused.Add($"{who}: {piece.Name} (a model carries one type of grenade, p. 69)");
@@ -735,6 +929,8 @@ public static class MatchReadiness
                         mends |= played.Mends;
                         shrine |= played.Shrine;
                         talismans += played.Talisman ? 1 : 0;
+                        perks.UnionWith(played.Perks ?? []);
+                        blessed += played.Blessed;
                         if (played.AsWeapon is { } use && digger is null)
                         {
                             (digger, diggerUse) = (piece, use);
@@ -810,6 +1006,41 @@ public static class MatchReadiness
             }
             // Roster stage R5c (U107): AMMUNITION (X) gives one ranged weapon X (p. 52).
             var (ammoFirst, ammoSecond) = Ammunition(who, ammunition, guns, model.AmmoGuns, refused, without);
+            if (scoped)
+            {
+                // Sniper Scope: IGNORE LONG RANGE on the first gun with "Rifle" in its name.
+                var rifle = guns.FindIndex(g => g.Name.Contains("Rifle", StringComparison.Ordinal));
+                if (rifle >= 0)
+                {
+                    guns[rifle] = guns[rifle] with { Keywords = [.. guns[rifle].Keywords, new("IGNORE", null, "LONG RANGE")] };
+                }
+                else
+                {
+                    without.Add($"{who}: Sniper Scope (no weapon with \"Rifle\" in its name)");
+                }
+            }
+            if (companion)
+            {
+                // Knight Companion: +1 DICE where the model fights: Ranged for one with a gun and no Melee Weapon.
+                (rangedBonus, meleeBonus) = guns.Count > 0 && blades.Count == 0 ? (rangedBonus + 1, meleeBonus) : (rangedBonus, meleeBonus + 1);
+            }
+            if (extraArm && blades.Count > 0 && blades[0].Id == "natural-weapon")
+            {
+                blades[0] = blades[0] with { Keywords = [new("CLEAVE", 2, null)] };
+            }
+            if (abilities.Contains(LightningSpeed) && blades.FindIndex(b => b.Id == "polearm") is >= 0 and var pole && blades[pole].Keywords.All(k => k.Id != "CLEAVE"))
+            {
+                blades[pole] = blades[pole] with { Keywords = [.. blades[pole].Keywords, new("CLEAVE", 2, null)] };
+            }
+            if (rules.Contains(LightMachineArmour))
+            {
+                perks.Remove("HeavyTread");
+            }
+            if (rules.Contains(GrenadeMasters) && grenade?.RangeInches is { } thrown)
+            {
+                grenade = grenade with { RangeInches = Math.Min(MaxRangeInches, thrown + GrenadeMastersInches) };
+            }
+            perks.UnionWith(gains.Perks);
             var ranged = guns.Count > 0 ? guns[0] : null;
             var melee = blades.Count > 0 ? blades[0] : null;
             var offHand = blades.Count > 1 ? blades[1]
@@ -837,7 +1068,7 @@ public static class MatchReadiness
             {
                 continue;
             }
-            var ready = new ReadyModel(name, entry.MovementInches, baseMm,
+            var ready = new ReadyModel(name, Math.Min(movement, MaxMovementInches), Math.Min(baseMm, MaxBaseMm),
                 ranged?.RangeInches ?? 0, Clamp(ranged?.InjuryModifier ?? 0), ranged?.AlsoMelee == true,
                 armour, melee is not null, Clamp(melee?.InjuryModifier ?? 0))
             {
@@ -849,7 +1080,7 @@ public static class MatchReadiness
                 MeleeWeaponDice = Dice(melee?.Dice ?? 0, who, $"{melee?.Name}'s DICE", without),
                 MeleeWeaponInjuryDice = Dice(melee?.InjuryDice ?? 0, who, $"{melee?.Name}'s INJURY DICE", without),
                 RangedWeaponKeywords = ranged is null ? [] : WithAmmunition(Played(ranged), ammoFirst),
-                MeleeWeaponKeywords = melee is null ? [] : Played(melee),
+                MeleeWeaponKeywords = melee is null ? [] : infects ? [.. Played(melee).Append("Infection").Distinct()] : Played(melee),
                 MeleeWeaponCleave = melee is null ? 0 : Math.Max(upgradeCleave, Cleave(melee, who, without)),
                 RangedWeaponBlast = ranged is null ? 0 : BlastOf(ranged, who, without),
                 ImperviousArmour = impervious,
@@ -890,8 +1121,10 @@ public static class MatchReadiness
                 Fortifies = abilities.Contains(FortifyAction),
                 Agile = abilities.Contains(Agile),
                 SwiftDash = upgradeDash || abilities.Contains(FrighteningSpeed) || abilities.Contains(LopingDash) || abilities.Contains(MadDash),
-                QuickToRise = abilities.Contains(FrighteningSpeed),
-                UndeadFortitude = abilities.Contains(UndeadFortitude),
+                QuickToRise = abilities.Contains(FrighteningSpeed) || abilities.Contains(RelentlessAbility),
+                Perks = [.. perks.Order(StringComparer.Ordinal)],
+                Blessed = blessed,
+                UndeadFortitude = abilities.Contains(UndeadFortitude) && !model.Upgrades.Contains(SwarmHost),
                 AbioticLife = abilities.Contains(AbioticLife),
                 Stealthy = abilities.Contains(StealthGenerator),
                 HuntsTheTough = upgradeHunts || abilities.Contains(Mubarizun),
@@ -1104,7 +1337,7 @@ public static class MatchReadiness
     // Feeble Flailing -1 DICE, Teeth & Claws and Overwhelming Horde (its DICE come in the match) plain; null without one.
     private static CatalogueEntry? NaturalWeapon(HashSet<string> abilities, ModelEntry entry)
     {
-        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde, InfectedProboscis, IronFists, IronClawedHands }.FirstOrDefault(abilities.Contains);
+        var name = new[] { PoisonStingers, CrushingBlows, FeebleFlailing, TeethAndClaws, TeethAndClawsLion, OverwhelmingHorde, InfectedProboscis, IronFists, IronClawedHands, PummellingBlows }.FirstOrDefault(abilities.Contains);
         if (name is null)
         {
             return null;
@@ -1130,6 +1363,7 @@ public static class MatchReadiness
         TeethAndClaws, TeethAndClawsLion, FeebleFlailing, CrushingBlows, PoisonStingers, OverwhelmingHorde, TrampleAction, IronFists, IronClawedHands,
         EnforcedOrthodoxy, LayingOnHands, HatefulAbility, HideAbility,
         BeaconAbility, TotemicAbility, GloryLostAbility, BloodMagicAbility, BurningInfernoAbility,
+        RelentlessAbility, LightningSpeed, PummellingBlows, "Battlefield Vivisection",
         // Roster stage R6f (U122): abilities that only describe an upgrade the roster buys; the upgrade itself is played or
         // named.
         "Zealot Strength", "Janissary Veteran", "Heretic Legionnaires", "Light Skirmishers", "Trench Moles", "Plague Knight Ranks",
@@ -1226,6 +1460,14 @@ public static class MatchReadiness
         // Rules 1.1 (U144): the attack places INFECTION MARKERS instead of BLOOD MARKERS.
         ["INFECTION MARKERS"] = "Infection",
         ["INNATE"] = "",
+        // What only the builder looks at (hands, limits, what a campaign uses up); a Grand Cannon on a Bull is not set down.
+        ["HELD"] = "",
+        ["CONSUMABLE"] = "",
+        ["DEPLOYABLE"] = "",
+        // Rules 1.1 (U200, U203).
+        ["FLAMETHROWER"] = "Flamethrower",
+        ["AUTOMATIC 2"] = "Automatic2",
+        ["AUTOMATIC 3"] = "Automatic3",
     };
 
     // Roster stage R4a: the NEGATE values the engine plays, by the book's word, with the engine's name, in its order.
@@ -1268,13 +1510,27 @@ public static class MatchReadiness
         ["GOLEM"] = "Golem",
         // Rules 1.1 (U163): what the Al-inbiq Kit mends.
         ["ARTIFICIAL"] = "Artificial",
+        ["HERETIC"] = "Heretic",
     };
 
     // The engine's trait names in its order (Rules.Core ModelTraits).
-    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined", "Artificial", "Golem"];
+    private static readonly string[] TraitNames = ["Fear", "NegateFear", "Tough", "NegateHeavy", "Leader", "Principality", "Cult", "Demonic", "Infiltrator", "Elite", "Pilgrim", "NegateMined", "Artificial", "Golem", "Heretic"];
 
     // What a model takes from its keywords and battlekit: NEGATE values and traits.
-    private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits);
+    private sealed record Gains(HashSet<string> Negates, HashSet<string> Traits)
+    {
+        // Rules 1.1 (U200): keywords played as Perks.
+        public HashSet<string> Perks { get; } = new(StringComparer.Ordinal);
+    }
+
+    private static readonly Dictionary<string, string> PerkKeywords = new(StringComparer.Ordinal)
+    {
+        ["FLYING"] = "Flying",
+        ["REGENERATE"] = "Regenerates",
+        ["NEGATE DIFFICULT TERRAIN"] = "SureFooted",
+        ["IGNORE OFF-HAND"] = "BothHands",
+        ["IGNORE OFF-HAND WEAPON"] = "BothHands",
+    };
 
     // A keyword the engine plays on the model: a played NEGATE, a trait, or HELD, CONSUMABLE and INNATE (HELD's one hand is
     // the builder's, p. 55; CONSUMABLE, p. 53, and INNATE, rules 1.1, matter only in a campaign). Adds it and says so.
@@ -1300,9 +1556,19 @@ public static class MatchReadiness
             }
             return true;
         }
+        if (PerkKeywords.TryGetValue(k.Id is "NEGATE" or "IGNORE" ? $"{k.Id} {k.Text}" : k.Id, out var perk))
+        {
+            gains.Perks.Add(perk);
+            return true;
+        }
+        // COURT, SULTANATE and NEGATE CUMBERSOME are the builder's (what the model may buy and carry).
+        if (k.Id is "COURT" or "SULTANATE" || k is { Id: "NEGATE", Text: "CUMBERSOME" })
+        {
+            return true;
+        }
         // MERCENARY (U168) changes nothing in a match: the Faction Special Rules go by faction keywords it lacks.
         // DEPLOYABLE (U189): the Field Shrine, the only DEPLOYABLE piece played, sets itself up.
-        return k.Id is "HELD" or "CONSUMABLE" or "INNATE" or "MERCENARY" or "DEPLOYABLE";
+        return k.Id is "BLESSED" or "HELD" or "CONSUMABLE" or "INNATE" or "MERCENARY" or "DEPLOYABLE";
     }
 
     // Roster stage R5b (U106): equipment whose own rule the engine plays, by catalogue id: dice added to the model's
@@ -1317,7 +1583,7 @@ public static class MatchReadiness
     // Cover's -2 DICE against the model.
     private sealed record PlayedPiece(int RangedDice = 0, int MeleeDice = 0, string? Trait = null, string? NotFor = null, int InjuryDiceTaken = 0, int MeleeInjury = 0,
         bool KeepsGoing = false, int ClimbDice = 0, bool Fanfare = false, bool BlendsIn = false, bool Whispers = false, bool Warded = false,
-        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false, bool Shrine = false);
+        bool DigsIn = false, string? Unplayed = null, string? AsWeapon = null, bool BurnsAtEnd = false, bool BurnsWhenOut = false, bool Treats = false, bool HealingWaters = false, bool Grinds = false, bool Talisman = false, bool Minehelm = false, bool Mends = false, bool Shrine = false, string[]? Perks = null, int Blessed = 0);
 
     private static readonly Dictionary<string, PlayedPiece> PlayedEquipment = new(StringComparer.Ordinal)
     {
@@ -1359,6 +1625,15 @@ public static class MatchReadiness
         // Rules 1.1 (U163): the Al-inbiq Kit's Mend ACTION (ModelProfile.Mends).
         ["al-inbiq-kit"] = new(Mends: true),
         ["blessed-icon"] = new(Talisman: true),
+        // Rules 1.1 (U200): pieces played through Perks, one number, or a keyword only.
+        ["binoculars"] = new(Perks: ["Watchful"]),
+        ["broken-crown"] = new(Perks: ["BrokenCrown"]),
+        ["grand-reliquary"] = new(Perks: ["Procession"]),
+        ["tabot"] = new(Perks: ["Tabot"]),
+        ["the-mark-of-cain"] = new(Perks: ["Retribution"]),
+        ["restraining-muzzle"] = new(RangedDice: 1),
+        ["gas-filters"] = new(),
+        ["holy-relic"] = new(Blessed: 1),
         ["unholy-trinket"] = new(Talisman: true),
     };
 
@@ -1465,12 +1740,12 @@ public static class MatchReadiness
     // Roster stage R3: the keywords of armour and shields the engine plays.
     private static readonly HashSet<string> PlayedArmourKeywords = new(StringComparer.Ordinal) { "IMPERVIOUS", "COVER" };
 
-    private static string KeywordName(KeywordUse k) => k.Id == "IGNORE" && k.Text is { } what ? $"IGNORE {what}" : k.Id;
+    private static string KeywordName(KeywordUse k) => k.Id == "IGNORE" && k.Text is { } what ? $"IGNORE {what}" : k is { Id: "AUTOMATIC", Number: { } shots } ? $"AUTOMATIC {shots}" : k.Id;
 
     public static bool IsPlayed(KeywordUse k) => PlayedKeywords.ContainsKey(KeywordName(k));
 
     private static IReadOnlyList<string> Played(CatalogueEntry weapon) =>
-        weapon.Keywords.Select(k => PlayedKeywords.GetValueOrDefault(KeywordName(k))).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList()!;
+        weapon.Keywords.Select(k => PlayedKeywords.GetValueOrDefault(KeywordName(k))).Concat(OwnRules.GetValueOrDefault(weapon.Id) ?? []).Where(n => !string.IsNullOrEmpty(n)).Distinct().ToList()!;
 
     // What a played piece loses: its keywords (a weapon's range, injury modifier, "/Melee", DICE and INJURY DICE are
     // played; armour and shields play only their injury modifier, so their dice are named too).

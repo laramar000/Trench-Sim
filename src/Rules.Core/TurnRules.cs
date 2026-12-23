@@ -13,13 +13,13 @@ internal static class TurnRules
 
     // Models that are Down or Out of Action (rulebook 1.0.2 p. 50).
     public static int DownOrOut(MatchState state, Seat seat) =>
-        ModelsOf(state, seat).Count(m => m.Status != ModelStatus.Standing && !Scenarios.ArmouredTrain.Escaped(state, m.Id));
+        ModelsOf(state, seat).Count(m => m.Status != ModelStatus.Standing && !Scenarios.ArmouredTrain.Escaped(state, m.Id) && !PerkRules.AwaitedAway(state, m));
 
     // LEADER (p. 55): +1 DICE to the warband's Morale Checks while at least one LEADER model is on the battlefield and
     // neither Down nor Out of Action (U106).
     public static int LeaderDice(MatchState state, Seat seat) =>
-        ModelsOf(state, seat).Any(m => m.Deployed && m.Position is not null && m.Status == ModelStatus.Standing
-            && state.Setup?.ProfileOf(m.Id) is { } p && p.Traits.HasFlag(ModelTraits.Leader)) ? 1 : 0;
+        (ModelsOf(state, seat).Any(m => m.Deployed && m.Position is not null && m.Status == ModelStatus.Standing
+            && state.Setup?.ProfileOf(m.Id) is { } p && p.Traits.HasFlag(ModelTraits.Leader)) ? 1 : 0) + PerkRules.SteadyDice(state, seat);
 
     // Models counted for Initiative. Provisional rule R1 chooses between the two chapters (p. 32 / Core p. 14).
     public static int InitiativeCount(MatchState state, Seat seat)

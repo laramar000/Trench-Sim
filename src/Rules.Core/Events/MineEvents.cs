@@ -105,7 +105,12 @@ public sealed record MineExploded : GameEvent
 
     // The result the model takes, and the BLOOD MARKERS it gives (TOUGH's Down or Memento Mori's No Effect instead of
     // Out of Action).
-    public InjuryOutcome Result => Spared ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+    public InjuryOutcome Result => Spared ? InjuryOutcome.NoEffect : Steadied ? InjuryOutcome.MinorHit : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    // Rules 1.1 (U200): the Down result counts as a Minor Hit; left out when false.
+    public bool Steadied { get => _steadied; init => _steadied = value && Injury.Outcome != InjuryOutcome.Down ? throw new ArgumentException("Only a Down result counts as a Minor Hit instead.", nameof(Steadied)) : value; }
+
+    private readonly bool _steadied;
 
     public int ResultMarkers => InjuryRoll.BloodMarkersFor(Result, Injury.TargetAlreadyDown);
 

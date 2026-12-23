@@ -254,7 +254,7 @@ internal static class Board
         var others = OnTable(state)
             .Where(m => m.Id != mover.Id)
             .Select(m => new Obstacle(BodyOf(state, m)!, m.Seat == mover.Seat ? Relation.Friendly : Relation.Enemy));
-        return Movement.CheckPath(MoveField(state, mover), BodyOf(state, mover)!, path, Allowance(state, mover), others, sideClimb: true);
+        return Movement.CheckPath(MoveField(state, mover), BodyOf(state, mover)!, path, Allowance(state, mover), others, retreat: PerkRules.Unheld(state, mover), sideClimb: true);
     }
 
     // Rules 1.1 Daemonium Meridianum (U186): the table as a moving model sees it: Open (and Dangerous) ground within 6"
@@ -263,8 +263,8 @@ internal static class Board
     // (it is not doubled again). Moves made by another model's rule (Puppet Master, a straight move) are not slowed.
     public static Battlefield MoveField(MatchState state, ModelState mover)
     {
-        var field = ScenarioOf(state)!.Battlefield;
-        if (state.Setup is not { } setup || !setup.Models.Any(m => m.Seat != mover.Seat && m.Profile is { Daemonium: true }))
+        var field = Footing(state, mover, ScenarioOf(state)!.Battlefield);
+        if (field.Airborne || field.SureFooted || state.Setup is not { } setup || !setup.Models.Any(m => m.Seat != mover.Seat && m.Profile is { Daemonium: true }))
         {
             return field;
         }
@@ -276,6 +276,15 @@ internal static class Board
         }
         return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
     }
+
+    // Rules 1.1 (U202): FLYING and NEGATE DIFFICULT TERRAIN. Kept per table, since the charge planner remembers tables.
+    private static Battlefield Footing(MatchState state, ModelState mover, Battlefield field) =>
+        PerkRules.Has(state, mover.Id, Perks.Flying) ? InTheAir.GetValue(field, f => f with { Airborne = true })
+        : PerkRules.Has(state, mover.Id, Perks.SureFooted) ? OnSureFeet.GetValue(field, f => f with { SureFooted = true })
+        : field;
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Battlefield, Battlefield> InTheAir = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Battlefield, Battlefield> OnSureFeet = [];
 
     private static readonly Length DaemoniumReach = Length.FromInches(6);
 
@@ -317,6 +326,7 @@ internal static class Board
     public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path, bool falls = true) =>
         ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
             ? []
+            : PerkRules.Has(state, mover.Id, Perks.Flying) ? [.. Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls: false).Where(s => s.At == path[^1])]
             : Mines.Stops(Bridges.TableFor(scenario.Battlefield, body, path), body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
 
     // U172: a tower 3" or taller, so a jump down can be a Fall.
@@ -332,8 +342,9 @@ internal static class Board
         var scenario = ScenarioOf(state)!;
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
-        return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
+        var placed = Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
             forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
+        return placed.Reason is null && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -579,6 +590,14 @@ internal static class Board
         if (!Measure.IsWithin(from, to, RangeOf(state, profile)))
         {
             return Refuse(ReasonCode.TargetOutOfRange, "The target is beyond the weapon's range.");
+        }
+        if (PerkRules.VolleyRefusal(state, target, weapon) is { } spread)
+        {
+            return Refuse(ReasonCode.NotACandidate, spread, PerkRules.Ref);
+        }
+        if (PerkRules.TooClose(profile, from, to.Centre, to.Radius))
+        {
+            return Refuse(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText);
         }
         var half = Length.FromThousandths(RangeOf(state, profile).Thousandths / 2);
         return new AttackAssessment(
@@ -860,6 +879,10 @@ internal static class Board
         {
             return Refuse(ReasonCode.TargetOutOfRange, "The point is beyond the weapon's range.");
         }
+        if (PerkRules.TooClose(profile, from, at, Length.Zero))
+        {
+            return Refuse(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText);
+        }
         return new AttackAssessment(null, "", RefBlast, LongRange: !Reaches(from, at, Length.FromThousandths(RangeOf(state, profile).Thousandths / 2)),
             InCover: false, CoverTerrainId: null, AttackerLevel: Elevation.Of(battlefield, from).Level, TargetLevel: ModelLevel.Ground, IntoMelee: false, Elevated: false);
     }
@@ -1010,7 +1033,7 @@ internal static class Board
         {
             return new(ReasonCode.TargetHidden, "That model is hidden: it cannot be chosen as the target of a Charge.", RefHide);
         }
-        if (IsEngaged(state, charger))
+        if (IsEngaged(state, charger) && !PerkRules.Unheld(state, charger))
         {
             return new(ReasonCode.AlreadyEngaged, "A model already within 1\" of an enemy cannot take a Charge ACTION.", "1.0.2 p. 34");
         }
@@ -1021,6 +1044,12 @@ internal static class Board
         if (!Measure.IsWithin(from, to, ChargeRange))
         {
             return new(ReasonCode.TargetOutOfRange, "The target of a charge must be within 12\".", "1.0.2 p. 36");
+        }
+        var air = MoveField(state, charger);
+        if (air.Airborne)
+        {
+            var flight = Flight.Route(air, from, to, ObstaclesFor(state, charger).ToList());
+            return flight.IsLegal ? null : new(ReasonCode.ChargeRouteBlocked, flight.Text, flight.RuleRef);
         }
         if (!Measure.SameLevel(from, to) && from.Under == to.Under)
         {
@@ -1040,7 +1069,7 @@ internal static class Board
     public static ModelId? Interposer(MatchState state, ModelState charger, ModelState target)
     {
         var refusal = AssessCharge(state, charger, target);
-        if (refusal is not { Code: ReasonCode.ChargeRouteBlocked })
+        if (refusal is not { Code: ReasonCode.ChargeRouteBlocked } || PerkRules.Has(state, charger.Id, Perks.Flying))
         {
             return null;
         }
@@ -1079,6 +1108,10 @@ internal static class Board
 
     public static ChargePlan PlanCharge(MatchState state, ModelState charger, ModelState target, int bonus)
     {
+        if (MoveField(state, charger) is { Airborne: true } air)
+        {
+            return Flight.Plan(air, BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ObstaclesFor(state, charger).ToList());
+        }
         if (DiveLanding(state, charger, target) is { } dive)
         {
             // U173: a charge down from a tower jumps straight into contact, or, falling short, does not jump at all.
@@ -1092,7 +1125,7 @@ internal static class Board
     // base contact; clear of every base and of terrain it cannot cross. Null when there is no such charge.
     public static (ImmutableArray<Point2> Path, Length Cost, Length Drop)? DiveLanding(MatchState state, ModelState charger, ModelState target)
     {
-        if (ScenarioOf(state) is not { } scenario || BodyOf(state, charger) is not { } from || BodyOf(state, target) is not { } to
+        if (ScenarioOf(state) is not { } scenario || PerkRules.Has(state, charger.Id, Perks.Flying) || BodyOf(state, charger) is not { } from || BodyOf(state, target) is not { } to
             || to.Under || to.Elevation != Length.Zero || from.Elevation - to.Elevation < Towers.FallHeight
             || Towers.TowerAt(scenario.Battlefield, from.Centre) is not { } tower)
         {
@@ -1504,6 +1537,10 @@ internal static class Board
         {
             return new(ReasonCode.NotEngaged, "Only a model within 1\" of an enemy can Retreat.", RefRetreat);
         }
+        if (PerkRules.Embraced(state, model))
+        {
+            return new(ReasonCode.MoveIllegal, PerkRules.EmbraceText, PerkRules.Ref);
+        }
         var result = Movement.CheckPath(MoveField(state, model), BodyOf(state, model)!, path, Allowance(state, model), ObstaclesFor(state, model), retreat: true);
         if (!result.IsLegal)
         {
@@ -1532,7 +1569,7 @@ internal static class Board
         var body = BodyOf(state, retreater)!;
         return OnTable(state)
             .Where(o => o.Seat != retreater.Seat && o.Status == ModelStatus.Standing && !retreat.Fought.Contains(o.Id)
-                && state.Setup!.ProfileOf(o.Id)!.CanMakeMeleeAttack && Measure.IsWithin(body, BodyOf(state, o)!, EngagementRange))
+                && state.Setup!.ProfileOf(o.Id)!.CanMakeMeleeAttack && Measure.IsWithin(body, BodyOf(state, o)!, EngagementRange) && PerkRules.Holds(state, o, retreater))
             .Select(o => (Model: o, Leaves: LeavesReach(state, retreater, retreat.Path, o)))
             .OrderBy(x => x.Leaves?.Leg ?? int.MaxValue)
             .ThenBy(x => x.Leaves?.Along ?? long.MaxValue)

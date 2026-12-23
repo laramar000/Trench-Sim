@@ -64,7 +64,7 @@ public static class DragonHunt
     private static IEnumerable<ModelState> Reachable(MatchState state) => Targets(state).Where(m => !Rides(state, m));
 
     public static bool RiskyAttack(MatchState state, ModelId attacker, ModelProfile owned, AttackKind kind) =>
-        AttackDice.Risky(owned, kind) || state.FindModel(attacker) is { } model && Rides(state, model);
+        AttackDice.Risky(owned, kind) || PerkRules.Buzzed(state, attacker) || state.FindModel(attacker) is { } model && Rides(state, model);
 
     private static Length RadiusOf(MatchState state, ModelState model) => state.Setup!.ProfileOf(model.Id)!.BaseRadius;
 

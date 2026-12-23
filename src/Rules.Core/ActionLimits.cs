@@ -26,7 +26,19 @@ public static class ActionLimits
         state.Setup?.ProfileOf(id) is { } p && (weapon ?? state.ShotWeapon) is var w && w > 0 && p.Has(AttackKind.Ranged, w) ? p.Using(AttackKind.Ranged, w) : state.Setup?.ProfileOf(id);
 
     // Why a Shoot ACTION with that weapon is excluded by what the model has done, or null.
-    public static string? ShootExcluded(MatchState state, ModelId id, int weapon = 0) => ShootExcluded(state.Actions, Gun(state, id, weapon));
+    public static string? ShootExcluded(MatchState state, ModelId id, int weapon = 0) =>
+        (((state.FindModel(id)?.WeaponsSpent ?? 0) >> weapon) & 1) != 0 ? SpentText
+        : ShootExcluded(state.Actions, Gun(state, id, weapon));
+
+    // Whether the model's one Shoot ACTION of the activation is taken, for a shot with that weapon (U203: an AUTOMATIC weapon
+    // shoots on with its own attacks that are left).
+    public static bool ShootTaken(MatchState state, int weapon) => state.Actions.HasFlag(ActionsTaken.Shoot) && !(state.Volley is { Left: > 0 } volley && volley.Weapon == weapon);
+
+    public const string VolleyTargetText = "The targets of an AUTOMATIC weapon must all be within 6\" of each other.";
+    public const string SameTargetText = "This weapon's attacks must all be at the same model.";
+    public const string VolleyReloadText = "The weapon has RELOAD: the model may only go on shooting with it, or end its activation.";
+
+    public const string SpentText = "That weapon is used once per game, and it has been used.";
 
     public static string? ShootExcluded(ActionsTaken done, ModelProfile? gun) =>
         !Assault(gun) && (done & (ActionsTaken.Charge | ActionsTaken.Fight)) != 0 ? ShootAndMeleeText

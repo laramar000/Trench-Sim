@@ -145,7 +145,20 @@ public sealed record ModelProfile
         | WeaponKeywords.Shotgun | WeaponKeywords.Risky | WeaponKeywords.Pistol | WeaponKeywords.IgnoreCover
         | WeaponKeywords.IgnoreLongRange | WeaponKeywords.IgnoreElevatedPosition | WeaponKeywords.Assault | WeaponKeywords.Heavy
         | WeaponKeywords.Reload | WeaponKeywords.Block | WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire
-        | WeaponKeywords.Scatter | WeaponKeywords.Deadly | WeaponKeywords.Fumble | WeaponKeywords.Infection;
+        | WeaponKeywords.Scatter | WeaponKeywords.Deadly | WeaponKeywords.Fumble | WeaponKeywords.Infection | OwnRules;
+
+    // Rules 1.1 (U200): the weapons' own rules.
+    private const WeaponKeywords OwnRules = WeaponKeywords.PiercesDown | WeaponKeywords.CriticalPierces | WeaponKeywords.CriticalInfects | WeaponKeywords.DirectHit
+        | WeaponKeywords.Flattens | WeaponKeywords.Quiet | WeaponKeywords.ShortRange | WeaponKeywords.Ambush | WeaponKeywords.RoundShield | WeaponKeywords.Flamethrower
+        | WeaponKeywords.PushesFar | WeaponKeywords.Pushes | WeaponKeywords.Recoils | WeaponKeywords.Pays | WeaponKeywords.Inverts | WeaponKeywords.Condemns
+        | WeaponKeywords.Splits | WeaponKeywords.FellArrows | WeaponKeywords.Minimum | WeaponKeywords.MainHand | WeaponKeywords.Once
+        | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice;
+
+    public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
+
+    // Those that give the attack being made other keywords (PerkRules.Situational).
+    internal const WeaponKeywords SituationalKeywords = WeaponKeywords.PiercesDown | WeaponKeywords.CriticalPierces | WeaponKeywords.CriticalInfects
+        | WeaponKeywords.DirectHit | WeaponKeywords.FellArrows;
 
     // Roster stage R4a: the keywords that put an extra BLOOD MARKER on the target, which NEGATE can turn away.
     public const WeaponKeywords MarkerKeywords = WeaponKeywords.Shrapnel | WeaponKeywords.Gas | WeaponKeywords.Fire;
@@ -157,7 +170,10 @@ public sealed record ModelProfile
     // ---- Roster stage R5b (U106): model keywords ----
 
     private const ModelTraits AllTraits = ModelTraits.Fear | ModelTraits.NegateFear | ModelTraits.Tough | ModelTraits.NegateHeavy | ModelTraits.Leader
-        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined | ModelTraits.Artificial | ModelTraits.Golem;
+        | ModelTraits.Principality | ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Infiltrator | ModelTraits.Elite | ModelTraits.Pilgrim | ModelTraits.NegateMined | ModelTraits.Artificial | ModelTraits.Golem | ModelTraits.Heretic;
+
+    // Rules 1.1 (U200): what its abilities, upgrades and battlekit do beside its numbers.
+    public Perks Perks { get; init; }
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -444,6 +460,11 @@ public sealed record ModelProfile
     private readonly int _talismans;
 
     public const int MaxTalismans = 2;
+
+    // Rules 1.1 BLESSED (X) (U200): the BLESSING MARKERS it has when it is first set up.
+    public int Blessed { get => _blessed; init => _blessed = value is < 0 or > BloodMarkers.Max ? throw new ArgumentOutOfRangeException(nameof(Blessed)) : value; }
+
+    private readonly int _blessed;
 
     // ---- Scenario XII, Great War (U171): what the model costs ----
 
@@ -755,6 +776,7 @@ public sealed record ModelProfile
                 ImperviousArmour = ImperviousArmour,
                 Negates = Negates,
                 Traits = Traits,
+                Perks = Perks,
                 InjuryDiceTaken = InjuryDiceTaken,
                 MeleeInjuryBonus = MeleeInjuryBonus,
                 KeepsGoingAfterRisky = KeepsGoingAfterRisky,
@@ -830,6 +852,7 @@ public sealed record ModelProfile
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
                 Talismans = Talismans,
+                Blessed = Blessed,
                 CostDucats = CostDucats,
                 CostGlory = CostGlory,
                 ShotsIgnoreMarkers = ShotsIgnoreMarkers,
@@ -868,6 +891,7 @@ public sealed record ModelProfile
                 ImperviousArmour = ImperviousArmour,
                 Negates = Negates,
                 Traits = Traits,
+                Perks = Perks,
                 InjuryDiceTaken = InjuryDiceTaken,
                 MeleeInjuryBonus = MeleeInjuryBonus,
                 KeepsGoingAfterRisky = KeepsGoingAfterRisky,
@@ -943,6 +967,7 @@ public sealed record ModelProfile
                 LaysOnHands = LaysOnHands,
                 Martyrdom = Martyrdom,
                 Talismans = Talismans,
+                Blessed = Blessed,
                 CostDucats = CostDucats,
                 CostGlory = CostGlory,
                 ShotsIgnoreMarkers = ShotsIgnoreMarkers,
@@ -981,6 +1006,7 @@ public sealed record ModelProfile
             ImperviousArmour = ImperviousArmour,
             Negates = Negates,
             Traits = Traits,
+            Perks = Perks,
             InjuryDiceTaken = InjuryDiceTaken,
             MeleeInjuryBonus = MeleeInjuryBonus,
             KeepsGoingAfterRisky = KeepsGoingAfterRisky,
@@ -1056,6 +1082,7 @@ public sealed record ModelProfile
             LaysOnHands = LaysOnHands,
             Martyrdom = Martyrdom,
             Talismans = Talismans,
+            Blessed = Blessed,
                 CostDucats = CostDucats,
                 CostGlory = CostGlory,
             ShotsIgnoreMarkers = ShotsIgnoreMarkers,

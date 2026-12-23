@@ -492,7 +492,7 @@ public sealed class Bot(Random rng)
         {
             kinds.Add("move");
         }
-        if (!state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (!state.Actions.HasFlag(ActionsTaken.Shoot) || state.Volley is not null)
         {
             kinds.Add("shoot");
         }
@@ -509,6 +509,12 @@ public sealed class Bot(Random rng)
         {
             order.Remove("charge");
             order.Insert(0, "charge");
+        }
+        // Rules 1.1 (U203): an AUTOMATIC weapon shoots on before anything else.
+        if (state.Volley is not null)
+        {
+            order.Remove("shoot");
+            order.Insert(0, "shoot");
         }
         foreach (var kind in order)
         {
