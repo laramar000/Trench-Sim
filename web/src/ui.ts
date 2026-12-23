@@ -23,6 +23,7 @@ export class Ui {
   private bannerTimer = 0;
 
   private readonly openSteps = new Set<number>();
+  campaign = false; // the match belongs to a campaign: no rematch, back to the campaign
   private detailsOpen = false;
   private lastFeedback = '';
   private feedbackAt = 0;
@@ -146,7 +147,7 @@ export class Ui {
         ? `<div class="details">${r.details.map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
           `${r.summary.map((t) => `<div>${esc(t)}</div>`).join('')}${Ui.btn('Event list', { a: 'events' })}</div>` : '';
       this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
-        `<div class="endrow">${r.aborted ? '' : Ui.btn('Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');
+        `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');
     } else {
       this.put('end', v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}` : '', 'block');
     }

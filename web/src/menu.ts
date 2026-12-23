@@ -1,4 +1,6 @@
 import { openGuide } from './guide';
+import { CampaignScreen } from './campaign';
+import { mapSvg } from './mapview';
 import { fillPortraits, rosterHtml, watchTips } from './roster';
 import { mapPreview, menuInfo, parseRoster, type Host } from './host';
 import { compactRoster, deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, setCompactRoster } from './store';
@@ -18,12 +20,14 @@ const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
   // Online (P8): one seat on a hosted server. An empty code hosts a match; a code joins it.
+  // The open campaign's next match: the engine knows its scenario, map and forces.
+  campaign?: boolean;
   online?: { url: string; roster: string; code: string; rejoin?: boolean };
 }
 
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-type Screen = 'home' | 'play' | 'online' | 'connect' | 'roster' | 'credits' | 'settings' | 'developer';
+type Screen = 'home' | 'play' | 'online' | 'connect' | 'roster' | 'credits' | 'settings' | 'developer' | 'campaign';
 
 export class Menu {
   private readonly root = document.getElementById('menu') as HTMLElement;
@@ -46,8 +50,11 @@ export class Menu {
   // Set by the page: leaves the online match being waited for.
   cancelOnline: (() => void) | null = null;
 
+  private readonly campaign: CampaignScreen;
+
   constructor(private readonly host: Host, private readonly start: (request: StartRequest) => Promise<string | null>) {
     this.info = menuInfo(host);
+    this.campaign = new CampaignScreen(host, this.root, () => this.draw(), () => start({ scenario: '', map: '', rosterOne: '', rosterTwo: '', campaign: true }));
     watchTips(this.root);
     this.root.addEventListener('toggle', (e) => {
       const d = e.target as HTMLDetailsElement;
@@ -63,6 +70,9 @@ export class Menu {
     this.root.style.display = 'block';
     this.go(screen);
   }
+
+  // The campaign's match has ended: count it and keep it, whatever the player does next.
+  campaignEnded(): void { this.campaign.finish(); }
 
   hide(): void {
     document.body.classList.remove('menu');
@@ -82,15 +92,15 @@ export class Menu {
   }
 
   private draw(): void {
-    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), connect: () => this.connect(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings(), developer: () => this.developer() }[this.screen]();
+    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), connect: () => this.connect(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings(), developer: () => this.developer(), campaign: () => this.campaign.html() }[this.screen]();
     // The Settings controls live in the match Menu; the main menu's Settings page borrows them (and gives them back before it redraws).
     const sets = document.getElementById('menusettings');
     if (sets) document.getElementById('menupanel')!.appendChild(sets);
     document.getElementById('rtip')!.hidden = true;
-    this.root.innerHTML = `<div class="page ${this.screen === 'roster' && !compactRoster() ? 'wide' : ''}" data-screen="${this.screen}">${body}</div>`;
+    this.root.innerHTML = `<div class="page ${(this.screen === 'roster' && !compactRoster()) || (this.screen === 'campaign' && this.campaign.wide) ? 'wide' : ''}" data-screen="${this.screen}">${body}</div>`;
     const slot = document.getElementById('homesettings');
     if (slot && sets) slot.appendChild(sets);
-    if (this.screen === 'roster') fillPortraits(this.root);
+    if (this.screen === 'roster' || this.screen === 'campaign') fillPortraits(this.root);
   }
 
   private static b(label: string, id: string, extra = '', cls = '', enabled = true): string {
@@ -100,7 +110,7 @@ export class Menu {
   // ---- home and credits ----
 
   private home(): string {
-    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('How to play', 'go-guide', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
+    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Campaign', 'go-campaign', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('How to play', 'go-guide', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
       <p class="small"><button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
   }
 
@@ -146,10 +156,7 @@ export class Menu {
     }
     const random = choices.map !== '' && !own;
     const view = this.seen.view;
-    const box = (kind: string) => (r: number[]) => `<rect class="${kind}" x="${r[0]}" y="${view!.height - r[3]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}"/>`;
-    const table = !view ? '' : `<svg id="mapview" data-map="${esc(choices.map)}" viewBox="0 0 ${view.width} ${view.height}" role="img" aria-label="${esc(view.name)}">` +
-      view.zones.map(box('zone')).join('') + view.pieces.map((p) => p.rects.map(box(p.kind)).join('')).join('') +
-      view.objectives.map(([x, y]) => `<circle cx="${x}" cy="${view.height - y}" r="0.9"/>`).join('') + '</svg>';
+    const table = view ? mapSvg(view, choices.map) : '';
     return `<div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
       scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('') +
       (random ? `<option value="${esc(choices.map)}" selected>${esc(view!.name)}</option>` : '') + `</select></div>
@@ -316,6 +323,7 @@ export class Menu {
       case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code', reachable(onlineChoices().url)); break;
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
+      case 'go-campaign': this.go('campaign'); break;
       case 'go-credits': this.go('credits'); break;
       case 'go-guide': openGuide(); break;
       case 'go-settings': this.go('settings'); break;

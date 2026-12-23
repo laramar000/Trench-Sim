@@ -65,10 +65,10 @@ public sealed record WarbandRoster(
         }
     }
 
-    public string ToJson()
+    public string ToJson(bool indented = true)
     {
         using var stream = new MemoryStream();
-        using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = indented }))
         {
             w.WriteStartObject();
             w.WriteNumber("format", Json.Format);

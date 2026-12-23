@@ -303,7 +303,7 @@ public sealed class Campaign
         foreach (var side in State.Sides)
             side.Fighting = [.. ForceOf(side).Select(m => m.Id)];
         State.Ticket = $"{State.Played + 1}-{State.Rolls}";
-        return (ForceRoster(State.Sides[0]).ToJson(), ForceRoster(State.Sides[1]).ToJson());
+        return (ForceRoster(State.Sides[0]).ToJson(indented: false), ForceRoster(State.Sides[1]).ToJson(indented: false));
     }
 
     // ---- After the match ----

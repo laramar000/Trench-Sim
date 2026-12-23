@@ -25,6 +25,13 @@ export interface Host {
   RosterView(): string;
   RosterAct(action: string): string;
   RosterText(): string;
+  CampaignNew(id: string, name: string, rosterOne: string, rosterTwo: string, length: number): string;
+  CampaignLoad(text: string): string;
+  CampaignText(): string;
+  CampaignView(): string;
+  CampaignAct(action: string): string;
+  CampaignPlay(seed: number): Promise<string>;
+  CampaignFinish(): boolean;
 }
 
 export async function loadHost(base: string, progress: (text: string) => void): Promise<Host> {

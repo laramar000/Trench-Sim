@@ -53,6 +53,9 @@ async function main(): Promise<void> {
   const render = async (v: PlayView): Promise<PlayView> => {
     view = v;
     window.trenches.view = v;
+    // A campaign match that has just ended is counted at once, so closing the page loses nothing.
+    ui.campaign = !!last.campaign && !online;
+    if (v.ended && ui.campaign) menu.campaignEnded();
     ui.update(v);
     chrome?.update(v);
     // Sounds for the events that are new (not the ones a first view or a catch-up brings), and "your move" when the page is not in front.
@@ -113,7 +116,7 @@ async function main(): Promise<void> {
   let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: '', rosterOne: '', rosterTwo: '' };
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
-      if (a.a === 'new') { if (!online) await begin(last); return view; }
+      if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
       if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); }
       return render(parseView(await host.PlayAct(JSON.stringify(a))));
@@ -134,7 +137,8 @@ async function main(): Promise<void> {
     await boardReady;
     if (request.online) return beginOnline(request.online, request);
     online = false;
-    const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
+    const seed = Number(params.get('seed') ?? Math.floor(Math.random() * 1e6));
+    const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo);
     if (started !== 'ok') return started;
     board.reset();
     applySpeed();
@@ -198,17 +202,19 @@ async function main(): Promise<void> {
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
+  const leave = (): void => {
+    const back = last.campaign && !online ? 'campaign' : 'home';
+    if (online) leaveOnline();
+    playing = false;
+    sounds.inMatch = false;
+    document.body.classList.remove('playing');
+    menu.show(back);
+  };
   // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
   chrome = new Chrome({
     host, board, sounds, view: () => view, online: () => online,
     act: (a) => { void act(a); },
-    leave: () => {
-      if (online) leaveOnline();
-      playing = false;
-      sounds.inMatch = false;
-      document.body.classList.remove('playing');
-      menu.show('home');
-    },
+    leave: () => leave(),
   });
   window.trenches = { board, host, view, act, sounds };
   const speedChoice = document.getElementById('anim') as HTMLSelectElement;
