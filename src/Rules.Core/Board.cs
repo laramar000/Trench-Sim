@@ -782,22 +782,25 @@ internal static class Board
 
     // The points, of the 360 one-degree directions (Geometry.Blast.ScatterPoint), where a scattering attack may land, in
     // direction order. None: the attack is a miss (p. 57).
-    public static List<(int Degree, Point2 At)> ScatterPoints(MatchState state, RollInProgress progress)
+    public static List<(int Degree, Point2 At)> ScatterPoints(MatchState state, RollInProgress progress) => [.. ScatterSweep(state, progress)];
+
+    // Whether there is any such point: stops at the first, since each one asks for a line of sight.
+    public static bool HasScatterPoint(MatchState state, RollInProgress progress) => ScatterSweep(state, progress).Any();
+
+    public static IEnumerable<(int Degree, Point2 At)> ScatterSweep(MatchState state, RollInProgress progress)
     {
-        var found = new List<(int, Point2)>();
         if (ScatterOrigin(state, progress) is not { } origin)
         {
-            return found;
+            yield break;
         }
         for (var degree = 0; degree < Geometry.Blast.ScatterDirections; degree++)
         {
             var at = Geometry.Blast.ScatterPoint(origin.Centre, progress.ScatterInches, degree);
             if (CanScatterTo(state, progress, at))
             {
-                found.Add((degree, at));
+                yield return (degree, at);
             }
         }
-        return found;
     }
 
     // Roster stage R5a (U105): a Ranged Attack with a BLAST weapon at a point (p. 53): the attacker as for any Ranged

@@ -1469,7 +1469,7 @@ public static class Reducer
                 // Roster stage R4c (U103): the attacker's opponent picks where a missed SCATTER attack lands, when it can land.
                 var scattering = state.InProgress;
                 Require(scattering is { Stage: RollStage.Scatter } && state.FindModel(scattering.Actor) is { } thrower && thrower.Seat.Opponent() == e.Seat
-                    && Board.ScatterPoints(state, scattering).Count > 0, "The attacker's opponent picks where a missed SCATTER attack lands, when it can land somewhere.");
+                    && Board.HasScatterPoint(state, scattering), "The attacker's opponent picks where a missed SCATTER attack lands, when it can land somewhere.");
                 break;
             case DecisionKind.LayMines:
                 Require(TrenchWarfare.Rules(state.Setup) && state.Phase == Phase.Deployment && state.Attacker is { } attacking && attacking.Opponent() == e.Seat
@@ -3710,7 +3710,7 @@ public static class Reducer
             "No scattered attack is waiting.");
         var progress = state.InProgress!;
         Require(e.Inches == progress.ScatterInches, "The attack scatters 7 minus its Success Roll in inches.");
-        Require(Board.ScatterPoints(state, progress).Count == 0, "A scattered attack misses only when it has nowhere to land.");
+        Require(!Board.HasScatterPoint(state, progress), "A scattered attack misses only when it has nowhere to land.");
         return AttackOver(state, progress);
     }
 

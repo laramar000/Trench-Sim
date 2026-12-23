@@ -785,6 +785,10 @@ public static partial class TurnSequence
     public static IReadOnlyList<Point2> ScatterPoints(MatchState state) =>
         state.InProgress is { Stage: RollStage.Scatter } progress ? Board.ScatterPoints(state, progress).Select(p => p.At).ToList() : [];
 
+    // The first of them, without looking for the rest.
+    public static Point2? FirstScatterPoint(MatchState state) =>
+        state.InProgress is { Stage: RollStage.Scatter } progress ? Board.ScatterSweep(state, progress).Select(p => (Point2?)p.At).FirstOrDefault() : null;
+
     public static bool CanScatterTo(MatchState state, Point2 at) =>
         state.InProgress is { Stage: RollStage.Scatter } progress && Board.CanScatterTo(state, progress, at);
 
@@ -1522,7 +1526,7 @@ public static partial class TurnSequence
             {
                 // Roster stage R4c (U103): the attacker's opponent picks where the missed attack lands, or it misses when
                 // it has nowhere to land.
-                if (Board.ScatterPoints(s, progress).Count == 0)
+                if (!Board.HasScatterPoint(s, progress))
                 {
                     run.Emit(new ScatterMissed(actor.Id, progress.Target, progress.ScatterInches));
                 }

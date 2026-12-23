@@ -119,6 +119,10 @@ public sealed class SmartBot
 
     private static Command Quick(MatchState state, PendingDecision pending)
     {
+        if (pending.Kind == DecisionKind.ChooseScatterPoint && TurnSequence.FirstScatterPoint(state) is { } lands)
+        {
+            return new ScatterAttack(pending.Seat, lands);
+        }
         var legal = TurnSequence.LegalCommands(state);
         return pending.Kind switch
         {

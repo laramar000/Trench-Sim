@@ -58,11 +58,33 @@ try {
   if (pictures) await page.screenshot({ path: path.join(pictures, 'match.png') });
 
   // Whole matches, without the page between: the computer's thinking time and that nothing gets stuck.
-  await page.evaluate(() => window.trenches.board.animator.finish());
-  for (const scenario of ['ranged', 'melee-trench-warfare', 'melee-dont-breathe', 'ranged-hunt-for-heroes', 'melee-high-ground']) {
-    const r = await page.evaluate(async (name) => {
+  // A fresh page with no match on it, so its own timer does not play the same games.
+  await page.goto(`http://localhost:${port}/`);
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 240000 });
+  // Real rosters too: the dearest legal one of these factions that five or six models make.
+  const rosters = await page.evaluate(() => {
+    const h = window.trenches.host, act = (o) => h.RosterAct(JSON.stringify(o)), view = () => JSON.parse(h.RosterView()), made = {};
+    for (const id of ['court', 'heretics']) {
+      let most = 0;
+      act({ a: 'faction', id });
+      for (const pick of view().entries.filter((e) => !/required/.test(e.limit))) {
+        act({ a: 'clear' }); act({ a: 'faction', id }); act({ a: 'name', text: id });
+        for (const e of view().entries.filter((e) => /required/.test(e.limit))) act({ a: 'add', id: e.id });
+        for (let i = 0; i < 5; i++) {
+          act({ a: 'add', id: pick.id });
+          const total = view().total, cost = parseInt(total);
+          if (/ legal/.test(total) && !/problem/.test(total) && cost > most && /^ok/.test(h.RosterCheck(h.RosterText(), id))) { most = cost; made[id] = h.RosterText(); }
+        }
+      }
+    }
+    return made;
+  });
+  check('two real rosters', !!rosters.court && !!rosters.heretics);
+  for (const [scenario, one, two] of [['ranged'], ['melee-trench-warfare'], ['melee-dont-breathe'], ['ranged-hunt-for-heroes'], ['melee-high-ground'],
+    ['melee-great-war', 'heretics', 'court'], ['ranged', 'court', 'heretics']]) {
+    const r = await page.evaluate(async ([name, one, two]) => {
       const h = window.trenches.host, times = [];
-      const started = await h.GameStartWith(name, 5, '', '', '', true);
+      const started = await h.GameStartWith(name, 5, '', one, two, true);
       if (started !== 'ok') return { started };
       const deadline = performance.now() + 240000;
       while (performance.now() < deadline) {
@@ -74,8 +96,8 @@ try {
       const v = JSON.parse(h.PlayView());
       times.sort((a, b) => a - b);
       return { ended: v.ended, result: v.result?.headline, moves: times.length, median: Math.round(times[times.length >> 1]), slow: Math.round(times[Math.floor(times.length * 0.95)]), longest: Math.round(times.at(-1)) };
-    }, scenario);
-    check(`${scenario} plays to the end`, r.ended === true, JSON.stringify(r));
+    }, [scenario, rosters[one] ?? '', rosters[two] ?? '']);
+    check(`${scenario} ${one ? `${one} v ${two} ` : ''}plays to the end`, r.ended === true, JSON.stringify(r));
   }
   check('no script or shader errors', problems.length === 0, problems.slice(0, 3).join(' | '));
   await browser.close();
