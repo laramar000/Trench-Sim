@@ -464,6 +464,16 @@ public static partial class TurnSequence
     public static int SelfActionBonus(MatchState state, ModelId model, SelfActionKind action) =>
         state.Setup?.ProfileOf(model) is { } profile ? Reducer.SelfActionBonus(profile, action) : 0;
 
+    // The battlefield as it is now, for the client's previews: with the shrines, craters and the Dragon added to the
+    // scenario's own (TableNow), and as this model moves over it (MoveTable).
+    public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
+
+    public static Battlefield? MoveTable(MatchState state, ModelId model) =>
+        state.Setup?.Scenario is not null && state.FindModel(model) is { } m ? Board.MoveField(state, m) : null;
+
+    // U196: the model stands on the Dragon: its Success Rolls are Risky.
+    public static bool OnDragon(MatchState state, ModelId model) => state.FindModel(model) is { } m && Scenarios.DragonHunt.Rides(state, m);
+
     public static bool SelfActionRisky(MatchState state, ModelId model, SelfActionKind action) =>
         state.FindModel(model) is { } m && Reducer.SelfActionRisky(state, m, action);
 
@@ -1393,7 +1403,7 @@ public static partial class TurnSequence
             {
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
-                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: false);
+                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor));
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1476,7 +1486,7 @@ public static partial class TurnSequence
             {
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
-                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: AttackDice.Risky(gun, AttackKind.Ranged));
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged));
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1536,7 +1546,7 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice,
-                    risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
+                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1860,7 +1870,7 @@ public static partial class TurnSequence
         var state = run.State;
         var attacker = state.FindModel(c.Model)!;
         var (bonus, penalty) = Dice.AttackDice.With(0, 0, Scenarios.DragonHunt.AttackDiceFor(state, attacker, c.Kind, c.Weapon));
-        var check = SuccessRoll.Roll(dice, bonus, penalty);
+        var check = SuccessRoll.Roll(dice, bonus, penalty, Scenarios.DragonHunt.RiskyAttack(state, c.Model, state.Setup!.ProfileOf(c.Model)!.Using(c.Kind, c.Weapon), c.Kind));
         Dice.InjuryRollResult? injury = null;
         var extra = 0;
         if (check.Outcome != Dice.SuccessOutcome.Failure)

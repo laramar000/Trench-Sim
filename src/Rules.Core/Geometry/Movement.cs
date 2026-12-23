@@ -146,6 +146,10 @@ public static class Movement
         {
             return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, leaning.Id);
         }
+        if (Mounts.Straddled(battlefield, path[^1], mover.Radius) is { } half)
+        {
+            return Refuse(MoveRefusal.OffPlatformEdge, MountEdgeText, "1.1", cost, half.Id);
+        }
         if (climbLeg is { } climbFrom && path[climbFrom - 1] is var climbStart
             && battlefield.Terrain.FirstOrDefault(t => (!t.IsWalkable || t.IsTower && Towers.TowerAt(battlefield, climbStart) is null) && t.Footprint.CircleOverlaps(climbStart, mover.Radius)) is { } inGap)
         {
@@ -250,6 +254,7 @@ public static class Movement
     // thousandth), so a strip half the base wide.
     public static Length PassRadius(Length radius) => Length.FromThousandths(radius.Thousandths / 2);
 
+    public const string MountEdgeText = "A move ends with the whole base on the Dragon, or wholly off it.";
     public const string TowerNotByLadderText = "A tower can be climbed only by its ladders: from a ladder's foot straight to its top, or back.";
     public const string SideClimbText = "A tower is reached or left by its ladders, or by climbing straight up or down one of its sides with a Risky Success Roll: from the ground touching the side to the platform touching it from inside, or back.";
     public const string SideClimbOnlyMoveText = "Climbing a tower's side takes a Risky Success Roll and is part of a Move or a Dash only, not a Retreat or a Charge.";

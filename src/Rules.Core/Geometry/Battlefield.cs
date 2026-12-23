@@ -311,6 +311,10 @@ public sealed record Battlefield
 
     // Hunt for Heroes Deep Craters (U191): the pits made during the game (Board.ScenarioOf). Empty on a scenario's own table.
     public ImmutableArray<Pit> Pits { get; init; } = [];
+
+    // Dragon Hunt (U196): the Dragon, while models can climb onto it (Board.ScenarioOf). Empty on a scenario's own table.
+    public ImmutableArray<Mount> Mounts { get; init; } = [];
+
     public ImmutableArray<DeploymentZone> Zones { get; }
 
     // The trenches' one depth (null with no trench), and every part of every trench with its piece's id, in id order.

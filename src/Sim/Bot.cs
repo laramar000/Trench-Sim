@@ -722,6 +722,11 @@ public sealed class Bot(Random rng)
             .ToList();
         var goal = Goal(state, model);
         var from = model.Position!.Value;
+        // Dragon Hunt (U196): a model on the Dragon mostly stays there to strike it again.
+        if (Rules.Core.TurnSequence.OnDragon(state, model.Id) && rng.Next(100) < 80)
+        {
+            return [];
+        }
 
         var candidates = new List<ImmutableArray<Point2>>();
         foreach (var (dx, dy) in Directions)
@@ -750,7 +755,15 @@ public sealed class Bot(Random rng)
             candidates.Add([goal]);
         }
 
-        bool Legal(ImmutableArray<Point2> path) => Movement.CheckPath(scenario.Battlefield, body, path, allowance, others).IsLegal;
+        // Dragon Hunt (U196): onto the Dragon's back.
+        if (Rules.Core.Scenarios.DragonHunt.Present(state) && goal == state.Dragon!.At)
+        {
+            candidates.Add([goal]);
+            candidates.AddRange(Directions.Select(d => (ImmutableArray<Point2>)[At(goal.X.Thousandths + 1200 * d.X / 1000, goal.Y.Thousandths + 1200 * d.Y / 1000)]));
+        }
+
+        var field = Rules.Core.TurnSequence.MoveTable(state, model.Id)!;
+        bool Legal(ImmutableArray<Point2> path) => Movement.CheckPath(field, body, path, allowance, others).IsLegal;
         // On a tower with an enemy in charge range it stays up there (to charge or shoot from it); with none, it may come
         // down as before.
         if (OnTowerWithPrey(state, model))

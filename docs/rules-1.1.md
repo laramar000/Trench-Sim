@@ -65,7 +65,7 @@ a rule that 1.1 changed names this file instead.
 | Scenario III Relic Hunt | Built (U177): six Reliquaries (two leave after Turn 1, two after Turn 2), Claim Reliquary ACTION, deployment cap 6 (a 40 mm base counts 2) with reinforcements each Turn, no Morale Checks, VP per claim each Turn, its six deeds | Done |
 | Scenario II Hunt for Heroes | Built (U178): four ruin Objectives (near and control points each Turn), secret Marks and Asset, Unforeseen Events (fog halves Range, mud -2 DICE in melee), INFILTRATORS 8" from Objectives, deeds Sharp Shooter, Death From Above, High Risk High Reward, Kill their Leaders. Gun Battery and Machine Gun Emplacement built (U190); Deep Craters and Dangerous Fall built (U191) | Partly |
 | Scenario X Don't Breathe | Stage A built (U179): the bigger warband attacks, 12 Gas Mine Markers (at least 8 in the 20" Gas Mine Placement Area, up to 4 in the defender's zone, 4 secret duds) halt within 3" like Trench Warfare's mines, a live one explodes and leaves a Gas Cloud (1 BLOOD MARKER on every model within 6" when it appears and on a model within 6" when it activates), deployment caps 6 and 6+D3 with reinforcements each Turn, trench VP each Turn as Trench Warfare, 4 VP per Bunker controlled at the end, attacking INFILTRATORS 8" from the Bunkers, the length roll after Turn 5. Stage B: Gas Clouds in a BLAST radius explode (+2 INJURY DICE, FIRE, survivors blown D3"), Demo Charges (Place and Detonate ACTIONs, 2 VP per Bunker), deeds Burning Sight, Combustive, Iron Lungs, Poisonous Rage. FIRE attack aimed at a cloud built (2026-12-12). Not built: Deep Breaths (cannot be completed), Intact Buildings (Bunkers are ruins) | Partly |
-| Scenarios V, VI, VIII | Not built: each needs a new system (a train, a dragon, tunnels) | Not modelled |
+| Scenarios V, VI, VIII | Built (U192-U194, U196), see the end of this file | Done |
 
 ## Stage 4: battlekit and warbands (roster data)
 
@@ -162,4 +162,4 @@ games). Glory items that a single game uses keep their entries in the roster dat
 
 - VIII From Below (U192): built. Source: a public compendium page and the community 1.0.2-to-1.1 changelog.
 - V Armoured Train (U193): built, with the embankments flattened. Same sources.
-- VI Dragon Hunt (U194): built, without climbing onto the Dragon. Same sources. Every scenario of the campaign tables is now built.
+- VI Dragon Hunt (U194): built, climbing onto the Dragon too (U196). Same sources. Every scenario of the campaign tables is now built.

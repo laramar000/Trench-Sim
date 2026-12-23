@@ -329,7 +329,7 @@ public static class Previews
         {
             return new(ReasonCode.TooManyWaypoints, $"A move has at most {Rules.Core.Events.ModelMoved.MaxWaypoints} waypoints.", RefMove);
         }
-        var result = Movement.CheckPath(state.Setup!.Scenario!.Battlefield, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), sideClimb: true);
+        var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), sideClimb: true);
         facts.Add($"Distance {Inch(result.Cost)} of {Inch(Allowance(state, model!))} allowed{(state.MovementHalved ? " (halved after standing up)" : "")}.");
         if (kind == PreviewKind.Dash)
         {
@@ -420,7 +420,7 @@ public static class Previews
         {
             return new(ReasonCode.NotEngaged, "Only a model within 1\" of an enemy can Retreat.", RefRetreat);
         }
-        var result = Movement.CheckPath(state.Setup!.Scenario!.Battlefield, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), retreat: true);
+        var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), retreat: true);
         facts.Add($"Distance {Inch(result.Cost)} of {Inch(Allowance(state, model!))} allowed.");
         facts.Add(FreeAttackFact(Rules.Core.Engagement.FreeAttackersIfRetreating(state, id)));
         if (!result.IsLegal)
@@ -575,7 +575,7 @@ public static class Previews
         {
             facts.Add("Shooting into melee: one of your models is within 1\" of the target, so the shot may hit it (the server rolls).");
         }
-        var elevated = SightHeights.IsElevated(state.Setup!.Scenario!.Battlefield, from, to);
+        var elevated = SightHeights.IsElevated(TurnSequence.TableNow(state)!, from, to);
         if (elevated)
         {
             facts.Add("Elevated position: 3\" or more above the target (+1 DICE, p. 43).");
@@ -647,7 +647,7 @@ public static class Previews
         {
             return new(ReasonCode.AlreadyEngaged, "A model already within 1\" of an enemy cannot take a Charge ACTION.", "1.0.2 p. 34");
         }
-        var field = state.Setup!.Scenario!.Battlefield;
+        var field = TurnSequence.MoveTable(state, id)!;
         var cover = Sight(state, from, to, facts, rays);
         if (needsSight && cover.Sight.Visibility == Visibility.None)
         {
@@ -673,7 +673,7 @@ public static class Previews
         // Charge reach: Movement plus the Charge Bonus die, at most 12", halved after standing up (pp. 36, 49). The die
         // is the server's to roll; the preview only says which results would reach.
         ChargePlan? plan = null;
-        var movement = state.Setup.ProfileOf(charger.Id)!.Movement;
+        var movement = state.Setup!.ProfileOf(charger.Id)!.Movement;
         var halved = state.MovementHalved ? ", halved after standing up" : "";
         var heavy = state.Setup.ProfileOf(charger.Id)!.NoChargeBonus;
         if (heavy)
@@ -1430,7 +1430,7 @@ public static class Previews
     // to draw. Never a Godot raycast: the rules' heights decide, and the picture is drawn at the same heights.
     private static CoverResult Sight(MatchState state, ModelBody from, ModelBody to, List<string> facts, List<PreviewRay> rays)
     {
-        var cover = Cover.Of(state.Setup!.Scenario!.Battlefield, from, to);
+        var cover = Cover.Of(TurnSequence.TableNow(state)!, from, to);
         rays.AddRange(cover.Sight.Rays.Select(r => new PreviewRay(TablePoint.Of(r.From), TablePoint.Of(r.To), r.BlockedBy, TableRect.Inches(r.FromHeight), TableRect.Inches(r.ToHeight))));
         var seeing = cover.Sight.Visibility switch
         {
@@ -1463,7 +1463,7 @@ public static class Previews
     // At the elevation the battlefield gives the point (a tower's platform or the ground), as Board.BodyAt does.
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(state.Setup.Scenario?.Battlefield, model.Id.Value, profile, at)
+            ? ModelBody.Standing(TurnSequence.TableNow(state), model.Id.Value, profile, at)
             : null;
 
     private static List<ModelBody> Bodies(MatchState state, ModelId except) =>
@@ -1503,18 +1503,24 @@ public static class Previews
     private static List<PathMark> Marks(MatchState state, ModelId id, IReadOnlyList<Point2> waypoints)
     {
         var marks = new List<PathMark>();
-        if (state.FindModel(id) is not { } model || BodyOf(state, model) is not { } body || state.Setup?.Scenario is not { } scenario)
+        if (state.FindModel(id) is not { } model || BodyOf(state, model) is not { } body || TurnSequence.MoveTable(state, id) is not { } field)
         {
             return marks;
         }
-        var field = scenario.Battlefield;
-        marks.Add(new PathMark(TablePoint.Of(body.Centre), 0, TableRect.Inches(body.Elevation)));
+        marks.Add(new PathMark(TablePoint.Of(body.Centre), 0, Height(field, body, body.Centre)));
         for (var i = 1; i <= waypoints.Count; i++)
         {
             marks.Add(new PathMark(TablePoint.Of(waypoints[i - 1]), TableRect.Inches(Movement.Cost(field, body, waypoints.Take(i).ToList())),
-                TableRect.Inches(Towers.ElevationAt(field, waypoints[i - 1]))));
+                Height(field, body, waypoints[i - 1])));
         }
         return marks;
+    }
+
+    // How high the path runs at a point: a tower's platform or the Dragon's back, else the ground.
+    private static double Height(Battlefield field, ModelBody body, Point2 at)
+    {
+        var there = body.At(at).AtElevation(Towers.ElevationAt(field, at));
+        return Math.Max(0, TableRect.Inches(SightHeights.StandingHeight(field, there, Elevation.Of(field, there))));
     }
 
     private static string Inch(Length length) => BoardScene.Inch(TableRect.Inches(length));

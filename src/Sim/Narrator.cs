@@ -51,7 +51,7 @@ public static class Narrator
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
         HatredRolled h => $"  {h.Model} Charge of Hatred roll {h.Check.Dice.Total}: {h.Check.Outcome}{(h.Check.Outcome == SuccessOutcome.Failure ? " (it does not move)" : "")}.",
-        LedgeRolled l => $"  {l.Model} is by a ledge: roll {l.Check.Dice.Total}: {l.Check.Outcome}{(l.Check.Outcome != SuccessOutcome.Failure ? " (it stays)" : l.Landing is null ? " (nowhere to fall: it stays)" : " (it Falls off the ledge)")}.",
+        LedgeRolled l => $"  {l.Model} tries to hold on: roll {l.Check.Dice.Total}: {l.Check.Outcome}{(l.Check.Outcome != SuccessOutcome.Failure ? " (it stays)" : l.Landing is null ? " (nowhere to fall: it stays)" : " (it Falls)")}.",
         VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
         ModelVanished v => $"  {v.Model} reappears at {v.At} (from {v.From}).",
         InjuryForeseen f => $"  Injury Roll for {f.Target} rolled first: {f.Injury.Total}, {f.Injury.Outcome} (Oracle Beast Cloak may make it No Effect).",

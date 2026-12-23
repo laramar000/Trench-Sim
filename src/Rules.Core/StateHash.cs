@@ -116,7 +116,7 @@ public static class StateHash
         }
         if (!state.LedgesOwed.IsDefaultOrEmpty)
         {
-            Line(sb, "ledgesOwed", string.Join(";", state.LedgesOwed.Select(o => $"{o.Model.Value}>{o.Cause?.Value}")));
+            Line(sb, "ledgesOwed", string.Join(";", state.LedgesOwed.Select(o => $"{o.Model.Value}>{o.Cause?.Value}{(o.Thrown ? "!" : "")}")));
         }
         if (state.LedgeFall is { } ledgeFall)
         {

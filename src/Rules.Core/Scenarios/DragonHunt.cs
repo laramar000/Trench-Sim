@@ -15,8 +15,12 @@ namespace Rules.Core.Scenarios;
 // ACTION. Undying: three times an Out of Action result only places an Undying Marker and clears its BLOOD MARKERS; then
 // it is Defiant (Out of Action counts as Down) until it holds 6 BLOOD MARKERS. VP: 4 per Undying Marker, 6 for the kill,
 // 1 per enemy model taken Out of Action (at most 4 a Turn), 1 per deed. Turn 5 on a 3+.
-// Our readings (U194): it flies over terrain (none is removed); no one climbs onto it, so Dragon Slayer and Off My Back
-// are not built; its markers are not spent; blasts do not catch it; arrival edge and attack targets are not choices.
+// Climbing it (U196): the Dragon and its base are Difficult ground a model may finish a move on, whole base on it, 3" up
+// (our reading: no height is given). A model on it makes only Risky Success Rolls, attacks it with +1 DICE and past
+// Inexorable, and cannot be attacked by it; it goes with the Dragon and then makes a Success Roll, as it does when taken
+// Down there: on a Failure it falls to the nearest clear ground (Injury Roll, then Down).
+// Our readings (U194): it flies over terrain (none is removed); its markers are not spent; blasts do not catch it;
+// arrival edge and attack targets are not choices.
 public static class DragonHunt
 {
     public const string ScenarioId = CampaignTables.DragonHunt;
@@ -33,6 +37,7 @@ public static class DragonHunt
     public const int KillCap = 4;
     public const int AttackDiceBonus = 4; // +3 Melee and the Teeth's +1
     public static readonly Length Radius = Length.FromMillimetres(60);
+    public static readonly Length Back = Length.FromInches(3);
     public static readonly Length Move = Length.FromInches(10);
     public static readonly Length Breath = Length.FromInches(10);
     public static readonly Length Reach = Length.Inch;
@@ -49,6 +54,18 @@ public static class DragonHunt
     private static IEnumerable<ModelState> Targets(MatchState state) =>
         state.Models.Where(m => m.Position is not null && m.Status != ModelStatus.OutOfAction).OrderBy(m => m.Id.Value, StringComparer.Ordinal);
 
+    // The model is on the Dragon (U196).
+    public static bool Rides(MatchState state, ModelState model) =>
+        Present(state) && model.Position is { } at && model.Status != ModelStatus.OutOfAction && ExactMath.Near(at, state.Dragon!.At, Radius, strict: true);
+
+    public static ImmutableArray<ModelState> Riders(MatchState state) => [.. Targets(state).Where(m => Rides(state, m))];
+
+    // The models it can hunt, hit or crush: never one on its back.
+    private static IEnumerable<ModelState> Reachable(MatchState state) => Targets(state).Where(m => !Rides(state, m));
+
+    public static bool RiskyAttack(MatchState state, ModelId attacker, ModelProfile owned, AttackKind kind) =>
+        AttackDice.Risky(owned, kind) || state.FindModel(attacker) is { } model && Rides(state, model);
+
     private static Length RadiusOf(MatchState state, ModelState model) => state.Setup!.ProfileOf(model.Id)!.BaseRadius;
 
     // The model's base is within that distance of the Dragon's.
@@ -59,7 +76,7 @@ public static class DragonHunt
     {
         var dragon = state.Dragon!;
         var recent = dragon.Attackers.Where(a => a.Turn >= state.Turn - 1).Select(a => a.Model).ToHashSet();
-        return Targets(state).Where(m => m.Id != not)
+        return Reachable(state).Where(m => m.Id != not)
             .OrderByDescending(m => recent.Contains(m.Id))
             .ThenBy(m => ExactMath.DistanceSquared(m.Position!.Value, dragon.At))
             .Select(m => (ModelId?)m.Id)
@@ -85,7 +102,7 @@ public static class DragonHunt
             var at = new Point2(Length.FromThousandths(from.X.Thousandths + (long)Math.Round(dx * length / distance)),
                 Length.FromThousandths(from.Y.Thousandths + (long)Math.Round(dy * length / distance)));
             if (at.X >= Radius && at.Y >= Radius && at.X <= field.Width - Radius && at.Y <= field.Height - Radius
-                && Targets(state).All(m => !ExactMath.Near(m.Position!.Value, at, RadiusOf(state, m) + Radius + Gap, strict: false)))
+                && Reachable(state).All(m => !ExactMath.Near(m.Position!.Value, at, RadiusOf(state, m) + Radius + Gap, strict: false)))
             {
                 to = at;
                 break;
@@ -96,7 +113,7 @@ public static class DragonHunt
             return (from, []);
         }
         double ex = to.X.Thousandths - from.X.Thousandths, ey = to.Y.Thousandths - from.Y.Thousandths;
-        var crushed = Targets(state).Where(m =>
+        var crushed = Reachable(state).Where(m =>
         {
             var p = m.Position!.Value;
             double px = p.X.Thousandths - from.X.Thousandths, py = p.Y.Thousandths - from.Y.Thousandths;
@@ -111,8 +128,8 @@ public static class DragonHunt
     public static ImmutableArray<DragonBlow> Aim(MatchState state)
     {
         var dragon = state.Dragon!;
-        var prey = dragon.Prey is { } id && state.FindModel(id) is { Status: not ModelStatus.OutOfAction, Position: not null } alive ? alive : null;
-        var others = Targets(state).Where(m => m.Id != prey?.Id).OrderBy(m => ExactMath.DistanceSquared(m.Position!.Value, dragon.At)).ToList();
+        var prey = dragon.Prey is { } id && state.FindModel(id) is { Status: not ModelStatus.OutOfAction, Position: not null } alive && !Rides(state, alive) ? alive : null;
+        var others = Reachable(state).Where(m => m.Id != prey?.Id).OrderBy(m => ExactMath.DistanceSquared(m.Position!.Value, dragon.At)).ToList();
         var ordered = prey is null ? others : others.Prepend(prey).ToList();
         if (ordered.FirstOrDefault(m => Within(state, m, Reach)) is { } bitten)
         {
@@ -190,18 +207,18 @@ public static class DragonHunt
         var own = AttackDice.OwnDice(profile, kind);
         if (kind == AttackKind.Melee)
         {
-            return own;
+            return own + (Rides(state, attacker) ? 1 : 0);
         }
         var half = Length.FromThousandths(Board.RangeOf(state, profile).Thousandths / 2);
         return own - (Within(state, attacker, half) ? 0 : 1);
     }
 
-    // The Injury Roll of a hit on the Dragon: Inexorable -1 INJURY DICE, Armour -3 that nothing removes.
+    // The Injury Roll of a hit on the Dragon: Inexorable -1 INJURY DICE (not from on top of it), Armour -3 that nothing removes.
     public static (int Bonus, int Penalty, int Modifier) WoundOf(MatchState state, ModelState attacker, AttackKind kind, int weapon, bool critical)
     {
         var profile = state.Setup!.ProfileOf(attacker.Id)!.Using(kind, weapon);
         var dice = (critical ? AttackDice.CriticalInjuryDice(profile.AttackKeywords(kind)) : 0) + (kind == AttackKind.Melee && state.Dragon!.Down ? 1 : 0)
-            + AttackDice.OwnInjuryDice(profile, kind) - 1;
+            + AttackDice.OwnInjuryDice(profile, kind) - (Rides(state, attacker) ? 0 : 1);
         var (bonus, penalty) = AttackDice.With(0, 0, dice);
         var modifier = InjuryRoll.CombineModifiers([kind == AttackKind.Melee ? profile.MeleeAttackInjuryModifier : profile.RangedInjuryModifier, Armour]);
         return (bonus, penalty, modifier);
@@ -210,10 +227,23 @@ public static class DragonHunt
     public static int WoundMarkers(MatchState state, ModelState attacker, AttackKind kind, int weapon) =>
         System.Numerics.BitOperations.PopCount((uint)(state.Setup!.ProfileOf(attacker.Id)!.Using(kind, weapon).AttackKeywords(kind) & ModelProfile.MarkerKeywords));
 
-    // The north (die 1-3) or south edge, touching its middle.
+    // The north (die 1-3) or south edge, as near its middle as no model stands.
     public static Point2 Entry(MatchState state, int die)
     {
         var field = state.Setup!.Scenario!.Battlefield;
-        return new Point2(Length.FromThousandths(field.Width.Thousandths / 2), die <= 3 ? Radius : field.Height - Radius);
+        var middle = field.Width.Thousandths / 2;
+        var y = die <= 3 ? Radius : field.Height - Radius;
+        for (long off = 0; middle + off + Radius.Thousandths <= field.Width.Thousandths; off += 250)
+        {
+            foreach (var x in new[] { middle - off, middle + off })
+            {
+                var at = new Point2(Length.FromThousandths(x), y);
+                if (Targets(state).All(m => !ExactMath.Near(m.Position!.Value, at, RadiusOf(state, m) + Radius, strict: true)))
+                {
+                    return at;
+                }
+            }
+        }
+        return new Point2(Length.FromThousandths(middle), y);
     }
 }

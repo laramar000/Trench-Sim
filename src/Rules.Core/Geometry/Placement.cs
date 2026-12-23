@@ -53,6 +53,11 @@ public static class Placement
             return PlacementResult.Refuse(PlacementRefusal.InBlockingTerrain, "Models are placed on the ground: a tower is reached by moving up a ladder or a side.", "1.0.2 pp. 39-40", tower.Id);
         }
 
+        if (battlefield.Mounts.FirstOrDefault(m => m.Overlaps(body.Centre, body.Radius)) is { } mount)
+        {
+            return PlacementResult.Refuse(PlacementRefusal.InBlockingTerrain, "Models are placed on the ground, clear of the Dragon.", "1.0.2 p. 31", mount.Id);
+        }
+
         var clash = others.Where(o => o.Id != body.Id && Measure.Overlap(body, o)).OrderBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault();
         if (clash is not null)
         {

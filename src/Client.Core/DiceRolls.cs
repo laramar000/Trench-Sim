@@ -68,7 +68,7 @@ public static class DiceRolls
             SideClimbRolled c => Success(c.Model, $"{Id(c.Model)} CLIMBS THE SIDE: Risky roll", c.Check, setup, "CLIMB", "CLIMB FAILED"),
             DiveRolled d => Success(d.Model, $"{Id(d.Model)} DIVING CHARGE: Risky roll", d.Check, setup, "DIVE", "DIVE FAILED"),
             HatredRolled h => Success(h.Model, $"{Id(h.Model)} CHARGE OF HATRED: Risky roll", h.Check, setup, "CHARGES", "HELD BACK"),
-            LedgeRolled l => Success(l.Model, $"{Id(l.Model)} BY A LEDGE: roll", l.Check, setup, "HOLDS ON", "FALLS"),
+            LedgeRolled l => Success(l.Model, $"{Id(l.Model)} HOLDS ON: roll", l.Check, setup, "HOLDS ON", "FALLS"),
             CacheAttacked c => Success(c.Model, $"{Id(c.Model)} ATTACKS CACHE {c.Cache}: roll", c.Check, setup, "DESTROYED", "HOLDS"),
             CloudShot c => Success(c.Model, $"{Id(c.Model)} SHOOTS GAS CLOUD {c.Cloud}: roll", c.Check, setup, "IGNITED", "MISSED"),
             RangedSuccessRolled r => Success(r.Attacker, $"{Id(r.Attacker)} SHOOTS {Id(r.Target)}: hit roll", r.Check, setup, "HIT", "MISSED"),

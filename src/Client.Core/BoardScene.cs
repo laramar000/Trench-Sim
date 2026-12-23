@@ -135,10 +135,13 @@ public sealed record ModelShape(
     // Towers proposal, stage T4: the tower the model stands on, if any (its Standing is then the tower's height).
     public string? TowerId { get; init; }
 
+    // U196: TowerId names the Dragon when the model is on its back.
+    public bool OnDragon => TowerId == Rules.Core.Scenarios.DragonHunt.DragonId;
+
     // The model's type from the content ("Sharpshooter"), which picks its figure (graphics stage G3); null if unknown.
     public string? Type { get; init; }
 
-    public string Where => TowerId is not null ? $"on the tower ({BoardScene.Inch(Standing)} up)" : HighGround ? "on high ground" : "on the ground";
+    public string Where => OnDragon ? "on the Dragon" : TowerId is not null ? $"on the tower ({BoardScene.Inch(Standing)} up)" : HighGround ? "on high ground" : "on the ground";
 }
 
 // Trench Warfare's Mine Markers still on the table (p. 162). Known says what this seat knows: the attacker sees only
@@ -309,6 +312,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             };
         }).ToList();
         var models = new List<ModelShape>();
+        var now = Rules.Core.TurnSequence.TableNow(state)!;
         // On the table: a position, Down models included (a Down model still has a base, p. 36), as Rules.Core's Board does.
         var bodies = new List<ModelShape>();
         foreach (var model in state.Models)
@@ -323,14 +327,15 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             // On a tower: the tower's own height (towers proposal, stage T4); on another platform: its display height.
             var tower = Towers.TowerAt(field, at);
             // In a trench: its floor, below the ground (trench-maps stage S3; the rules' own test, U81).
-            var standing = tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
+            var standing = Mounts.At(now, at) is { } mount ? TableRect.Inches(mount.Height)
+                : tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
                 : level.Level == ModelLevel.High && field.Terrain.FirstOrDefault(t => t.Id == level.PlatformId) is { } platform ? DisplayHeight.Of(platform.Profile)
                 : Trenches.Of(field, body) is not null ? -TableRect.Inches(field.TrenchDepth!.Value)
                 : 0;
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { TowerId = tower?.Id, Type = names.TypeOf(model.Id) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {

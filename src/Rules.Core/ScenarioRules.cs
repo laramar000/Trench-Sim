@@ -199,6 +199,7 @@ public sealed record ScenarioRules(
             "The Dragon arrives at the start of Turn 2. After each activation a D6: on a 6 it acts; it acts at least once a Turn.",
             "It goes for the closest model that attacked it, else the closest; flies up to 10\"; bites and tail-swipes within 1\", or breathes fire within 10\".",
             "Attack it with a Shoot or Fight ACTION. Armour -3, -1 INJURY DICE. Three Out of Action results only mark it (4 VP each); then it counts them as Down until it holds 6 BLOOD MARKERS; then it can be slain (6 VP).",
+            "Climb onto it by ending a move with the whole base on it (Difficult ground). Up there every Success Roll is Risky, attacks on it get +1 DICE and lose the -1 INJURY DICE, and it cannot attack you. When it moves you go with it, then roll to hold on.",
             "1 VP per enemy model you take Out of Action, at most 4 a Turn.",
             DeedsLine(setup),
         ],
@@ -207,7 +208,7 @@ public sealed record ScenarioRules(
             "A warband with no model on the battlefield, or that flees, loses at once.",
         ],
         [
-            "The Dragon flies over terrain and cannot be climbed; blasts do not catch it (U194).",
+            "The Dragon flies over terrain; blasts do not catch it (U194). Its back is 3\" up (U196).",
             DeedsCounted,
         ]);
 

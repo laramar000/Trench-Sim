@@ -85,9 +85,13 @@ internal static class Board
         if (dragon is { } at)
         {
             terrain = terrain.Concat(CircleBands(at, Scenarios.DragonHunt.Radius.Thousandths)
-                .Select((f, i) => new TerrainBlock($"{Scenarios.DragonHunt.DragonId}-{i + 1}", f, TerrainProfile.Cover, TerrainKind.Impassable)));
+                .Select((f, i) => new TerrainBlock($"{Scenarios.DragonHunt.DragonId}-{i + 1}", f, TerrainProfile.Cover, TerrainKind.Difficult)));
         }
-        var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround, Pits = [.. field.Pits, .. pits] }, scenario.ObjectiveIds);
+        var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones)
+        {
+            SlowGround = field.SlowGround, Pits = [.. field.Pits, .. pits],
+            Mounts = dragon is { } on ? [new Mount(Scenarios.DragonHunt.DragonId, on, Scenarios.DragonHunt.Radius, Scenarios.DragonHunt.Back)] : [],
+        }, scenario.ObjectiveIds);
         cache.Tables = (cache.Tables.Count > 64 ? ImmutableDictionary<string, Scenario>.Empty : cache.Tables).SetItem(key, table);
         return table;
     }
@@ -346,8 +350,14 @@ internal static class Board
     // blocked there is nowhere to fall to (Landing null). Null when the model is not by a ledge.
     public static readonly Length LedgeReach = Length.Inch;
 
-    public static (TerrainBlock Tower, Point2? Landing)? LedgeOf(MatchState state, ModelState model)
+    public static (string Id, Length Height, Point2? Landing)? LedgeOf(MatchState state, ModelState model)
     {
+        // U196: on the Dragon's back a model is always by the edge; it falls to the nearest clear ground around it.
+        if (Scenarios.DragonHunt.Rides(state, model))
+        {
+            var mount = ScenarioOf(state)!.Battlefield.Mounts[0];
+            return (mount.Id, mount.Height, BesideMount(state, model, mount));
+        }
         if (model.Position is not { } at || ScenarioOf(state) is not { } scenario || Towers.TowerAt(scenario.Battlefield, at) is not { } tower
             || state.Setup!.ProfileOf(model.Id) is not { } profile)
         {
@@ -372,10 +382,22 @@ internal static class Board
             var body = new ModelBody(model.Id.Value, side.Landing, radius);
             if (Placement.Check(scenario.Battlefield, body, others).IsLegal)
             {
-                return (tower, side.Landing);
+                return (tower.Id, tower.Climb!.Height, side.Landing);
             }
         }
-        return (tower, null);
+        return (tower.Id, tower.Climb!.Height, null);
+    }
+
+    private static Point2? BesideMount(MatchState state, ModelState model, Mount mount)
+    {
+        var field = ScenarioOf(state)!.Battlefield;
+        var others = AllBodies(state, model.Id);
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        var ring = (mount.Radius + profile.BaseRadius).Thousandths + 3;
+        return Enumerable.Range(0, Charging.Contacts).Select(j => Charging.RingPoint(mount.Centre, ring, j))
+            .OrderBy(p => ExactMath.DistanceSquared(p, model.Position!.Value))
+            .Where(p => Placement.Check(field, new ModelBody(model.Id.Value, p, profile.BaseRadius), others).IsLegal)
+            .Select(p => (Point2?)p).FirstOrDefault();
     }
 
     // Rules 1.1 (U161): Left-Hand Path: the model reappears within 24" of where it stands (centre to centre), set up as any

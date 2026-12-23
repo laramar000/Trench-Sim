@@ -56,6 +56,8 @@ public enum GloriousDeed
     FireWithFire,          // Scenario VI: a FIRE, GAS or SHRAPNEL attack puts 2 BLOOD MARKERS on the Dragon (U194)
     SkewedPriorities,      // Scenario VI: beside the Dragon, a melee takes out an enemy that is beside it too
     TheOtherDragon,        // Scenario VI: an enemy ELITE LEADER is taken Out of Action
+    DragonSlayer,          // Scenario VI: a model on the Dragon takes it Out of Action in melee, 2 VP (U196)
+    OffMyBack,             // Scenario VI: a model on the Dragon is taken Down by an enemy and falls off (U196)
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

@@ -64,6 +64,10 @@ public static class SightHeights
             var top = TopOf(platform);
             return top > body.Elevation ? top : body.Elevation;
         }
+        if (body.Elevation == Length.Zero && Mounts.At(battlefield, body.Centre) is { } mount)
+        {
+            return mount.Height;
+        }
         if (body.Elevation == Length.Zero && Trenches.Of(battlefield, body) is not null)
         {
             return Length.Zero - battlefield.TrenchDepth!.Value;

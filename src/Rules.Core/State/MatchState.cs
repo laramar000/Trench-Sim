@@ -621,7 +621,11 @@ public sealed record PitFall(ModelId Model, string Pit, Length Drop, ModelId? Ca
 public sealed record Foresight(ModelId Target, InjuryRollResult Injury, bool Asked = false, bool Cloaked = false, bool ProudAsked = false, bool Proud = false);
 
 // U175: a model taken Down within 1" of a ledge, owed its ledge Success Roll; Cause is the enemy model that took it Down.
-public sealed record LedgeOwed(ModelId Model, ModelId? Cause);
+public sealed record LedgeOwed(ModelId Model, ModelId? Cause)
+{
+    // U196: the Dragon it stands on has moved: it rolls standing.
+    public bool Thrown { get; init; }
+}
 
 // U175: a ledge Fall of 3" or more, owed its Injury Roll. OnObjective: the tower it fell from is an Objective (Back to the
 // Mud).

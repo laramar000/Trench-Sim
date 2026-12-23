@@ -41,7 +41,7 @@ public static class Deeds
         [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall];
 
     // U194: Scenario VI, Dragon Hunt (rules 1.1); Dragon Slayer and Off My Back need climbing onto it.
-    private static readonly ImmutableArray<GloriousDeed> DragonDeeds = [GloriousDeed.FireWithFire, GloriousDeed.SkewedPriorities, GloriousDeed.TheOtherDragon];
+    private static readonly ImmutableArray<GloriousDeed> DragonDeeds = [GloriousDeed.FireWithFire, GloriousDeed.SkewedPriorities, GloriousDeed.TheOtherDragon, GloriousDeed.DragonSlayer, GloriousDeed.OffMyBack];
 
     // U193: Scenario V, Armoured Train (rules 1.1).
     private static readonly ImmutableArray<GloriousDeed> TrainDeeds =
@@ -59,10 +59,10 @@ public static class Deeds
     public const int VictoryPoints = 1;
 
     // The Victory Points a deed gives: 1, and 1 more for Elite Hunter, Personal Revenge and Risk It All and 2 more for Trench Raider
-    // (Fields of Glory, p. 186, the only scenario these deeds are in).
+    // (Fields of Glory, p. 186), 1 more for Dragon Slayer (Dragon Hunt, U196).
     public static int PointsFor(GloriousDeed deed) => deed switch
     {
-        GloriousDeed.EliteHunter or GloriousDeed.PersonalRevenge or GloriousDeed.RiskItAll => VictoryPoints + 1,
+        GloriousDeed.EliteHunter or GloriousDeed.PersonalRevenge or GloriousDeed.RiskItAll or GloriousDeed.DragonSlayer => VictoryPoints + 1,
         GloriousDeed.TrenchRaider => VictoryPoints + 2,
         _ => VictoryPoints,
     };
@@ -116,6 +116,8 @@ public static class Deeds
         GloriousDeed.FireWithFire => "Fire With Fire",
         GloriousDeed.SkewedPriorities => "Skewed Priorities",
         GloriousDeed.TheOtherDragon => "The Other Dragon",
+        GloriousDeed.DragonSlayer => "Dragon Slayer",
+        GloriousDeed.OffMyBack => "Off My Back",
         GloriousDeed.Sniper => "Sniper",
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
@@ -171,6 +173,8 @@ public static class Deeds
         GloriousDeed.FireWithFire => "a FIRE, GAS or SHRAPNEL attack puts 2 BLOOD MARKERS on the Dragon",
         GloriousDeed.SkewedPriorities => "within 1\" of the Dragon, your melee takes out an enemy that is within 1\" of it too",
         GloriousDeed.TheOtherDragon => "an enemy ELITE LEADER is taken Out of Action",
+        GloriousDeed.DragonSlayer => "your model on the Dragon's back takes it Out of Action in melee (2 VP)",
+        GloriousDeed.OffMyBack => "your model takes one on the Dragon's back Down, and it falls off",
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
@@ -359,6 +363,14 @@ public static class Deeds
             && after.Dragon!.Markers - before.Dragon!.Markers >= 2)
         {
             Complete(GloriousDeed.FireWithFire, after.FindModel(burnt.Model)!.Seat, burnt.Model);
+        }
+        if (e is DragonAttacked { Kind: AttackKind.Melee } slew && after.Dragon!.Slain && !before.Dragon!.Slain && DragonHunt.Rides(before, before.FindModel(slew.Model)!))
+        {
+            Complete(GloriousDeed.DragonSlayer, after.FindModel(slew.Model)!.Seat, slew.Model);
+        }
+        if (e is LedgeRolled { Landing: not null } slid && DragonHunt.Rides(before, before.FindModel(slid.Model)!) && before.LedgesOwed[0].Cause is { } unseater)
+        {
+            Complete(GloriousDeed.OffMyBack, after.FindModel(unseater)!.Seat, unseater);
         }
         if (DragonHunt.Is(after.Setup) && e is InjuryRolled felled && after.FindModel(felled.Target) is { Status: ModelStatus.OutOfAction } gone2
             && before.FindModel(felled.Target) is { Status: not ModelStatus.OutOfAction } stood2 && after.FindModel(felled.Attacker) is { } slayer && slayer.Seat != gone2.Seat)

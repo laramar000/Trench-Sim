@@ -419,6 +419,17 @@ public static class Reducer
         Require(dragon.Acting && !dragon.Moved && dragon.Blows.IsEmpty, "The Dragon moves once in an activation.");
         var (to, crushed) = DragonHunt.Flight(state);
         Require(e.To == to && e.Crushed.SequenceEqual(crushed), "The Dragon flies straight at its prey.");
+        // U196: the models on its back go with it, and each then rolls to hold on.
+        var riders = DragonHunt.Riders(state);
+        var (dx, dy) = (e.To.X - dragon.At.X, e.To.Y - dragon.At.Y);
+        if (e.To != dragon.At)
+        {
+            foreach (var rider in riders)
+            {
+                state = TurnRules.WithModel(state, rider with { Position = new Point2(rider.Position!.Value.X + dx, rider.Position.Value.Y + dy) });
+            }
+            state = state with { LedgesOwed = [.. state.LedgesOwed.IsDefault ? [] : state.LedgesOwed, .. riders.Select(r => new LedgeOwed(r.Id, null) { Thrown = true })] };
+        }
         // After attacking first it looks for new prey to move to.
         return state with { Dragon = dragon with { At = e.To, Moved = true, Blows = e.Crushed.Select(m => new DragonBlow(m, DragonHit.Crushed)).ToImmutableArray() } };
     }
@@ -460,14 +471,16 @@ public static class Reducer
     {
         Require(state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null, "Only the active model attacks the Dragon.");
         var attacker = state.FindModel(e.Model)!;
-        Require(DragonHunt.AttackRefusal(state, attacker, e.Kind, e.Weapon) is null && e.Check.NetDice == DragonHunt.AttackDiceFor(state, attacker, e.Kind, e.Weapon),
+        Require(DragonHunt.AttackRefusal(state, attacker, e.Kind, e.Weapon) is null && e.Check.NetDice == DragonHunt.AttackDiceFor(state, attacker, e.Kind, e.Weapon)
+            && e.Check.Risky == DragonHunt.RiskyAttack(state, e.Model, state.Setup!.ProfileOf(e.Model)!.Using(e.Kind, e.Weapon), e.Kind),
             "That attack on the Dragon is not allowed.");
         var dragon = state.Dragon!;
         var next = state with
         {
             Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
             ShotWeapon = e.Kind == AttackKind.Ranged ? e.Weapon : state.ShotWeapon,
-            ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
+            MustEndActivation = e.Check.RiskyFailure && RiskyEnds(state, e.Model),
+            ReloadEnds = !(e.Check.RiskyFailure && RiskyStops(state, e.Model)) && e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
         };
         dragon = dragon with { Attackers = dragon.Attackers.RemoveAll(a => a.Model == e.Model).Add(new DragonAttacker(e.Model, state.Turn)) };
         var points = 0;
@@ -1073,6 +1086,15 @@ public static class Reducer
             Require(fits, $"A commanded Chain Fiend takes only the {order} ACTION it was given, then the caster goes on.");
         }
 
+        // What an attack or a move caused on the ground is settled before anything the attack itself leaves owed (a failed
+        // Risky roll, RELOAD, a Time Slip), as Advance does it: a ledge roll and its Fall, a toppled Field Shrine, an
+        // explosion, a pit. Each event's own handler checks that it is due.
+        if (state.InProgress is null && state.Pending is null
+            && e is LedgeRolled or ModelFell or ShrineToppled or GasExploded or ExplosionInjury or PitInjured or PitReacted)
+        {
+            return;
+        }
+
         // Rules 1.1 (U147): a successful Puppet Master: the D6, its player's choice, then the move.
         if (state.Puppet is { } pull)
         {
@@ -1228,7 +1250,7 @@ public static class Reducer
             return OutcomeReason.OpponentFled;
         }
         var scenario = Board.ScenarioOf(state);
-        if (scenario is not null && state.Phase == Phase.Activation
+        if (scenario is not null && Fighting(state)
             && (!HasModelOnBattlefield(state, Seat.One) || !HasModelOnBattlefield(state, Seat.Two)))
         {
             return OutcomeReason.AllEnemiesOutOfAction;
@@ -1239,6 +1261,11 @@ public static class Reducer
         }
         return null;
     }
+
+    // When a warband can lose its last model: the Activation Phase, and in Dragon Hunt the Morale Phase, where the Dragon may
+    // still act.
+    private static bool Fighting(MatchState state) =>
+        state.Phase == Phase.Activation || DragonHunt.Is(state.Setup) && state.Phase == Phase.Morale && !state.TurnEnded;
 
     // Decide asks the opponent about Blood Markers whenever the model whose markers count has any and nobody has been
     // asked yet for this roll (pp. 27-28): before a Success Roll the rolling model's opponent, before an Injury Roll
@@ -1802,7 +1829,7 @@ public static class Reducer
                     "A winner by elimination needs a warband with no models on the battlefield once the reinforcements are in.");
                 break;
             case OutcomeReason.AllEnemiesOutOfAction:
-                Require(scenario is not null && e.Winner is { } victor && state.Phase == Phase.Activation
+                Require(scenario is not null && e.Winner is { } victor && Fighting(state)
                     && !HasModelOnBattlefield(state, victor.Opponent()) && HasModelOnBattlefield(state, victor),
                     "A winner by elimination needs a warband with no models left on the battlefield.");
                 break;
@@ -2048,7 +2075,7 @@ public static class Reducer
         Require(!progress.BlastQueue.IsDefaultOrEmpty && e.Target == progress.BlastQueue[0] && e.StoodUp.IsEmpty && e.Removed == 0,
             "The Living Battering Ram rolls against each model within 1\" in turn.");
         var target = state.FindModel(e.Target!.Value)!;
-        Require(!e.Check.Risky && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
+        Require(e.Check.Risky == DragonHunt.Rides(state, state.FindModel(e.Model)!) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
             "The Living Battering Ram's roll is a plain Success Roll, -1 DICE against a base of 40 mm or larger.");
         var rest = progress.BlastQueue.RemoveAt(0);
         var next = state with { InProgress = rest.IsEmpty ? null : progress with { BlastQueue = rest } };
@@ -2142,7 +2169,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
+        DragonHunt.Rides(state, model) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -3024,7 +3051,7 @@ public static class Reducer
         {
             return owed.IsEmpty ? next : next with { LedgesOwed = [] };
         }
-        var kept = owed.Where(o => next.FindModel(o.Model) is { Status: ModelStatus.Down, Position: not null } m && Board.LedgeOf(next, m) is not null).ToImmutableArray();
+        var kept = owed.Where(o => next.FindModel(o.Model) is { Position: not null } m && (m.Status == ModelStatus.Down || o.Thrown && m.Status == ModelStatus.Standing) && Board.LedgeOf(next, m) is not null).ToImmutableArray();
         if (e is not LedgeRolled)
         {
             foreach (var model in next.Models)
@@ -3073,11 +3100,10 @@ public static class Reducer
         {
             return rest;
         }
-        var tower = ledge.Value.Tower;
         var moved = TurnRules.WithModel(rest, model with { Position = landing });
-        var drop = tower.Climb!.Height;
+        var (from, drop) = (ledge.Value.Id, ledge.Value.Height);
         return drop >= Towers.FallHeight
-            ? moved with { LedgeFall = new LedgeFall(model.Id, tower.Id, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(tower.Id)) }
+            ? moved with { LedgeFall = new LedgeFall(model.Id, from, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(from)) }
             : moved;
     }
 
@@ -3456,7 +3482,7 @@ public static class Reducer
     {
         var progress = state.InProgress!;
         var profile = AttackProfile(state, progress);
-        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         var turned = progress with
         {
@@ -3528,7 +3554,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(progress.Actor)!;
         var profile = AttackProfile(state, progress);
-        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (check.Outcome == SuccessOutcome.Failure && profile.RangedWeaponBlast > 0 && (profile.RangedWeaponKeywords & WeaponKeywords.Scatter) != 0)
         {
@@ -4185,7 +4211,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(e.Attacker)!;
         var fighter = AttackProfile(state, progress);
-        Require(e.Check.Risky == AttackDice.Risky(fighter, AttackKind.Melee) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(e.Check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, fighter, AttackKind.Melee) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (e.Check.Outcome == SuccessOutcome.Failure)
         {
