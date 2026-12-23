@@ -1,4 +1,5 @@
 import { Board } from './board';
+import { firstVisitGuide } from './guide';
 import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Ui } from './ui';
@@ -41,7 +42,7 @@ async function main(): Promise<void> {
   let view!: PlayView;
   let chrome: Chrome | undefined;
   const sounds = new Sounds();
-  let heardSeq = -1, wasMyMove = false;
+  let heardSeq = -1, wasMyMove = false, heardTurn = '';
   const baseTitle = document.title;
   let sceneKey = '';
   let fitted = false;
@@ -58,6 +59,10 @@ async function main(): Promise<void> {
     const newest = v.log.length ? v.log[v.log.length - 1].seq : -1;
     if (heardSeq >= 0 && newest - heardSeq <= 20) for (const l of v.log) if (l.seq > heardSeq && l.sound) sounds.play(l.sound);
     heardSeq = newest;
+    // The horn for a new turn (not the one a first view brings).
+    const turn = /Turn \d+/.exec(v.turn)?.[0] ?? '';
+    if (turn && heardTurn && turn !== heardTurn) sounds.play('Turn');
+    heardTurn = turn || heardTurn;
     const mine = v.yourMove && !v.ended && !!v.seat && online;
     const away = document.hidden || !document.hasFocus();
     if (mine && !wasMyMove && away) sounds.play('YourMove');
@@ -65,6 +70,7 @@ async function main(): Promise<void> {
     wasMyMove = mine;
     // The new events' beats, before the redraw: the redraw poses models from them at once.
     board.animator.schedule(v.anim);
+    sounds.schedule(v.anim, board.animator.timeScale);
     if (v.scene) {
       const key = JSON.stringify(v.scene);
       if (key !== sceneKey) {
@@ -109,7 +115,7 @@ async function main(): Promise<void> {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
-      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') board.animator.finish();
+      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); }
       return render(parseView(await host.PlayAct(JSON.stringify(a))));
     });
     queue = next.catch(() => undefined);
@@ -132,7 +138,7 @@ async function main(): Promise<void> {
     if (started !== 'ok') return started;
     board.reset();
     applySpeed();
-    heardSeq = -1; wasMyMove = false;
+    heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.remove('online');
     sceneKey = '';
     fitted = false;
@@ -141,6 +147,7 @@ async function main(): Promise<void> {
     menu.hide();
     chrome?.setOpen(null);
     playing = true;
+    sounds.inMatch = true;
     document.body.classList.add('playing');
     await render(parseView(host.PlayView()));
     return null;
@@ -153,7 +160,7 @@ async function main(): Promise<void> {
   const enterMatch = async (): Promise<void> => {
     board.reset();
     applySpeed();
-    heardSeq = -1; wasMyMove = false;
+    heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.add('online');
     sceneKey = '';
     fitted = false;
@@ -161,6 +168,7 @@ async function main(): Promise<void> {
     chrome?.setOpen(null);
     online = true;
     playing = true;
+    sounds.inMatch = true;
     document.body.classList.add('playing');
     await render(parseView(host.PlayView()));
   };
@@ -197,6 +205,7 @@ async function main(): Promise<void> {
     leave: () => {
       if (online) leaveOnline();
       playing = false;
+      sounds.inMatch = false;
       document.body.classList.remove('playing');
       menu.show('home');
     },
@@ -208,7 +217,10 @@ async function main(): Promise<void> {
     setAnimationSpeed(speedChoice.value);
     applySpeed();
     board.animator.finish();
+    sounds.stop();
   });
+  // A soft click for every button (when sound is on).
+  document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest?.('button')) sounds.play('Click'); });
 
   // The action bar stands above the head of the model it belongs to (and the attack menu above the bar), kept on the page.
   const barEl = document.getElementById('bar')!, combatEl = document.getElementById('combat')!;
@@ -329,6 +341,7 @@ async function main(): Promise<void> {
     if (problem) throw new Error(problem);
   } else {
     menu.show('home');
+    firstVisitGuide();
   }
   status.classList.add('done');
 }

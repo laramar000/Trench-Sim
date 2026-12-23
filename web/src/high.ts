@@ -8,6 +8,14 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 
 export const SUN = new THREE.Vector3(-20, 40, 10).normalize();
 
+/**
+ * The phone tier of High (a touch screen): the same sky, materials and sun shadows, but drawn straight to the screen
+ * (no velocity, occlusion, anti-aliasing, motion blur, bloom or soft focus passes: about half the work), without the
+ * derived normal and roughness maps, with a smaller shadow map. docs/rendering.md has the measurements.
+ */
+export const phoneTier = window.matchMedia('(pointer: coarse)').matches;
+export const phone = { pixelRatio: 1.5, shadowSize: 1024, shadowType: THREE.PCFShadowMap as THREE.ShadowMapType };
+
 /** An overcast, smoke-brown sky with a low warm sun, in real brightness ratios: what the materials are lit and mirrored by. */
 export function sky(renderer: THREE.WebGLRenderer): THREE.Texture {
   const w = 256, h = 128, data = new Float32Array(w * h * 4);
@@ -84,7 +92,7 @@ function surfaceGrain(): { normal: THREE.DataTexture; roughness: THREE.DataTextu
   return (grain = maps(height, s, s, 2.6, (v) => 0.72 + (0.5 - v) * 0.5));
 }
 
-interface Painted { normal: THREE.Texture; roughness: THREE.Texture; glow: THREE.Texture | null }
+interface Painted { normal: THREE.Texture | null; roughness: THREE.Texture | null; glow: THREE.Texture | null }
 const painted = new Map<THREE.Texture, Painted | null>();
 
 /** Normal, roughness and glow maps read out of a painted texture: its light strokes stand proud, its bright metal shines. */
@@ -107,7 +115,7 @@ function fromPainting(source: THREE.Texture): Painted | null {
       // A texel whose alpha is under 0.75 glows (the figure builder's mark).
       if (px[i * 4 + 3] < 190 && px[i * 4 + 3] > 0) { glow.set(px.subarray(i * 4, i * 4 + 3), i * 4); glows = true; }
     }
-    const m = maps(height, w, h, 1.4, (v) => 0.85 - v * 0.45);
+    const m = phoneTier ? { normal: null, roughness: null } : maps(height, w, h, 1.4, (v) => 0.85 - v * 0.45);
     let g: THREE.DataTexture | null = null;
     if (glows) {
       g = new THREE.DataTexture(glow, w, h, THREE.RGBAFormat);
@@ -126,11 +134,11 @@ function fromPainting(source: THREE.Texture): Painted | null {
 
 export function standard(map: THREE.Texture | null, from: { color?: THREE.Color; vertexColors?: boolean; transparent?: boolean; opacity?: number; side?: THREE.Side; depthWrite?: boolean }): THREE.MeshStandardMaterial {
   const detail = map ? fromPainting(map) : null;
-  const flat = detail ?? surfaceGrain();
+  const flat = phoneTier ? { normal: null, roughness: null } : detail ?? surfaceGrain();
   const m = new THREE.MeshStandardMaterial({
     map, color: from.color?.clone() ?? new THREE.Color(1, 1, 1), vertexColors: from.vertexColors ?? false,
     transparent: from.transparent ?? false, opacity: from.opacity ?? 1, side: from.side ?? THREE.FrontSide, depthWrite: from.depthWrite ?? true,
-    normalMap: flat.normal, roughnessMap: flat.roughness, roughness: 1, metalness: 0.06,
+    normalMap: flat.normal, roughnessMap: flat.roughness, roughness: phoneTier ? 0.85 : 1, metalness: 0.06,
   });
   m.normalScale.setScalar(detail ? 0.6 : 0.8);
   if (detail?.glow) { m.emissive.set(1, 1, 1); m.emissiveMap = detail.glow; m.emissiveIntensity = 3; }
@@ -156,11 +164,13 @@ export function upgrade(group: THREE.Object3D): void {
   group.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const old = o.material as THREE.Material;
+    // The phone tier has no linear-light passes, so flat marks (rings, zones) keep their own colour as in Classic.
+    if (phoneTier && old instanceof THREE.MeshBasicMaterial) old.toneMapped = false;
     // Light adds up differently in High, so a faint flat tint would glare: hold it to the Classic strength.
-    if (old instanceof THREE.MeshBasicMaterial && old.transparent && old.opacity <= 0.2 && !old.userData.dimmed) { old.opacity *= 0.4; old.userData.dimmed = true; }
+    if (!phoneTier && old instanceof THREE.MeshBasicMaterial && old.transparent && old.opacity <= 0.2 && !old.userData.dimmed) { old.opacity *= 0.4; old.userData.dimmed = true; }
     if (old instanceof THREE.MeshLambertMaterial) {
       // A see-through wash (a zone, a cloud) is a mark, not a surface: it stays flat and takes no light.
-      if (old.transparent) { o.material = new THREE.MeshBasicMaterial({ map: old.map, color: old.color.clone().multiplyScalar(0.55), transparent: true, opacity: old.opacity * 0.85, side: old.side, depthWrite: old.depthWrite }); return; }
+      if (old.transparent) { o.material = new THREE.MeshBasicMaterial({ map: old.map, color: old.color.clone().multiplyScalar(phoneTier ? 0.85 : 0.55), transparent: true, opacity: old.opacity * (phoneTier ? 1 : 0.85), side: old.side, depthWrite: old.depthWrite }); return; }
       if (!old.map) boxUv(o.geometry);
       o.material = standard(old.map, old);
     }
@@ -322,6 +332,8 @@ export class Pipeline {
   private last = 0;
   /** How far from the camera (inches, along its view) to keep sharp, or null for everything sharp. Set by the aim view. */
   focus: number | null = null;
+  /** Set by the measuring script only: called after each pass, so each one can be timed. */
+  mark: ((pass: string) => void) | null = null;
   private readonly finish = pass(finish, { colourTex: { value: null }, frame: { value: 0 } }, true);
   private readonly motion = new THREE.ShaderMaterial({
     vertexShader: velocityVertex, fragmentShader: velocityFragment, side: THREE.DoubleSide,
@@ -337,6 +349,7 @@ export class Pipeline {
   constructor(private readonly renderer: THREE.WebGLRenderer) {}
 
   resize(): void {
+    if (phoneTier) { this.fresh = true; return; }   // nothing is drawn off screen
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const w = size.x, h = size.y;
     for (const t of [this.colour, this.velocity, this.ao, this.moved, ...this.history]) t?.dispose();
@@ -426,6 +439,15 @@ export class Pipeline {
   /** `moving` is whether anything on the table is changing; when it and the camera are still, shadows and motion are not redrawn. */
   render(scene: THREE.Scene, camera: THREE.PerspectiveCamera, moving: boolean): void {
     const r = this.renderer, [jx, jy] = JITTER[this.frame % JITTER.length];
+    if (phoneTier) {
+      r.shadowMap.autoUpdate = false;
+      if (this.fresh || moving) r.shadowMap.needsUpdate = true;
+      r.setRenderTarget(null);
+      r.render(scene, camera);
+      this.mark?.('scene and shadows');
+      this.fresh = false;
+      return;
+    }
     const w = this.colour.width, h = this.colour.height;
     camera.updateMatrixWorld();
     const steady = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -441,6 +463,7 @@ export class Pipeline {
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     r.setRenderTarget(this.colour);
     r.render(scene, camera);
+    this.mark?.('scene and shadows');
     this.occlusion.uniforms.depthTex.value = this.colour.depthTexture;
     this.occlusion.uniforms.projection.value.copy(camera.projectionMatrix);
     this.occlusion.uniforms.unproject.value.copy(camera.projectionMatrixInverse);
@@ -451,9 +474,11 @@ export class Pipeline {
     if (!still || !this.cleared) this.velocities(scene, camera, steady);
     this.cleared = still;
     this.previous.copy(steady);
+    this.mark?.('velocity');
 
     // 3. contact shading, anti-aliasing, motion blur, bloom, then film
     this.run(this.occlusion, this.ao);
+    this.mark?.('occlusion');
     const [into, from] = [this.history[this.frame % 2], this.history[(this.frame + 1) % 2]];
     this.resolve.uniforms.colourTex.value = this.colour.texture;
     this.resolve.uniforms.aoTex.value = this.ao.texture;
@@ -461,15 +486,19 @@ export class Pipeline {
     this.resolve.uniforms.historyTex.value = from.texture;
     this.resolve.uniforms.keep.value = this.fresh ? 0 : 0.88;
     this.run(this.resolve, into);
+    this.mark?.('anti-aliasing');
     this.blur.uniforms.colourTex.value = into.texture;
     this.blur.uniforms.velocityTex.value = this.velocity.texture;
     this.run(this.blur, this.moved);
+    this.mark?.('motion blur');
     // after anti-aliasing, so the blur never goes into the history it builds on
     const picture = this.soft(this.moved, camera);
     this.bloom.render(r, null as unknown as THREE.WebGLRenderTarget, picture, 0, false);
+    this.mark?.('bloom');
     this.finish.uniforms.colourTex.value = picture.texture;
     this.finish.uniforms.frame.value = this.frame % 60;
     this.run(this.finish, null);
+    this.mark?.('tone, vignette, grain');
     this.frame++;
     this.fresh = false;
   }

@@ -6,7 +6,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
-import { Pipeline, SUN, sky, standard, upgrade } from './high';
+import { Pipeline, SUN, phone, phoneTier, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
 import { photographedSky, type Sky } from './sky';
 import { mud, mudMaterial } from './ground';
@@ -156,18 +156,19 @@ export class Board {
   private look(): void {
     const high = this.high;
     // Classic supersamples from 1.5x; High anti-aliases over time, so it draws at the screen's own size up to 1.5x.
-    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.5) : Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
+    this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, phoneTier ? phone.pixelRatio : 1.5) : Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
     this.renderer.toneMapping = high ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = high;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = phoneTier ? phone.shadowType : THREE.PCFSoftShadowMap;
     this.environment ??= high ? sky(this.renderer) : null;
     this.stage.environment = high ? this.photo?.environment ?? this.environment : null;
     this.stage.environmentIntensity = 0.85;
     this.ambient.intensity = high ? 0 : 1.6;
     this.sun.intensity = high ? 2.6 : 2.2;
     this.sun.castShadow = high;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    const shadow = phoneTier ? phone.shadowSize : 2048;
+    this.sun.shadow.mapSize.set(shadow, shadow);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.backdrop();
