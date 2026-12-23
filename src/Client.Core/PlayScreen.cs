@@ -495,7 +495,7 @@ public sealed class PlayScreen
     // The end of the match (stage U6): the result large and coloured, the scores and why; under Details the result line, the final hash, the summary.
     private ResultView? ResultOf(ScreenState snap)
     {
-        var result = MatchResultView.Of(snap.State, snap.Seat, !_hot.IsOnline, snap.End);
+        var result = MatchResultView.Of(snap.State, snap.Seat, !_hot.IsOnline && _hot.Computer is null, snap.End);
         if (result is null)
         {
             return null;

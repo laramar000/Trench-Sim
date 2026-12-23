@@ -80,8 +80,9 @@ public static class Runner
         };
     }
 
+    // player: another player's commands for this state (the smarter computer player), or null to leave it to the bot.
     // setupOf: the match setup for the seated models (U169: another scenario); Claim No Man's Land when null.
-    public static SimResult Run(int seed, IReadOnlyList<Warband> warbands, int maxCommands = DefaultMaxCommands, Func<IEnumerable<SetupModel>, MatchSetup>? setupOf = null)
+    public static SimResult Run(int seed, IReadOnlyList<Warband> warbands, int maxCommands = DefaultMaxCommands, Func<IEnumerable<SetupModel>, MatchSetup>? setupOf = null, Func<MatchState, IEnumerable<Command>?>? player = null)
     {
         // Alternate which warband sits in which seat so both orders are exercised.
         var one = warbands[seed % 2 == 0 ? 0 : 1];
@@ -125,7 +126,7 @@ public static class Runner
             }
 
             var accepted = false;
-            foreach (var command in bot.Propose(state))
+            foreach (var command in player?.Invoke(state) ?? bot.Propose(state))
             {
                 var rollsBefore = dice.Rolls;
                 var hashBefore = StateHash.Compute(state);

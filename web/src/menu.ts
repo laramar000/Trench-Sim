@@ -19,6 +19,7 @@ const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test
 // Build Your Own Roster and Credits. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
+  computer?: boolean; // the computer plays Seat Two
   // Online (P8): one seat on a hosted server. An empty code hosts a match; a code joins it.
   // The open campaign's next match: the engine knows its scenario, map and forces.
   campaign?: boolean;
@@ -184,7 +185,8 @@ export class Menu {
       ${this.mapField(scenario, false)}
       <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
       <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
-      ${Menu.b('Start hot-seat', 'start', '', 'big primary', !blocked)}
+      ${Menu.b('Play against the computer', 'start-computer', '', 'big primary', !blocked)}
+      ${Menu.b('Start hot-seat', 'start', '', 'big', !blocked)}
       ${Menu.b('Online', 'go-online', '', 'big')}
       <p class="${note ? 'bad' : ''}" data-id="play-note">${esc(note)}</p>`;
   }
@@ -330,7 +332,7 @@ export class Menu {
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
       case 'random-map': this.rollMap(); this.draw(); break;
-      case 'start': void this.begin(); break;
+      case 'start': case 'start-computer': void this.begin(what === 'start-computer'); break;
       case 'hire': this.hiring = !this.hiring; this.draw(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
@@ -407,7 +409,7 @@ export class Menu {
     if (problem) { this.playNote = problem; this.draw(); }
   }
 
-  private async begin(): Promise<void> {
+  private async begin(computer: boolean): Promise<void> {
     const choices = playChoices();
     const text = (name: string) => (name ? savedRosters()[name] ?? '' : '');
     for (const name of [choices.one, choices.two]) {
@@ -415,7 +417,7 @@ export class Menu {
     }
     this.playNote = 'Starting the match…';
     this.draw();
-    const problem = await this.start({ scenario: choices.scenario, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two) });
+    const problem = await this.start({ scenario: choices.scenario, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two), computer });
     if (problem) { this.playNote = problem; this.draw(); }
   }
 }

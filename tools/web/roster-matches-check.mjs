@@ -55,7 +55,7 @@ try {
   for (const [a, b] of pairs) {
     const r = await page.evaluate(async ([ta, tb, scen]) => {
       const h = window.trenches.host;
-      const started = await h.GameStartWith(scen, 11, '', ta, tb);
+      const started = await h.GameStartWith(scen, 11, '', ta, tb, false);
       if (started !== 'ok') return { started: String(started).slice(0, 200) };
       const sent = await h.GameBot(400);
       const v = JSON.parse(h.PlayView());

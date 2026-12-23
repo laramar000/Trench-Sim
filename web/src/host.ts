@@ -20,7 +20,8 @@ export interface Host {
   MenuInfo(): string;
   RandomMap(scenario: string): string;
   MapPreview(scenario: string, map: string): string;
-  GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string): Promise<string>;
+  GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string, computer: boolean): Promise<string>;
+  GameComputer(): Promise<string>;
   RosterCheck(text: string, name: string): string;
   RosterView(): string;
   RosterAct(action: string): string;

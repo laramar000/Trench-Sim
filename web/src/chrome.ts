@@ -27,6 +27,7 @@ export interface ChromeDeps {
   act: (a: Record<string, unknown>) => void;
   view: () => PlayView | undefined;
   online: () => boolean;
+  versus: () => boolean;
   leave: () => void;
   sounds: Sounds;
 }
@@ -219,7 +220,7 @@ export class Chrome {
     // The Menu: every choice the rules offer now (the decisions have their own card in the middle), and the rest.
     const hints = v.hints.map((h) => `<button data-a='${esc(JSON.stringify({ a: 'hint', i: h.index })).replace(/'/g, '&#39;')}'>${esc(h.label)}</button>`).join('');
     const code = this.d.online() ? '<button data-go="copy">Copy code</button>' : '';
-    const seat = !this.d.online() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
+    const seat = !this.d.online() && !this.d.versus() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
     this.put('menubody',
       `${hints ? `<h4>All choices</h4>${hints}` : ''}` +
       `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button data-go="rules">Rules in this build (F1)</button><button id="tomenu" data-go="leave">Leave the match</button>`);

@@ -223,18 +223,36 @@ public static partial class Host
 
     // A hot-seat match from the menu: the chosen scenario and map, practice warbands or a saved roster (text) for each seat.
     [JSExport]
-    public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo)
+    public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo, bool computer)
     {
         try
         {
             _game = await WebGame.StartAsync(_recorder, scenario, seed, map.Length == 0 ? null : map,
                 rosterOne.Length == 0 ? null : rosterOne, rosterTwo.Length == 0 ? null : rosterTwo);
             _game.Speed = _speed;
+            if (computer)
+            {
+                _game.AgainstComputer(seed);
+            }
             return "ok";
         }
         catch (Exception problem)
         {
             return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    // Against the computer: lets it send one command. "sent", "wait" (the player's turn) or why it is stuck.
+    [JSExport]
+    public static async Task<string> GameComputer()
+    {
+        try
+        {
+            return _game is null ? "wait" : await _game.ComputerAsync();
+        }
+        catch (Exception problem)
+        {
+            return problem.GetType().Name + ": " + problem.Message;
         }
     }
 
