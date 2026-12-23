@@ -62,6 +62,20 @@ public class LedgeTests
     }
 
     [Fact]
+    [Trait("Rule", "U175 with RELOAD (p. 56): the ledge roll and the Fall come before the RELOAD gun's activation ends")]
+    public void ALedgeRollComesBeforeReloadEndsTheActivation()
+    {
+        var gun = Rifleman with { RangedWeaponKeywords = WeaponKeywords.Reload };
+        var play = HighGroundTests.Started(Map(), profile: gun);
+        play.Put(A(1), "14.4", "8.4").Put(B(1), "16.6", "16.6");
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        var events = play.Do(new Shoot(Seat.One, A(1), B(1)), 3, 4, 4, 4, 1, 1, 1, 1, 1, 1).Events.ToList();
+        var fell = events.IndexOf(events.OfType<ModelFell>().Single());
+        Assert.True(events.FindIndex(e => e is LedgeRolled) < fell);
+        Assert.True(fell < events.FindIndex(e => e is ActivationEnded { Reason: ActivationEndReason.Reload }));
+    }
+
+    [Fact]
     [Trait("Rule", "The High Ground p. 194: Back to the Mud: an enemy on an Objective Falls off it Out of Action")]
     public void AFallOffAnObjectiveOutOfActionIsBackToTheMud()
     {

@@ -37,7 +37,7 @@ public class MapChoiceTests
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
         var random = MapChoices.All.Except(presets).ToList();
-        Assert.Equal([MapChoices.ClaimNoMansLand, MapChoices.TrenchWarfare], random.Select(m => m.ScenarioId));
+        Assert.Equal(MapBattlefields.Kinds, random.Select(m => m.Id[MapChoices.GeneratedPrefix.Length..]));
         Assert.All(random, m =>
         {
             Assert.True(MapGenerator.IsRequest(m.Id, out var kind), m.Id);
@@ -53,21 +53,15 @@ public class MapChoiceTests
     [Fact]
     public void ANameOffersThePresetsOfItsScenario()
     {
-        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
+        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land-towers"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
+        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("ranged").Select(m => m.Id));
         Assert.Equal(["dust", "broken-line", "generated-trench-warfare"], MapChoices.For("ranged-trench-warfare").Select(m => m.Id));
-        // U169, U171, U174, U176: Fields of Glory, Great War, The High Ground and Supply Raid have only their own maps so far
-        // (no other presets, no random map).
-        Assert.All(ContentNames.Choices.Where(c => !c.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.HuntForHeroesSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.DontBreatheSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.FromBelowSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.ArmouredTrainSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.DragonHuntSuffix, StringComparison.Ordinal)),
-            c => Assert.NotEmpty(MapChoices.For(c)));
-        Assert.Empty(MapChoices.For("melee-fields-of-glory"));
-        Assert.Empty(MapChoices.For("ranged-great-war"));
-        Assert.Empty(MapChoices.For("melee-high-ground"));
-        Assert.Empty(MapChoices.For("ranged-supply-raid"));
-        Assert.Empty(MapChoices.For("melee-relic-hunt"));
-        Assert.Empty(MapChoices.For("ranged-hunt-for-heroes"));
-        Assert.Empty(MapChoices.For("melee-dont-breathe"));
+        // Every name has exactly one random map, for its own scenario, which the server's generator makes.
+        Assert.All(ContentNames.Choices, c =>
+        {
+            var random = Assert.Single(MapChoices.For(c), m => MapChoices.IsRandom(m.Id));
+            Assert.Equal(MapChoices.GeneratedPrefix + MapChoices.RandomKindOf(c), random.Id);
+            Assert.Equal(MapChoices.ScenarioIdOf(c), random.ScenarioId);
+        });
     }
 }

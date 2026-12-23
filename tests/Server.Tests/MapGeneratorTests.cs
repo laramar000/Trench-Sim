@@ -37,7 +37,11 @@ public class MapGeneratorTests
         Assert.Equal((MapGenerator.TrenchLines, 42), (kind, seed));
         Assert.True(MapGenerator.TryParse("generated-trench-lines-v1-2147483647", out _, out seed));
         Assert.Equal(int.MaxValue, seed);
-        foreach (var bad in new[] { "generated-trench-lines-v2-42", "generated-trench-lines-v1-042", "generated-trench-lines-v1--1", "generated-trench-lines-v1-+1",
+        // Generator version 2 makes the random battlefields, one kind per scenario; Trench Warfare's id with either version is known.
+        Assert.Equal("generated-trench-warfare-v2-42", MapGenerator.IdOf(MapGenerator.TrenchWarfare, 42));
+        Assert.True(MapGenerator.TryParse("generated-trench-warfare-v1-42", out _, out _, out var version));
+        Assert.Equal(1, version);
+        foreach (var bad in new[] { "generated-trench-lines-v2-42", "generated-dragon-hunt-v1-42", "generated-dragon-hunt-v3-42", "generated-trench-lines-v1-042", "generated-trench-lines-v1--1", "generated-trench-lines-v1-+1",
             "generated-trench-lines-v1-", "generated-trench-lines-v1-1a", "generated-trench-lines-v1-2147483648", "generated-ruins-v1-1", "trench-warfare" })
         {
             Assert.False(MapGenerator.TryParse(bad, out _, out _), bad);
@@ -132,11 +136,11 @@ public class MapGeneratorTests
         Assert.Equal(nameof(ProtocolError.UnknownMap), Assert.IsType<Rejected>(two.LastAnswer).Code);
     }
 
-    // Stage S9: a thousand seeds of each kind, made in parallel (each map on its own; the result does not depend on order).
+    // Stage S9: a thousand seeds of each version 1 kind, made in parallel (each map on its own; the result does not depend on order).
     private static List<MapDefinition> Thousand(string kind)
     {
         var maps = new MapDefinition[1000];
-        Parallel.For(0, maps.Length, seed => maps[seed] = MapGenerator.Generate(kind, seed));
+        Parallel.For(0, maps.Length, seed => maps[seed] = MapGenerator.Generate(kind, seed, MapGenerator.Version));
         return [.. maps];
     }
 
@@ -206,12 +210,12 @@ public class MapGeneratorTests
     public void EachKindsFirstMapIsPinned()
     {
         // Pinned like the Trench Lines map: a change that moves any of them must come with a new Version.
-        Assert.Equal(PinnedClaim, RecordFormat.MapHash(MapGenerator.Generate(MapGenerator.ClaimNoMansLand, 1).ToScenario()));
-        Assert.Equal(PinnedTrenchWarfare, RecordFormat.MapHash(MapGenerator.Generate(MapGenerator.TrenchWarfare, 1).ToScenario()));
+        Assert.Equal(PinnedClaim, RecordFormat.MapHash(MapGenerator.Generate(MapGenerator.ClaimNoMansLand, 1, MapGenerator.Version).ToScenario()));
+        Assert.Equal(PinnedTrenchWarfare, RecordFormat.MapHash(MapGenerator.Generate(MapGenerator.TrenchWarfare, 1, MapGenerator.Version).ToScenario()));
         Assert.Equal(PinnedRuins, RecordFormat.MapHash(MapGenerator.Generate(MapGenerator.DecimatedRuins, 1).ToScenario()));
         foreach (var kind in MapGenerator.Kinds)
         {
-            var map = MapGenerator.Generate(kind, 77);
+            var map = MapGenerator.Generate(kind, 77, MapGenerator.Version);
             var again = MapFiles.Parse(MapFiles.ToJson(map), kind);
             Assert.Equal(RecordFormat.MapHash(map.ToScenario()), RecordFormat.MapHash(again.ToScenario()));
             Assert.Equal(map.RuinIds.AsEnumerable(), again.RuinIds.AsEnumerable());
@@ -236,7 +240,7 @@ public class MapGeneratorTests
         Assert.Equal(RecordFormat.MapHash(made.ToScenario()), RecordFormat.MapHash(created.Setup.Scenario!));
         Play.ToEnd(one, two, 1);
         var record = Assert.Single(recorder.Closed);
-        Assert.Equal("generated-claim-no-mans-land-v1-4242", record.Map);
+        Assert.Equal("generated-claim-no-mans-land-v2-4242", record.Map);
         Assert.Equal(RecordFormat.MapHash(made.ToScenario()), record.MapHash);
         // Trench Warfare takes its own random map and not Claim's.
         var three = harness.Connect();

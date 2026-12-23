@@ -2,7 +2,8 @@ namespace Client.Core;
 
 // Trench-maps stage S7: the preset maps a player can pick when creating a match, besides the map the scenario name
 // comes with. The server holds the maps (content/maps) and checks the pick (CreateMatch.Map, stage S5); this list only
-// offers them, and a test checks it matches the server's maps. Stage S9 adds a random map for each scenario.
+// offers them, and a test checks it matches the server's maps. Stage S9 adds a random map; since generator version 2
+// (Sim/MapBattlefields) every scenario has one, and the "-towers" matches have their own with climbable towers.
 public sealed record MapChoice(string Id, string Name, string ScenarioId);
 
 public static class MapChoices
@@ -20,6 +21,14 @@ public static class MapChoices
     public const string HuntForHeroes = "hunt-for-heroes";
     public const string DontBreathe = "dont-breathe";
 
+    // Claim No Man's Land on a random map that always has towers.
+    public const string ClaimWithTowers = ClaimNoMansLand + "-towers";
+
+    private static readonly string[] RandomKinds =
+    [
+        ClaimNoMansLand, ClaimWithTowers, TrenchWarfare, FieldsOfGlory, GreatWar, HighGround, SupplyRaid, RelicHunt, FromBelow, ArmouredTrain, DragonHunt, HuntForHeroes, DontBreathe,
+    ];
+
     public static IReadOnlyList<MapChoice> All { get; } =
     [
         new("ruined-village", "Ruined Village", ClaimNoMansLand),
@@ -28,8 +37,7 @@ public static class MapChoices
         new("dust", "Dust", TrenchWarfare),
         new("broken-line", "Broken Line", TrenchWarfare),
         // Trench-maps stage S9: the server makes a new map for each match; the record names the one it made.
-        new(GeneratedPrefix + ClaimNoMansLand, RandomName, ClaimNoMansLand),
-        new(GeneratedPrefix + TrenchWarfare, RandomName, TrenchWarfare),
+        .. RandomKinds.Select(k => new MapChoice(GeneratedPrefix + k, RandomName, k == ClaimWithTowers ? ClaimNoMansLand : k)),
     ];
 
     public const string GeneratedPrefix = "generated-";
@@ -50,12 +58,26 @@ public static class MapChoices
         : scenario.EndsWith(ContentNames.DontBreatheSuffix, StringComparison.Ordinal) ? DontBreathe
         : ClaimNoMansLand;
 
-    // The presets that fit the scenario of a create-match name, in list order.
+    // The kind of random map a create-match name plays on: its scenario's, or the one with towers for a "-towers" name.
+    public static string RandomKindOf(string scenario)
+    {
+        ArgumentNullException.ThrowIfNull(scenario);
+        return scenario.EndsWith(ContentNames.TowersSuffix, StringComparison.Ordinal) ? ClaimWithTowers : ScenarioIdOf(scenario);
+    }
+
+    public static bool IsRandom(string mapId)
+    {
+        ArgumentNullException.ThrowIfNull(mapId);
+        return mapId.StartsWith(GeneratedPrefix, StringComparison.Ordinal);
+    }
+
+    // The presets that fit the scenario of a create-match name, and its random map, in list order.
     public static IReadOnlyList<MapChoice> For(string scenario)
     {
         ArgumentNullException.ThrowIfNull(scenario);
         var id = ScenarioIdOf(scenario);
-        return [.. All.Where(m => m.ScenarioId == id)];
+        var random = GeneratedPrefix + RandomKindOf(scenario);
+        return [.. All.Where(m => m.ScenarioId == id && (!IsRandom(m.Id) || m.Id == random))];
     }
 
     public const string DefaultLabel = "The scenario's own map";

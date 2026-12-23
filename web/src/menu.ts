@@ -1,8 +1,8 @@
 import { openGuide } from './guide';
 import { fillPortraits, rosterHtml, watchTips } from './roster';
-import { menuInfo, parseRoster, type Host } from './host';
+import { mapPreview, menuInfo, parseRoster, type Host } from './host';
 import { compactRoster, deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, setCompactRoster } from './store';
-import type { MenuInfo, RosterView } from './types';
+import type { MapPreview, MenuInfo, RosterView } from './types';
 
 // The engine's scenario names are built for test lists ("melee with towers (shooting and close combat)"); say what a player picks.
 const named = (label: string): string => {
@@ -39,6 +39,9 @@ export class Menu {
   private hiring = false; // the compact builder's recruit list is open
   // What each saved roster said when the Play page checked it: "" playable, or why not.
   private readonly verdicts = new Map<string, string>();
+
+  // The last map drawn from above, so a redraw does not ask for it again.
+  private seen: { scenario: string; map: string; view: MapPreview | null } | null = null;
 
   // Set by the page: leaves the online match being waited for.
   cancelOnline: (() => void) | null = null;
@@ -125,10 +128,43 @@ export class Menu {
 
   // ---- play ----
 
+  private scenario(): MenuInfo['scenarios'][number] {
+    const { scenario } = playChoices();
+    return this.info.scenarios.find((s) => s.id === scenario) ?? this.info.scenarios.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
+  }
+
+  // The map a match would be on: the picker, the random battlefield button and the table from above. A map kept from an
+  // earlier visit that is no longer offered gives way to the scenario's own.
+  private mapField(scenario: MenuInfo['scenarios'][number], waiting: boolean): string {
+    const choices = playChoices();
+    const own = scenario.maps.some((m) => m.id === choices.map);
+    if (this.seen?.scenario !== scenario.id || this.seen.map !== choices.map) this.seen = { scenario: scenario.id, map: choices.map, view: mapPreview(this.host, scenario.id, choices.map) };
+    if (choices.map && !this.seen.view) {
+      choices.map = '';
+      savePlayChoices(choices);
+      this.seen = { scenario: scenario.id, map: '', view: mapPreview(this.host, scenario.id, '') };
+    }
+    const random = choices.map !== '' && !own;
+    const view = this.seen.view;
+    const box = (kind: string) => (r: number[]) => `<rect class="${kind}" x="${r[0]}" y="${view!.height - r[3]}" width="${r[2] - r[0]}" height="${r[3] - r[1]}"/>`;
+    const table = !view ? '' : `<svg id="mapview" data-map="${esc(choices.map)}" viewBox="0 0 ${view.width} ${view.height}" role="img" aria-label="${esc(view.name)}">` +
+      view.zones.map(box('zone')).join('') + view.pieces.map((p) => p.rects.map(box(p.kind)).join('')).join('') +
+      view.objectives.map(([x, y]) => `<circle cx="${x}" cy="${view.height - y}" r="0.9"/>`).join('') + '</svg>';
+    return `<div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
+      scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('') +
+      (random ? `<option value="${esc(choices.map)}" selected>${esc(view!.name)}</option>` : '') + `</select></div>
+      <div class="field map"><label></label>${table}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', 'big', !waiting)}</div>`;
+  }
+
+  private rollMap(): void {
+    const choices = playChoices();
+    choices.map = this.host.RandomMap(this.scenario().id);
+    savePlayChoices(choices);
+  }
+
   private play(): string {
     const choices = playChoices();
-    const scenario = this.info.scenarios.find((s) => s.id === choices.scenario) ?? this.info.scenarios.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
-    const maps = scenario.maps;
+    const scenario = this.scenario();
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
     const rosterSelect = (seat: 'one' | 'two') => `<select data-field="${seat}"><option value="">Practice warband</option>` +
       saved.map((n) => `<option value="${esc(n)}" ${choices[seat] === n ? 'selected' : ''}>${esc(n)}</option>`).join('') + `</select>`;
@@ -138,7 +174,7 @@ export class Menu {
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
       <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
-      <div class="field"><label>Map</label><select data-field="map"><option value="">${esc(this.info.defaultMap)}</option>${maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      ${this.mapField(scenario, false)}
       <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
       <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
       ${Menu.b('Start hot-seat', 'start', '', 'big primary', !blocked)}
@@ -150,13 +186,12 @@ export class Menu {
 
   private online(): string {
     const bits = this.onlineBits();
-    const { waiting, mine, scenario, saved, verdict, choices } = bits;
-    void verdict; void saved; void mine; void scenario; void choices;
+    const { waiting, mine, scenario, saved, verdict } = bits;
     return `<div class="top">${Menu.b('Back', 'go-play')}</div><h2>Online</h2>
       <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
       <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
-      <div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>${scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
+      ${this.mapField(scenario, waiting)}
       ${Menu.b('Host a match', 'host', '', 'big primary', !waiting)}
       ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Waiting for your opponent.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
       ${Menu.b('Connect', 'go-connect', '', 'big', !waiting)}
@@ -176,13 +211,12 @@ export class Menu {
   }
 
   private onlineBits() {
-    const choices = playChoices();
     const mine = onlineChoices();
-    const scenario = this.info.scenarios.find((s) => s.id === choices.scenario) ?? this.info.scenarios.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
+    const scenario = this.scenario();
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
     const verdict = mine.roster && this.verdicts.get(mine.roster) ? `<div class="bad small">${esc(this.verdicts.get(mine.roster))}</div>` : '';
     const waiting = this.waiting !== null;
-    return { choices, mine, scenario, saved, verdict, waiting };
+    return { mine, scenario, saved, verdict, waiting };
   }
 
   private async goOnline(host: boolean): Promise<void> {
@@ -287,6 +321,7 @@ export class Menu {
       case 'go-settings': this.go('settings'); break;
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
+      case 'random-map': this.rollMap(); this.draw(); break;
       case 'start': void this.begin(); break;
       case 'hire': this.hiring = !this.hiring; this.draw(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
@@ -331,7 +366,12 @@ export class Menu {
       return;
     }
     const choices = playChoices();
-    if (field === 'scenario') { choices.scenario = el.value; choices.map = ''; }
+    // Another scenario needs another map: a new random one when a random one was chosen.
+    if (field === 'scenario') {
+      const random = choices.map !== '' && !this.scenario().maps.some((m) => m.id === choices.map);
+      choices.scenario = el.value;
+      choices.map = random ? this.host.RandomMap(el.value) : '';
+    }
     else if (field === 'map') choices.map = el.value;
     else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
     savePlayChoices(choices);

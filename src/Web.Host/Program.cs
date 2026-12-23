@@ -214,6 +214,13 @@ public static partial class Host
     [JSExport]
     public static string MenuInfo() => WebMenu.InfoJson();
 
+    // A new random battlefield's id for a scenario, and any map seen from above as JSON ("" for a map that is not there).
+    [JSExport]
+    public static string RandomMap(string scenario) => WebMenu.RandomMap(scenario);
+
+    [JSExport]
+    public static string MapPreview(string scenario, string map) => WebMenu.PreviewJson(scenario, map);
+
     // A hot-seat match from the menu: the chosen scenario and map, practice warbands or a saved roster (text) for each seat.
     [JSExport]
     public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo)

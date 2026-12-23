@@ -1073,6 +1073,15 @@ public static class Reducer
             Require(fits, $"A commanded Chain Fiend takes only the {order} ACTION it was given, then the caster goes on.");
         }
 
+        // What an attack or a move caused on the ground is settled before anything the attack itself leaves owed (a failed
+        // Risky roll, RELOAD, a Time Slip), as Advance does it: a ledge roll and its Fall, a toppled Field Shrine, an
+        // explosion, a pit. Each event's own handler checks that it is due.
+        if (state.InProgress is null && state.Pending is null
+            && e is LedgeRolled or ModelFell or ShrineToppled or GasExploded or ExplosionInjury or PitInjured or PitReacted)
+        {
+            return;
+        }
+
         // Rules 1.1 (U147): a successful Puppet Master: the D6, its player's choice, then the move.
         if (state.Puppet is { } pull)
         {

@@ -826,6 +826,13 @@ public static partial class TurnSequence
             return AdvanceRetreat(run, s, retreat);
         }
 
+        // A side's last model taken Out of Action by something other than an attack (the Dragon, U194): the match is over.
+        if (Reducer.TerminalReason(s) == OutcomeReason.AllEnemiesOutOfAction)
+        {
+            run.Emit(new MatchEnded(Reducer.HasModelOnBattlefield(s, Seat.One) ? Seat.One : Seat.Two, OutcomeReason.AllEnemiesOutOfAction));
+            return true;
+        }
+
         // Dragon Hunt (U194): it arrives at the start of Turn 2, and acts when its D6 says so.
         if (Scenarios.DragonHunt.Is(s.Setup) && AdvanceDragon(run, s, dice))
         {
