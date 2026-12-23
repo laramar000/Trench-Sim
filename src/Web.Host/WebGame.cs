@@ -17,6 +17,7 @@ internal sealed class WebGame
     private readonly HotSeat _hot;
     private readonly Bot _bot;
     private readonly string _code;
+    private SmartBot? _computer;
 
     private WebGame(InPageServer? server, HotSeat hot, Bot bot, string code)
     {
@@ -256,6 +257,36 @@ internal sealed class WebGame
         return ViewJson();
     }
 
+    // Play against the computer: the player has Seat One, SmartBot Seat Two, which sees only what its own seat is sent.
+    public void AgainstComputer(int seed)
+    {
+        _computer = new SmartBot(Seat.Two, seed);
+        _hot.GiveToComputer(Seat.Two);
+    }
+
+    // One command of the computer's when it is its turn: "sent", "wait" (not its turn) or why it could not go on.
+    public async Task<string> ComputerAsync()
+    {
+        await Settle();
+        var state = _hot.Two.Session!.Mirror.State;
+        if (_computer is null || state.Phase == Phase.Ended || SmartBot.Turn(state) != Seat.Two)
+        {
+            return "wait";
+        }
+        var refused = "The computer has nothing to do.";
+        foreach (var command in _computer.Propose(state).Where(c => (CommandSeats.Of(c) ?? Seat.Two) == Seat.Two))
+        {
+            var feedback = await _hot.Two.SendAsync(command, "computer", CancellationToken.None);
+            if (feedback.Kind == FeedbackKind.Accepted)
+            {
+                await Settle();
+                return "sent";
+            }
+            refused = $"{command.GetType().Name}: {feedback.Text}";
+        }
+        return refused;
+    }
+
     public MatchState State => _hot.One.Session!.Mirror.State;
 
     // What the bot's last refused command was (empty when none): the setup stops there instead of asking again for ever.
@@ -272,6 +303,11 @@ internal sealed class WebGame
         while (sent < commands && State.Phase != Phase.Ended)
         {
             await Settle();
+            if (_computer is not null && await ComputerAsync() == "sent")
+            {
+                sent++;
+                continue;
+            }
             var proposed = _bot.Propose(State).ToList();
             if (proposed.Count == 0)
             {

@@ -20,6 +20,8 @@ internal sealed class SmartValue(Seat me)
     private readonly Dictionary<Rect, WalkField> _fields = [];
     private Battlefield? _table;
     private MatchSetup? _setup;
+    private const double Winning = 3;
+    private bool _open;
     private double _averageCost;
 
     // A place worth going to. Control: shared out by who has more there; otherwise a visit is enough.
@@ -37,7 +39,8 @@ internal sealed class SmartValue(Seat me)
         Look(state);
         var limit = Math.Max(1, state.FinalTurn);
         var left = Math.Max(0.0, limit - state.Turn);
-        var alive = 0.45 + 0.75 * left / limit;
+        // With no places to hold, the fight itself is the match.
+        var alive = _open ? 1.2 : 0.45 + 0.75 * left / limit;
         var value = VictoryPoint * Lead(state);
         foreach (var model in state.Models)
         {
@@ -64,6 +67,7 @@ internal sealed class SmartValue(Seat me)
         if (!ReferenceEquals(_setup, state.Setup))
         {
             _setup = state.Setup;
+            _open = FieldsOfGlory.Is(_setup) || GreatWar.Is(_setup);
             _fields.Clear();
             _averageCost = state.Setup!.Models.Average(m => Cost(m.Profile!));
         }
@@ -127,6 +131,7 @@ internal sealed class SmartValue(Seat me)
 
     public double Threat(MatchState state, ModelState model)
     {
+        Look(state);
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var active = state.ActiveModel == model.Id;
         var from = ModelBody.Of(state, model);
@@ -159,7 +164,7 @@ internal sealed class SmartValue(Seat me)
             }
         }
         // A model with nothing in reach wants to be nearer the enemy.
-        return nearest == 99 ? best : best - (profile.HasRangedWeapon || profile.CanMakeMeleeAttack ? 0.004 : 0.0015) * nearest;
+        return nearest == 99 ? best : best - (_open ? 0.02 : profile.HasRangedWeapon || profile.CanMakeMeleeAttack ? 0.004 : 0.0015) * nearest;
     }
 
     private static double Gap(ModelBody from, MatchState state, ModelState target) => Measure.Gap(from, ModelBody.Of(state, target)).Thousandths / 1000.0;
@@ -242,6 +247,12 @@ internal sealed class SmartValue(Seat me)
         return Math.Min(1, sum) * reach;
     }
 
+    public bool Sees(MatchState state, ModelState model, ModelState target)
+    {
+        Look(state);
+        return See(state, ModelBody.Of(state, model), target).Sees;
+    }
+
     private (bool Sees, bool Cover, bool Elevated) See(MatchState state, ModelBody from, ModelState target)
     {
         var to = ModelBody.Of(state, target);
@@ -269,6 +280,11 @@ internal sealed class SmartValue(Seat me)
     {
         if (!_fields.TryGetValue(area, out var field))
         {
+            // Squares round the models come and go; the scenario's own places are few.
+            if (_fields.Count > 400)
+            {
+                _fields.Clear();
+            }
             _fields[area] = field = WalkField.To(_setup!.Scenario!.Battlefield, area);
         }
         return field;
@@ -318,7 +334,12 @@ internal sealed class SmartValue(Seat me)
                 }
             }
         }
-        return value + VictoryPoint * (0.5 + 0.5 * turnShare) * ScoredNow(state) + Held(state);
+        var now = ScoredNow(state);
+        var held = Held(state);
+        // Late in the match who leads matters more than by how much.
+        var done = 1 - (left + 0.5 * (1 - turnShare)) / Math.Max(1, state.FinalTurn);
+        var lead = Lead(state) + now + held / VictoryPoint;
+        return value + VictoryPoint * (0.5 + 0.5 * turnShare) * now + held + Winning * done * done * lead / (Math.Abs(lead) + 1);
     }
 
     // How much of this Turn's activations are over.
@@ -371,7 +392,7 @@ internal sealed class SmartValue(Seat me)
         }
         if (RelicHunt.Is(state.Setup) && state.Turn > 0 && state.RelicsScoredTurn < state.Turn)
         {
-            value += 1.2 * (RelicHunt.PointsFor(state, me) - RelicHunt.PointsFor(state, me.Opponent()));
+            value += 2.4 * (RelicHunt.PointsFor(state, me) - RelicHunt.PointsFor(state, me.Opponent()));
         }
         if (DontBreathe.Is(state.Setup) && !state.BunkersScored)
         {
@@ -385,6 +406,14 @@ internal sealed class SmartValue(Seat me)
         foreach (var carried in state.Below?.Carried ?? [])
         {
             value += Side(state.FindModel(carried.Model)!.Seat) * carried.Count * (0.65 + 0.3 * EdgeNearness(state, carried.Model));
+        }
+        foreach (var model in FromBelow.Is(state.Setup) ? state.Models : [])
+        {
+            // Ending an activation in a live pit costs an Injury Roll; one that can still Dash out may stand in it.
+            if (model.Position is not null && model.Status != ModelStatus.OutOfAction && FromBelow.InLivePit(state, model))
+            {
+                value -= Side(model.Seat) * (state.ActiveModel == model.Id && !state.Actions.HasFlag(ActionsTaken.Dash) ? 0.15 : 0.6);
+            }
         }
         foreach (var crate in state.Train?.Carried ?? [])
         {
@@ -428,12 +457,12 @@ internal sealed class SmartValue(Seat me)
             {
                 if (!state.RelicClaims.Any(c => c.Relic == id))
                 {
-                    goals.Add(new(Spot(at), 1.2, turn >= RelicHunt.TurnLimit ? 1.8 : 1, false) { Who = m => !m.ActivatedThisTurn });
+                    goals.Add(new(Spot(at), 1, turn >= RelicHunt.TurnLimit ? 2.4 : 1.5, false) { Who = m => m.Id == state.ActiveModel ? !state.Actions.HasFlag(ActionsTaken.ClaimRelic) : !m.ActivatedThisTurn });
                 }
             }
             foreach (var (_, at) in turn < RelicHunt.TurnLimit ? RelicHunt.Active(turn + 1) : [])
             {
-                goals.Add(new(Spot(at), 1.2, 1.5, true));
+                goals.Add(new(Spot(at), 1, 0.7, true));
             }
             return goals;
         }
@@ -488,6 +517,21 @@ internal sealed class SmartValue(Seat me)
             }
             return goals;
         }
+        if (FieldsOfGlory.Is(setup))
+        {
+            // Trench Raider: a trench section by the enemy's zone, worth as much as three other deeds.
+            foreach (var seat in state.Deeds.Done(GloriousDeed.TrenchRaider) ? [] : new[] { me, me.Opponent() })
+            {
+                if (state.SeatFor(seat.Opponent()).ZoneId is { } zone && scenario.Battlefield.Zone(zone)?.Area.Bounds is { } area)
+                {
+                    foreach (var trench in terrain.Where(t => t.IsTrench && TrenchWarfare.LengthOf(t) >= Length.FromInches(6) && Beside(t.Footprint.Bounds, area, 8000)))
+                    {
+                        goals.Add(new(trench.Footprint.Bounds, 0, 3, false, seat));
+                    }
+                }
+            }
+            return goals;
+        }
         if (TrenchWarfare.Rules(setup))
         {
             foreach (var trench in TrenchWarfare.ScoringSections(scenario.Battlefield))
@@ -517,6 +561,10 @@ internal sealed class SmartValue(Seat me)
     }
 
     private static bool Heavy(ModelProfile p) => p.HasRangedWeapon && p.RangedWeaponKeywords.HasFlag(WeaponKeywords.Heavy);
+
+    private static bool Beside(Rect part, Rect area, long reach) =>
+        part.Min.X.Thousandths >= area.Min.X.Thousandths - reach && part.Max.X.Thousandths <= area.Max.X.Thousandths + reach
+        && part.Min.Y.Thousandths >= area.Min.Y.Thousandths - reach && part.Max.Y.Thousandths <= area.Max.Y.Thousandths + reach;
 
     private static Rect Spot(Point2 at)
     {

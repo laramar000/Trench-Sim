@@ -35,6 +35,16 @@ public sealed class HotSeat : IAsyncDisposable
 
     public bool IsOnline { get; private init; }
 
+    // The seat the computer plays, or null: the player's own seat then stays the one shown.
+    public Seat? Computer { get; private set; }
+
+    public void GiveToComputer(Seat seat)
+    {
+        Switch(seat.Opponent());
+        Computer = seat;
+        FollowTurn = false;
+    }
+
     public MatchController One { get; }
 
     public MatchController Two { get; }
@@ -141,7 +151,7 @@ public sealed class HotSeat : IAsyncDisposable
     public bool Switch(Seat? to = null)
     {
         var target = to ?? Active.Opponent();
-        if (IsOnline || target == Active || SwitchBlocked() is not null)
+        if (IsOnline || Computer is not null || target == Active || SwitchBlocked() is not null)
         {
             return false;
         }

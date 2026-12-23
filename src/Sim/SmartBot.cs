@@ -143,7 +143,8 @@ public sealed class SmartBot
             case DecisionKind.ChooseFirstActivation:
                 return [new ChooseFirstActivation(_seat, _seat)];
             case DecisionKind.ChooseAttacker:
-                return [new ChooseAttacker(_seat, _seat)];
+                // The defender starts with what scores: the caches still standing, or the trenches behind its mines.
+                return [new ChooseAttacker(_seat, SupplyRaid.Is(state.Setup) || TrenchWarfare.Is(state.Setup) ? _seat.Opponent() : _seat)];
             case DecisionKind.PlaceCache:
                 return Cache(state);
             case DecisionKind.TopPriority:
@@ -250,8 +251,20 @@ public sealed class SmartBot
         return Best(state.Models.Where(m => m.Seat == _seat && m.Deployed && m.Status != ModelStatus.OutOfAction && !m.ActivatedThisTurn).Select(m =>
         {
             var gain = m.Position is null ? 0 : _value.Threat(With(state, m) with { ActiveModel = m.Id }, m);
-            return ((Command)new ActivateModel(_seat, m.Id), (double?)(gain + 0.6 * danger.GetValueOrDefault(m.Id) + 0.05 * m.Markers));
+            return ((Command)new ActivateModel(_seat, m.Id), (double?)(gain + 0.6 * danger.GetValueOrDefault(m.Id) + 0.05 * m.Markers + Claims(state, m)));
         }));
+    }
+
+    // Relic Hunt: a Reliquary goes to whoever claims it first in the Turn.
+    private double Claims(MatchState state, ModelState model)
+    {
+        if (!RelicHunt.Is(state.Setup) || model.Position is not { } at || model.Status != ModelStatus.Standing)
+        {
+            return 0;
+        }
+        var move = state.Setup!.ProfileOf(model.Id)!.Movement.Thousandths / 1000.0;
+        var far = _value.Goals(state).Where(g => !g.Control).Select(g => _value.Field(g.Area).From(at) - g.Reach).DefaultIfEmpty(99).Min();
+        return far <= 0 ? 0.8 : far <= move ? 0.7 : far <= 2 * move ? 0.35 : 0;
     }
 
     // ---- an activation ----
@@ -273,8 +286,55 @@ public sealed class SmartBot
         {
             tried.Add((command, Try(state, command, 8) + 0.04));
         }
+        Charges(state, model, profile, tried);
         Moves(state, model, profile, tried);
         return Best(tried);
+    }
+
+    // Charges are weighed without the rules' route planner (it is by far the slowest question to ask): how far it is on
+    // foot against Movement and a die, and what the model could do once there. One the rules refuse is passed over.
+    private void Charges(MatchState state, ModelState model, ModelProfile profile, List<(Command, double?)> tried)
+    {
+        if ((state.Actions & (ActionsTaken.Move | ActionsTaken.Charge | ActionsTaken.Retreat | ActionsTaken.Shoot)) != 0 || !profile.CanMakeMeleeAttack)
+        {
+            return;
+        }
+        var body = ModelBody.Of(state, model);
+        var from = model.Position!.Value;
+        var targets = state.Models.Where(m => m.Seat != _seat && m.Position is not null && m.Status != ModelStatus.OutOfAction)
+            .Select(m => (Model: m, Gap: Measure.Gap(body, ModelBody.Of(state, m)).Thousandths / 1000.0)).OrderBy(t => t.Gap).ThenBy(t => t.Model.Id.Value, StringComparer.Ordinal).ToList();
+        if (targets.Count == 0 || targets[0].Gap <= 1)
+        {
+            return;
+        }
+        var after = state with { Actions = state.Actions | ActionsTaken.Charge };
+        foreach (var (target, gap) in targets.TakeWhile(t => t.Gap <= 12).Take(4))
+        {
+            if (target.Hidden || !_value.Sees(state, model, target))
+            {
+                continue;
+            }
+            var at = target.Position!.Value;
+            var line = Leg(from, at);
+            var round = Math.Max(0, _value.Field(Around(at)).From(from) - line / 1000 * 1.08);
+            var need = gap + round - (profile.ChargeOfHatred ? 12 : profile.Movement.Thousandths / 1000.0) / (state.MovementHalved ? 2 : 1);
+            var reached = need <= 0 ? 1 : profile.NoChargeBonus || need > 6 ? 0 : (7 - Math.Ceiling(need)) / 6;
+            if (reached <= 0)
+            {
+                continue;
+            }
+            Point2 Towards(double inches) => At(from.X.Thousandths + (long)((at.X.Thousandths - from.X.Thousandths) * inches * 1000 / line), from.Y.Thousandths + (long)((at.Y.Thousandths - from.Y.Thousandths) * inches * 1000 / line));
+            var there = _value.Of(With(after, model with { Position = Towards(gap), Hidden = false, DugInAt = null }));
+            var shortOf = reached >= 1 ? 0 : _value.Of(With(after, model with { Position = Towards(Math.Max(0, gap - 2)), Hidden = false, DugInAt = null }) with { ActiveModel = null });
+            tried.Add((new ChargeModel(_seat, model.Id, target.Id), reached * there + (1 - reached) * shortOf));
+        }
+    }
+
+    // The table square a point is in.
+    private static Rect Around(Point2 at)
+    {
+        var (x, y) = (at.X.Thousandths / 1000 * 1000, at.Y.Thousandths / 1000 * 1000);
+        return new Rect(At(x + 1, y + 1), At(x + 999, y + 999));
     }
 
     private IEnumerable<Command> Attacks(MatchState state, ModelState model, ModelProfile profile, MeleeAttackSlot? going)
@@ -290,13 +350,6 @@ public sealed class SmartBot
                 {
                     yield return new FightModel(_seat, model.Id, target.Id) { Weapon = weapon };
                 }
-            }
-        }
-        if ((state.Actions & (ActionsTaken.Move | ActionsTaken.Charge | ActionsTaken.Retreat | ActionsTaken.Shoot)) == 0 && profile.CanMakeMeleeAttack && targets.Count > 0 && targets[0].Gap > 1)
-        {
-            foreach (var (target, _) in targets.TakeWhile(t => t.Gap <= 12).Take(4))
-            {
-                yield return new ChargeModel(_seat, model.Id, target.Id);
             }
         }
         if (state.Actions.HasFlag(ActionsTaken.Shoot))
@@ -455,8 +508,7 @@ public sealed class SmartBot
         }
         if (state.Models.Where(m => m.Seat != _seat && m.Position is not null).OrderBy(m => Leg(from, m.Position!.Value)).ThenBy(m => m.Id.Value, StringComparer.Ordinal).FirstOrDefault() is { } enemy)
         {
-            var at = enemy.Position!.Value;
-            Along(new Rect(At(Math.Max(0, at.X.Thousandths / 1000 * 1000 + 1), Math.Max(0, at.Y.Thousandths / 1000 * 1000 + 1)), At(at.X.Thousandths / 1000 * 1000 + 999, at.Y.Thousandths / 1000 * 1000 + 999)));
+            Along(Around(enemy.Position!.Value));
         }
         // A load goes off by the nearer edge.
         if (FromBelow.Carried(state, model.Id) > 0 || ArmouredTrain.CarriedBy(state, model.Id) is not null)

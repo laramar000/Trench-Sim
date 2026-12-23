@@ -73,7 +73,7 @@ roster = JSON.parse(H.RosterAct(JSON.stringify({ a: 'add', id: 'lieutenant' })))
 check('adding a model selects it and offers kit', roster.models.length === 1 && roster.selected === 0 && roster.kit.length > 0);
 const rosterText = H.RosterText();
 check('the roster is a file text a match can check', H.RosterCheck(rosterText, 'Test').split('\t')[0] === 'ok' || H.RosterCheck(rosterText, 'Test').split('\t')[0] === 'no');
-check('a roster hot-seat match starts from two texts', (await H.GameStartWith('ranged', 1, '', rosterText, rosterText)) === 'ok');
-check('a roster the server refuses is said in words', (await H.GameStartWith('ranged', 1, '', '{}', '{}')).startsWith("Seat One's roster"));
+check('a roster hot-seat match starts from two texts', (await H.GameStartWith('ranged', 1, '', rosterText, rosterText, false)) === 'ok');
+check('a roster the server refuses is said in words', (await H.GameStartWith('ranged', 1, '', '{}', '{}', false)).startsWith("Seat One's roster"));
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

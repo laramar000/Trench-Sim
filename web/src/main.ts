@@ -24,6 +24,8 @@ declare global {
   return 'ok';
 };
 const base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
+// Milliseconds between the computer's moves, after the last one has played.
+const COMPUTER_PACE: Record<string, number> = { full: 700, fast: 300, off: 500 };
 const status = document.getElementById('status')!;
 const params = new URLSearchParams(location.search);
 
@@ -110,7 +112,8 @@ async function main(): Promise<void> {
     if (!board.aimAt(aimShooter, t)) aimShooter = null; else aimSync(now);
   };
   aimbtn.addEventListener('click', () => { if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); });
-  let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: params.get('map') ?? '', rosterOne: '', rosterTwo: '' };
+  let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: params.get('map') ?? '', rosterOne: '', rosterTwo: '', computer: params.has('computer') };
+  let versus = false; // the computer has the other seat
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (!online) await begin(last); return view; }
@@ -134,7 +137,7 @@ async function main(): Promise<void> {
     await boardReady;
     if (request.online) return beginOnline(request.online, request);
     online = false;
-    const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo);
+    const started = await host.GameStartWith(request.scenario, Number(params.get('seed') ?? Math.floor(Math.random() * 1e6)), request.map, request.rosterOne, request.rosterTwo, versus = !!request.computer);
     if (started !== 'ok') return started;
     board.reset();
     applySpeed();
@@ -200,7 +203,7 @@ async function main(): Promise<void> {
   menu.cancelOnline = leaveOnline;
   // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
   chrome = new Chrome({
-    host, board, sounds, view: () => view, online: () => online,
+    host, board, sounds, view: () => view, online: () => online, versus: () => versus,
     act: (a) => { void act(a); },
     leave: () => {
       if (online) leaveOnline();
@@ -333,6 +336,21 @@ async function main(): Promise<void> {
   // Online, the opponent's moves arrive on their own: ask for the view now and then.
   setInterval(() => { if (playing && online && view && !view.ended && !board.animator.busy) void act({ a: 'poll' }); }, 700);
   setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined && !board.animator.busy) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
+
+  // The computer's moves, one at a time and each played out before the next.
+  let thinking = false;
+  setInterval(() => {
+    if (!playing || !versus || online || thinking || !view || view.ended || view.yourMove || autoBox.checked || board.animator.busy) return;
+    thinking = true;
+    const step = queue.then(async () => {
+      if (!playing || !versus || online) return;
+      const answer = await host.GameComputer();
+      if (answer !== 'wait' && answer !== 'sent') console.error(answer);
+      await render(parseView(host.PlayView()));
+    });
+    queue = step.catch((problem) => console.warn(problem));
+    void queue.then(() => pause(COMPUTER_PACE[speedChoice.value] ?? 600)).then(() => { thinking = false; });
+  }, 100);
 
   // A link with ?scenario= goes straight to a match (the page checks use it); otherwise the menu opens.
   if (params.has('scenario')) {
