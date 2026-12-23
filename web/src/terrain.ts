@@ -9,7 +9,7 @@ export function describeTerrain(t: Terrain): TerrainInfo {
   const lines: string[] = [];
   let title: string;
   if (t.tower) {
-    title = `Tower, ${t.height.toFixed(1)}" high`;
+    title = `${t.id.startsWith('wagon') ? 'Wagon' : 'Tower'}, ${t.height.toFixed(1)}" high`;
     lines.push(t.label);
   } else if (t.smoke) {
     title = 'Smoke';

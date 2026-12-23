@@ -1418,3 +1418,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   U194 Dragon Hunt built (`Scenarios/DragonHunt.cs`, `DragonState`, `AttackDragon`, map `dragon-hunt`, tests
   `DragonHuntSoakTests`; the web Dragon is a placeholder shape). That completes the goal: every campaign-table scenario
   is built. Gaps to offer the owner: climbing the Dragon, the train's 5" embankments and bridge, a proper Dragon model.
+- 2026-12-23, Jason asked for a headless look and fixes: placement/move box says only why not (no page refs, no
+  coordinates, no repeats), only failed commands show feedback, camera fits the whole table (`Board.frame`), tower labels
+  gone (hover says Tower/Wagon), Ichor/Crate labels, plain scenario names, published page offers the Fly server, rules and
+  scenario dialogs without working notes. Then asked for a roster builder revamp with options to pick from: three mockups
+  sent (A three columns, B light minimalist list, C figure cards with a kit tray); waiting for the pick. Do not build yet.

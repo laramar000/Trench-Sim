@@ -153,16 +153,35 @@ export class Board {
   private frame(scene: Scene, north: boolean): void {
     const cx = scene.width / 2, cz = scene.depth / 2;
     const reach = Math.max(scene.width, scene.depth);
-    // The distances below suit a wide window (about 1.5 wide to 1 high); a narrower one (a phone held upright) needs the camera further back.
-    const back = Math.max(1, 1.5 / Math.max(0.3, this.camera.aspect));
     let dx = 0, dz = 1;
     if (!north) {
       const ox = this.camera.position.x - this.controls.target.x, oz = this.camera.position.z - this.controls.target.z, len = Math.hypot(ox, oz);
       if (len > 1e-3) { dx = ox / len; dz = oz / len; }
     }
-    this.controls.target.set(cx, 0, cz);
-    if (this.topDown) this.camera.position.set(cx + dx * 0.01, reach * 1.5 * back, cz + dz * 0.01);
-    else this.camera.position.set(cx + dx * reach * 0.72 * back, reach * 0.8 * back, cz + dz * reach * 0.72 * back);
+    // Stand just far enough back that the whole table is in the picture, clear of the top bar, at any window shape.
+    const lean = this.topDown ? 0.01 / (reach * 1.5) : 0.9;
+    const corners = [0, scene.width].flatMap((x) => [0, scene.depth].map((z) => new THREE.Vector3(x, 0, z)));
+    const target = new THREE.Vector3(cx, 0, cz), away = new THREE.Vector3(dx * lean, 1, dz * lean).normalize();
+    const look = (dist: number): { min: number; max: number; wide: number } => {
+      this.camera.position.copy(target).addScaledVector(away, dist);
+      this.camera.lookAt(target);
+      this.camera.updateMatrixWorld();
+      const p = corners.map((c) => c.clone().project(this.camera));
+      return { min: Math.min(...p.map((q) => q.y)), max: Math.max(...p.map((q) => q.y)), wide: Math.max(...p.map((q) => Math.abs(q.x))) };
+    };
+    let near = reach * 0.3, far = reach * 8;
+    for (let pass = 0; pass < 3; pass++) {
+      near = reach * 0.3; far = reach * 8;
+      for (let i = 0; i < 30; i++) {
+        const mid = (near + far) / 2, seen = look(mid);
+        if (seen.wide <= 0.97 && seen.max - seen.min <= 1.78) far = mid; else near = mid;
+      }
+      // Slide the view so the table sits between the bottom edge and the top bar.
+      const seen = look(far), slide = ((seen.max + seen.min) / 2 + 0.06) * far * Math.tan(this.camera.fov * Math.PI / 360) / away.y;
+      target.x -= dx * slide; target.z -= dz * slide;
+    }
+    look(far);
+    this.controls.target.copy(target);
     this.controls.update();
   }
 
@@ -237,7 +256,7 @@ export class Board {
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
     for (const c of scene.caches) this.crate(group, c.x, c.y, c.destroyed, `C${c.id.split('-').pop()}${c.destroyed ? ' x' : ''}`);
     for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
-    for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, 0x7fbf5a, `${s.count}`);
+    for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, s.crate ? 0x9a7a3a : 0x7fbf5a, `${s.crate ? 'Crate' : 'Ichor'}${s.count > 1 || !s.crate ? ` ${s.count}` : ''}`);
     for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
     if (scene.dragon) this.dragon(group, scene.dragon);
     this.links(group, scene);
@@ -636,7 +655,6 @@ export class Board {
       const seat = t.controller === 'one' ? ' A' : t.controller === 'two' ? ' B' : '';
       this.label(group, `◆${t.id.replace(/^obj-/, '')}${seat}`, t.area.centreX, top + 0.8, t.area.centreY, 'tag objective');
     }
-    if (tower) this.label(group, `TOWER ${t.height.toFixed(1)}"`, t.area.centreX, top + 0.5, t.area.y1 - 0.3);
     if (t.smoke) this.label(group, 'Smoke', t.area.centreX, 1.2, t.area.centreY);
     void scene;
   }

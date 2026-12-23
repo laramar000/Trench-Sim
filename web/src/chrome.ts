@@ -1,5 +1,6 @@
 import type { Board } from './board';
 import type { Host } from './host';
+import { clean } from './ui';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
 import { highContrast, interfaceScale, setHighContrast, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
 import type { Sounds } from './sound';
@@ -11,6 +12,13 @@ type Open = 'menu' | 'log' | 'keys' | 'scenario' | 'rules' | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const el = (id: string) => document.getElementById(id)!;
+
+// The scenario card without our working notes: no "provisional readings" and no page numbers.
+const card = (lines: string[]): string => {
+  let skip = false;
+  return lines.filter((l) => { if (!l.startsWith('  ')) skip = l === 'PROVISIONAL READINGS'; return !skip; })
+    .map((l) => clean(l.replace(/ · [\d.]+ pp?\. [\d-]+$/, ''))).join('\n');
+};
 
 export interface ChromeDeps {
   host: Host;
@@ -185,8 +193,7 @@ export class Chrome {
     this.put('signalcard', v.link.details.map((l, i) => `<div${i === 0 ? ' class="word"' : ''}>${esc(l)}</div>`).join(''));
 
     // The unit card: a tab; opened (click or U) it holds the unit's lines.
-    const refusal = !this.unitOpen && v.panel.refusal ? ` <span class="red">· ${esc(v.panel.refusal)}</span>` : '';
-    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab.replace(/ · Standing$/, ''))}${refusal}`);
+    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab.replace(/ · Standing$/, ''))}`);
     const card = el('card');
     const lines = this.unitOpen ? v.panel.lines.map((l, i) => `<div${i === 0 ? ' class="head"' : ''}>${esc(l)}</div>`).join('') : '';
     this.put('card', lines);
@@ -223,8 +230,8 @@ export class Chrome {
     if (!text || text.startsWith('ERROR') || text === this.scenarioText) return;
     this.scenarioText = text;
     const c = JSON.parse(text) as ScenarioCardData;
-    el('scenariobody').innerHTML = `<h3>${esc(c.title)}</h3><div class="lines">${esc(c.lines.join('\n'))}</div>` +
-      `<div class="rows">${c.rows.map((r) => `<button data-row="${esc(r.id)}">${esc(r.text)}</button>`).join('')}</div>` +
+    el('scenariobody').innerHTML = `<h3>${esc(c.title)}</h3><div class="lines">${esc(card(c.lines))}</div>` +
+      `<div class="rows">${c.rows.map((r) => `<button data-row="${esc(r.id)}">${esc(r.text.replace(/ obj-\w+:/, ':'))}</button>`).join('')}</div>` +
       (c.projection ? `<div class="preview">${esc(c.projection)}</div>` : '');
   }
 }

@@ -7,13 +7,14 @@ public static class RulesGaps
 
     public static IReadOnlyList<(string Gap, string Effect)> All { get; } =
     [
-        ("The Victory or Death Glorious Deed is not played (U96).", "It is for campaign games only."),
-        ("Jumping down a tower side of 3\" or more is a Fall (U172); no gaps to jump across and no ledge falls when taken Down (U167).", "Our tables have no gaps or open ledges."),
+        ("The Victory or Death Glorious Deed is not played.", "It is for campaign games only."),
+        ("There are no gaps to jump across.", "Jumping 3\" or more down from a tower is a Fall."),
         ("Dangerous terrain has no effect.", "Moving through it is safe."),
-        ("Many unit abilities and some keywords (FLYING, SKIRMISHER...) are named, not played; other equipment is refused.", "A roster with refused equipment cannot start a match."),
-        ("Scenarios built: Claim No Man's Land, Trench Warfare, Fields of Glory, The High Ground and Great War (no halved ducats for the defender).", "Each is played on the maps made for it."),
-        ("Charge routes are approximated (U57 to U65).", "Rarely, a charge the planner cannot find is refused with a reason."),
-        ("Provisional rulings U31, U36, U40 and U32; open questions U50, U52, Q5 and Q6.", "Please note anything that looks wrong for playtest feedback."),
+        ("Some unit abilities and keywords are listed but not played.", "A roster with equipment the game cannot play cannot start a match."),
+        ("The train's banks and bridge are flat, and the Dragon cannot be climbed.", "Those two scenarios are simplified there."),
+        ("Great War does not halve the defender's ducats.", "Both sides bring full warbands."),
+        ("Charge routes are approximated.", "Rarely, a possible charge is refused."),
+        ("Some rules are our own reading where the book is unclear.", "Tell us if something looks wrong."),
     ];
 
     public static string Text => Title + "\n" + string.Join("\n", All.Select(g => $"- {g.Gap} {g.Effect}"));

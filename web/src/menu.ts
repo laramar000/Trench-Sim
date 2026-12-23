@@ -2,6 +2,15 @@ import { menuInfo, parseRoster, type Host } from './host';
 import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster } from './store';
 import type { MenuInfo, RosterView } from './types';
 
+// The engine's scenario names are built for test lists ("melee with towers (shooting and close combat)"); say what a player picks.
+const named = (label: string): string => {
+  const m = /^(ranged|melee)(?:, ([^(]+?))?( with towers)? \((?:normal roster|shooting and close combat)\)$/.exec(label);
+  return m ? `${m[2] ?? "Claim No Man's Land"}${m[3] ? ', towers' : ''} · ${m[1] === 'melee' ? 'guns and blades' : 'guns only'}` : label;
+};
+// The published page cannot reach a server on the player's own computer: offer the hosted one instead.
+const HOSTED = 'wss://trenches-match.fly.dev/match';
+const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
+
 // The screens before a match (P4): main menu, Play (scenario, map, a roster or the practice warband for each seat),
 // Build Your Own Roster and Credits. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
 export interface StartRequest {
@@ -87,7 +96,7 @@ export class Menu {
     const seat = savedSeat();
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Developer</h2>
       <p class="small">Every scenario, played hot-seat with the practice warbands on its own map.</p>
-      <div class="menuitems">${this.info.scenarios.map((sc) => Menu.b(`Start ${sc.label}`, 'dev-start', `data-id="${esc(sc.id)}"`)).join('')}</div>
+      <div class="menuitems">${this.info.scenarios.map((sc) => Menu.b(`Start ${named(sc.label)}`, 'dev-start', `data-id="${esc(sc.id)}"`)).join('')}</div>
       <h3>Server</h3><p class="small" data-id="dev-server">${esc(mine.url || 'No server address saved.')}</p>
       <h3>Saved seat</h3><p class="small" data-id="dev-seat">${seat ? `Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.` : 'None.'}</p>${seat ? Menu.b('Forget it', 'forget-saved') : ''}
       <p class="small ${this.playNote ? 'bad' : ''}" data-id="dev-note">${esc(this.playNote)}</p>`;
@@ -116,7 +125,7 @@ export class Menu {
     const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
-      <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
       <div class="field"><label>Map</label><select data-field="map"><option value="">${esc(this.info.defaultMap)}</option>${maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
       <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
@@ -132,9 +141,9 @@ export class Menu {
     const { waiting, mine, scenario, saved, verdict, choices } = bits;
     void verdict; void saved; void mine; void scenario; void choices;
     return `<div class="top">${Menu.b('Back', 'go-play')}</div><h2>Online</h2>
-      <div class="field"><label>Server address</label><input data-field="url" value="${esc(mine.url)}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
+      <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
-      <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
+      <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
       <div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>${scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       ${Menu.b('Host a match', 'host', '', 'big primary', !waiting)}
       ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Waiting for your opponent.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
@@ -146,7 +155,7 @@ export class Menu {
     const { waiting, mine, saved, verdict } = this.onlineBits();
     void saved; void verdict;
     return `<div class="top">${Menu.b('Back', 'go-online')}</div><h2>Connect</h2>
-      <div class="field"><label>Server address</label><input data-field="url" value="${esc(mine.url)}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
+      <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
       ${(() => { const seat = waiting ? null : savedSeat(); return seat ? `<h3>Your last match</h3><p data-id="online-saved">Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.</p>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'big primary')} ${Menu.b('Forget it', 'forget-saved')}` : ''; })()}
       <div class="field"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
@@ -173,7 +182,7 @@ export class Menu {
     this.draw();
     const problem = await this.start({
       scenario: choices.scenario, map: choices.map, rosterOne: '', rosterTwo: '',
-      online: { url: mine.url.trim(), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
+      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
     });
     if (problem) { this.onlineNote = problem; this.waiting = null; this.draw(); }
   }
@@ -276,7 +285,7 @@ export class Menu {
       case 'join': void this.goOnline(false); break;
       case 'rejoin-saved': void this.rejoinSaved(); break;
       case 'forget-saved': forgetSeat(); this.draw(); break;
-      case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code', onlineChoices().url); break;
+      case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code', reachable(onlineChoices().url)); break;
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-credits': this.go('credits'); break;

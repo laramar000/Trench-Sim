@@ -154,7 +154,7 @@ public enum MineKnown
 // Dragon Hunt (U194): the Dragon where it stands.
 public sealed record DragonShape(double X, double Y, double Radius, bool Down, int Markers, int Undying);
 
-public sealed record SampleShape(string Id, double X, double Y, int Count, bool Carried);
+public sealed record SampleShape(string Id, double X, double Y, int Count, bool Carried, bool Crate = false);
 
 // Relic Hunt (U177): a Reliquary still on the table, and the seat that claimed it this Turn (or null). Drawn only.
 public sealed record RelicShape(string Id, double X, double Y, Seat? ClaimedBy)
@@ -258,9 +258,9 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
         if (state.Train is { } train)
         {
             // Armoured Train (U193): crates, lying or carried, as markers.
-            shapes.AddRange(train.Loose.GroupBy(c => c.At).Select(g => new SampleShape(g.First().Id, TableRect.Inches(g.Key.X), TableRect.Inches(g.Key.Y), g.Count(), false)));
+            shapes.AddRange(train.Loose.GroupBy(c => c.At).Select(g => new SampleShape(g.First().Id, TableRect.Inches(g.Key.X), TableRect.Inches(g.Key.Y), g.Count(), false, true)));
             shapes.AddRange(train.Carried.Where(c => state.FindModel(c.Model)?.Position is not null)
-                .Select(c => new SampleShape(c.Id, TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.X), TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.Y), 1, true)));
+                .Select(c => new SampleShape(c.Id, TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.X), TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.Y), 1, true, true)));
         }
         if (!Rules.Core.Scenarios.FromBelow.Is(state.Setup))
         {

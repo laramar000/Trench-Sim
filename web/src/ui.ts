@@ -5,7 +5,15 @@ type Act = (action: Record<string, unknown>) => void;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 // The log shows a move as its length, not as table coordinates ("moves to (21.7", 17.0") (cost 6.9")" becomes "moves 6.9""). Display only.
-const plainMove = (text: string): string => text.replace(/\b(moves|dashes|climbs|retreats) to \([\d.]+", [\d.]+"\) \(cost ([\d.]+)"?\)/, (_m, verb: string, cost: string) => `${verb} ${Number(cost).toFixed(1)}"`);
+const plainMove = (text: string): string => text.replace(/(?:\bto|→) \([\d.]+", [\d.]+"\) \(cost ([\d.]+)"?\)/, (_m, cost: string) => `${Number(cost).toFixed(1)}"`)
+  .replace(' (Voluntary)', '').replace('(RiskyFailure)', '(failed Risky roll)');
+// The engine's words carry rulebook page numbers and "preview; the server decides"; the player needs neither.
+export const clean = (s: string): string => s.replace(/\s*\((?:[^()]*\bpp?\. \d[^()]*|preview; the server decides|U\d+[^()]*)\)/g, '')
+  .replace(/(\d+\.\d{2,})"/g, (_m, n: string) => `${Number(n).toFixed(1)}"`);
+const notSent = (s: string): string => clean(s).replace(/^Not sent: (the preview says the server would refuse\. )?/, '')
+  .replace(/ Choose another point;.*$/, '').replace('Confirm again to send it anyway; the server decides.', 'Confirm again to send it anyway.');
+// Said already: coordinates, the zone (the status line names it), the distance (drawn at the end of the path), what a Dash is.
+const SAID = /^(At \(|Your deployment zone:|Distance [\d.]+" of |A Dash is a Risky)/;
 const KIND_COLOUR: Record<string, string> = { Movement: '#8cbfff', Shooting: '#ffb359', Charge: '#ff8c4d', Fight: '#ff7373', Injury: '#ff5980', Status: '#d999ff', Activation: '#80f2f2', Scoring: '#8cff8c', MatchEnd: '#ffe64d' };
 const FEEDBACK: Record<string, string> = { Sending: 'SENT', Accepted: 'DONE', RulesRefused: 'REFUSED BY THE RULES', ProtocolRefused: 'NOT TAKEN', Stale: 'OUT OF DATE' };
 
@@ -64,9 +72,10 @@ export class Ui {
       return [...p.matchAll(/(\S+) ([AB])(?= |$)/g)].map((m) => `${m[1]} ${m[2]}`).join(' ');
     }).filter((p) => p).join(' · ');
     const status = v.hud.status.split(' · ').filter((p) => !p.startsWith('activating ')).join(' · ');
-    this.put('strip', `${seat} <span>${esc(left)}</span>` + (status ? `<div class="statusline">${esc(status)}</div>` : '') +
-      (v.pending ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
-    this.put('topcentre', v.hud.centre ? esc(v.hud.centre) : '', 'block');
+    const asked = v.hints.some((h) => h.decision);
+    this.put('strip', `${seat} <span>${esc(left)}</span>` + (status && !asked ? `<div class="statusline">${esc(status)}</div>` : '') +
+      (v.pending && !asked ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
+    this.put('topcentre', v.hud.centre && !v.result ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
     const items = v.bar.items.map((i) => Ui.btn(i.key ? `${i.label} · ${i.key}` : i.label, { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase())).join('');
@@ -78,23 +87,28 @@ export class Ui {
 
     // Decisions that belong to no model.
     const decisions = v.hints.filter((h) => h.decision);
-    this.put('decision', decisions.length ? `<div class="title">${esc(v.decisionTitle)}</div>` + decisions.map((h) => Ui.btn(h.label, { a: 'hint', i: h.index })).join('') : '');
+    this.put('decision', decisions.length ? `<div class="title">${esc((v.pending ?? (v.decisionTitle ?? '').replace(/^YOUR CHOICE:? ?/, '')).replace(/^You must /, '').replace(/^./, (c) => c.toUpperCase()))}</div>` + decisions.map((h) => Ui.btn(h.label, { a: 'hint', i: h.index })).join('') : '');
 
     // Mines (Trench Warfare): the defender lays them with clicks, then sends the whole layout.
     this.put('mines', v.mines ? `<div class="title">Lay the Mine Markers</div><div>${esc(v.mines.status)}</div><div class="note">${esc(v.mines.note)}</div>` +
       Ui.btn('Fill at random', { a: 'mine', w: 'fill' }) + Ui.btn('Clear', { a: 'mine', w: 'clear' }) + Ui.btn('Undo', { a: 'undo' }) +
       Ui.btn('Send layout', { a: 'confirm' }, v.mines.ready, 'Send the layout; the server decides') : '');
 
-    // What the preview says, and why a click was or was not sent.
+    // What the preview says that the table does not: why not, and the facts that change the roll.
     const info: string[] = [];
-    if (v.mode !== 'None') info.push(`<b>${esc(v.modeWords)}</b>`);
-    if (v.preview) info.push(`<div class="${v.preview.legal ? 'good' : 'bad'}">${esc(v.preview.tag)}</div>`);
-    if (v.mode !== 'None') for (const l of v.lines.slice(1)) info.push(`<div>${esc(l)}</div>`); // nothing being chosen: the unit tab alone, as in the Godot client
-    if (v.notice) info.push(`<div class="bad">${esc(v.notice)}</div>`);
+    const p = v.mode === 'None' ? null : v.preview;
+    const why = p && !p.legal ? clean(p.refusal ?? '') : '';
+    if (why) info.push(`<div class="bad">${esc(why)}</div>`);
+    else if (p) for (const f of p.facts) if (!SAID.test(f)) info.push(`<div>${esc(clean(f))}</div>`);
+    const notice = v.notice && !/^DONE/.test(v.notice) ? notSent(v.notice) : '';
+    const more = why && notice.startsWith(why) ? notice.slice(why.length).trim() : notice;
+    if (more) info.push(`<div class="bad">${esc(more)}</div>`);
     if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc: stay)</small></div>`);
-    this.put('info', info.join(''));
+    this.put('info', info.length && v.mode !== 'None' ? `<b>${esc(v.modeWords)}</b>${info.join('')}` : info.join(''));
 
-    const fb = v.feedback && !/^Done: bot\.?$/.test(v.feedback) ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';
+    // Only what went wrong: a command that worked shows on the table.
+    const fb = v.feedback && v.feedbackKind !== 'Accepted' && v.feedbackKind !== 'Sending' && !(notice || why)
+      ? `<span class="bad">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(clean(v.feedback))}` : '';
     if (fb !== this.lastFeedback) { this.lastFeedback = fb; this.feedbackAt = performance.now(); }
     const fresh = performance.now() - this.feedbackAt < 6000;
     this.put('feedback', fb && fresh ? fb : '', 'block');
