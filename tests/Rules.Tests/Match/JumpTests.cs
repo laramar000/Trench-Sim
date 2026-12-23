@@ -61,6 +61,18 @@ public class JumpTests
     }
 
     [Fact]
+    [Trait("Rule", "U207: a levitating model jumps and climbs with no roll, whatever its markers")]
+    public void ALevitatingModelJumpsWithNoRoll()
+    {
+        var play = Play(MeleePlay.Brawler with { Perks = Perks.Levitates });
+        play.Mark(A(1), 2);
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        play.Do(new MoveModel(Seat.One, A(1), Path(("18.5", "13"))));
+        Assert.Equal(P("18.5", "13"), play.M(A(1)).Position);
+        Assert.Equal(A(1), play.State.ActiveModel);
+    }
+
+    [Fact]
     [Trait("Rule", "U198: on a Failure it falls beside the gap, from 3\" with an Injury Roll, and its activation ends")]
     public void AJumpThatFails()
     {

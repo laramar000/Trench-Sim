@@ -153,7 +153,9 @@ public sealed record ModelProfile
         | WeaponKeywords.PushesFar | WeaponKeywords.Pushes | WeaponKeywords.Recoils | WeaponKeywords.Pays | WeaponKeywords.Inverts | WeaponKeywords.Condemns
         | WeaponKeywords.Splits | WeaponKeywords.FellArrows | WeaponKeywords.Minimum | WeaponKeywords.MainHand | WeaponKeywords.Once
         | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice
-        | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses;
+        | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses
+        | WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges | WeaponKeywords.Snaps | WeaponKeywords.Feeds | WeaponKeywords.Covers
+        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven;
 
     public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
 

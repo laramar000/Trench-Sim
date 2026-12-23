@@ -63,6 +63,10 @@ internal static class TurnRules
     public static bool CanActivate(ModelState model) =>
         model.Deployed && model.Status != ModelStatus.OutOfAction && !model.ActivatedThisTurn;
 
+    // Rules 1.1 (U207): Hold Your Fire! names the only model its player may activate next.
+    public static bool MayActivate(MatchState state, ModelState model) => CanActivate(model)
+        && (state.Called is not { } called || called == model.Id || state.FindModel(called) is not { } named || named.Seat != model.Seat || !CanActivate(named));
+
     public static bool HasActivatable(MatchState state, Seat seat) =>
         ModelsOf(state, seat).Any(CanActivate);
 

@@ -768,6 +768,9 @@ public sealed class Interaction
         UseRite { Rite: Rites.BlessedPsalm } => "Blessed Psalm",
         UseRite { Rite: Rites.BreakVessel } => "Break Sin Vessel",
         UseRite { Rite: Rites.WindAmulet } => "Wind Amulet",
+        UseRite { Rite: Rites.HoldFire } => "Hold Your Fire!",
+        UseRite { Rite: Rites.SelfSacrifice } => "Feed the wound",
+        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", _ => "Overcharge" },
         UseRite => "Holy Diesel Engine",
         Shoot s => RiteRules.WordName(_state.Setup!.ProfileOf(s.Attacker)!.Rites),
         _ => "",
@@ -783,6 +786,14 @@ public sealed class Interaction
         UseRite { Rite: Rites.BlessedPsalm } => "No roll: 1 of this model's Blessing Markers goes to it.",
         UseRite { Rite: Rites.BreakVessel } => "No roll, once per game: 2 Sin Markers.",
         UseRite { Rite: Rites.WindAmulet } => "Once per game: +3\" Movement this activation.",
+        UseRite { Rite: Rites.HoldFire } => "Ends this activation: that enemy must activate next.",
+        UseRite { Rite: Rites.SelfSacrifice } => "1 Blood Marker on this model, 1 Infection Marker on the model it hit; up to 3 times.",
+        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch
+        {
+            WeaponKeywords.FullAuto => "Its shot has 5 attacks, +1 INJURY DICE, RISKY and RELOAD.",
+            WeaponKeywords.Excruciates => "Its shot has 2 attacks and RELOAD.",
+            _ => "Its shot has BLAST 3\" and RELOAD, and puts 1 Blood Marker on this model.",
+        },
         UseRite => "+2 DICE on its Dash this activation, for 1 Blood Marker when it Dashes.",
         Shoot s => _state.Setup!.ProfileOf(s.Attacker)!.Rites switch
         {

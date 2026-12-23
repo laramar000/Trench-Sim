@@ -127,7 +127,7 @@ public static class RiteRules
         }
         foreach (var rite in Unrolled.Where(r => profile.Rites.HasFlag(r)))
         {
-            foreach (var target in rite == Rites.BlessedPsalm ? near.Select(m => (ModelId?)m.Id) : [null])
+            foreach (var target in rite is Rites.BlessedPsalm or Rites.HoldFire ? near.Select(m => (ModelId?)m.Id) : [null])
             {
                 if (new UseRite(seat, active, rite) { Target = target } is var command && TurnSequence.Check(state, command) is null)
                 {
@@ -148,7 +148,7 @@ public static class RiteRules
     }
 
     private static readonly SelfActionKind[] Rolled = [SelfActionKind.SpeakBlessing, SelfActionKind.GodIsWithUs, SelfActionKind.Arise, SelfActionKind.AwaySerpents, SelfActionKind.GoeticGaze];
-    private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet];
+    private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire];
 
     private static double Away(Point2 a, Point2 b) => Math.Pow(a.X.Thousandths - b.X.Thousandths, 2) + Math.Pow(a.Y.Thousandths - b.Y.Thousandths, 2);
 
@@ -157,7 +157,7 @@ public static class RiteRules
     // Why that use is not possible now, or null.
     public static string? UseRefusal(MatchState state, ModelState model, Rites rite, ModelId? targetId)
     {
-        if (rite != Rites.BlessedPsalm && targetId is not null)
+        if (rite is not (Rites.BlessedPsalm or Rites.HoldFire) && targetId is not null)
         {
             return "That has no target.";
         }
@@ -179,6 +179,19 @@ public static class RiteRules
                 return state.Actions.HasFlag(ActionsTaken.Dash) ? "The model has Dashed already."
                     : BoostOf(state, model.Id).HasFlag(Boosts.Fired) ? "The engine is running already."
                     : PerkRules.Has(state, model.Id, Perks.NoDash) ? "This model cannot Dash." : null;
+            case Rites.Overdrive:
+                return BoostOf(state, model.Id).HasFlag(Boosts.Driven) ? "It is ready to fire harder already."
+                    : state.Actions.HasFlag(ActionsTaken.Shoot) ? "The model has shot already."
+                    : Harder(state, model) is null ? "Only a STRONG model, or one touching a friendly model, can fire that weapon harder." : null;
+            case Rites.SelfSacrifice:
+                return state.Struck is not { How: WeaponKeywords.Feeds } fed || state.FindModel(fed.Target) is not { Position: not null } ? "It has not just hit a model with its Viscera Cannon."
+                    : fed.Fed >= 3 ? "Up to 3 BLOOD MARKERS."
+                    : model.BloodMarkers >= BloodMarkers.Max ? "This model has all the BLOOD MARKERS it can hold."
+                    : state.FindModel(fed.Target)!.InfectionMarkers >= BloodMarkers.Max ? "That model has all the INFECTION MARKERS it can hold." : null;
+            case Rites.HoldFire:
+                return targetId is not { } aimed || state.FindModel(aimed) is not { Position: not null } called || called.Seat == model.Seat ? "The target must be an enemy model on the battlefield."
+                    : !TurnRules.CanActivate(called) ? "That model has activated this Turn."
+                    : Sees(state, model, called) ? null : "The target is not in the model's Line of Sight.";
             default:
                 return "That is not one of the choices on offer.";
         }
@@ -195,10 +208,49 @@ public static class RiteRules
                 return TurnRules.WithModel(state, model with { KitSpent = model.KitSpent | KitUses.SinVessel, SinMarkers = Math.Min(BloodMarkers.Max, model.SinMarkers + 2) }) with { Actions = state.Actions | ActionsTaken.BreakVessel };
             case Rites.WindAmulet:
                 return TurnRules.WithModel(state, model with { KitSpent = model.KitSpent | KitUses.WindAmulet }) with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Swift) };
+            case Rites.Overdrive:
+                return state with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Driven) };
+            case Rites.SelfSacrifice:
+                var fed = state.Struck!;
+                var victim = state.FindModel(fed.Target)!;
+                return Reducer.BleedFrom(TurnRules.WithModel(state, victim with { InfectionMarkers = victim.InfectionMarkers + 1 }), model, 1) with { Struck = fed with { Fed = fed.Fed + 1 } };
+            case Rites.HoldFire:
+                return state with { Called = e.Target };
             default:
                 return state with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Fired) };
         }
     }
+
+    // ---- A weapon fired harder (U207) ----
+
+    private const WeaponKeywords Drivable = WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges;
+
+    // The keyword of the ranged weapon the model could fire harder now, or null.
+    public static WeaponKeywords? Harder(MatchState state, ModelState model)
+    {
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        var helped = profile.Traits.HasFlag(ModelTraits.NegateHeavy) || Board.BodyOf(state, model) is { } body
+            && state.Models.Any(m => m.Seat == model.Seat && m.Id != model.Id && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(body, friend, Length.Zero));
+        for (var gun = 0; gun < profile.Weapons(AttackKind.Ranged); gun++)
+        {
+            if ((profile.Using(AttackKind.Ranged, gun).RangedWeaponKeywords & Drivable) is not WeaponKeywords.None and var how && (helped || how == WeaponKeywords.FullAuto))
+            {
+                return how;
+            }
+        }
+        return null;
+    }
+
+    // The weapon as the model fires it in this activation.
+    public static ModelProfile Drive(MatchState state, ModelId model, ModelProfile armed) =>
+        !BoostOf(state, model).HasFlag(Boosts.Driven) ? armed
+        : (armed.RangedWeaponKeywords & Drivable) switch
+        {
+            WeaponKeywords.FullAuto => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload | WeaponKeywords.Risky, RangedWeaponInjuryDice = armed.RangedWeaponInjuryDice + 1 },
+            WeaponKeywords.Excruciates => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload },
+            WeaponKeywords.Overcharges => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload, RangedWeaponBlast = 3 },
+            _ => armed,
+        };
 
     // ---- Movement for the activation ----
 

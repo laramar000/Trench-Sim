@@ -118,9 +118,9 @@ public class MatchReadinessTests
     {
         var ready = Principality(("lieutenant", ["automatic-rifle"])).MatchCheck();
         Assert.True(ready.Ok);
-        // Rules 1.1 (U203): AUTOMATIC is played; the Lieutenant's own ACTION is not.
+        // Rules 1.1 (U203): AUTOMATIC is played, and the Lieutenant's own ACTION (U207).
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("AUTOMATIC", StringComparison.Ordinal));
-        Assert.Contains(ready.PlayedWithout, w => w.Contains("Hold Your Fire!", StringComparison.Ordinal));
+        Assert.Equal(Rites.HoldFire, Loaded(ready).Rites);
         // Rules 1.1 (U138): ELITE is played now (the PILGRIM Dash rule looks for it), so the Lieutenant's keywords are all played.
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("its keywords", StringComparison.Ordinal));
     }
@@ -1118,7 +1118,7 @@ public class MatchReadinessTests
         Assert.Empty(medic.Refused);
         Assert.True(Loaded(medic).Perks.HasFlag(Perks.Watchful));
         // A piece's own rule the engine does not play is named.
-        Assert.Contains(Of("pilgrims", "castigator", "punt-gun").MatchCheck().PlayedWithout, w => w.Contains("Punt Gun's own rule", StringComparison.Ordinal));
+        Assert.Contains(Of("pilgrims", "castigator", "gas-censer").MatchCheck().PlayedWithout, w => w.Contains("Gas Censer's own rule", StringComparison.Ordinal));
     }
 
     // Rules 1.1 (U204): battlekit that was refused is played, through a perk or an ACTION of its own.
@@ -1142,6 +1142,22 @@ public class MatchReadinessTests
         Assert.Equal(rites, profile.Rites);
         var json = ready.ToContentJson("k", "K");
         Assert.Equal(profile, ContentNames.Parse(json).Single().Models[0].Profile);
+    }
+
+    // Rules 1.1 (U207): weapons whose own rule was named as played without.
+    [Theory]
+    [InlineData("pilgrims", "castigator", "punt-gun", WeaponKeywords.Overcharges, Rites.Overdrive)]
+    [InlineData("pilgrims", "castigator", "autocannon", WeaponKeywords.FullAuto, Rites.Overdrive)]
+    [InlineData("court", "chain-fiend", "bound-gatling-gun", WeaponKeywords.Excruciates, Rites.Overdrive)]
+    [InlineData("court", "chain-fiend", "jaws-of-iron", WeaponKeywords.Snaps, Rites.None)]
+    [InlineData("cult", "corpse-guard", "viscera-cannon", WeaponKeywords.Feeds, Rites.SelfSacrifice)]
+    [InlineData("heretics", "chorister", "demonic-aura-grenade", WeaponKeywords.Doubles, Rites.None)]
+    public void AGunsOwnRuleIsPlayed(string faction, string entry, string kit, WeaponKeywords rule, Rites rites)
+    {
+        var ready = Of(faction, entry, kit).MatchCheck();
+        Assert.Empty(ready.Refused);
+        Assert.Equal((true, rites), ((Loaded(ready).Grenade?.Keywords ?? Loaded(ready).RangedWeaponKeywords).HasFlag(rule), Loaded(ready).Rites));
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("own rule", StringComparison.Ordinal));
     }
 
     // Rules 1.1 (U204): a Trench Companion is a model of its own, after the warband's others; its training is on it.

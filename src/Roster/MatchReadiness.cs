@@ -588,6 +588,7 @@ public static class MatchReadiness
         ["Slow"] = ["SlowDash"],
         ["Dignified Conduct"] = ["NoDash"],
         ["Awaited"] = ["Awaited"],
+        ["Levitate"] = ["Levitates"],
     };
 
     // Rules 1.1 (U204, U205): abilities that are an ACTION of their own, by the ability's name, as Rules.Core Rites.
@@ -602,6 +603,7 @@ public static class MatchReadiness
         ["Price of Greed ACTION"] = "PriceOfGreed",
         ["Day of His Wrath ACTION"] = "DayOfHisWrath",
         ["Vengeful Scripture ACTION"] = "VengefulScripture",
+        ["Hold Your Fire! ACTION"] = "HoldFire",
     };
 
     // Abilities that matter only between games, or add only a Glorious Deed or a limit to the roster.
@@ -653,6 +655,15 @@ public static class MatchReadiness
     private static readonly Dictionary<string, string[]> OwnRules = new(StringComparer.Ordinal)
     {
         ["automatic-rifle"] = ["SameTarget"],
+        ["autocannon"] = ["FullAuto"],
+        ["bound-gatling-gun"] = ["Excruciates"],
+        ["punt-gun"] = ["Overcharges"],
+        ["jaws-of-iron"] = ["Snaps"],
+        ["viscera-cannon"] = ["Feeds"],
+        ["assassins-dagger"] = ["Covers"],
+        ["demonic-aura-grenade"] = ["Doubles"],
+        ["tenderiser-maul"] = ["Sweeps"],
+        ["tormentor-chain"] = [],
         ["submachine-gun"] = ["Twice"],
         ["misericordia"] = ["PiercesDown"],
         ["incendiary-grenades"] = ["CriticalPierces"],
@@ -774,6 +785,10 @@ public static class MatchReadiness
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
             rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
+            if (abilities.Contains("Levitate"))
+            {
+                without.Add($"{who}: Levitate's Falls without an Injury Roll");
+            }
             if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
             {
                 perks.Add("Sightless");
@@ -876,6 +891,20 @@ public static class MatchReadiness
                         guns.Add(piece);
                         // Rules 1.1 (U160): the Flame Cannon's line is played.
                         Without(who, piece, without, ruleToo: !OwnRules.ContainsKey(piece.Id));
+                        // Rules 1.1 (U207).
+                        if (piece.Id is "autocannon" or "bound-gatling-gun" or "punt-gun")
+                        {
+                            rites.Add("Overdrive");
+                        }
+                        else if (piece.Id == "viscera-cannon")
+                        {
+                            rites.Add("SelfSacrifice");
+                        }
+                        else if (piece.Id == "tormentor-chain")
+                        {
+                            perks.Add("Embrace");
+                            without.Add($"{who}: Tormentor Chain dragging the model it hits (it makes an Injury Roll instead, p. {piece.Rule?.Page})");
+                        }
                         break;
                     case KitCategory.Melee when blades.Count < 2:
                         blades.Add(piece);

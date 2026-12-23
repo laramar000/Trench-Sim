@@ -102,6 +102,10 @@ public static class PerkRules
         {
             parts.Add(new("Chewa", beside));
         }
+        if (!ranged && state.Struck is { How: WeaponKeywords.Snaps } snapped && snapped.Target == targetId && state.ActiveModel == attackerId)
+        {
+            parts.Add(new("Jaws of Iron", 1));
+        }
         if (ranged && armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Quiet) && FromBehind(state, from, to))
         {
             parts.Add(new("shooting from behind terrain", 1));
@@ -308,6 +312,21 @@ public static class PerkRules
     internal static bool Burning(MatchState state, RollInProgress? progress) => progress is { Stage: RollStage.ShotRoll, Kind: AttackKind.Ranged }
         && state.Setup!.ProfileOf(progress.Actor)!.Using(AttackKind.Ranged, progress.Weapon).RangedWeaponKeywords.HasFlag(WeaponKeywords.Flamethrower);
 
+    // Levitate: this climb or jump is not rolled.
+    internal static bool Floats(MatchState state, RollInProgress? progress) => progress is { Stage: RollStage.ClimbRoll } && Has(state, progress.Actor, Perks.Levitates);
+
+    // Demonic Aura Grenade: twice the markers; its BLAST needs no Line of Sight.
+    internal static bool Doubles(MatchState state, RollInProgress progress) => !progress.Martyrdom && Reducer.AttackProfile(state, progress).AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Doubles);
+
+    internal static bool Pierces(MatchState state, ModelState attacker, int weapon) => state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon).RangedWeaponKeywords.HasFlag(WeaponKeywords.Doubles);
+
+    // Tenderiser Maul: the attacks still to come at the other enemies within 1".
+    internal static bool Sweeps(MatchState state, ModelId attacker, int weapon) => state.Setup!.ProfileOf(attacker)!.Using(AttackKind.Melee, weapon).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Sweeps);
+
+    internal static IEnumerable<MeleeAttackSlot> Sweep(MatchState state, ModelState attacker, ModelState target, int weapon) =>
+        !Sweeps(state, attacker.Id, weapon) || Board.BodyOf(state, attacker) is not { } body ? []
+        : EnemiesWithin(state, attacker, body, Touch).Where(e => e.Id != target.Id).Select(_ => new MeleeAttackSlot(weapon, false));
+
     // Trench Mortar: nothing within 6".
     public static bool TooClose(ModelProfile armed, ModelBody from, Point2 at, Length radius) =>
         armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Minimum) && ExactMath.Near(from.Centre, at, from.Radius + radius + MinimumReach, strict: false);
@@ -321,7 +340,7 @@ public static class PerkRules
     private static readonly Length Spread = Length.FromInches(6);
 
     // How many Ranged Attacks one Shoot ACTION with the weapon makes.
-    public static int Shots(WeaponKeywords k) => k.HasFlag(WeaponKeywords.Automatic3) ? 3 : (k & (WeaponKeywords.Automatic2 | WeaponKeywords.Twice)) != 0 ? 2 : 1;
+    public static int Shots(WeaponKeywords k) => k.HasFlag(WeaponKeywords.Driven | WeaponKeywords.FullAuto) ? 5 : k.HasFlag(WeaponKeywords.Driven | WeaponKeywords.Excruciates) ? 2 : k.HasFlag(WeaponKeywords.Automatic3) ? 3 : (k & (WeaponKeywords.Automatic2 | WeaponKeywords.Twice)) != 0 ? 2 : 1;
 
     // Why that model cannot be the next target of the weapon's attacks, or null.
     public static string? VolleyRefusal(MatchState state, ModelState target, int weapon)
@@ -346,7 +365,7 @@ public static class PerkRules
         {
             var (gun, target) = e is RangedAttackDeclared r ? (r.Weapon, (ModelId?)r.Target) : (((PointAttackDeclared)e).Weapon, null);
             var k = next.ActiveModel is { } shooter && next.Setup!.ProfileOf(shooter) is { } p && p.Has(AttackKind.Ranged, gun) && ModelProfile.InfernoCost(gun) == 0
-                ? p.Using(AttackKind.Ranged, gun).RangedWeaponKeywords : WeaponKeywords.None;
+                ? RiteRules.Drive(next, shooter, p.Using(AttackKind.Ranged, gun)).RangedWeaponKeywords : WeaponKeywords.None;
             var left = before.Volley is { } going && going.Weapon == gun ? going.Left - 1 : Shots(k) - 1;
             return left <= 0 ? next.Volley is null ? next : next with { Volley = null }
                 : next with { Volley = new(gun, left, [.. before.Volley?.Targets ?? [], .. target is { } at ? [at] : Array.Empty<ModelId>()], k.HasFlag(WeaponKeywords.Reload)) };
@@ -486,6 +505,24 @@ public static class PerkRules
         if (e is DashDeclared dash && RiteRules.BoostOf(next, dash.Model) is var boost && boost.HasFlag(Boosts.Fired))
         {
             next = Reducer.BleedFrom(next, next.FindModel(dash.Model)!, 1) with { Boost = (boost & ~Boosts.Fired) is var kept && kept == Boosts.None ? null : new(dash.Model, kept) };
+        }
+        // What a hit leaves behind for the activation (U207), and an overcharged Punt Gun's marker.
+        if (e is RangedSuccessRolled or PointSuccessRolled && before.InProgress is { } loosed)
+        {
+            var fired = Reducer.AttackProfile(before, loosed).RangedWeaponKeywords;
+            if (fired.HasFlag(WeaponKeywords.Driven | WeaponKeywords.Overcharges))
+            {
+                next = Reducer.BleedFrom(next, next.FindModel(loosed.Actor)!, 1);
+            }
+            if (e is RangedSuccessRolled { Check.Outcome: not SuccessOutcome.Failure, Fumbled: false } landed && (fired & (WeaponKeywords.Snaps | WeaponKeywords.Feeds)) is not WeaponKeywords.None and var how && next.ActiveModel == loosed.Actor)
+            {
+                next = next with { Struck = new(landed.Target, how) };
+            }
+        }
+        if (e is InjuryRolled { Suffering: false, PlacedMarkers: > 0 } cut && before.InProgress is { Kind: AttackKind.Melee, Martyrdom: false, FreeFight: false } blow && next.ActiveModel == cut.Attacker
+            && Reducer.AttackProfile(before, blow).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Covers))
+        {
+            next = next with { Struck = new(cut.Target, WeaponKeywords.Covers) };
         }
         // The weapon's own markers on its bearer.
         if (e is MeleeSuccessRolled { Check.Outcome: not SuccessOutcome.Failure } hit && before.InProgress is { } swing && Reducer.AttackProfile(before, swing).MeleeWeaponKeywords.HasFlag(WeaponKeywords.Recoils))

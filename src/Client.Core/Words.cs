@@ -125,6 +125,9 @@ public static class Words
         Rites.BlessedPsalm => $"gives a Blessing Marker to {used.Target}",
         Rites.BreakVessel => "breaks its Sin Vessel: 2 Sin Markers",
         Rites.WindAmulet => "uses its Wind Amulet: +3\" Movement",
+        Rites.HoldFire => $"calls Hold Your Fire!: {used.Target} must activate next",
+        Rites.Overdrive => "makes ready to fire its weapon harder",
+        Rites.SelfSacrifice => "takes 1 Blood Marker to infect the model it hit",
         _ => "fires up its Holy Diesel Engine",
     };
 

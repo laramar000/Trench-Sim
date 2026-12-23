@@ -269,7 +269,11 @@ public sealed record RollInProgress(
 // else may be done but shoot on or end the activation.
 public sealed record ShotsLeft(int Weapon, int Left, ImmutableArray<ModelId> Targets, bool Reload);
 
-public sealed record MeleeAttacksLeft(ModelId Attacker, bool Free, ImmutableArray<MeleeAttackSlot> Next);
+public sealed record MeleeAttacksLeft(ModelId Attacker, bool Free, ImmutableArray<MeleeAttackSlot> Next)
+{
+    // Tenderiser Maul (U207): the models its Fight has attacked, each only once; empty for other weapons.
+    public ImmutableArray<ModelId> Swung { get; init; } = [];
+}
 
 public sealed record MeleeAttackSlot(int Weapon, bool OffHand);
 
@@ -485,6 +489,10 @@ public sealed record MatchState
 
     // Rules 1.1 (U204): what changes the active model's Movement or next Dash in this activation; null for nothing.
     public Boost? Boost { get; init; }
+    public Struck? Struck { get; init; }
+
+    // Hold Your Fire! (U207): the model its player must activate next, while it can be activated.
+    public ModelId? Called { get; init; }
 
     // Rules 1.1 (U204): the quarters of the battlefield swathed in smoke, bits 1 to 8 (west or east, south or north).
     public int SmokeQuarters { get; init; }

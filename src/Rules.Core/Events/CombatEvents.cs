@@ -282,7 +282,10 @@ public sealed record InjuryRolled : GameEvent
 
     private readonly bool _cloaked;
 
-    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Proud ? InjuryOutcome.Down : Result, Injury.TargetAlreadyDown);
+    public int ResultMarkers => (Doubled ? 2 : 1) * InjuryRoll.BloodMarkersFor(Proud ? InjuryOutcome.Down : Result, Injury.TargetAlreadyDown);
+
+    // Rules 1.1 (U207): a Demonic Aura Grenade's roll places twice its BLOOD MARKERS; left out when false.
+    public bool Doubled { get; init; }
 
     // Roster stage R5e (U109): the Sacrificial Lamb's blood kept off the first BLOOD MARKER placed on the model; left out
     // when false.

@@ -51,7 +51,8 @@ public static class Reducer
         }
         state = ForgoAttacks(state, e);
         // Rules 1.1 Charm of Acedia (U184): an automatic Success only straight after the charm is used.
-        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed || PerkRules.Burning(state, state.InProgress) || e is MoraleCheckRolled steady && PerkRules.BannerFlies(state, steady.Seat), "A roll is an automatic Success only by Charm of Acedia, straight after it is used, or with a FLAMETHROWER.");
+        Require(CheckOf(e) is not { Automatic: true } || state.CharmUsed || PerkRules.Burning(state, state.InProgress) || PerkRules.Floats(state, state.InProgress) || e is MoraleCheckRolled steady && PerkRules.BannerFlies(state, steady.Seat), "A roll is an automatic Success only by Charm of Acedia, straight after it is used, with a FLAMETHROWER, or on a levitating model's climb.");
+        Require(!PerkRules.Floats(state, state.InProgress) || CheckOf(e) is null or { Automatic: true }, "A levitating model climbs and jumps with no roll.");
         Require(!PerkRules.Burning(state, state.InProgress) || CheckOf(e) is null or { Automatic: true }, "A FLAMETHROWER's attack is a Success with no roll.");
         Require(!state.CharmUsed || CheckOf(e) is { Automatic: true }, "A Charm of Acedia that is used makes the next Success Roll automatic.");
         state = state.CharmUsed ? state with { CharmUsed = false } : state;
@@ -939,7 +940,7 @@ public static class Reducer
     internal static ModelProfile Elemental(MatchState state, ModelId attacker, AttackKind kind, int weapon)
     {
         var owned = state.Setup!.ProfileOf(attacker)!;
-        var armed = owned.Using(kind, weapon);
+        var armed = kind == AttackKind.Ranged ? RiteRules.Drive(state, attacker, owned.Using(kind, weapon)) : owned.Using(kind, weapon);
         return state.FindModel(attacker) is { Element: not WeaponKeywords.None and var now } ? owned.Switched(armed, now, kind, weapon) : armed;
     }
 
@@ -1203,6 +1204,12 @@ public static class Reducer
             return;
         }
 
+        // A model that weapon pushes away (U190, U200) moves before anything else: before RELOAD ends the activation too.
+        if (state.PushOwed is not null && e is CannonPushed)
+        {
+            return;
+        }
+
         // Rules 1.1 (U198): a failed jump falls before anything else, and its Fall is rolled.
         if (state.JumpFall is { } falling && state.InProgress is null && state.MineStop is null)
         {
@@ -1233,6 +1240,12 @@ public static class Reducer
             }
             Require(e is ActivationEnded { Reason: ActivationEndReason.RiskyFailure } lost && lost.Model == state.ActiveModel,
                 "A failed Risky roll ends the activation at once.");
+            return;
+        }
+
+        if (state.Called is not null && state.ActiveModel is { } caller)
+        {
+            Require(e is ActivationEnded { Reason: ActivationEndReason.Spell } silent && silent.Model == caller, "Hold Your Fire! ends the activation.");
             return;
         }
 
@@ -1358,7 +1371,7 @@ public static class Reducer
 
     private static PendingDecision? MarkerOfferOwed(MatchState state)
     {
-        if (state.Pending is not null || state.Foreseen is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor || PerkRules.Burning(state, progress))
+        if (state.Pending is not null || state.Foreseen is not null || state.InProgress is not { MarkersAsked: false } progress || state.FindModel(progress.Actor) is not { } actor || PerkRules.Burning(state, progress) || PerkRules.Floats(state, progress))
         {
             return null;
         }
@@ -1769,7 +1782,7 @@ public static class Reducer
         Require(state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel is null, "An activation cannot start now.");
         Require(TurnRules.NextActivator(state) == e.Seat, "It is not that seat's turn to activate.");
         var model = state.FindModel(e.Model);
-        Require(model is not null && model.Seat == e.Seat && TurnRules.CanActivate(model), "That model cannot activate.");
+        Require(model is not null && model.Seat == e.Seat && TurnRules.MayActivate(state, model), "That model cannot activate.");
         // Rules 1.1 (U144): a model with any INFECTION MARKERS gains 1 more as it activates (up to 6).
         var started = TurnRules.WithModel(state, model! with
         {
@@ -1786,6 +1799,8 @@ public static class Reducer
             CounterCharging = false,
             MovementHalved = false,
             Boost = null,
+            Struck = null,
+            Called = null,
             ActionsAtCharge = ActionsTaken.None,
             Split = null,
             SpellsCast = [],
@@ -1819,7 +1834,7 @@ public static class Reducer
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
+        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, Struck = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -3837,6 +3852,7 @@ public static class Reducer
             "A roll shown for Oracle Beast Cloak is the one that takes effect, once its player has answered, and is No Effect only when the spell was cast.");
         Require(e.Tough == (!e.Cloaked && ToughSaves(state, target, e.Injury.Outcome, e.Bloodbath)), "TOUGH turns the model's first Out of Action result into Down, and nothing else.");
         Require(e.Flattened == (PerkRules.Flattens(state, progress) || PerkRules.Spares(state, progress, e.Injury.Outcome) && !e.Cloaked) && e.Steadied == (PerkRules.Steadies(state, target.Id, e.Injury.Outcome) && !e.Cloaked && !e.Proud), "A Down result is a Minor Hit only for a model whose armour says so, and a blast flattens only with a Thunder Bombard.");
+        Require(e.Doubled == PerkRules.Doubles(state, progress), "Only a Demonic Aura Grenade doubles its roll's BLOOD MARKERS.");
         Require(e.Spared == (!e.Cloaked && MementoSaves(state, target, e.Injury.Outcome)), "Memento Mori turns the model's first Out of Action result into No Effect, and nothing else.");
         Require(e.Warded == Wards(state, target, BloodFromHit(state, progress, e.ResultMarkers + e.ExtraMarkers)), "The Sacrificial Lamb keeps off the first BLOOD MARKER placed on the model, and only that one.");
         // Rules 1.1 (U144): an attack with INFECTION MARKERS places Infection Markers instead; Touch of the Fly Lord 1 more.
@@ -4270,7 +4286,7 @@ public static class Reducer
                     "A Fight ACTION is taken once per activation and not after a Shoot ACTION (unless ASSAULT).");
                 Require(!e.OffHand, "A Fight's first attack is not made with the Off-Hand weapon.");
                 Require(SplitFightRefusal(state, e.Attacker, e.Target, e.Weapon) is null, "After splitting through time the Temporal Assassin fights its second target with the same weapon.");
-                rest = AttacksAfterFirst(owned, e.Weapon, free: false);
+                rest = AttacksAfterFirst(owned, e.Weapon, free: false).InsertRange(0, PerkRules.Sweep(state, fighter, target!, e.Weapon));
             }
             else
             {
@@ -4284,7 +4300,7 @@ public static class Reducer
             {
                 Split = left is null && state.Split is { Fought: false } first && first.Model == e.Attacker ? first with { Fought = true, Weapon = e.Weapon } : state.Split,
                 Actions = state.Actions | ActionsTaken.Fight,
-                AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest),
+                AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest) { Swung = PerkRules.Sweeps(state, e.Attacker, e.Weapon) ? [.. left?.Swung ?? [], e.Target] : left?.Swung ?? [] },
                 InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand),
             };
         }

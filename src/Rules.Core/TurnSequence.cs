@@ -112,7 +112,7 @@ public static partial class TurnSequence
                     }
                     else if (TurnRules.NextActivator(state) is { } next)
                     {
-                        commands.AddRange(TurnRules.ModelsOf(state, next).Where(TurnRules.CanActivate).Select(m => new ActivateModel(next, m.Id)));
+                        commands.AddRange(TurnRules.ModelsOf(state, next).Where(m => TurnRules.MayActivate(state, m)).Select(m => new ActivateModel(next, m.Id)));
                     }
                 }
                 break;
@@ -563,7 +563,7 @@ public static partial class TurnSequence
         }
         return model.ActivatedThisTurn
             ? new(ReasonCode.ModelAlreadyActivated, "That model has already activated this turn.", RefActivation)
-            : null;
+            : TurnRules.MayActivate(state, model) ? null : new(ReasonCode.NotACandidate, $"Hold Your Fire!: {state.Called} must activate next.", RiteRules.Ref);
     }
 
     // Rules 1.1 (U153): what a commanded Chain Fiend's player may send: the commanded ACTION by the Fiend, or EndActivation
@@ -751,6 +751,10 @@ public static partial class TurnSequence
                 break;
             case UseRite c:
                 run.Emit(new RiteUsed(c.Model, c.Rite) { Target = c.Target });
+                if (c.Rite == Rites.HoldFire)
+                {
+                    run.Emit(new ActivationEnded(c.Model, ActivationEndReason.Spell));
+                }
                 break;
             case AttackShrine c:
                 ExecuteAttackShrine(run, c, dice);

@@ -223,7 +223,9 @@ public sealed class Bot(Random rng)
         var profile = state.Setup!.ProfileOf(model.Id)!;
         // Rules 1.1 (U204, U205): whatever its abilities and battlekit let it do now, the first of each kind (a Blessed Psalm
         // only when it can bless again).
-        foreach (var rite in Rules.Core.RiteRules.Open(state, seat, model.Id).Where(c => c is not UseRite { Rite: Rites.BlessedPsalm } || profile.Rites.HasFlag(Rites.GodIsWithUs)))
+        foreach (var rite in Rules.Core.RiteRules.Open(state, seat, model.Id).Where(c => c is not UseRite { Rite: Rites.BlessedPsalm } || profile.Rites.HasFlag(Rites.GodIsWithUs))
+            // Hold Your Fire! ends its activation, so only once it has done something else.
+            .Where(c => c is not UseRite { Rite: Rites.HoldFire } || state.Actions != ActionsTaken.None))
         {
             yield return rite;
         }

@@ -73,6 +73,14 @@ public static class StateHash
         {
             Line(sb, "shotWeapon", state.ShotWeapon);
         }
+        if (state.Struck is { } struck)
+        {
+            Line(sb, "struck", $"{struck.Target.Value}:{struck.How}:{struck.Fed}");
+        }
+        if (state.Called is { } called)
+        {
+            Line(sb, "called", called.Value);
+        }
         if (state.Boost is { } boost)
         {
             Line(sb, "boost", $"{boost.Model.Value}:{boost.What}");
@@ -87,7 +95,7 @@ public static class StateHash
         }
         if (state.AttacksLeft is { } left)
         {
-            Line(sb, "attacksLeft", $"{left.Attacker.Value}:{Bool(left.Free)}:{string.Join(";", left.Next.Select(n => $"{n.Weapon}{(n.OffHand ? "o" : "")}"))}");
+            Line(sb, "attacksLeft", $"{left.Attacker.Value}:{Bool(left.Free)}:{string.Join(";", left.Next.Select(n => $"{n.Weapon}{(n.OffHand ? "o" : "")}"))}{(left.Swung.IsEmpty ? "" : $":{string.Join(";", left.Swung.Select(m => m.Value))}")}");
         }
         if (!state.ChargedThisTurn.IsDefaultOrEmpty)
         {

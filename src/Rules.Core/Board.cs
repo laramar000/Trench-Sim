@@ -629,7 +629,7 @@ internal static class Board
         }
         var battlefield = scenario.Battlefield;
         var height = SightHeights.StandingHeight(battlefield, centre, Elevation.Of(battlefield, centre));
-        return Caught(state, attacker, centre.Centre, height, radius, target, body => Cover.Of(battlefield, body, centre).Sight.Visibility != Visibility.None).Prepend(target.Id).ToList();
+        return Caught(state, attacker, centre.Centre, height, radius, target, body => PerkRules.Pierces(state, attacker, weapon) || Cover.Of(battlefield, body, centre).Sight.Visibility != Visibility.None).Prepend(target.Id).ToList();
     }
 
     // Roster stage R4c (U103): the models a scattered BLAST attack hits around the point it scattered to (p. 57): every
@@ -646,7 +646,7 @@ internal static class Board
         var battlefield = scenario.Battlefield;
         var point = new ModelBody("point", at, HeightSight.PointRadius);
         var height = SightHeights.StandingHeight(battlefield, point, Elevation.Of(battlefield, point));
-        return Caught(state, attacker, at, height, radius, null, body => HeightSight.SeesPoint(battlefield, body, at));
+        return Caught(state, attacker, at, height, radius, null, body => PerkRules.Pierces(state, attacker, weapon) || HeightSight.SeesPoint(battlefield, body, at));
     }
 
     public const string RefFlame = "Warbands p. 77";
@@ -749,7 +749,7 @@ internal static class Board
     private static int BlastRadius(MatchState state, ModelState attacker, int weapon)
     {
         var owned = state.Setup!.ProfileOf(attacker.Id)!;
-        return owned.Has(AttackKind.Ranged, weapon) ? owned.Using(AttackKind.Ranged, weapon).RangedWeaponBlast : 0;
+        return owned.Has(AttackKind.Ranged, weapon) ? RiteRules.Drive(state, attacker.Id, owned.Using(AttackKind.Ranged, weapon)).RangedWeaponBlast : 0;
     }
 
     // The models a blast centred there catches, besides the target (already hit, and first), in the setup's order.
@@ -1564,7 +1564,7 @@ internal static class Board
     public static List<ModelState> FreeFighters(MatchState state, RetreatInProgress retreat)
     {
         var retreater = state.FindModel(retreat.Model);
-        if (retreater?.Position is null || retreater.Status != ModelStatus.Standing || retreat.Unseen)
+        if (retreater?.Position is null || retreater.Status != ModelStatus.Standing || retreat.Unseen || state.ActiveModel == retreat.Model && state.Struck is { How: WeaponKeywords.Covers })
         {
             return [];
         }
@@ -1792,6 +1792,10 @@ internal static class Board
         if (target.Seat == attacker.Seat)
         {
             return Refuse(ReasonCode.TargetNotEnemy, "The target must be an enemy model.");
+        }
+        if (state.AttacksLeft is { Free: false } swing && swing.Attacker == attacker.Id && !grind && !trample && swing.Swung.Contains(target.Id) && PerkRules.Sweeps(state, attacker.Id, weapon))
+        {
+            return Refuse(ReasonCode.NotACandidate, "Swinging Blow: one attack at each enemy.");
         }
         var to = BodyOf(state, target);
         if (to is null || target.Status == ModelStatus.OutOfAction)

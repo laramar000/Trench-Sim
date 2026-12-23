@@ -321,3 +321,9 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   Rapid Assault, Blind Rage and Kavass are played (U122); the builder refuses both Legionnaire upgrades or Kavass with Light
   Skirmisher on one model, and more Legionnaires than plain Troopers. Tests: `UpgradeRuleTests`,
   `MatchReadinessTests.UpgradesArePlayed`.
+- Battlekit and abilities that were refused or named (done 2026-12-23): flying, AUTOMATIC, FLAMETHROWER, most weapons' own
+  rules and many abilities (U200-U203), the battlekit that was refused, Trench Companions as models of their own and the
+  ACTIONs abilities give (U204-U206), weapons fired harder, Hold Your Fire!, the Tenderiser Maul and others (U207). Only an
+  Alchemist without an element, a gun on a model whose Ranged is "-" and a second type of grenade are refused now;
+  everything else a match leaves out is named under "played without". Tests: `PerkTests`, `RiteTests`, `HarderKitTests`,
+  `MatchReadinessTests`.

@@ -1496,7 +1496,7 @@ public static partial class TurnSequence
             case RollStage.ClimbRoll:
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
-                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                var check = PerkRules.Floats(s, progress) ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky: true) : Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
                 run.Emit(new SideClimbRolled(progress.Actor, check) { Jump = Board.CheckMove(s, actor, progress.DashPath).Jump is not null });
                 if (run.State.MustEndActivation && run.State.InProgress is null && run.State.JumpFall is null)
                 {
@@ -1525,7 +1525,7 @@ public static partial class TurnSequence
             case RollStage.ShotRoll:
             {
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
-                var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
+                var gun = Reducer.AttackProfile(s, progress);
                 var risky = Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged);
                 var check = PerkRules.Burning(s, progress)
                     ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky)
@@ -1708,6 +1708,7 @@ public static partial class TurnSequence
                 var rolled = new InjuryRolled(actor.Id, target.Id, injury)
                 {
                     Bloodbath = progress.Bloodbath,
+                    Doubled = PerkRules.Doubles(s, progress),
                     ExtraMarkers = AttackDice.ExtraMarkers(weapon, progress.Kind, s.Setup!.ProfileOf(target.Id)!),
                     Tough = !cloak && Reducer.ToughSaves(s, target, injury.Outcome, progress.Bloodbath),
                     Spared = !cloak && Reducer.MementoSaves(s, target, injury.Outcome),

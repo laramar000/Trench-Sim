@@ -134,4 +134,25 @@ public enum WeaponKeywords : long
     Weighs = 1L << 48,
     Nears = 1L << 49,
     Accuses = 1L << 50,
+
+    // Weapons fired harder when the shooter's player says so (U207, Rites.Overdrive; RiteRules.Drive). FullAuto (Autocannon):
+    // 5 attacks, RELOAD, RISKY, +1 INJURY DICE. Excruciates (Bound Gatling Gun): 2 attacks, RELOAD. Overcharges (Punt Gun):
+    // BLAST 3", RELOAD, 1 BLOOD MARKER on the shooter. Driven is never on a profile: Drive adds it to the attack.
+    FullAuto = 1L << 51,
+    Excruciates = 1L << 52,
+    Overcharges = 1L << 53,
+    Driven = 1L << 54,
+
+    // What a hit leaves behind for the activation (U207, MatchState.Struck). Snaps (Jaws of Iron): +1 DICE to Melee Attacks at
+    // it. Feeds (Viscera Cannon): up to 3 BLOOD MARKERS on the shooter for as many INFECTION MARKERS on it. Covers (Assassin's
+    // Dagger, once it has placed a BLOOD MARKER): no free attacks when the attacker Retreats.
+    Snaps = 1L << 55,
+    Feeds = 1L << 56,
+    Covers = 1L << 57,
+
+    // Its Injury Roll places twice the BLOOD MARKERS, and its BLAST needs no Line of Sight (Demonic Aura Grenade).
+    Doubles = 1L << 58,
+
+    // Tenderiser Maul: one attack at each enemy within 1".
+    Sweeps = 1L << 59,
 }

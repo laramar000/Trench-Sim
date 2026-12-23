@@ -153,4 +153,7 @@ public enum Perks : long
 
     // A Trench Companion: not counted for Morale Checks.
     Companion = 1L << 56,
+
+    // Levitate: it climbs and jumps without a roll.
+    Levitates = 1L << 57,
 }

@@ -79,7 +79,7 @@ public sealed record DicePreview(
     internal static DicePreview Of(MatchState state, ModelState attacker, ModelState target, AttackKind kind, int hitPenalty, IReadOnlyList<string> reasons, int hitBonus = 0, int shotgunInjury = 0, int weapon = 0)
     {
         var setup = state.Setup!;
-        var profile = setup.ProfileOf(attacker.Id)!.Using(kind, weapon);
+        var profile = RiteRules.Drive(state, attacker.Id, setup.ProfileOf(attacker.Id)!.Using(kind, weapon));
         var modifier = InjuryRoll.CombineModifiers([.. AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind), .. PerkRules.ModifierParts(state, target.Id, kind, profile).Select(p => p.Value)]);
         var bonus = AttackDice.InjuryBonus(critical: false, meleeOnDownTarget: kind == AttackKind.Melee && target.Status == ModelStatus.Down);
         return new(hitPenalty, reasons, Rules.Core.Scenarios.DragonHunt.RiskyAttack(state, attacker.Id, profile, kind), bonus, modifier, attacker.Markers, target.Markers)

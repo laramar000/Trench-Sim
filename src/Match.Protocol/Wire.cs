@@ -383,6 +383,7 @@ public static class Wire
             (typeof(InjuryRolled), nameof(InjuryRolled.Tough)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Steadied)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Flattened)),
+            (typeof(InjuryRolled), nameof(InjuryRolled.Doubled)),
             (typeof(MineExploded), nameof(MineExploded.Tough)),
             (typeof(MineExploded), nameof(MineExploded.Steadied)),
             (typeof(ModelProfile), nameof(ModelProfile.KeepsGoingAfterRisky)),
