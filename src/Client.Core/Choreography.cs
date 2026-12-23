@@ -438,7 +438,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
             }
             else if (flash is not null)
             {
-                beats.Add(new(line.Seq, BeatKind.MuzzleFlash, strikeAt, FlashSeconds, flash.At, puff.At, hit));
+                beats.Add(new(line.Seq, BeatKind.MuzzleFlash, strikeAt, FlashSeconds, flash.At, puff.At, hit, Size: PowerSize(line.Power)));
                 beats.Add(new(line.Seq, BeatKind.Recoil, strikeAt, RecoilSeconds, flash.At, puff.At, hit));
                 beats.Add(new(line.Seq, BeatKind.Tracer, strikeAt + TracerDelay, TracerSeconds, flash.At, puff.At, hit));
                 landed = strikeAt + ImpactAt;
@@ -448,7 +448,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 // A blow in melee: a lunge at the target, landing at its peak with a strike between them.
                 beats.Add(new(line.Seq, BeatKind.Lunge, strikeAt, LungeSeconds, blower, puff.At, hit));
                 landed = strikeAt + LungePeak;
-                beats.Add(new(line.Seq, BeatKind.Strike, landed, StrikeSeconds, puff.At, blower, hit));
+                beats.Add(new(line.Seq, BeatKind.Strike, landed, StrikeSeconds, puff.At, blower, hit, Size: PowerSize(line.Power)));
             }
             else
             {
