@@ -83,6 +83,18 @@ public sealed record ModelProfile
 
     private readonly bool _rangedAlsoMelee;
 
+    // U195: half the short side of an oval base played as a round one (U170); null for a round base, left off the wire and
+    // out of the state hash then.
+    public Length? NarrowRadius
+    {
+        get => _narrowRadius;
+        init => _narrowRadius = value is { } narrow && (narrow <= Length.Zero || narrow > BaseRadius)
+            ? throw new ArgumentOutOfRangeException(nameof(NarrowRadius), "The short side of an oval base is above 0 and at most the base played.")
+            : value;
+    }
+
+    private readonly Length? _narrowRadius;
+
     // Roster stage R1: the dice a model's own profile adds to its attacks, as +DICE and -DICE (p. 15). RangedDice and
     // MeleeDice are the model's Ranged and Melee Characteristics; the weapon fields are the DICE and INJURY DICE of
     // its ranged weapon and its Melee Weapon. All are init properties, zero unless set, and left off the wire and out

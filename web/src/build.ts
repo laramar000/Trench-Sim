@@ -112,13 +112,19 @@ function clouds(choices: Choice[]): THREE.Points[] {
   return [...made(smoke, false, 11, 0.45), ...made(flames, true, 12, 0.25)];
 }
 
-let kept: { key: string; kit: Kit; group: THREE.Group } | null = null;
+// One entry a ground level: the flat table, and each height of raised ground with pieces on it.
+const built = new Map<string, { kit: Kit; group: THREE.Group }>();
 
 /** Every terrain piece of the table, built once for a layout and handed out again on every redraw. */
 export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
   const key = `${theme.name} ${layoutOf(scene)}`;
-  if (kept?.key !== key || kept.kit !== kit) {
-    kept?.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose(); });
+  let kept = built.get(key);
+  if (kept?.kit !== kit) {
+    // A few levels and the table before this one; older ones are let go.
+    for (const [old, { group }] of [...built].slice(0, Math.max(0, built.size - 7))) {
+      group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose(); });
+      built.delete(old);
+    }
     const choices = choose(scene), laid = begin(kit, theme), group = new THREE.Group();
     for (const c of choices) lay(c, theme, laid);
     const mesh = laid.g.mesh(), wet = water(kit, laid.pools, theme);
@@ -131,11 +137,11 @@ export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
     }
     for (const c of clouds(choices)) group.add(c);
     group.traverse((o) => { o.userData.shared = true; });
-    kept = { key, kit, group };
+    built.set(key, kept = { kit, group });
   }
-  const copy = kept.group.clone();
+  const entry = kept, copy = entry.group.clone();
   // The smoke moves on the graphics chip: a frame only tells it the time.
-  copy.traverse((o) => { if (o instanceof THREE.Points) { const before = o.onBeforeRender = (kept!.group.children.find((q) => q instanceof THREE.Points && q.geometry === o.geometry) as THREE.Points).onBeforeRender, m = o.material as THREE.ShaderMaterial; o.onBeforeRender = (...a) => { m.uniforms.age.value = 60 + performance.now() / 1000 % 3600; before.apply(o, a); }; } });
+  copy.traverse((o) => { if (o instanceof THREE.Points) { const before = o.onBeforeRender = (entry.group.children.find((q) => q instanceof THREE.Points && q.geometry === o.geometry) as THREE.Points).onBeforeRender, m = o.material as THREE.ShaderMaterial; o.onBeforeRender = (...a) => { m.uniforms.age.value = 60 + performance.now() / 1000 % 3600; before.apply(o, a); }; } });
   return copy;
 }
 

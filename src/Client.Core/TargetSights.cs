@@ -23,7 +23,7 @@ public static class TargetSights
     public static IReadOnlyList<TargetSight> Of(MatchState state, ModelId actor, Point2? from = null)
     {
         ArgumentNullException.ThrowIfNull(state);
-        if (state.Setup?.Scenario is not { } scenario || state.FindModel(actor) is not { } me || (from ?? me.Position) is not { } at
+        if (state.Setup?.Scenario is null || state.FindModel(actor) is not { } me || (from ?? me.Position) is not { } at
             || BodyAt(state, me, at) is not { } eye)
         {
             return [];
@@ -31,7 +31,7 @@ public static class TargetSights
         var sights = new List<TargetSight>();
         foreach (var enemy in state.Models.Where(m => m.Seat != me.Seat && m.Position is not null).OrderBy(m => m.Id.Value, StringComparer.Ordinal))
         {
-            var cover = Cover.Of(scenario.Battlefield, eye, BodyAt(state, enemy, enemy.Position!.Value)!);
+            var cover = Cover.Of(Rules.Core.TurnSequence.TableNow(state)!, eye, BodyAt(state, enemy, enemy.Position!.Value)!);
             var mark = cover.Sight.Visibility switch
             {
                 Visibility.Full => SightMark.Clear,
@@ -47,7 +47,7 @@ public static class TargetSights
     // At the elevation the battlefield gives the point, as the rules' Board.BodyAt does.
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? new ModelBody(model.Id.Value, at, profile.BaseRadius, state.Setup.Scenario is { } scenario ? Towers.ElevationAt(scenario.Battlefield, at) : Length.Zero)
+            ? ModelBody.Standing(Rules.Core.TurnSequence.TableNow(state), model.Id.Value, profile, at, Rules.Core.TurnSequence.UnderAt(state, model, at))
             : null;
 
     // What the icon says in words, for the panel and the UI check: "seen", "partly seen" or "hidden", and "in cover".

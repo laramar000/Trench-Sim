@@ -109,7 +109,7 @@ public class ForgedLogTests
         // The Roles roll-off is only in Trench Warfare (stage S6) and Supply Raid; Server.Tests.TrenchWarfareTests forges it
         // the same way. The Reinforcements roll-off is only in Supply Raid (U176), which the reducer requires the same way, and
         // the Craters roll-off only in Hunt for Heroes (U191, its soak replays every match).
-        Assert.Equal(Enum.GetValues<RollOffPurpose>().Where(p => p is not RollOffPurpose.Roles and not RollOffPurpose.Reinforcements and not RollOffPurpose.Craters).ToHashSet(), purposes);
+        Assert.Equal(Enum.GetValues<RollOffPurpose>().Where(p => p is not RollOffPurpose.Roles and not RollOffPurpose.Reinforcements and not RollOffPurpose.Craters and not RollOffPurpose.Terrain).ToHashSet(), purposes);
         Assert.True(ties >= 2, $"only {ties} tied roll-offs were checked");
     }
 

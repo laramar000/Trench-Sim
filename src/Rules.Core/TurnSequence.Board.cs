@@ -417,7 +417,7 @@ public static partial class TurnSequence
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(due);
-        return state.FindModel(due.Model) is { } model && Board.ClawFightsAgain(TurnRules.WithModel(state, model with { Position = at }), due.Model, due.Target);
+        return state.FindModel(due.Model) is { } model && Board.ClawFightsAgain(TurnRules.WithModel(state, Board.Placed(state, model, at)), due.Model, due.Target);
     }
 
     public static IReadOnlyList<ModelId> RallyCandidates(MatchState state, ModelId model)
@@ -463,6 +463,19 @@ public static partial class TurnSequence
     // the friends an Enforced Orthodoxy would stand up now, and the BLOOD MARKERS a Laying on of Hands' target has.
     public static int SelfActionBonus(MatchState state, ModelId model, SelfActionKind action) =>
         state.Setup?.ProfileOf(model) is { } profile ? Reducer.SelfActionBonus(profile, action) : 0;
+
+    // The battlefield as it is now, for the client's previews: with the shrines, craters and the Dragon added to the
+    // scenario's own (TableNow), and as this model moves over it (MoveTable).
+    // Whether the model is under a bridge there (U197).
+    public static bool UnderAt(MatchState state, ModelState model, Point2 at) => Board.UnderAt(state, model, at);
+
+    public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
+
+    public static Battlefield? MoveTable(MatchState state, ModelId model) =>
+        state.Setup?.Scenario is not null && state.FindModel(model) is { } m ? Board.MoveField(state, m) : null;
+
+    // U196: the model stands on the Dragon: its Success Rolls are Risky.
+    public static bool OnDragon(MatchState state, ModelId model) => state.FindModel(model) is { } m && Scenarios.DragonHunt.Rides(state, m);
 
     public static bool SelfActionRisky(MatchState state, ModelId model, SelfActionKind action) =>
         state.FindModel(model) is { } m && Reducer.SelfActionRisky(state, m, action);
@@ -803,7 +816,7 @@ public static partial class TurnSequence
     // Kit) would start with now, and whether a failed Risky roll ends the model's activation (not with a Crucifix).
     public static int DashDice(MatchState state, ModelId model) => state.FindModel(model) is { } m ? Reducer.DashDice(state, m) : 0;
 
-    public static int ClimbDice(MatchState state, ModelId model) => Reducer.ClimbDice(state, model);
+    public static int ClimbDice(MatchState state, ModelId model, bool jump = false) => Reducer.ClimbDice(state, model, jump);
 
     public static bool RiskyEnds(MatchState state, ModelId model) => Reducer.RiskyEnds(state, model);
 
@@ -1199,7 +1212,7 @@ public static partial class TurnSequence
             case ClawStep c:
             {
                 var clawer = state.FindModel(state.ClawsOwed!.Model)!;
-                var moved = TurnRules.WithModel(state, clawer with { Position = c.At });
+                var moved = TurnRules.WithModel(state, Board.Placed(state, clawer, c.At));
                 run.Emit(new ClawMoved(clawer.Id, clawer.Position!.Value, c.At) { FightsAgain = Board.ClawFightsAgain(moved, clawer.Id, state.ClawsOwed.Target) });
                 break;
             }
@@ -1393,7 +1406,7 @@ public static partial class TurnSequence
             {
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
-                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: false);
+                var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor));
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1447,8 +1460,8 @@ public static partial class TurnSequence
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
-                run.Emit(new SideClimbRolled(progress.Actor, check));
-                if (run.State.MustEndActivation && run.State.InProgress is null)
+                run.Emit(new SideClimbRolled(progress.Actor, check) { Jump = Board.CheckMove(s, actor, progress.DashPath).Jump is not null });
+                if (run.State.MustEndActivation && run.State.InProgress is null && run.State.JumpFall is null)
                 {
                     EndForRisky(run, progress.Actor);
                 }
@@ -1466,7 +1479,7 @@ public static partial class TurnSequence
                 var stop = Reducer.ClimbStopPath(s, progress);
                 run.Emit(new ModelMoved(progress.Actor, kind, stop, Board.CheckMove(s, actor, stop).Cost));
                 // A Mine Marker on the way halts the move first; the activation ends once the move is over.
-                if (run.State.MineStop is null && run.State.MustEndActivation)
+                if (run.State.MineStop is null && run.State.JumpFall is null && run.State.MustEndActivation)
                 {
                     EndForRisky(run, progress.Actor);
                 }
@@ -1476,7 +1489,7 @@ public static partial class TurnSequence
             {
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Ranged, progress.Weapon);
-                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: AttackDice.Risky(gun, AttackKind.Ranged));
+                var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged));
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1536,7 +1549,7 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice,
-                    risky: AttackDice.Risky(s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
+                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, s.Setup!.ProfileOf(actor.Id)!.Using(AttackKind.Melee, progress.Weapon), AttackKind.Melee));
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1860,7 +1873,7 @@ public static partial class TurnSequence
         var state = run.State;
         var attacker = state.FindModel(c.Model)!;
         var (bonus, penalty) = Dice.AttackDice.With(0, 0, Scenarios.DragonHunt.AttackDiceFor(state, attacker, c.Kind, c.Weapon));
-        var check = SuccessRoll.Roll(dice, bonus, penalty);
+        var check = SuccessRoll.Roll(dice, bonus, penalty, Scenarios.DragonHunt.RiskyAttack(state, c.Model, state.Setup!.ProfileOf(c.Model)!.Using(c.Kind, c.Weapon), c.Kind));
         Dice.InjuryRollResult? injury = null;
         var extra = 0;
         if (check.Outcome != Dice.SuccessOutcome.Failure)
@@ -2079,8 +2092,7 @@ public static partial class TurnSequence
     // A Move or Dash that climbs a tower's side: the roll waits for the opponent's Blood Marker decision, as a Dash does.
     private static void DeclareClimb(Run run, ModelId model, MoveKind kind, ImmutableArray<Point2> path)
     {
-        run.Emit(new SideClimbDeclared(model, kind, path));
-        var climber = run.State.FindModel(model)!;
+        run.Emit(new SideClimbDeclared(model, kind, path) { Jump = Board.CheckMove(run.State, run.State.FindModel(model)!, path).Jump is not null });
         Offer(run);
     }
 

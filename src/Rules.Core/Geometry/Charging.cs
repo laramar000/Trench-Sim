@@ -149,7 +149,7 @@ public static class Charging
     private static readonly long[] RingTable = [1_000_000_000, 998_795_456, 995_184_727, 989_176_510, 980_785_280, 970_031_253, 956_940_336, 941_544_065, 923_879_533, 903_989_293, 881_921_264, 857_728_610, 831_469_612, 803_207_531, 773_010_453, 740_951_125, 707_106_781, 671_558_955, 634_393_284, 595_699_304, 555_570_233, 514_102_744, 471_396_737, 427_555_093, 382_683_432, 336_889_853, 290_284_677, 242_980_180, 195_090_322, 146_730_474, 98_017_140, 49_067_674, 0];
 
     private const int Around = 32;   // vertices on a full circle
-    private const int Contacts = 128;  // contact points around the target
+    internal const int Contacts = 128;  // contact points around the target
     // U124: a carry-on starts only from a charge that ended in contact: within this many thousandths of touching (U47
     // finishes about 0.002" away).
     private const long CarryOnContact = 4;
@@ -182,7 +182,7 @@ public static class Charging
     }
 
     // Contact point j (0 to 127) around a centre, in steps of 2.8125 degrees anticlockwise.
-    private static Point2 RingPoint(Point2 centre, long radius, int j)
+    internal static Point2 RingPoint(Point2 centre, long radius, int j)
     {
         var q = j / 32 % 4;
         var k = j % 32;
@@ -247,14 +247,14 @@ public static class Charging
             _otherEnemies = _enemyObstacles.Where(o => o.Body.Id != target.Id).Select(o => o.Body).ToList();
             _friends = sorted.Where(o => o.Relation == Relation.Friendly).Select(o => o.Body).ToList();
             _zone = mover.Radius + target.Radius + Length.Inch;
-            _pass = Movement.PassRadius(mover.Radius);
+            _pass = mover.PassRadius;
         }
 
         // Rules 1.1 (U136): between legs and along them only half the base's radius keeps clear of blocking terrain
         // (openings half the base wide); where the charge ends the whole base must be clear.
         private readonly Length _pass;
 
-        private bool EndClear(Point2 p) => !_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius));
+        private bool EndClear(Point2 p) => !_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius)) && Mounts.Straddled(_field, p, _mover.Radius) is null;
 
         public bool HasFriends => _friends.Count > 0;
 

@@ -76,12 +76,16 @@ public class ClientCoreTests
         // Falls and Diving Charges (U172, U173): no bot map has a tower 3" or taller.
         seen.TryAdd(typeof(ModelFell), new ModelFell(new ModelId("a1"), "tower-s", Rules.Core.Geometry.Length.FromInches(6), Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2), 2)));
         seen.TryAdd(typeof(LedgeRolled), new LedgeRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1))));
+        seen.TryAdd(typeof(JumpMissed), new JumpMissed(new ModelId("a1"), "hill-1", Previews.PointAt(18, 7), Rules.Core.Geometry.Length.FromInches(3)));
         seen.TryAdd(typeof(DiveDeclared), new DiveDeclared(new ModelId("a1")));
         seen.TryAdd(typeof(DiveDeclined), new DiveDeclined(new ModelId("a1")));
         seen.TryAdd(typeof(DiveRolled), new DiveRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
         seen.TryAdd(typeof(ShrinePlaced), new ShrinePlaced(new ModelId("a1"), "shrine-a1", Previews.PointAt(4, 10)));
         seen.TryAdd(typeof(ShrineAttacked), new ShrineAttacked(new ModelId("b1"), "shrine-a1", AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0)));
         seen.TryAdd(typeof(CannonPushed), new CannonPushed(new ModelId("b1"), 3, Previews.PointAt(20, 10)));
+        seen.TryAdd(typeof(TerrainBegun), new TerrainBegun(Seat.One));
+        seen.TryAdd(typeof(TerrainPlaced), new TerrainPlaced(Seat.One, "wall-1", Previews.PointAt(18, 18), true));
+        seen.TryAdd(typeof(TerrainFinished), new TerrainFinished(Seat.One));
         seen.TryAdd(typeof(CratersBegun), new CratersBegun(Seat.One));
         seen.TryAdd(typeof(CraterPlaced), new CraterPlaced(Seat.One, "crater-1", Previews.PointAt(18, 18), 5));
         seen.TryAdd(typeof(ShrineToppled), new ShrineToppled("shrine-a1"));
@@ -363,7 +367,7 @@ public class ClientCoreTests
     [Fact]
     public void TheRulesGapsArePublishedForPlaytesters()
     {
-        Assert.True(RulesGaps.All.Count >= 7);
+        Assert.True(RulesGaps.All.Count >= 6);
         Assert.Contains(RulesGaps.All, g => g.Gap.Contains("Glorious Deed", StringComparison.Ordinal));
         Assert.DoesNotContain(RulesGaps.All, g => g.Gap.Contains("Openings", StringComparison.Ordinal));   // built (U136)
         Assert.StartsWith(RulesGaps.Title, RulesGaps.Text);

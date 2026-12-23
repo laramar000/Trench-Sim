@@ -40,6 +40,11 @@ public static class SightHeights
         };
     }
 
+    // U197: a piece on raised ground is a box from that ground up.
+    public static Length FootOn(Battlefield battlefield, TerrainBlock piece) => RaisedGrounds.Under(battlefield, piece);
+
+    public static Length TopOn(Battlefield battlefield, TerrainBlock piece) => TopOf(piece) + FootOn(battlefield, piece);
+
     // Elevated position (p. 43): the attacker is at least 3" higher than the target, measured by their bases.
     public static readonly Length ElevatedBy = Length.FromInches(3);
 
@@ -62,7 +67,15 @@ public static class SightHeights
         if (position.Level == ModelLevel.High && position.PlatformId is { } id && battlefield.Terrain.FirstOrDefault(t => t.Id == id) is { } platform)
         {
             var top = TopOf(platform);
-            return top > body.Elevation ? top : body.Elevation;
+            return (top > body.Elevation ? top : body.Elevation) + FootOn(battlefield, platform);
+        }
+        if (!body.Under && RaisedGrounds.HeightAt(battlefield, body.Centre) is var rise && rise > Length.Zero)
+        {
+            return rise + body.Elevation;
+        }
+        if (body.Elevation == Length.Zero && Mounts.At(battlefield, body.Centre) is { } mount)
+        {
+            return mount.Height;
         }
         if (body.Elevation == Length.Zero && Trenches.Of(battlefield, body) is not null)
         {
@@ -127,7 +140,7 @@ public static class HeightSight
         {
             foreach (var point in points)
             {
-                rays.Add(Ray(battlefield, attacker.Centre, eye, point, foot + height, from, to, attackerTrench, targetTrench));
+                rays.Add(Ray(battlefield, attacker.Centre, eye, target.Centre, foot, point, foot + height, from, to, attackerTrench, targetTrench));
             }
         }
         var visible = rays.Count(r => r.Obstructing.Count == 0);
@@ -158,9 +171,10 @@ public static class HeightSight
         var crossed = battlefield.Terrain.Where(t => t.Footprint.SegmentCrossesInside(attacker.Centre, point)).ToList();
         var obstructing = crossed
             .Where(t => t.Id != from.PlatformId && t.Id != to.PlatformId)
-            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(attacker.Centre, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
+            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(attacker.Centre, eye, point, top, SightHeights.FootOn(battlefield, t), SightHeights.TopOn(battlefield, t)))
             .Select(t => t.Id)
             .ToArray();
+        obstructing = WithRaised(battlefield, obstructing, attacker.Centre, eye, eye - SightHeights.Eye, point, point, top, foot);
         if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, attacker.Centre, eye, point, top, attackerTrench, targetTrench) is { } ground)
         {
             obstructing = [.. obstructing.Append(ground).Order(StringComparer.Ordinal)];
@@ -211,9 +225,9 @@ public static class HeightSight
                 cuts.Add(r);
             }
         }
-        foreach (var piece in battlefield.Terrain)
+        foreach (var footprint in battlefield.Terrain.Select(t => t.Footprint).Concat(battlefield.Raised.Select(r => r.Footprint)))
         {
-            foreach (var part in piece.Footprint.Parts)
+            foreach (var part in footprint.Parts)
             {
                 long x0 = part.Min.X.Thousandths, y0 = part.Min.Y.Thousandths, x1 = part.Max.X.Thousandths, y1 = part.Max.Y.Thousandths;
                 // The line from the attacker through each corner meets left + t (right - left) where
@@ -263,7 +277,7 @@ public static class HeightSight
             }
             foreach (var height in SightHeights.Points)
             {
-                extra.Add(Ray(battlefield, attacker.Centre, eye, point, foot + height, from, to, attackerTrench, targetTrench));
+                extra.Add(Ray(battlefield, attacker.Centre, eye, target.Centre, foot, point, foot + height, from, to, attackerTrench, targetTrench));
             }
         }
         return new GapSearchResult(nine, extra);
@@ -288,19 +302,35 @@ public static class HeightSight
 
     // One ray from the eye to a point on the target at the height top: blocked by the inside of any box it crosses
     // (except the platforms the two models stand on) and by solid ground. Used by the nine rays and the gap search alike.
-    private static SightRay Ray(Battlefield battlefield, Point2 eyeAt, Length eye, Point2 point, Length top, ModelPosition from, ModelPosition to, string? attackerTrench, string? targetTrench)
+    private static SightRay Ray(Battlefield battlefield, Point2 eyeAt, Length eye, Point2 targetAt, Length foot, Point2 point, Length top, ModelPosition from, ModelPosition to, string? attackerTrench, string? targetTrench)
     {
         var crossed = battlefield.Terrain.Where(t => t.Footprint.SegmentCrossesInside(eyeAt, point)).ToList();
         var obstructing = crossed
             .Where(t => t.Id != from.PlatformId && t.Id != to.PlatformId)
-            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(eyeAt, eye, point, top, Length.Zero, SightHeights.TopOf(t)))
+            .Where(t => t.Smoke || t.Footprint.SegmentCrossesBoxInside(eyeAt, eye, point, top, SightHeights.FootOn(battlefield, t), SightHeights.TopOn(battlefield, t)))
             .Select(t => t.Id)
             .ToArray();
+        obstructing = WithRaised(battlefield, obstructing, eyeAt, eye, eye - SightHeights.Eye, targetAt, point, top, foot);
         if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, eyeAt, eye, point, top, attackerTrench, targetTrench) is { } ground)
         {
             obstructing = [.. obstructing.Append(ground).Order(StringComparer.Ordinal)];
         }
         return new SightRay(eyeAt, point, crossed.Select(t => t.Id).ToArray(), obstructing) { FromHeight = eye, ToHeight = top };
+    }
+
+    // Raised ground (U197) hides what is behind it: solid up to its top, a bridge only the thickness of its deck. The piece a
+    // model stands on does not hide what it sees or whether it is seen, as for a platform (U19), but a bridge's deck does.
+    private static string[] WithRaised(Battlefield battlefield, string[] obstructing, Point2 eyeAt, Length eye, Length feet, Point2 targetAt, Point2 point, Length top, Length foot)
+    {
+        if (battlefield.Raised.IsEmpty)
+        {
+            return obstructing;
+        }
+        var hidden = battlefield.Raised
+            .Where(r => r.Bridge || !(r.Holds(eyeAt) && feet >= r.Height || r.Holds(targetAt) && foot >= r.Height))
+            .Where(r => r.Footprint.SegmentCrossesBoxInside(eyeAt, eye, point, top, r.Bottom, r.Height))
+            .Select(r => r.Id).ToList();
+        return hidden.Count == 0 ? obstructing : [.. obstructing.Concat(hidden).Order(StringComparer.Ordinal)];
     }
 
     // For tests (height-gap plan, 2026-10-26): the ray from the attacker's eye to a point at any height above the
@@ -313,7 +343,7 @@ public static class HeightSight
         var foot = SightHeights.StandingHeight(battlefield, target, to);
         var attackerTrench = eye - SightHeights.Eye < Length.Zero ? Trenches.Of(battlefield, attacker)?.Id : null;
         var targetTrench = foot < Length.Zero ? Trenches.Of(battlefield, target)?.Id : null;
-        return Ray(battlefield, attacker.Centre, eye, point, foot + height, from, to, attackerTrench, targetTrench);
+        return Ray(battlefield, attacker.Centre, eye, target.Centre, foot, point, foot + height, from, to, attackerTrench, targetTrench);
     }
 
     // Left, middle and right on the target, across the line from the attacker (left as the attacker looks at it).

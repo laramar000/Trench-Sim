@@ -305,6 +305,9 @@ public sealed class Interaction
     // A click on the battlefield goes to it, and the decision card sends the whole layout.
     public MineLaying? Mines { get; private set; }
 
+    // The terrain this player is placing (U199), while it is their turn to.
+    public TerrainPlacing? Terrain { get; private set; }
+
     // A new state from the server. The choice in progress is kept while it still makes sense, and cleared (with a
     // notice) when the match has moved on: another activation, the end of your deployment turn, a decision to make.
     public void Update(MatchState state, Seat? seat)
@@ -344,6 +347,21 @@ public sealed class Interaction
                 Clear();
                 Notice = "The match moved on, so the preview was cleared.";
             }
+        }
+        if (seat is { } placer && state.Pending is { Kind: DecisionKind.PlaceTerrain } place && place.Seat == placer)
+        {
+            if (Terrain is { } held && held.Seat == placer)
+            {
+                held.Update(state);
+            }
+            else
+            {
+                Terrain = new TerrainPlacing(state, placer);
+            }
+        }
+        else
+        {
+            Terrain = null;
         }
         // A new laying for a new decision (or seat); the markers already put down are kept while it is the same one.
         if (seat is { } layer && state.Pending is { Kind: DecisionKind.LayMines } lay && lay.Seat == layer)

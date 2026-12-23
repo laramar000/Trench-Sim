@@ -34,4 +34,7 @@ public sealed record Scenario
 
     public Battlefield Battlefield { get; }
     public ImmutableArray<string> ObjectiveIds { get; }
+
+    // The pieces the players place themselves before the match (U199, PlayerTerrain), each where the map has it. Mostly none.
+    public ImmutableArray<TerrainBlock> Kit { get; init; } = [];
 }

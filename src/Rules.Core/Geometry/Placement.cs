@@ -53,6 +53,13 @@ public static class Placement
             return PlacementResult.Refuse(PlacementRefusal.InBlockingTerrain, "Models are placed on the ground: a tower is reached by moving up a ladder or a side.", "1.0.2 pp. 39-40", tower.Id);
         }
 
+        if (battlefield.Mounts.FirstOrDefault(m => m.Overlaps(body.Centre, body.Radius)) is { } mount)
+        {
+            return PlacementResult.Refuse(PlacementRefusal.InBlockingTerrain, "Models are placed on the ground, clear of the Dragon.", "1.0.2 p. 31", mount.Id);
+        }
+
+        // Models are placed on raised ground, a bridge's deck included, not under it (U197).
+        body = body with { Rise = RaisedGrounds.HeightAt(battlefield, body.Centre) };
         var clash = others.Where(o => o.Id != body.Id && Measure.Overlap(body, o)).OrderBy(o => o.Id, StringComparer.Ordinal).FirstOrDefault();
         if (clash is not null)
         {
@@ -128,7 +135,8 @@ public static class Placement
         {
             return PlacementResult.Refuse(PlacementRefusal.OutsideZone, ForwardText, "1.1", deploymentZoneId);
         }
-        if (needsCover && !battlefield.Terrain.Any(t => !t.IsTrench && SightHeights.TopOf(t) >= Cover.MinimumHeight && t.Footprint.CircleTouches(body.Centre, body.Radius)))
+        if (needsCover && !battlefield.Terrain.Any(t => !t.IsTrench && SightHeights.TopOf(t) >= Cover.MinimumHeight && t.Footprint.CircleTouches(body.Centre, body.Radius))
+            && !battlefield.Raised.Any(r => r.Height >= Cover.MinimumHeight && r.Footprint.CircleTouches(body.Centre, body.Radius)))
         {
             return PlacementResult.Refuse(PlacementRefusal.OutsideZone, ForwardCoverText, "1.1", deploymentZoneId);
         }

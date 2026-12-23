@@ -49,10 +49,6 @@ public sealed record Climb
         }
         Height = height;
         Ladders = ladders.OrderBy(l => l.Id, StringComparer.Ordinal).ToImmutableArray();
-        if (Ladders.Length == 0)
-        {
-            throw new ArgumentException("A tower needs at least one ladder.", nameof(ladders));
-        }
         if (Ladders.Select(l => l.Id).Distinct(StringComparer.Ordinal).Count() != Ladders.Length)
         {
             throw new ArgumentException("Ladder ids must be unique.", nameof(ladders));
@@ -61,7 +57,7 @@ public sealed record Climb
 
     public Length Height { get; }
 
-    // In id order.
+    // In id order. None: a hill with sheer sides (U198), climbed only by a Risky roll (U75).
     public ImmutableArray<Ladder> Ladders { get; }
 
     public bool Equals(Climb? other) =>
@@ -157,9 +153,14 @@ public static class Towers
     public static Length JumpDrop(Battlefield battlefield, Length radius, Point2 from, Point2 to)
     {
         ArgumentNullException.ThrowIfNull(battlefield);
-        if (TowerAt(battlefield, from) is not { Climb: { } climb } tower || TowerAt(battlefield, to) is not null)
+        if (TowerAt(battlefield, from) is not { Climb: { } climb } tower)
         {
             return Length.Zero;
+        }
+        // Across a gap to a lower top (U198): the difference.
+        if (TowerAt(battlefield, to) is { Climb: { } lower })
+        {
+            return lower.Height < climb.Height ? climb.Height - lower.Height : Length.Zero;
         }
         var rect = tower.Footprint.Bounds;
         return climb.Ladders.Any(l => Climb.Foot(rect, l, radius) == to && Climb.Top(rect, l, radius) == from) ? Length.Zero : climb.Height;

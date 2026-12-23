@@ -24,6 +24,7 @@ public static class EventModels
             SelfActionRolled s => [s.Model, .. s.Target is { } t && t != s.Model ? [t] : Array.Empty<ModelId>(), .. s.StoodUp],
             SideClimbDeclared c => [c.Model],
             SideClimbRolled c => [c.Model],
+            JumpMissed j => [j.Model],
             MarkersSpent m => [m.Model],
             RangedAttackDeclared r => [r.Attacker, r.Target],
             RangedSuccessRolled r => [r.Attacker, r.Target],

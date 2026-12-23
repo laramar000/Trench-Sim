@@ -44,6 +44,10 @@ export class Overlay {
         tag(`${m.id.split('-').pop()}${m.dud ? ' dud' : ''}`, m.x, 0.7, m.y);
       }
     }
+    if (view.placing?.ghost) {
+      const a = view.placing.ghost, c = view.placing.ghostRefusal ? BAD : GOOD;
+      line([[a.x0, a.y0], [a.x1, a.y0], [a.x1, a.y1], [a.x0, a.y1], [a.x0, a.y0]].map(([x, y]) => new THREE.Vector3(x!, 0.15, y!)), c);
+    }
     if (view.mode === 'None') return;
 
     const colour = view.preview && !view.preview.legal ? BAD : GOOD;

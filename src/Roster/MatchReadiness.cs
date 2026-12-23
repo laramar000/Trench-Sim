@@ -33,6 +33,9 @@ public sealed record ReadyModel(
     bool HasMeleeWeapon,
     int MeleeInjuryModifier)
 {
+    // U195: the short side of an oval base played as a round one, in whole millimetres (0: a round base).
+    public int BaseShortMm { get; init; }
+
     // Roster stage R1: the model's Ranged and Melee Characteristics and its weapons' DICE and INJURY DICE.
     public int RangedDice { get; init; }
     public int MeleeDice { get; init; }
@@ -347,6 +350,10 @@ public sealed record MatchReady(
                     w.WriteString("name", m.Name);
                     w.WriteString("movementInches", m.MovementInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     w.WriteNumber("baseMm", m.BaseMm);
+                    if (m.BaseShortMm > 0)
+                    {
+                        w.WriteNumber("baseShortMm", m.BaseShortMm);
+                    }
                     w.WriteString("rangeInches", m.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     w.WriteNumber("weaponInjuryModifier", m.RangedInjuryModifier);
                     w.WriteNumber("armour", m.Armour);
@@ -547,7 +554,7 @@ public static class MatchReadiness
             // U170: the rules give no way to measure an oval base; the engine plays it as the round base of the same area.
             if (entry.BaseLengthMm is { } ovalLength)
             {
-                without.Add($"{who}: its {entry.BaseWidthMm}x{ovalLength} mm oval base, played as a round {OvalAsRoundMm(entry.BaseWidthMm, ovalLength)} mm base of the same area (U170)");
+                without.Add($"{who}: its {entry.BaseWidthMm}x{ovalLength} mm oval base, played as a round {OvalAsRoundMm(entry.BaseWidthMm, ovalLength)} mm base of the same area; openings use its short side (U170, U195)");
             }
             if (entry.BaseWidthMm > MaxBaseMm || entry.MovementInches > MaxMovementInches)
             {
@@ -834,6 +841,7 @@ public static class MatchReadiness
                 ranged?.RangeInches ?? 0, Clamp(ranged?.InjuryModifier ?? 0), ranged?.AlsoMelee == true,
                 armour, melee is not null, Clamp(melee?.InjuryModifier ?? 0))
             {
+                BaseShortMm = entry.BaseLengthMm is { } longSide ? Math.Min(entry.BaseWidthMm, longSide) : 0,
                 RangedDice = Dice(entry.Ranged is { } r ? r + rangedBonus : 0, who, "Ranged", without),
                 MeleeDice = Dice(entry.Melee is { } me ? me + meleeBonus : 0, who, "Melee", without),
                 RangedWeaponDice = Dice((ranged?.Dice ?? 0) + (ammoFirst?.Dice ?? 0), who, $"{ranged?.Name}'s DICE", without),

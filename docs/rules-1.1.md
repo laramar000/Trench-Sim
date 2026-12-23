@@ -28,8 +28,8 @@ a rule that 1.1 changed names this file instead.
 | FUMBLE (new): a Success Roll of exactly 2 hits the attacker instead | Played for grenades and Jaws of Iron (U132) | Done |
 | Grenades with BLAST cannot target a point | A grenade must target a model (U105 changed) | Done |
 | Climbing: only the vertical part counts against Movement | A ladder or side climb costs the height only (U66 changed) | Done |
-| Openings at least half the base wide can be passed through in one move | Built (U136, the owner chose "build it now"): while moving, only half the base's radius keeps clear of terrain that cannot be crossed (towers from the ground too), so a gap or doorway half the base wide lets it through; where a move or charge ends the whole base must be clear, and a charge that falls short inside a gap stops before it. The charge planner and its reference checker use the same widths. Oval bases are not built, so "the shorter size" does not come up | Done |
-| Jumping over gaps wider than the base and 1" deep | Not modelled (no jumping) | Not modelled |
+| Openings at least half the base wide can be passed through in one move | Built (U136, the owner chose "build it now"): while moving, only half the base's radius keeps clear of terrain that cannot be crossed (towers from the ground too), so a gap or doorway half the base wide lets it through; where a move or charge ends the whole base must be clear, and a charge that falls short inside a gap stops before it. The charge planner and its reference checker use the same widths. For the two oval bases the shorter size is used (U195) | Done |
+| Jumping over gaps wider than the base and 1" deep | Built (U198): between towers or sheer hills, and over pits | Done |
 | Forced moves defined; out-of-activation actions (no once-per-activation effects, no markers spent against forced rolls) | No such abilities are played yet | Not modelled |
 | "Placed Down" equals "taken Down" | Already one status | Done |
 | INFILTRATOR can always deploy up to 6" outside its zone | Built as the INFILTRATOR setup (U137); Forward Positions too | Done |
@@ -42,7 +42,7 @@ a rule that 1.1 changed names this file instead.
 |---|---|---|
 | Smoke (new): blocks Line of Sight at any height, does not affect movement | A map piece can be Smoke: it blocks every sight line over it, even from a tower, gives no cover, and models walk through it; drawn as a see-through grey cloud. No content map has smoke yet (U133) | Done |
 | No 3" minimum between terrain pieces | The layout check no longer asks 3" between pieces; Trench Lines' 1" from trenches and the ruins' own 3" to 9" stay. Generated maps keep 3" as a choice, so old map ids still make the same maps (U133) | Done |
-| Players alternate placing terrain; golden rules of set-up; boundaries; moving and removing pieces | Our maps are fixed layouts | Not modelled |
+| Players alternate placing terrain; golden rules of set-up; boundaries; moving and removing pieces | Our maps are fixed layouts | Placing in turns Done as an option (U199); moving and removing pieces not modelled |
 | Hills replaced by raised ground; steep sides over 3" are sheer | No hills on our maps | Not modelled |
 | A trench is a 2" to 4" corridor between raised ground | Our trench sections are drawn as trenches | Not modelled |
 
@@ -65,7 +65,7 @@ a rule that 1.1 changed names this file instead.
 | Scenario III Relic Hunt | Built (U177): six Reliquaries (two leave after Turn 1, two after Turn 2), Claim Reliquary ACTION, deployment cap 6 (a 40 mm base counts 2) with reinforcements each Turn, no Morale Checks, VP per claim each Turn, its six deeds | Done |
 | Scenario II Hunt for Heroes | Built (U178): four ruin Objectives (near and control points each Turn), secret Marks and Asset, Unforeseen Events (fog halves Range, mud -2 DICE in melee), INFILTRATORS 8" from Objectives, deeds Sharp Shooter, Death From Above, High Risk High Reward, Kill their Leaders. Gun Battery and Machine Gun Emplacement built (U190); Deep Craters and Dangerous Fall built (U191) | Partly |
 | Scenario X Don't Breathe | Stage A built (U179): the bigger warband attacks, 12 Gas Mine Markers (at least 8 in the 20" Gas Mine Placement Area, up to 4 in the defender's zone, 4 secret duds) halt within 3" like Trench Warfare's mines, a live one explodes and leaves a Gas Cloud (1 BLOOD MARKER on every model within 6" when it appears and on a model within 6" when it activates), deployment caps 6 and 6+D3 with reinforcements each Turn, trench VP each Turn as Trench Warfare, 4 VP per Bunker controlled at the end, attacking INFILTRATORS 8" from the Bunkers, the length roll after Turn 5. Stage B: Gas Clouds in a BLAST radius explode (+2 INJURY DICE, FIRE, survivors blown D3"), Demo Charges (Place and Detonate ACTIONs, 2 VP per Bunker), deeds Burning Sight, Combustive, Iron Lungs, Poisonous Rage. FIRE attack aimed at a cloud built (2026-12-12). Not built: Deep Breaths (cannot be completed), Intact Buildings (Bunkers are ruins) | Partly |
-| Scenarios V, VI, VIII | Not built: each needs a new system (a train, a dragon, tunnels) | Not modelled |
+| Scenarios V, VI, VIII | Built (U192-U194, U196), see the end of this file | Done |
 
 ## Stage 4: battlekit and warbands (roster data)
 
@@ -147,8 +147,8 @@ enough, the item is flagged, not guessed.
 | Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Done: Burst ACTION (U156) and the reaction to an enemy ending a move within 3" (U164; chosen by the Thrall's player, our reading) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
-| Oval bases (Plague Hound, Pit Locust) | No measuring rule in either book | Our reading (U170): played as the round base of the same area (42 mm); both models play in matches |
-| Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); Falling Done (U172, towers up to 12"); Diving Charge Done (U173); jumping across gaps and ledge falls Not modelled: no gaps on our tables, nothing pushes a model off a ledge |
+| Oval bases (Plague Hound, Pit Locust) | No measuring rule in either book | Our reading (U170, U195): played as the round base of the same area (42 mm), with openings measured against the short side (30 mm) as 1.1 says; a true oval needs a facing and turning rules no book gives |
+| Jumping across gaps, falling | Community quick-start sheet (core rules pp. 40-41 summarised) | Jumping down Done (U167); Falling Done (U172, towers up to 12"); Diving Charge Done (U173); ledge falls Done (U175); jumping across gaps Done (U198) |
 | Gas Grenades price (Sultanate) | 10 ducats in our data | Checked 2026-12-10 against the Warbands of Trench Crusade 1.0.2 book: every armoury that sells Gas Grenades (three) asks 10 ducats; the 1.1 changelog gives no Sultanate price, so 10 stays, still marked unverified for the Sultanate |
 | More scenarios | The core rulebook text was found; Fields of Glory (U169), Great War (U171), The High Ground (U174), Supply Raid (U176), Relic Hunt (U177), Hunt for Heroes (U178) and Don't Breathe (U179) built; the rest need new systems | Partly |
 | Mercenaries | Official 1.0.2 warband book pp. 171-186 | All ten entered (U168); the Mamluk Faris as three loadout entries, one in all |
@@ -161,5 +161,5 @@ games). Glory items that a single game uses keep their entries in the roster dat
 ## Scenarios built after the 1.1 update
 
 - VIII From Below (U192): built. Source: a public compendium page and the community 1.0.2-to-1.1 changelog.
-- V Armoured Train (U193): built, with the embankments flattened. Same sources.
-- VI Dragon Hunt (U194): built, without climbing onto the Dragon. Same sources. Every scenario of the campaign tables is now built.
+- V Armoured Train (U193): built; the 5" embankments and the bridge since U197. Same sources.
+- VI Dragon Hunt (U194): built, climbing onto the Dragon too (U196). Same sources. Every scenario of the campaign tables is now built.

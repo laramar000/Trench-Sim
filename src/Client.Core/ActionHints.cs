@@ -23,7 +23,7 @@ public static class ActionHints
         }
         // The Mine Markers are set up on the battlefield (MineLaying), not from the rules' one suggested layout.
         return TurnSequence.LegalCommands(state)
-            .Where(c => CommandSeats.Of(c) == mine && c is not LayMines)
+            .Where(c => CommandSeats.Of(c) == mine && c is not (LayMines or PlaceTerrain or FinishTerrain))
             .Select(c => new ActionHint(Label(c, state, names), c))
             .ToList();
     }
@@ -122,6 +122,8 @@ public static class ActionHints
         KeepInjury => "Keep the Injury Roll",
         PlaceShrine => "Set up the Field Shrine",
         PlaceCrater => "Place a Crater Marker",
+        PlaceTerrain t => $"Place {t.Piece}",
+        FinishTerrain => "Place no more terrain",
         AttackShrine => "Attack the enemy Field Shrine",
         GivePleasures => "Pick the model for Forbidden Pleasures",
         StandProud => "Cast Too Proud to Fall: stay standing",

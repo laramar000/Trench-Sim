@@ -98,7 +98,13 @@ public sealed record SideClimbDeclared : GameEvent
     public ModelId Model { get; }
     public MoveKind Kind { get; }
     public ImmutableArray<Point2> Path { get; }
+
+    // Rules 1.1 (U198): it jumps a gap instead of climbing.
+    public bool Jump { get; init; }
 }
+
+// Rules 1.1 (U198): a failed jump. The model lands at At, Drop below From; from 3" its ModelFell follows.
+public sealed record JumpMissed(ModelId Model, string From, Point2 At, Length Drop) : GameEvent;
 
 public sealed record SideClimbRolled : GameEvent
 {
@@ -111,6 +117,7 @@ public sealed record SideClimbRolled : GameEvent
 
     public ModelId Model { get; }
     public SuccessRollResult Check { get; }
+    public bool Jump { get; init; }
 }
 
 public enum MarkerSpendPurpose
@@ -833,6 +840,14 @@ public sealed record ShrineToppled(string Shrine) : GameEvent;
 // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action is pushed D6"
 // straight away from the attacking model, stopping at a model, Impassable terrain or terrain it would have to climb (To:
 // where it ends; null when it cannot move).
+// The players place the terrain before the match (U199): the roll-off's winner first, a piece each in turn (At: the low
+// corner of the piece, Turned: a quarter turn); a player who has stopped is passed over; the last to stop ends it.
+public sealed record TerrainBegun(Seat First) : GameEvent;
+
+public sealed record TerrainPlaced(Seat Seat, string Piece, Point2 At, bool Turned) : GameEvent;
+
+public sealed record TerrainFinished(Seat Seat) : GameEvent;
+
 // Hunt for Heroes Deep Craters (U191): the roll-off's winner places first; each Crater Marker placed (At null: its
 // player had nowhere left to place one) with its pit's depth, D3+3".
 public sealed record CratersBegun(Seat First) : GameEvent;

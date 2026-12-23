@@ -80,6 +80,16 @@ public sealed record TerrainShape(string Id, TableRect Area, TerrainProfile Prof
 
     public bool Tower => Ladders.Count > 0;
 
+    // Raised ground (U197), and a bridge between two pieces of it (NorthSouth: its ends are its north and south sides).
+    // FlatSides: the sides of raised ground a bridge meets. Base: how high the ground under a piece is. Sheer: a hill
+    // climbed only up its sheer sides (U198), a tower to the rules.
+    public bool Raised { get; init; }
+    public bool Bridge { get; init; }
+    public bool NorthSouth { get; init; }
+    public IReadOnlyList<string> FlatSides { get; init; } = [];
+    public double Base { get; init; }
+    public bool Sheer { get; init; }
+
     // The short words drawn on a tower's platform: "TOWER 2.0"".
     public string TowerMark => $"TOWER {BoardScene.Inch(Height)}";
 }
@@ -109,6 +119,9 @@ public sealed record ModelShape(
     bool Eligible = false,
     int BloodMarkers = 0)
 {
+    // Under a bridge (U197).
+    public bool Under { get; init; }
+
     // Activated: the server's ActivatedThisTurn (the rules clear it at the next turn). Eligible: it can still activate
     // this turn (the activation phase, deployed, on the table, not activated), the same conditions the rules check for
     // ActivateModel apart from whose turn it is; for the seat to activate next they are exactly the units the rules offer
@@ -135,10 +148,13 @@ public sealed record ModelShape(
     // Towers proposal, stage T4: the tower the model stands on, if any (its Standing is then the tower's height).
     public string? TowerId { get; init; }
 
+    // U196: TowerId names the Dragon when the model is on its back.
+    public bool OnDragon => TowerId == Rules.Core.Scenarios.DragonHunt.DragonId;
+
     // The model's type from the content ("Sharpshooter"), which picks its figure (graphics stage G3); null if unknown.
     public string? Type { get; init; }
 
-    public string Where => TowerId is not null ? $"on the tower ({BoardScene.Inch(Standing)} up)" : HighGround ? "on high ground" : "on the ground";
+    public string Where => OnDragon ? "on the Dragon" : TowerId is not null ? $"on the tower ({BoardScene.Inch(Standing)} up)" : HighGround ? "on high ground" : "on the ground";
 }
 
 // Trench Warfare's Mine Markers still on the table (p. 162). Known says what this seat knows: the attacker sees only
@@ -306,9 +322,13 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
                 Parts = [.. t.Footprint.Parts.Select(TableRect.Of)],
                 Depth = t.Depth is { } depth ? TableRect.Inches(depth) : 0,
                 Smoke = t.Smoke,
+                Base = TableRect.Inches(RaisedGrounds.Under(field, t)),
+                Sheer = t.Climb is { Ladders.IsEmpty: true },
             };
         }).ToList();
+        terrain.InsertRange(0, field.Raised.Select(r => RaisedShape(field, r)));
         var models = new List<ModelShape>();
+        var now = Rules.Core.TurnSequence.TableNow(state)!;
         // On the table: a position, Down models included (a Down model still has a base, p. 36), as Rules.Core's Board does.
         var bodies = new List<ModelShape>();
         foreach (var model in state.Models)
@@ -318,19 +338,21 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             {
                 continue;
             }
-            var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
+            var body = new ModelBody(model.Id.Value, at, profile.BaseRadius) { Under = model.Under };
             var level = Elevation.Of(field, body);
             // On a tower: the tower's own height (towers proposal, stage T4); on another platform: its display height.
-            var tower = Towers.TowerAt(field, at);
+            var tower = model.Under ? null : Towers.TowerAt(field, at);
             // In a trench: its floor, below the ground (trench-maps stage S3; the rules' own test, U81).
-            var standing = tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
+            var standing = Mounts.At(now, at) is { } mount ? TableRect.Inches(mount.Height)
+                : tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
                 : level.Level == ModelLevel.High && field.Terrain.FirstOrDefault(t => t.Id == level.PlatformId) is { } platform ? DisplayHeight.Of(platform.Profile)
                 : Trenches.Of(field, body) is not null ? -TableRect.Inches(field.TrenchDepth!.Value)
                 : 0;
+            standing += model.Under ? 0 : TableRect.Inches(RaisedGrounds.HeightAt(field, at));
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { TowerId = tower?.Id, Type = names.TypeOf(model.Id) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {
@@ -354,6 +376,21 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
                 && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking,
                     Rules.Core.Scenarios.DontBreathe.Is(state.Setup) ? Rules.Core.Scenarios.DontBreathe.PlacementDepth : null) is { } area ? TableRect.Of(area) : null,
+        };
+    }
+
+    private static TerrainShape RaisedShape(Battlefield field, RaisedGround r)
+    {
+        var b = r.Footprint.Bounds;
+        bool Meets(Func<Rect, bool> beside) => field.Raised.Any(o => o.Bridge && beside(o.Footprint.Bounds));
+        var flat = new List<string>();
+        if (Meets(o => o.Max.X == b.Min.X)) { flat.Add("west"); }
+        if (Meets(o => o.Min.X == b.Max.X)) { flat.Add("east"); }
+        if (Meets(o => o.Max.Y == b.Min.Y)) { flat.Add("south"); }
+        if (Meets(o => o.Min.Y == b.Max.Y)) { flat.Add("north"); }
+        return new TerrainShape(r.Id, TableRect.Of(b), TerrainProfile.Low, TableRect.Inches(r.Height), false, false, r.Bridge ? "Bridge" : "Raised ground", null)
+        {
+            Raised = true, Bridge = r.Bridge, NorthSouth = r.Bridge && Bridges.EndsNorthSouth(field, r), FlatSides = flat,
         };
     }
 
@@ -424,6 +461,10 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     {
         if (t.Climb is { } climb)
         {
+            if (climb.Ladders.IsEmpty)
+            {
+                return $"Hill, {Inch(TableRect.Inches(climb.Height))} high";
+            }
             // Towers proposal, stage T4: what is accessible, in words.
             var sides = string.Join(" and ", climb.Ladders.Select(l => Climb.SideOf(t.Footprint.Bounds, l.At)!.Value).Order().Select(side => side.ToString().ToLowerInvariant()));
             return $"Tower, {Inch(TableRect.Inches(climb.Height))} high: models stand and fight on its platform, reached by its ladders ({sides} side{(climb.Ladders.Length > 1 ? "s" : "")}) or by climbing a side with a Risky roll; from the ground it blocks movement and sight";

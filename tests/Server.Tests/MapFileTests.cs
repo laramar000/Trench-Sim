@@ -58,7 +58,7 @@ public class MapFileTests
     {
         var maps = MapFiles.LoadFolder(Maps);
         // Since stage S7 with five presets (PresetMapTests).
-        Assert.Equal(["armoured-train", "broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dont-breathe", "dragon-hunt", "dust", "fields-of-glory", "from-below", "great-war", "high-ground", "hunt-for-heroes", "relic-hunt", "ruined-village", "shell-holes", "supply-raid", "trench-warfare"],
+        Assert.Equal(["armoured-train", "broken-line", "claim-no-mans-land", "claim-no-mans-land-towers", "crossfire", "dont-breathe", "dragon-hunt", "dust", "fields-of-glory", "from-below", "great-war", "high-ground", "high-hills", "hunt-for-heroes", "relic-hunt", "ruined-village", "shell-holes", "supply-raid", "trench-warfare"],
             maps.Keys.Order(StringComparer.Ordinal));
         string[] trench = [ScenarioSetups.TrenchWarfareMap, "dust", "broken-line"];
         Assert.True(maps[ScenarioSetups.FieldsOfGloryMap].IsFor(FieldsOfGlory.ScenarioId));

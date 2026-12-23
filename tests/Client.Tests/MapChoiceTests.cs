@@ -33,11 +33,14 @@ public class MapChoiceTests
     {
         var maps = MapFiles.LoadFolder(Path.Combine(Repository.Root, "content", MapFiles.Folder));
         var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap, ScenarioSetups.RelicHuntMap, ScenarioSetups.HuntForHeroesMap, ScenarioSetups.DontBreatheMap, ScenarioSetups.FromBelowMap, ScenarioSetups.ArmouredTrainMap, ScenarioSetups.DragonHuntMap };
-        var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal)).ToList();
+        var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal) && !m.Id.StartsWith(MapChoices.PlacePrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
-        var random = MapChoices.All.Except(presets).ToList();
+        var random = MapChoices.All.Except(presets).Where(m => !m.Id.StartsWith(MapChoices.PlacePrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(MapBattlefields.Kinds, random.Select(m => m.Id[MapChoices.GeneratedPrefix.Length..]));
+        // U199: a map whose terrain the players place.
+        var placed = Assert.Single(MapChoices.All, m => m.Id.StartsWith(MapChoices.PlacePrefix, StringComparison.Ordinal));
+        Assert.NotEmpty(ScenarioSetups.MapById(maps, placed.Id)!.ToScenario().Kit);
         Assert.All(random, m =>
         {
             Assert.True(MapGenerator.IsRequest(m.Id, out var kind), m.Id);
@@ -53,8 +56,8 @@ public class MapChoiceTests
     [Fact]
     public void ANameOffersThePresetsOfItsScenario()
     {
-        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land-towers"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
-        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("ranged").Select(m => m.Id));
+        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "high-hills", "place-crossfire", "generated-claim-no-mans-land-towers"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
+        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "high-hills", "place-crossfire", "generated-claim-no-mans-land"], MapChoices.For("ranged").Select(m => m.Id));
         Assert.Equal(["dust", "broken-line", "generated-trench-warfare"], MapChoices.For("ranged-trench-warfare").Select(m => m.Id));
         // Every name has exactly one random map, for its own scenario, which the server's generator makes.
         Assert.All(ContentNames.Choices, c =>

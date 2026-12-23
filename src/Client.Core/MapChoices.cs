@@ -34,12 +34,16 @@ public static class MapChoices
         new("ruined-village", "Ruined Village", ClaimNoMansLand),
         new("shell-holes", "Shell Holes", ClaimNoMansLand),
         new("crossfire", "Crossfire", ClaimNoMansLand),
+        new("high-hills", "High Hills", ClaimNoMansLand),
         new("dust", "Dust", TrenchWarfare),
         new("broken-line", "Broken Line", TrenchWarfare),
+        new(PlacePrefix + "crossfire", "Place the terrain in turns", ClaimNoMansLand),
         // Trench-maps stage S9: the server makes a new map for each match; the record names the one it made.
         .. RandomKinds.Select(k => new MapChoice(GeneratedPrefix + k, RandomName, k == ClaimWithTowers ? ClaimNoMansLand : k)),
     ];
 
+    // U199: the map with its loose pieces for the players to place.
+    public const string PlacePrefix = "place-";
     public const string GeneratedPrefix = "generated-";
     public const string RandomName = "Random map (a new one each match)";
 

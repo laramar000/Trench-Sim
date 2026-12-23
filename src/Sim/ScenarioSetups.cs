@@ -210,11 +210,18 @@ public static class ScenarioSetups
         return maps;
     }
 
+    public const string PlacePrefix = "place-";
+
     // Trench-maps stage S8: a map by id, from the content maps or, for a generated id, made from its seed; null if neither.
     public static MapDefinition? MapById(IReadOnlyDictionary<string, MapDefinition> maps, string id)
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(id);
+        // "place-<map>" (U199): that map with its loose pieces for the players to place.
+        if (id.StartsWith(PlacePrefix, StringComparison.Ordinal))
+        {
+            return (maps.GetValueOrDefault(id[PlacePrefix.Length..]) ?? MapGenerator.FromId(id[PlacePrefix.Length..])) is { } map ? map with { Id = id, PlayersPlace = true } : null;
+        }
         return maps.GetValueOrDefault(id) ?? MapGenerator.FromId(id);
     }
 

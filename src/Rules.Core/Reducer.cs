@@ -80,6 +80,7 @@ public static class Reducer
             DashRolled x => OnDashRolled(state, x),
             SideClimbDeclared x => OnSideClimbDeclared(state, x),
             SideClimbRolled x => OnSideClimbRolled(state, x),
+            JumpMissed x => OnJumpMissed(state, x),
             ModelMoved x => OnModelMoved(state, x),
             MarkersSpent x => OnMarkersSpent(state, x),
             RangedAttackDeclared x => OnRangedAttackDeclared(state, x),
@@ -194,6 +195,9 @@ public static class Reducer
             ShrineAttacked x => OnShrineAttacked(state, x),
             ShrineToppled x => OnShrineToppled(state, x),
             CannonPushed x => OnCannonPushed(state, x),
+            TerrainBegun x => OnTerrainBegun(state, x),
+            TerrainPlaced x => OnTerrainPlaced(state, x),
+            TerrainFinished x => OnTerrainFinished(state, x),
             CratersBegun x => OnCratersBegun(state, x),
             CraterPlaced x => OnCraterPlaced(state, x),
             SpellCast x => OnSpellCast(state, x),
@@ -321,6 +325,36 @@ public static class Reducer
 
     // ---- Hunt for Heroes Deep Craters (U191) ----
 
+    private static MatchState OnTerrainBegun(MatchState state, TerrainBegun e)
+    {
+        Require(state.Phase == Phase.PreGame && state.TerrainRound is null && state.RollOff == new RollOffResult(RollOffPurpose.Terrain, e.First) && state.Pending is null,
+            "The winner of the terrain roll-off places the first piece.");
+        return state with { RollOff = null, TerrainRound = (e.First, false) };
+    }
+
+    private static MatchState OnTerrainPlaced(MatchState state, TerrainPlaced e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.PlaceTerrain, e.Seat), "The terrain is placed a piece at a time, by the player whose turn it is.");
+        Require(PlayerTerrain.Refusal(state.Setup!, e.Piece, e.At, e.Turned) is null, "A piece of terrain goes only where it may stand.");
+        var scenario = PlayerTerrain.Placed(state.Setup!.Scenario!, e.Piece, e.At, e.Turned);
+        var alone = state.TerrainRound!.Value.Stopped;
+        return state with
+        {
+            Pending = null,
+            Setup = state.Setup with { Scenario = scenario },
+            TerrainRound = scenario.Kit.IsEmpty ? null : (alone ? e.Seat : e.Seat.Opponent(), alone),
+        };
+    }
+
+    // The last player to stop leaves the other pieces off the table.
+    private static MatchState OnTerrainFinished(MatchState state, TerrainFinished e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.PlaceTerrain, e.Seat), "Only the player whose turn it is stops placing terrain.");
+        return state.TerrainRound!.Value.Stopped
+            ? state with { Pending = null, TerrainRound = null, Setup = state.Setup! with { Scenario = state.Setup.Scenario! with { Kit = [] } } }
+            : state with { Pending = null, TerrainRound = (e.Seat.Opponent(), true) };
+    }
+
     private static MatchState OnCratersBegun(MatchState state, CratersBegun e)
     {
         Require(HuntForHeroes.Is(state.Setup) && state.CratersOwed && state.RollOff == new RollOffResult(RollOffPurpose.Craters, e.First) && state.Pending is null,
@@ -419,6 +453,17 @@ public static class Reducer
         Require(dragon.Acting && !dragon.Moved && dragon.Blows.IsEmpty, "The Dragon moves once in an activation.");
         var (to, crushed) = DragonHunt.Flight(state);
         Require(e.To == to && e.Crushed.SequenceEqual(crushed), "The Dragon flies straight at its prey.");
+        // U196: the models on its back go with it, and each then rolls to hold on.
+        var riders = DragonHunt.Riders(state);
+        var (dx, dy) = (e.To.X - dragon.At.X, e.To.Y - dragon.At.Y);
+        if (e.To != dragon.At)
+        {
+            foreach (var rider in riders)
+            {
+                state = TurnRules.WithModel(state, rider with { Position = new Point2(rider.Position!.Value.X + dx, rider.Position.Value.Y + dy) });
+            }
+            state = state with { LedgesOwed = [.. state.LedgesOwed.IsDefault ? [] : state.LedgesOwed, .. riders.Select(r => new LedgeOwed(r.Id, null) { Thrown = true })] };
+        }
         // After attacking first it looks for new prey to move to.
         return state with { Dragon = dragon with { At = e.To, Moved = true, Blows = e.Crushed.Select(m => new DragonBlow(m, DragonHit.Crushed)).ToImmutableArray() } };
     }
@@ -460,14 +505,16 @@ public static class Reducer
     {
         Require(state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null, "Only the active model attacks the Dragon.");
         var attacker = state.FindModel(e.Model)!;
-        Require(DragonHunt.AttackRefusal(state, attacker, e.Kind, e.Weapon) is null && e.Check.NetDice == DragonHunt.AttackDiceFor(state, attacker, e.Kind, e.Weapon),
+        Require(DragonHunt.AttackRefusal(state, attacker, e.Kind, e.Weapon) is null && e.Check.NetDice == DragonHunt.AttackDiceFor(state, attacker, e.Kind, e.Weapon)
+            && e.Check.Risky == DragonHunt.RiskyAttack(state, e.Model, state.Setup!.ProfileOf(e.Model)!.Using(e.Kind, e.Weapon), e.Kind),
             "That attack on the Dragon is not allowed.");
         var dragon = state.Dragon!;
         var next = state with
         {
             Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
             ShotWeapon = e.Kind == AttackKind.Ranged ? e.Weapon : state.ShotWeapon,
-            ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
+            MustEndActivation = e.Check.RiskyFailure && RiskyEnds(state, e.Model),
+            ReloadEnds = !(e.Check.RiskyFailure && RiskyStops(state, e.Model)) && e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
         };
         dragon = dragon with { Attackers = dragon.Attackers.RemoveAll(a => a.Model == e.Model).Add(new DragonAttacker(e.Model, state.Turn)) };
         var points = 0;
@@ -721,7 +768,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(e.To == DontBreathe.BlownTo(state, model, state.PushOwed!.Value.From, e.Die), "It is pushed straight away from the attacking model, stopping at models, Impassable terrain and terrain it would climb.");
         var next = state with { PushOwed = null };
-        return e.To is { } to ? TurnRules.WithModel(next, model with { Position = to, DugInAt = null, Hidden = false }) : next;
+        return e.To is { } to ? TurnRules.WithModel(next, Board.Placed(state, model, to) with { DugInAt = null, Hidden = false }) : next;
     }
 
     private static MatchState OnShrineToppled(MatchState state, ShrineToppled e)
@@ -743,7 +790,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(model.Position == e.From && e.At == Board.LureEnd(state, model, state.FindModel(e.Caster)!),
             "Call of the Flesh: the model moves straight at the caster, as far as it can within its Movement.");
-        var moved = e.At == e.From ? model : model with { Position = e.At, DugInAt = null, Hidden = false };
+        var moved = e.At == e.From ? model : Board.Placed(state, model, e.At) with { DugInAt = null, Hidden = false };
         return TurnRules.WithModel(state, moved) with { Actions = state.Actions | ActionsTaken.Move, Lured = null };
     }
 
@@ -988,9 +1035,17 @@ public static class Reducer
                     || e is DecisionRequested { Kind: DecisionKind.ChooseAttacker },
                 RollOffPurpose.Reinforcements => e is ReinforcementsRolled,
                 RollOffPurpose.Craters => e is CratersBegun,
+                RollOffPurpose.Terrain => e is TerrainBegun,
                 _ => e is InitiativeDetermined,
             };
             Require(uses, $"The {rollOff.Purpose} roll-off has to be used before anything else happens.");
+            return;
+        }
+
+        if (state.Phase == Phase.PreGame && state.Setup?.Scenario is { Kit.IsEmpty: false })
+        {
+            Require(e is RollOffResolved { Purpose: RollOffPurpose.Terrain } or DecisionRequested { Kind: DecisionKind.PlaceTerrain } or TerrainPlaced or TerrainFinished,
+                "The players place the terrain before anything else.");
             return;
         }
 
@@ -1123,6 +1178,18 @@ public static class Reducer
             return;
         }
 
+        // Rules 1.1 (U198): a failed jump falls before anything else, and its Fall is rolled.
+        if (state.JumpFall is { } falling && state.InProgress is null && state.MineStop is null)
+        {
+            Require(e is JumpMissed miss && miss.Model == falling.Model, "A model whose jump failed falls into the gap.");
+            return;
+        }
+        if (state.MustEndActivation && state.PitFall is { } gap)
+        {
+            Require(e is ModelFell fell && fell.Model == gap.Model, "A model that fell 3\" or more makes its Injury Roll.");
+            return;
+        }
+
         if (state.MustEndActivation)
         {
             // Roster stage R5k (U116): first the player of a model with a Talisman left is asked whether it uses one.
@@ -1237,7 +1304,7 @@ public static class Reducer
             return OutcomeReason.OpponentFled;
         }
         var scenario = Board.ScenarioOf(state);
-        if (scenario is not null && state.Phase == Phase.Activation
+        if (scenario is not null && Fighting(state)
             && (!HasModelOnBattlefield(state, Seat.One) || !HasModelOnBattlefield(state, Seat.Two)))
         {
             return OutcomeReason.AllEnemiesOutOfAction;
@@ -1248,6 +1315,11 @@ public static class Reducer
         }
         return null;
     }
+
+    // When a warband can lose its last model: the Activation Phase, and in Dragon Hunt the Morale Phase, where the Dragon may
+    // still act.
+    private static bool Fighting(MatchState state) =>
+        state.Phase == Phase.Activation || DragonHunt.Is(state.Setup) && state.Phase == Phase.Morale && !state.TurnEnded;
 
     // Decide asks the opponent about Blood Markers whenever the model whose markers count has any and nobody has been
     // asked yet for this roll (pp. 27-28): before a Success Roll the rolling model's opponent, before an Injury Roll
@@ -1312,6 +1384,10 @@ public static class Reducer
             case RollOffPurpose.Roles when SupplyRaid.Is(state.Setup):
                 Require(state.Phase == Phase.Deployment && state.Pending is null && state.Raid is null && state.One.ZoneId is not null
                     && SupplyRaid.AttackerBySize(state) is null, "In Supply Raid equal warbands roll off for the roles, after the zones are chosen.");
+                break;
+            case RollOffPurpose.Terrain:
+                Require(state.Phase == Phase.PreGame && state.Pending is null && state.TerrainRound is null && state.Setup?.Scenario is { Kit.IsEmpty: false },
+                    "The terrain roll-off comes first, on a map whose terrain the players place.");
                 break;
             case RollOffPurpose.Craters:
                 Require(state.Phase == Phase.Initiative && state.Pending is null && state.CratersOwed, "The Deep Craters roll-off comes after the event is rolled.");
@@ -1460,6 +1536,9 @@ public static class Reducer
                 Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
+            case DecisionKind.PlaceTerrain:
+                Require(state.TerrainRound is { } terrainTurn && terrainTurn.Next == e.Seat, "Only the player whose turn it is places the next piece of terrain.");
                 break;
             case DecisionKind.PlaceCrater:
                 Require(state.CraterRound is { } craterTurn && craterTurn.Next == e.Seat, "Only the player whose turn it is places the next Crater Marker.");
@@ -1811,7 +1890,7 @@ public static class Reducer
                     "A winner by elimination needs a warband with no models on the battlefield once the reinforcements are in.");
                 break;
             case OutcomeReason.AllEnemiesOutOfAction:
-                Require(scenario is not null && e.Winner is { } victor && state.Phase == Phase.Activation
+                Require(scenario is not null && e.Winner is { } victor && Fighting(state)
                     && !HasModelOnBattlefield(state, victor.Opponent()) && HasModelOnBattlefield(state, victor),
                     "A winner by elimination needs a warband with no models left on the battlefield.");
                 break;
@@ -2057,7 +2136,7 @@ public static class Reducer
         Require(!progress.BlastQueue.IsDefaultOrEmpty && e.Target == progress.BlastQueue[0] && e.StoodUp.IsEmpty && e.Removed == 0,
             "The Living Battering Ram rolls against each model within 1\" in turn.");
         var target = state.FindModel(e.Target!.Value)!;
-        Require(!e.Check.Risky && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
+        Require(e.Check.Risky == DragonHunt.Rides(state, state.FindModel(e.Model)!) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice - RamPenalty(state, target.Id),
             "The Living Battering Ram's roll is a plain Success Roll, -1 DICE against a base of 40 mm or larger.");
         var rest = progress.BlastQueue.RemoveAt(0);
         var next = state with { InProgress = rest.IsEmpty ? null : progress with { BlastQueue = rest } };
@@ -2151,7 +2230,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
+        DragonHunt.Rides(state, model) || action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
@@ -2331,12 +2410,12 @@ public static class Reducer
             Require(state.InProgress is { Stage: RollStage.DashMove } p && p.Actor == e.Model && p.DashPath.SequenceEqual(e.Path),
                 "A Dash climbs only after its own roll succeeded, along the declared path.");
         }
-        Require(Board.CheckMove(state, model, e.Path) is { IsLegal: true, SideClimb: not null }, "A climb must be part of a legal move that climbs a tower's side.");
+        Require(Board.CheckMove(state, model, e.Path) is { IsLegal: true, SideClimb: not null } way && way.Jump is not null == e.Jump, "A climb or jump must be part of a legal move that makes one.");
         var action = e.Kind == MoveKind.Move ? ActionsTaken.Move : ActionsTaken.Dash;
         return state with
         {
             Actions = state.Actions | action,
-            InProgress = new RollInProgress(RollStage.ClimbRoll, e.Model, BonusDice: ClimbDice(state, e.Model), DashPath: e.Path, ClimbAction: action),
+            InProgress = new RollInProgress(RollStage.ClimbRoll, e.Model, BonusDice: ClimbDice(state, e.Model, e.Jump), DashPath: e.Path, ClimbAction: action),
         };
     }
 
@@ -2349,12 +2428,27 @@ public static class Reducer
         {
             return state with { InProgress = progress with { Stage = RollStage.ClimbMove } };
         }
+        // U198: a failed jump falls, once it has come to the gap.
+        var missed = Board.CheckMove(state, state.FindModel(e.Model)!, progress.DashPath).Jump;
         // Failed: the model moves only as far as the climb's start, if it is not there already, and then stops.
         var stops = ClimbStopPath(state, progress).Length > 0;
         return state with
         {
             InProgress = stops ? progress with { Stage = RollStage.ClimbStop } : null,
             MustEndActivation = !stops && RiskyEnds(state, e.Model),
+            JumpFall = missed is null ? null : (e.Model, missed),
+        };
+    }
+
+    private static MatchState OnJumpMissed(MatchState state, JumpMissed e)
+    {
+        Require(state.JumpFall is { } miss && miss.Model == e.Model && miss.Fall == new JumpFall(e.From, e.At, e.Drop) && state.MineStop is null && state.InProgress is null && state.Pending is null,
+            "Only a model whose jump just failed falls into the gap.");
+        var model = state.FindModel(e.Model)!;
+        return TurnRules.WithModel(state, Board.Placed(state, model, e.At) with { Hidden = false, DugInAt = null }) with
+        {
+            JumpFall = null,
+            PitFall = e.Drop >= Towers.FallHeight ? new PitFall(e.Model, e.From, e.Drop, null) : null,
         };
     }
 
@@ -2723,8 +2817,8 @@ public static class Reducer
                 });
             }
             default:
-                next = TurnRules.WithModel(next, caster with { Position = target.Position, Hidden = false });
-                return TurnRules.WithModel(next, target with { Position = caster.Position, Hidden = false });
+                next = TurnRules.WithModel(next, caster with { Position = target.Position, Under = target.Under, Hidden = false });
+                return TurnRules.WithModel(next, target with { Position = caster.Position, Under = caster.Under, Hidden = false });
         }
     }
 
@@ -2750,7 +2844,7 @@ public static class Reducer
             "It is driven straight away from the caster, stopping at models, the table's edge and terrain it would have to climb.");
         if (e.DrivenTo is { } to)
         {
-            hurt = hurt with { Position = to, DugInAt = null, Hidden = false };
+            hurt = Board.Placed(state, hurt, to) with { DugInAt = null, Hidden = false };
         }
         var next = TurnRules.WithModel(state, hurt) with { Casting = null, Actions = state.Actions | ActionsTaken.LightOfSamael };
         if (e.Suffering)
@@ -2862,7 +2956,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(model.Position == e.From && Board.VanishRefusal(state, model, e.At) is null,
             "Left-Hand Path ends within 24\" of where the model stood, set up as any model is and more than 1\" from every enemy.");
-        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with { Pending = null, Vanishing = null };
+        return TurnRules.WithModel(state, model with { Position = e.At, Under = false, DugInAt = null }) with { Pending = null, Vanishing = null };
     }
 
     private static MatchState OnInjuryForeseen(MatchState state, InjuryForeseen e)
@@ -3033,7 +3127,7 @@ public static class Reducer
         {
             return owed.IsEmpty ? next : next with { LedgesOwed = [] };
         }
-        var kept = owed.Where(o => next.FindModel(o.Model) is { Status: ModelStatus.Down, Position: not null } m && Board.LedgeOf(next, m) is not null).ToImmutableArray();
+        var kept = owed.Where(o => next.FindModel(o.Model) is { Position: not null } m && (m.Status == ModelStatus.Down || o.Thrown && m.Status == ModelStatus.Standing) && Board.LedgeOf(next, m) is not null).ToImmutableArray();
         if (e is not LedgeRolled)
         {
             foreach (var model in next.Models)
@@ -3082,11 +3176,10 @@ public static class Reducer
         {
             return rest;
         }
-        var tower = ledge.Value.Tower;
-        var moved = TurnRules.WithModel(rest, model with { Position = landing });
-        var drop = tower.Climb!.Height;
+        var moved = TurnRules.WithModel(rest, model with { Position = landing, Under = false });
+        var (from, drop) = (ledge.Value.Id, ledge.Value.Height);
         return drop >= Towers.FallHeight
-            ? moved with { LedgeFall = new LedgeFall(model.Id, tower.Id, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(tower.Id)) }
+            ? moved with { LedgeFall = new LedgeFall(model.Id, from, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(from)) }
             : moved;
     }
 
@@ -3161,7 +3254,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(model.Position == e.From, "The slip starts where the model stands.");
         Require(Board.SlipRefusal(state, model, e.At) is null, "The model must slip to within 6\" of where it stood, onto open ground more than 1\" from every enemy.");
-        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with { Pending = null, SlipOwed = null };
+        return TurnRules.WithModel(state, model with { Position = e.At, Under = false, DugInAt = null }) with { Pending = null, SlipOwed = null };
     }
 
     // Rules 1.1 Abyssal Claws (U158): an attack with the claws (weapon 0) in the model's own activation, not a free strike,
@@ -3186,7 +3279,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(model.Position == e.From && e.At != e.From, "The move starts where the model stands and goes somewhere.");
         Require(Board.StraightRefusal(state, model, e.At, Board.ClawReach) is null, "Abyssal Claws move the model up to 3\" in a straight line.");
-        var moved = TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null });
+        var moved = TurnRules.WithModel(state, Board.Placed(state, model, e.At) with { DugInAt = null });
         Require(e.FightsAgain == Board.ClawFightsAgain(moved, e.Model, state.ClawsOwed!.Target), "It fights again only when it ends within 1\" of another enemy.");
         return moved with
         {
@@ -3268,7 +3361,7 @@ public static class Reducer
         var model = state.FindModel(e.Model)!;
         Require(model.Position == e.From && Board.StraightRefusal(state, model, e.At, Length.FromInches(state.Puppet!.Die)) is null,
             "The Puppet Master moves the model in a straight line, no further than its D6, never onto a base or terrain it cannot cross.");
-        var moved = e.At == e.From ? model : model with { Position = e.At, DugInAt = null };
+        var moved = e.At == e.From ? model : Board.Placed(state, model, e.At) with { DugInAt = null };
         return TurnRules.WithModel(state, moved) with { Pending = null, Puppet = null };
     }
 
@@ -3279,10 +3372,10 @@ public static class Reducer
         Require(state.Rallying.Length > 0 && state.Rallying[0] == e.Model && state.Pending is null, "Only the next friend answering the Loudspeakers moves.");
         var model = state.FindModel(e.Model)!;
         var (at, towards) = Board.RallyEnd(state, model);
-        var charged = at != model.Position && !Board.IsEngaged(state, model) && Board.IsEngaged(state, model with { Position = at });
+        var charged = at != model.Position && !Board.IsEngaged(state, model) && Board.IsEngaged(state, Board.Placed(state, model, at));
         Require(model.Position == e.From && e.At == at && e.Towards == towards && e.Charged == charged,
             "A friend answering the Loudspeakers moves up to 3\" straight at the nearest enemy it can see, as close as it can.");
-        var moved = at == e.From ? model : model with { Position = at, DugInAt = null };
+        var moved = at == e.From ? model : Board.Placed(state, model, at) with { DugInAt = null };
         return TurnRules.WithModel(state, moved) with
         {
             Rallying = state.Rallying.RemoveAt(0),
@@ -3300,7 +3393,7 @@ public static class Reducer
         Require(state.Pending is { Kind: DecisionKind.SplitPlace } && state.Setup!.ProfileOf(e.Model)!.TemporalAssassin && model.Position == e.From
             && Board.SplitRefusal(state, model, e.Target, e.At) is null && state.Split!.Second == e.Target,
             "Temporal Assassin is redeployed when its player is asked, after its first Fight, to within 1\" of its second target.");
-        return TurnRules.WithModel(state, model with { Position = e.At, DugInAt = null }) with
+        return TurnRules.WithModel(state, model with { Position = e.At, Under = false, DugInAt = null }) with
         {
             Pending = null,
             Actions = (state.Actions & ~ActionsTaken.Fight) | ActionsTaken.Split,
@@ -3334,7 +3427,8 @@ public static class Reducer
 
     private static readonly Length FanfareReach = Length.FromInches(4);
 
-    internal static int ClimbDice(MatchState state, ModelId model) => state.Setup!.ProfileOf(model) is { } p ? p.ClimbDice + (p.Agile ? 1 : 0) : 0;
+    // U198: the Mountaineer Kit is for climbing only, Agile for a jump too.
+    internal static int ClimbDice(MatchState state, ModelId model, bool jump) => state.Setup!.ProfileOf(model) is { } p ? (jump ? 0 : p.ClimbDice) + (p.Agile ? 1 : 0) : 0;
 
     // The part of a climbing move before the climb: where a failed climb leaves the model (may be empty).
     internal static ImmutableArray<Point2> ClimbStopPath(MatchState state, RollInProgress progress)
@@ -3354,12 +3448,14 @@ public static class Reducer
                 "A climbing move follows its roll: the whole path on a Success, only up to the climb on a Failure.");
             var climbed = Board.CheckMove(state, model, e.Path);
             Require(climbed.IsLegal && climbed.Cost == e.Cost, "The move must follow a legal path at the recorded cost.");
-            var climbedTo = TurnRules.WithModel(state, model with { Position = e.Path[^1] }) with
+            var climbedTo = TurnRules.WithModel(state, Board.Placed(state, model, e.Path)) with
             {
                 InProgress = null,
                 MustEndActivation = climb.Stage == RollStage.ClimbStop && RiskyEnds(state, e.Model),
             };
-            return HaltAtMine(state, climbedTo, e.Model, e.Path);
+            // U198: a mine on the way halts the move there, so a missed jump never comes to its gap.
+            var halted = HaltAtMine(state, climbedTo, e.Model, e.Path);
+            return halted.MineStop is null ? halted : halted with { JumpFall = null };
         }
         if (e.Kind == MoveKind.Move)
         {
@@ -3374,7 +3470,7 @@ public static class Reducer
         var check = Board.CheckMove(state, model, e.Path);
         Require(check.IsLegal && check.Cost == e.Cost, "The move must follow a legal path at the recorded cost.");
         Require(check.SideClimb is null, "A move that climbs a tower's side needs its Risky Success Roll first.");
-        var after = TurnRules.WithModel(state, model with { Position = e.Path[^1] }) with
+        var after = TurnRules.WithModel(state, Board.Placed(state, model, e.Path)) with
         {
             Actions = e.Kind == MoveKind.Move ? state.Actions | ActionsTaken.Move : state.Actions,
             InProgress = null,
@@ -3465,7 +3561,7 @@ public static class Reducer
     {
         var progress = state.InProgress!;
         var profile = AttackProfile(state, progress);
-        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         var turned = progress with
         {
@@ -3537,7 +3633,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(progress.Actor)!;
         var profile = AttackProfile(state, progress);
-        Require(check.Risky == AttackDice.Risky(profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, profile, AttackKind.Ranged) && check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (check.Outcome == SuccessOutcome.Failure && profile.RangedWeaponBlast > 0 && (profile.RangedWeaponKeywords & WeaponKeywords.Scatter) != 0)
         {
@@ -3930,7 +4026,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var plan = Board.PlanCharge(state, charger, state.FindModel(e.Target)!, progress.ChargeDie);
         Require(plan.Path.SequenceEqual(e.Path) && plan.Cost == e.Cost && plan.Reached == e.Reached, "The charge move must be the one the rules plan from the Charge Bonus.");
-        var moved = e.Path.IsEmpty ? charger : charger with { Position = e.Path[^1] };
+        var moved = e.Path.IsEmpty ? charger : Board.Placed(state, charger, e.Path);
         // U173: a failed Diving Charge lands Down (with its BLOOD MARKER) and then Falls; a successful one does not Fall.
         var dove = progress.Diving && !progress.DiveFailed;
         var warded = false;
@@ -4009,7 +4105,7 @@ public static class Reducer
         Require(state.Pending is { Kind: DecisionKind.CarryOnCharge } && state.InProgress is { Stage: RollStage.ChargeCarryOn } p && p.Actor == e.Model
             && p.Target == e.Target && p.DashPath.SequenceEqual(e.Path) && e.Cost == CarryOnCost(state, charger, e.Path),
             "A charge carries on only when its player chooses to, along the legs the rules planned with the charge move.");
-        var after = TurnRules.WithModel(state, charger with { Position = e.Path[^1] }) with { InProgress = null, Pending = null };
+        var after = TurnRules.WithModel(state, Board.Placed(state, charger, e.Path)) with { InProgress = null, Pending = null };
         return HaltAtMine(state, after, e.Model, e.Path);
     }
 
@@ -4053,13 +4149,13 @@ public static class Reducer
             // Rules 1.1 (U130): taken Down by a free strike, the model falls where it got just outside the striker's 1".
             Require(retreater.Status == ModelStatus.Down && e.Path.SequenceEqual(Board.RetreatFallPath(state, retreat)) && e.Moved
                 && Board.RetreatCost(state, retreater, e.Path) == e.Cost, "A model taken Down by a free strike falls where it got just outside the striker's 1\".");
-            return TurnRules.WithModel(state, retreater with { Position = e.Path[^1] }) with { Retreat = null };
+            return TurnRules.WithModel(state, Board.Placed(state, retreater, e.Path)) with { Retreat = null };
         }
         if (e.Moved)
         {
             Require(retreater.Status == ModelStatus.Standing && e.Path.SequenceEqual(retreat.Path) && Board.CheckRetreat(state, retreater, e.Path) is null
                 && Board.RetreatCost(state, retreater, e.Path) == e.Cost, "A standing model finishes its retreat along the declared path at the recorded cost.");
-            retreater = retreater with { Position = e.Path[^1] };
+            retreater = Board.Placed(state, retreater, e.Path);
             return HaltAtMine(state, TurnRules.WithModel(state, retreater) with { Retreat = null }, e.Model, e.Path);
         }
         Require(retreater.Status != ModelStatus.Standing, "Only a model taken Down or Out of Action by a free attack stays where it is.");
@@ -4194,7 +4290,7 @@ public static class Reducer
         var progress = state.InProgress!;
         var attacker = state.FindModel(e.Attacker)!;
         var fighter = AttackProfile(state, progress);
-        Require(e.Check.Risky == AttackDice.Risky(fighter, AttackKind.Melee) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
+        Require(e.Check.Risky == DragonHunt.RiskyAttack(state, progress.Actor, fighter, AttackKind.Melee) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice,
             "The roll must carry the declared and spent dice, and be Risky exactly when the weapon is RISKY.");
         if (e.Check.Outcome == SuccessOutcome.Failure)
         {
@@ -4398,7 +4494,7 @@ public static class Reducer
             return after;
         }
         var moved = after.FindModel(id)!;
-        return TurnRules.WithModel(after, moved with { Position = stops[0].At }) with
+        return TurnRules.WithModel(after, Board.Placed(before, moved with { Position = before.FindModel(id)!.Position, Under = before.FindModel(id)!.Under }, path, stops[0].At)) with
         {
             // Rules 1.1 (U146): a MINED terrain piece needs no revealing: it is live.
             MineStop = new MineStop(id, path, stops, Revealed: stops[0].Known, Live: stops[0].Known, EndsActivation: after.MustEndActivation),
@@ -4508,7 +4604,7 @@ public static class Reducer
         Require(e.BlownTo == (e.Blown > 0 ? DontBreathe.BlownTo(state, model, explosion.At, e.Blown) : null), "It is blown straight away from the centre, stopping at models, the table's edge and terrain it would have to climb.");
         if (e.BlownTo is { } to)
         {
-            hurt = hurt with { Position = to };
+            hurt = Board.Placed(state, hurt, to);
         }
         var killed = explosion.Killed + (!survives && explosion.Causer is { } causer && state.FindModel(causer) is { } c && c.Seat != model.Seat ? 1 : 0);
         var left = explosion.Left.RemoveAt(0);
@@ -4623,7 +4719,7 @@ public static class Reducer
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
         if (pushed)
         {
-            return TurnRules.WithModel(state, hurt) with { PitFall = null };
+            return TurnRules.WithModel(state, hurt) with { PitFall = null, MustEndActivation = state.MustEndActivation && hurt.Status == ModelStatus.Standing };
         }
         if (ledge)
         {
@@ -4647,7 +4743,7 @@ public static class Reducer
         var next = halted.Index + 1 < halted.Stops.Length ? halted.Stops[halted.Index + 1] : null;
         Require(Mines.Between(halted.Path, halted.Current, next).SequenceEqual(e.Path), "The model carries on along the rest of its path.");
         var at = next?.At ?? halted.Path[^1];
-        return TurnRules.WithModel(state, model with { Position = at }) with
+        return TurnRules.WithModel(state, Board.Placed(state, model, halted.Path, at)) with
         {
             MineStop = next is null ? null : halted with { Index = halted.Index + 1, Revealed = next.Known, Live = next.Known },
             MustEndActivation = next is null && halted.EndsActivation,

@@ -249,6 +249,11 @@ public sealed record DeclineSplit(Seat Seat) : Command;
 // Assassin Model is redeployed to At, within 1" of Target (its second target), for a second Fight with the same weapon.
 public sealed record SplitThroughTime(Seat Seat, ModelId Model, ModelId Target, Point2 At) : Command;
 
+// The answers to DecisionKind.PlaceTerrain (U199): a piece with its low corner at a point, perhaps turned a quarter; or no more.
+public sealed record PlaceTerrain(Seat Seat, string Piece, Point2 At, bool Turned = false) : Command;
+
+public sealed record FinishTerrain(Seat Seat) : Command;
+
 // The High Ground (U174): the seat's secret Top Priority Objective, picked after deployment.
 public sealed record ChoosePriority(Seat Seat, string Objective) : Command;
 

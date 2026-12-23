@@ -59,6 +59,9 @@ public sealed record DicePreview(
     // Roster stage R2: SHOTGUN's -1 INJURY DICE at Long Range (in InjuryNetDice and the injury line).
     public int ShotgunInjuryDice { get; init; }
 
+    // U196: Risky because the attacker stands on the Dragon.
+    public bool OnDragon { get; init; }
+
     // The weapon's keywords that change this attack's rolls, named for the preview ("CRITICAL", "IGNORE COVER").
     public IReadOnlyList<string> KeywordNotes { get; init; } = [];
 
@@ -75,9 +78,10 @@ public sealed record DicePreview(
         var profile = setup.ProfileOf(attacker.Id)!.Using(kind, weapon);
         var modifier = InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind));
         var bonus = AttackDice.InjuryBonus(critical: false, meleeOnDownTarget: kind == AttackKind.Melee && target.Status == ModelStatus.Down);
-        return new(hitPenalty, reasons, AttackDice.Risky(profile, kind), bonus, modifier, attacker.Markers, target.Markers)
+        return new(hitPenalty, reasons, Rules.Core.Scenarios.DragonHunt.RiskyAttack(state, attacker.Id, profile, kind), bonus, modifier, attacker.Markers, target.Markers)
         {
             ShotgunInjuryDice = shotgunInjury,
+            OnDragon = TurnSequence.OnDragon(state, attacker.Id),
             // SHRAPNEL, GAS and FIRE are named only when the target does not NEGATE them (roster stage R4a).
             KeywordNotes = [.. Notes(profile.AttackKeywords(kind) & ~setup.ProfileOf(target.Id)!.Negates & ~(profile.Traits.HasFlag(ModelTraits.NegateHeavy) ? WeaponKeywords.Heavy : WeaponKeywords.None), kind), .. CleaveNote(profile, kind), .. BlastNote(state, attacker, target, profile, kind, weapon)],
             BlastHits = kind == AttackKind.Ranged ? TurnSequence.BlastHits(state, attacker.Id, target.Id, weapon) : [],
@@ -211,7 +215,7 @@ public sealed record DicePreview(
         }
         if (Risky)
         {
-            lines.Add("RISKY: the weapon is RISKY");
+            lines.Add(OnDragon ? "RISKY: on the Dragon" : "RISKY: the weapon is RISKY");
         }
         lines.AddRange(KeywordNotes);
         var injury = new List<string>();

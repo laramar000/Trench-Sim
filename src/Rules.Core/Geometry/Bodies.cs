@@ -28,10 +28,42 @@ public sealed record ModelBody
     public Length Radius { get; }
     public Length Elevation { get; }
 
-    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
-    public ModelBody At(Point2 centre) => new(Id, centre, Radius, Elevation);
+    // Oval bases (U170, U195): half the short side of an oval base that is played as a round one; null for a round base. Only
+    // openings read it (rules 1.1: an opening is measured against the shorter size of the base).
+    public Length? Narrow { get; init; }
 
-    public ModelBody AtElevation(Length elevation) => new(Id, Centre, Radius, elevation);
+    // Raised ground (U197): how high the raised ground under the base is, and whether the base is under a bridge instead of on
+    // its deck. Elevation stays the height above that ground.
+    public Length Rise { get; init; }
+    public bool Under { get; init; }
+
+    // The disc the base keeps clear of terrain along a move (U136): half its radius, or half the short side's.
+    public Length PassRadius => Movement.PassRadius(Narrow is { } narrow && narrow < Radius ? narrow : Radius);
+
+    // The base of a model with this profile, standing at this point at the elevation the battlefield gives it.
+    public static ModelBody Standing(Battlefield? battlefield, string id, ModelProfile profile, Point2 at, bool under = false)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return new ModelBody(id, at, profile.BaseRadius, battlefield is null || under ? Length.Zero : Towers.ElevationAt(battlefield, at))
+        {
+            Narrow = profile.NarrowRadius,
+            Under = under,
+            Rise = battlefield is null || under ? Length.Zero : RaisedGrounds.HeightAt(battlefield, at),
+        };
+    }
+
+    // A model on the table, as the rules measure it.
+    public static ModelBody Of(MatchState state, ModelState model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(model);
+        return Board.BodyOf(state, model) ?? throw new ArgumentException("The model is not on the table.", nameof(model));
+    }
+
+    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
+    public ModelBody At(Point2 centre) => new(Id, centre, Radius, Elevation) { Narrow = Narrow, Rise = Rise, Under = Under };
+
+    public ModelBody AtElevation(Length elevation) => new(Id, Centre, Radius, elevation) { Narrow = Narrow, Rise = Rise, Under = Under };
 
     public override string ToString() => Elevation == Length.Zero
         ? $"{Id} at {Centre}, radius {Radius}"
@@ -43,13 +75,25 @@ public sealed record ModelBody
 // on the table); at different elevations the nearest points are found in three dimensions (towers proposal, U70).
 public static class Measure
 {
+    // How far apart two bases are in height. Raised ground is measured as level (U197), except between a model under a
+    // bridge and one on the raised ground, which are its height apart.
+    public static Length Apart(ModelBody a, ModelBody b)
+    {
+        ArgumentNullException.ThrowIfNull(a);
+        ArgumentNullException.ThrowIfNull(b);
+        var level = a.Under == b.Under ? 0 : (a.Under ? b : a).Rise.Thousandths;
+        return Length.FromThousandths(level == 0 ? Math.Abs(a.Elevation.Thousandths - b.Elevation.Thousandths) : level + (a.Under ? b : a).Elevation.Thousandths);
+    }
+
+    public static bool SameLevel(ModelBody a, ModelBody b) => Apart(a, b) == Length.Zero;
+
     // Is the distance between the nearest points of the two bases at most the distance (rulebook "within")? Exact.
     public static bool IsWithin(ModelBody a, ModelBody b, Length distance)
     {
         ArgumentNullException.ThrowIfNull(a);
         ArgumentNullException.ThrowIfNull(b);
         var reach = a.Radius + b.Radius;
-        var dz = (Int128)Math.Abs(a.Elevation.Thousandths - b.Elevation.Thousandths);
+        var dz = (Int128)Apart(a, b).Thousandths;
         if (dz == 0)
         {
             return ExactMath.Near(a.Centre, b.Centre, reach + distance, strict: false);
@@ -70,11 +114,11 @@ public static class Measure
 
     // Do the bases overlap? Touching bases do not overlap, and bases at different elevations never do.
     public static bool Overlap(ModelBody a, ModelBody b) =>
-        a.Elevation == b.Elevation && ExactMath.Near(a.Centre, b.Centre, a.Radius + b.Radius, strict: true);
+        SameLevel(a, b) && ExactMath.Near(a.Centre, b.Centre, a.Radius + b.Radius, strict: true);
 
     // In contact: the bases touch or overlap (p. 30); bases at different elevations are not in contact.
     public static bool InContact(ModelBody a, ModelBody b) =>
-        a.Elevation == b.Elevation && ExactMath.Near(a.Centre, b.Centre, a.Radius + b.Radius, strict: false);
+        SameLevel(a, b) && ExactMath.Near(a.Centre, b.Centre, a.Radius + b.Radius, strict: false);
 
     // The distance between the nearest points rounded up to the next thousandth of an inch (overlapping bases report
     // zero). For display and reports only; rules use IsWithin and Overlap.
@@ -82,7 +126,7 @@ public static class Measure
     {
         var centres = (long)ExactMath.CeilSqrt(ExactMath.DistanceSquared(a.Centre, b.Centre));
         var flat = Math.Max(0, centres - a.Radius.Thousandths - b.Radius.Thousandths);
-        var dz = Math.Abs(a.Elevation.Thousandths - b.Elevation.Thousandths);
+        var dz = Apart(a, b).Thousandths;
         return Length.FromThousandths(dz == 0 ? flat : (long)ExactMath.CeilSqrt((Int128)flat * flat + (Int128)dz * dz));
     }
 }

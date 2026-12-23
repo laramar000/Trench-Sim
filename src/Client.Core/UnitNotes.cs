@@ -39,7 +39,7 @@ public static class UnitNotes
             LedgeRolled l => [l.Check.Outcome == SuccessOutcome.Failure ? new(l.Model, "FALLS", NoteTone.Failure) : new(l.Model, "HOLDS ON", NoteTone.Success)],
             CacheAttacked c => [c.Destroyed ? new(c.Model, "CACHE DESTROYED", NoteTone.Success) : new(c.Model, "CACHE HOLDS", NoteTone.Failure)],
             CloudShot c => [c.Ignited ? new(c.Model, "CLOUD IGNITED", NoteTone.Success) : new(c.Model, "MISSED THE CLOUD", NoteTone.Failure)],
-            SideClimbRolled c => [c.Check.Outcome == SuccessOutcome.Failure ? new(c.Model, "CLIMB FAILED", NoteTone.Failure) : new(c.Model, "CLIMB", NoteTone.Success)],
+            SideClimbRolled c => [c.Check.Outcome == SuccessOutcome.Failure ? new(c.Model, c.Jump ? "FALLS" : "CLIMB FAILED", NoteTone.Failure) : new(c.Model, c.Jump ? "JUMP" : "CLIMB", NoteTone.Success)],
             RangedSuccessRolled r => [Hit(r.Attacker, r.Check)],
             PointSuccessRolled r => [Hit(r.Attacker, r.Check)],
             MeleeSuccessRolled m => [Hit(m.Attacker, m.Check)],
