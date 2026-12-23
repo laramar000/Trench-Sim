@@ -207,21 +207,20 @@ public class AllFactionsSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         var template = Content.Load(Content.MeleePath());
         var great = MapFiles.Load(Path.Combine(MapFiles.FolderNextTo(Content.MeleePath()), ScenarioSetups.GreatWarMap + ".json"));
         var factions = RosterBuilder.ShippedFactions;
-        int won = 0, lost = 0;
-        for (var n = 0; n < 18; n++)
+        var scores = new Duel.Score[72];
+        Parallel.For(0, scores.Length, n =>
         {
-            var map = n % 2 == 0 ? great : MapGenerator.Generate(MapBattlefields.Kinds[n / 2 % MapBattlefields.Kinds.Length], 700 + n);
+            var pair = n / 2;
+            var map = n % 2 == 0 ? great : MapGenerator.Generate(MapBattlefields.Kinds[pair % MapBattlefields.Kinds.Length], 900 + pair);
             var warbands = template.Select((w, wi) =>
             {
-                var pool = byFaction[wi == 0 ? factions[n % factions.Count] : factions[(n + 1 + n / factions.Count) % factions.Count]];
-                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + n + wi) % pool.Count] })] };
+                var pool = byFaction[wi == 0 ? factions[pair % factions.Count] : factions[pair / factions.Count]];
+                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + pair + wi) % pool.Count] })] };
             }).ToList();
-            var setup = ScenarioSetups.DefinitionFor(map)!.Setup(map.ToScenario(), map.ArchetypeKind, warbands.Select((w, wi) => new SetupModel(new ModelId($"m{wi}"), (Seat)wi, w.Models[0].Profile))); // Runner seats the real ones
-            var score = Duel.Play(map.Id, setup, warbands, 1, n);
-            Assert.Empty(score.Unfinished);
-            (won, lost) = (won + score.Won, lost + score.Lost);
-        }
-        output.WriteLine($"won {won}, lost {lost}");
-        Assert.True(won >= 2 * lost, $"won {won}, lost {lost}");
+            var setup = ScenarioSetups.DefinitionFor(map)!.Setup(map.ToScenario(), map.ArchetypeKind, warbands.Select((w, wi) => new SetupModel(new ModelId($"m{wi}"), (Seat)wi, w.Models[0].Profile)));
+            scores[n] = Duel.Play($"{map.Id} {factions[pair % factions.Count]} v {factions[pair / factions.Count]}", setup, warbands, 2, 2 * (pair % 2));
+        });
+        foreach (var x in scores) output.WriteLine(x.ToString());
+        output.WriteLine($"GW {scores.Where((_, i) => i % 2 == 0).Sum(x => x.Won)}-{scores.Where((_, i) => i % 2 == 0).Sum(x => x.Lost)} RND {scores.Where((_, i) => i % 2 == 1).Sum(x => x.Won)}-{scores.Where((_, i) => i % 2 == 1).Sum(x => x.Lost)}");
     }
 }

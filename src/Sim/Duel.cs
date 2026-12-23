@@ -1,3 +1,4 @@
+using Rules.Core.Commands;
 using Rules.Core.State;
 
 namespace Sim;
@@ -20,6 +21,18 @@ public static class Duel
         int won = 0, drawn = 0, lost = 0, own = 0, other = 0, took = 0, gave = 0;
         var longest = TimeSpan.Zero;
         var unfinished = new List<string>();
+
+        // The commands as they are asked for (the plain Bot's, at the end, are seldom wanted), and how long the first one took.
+        IEnumerable<Command> Timed(IEnumerable<Command> commands)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var command in commands)
+            {
+                longest = clock.Elapsed > longest ? clock.Elapsed : longest;
+                yield return command;
+            }
+        }
+
         for (var seed = first; seed < first + seeds; seed++)
         {
             var seat = seed / 2 % 2 == 0 ? Seat.One : Seat.Two;
@@ -33,10 +46,7 @@ public static class Duel
                     {
                         return null;
                     }
-                    var clock = System.Diagnostics.Stopwatch.StartNew();
-                    var commands = smart.Propose(Seen(state, seat)).ToList();
-                    longest = clock.Elapsed > longest ? clock.Elapsed : longest;
-                    return commands;
+                    return Timed(smart.Propose(Seen(state, seat)));
                 });
             if (!result.Terminal)
             {
