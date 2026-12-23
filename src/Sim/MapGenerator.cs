@@ -4,6 +4,9 @@ using Rules.Core.Geometry;
 
 namespace Sim;
 
+// Random battlefields for every scenario are generator version 2 (MapBattlefields); this file keeps the ids for both and
+// version 1 exactly as it was, so an old id still makes its map.
+//
 // Trench-maps stage S8: maps made from a seed. A generated map's id names what it is, the generator version and the
 // seed ("generated-trench-lines-v1-42"), so a match record that names the map also says how to make it again; the
 // record's map hash says it was that map. The same id gives the same map on every machine and build: the generator
@@ -22,6 +25,10 @@ namespace Sim;
 public static class MapGenerator
 {
     public const int Version = 1;
+
+    // The version a new map is made with, for the kinds it knows (one per scenario, MapBattlefields.Kinds).
+    public const int LatestVersion = 2;
+
     public const string Prefix = "generated-";
     public const string TrenchLines = "trench-lines";
 
@@ -39,54 +46,85 @@ public static class MapGenerator
 
     private static readonly Length TableSize = Length.FromInches(36);
 
-    public static string IdOf(string kind, int seed)
+    // The id of a kind's map with this seed: the latest version that makes the kind, or the version asked for.
+    public static string IdOf(string kind, int seed, int? version = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(seed);
-        return Kinds.Contains(kind) ? $"{Prefix}{kind}-v{Version}-{seed.ToString(CultureInfo.InvariantCulture)}" : throw new ArgumentException($"No generator for '{kind}'.", nameof(kind));
+        var v = version ?? (MapBattlefields.Kinds.Contains(kind) ? LatestVersion : Version);
+        return KindsOf(v).Contains(kind)
+            ? $"{Prefix}{kind}-v{v.ToString(CultureInfo.InvariantCulture)}-{seed.ToString(CultureInfo.InvariantCulture)}"
+            : throw new ArgumentException($"No generator for '{kind}'.", nameof(kind));
     }
 
-    // The kind and seed in a generated map's id; false for any other id, another generator version, or a seed written
-    // in any but the plain way (no sign, no leading zeros), so each map has one id.
-    public static bool TryParse(string id, out string kind, out int seed)
+    private static ImmutableArray<string> KindsOf(int version) => version switch { Version => Kinds, LatestVersion => MapBattlefields.Kinds, _ => [] };
+
+    // The kind, seed and generator version in a generated map's id; false for any other id, a version this build does not
+    // have, or a seed written in any but the plain way (no sign, no leading zeros), so each map has one id.
+    public static bool TryParse(string id, out string kind, out int seed, out int version)
     {
         ArgumentNullException.ThrowIfNull(id);
-        kind = "";
-        seed = 0;
-        foreach (var k in Kinds)
+        for (version = Version; version <= LatestVersion; version++)
         {
-            var head = $"{Prefix}{k}-v{Version}-";
-            if (!id.StartsWith(head, StringComparison.Ordinal))
+            foreach (var k in KindsOf(version))
             {
-                continue;
-            }
-            var digits = id[head.Length..];
-            if (digits.Length is 0 or > 10 || !digits.All(char.IsAsciiDigit) || (digits.Length > 1 && digits[0] == '0')
-                || !int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out seed))
-            {
+                var head = $"{Prefix}{k}-v{version.ToString(CultureInfo.InvariantCulture)}-";
+                if (!id.StartsWith(head, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                var digits = id[head.Length..];
+                if (digits.Length is not (0 or > 10) && digits.All(char.IsAsciiDigit) && (digits.Length == 1 || digits[0] != '0')
+                    && int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out seed))
+                {
+                    kind = k;
+                    return true;
+                }
+                (kind, seed, version) = ("", 0, 0);
                 return false;
             }
-            kind = k;
-            return true;
         }
+        (kind, seed, version) = ("", 0, 0);
         return false;
     }
+
+    public static bool TryParse(string id, out string kind, out int seed) => TryParse(id, out kind, out seed, out _);
 
     // Stage S9: "generated-<kind>" with no version or seed asks the server to pick a seed (a new map each match).
     public static bool IsRequest(string id, out string kind)
     {
         ArgumentNullException.ThrowIfNull(id);
-        kind = Kinds.FirstOrDefault(k => id == Prefix + k) ?? "";
+        kind = MapBattlefields.Kinds.Concat(Kinds).FirstOrDefault(k => id == Prefix + k) ?? "";
         return kind.Length > 0;
     }
 
-    public static string RequestOf(string kind) => Kinds.Contains(kind) ? Prefix + kind : throw new ArgumentException($"No generator for '{kind}'.", nameof(kind));
+    public static string RequestOf(string kind) =>
+        MapBattlefields.Kinds.Contains(kind) || Kinds.Contains(kind) ? Prefix + kind : throw new ArgumentException($"No generator for '{kind}'.", nameof(kind));
 
-    // The map a generated id names, or null when the id is not one.
-    public static MapDefinition? FromId(string id) => TryParse(id, out var kind, out var seed) ? Generate(kind, seed) : null;
-
-    public static MapDefinition Generate(string kind, int seed)
+    // The map a generated id names, or null when the id is not one. The last map made is kept: the page asks for the same
+    // one to show it and again to play on it.
+    public static MapDefinition? FromId(string id)
     {
-        var id = IdOf(kind, seed);
+        if (!TryParse(id, out var kind, out var seed, out var version))
+        {
+            return null;
+        }
+        if (_last is { } last && last.Id == id)
+        {
+            return last;
+        }
+        return _last = Generate(kind, seed, version);
+    }
+
+    private static volatile MapDefinition? _last;
+
+    public static MapDefinition Generate(string kind, int seed, int? version = null)
+    {
+        var id = IdOf(kind, seed, version);
+        return TryParse(id, out _, out _, out var made) && made == LatestVersion ? MapBattlefields.Generate(kind, id, seed) : GenerateFirst(kind, id, seed);
+    }
+
+    private static MapDefinition GenerateFirst(string kind, string id, int seed)
+    {
         for (var attempt = 0; attempt < Tries; attempt++)
         {
             var random = new MapRandom(((ulong)(uint)seed << 32) | (uint)attempt);
