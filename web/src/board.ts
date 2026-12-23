@@ -10,7 +10,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import { psxMaterial } from './psx';
-import { Pipeline, SUN, phone, phoneTier, sky, standard, upgrade } from './high';
+import { Pipeline, SUN, crisp, phone, phoneTier, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
 import { photographedSky, type Sky } from './sky';
 import { mud, mudMaterial } from './ground';
@@ -20,6 +20,7 @@ import { Animator, type Unit } from './animation';
 import { Weather } from './weather';
 import { weatherOn } from './store';
 import { Rig } from './rig';
+import { Dragon } from './dragon';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
 // x along the table, z down it (the table's y), height up. Decoration only: nothing here decides anything.
@@ -147,7 +148,7 @@ export class Board {
   }
 
   private loop(): void {
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   private draw(): void {
@@ -391,13 +392,16 @@ export class Board {
     for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
     for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, s.crate ? 0x9a7a3a : 0x7fbf5a, `${s.crate ? 'Crate' : 'Ichor'}${s.count > 1 || !s.crate ? ` ${s.count}` : ''}`);
     for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
-    if (scene.dragon) this.dragon(group, scene.dragon);
     this.links(group, scene);
     this.facings(scene);
     this.units = new Map();
+    const beast = scene.dragon ? await this.dragon(group, scene, scene.dragon) : null;
+    if (token !== this.sceneToken) return;
+    this.beast = beast;
     await Promise.all([...scene.models.map((m) => this.model(group, scene, m, true)), ...scene.fallen.map((m) => this.model(group, scene, m, false))]);
     if (token !== this.sceneToken) return;
     if (this.high) upgrade(group);
+    if (this.beast) group.add(this.beast.holder);
     this.sunOver(scene);
     this.weather.round(scene.width, scene.depth);
     this.weather.sky(this.theme.rain, this.theme.snowfall);
@@ -410,34 +414,15 @@ export class Board {
     this.mark();
   }
 
-  /** Dragon Hunt: its base, and a low-poly beast on it (lying on its side when Down). */
-  private dragon(group: THREE.Group, d: NonNullable<Scene['dragon']>): void {
+  private beast: Dragon | null = null;
+  /** Dragon Hunt: its base, and the Dragon on it (dragon.ts), the same beast from one table to the next. */
+  private async dragon(group: THREE.Group, scene: Scene, d: NonNullable<Scene['dragon']>): Promise<Dragon | null> {
     this.disc(group, d.x, d.y, d.radius, 0.03, 0x5a1e14, 0.75, `Dragon${d.markers ? ` ●${d.markers}` : ''}${d.undying ? ` ${d.undying}/3` : ''}`);
-    const hide = new THREE.MeshStandardMaterial({ color: 0x7a2a1c, roughness: 0.8, flatShading: true });
-    const wing = new THREE.MeshStandardMaterial({ color: 0x3d1a14, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
-    const beast = new THREE.Group();
-    const part = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      mesh.rotation.set(rx, 0, rz);
-      beast.add(mesh);
-    };
-    part(new THREE.DodecahedronGeometry(1.2), hide, 0, 1.4, 0);
-    part(new THREE.CylinderGeometry(0.35, 0.6, 2, 6), hide, 0, 2.5, 1.1, Math.PI / 4);
-    part(new THREE.ConeGeometry(0.55, 1.3, 5), hide, 0, 3.3, 2.1, Math.PI / 2);
-    part(new THREE.ConeGeometry(0.5, 3, 6), hide, 0, 1, -2.1, -Math.PI / 2);
-    for (const side of [-1, 1]) {
-      part(new THREE.ConeGeometry(1.4, 3.2, 3), wing, side * 2.1, 2.5, -0.3, 0, (-side * Math.PI) / 2.6);
-      part(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5), hide, side * 0.9, 0.6, 0.6);
-    }
-    if (d.down) {
-      beast.rotation.z = Math.PI / 2.2;
-      beast.position.y = 0.6;
-    }
-    const holder = new THREE.Group();
-    holder.add(beast);
-    holder.position.set(d.x, 0, d.y);
-    group.add(holder);
+    const root = await this.figure('units/dragon.glb');
+    if (!root) return null;
+    const beast = this.beast?.root === root ? this.beast : new Dragon(root);
+    beast.place(d, scene, this.animator.idle);
+    return beast;
   }
 
   /** What a left click lands on: a model's base (its centre, so the rules' own "model at" test finds it) or the surface point. */
@@ -865,7 +850,8 @@ export class Board {
 
   private async model(group: THREE.Group, scene: Scene, m: Model, onTable: boolean): Promise<void> {
     const seat = SEAT[m.seat];
-    const standing = m.standing;
+    // On the Dragon's back: on its platform, or whatever part of it is under the base.
+    const standing = m.towerId === 'dragon' && this.beast ? this.beast.heightAt(m.x, m.y, m.radius) : m.standing;
     const lying = !onTable || m.status === 'down';
     // The unit sits where the model stands; everything of it is drawn relative to that, so the animator moves it whole.
     const unit = new THREE.Group();
@@ -907,6 +893,7 @@ export class Board {
       copy.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const own = (o.material as THREE.Material).clone();
+        if (this.high) own.onBeforeCompile = crisp;
         const accent = o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent');
         const dim = onTable ? 1 : 0.45;   // a body that fell is darkened, as the Godot client draws it
         if (own instanceof THREE.ShaderMaterial) {
@@ -955,6 +942,7 @@ export class Board {
           o.userData.shared = true;
           o.frustumCulled = false;
         });
+        root.userData.clips = gltf.animations;
         root.updateMatrixWorld(true);
         root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.update(); });
         const box = new THREE.Box3().setFromObject(root);

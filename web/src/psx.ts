@@ -66,7 +66,8 @@ vec3 toScreen(vec3 c) {
 }
 void main() {
   if (fade < 1.0 && bayer4(gl_FragCoord.xy) + 0.5 >= fade) discard;
-  vec4 tex = texture2D(albedo_tex, vAffine.xy / vAffine.z) * albedo_colour;
+  // Read a little finer than the usual mipmap level: the painted lines stay crisp from the table camera.
+  vec4 tex = texture2D(albedo_tex, vAffine.xy / vAffine.z, -0.7) * albedo_colour;
 #ifdef USE_COLOR
   tex.rgb *= vShade;
 #endif

@@ -58,8 +58,8 @@ occlusion 42, tone, vignette and grain 40. The phone tier keeps only the first.
 ## Terrain kit
 
 Everything on and round the table is put together from the named shapes of `client/assets/terrain/kit.glb` (both graphics
-modes), modelled and painted by `tools/art/make_terrain.py` (bpy 5.1). After rebuilding it, delete
-`web/.assets-cache/terrain/kit.glb` so `prepare.mjs` copies the new one. If the file does not load, plain boxes are drawn
+modes), modelled and painted by `tools/art/make_terrain.py` (bpy 5.1). `prepare.mjs` picks a rebuilt kit
+up by itself. If the file does not load, plain boxes are drawn
 (`dress.ts`).
 
 - `sets.ts`: the ways a piece can be built, by class: 11 walls, 15 covers, 8 low floors, 10 rough grounds, 7 trenches,

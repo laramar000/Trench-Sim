@@ -33,8 +33,7 @@ fs.mkdirSync(path.join(pub, 'sky'), { recursive: true });
 fs.copyFileSync(path.resolve(here, '../art/overcast_soil_puresky_1k.hdr'), path.join(pub, 'sky/overcast.hdr'));
 
 // Art: the Godot project's assets with every figure's textures re-encoded as lossless WebP (tools/web/optimise_assets.py,
-// P6: 73 MiB -> 27 MiB, not one pixel changed). The result is kept in web/.assets-cache (about 12 minutes to make once;
-// delete the folder to make it again). WEB_ASSETS=link serves client/assets as they are instead.
+// P6: not one pixel changed). The result is kept in web/.assets-cache; only new and changed art is made again. WEB_ASSETS=link serves client/assets as they are instead.
 const link = path.join(pub, 'assets');
 fs.rmSync(link, { recursive: true, force: true });
 const cache = path.resolve(here, '../.assets-cache');
@@ -43,11 +42,7 @@ if (process.env.WEB_ASSETS === 'link') {
   fs.symlinkSync(path.join(root, 'client/assets'), link, 'dir');
   art = 'linked';
 } else {
-  if (!fs.existsSync(path.join(cache, 'catalog.json'))) {
-    execFileSync('python3', ['-I', path.join(root, 'tools/web/optimise_assets.py'), cache], { stdio: 'inherit' });
-  }
-  // Art added since the cache was made is copied in as it is (deleting the cache re-encodes everything).
-  fs.cpSync(path.join(root, 'client/assets'), cache, { recursive: true, force: false });
+  execFileSync('python3', ['-I', path.join(root, 'tools/web/optimise_assets.py'), cache], { stdio: 'inherit' });
   fs.symlinkSync(cache, link, 'dir');
 }
 console.log(`prepared: ${files.length} content files, wasm, ${art} assets`);

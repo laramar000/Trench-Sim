@@ -83,7 +83,7 @@ Still open: asset size (P6: figures load only when a model needs them, but the f
 ## P5 animation and P6 art size
 
 - **P5 (animation):** `Web.Host/WebGame.cs` runs the client's own `Choreography.Of` over the events that arrived since the last reply and adds the beats to the view JSON as one `anim` key (sent once; `skip` for a first look or a catch-up of more than 20 events). `web/src/animation.ts` plays them: glides along the path, turns, lunge, lean, recoil, flinch, fall, rise, brace and reach as poses of each model's unit group; flash, tracer, puffs, blasts, lobs, gas and fire as short effects. Any command, key or click finishes playback at once (hover and the auto-end tick do not; auto-end waits for playback). Full / Fast / Off is a select on the page (`Host.GameSpeed`, kept in storage). The scene drawn is always the server's; beats only pose models on the way. Not ported: the ragdoll, walk cycle, wound reel by hit power, blood pools. Check: `node tools/web/anim-check.mjs <publish-dir> [scenario]` (gliding, effects, rest at the server's place, a command finishes playback, Off holds nothing).
-- **P6 (art size):** `tools/web/optimise_assets.py` re-encodes every figure's PNG textures as lossless WebP (`EXT_texture_webp`): 73.5 MiB to 27.0 MiB, same pixels. `web/scripts/prepare.mjs` keeps the result in `web/.assets-cache` (about 12 minutes once; `WEB_ASSETS=link` serves `client/assets` as is). The Godot client and the repository's art are untouched. Not done: mesh compression, terrain textures, texture streaming.
+- **P6 (art size):** `tools/web/optimise_assets.py` re-encodes every figure's PNG textures as lossless WebP (`EXT_texture_webp`): 73.5 MiB to 27.0 MiB, same pixels. `web/scripts/prepare.mjs` keeps the result in `web/.assets-cache` (only new and changed art is made again; `WEB_ASSETS=link` serves `client/assets` as is). The Godot client and the repository's art are untouched. Not done: mesh compression, terrain textures, texture streaming.
 
 ## Ragdoll fall and walk cycle in the page (P5 follow-up)
 
@@ -98,8 +98,8 @@ the last frame. A figure without a skeleton tips over as before. `anim-check.mjs
 `cd web && npm install && node scripts/release.mjs` makes `web/release/`: plain files (index.html, app/, wasm/, content/,
 assets/), no server code, about 36 MiB on disk and 30 MiB to download with gzip on. Any static host serves it from a site
 root or a sub-folder (the build uses a relative base). It runs a fresh `dotnet publish` of `src/Web.Host` (needs
-`dotnet workload install wasm-tools`) and the art cache (about 12 minutes the first time, then kept in
-`web/.assets-cache`). The host must send `.wasm` as `application/wasm` (all common ones do) and should gzip or brotli
+`dotnet workload install wasm-tools`) and the art cache (many minutes the first time, then kept in
+`web/.assets-cache`, where only changed art is made again). The host must send `.wasm` as `application/wasm` (all common ones do) and should gzip or brotli
 text and wasm. Try it: `node scripts/serve.mjs release` then open http://localhost:8080/. Check it:
 `node tools/web/release-check.mjs` (serves the folder from a sub-folder, loads the page, checks for 4xx and errors).
 v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
