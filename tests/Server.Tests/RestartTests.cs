@@ -141,7 +141,14 @@ public sealed class RestartTests : IAsyncLifetime
         }
         foreach (var file in Directory.EnumerateFiles(from).Where(f => Path.GetFileName(f) != "server.lock"))
         {
-            File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+            try
+            {
+                File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+            }
+            catch (FileNotFoundException)
+            {
+                // A temporary file the running server renamed between the listing and the copy.
+            }
         }
         foreach (var folder in Directory.EnumerateDirectories(from))
         {
