@@ -90,7 +90,7 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
     const put = about(x, z, b(-0.5, 0.5));
     if (roll() < 0.55) { put('pile', 0, 0, 0, { scale: [6, 2, 5] }); put('saint', 0, 1.2, 0, { scale: 9, roll: b(-0.12, 0.12) }); }
     else { put('saint_fallen', 0, 0.9, 0, { scale: 9 }); put('steps', -5, 0, 2, { scale: 3 }); }
-    for (let i = 0; i < 6; i++) put(pick(roll, ['stone_0', 'stone_1', 'slab_fallen']), b(-5, 5), 0, b(1, 5), { yaw: turn(), scale: b(0.8, 2.4) });
+    for (let i = 0; i < 6; i++) { const q = b(1.5, 3.4), flat = roll() < 0.6; put(flat ? 'pile' : 'slab_fallen', b(-5, 5), 0, b(1, 5), { yaw: turn(), scale: flat ? [q, q * 0.3, q] : q * 0.6 }); };
   };
   const crash = (x: number, z: number) => { const put = about(x, z, turn(), 1.7); put('crater', 0.9, 0, 0, { scale: [2.2, 0.5, 2.2] }); put('biplane', 0, 0, 0); for (let i = 0; i < 4; i++) put(pick(roll, ['beam_torn', 'wheel', 'plank_torn']), b(-3, 3), 0.1, b(-2.4, 2.4), { yaw: turn() }); };
   const tank = (x: number, z: number) => { g.put('tank', x, 0, z, { scale: 2.5, yaw: turn() }); g.put('pile', x + 3, 0, z + 2, { scale: [3, 1.4, 3] }); };
@@ -125,7 +125,7 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
   // ---- the front line right behind the table's edge: all low, some of it in front as well ----
   const yard = (x: number, z: number) => { const put = about(x, z, b(-0.3, 0.3), 1.5); for (let i = 0; i < 3; i++) for (let k = 0; k < 5; k++) if (roll() < 0.8) { put('mound', (k - 2) * 0.72, 0, (i - 1) * 1.4 + 0.3, { tint: 0.95 }); put(pick(roll, ['grave_0', 'grave_1', 'grave_cross', 'grave_wood', 'grave_cross']), (k - 2) * 0.72, 0, (i - 1) * 1.4 - 0.2, { roll: b(-0.16, 0.16), pitch: b(-0.1, 0.1) }); } put('tomb', 2.6, 0, 0, { yaw: b(-0.3, 0.3) }); put('cross_wayside', -2.6, 0, -1.2, { scale: 1.6 }); };
   const battery = (x: number, z: number) => { const put = about(x, z, turn(), 1.6); put('fieldgun', 0, 0, 0); put('shells', -1.6, 0, 0.9); put('crate', -1.9, 0, 0.2, { yaw: 0.4 }); for (let k = -2; k <= 2; k++) put('edge_gabions', k * 0.98 + 0.9, 0, -0.9 - Math.cos(k * 0.6) * 0.5, { yaw: k * -0.25, scale: [1, 0.8, 1] }); };
-  const hulk = (x: number, z: number) => { const put = about(x, z, turn(), 1.55); put('landship', 0, -0.12, 0, { roll: b(-0.12, 0.12), pitch: b(-0.08, 0.08) }); put('crater', 2.6, 0, 1.2, { scale: [1.3, 0.35, 1.3] }); for (let i = 0; i < 4; i++) put(pick(roll, ['stone_0', 'wheel', 'shells', 'beam_torn']), b(-2.8, 2.8), 0.05, b(1.7, 2.4), { yaw: turn(), scale: 0.7 }); };
+  const hulk = (x: number, z: number) => { const put = about(x, z, turn(), 1.55); put('landship', 0, -0.12, 0, { roll: b(-0.12, 0.12), pitch: b(-0.08, 0.08) }); put('crater', 2.6, 0, 1.2, { scale: [1.3, 0.35, 1.3] }); for (let i = 0; i < 4; i++) put(pick(roll, ['bricks_1', 'wheel', 'shells', 'beam_torn']), b(-2.8, 2.8), 0.05, b(1.7, 2.4), { yaw: turn(), scale: 0.7 }); };
   const camp = (x: number, z: number) => { const put = about(x, z, turn(), 1.7); for (let i = 0; i < 3; i++) put('tent', (i - 1) * 1.3, 0, Math.abs(i - 1) * 0.4, { yaw: Math.PI / 2 + b(-0.2, 0.2) }); put('brazier', 0, 0, 1.3); put(pick(roll, ['cart', 'well']), 1.7, 0, 1.8, { yaw: turn() }); put('logpile', -1.6, 0, 1.4, { yaw: 0.5 }); put('banner', -0.7, 0, 0.9); };
   const belt = (x: number, z: number, side: boolean) => { const put = about(x, z, (side ? Math.PI / 2 : 0) + b(-0.2, 0.2), 1.6); for (let i = -3; i <= 3; i++) { if (roll() < 0.12) continue; put(roll() < 0.75 ? 'wire' : 'cheval', i, 0, Math.sin(i * 1.4) * 0.15, { yaw: Math.cos(i) * 0.1 }); if (i % 2) put('picket', i, 0, 0, { scale: 1.3 }); } };
   const gallows = (x: number, z: number) => { const put = about(x, z, b(-0.6, 0.6), 2.6); for (let i = 0; i < 3; i++) put('gibbet', (i - 1) * 1.1, 0, b(-0.2, 0.2), { yaw: b(-0.4, 0.4), roll: b(-0.06, 0.06) }); put('mound', 0.4, 0, 0.7, { yaw: 1.2 }); };
@@ -164,7 +164,8 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
   }
   for (let i = 0; i < 60; i++) {
     const side = 'nnewss'[Math.floor(roll() * 6)], off = 0.8 + 16 * roll() * roll(), x = side === 'w' ? -off : side === 'e' ? W + off : b(-14, W + 14), z = side === 'n' ? -off : side === 's' ? D + off : b(-8, D + 8);
-    g.put(pick(roll, ['stump', 'stone_0', 'stone_1', 'hedgehog', 'trunk', 'bone_heap', 'slab_fallen', 'grave_wood', 'pile', 'pile', 'beam_torn']), x, 0, z, { yaw: turn(), scale: b(0.9, 1.9) });
+    const what = pick(roll, ['stump', 'bricks_1', 'bricks_0', 'hedgehog', 'trunk', 'bones', 'slab_fallen', 'grave_wood', 'pile', 'pile', 'beam_torn']), q = b(0.9, 1.7);
+    g.put(what, x, 0, z, { yaw: turn(), scale: what === 'pile' ? [q * 1.7, q * 0.45, q * 1.7] : q });
   }
   const mesh = g.mesh();
   if (mesh) group.add(mesh);
@@ -178,13 +179,16 @@ export function surroundings(kit: Kit | null, scene: Scene, theme: Theme, mud: (
   const key = `${layoutOf(scene)}${mud ? ' high' : ''}${kit ? ' kit' : ''}`;
   if (land?.key !== key) {
     land?.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
-    const group = kit ? scenery(kit, scene, theme) : new THREE.Group(), w = scene.width + 420, d = scene.depth + 420, plane = new THREE.PlaneGeometry(w, d);
-    // The table's own mud carried on, one tile every 32 inches.
-    const uv = plane.getAttribute('uv');
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 32, uv.getY(i) * d / 32);
-    const apron = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(plane, mud?.() ?? new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4a3a2a).multiply(theme.plain) }));
-    apron.rotation.x = -Math.PI / 2;
-    apron.position.set(scene.width / 2, -0.06, scene.depth / 2);
+    const group = kit ? scenery(kit, scene, theme) : new THREE.Group(), W = scene.width, D = scene.depth, far = 210, at: number[] = [], uv: number[] = [];
+    // The table's own mud carried on, one tile every 32 inches, with the table left out: its trenches are cut below this ground.
+    for (const [x0, z0, x1, z1] of [[-far, -far, W + far, 0], [-far, D, W + far, D + far], [-far, 0, 0, D], [W, 0, W + far, D]]) {
+      for (const [x, z] of [[x0, z0], [x0, z1], [x1, z1], [x0, z0], [x1, z1], [x1, z0]]) { at.push(x, -0.06, z); uv.push(x / 32, -z / 32); }
+    }
+    const plane = new THREE.BufferGeometry();
+    plane.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    plane.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    plane.computeVertexNormals();
+    const apron = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(plane, mud?.() ?? new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4a3a2a).multiply(theme.plain) }));
     apron.userData.ground = true;
     group.add(apron);
     group.traverse((o) => { o.userData.shared = true; });

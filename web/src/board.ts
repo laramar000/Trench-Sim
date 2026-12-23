@@ -386,6 +386,7 @@ export class Board {
     if (this.high) upgrade(group);
     this.sunOver(scene);
     this.weather.round(scene.width, scene.depth);
+    this.weather.sky(this.theme.rain, this.theme.snowfall);
     this.stage.remove(this.content);
     this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -751,10 +752,11 @@ export class Board {
     // The solid body the rules see (a box of the footprint, inset where the dressing stands proud), textured as before.
     const solid = (part: Rect, height: number, inset: number, pick: boolean): void => {
       const colour = t.smoke ? 0xb0b0b0 : t.objective ? 0xb89a52 : 0x7d7566;
-      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke || !pick, opacity: t.smoke ? 0.4 : pick ? 1 : 0, depthWrite: !t.smoke && pick });
+      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke || !pick, opacity: !pick ? 0 : t.smoke ? 0.4 : 1, depthWrite: !t.smoke && pick });
       const w = Math.max(0.05, part.width - 2 * inset), d = Math.max(0.05, part.depth - 2 * inset);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), material);
       mesh.position.set(part.centreX, height / 2, part.centreY);
+      mesh.visible = pick;      // the pointer still finds it
       group.add(mesh);
       this.surfaces.push(mesh);
       if (file && !t.smoke && pick) {

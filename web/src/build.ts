@@ -87,8 +87,8 @@ function clouds(choices: Choice[]): THREE.Points[] {
   const smoke: { spray: Spray; t: Terrain }[] = [], flames: { spray: Spray; t: Terrain }[] = [];
   for (const { t, set } of choices) {
     if (!t.smoke) continue;
-    const colours = (SMOKES.find((q) => q.name === set.name) ?? SMOKES[0]).colours, n = Math.min(46, Math.round(10 + t.area.width * t.area.depth * 2.6)), w = Math.max(0.2, t.area.width - 1), d = Math.max(0.2, t.area.depth - 1);
-    smoke.push({ t, spray: { n, cell: PUFF, colours, alpha: 0.4, size: [0.75, 1.15], grow: 1.7, birth: [0, 7], life: [7, 7], speed: [0, 0.03], up: [0.12, 0.42], spread: [w, 0.4, d] } });
+    const colours = (SMOKES.find((q) => q.name === set.name) ?? SMOKES[0]).colours, n = Math.min(70, Math.round(16 + t.area.width * t.area.depth * 4)), w = Math.max(0.2, t.area.width - 0.8), d = Math.max(0.2, t.area.depth - 0.8);
+    smoke.push({ t, spray: { n, cell: PUFF, colours, alpha: 0.24, size: [0.9, 1.5], grow: 1.9, birth: [0, 7], life: [7, 7], speed: [0, 0.03], up: [0.12, 0.42], spread: [w, 0.4, d] } });
     if (!/screen|incense/.test(set.name)) flames.push({ t, spray: { n: 5, cell: FLAME, colours: [0xff8a1e, 0xffb43c, 0xc83c14], alpha: 0.7, size: [0.18, 0.32], grow: 0.4, birth: [0, 1], life: [0.5, 1], speed: [0, 0.05], up: [0.3, 0.7], spread: [w * 0.5, 0.1, d * 0.5] } });
   }
   const made = (list: typeof smoke, additive: boolean, seed: number, lift: number) => {

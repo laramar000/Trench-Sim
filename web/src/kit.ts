@@ -12,8 +12,8 @@ export interface Clip { x0: number; x1: number; z0: number; z1: number; top: num
 /** Snow, ash or soot lying on whatever faces up: which tile of the kit, and how much stays bare (0..1). */
 export interface Coat { tile: string; bare: number }
 
-/** These shapes glow or lie wet: nothing settles on them. */
-const CLEAN = /^(pool|candles|brazier|wire|wire_strands)$/;
+/** These shapes glow, lie wet, are broken ground (which has to stand out), or are floors, which get torn drifts of their own (Site.floor) in place of whole coated squares. */
+const CLEAN = /^(pool|candles|brazier|wire|wire_strands|deck|top_.*|drift_.*|face_.*|duckboard|rough_.|torn_.|crater)$/;
 
 export class Kit {
   private constructor(private readonly shapes: Map<string, Shape>, readonly atlas: THREE.Texture, readonly tiles: Map<string, THREE.Texture>) {}

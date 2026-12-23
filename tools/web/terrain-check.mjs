@@ -116,12 +116,14 @@ try {
       fs.mkdirSync(shots, { recursive: true });
       const views = [['', null]];
       if (flag('--close')) views.push(['-close', [0.28, 0.72, 13]], ['-close2', [0.72, 0.3, 13]]);
-      if (flag('--turn')) views.push(['-north', 'north'], ['-east', 'east']);
+      if (flag('--turn')) views.push(['-north', 'north'], ['-far', 'far'], ['-side', 'side']);
       for (const [name, look] of views) {
         await page.evaluate(([s, look]) => {
           const b = window.board;
           b.resetView(s);
           if (Array.isArray(look)) { b.controls.target.set(look[0] * s.width, 0, look[1] * s.depth); b.camera.position.set(look[0] * s.width, look[2] * 0.62, look[1] * s.depth + look[2]); }
+          if (look === 'far') { b.camera.position.set(s.width * 0.5, 7, s.depth + 9); b.controls.target.set(s.width * 0.5, 3, s.depth * 0.2); }
+          if (look === 'side') { b.camera.position.set(-6, 8, s.depth * 0.7); b.controls.target.set(s.width * 0.8, 1, s.depth * 0.2); }
           if (look === 'north') b.turn(2);
           if (look === 'east') b.turn(1);
           window.frames(b.high ? 10 : 1);
@@ -137,7 +139,7 @@ try {
   check('and under its height', over.length === 0, say(over, (p) => p.over));
   check('and is not empty', pieces.length > 0 && empty.length === 0, say(empty, (p) => p.triangles));
   check('the same layout is always dressed the same', [...seen.values()].every((f) => f.same));
-  check('different layouts are dressed differently', new Set([...seen.values()].map((f) => f.dress?.sum)).size === seen.size);
+  check('different layouts are dressed differently', new Set([...seen.values()].map((f) => f.dress?.sum)).size === new Set(tables.map((m) => JSON.stringify([m.width, m.height, m.terrain]))).size);
   const used = new Map();
   for (const p of pieces) used.set(p.set, (used.get(p.set) ?? 0) + 1);
   console.log(`${used.size} sets used: ${[...used].sort((a, b) => b[1] - a[1]).map(([n, k]) => `${n} ${k}`).join(', ')}`);

@@ -118,12 +118,21 @@ export class Site {
 
   /** Lays a square covering over the part, a tile an inch or so, each turned its own way unless the pattern must run on. */
   floor(name: string, y: number, inset = 0, tint = 1, size = 1, turn = true): void {
-    const w = this.r.width - 2 * inset, d = this.r.depth - 2 * inset;
+    // Drawn in from the open sides only: where another part lies beside, the floor runs on into it.
+    const [w0, e0, n0, s0] = [3, 1, 2, 0].map((side) => this.edges.some((e) => e.side === side && e.len > (side % 2 ? this.r.depth : this.r.width) * 0.6) ? inset : 0);
+    const x0 = this.r.x0 + w0, z0 = this.r.y0 + n0, w = this.r.x1 - e0 - x0, d = this.r.y1 - s0 - z0;
     if (w <= 0.05 || d <= 0.05) return;
     const nx = Math.max(1, Math.round(w / size)), nz = Math.max(1, Math.round(d / size));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const q = turn ? Math.floor(this.roll() * 4) : 0, a = w / nx, b = d / nz;
-      this.put(name, this.r.x0 + inset + (i + 0.5) * a, y, this.r.y0 + inset + (j + 0.5) * b, { yaw: q * Math.PI / 2, scale: q % 2 ? [b, 1, a] : [a, 1, b], tint: tint * this.shade(0.94, 1.05) });
+      this.put(name, x0 + (i + 0.5) * a, y, z0 + (j + 0.5) * b, { yaw: q * Math.PI / 2, scale: q % 2 ? [b, 1, a] : [a, 1, b], tint: tint * this.shade(0.94, 1.05) });
+    }
+    if (!this.theme.coat || /snow|ash|soot/.test(name)) return;
+    // What the sky laid on it, in torn drifts that keep inside the floor.
+    const drift = this.theme.coat.tile.replace('top_', 'drift_');
+    for (let i = 0; i < Math.ceil(w * d / 2.2 * (1 - this.theme.coat.bare)); i++) {
+      const a = Math.min(w / 2, this.between(0.35, 1.1)), b = Math.min(d / 2, this.between(0.35, 1.1));
+      this.put(drift, this.between(x0 + a, x0 + w - a), y + (/flags|churned|deck/.test(name) ? 0.045 : 0.012) + 0.002 * (i % 5), this.between(z0 + b, z0 + d - b), { yaw: Math.floor(this.roll() * 2) * Math.PI, scale: [a, 0.12, b], tint: 0.95 });
     }
   }
 

@@ -348,6 +348,14 @@ function holes(s: Site, wet: number): void {
 }
 
 const things = (s: Site, count: number, names: readonly string[], size: number, p: { top?: number; y?: number; least?: number } = {}) => { for (let i = 0; i < count; i++) s.somewhere(pick(s.roll, names), { size: size * s.between(0.8, 1.15), keep: 0.05, least: p.least ?? 0.25, top: p.top, y: p.y }); };
+/** Low heaps as wide as they like and as high as rough ground may be. */
+const heaps = (s: Site, name: string, count: number, wide: [number, number]) => {
+  const tall = { pile: 1.06, roof_fallen: 0.5, bone_heap: 0.39 }[name] ?? 1;
+  for (let i = 0; i < count; i++) {
+    const w = Math.min(s.between(...wide), s.small - 0.04), q = Math.floor(s.roll() * 4), m = w * 0.55;
+    s.put(name, s.between(s.r.x0 + m, Math.max(s.r.x0 + m, s.r.x1 - m)), 0.01, s.between(s.r.y0 + m, Math.max(s.r.y0 + m, s.r.y1 - m)), { yaw: q * Math.PI / 2 + s.between(-0.12, 0.12), scale: [w, 0.235 / tall * s.between(0.75, 1), w], tint: s.shade(1.05, 1.25) });
+  }
+};
 const area = (s: Site) => s.r.width * s.r.depth;
 const holed = /hole|crater|pit|shell/, rubbled = /rubble|ruin/, wired = /wire/;
 
@@ -356,11 +364,11 @@ export const ROUGHS: TerrainSet[] = [
   { name: 'drowned holes', fits: (t) => named(t, holed, 3, named(t, /rubble|wire/, 0, 0.8)), build: (s) => { torn(s, 'torn', 0.95, 'none'); holes(s, 1); things(s, Math.round(area(s) / 4), ['duckboard', 'beam_torn', 'shroud', 'skull'], 0.8); } },
   { name: 'rubble', fits: (t) => named(t, rubbled, 6, named(t, /hole|wire/, 0, 1.4)), build: (s) => {
     torn(s, 'rough', 1.2);
-    things(s, Math.round(area(s) * 0.5) + 1, ['pile'], 1, { least: 0.2 });
+    heaps(s, 'pile', Math.round(area(s) * 0.45) + 1, [0.8, 1.7]);
     s.litter(Math.round(area(s) * 1.6) + 4, 0.42, 0.24);
     things(s, Math.round(area(s) * 0.25), ['plank_torn', 'beam_torn', 'slab_fallen'], 0.9, { y: 0.06 });
   } },
-  { name: 'fallen roof', fits: (t, small) => named(t, rubbled, 3, named(t, /hole|wire/, 0, 0.9)) * (small >= 1 ? 1 : 0.2), build: (s) => { torn(s, 'rough', 1.15); along(s, ['roof_fallen'], 1.4, { size: 1.25, skew: 0.5 }); s.litter(Math.round(area(s) * 1.1) + 3, 0.36, 0.22); things(s, Math.round(area(s) * 0.5), ['beam_torn', 'plank_torn', 'beam'], 1.1, { y: 0.09 }); } },
+  { name: 'fallen roof', fits: (t, small) => named(t, rubbled, 3, named(t, /hole|wire/, 0, 0.9)) * (small >= 1 ? 1 : 0.2), build: (s) => { torn(s, 'rough', 1.15); heaps(s, 'pile', Math.round(area(s) * 0.2), [0.8, 1.4]); heaps(s, 'roof_fallen', Math.round(area(s) * 0.28) + 1, [1.2, 1.9]); s.litter(Math.round(area(s) * 1.1) + 3, 0.36, 0.22); things(s, Math.round(area(s) * 0.5), ['beam_torn', 'plank_torn', 'beam'], 1.1, { y: 0.09 }); } },
   { name: 'wire belt', fits: (t) => named(t, wired, 6, named(t, /hole|rubble/, 0, 1)), build: (s) => {
     torn(s, 'torn', 1.05, 'pickets');
     const lanes = Math.max(1, Math.floor(s.small / 0.62));
@@ -382,7 +390,7 @@ export const ROUGHS: TerrainSet[] = [
     for (let i = 0; i < n; i++) s.pool(s.between(s.r.x0 + 0.3, s.r.x1 - 0.3), s.between(s.r.y0 + 0.3, s.r.y1 - 0.3), s.between(0.4, 0.95), s.between(0.35, 0.8), 0.115);
     things(s, Math.round(area(s) * 0.35) + 1, ['duckboard', 'trunk', 'beam_torn', 'shroud', 'wheel'], 0.95, { least: 0.3, y: 0.05 });
   } },
-  { name: 'bone field', fits: (t) => named(t, /hole|wire/, 0.2, named(t, /rubble/, 0.5, 0.8)), build: (s) => { torn(s, 'torn', 1.05); things(s, Math.round(area(s) * 0.5) + 1, ['bone_heap'], 1, { least: 0.25 }); things(s, Math.round(area(s) * 0.8) + 1, ['bones', 'skull', 'bones', 'shroud'], 1); } },
+  { name: 'bone field', fits: (t) => named(t, /hole|wire/, 0.2, named(t, /rubble/, 0.5, 0.8)), build: (s) => { torn(s, 'torn', 1.05); heaps(s, 'bone_heap', Math.round(area(s) * 0.4) + 1, [0.9, 1.5]); things(s, Math.round(area(s) * 0.8) + 1, ['bones', 'skull', 'bones', 'shroud'], 1); } },
   { name: 'torn railway', fits: (t, small, long) => named(t, /hole|wire/, 0.1, 0.8) * (small >= 0.8 && long >= 2 ? 1 : 0), build: (s) => {
     torn(s, 'rough', 1.05);
     const lanes = Math.max(1, Math.floor(s.small / 1.5)), n = Math.max(1, Math.round(s.long));

@@ -15,12 +15,13 @@ void main() {
 }`;
 const rainFragment = /* glsl */ `varying float vAlpha; void main() { gl_FragColor = vec4(0.72, 0.76, 0.8, vAlpha); }`;
 const ashVertex = /* glsl */ `
-attribute vec4 seed; uniform float time; uniform float turn; uniform float ratio; varying vec4 vTint;
+attribute vec4 seed; uniform float time; uniform float turn; uniform float ratio; uniform float snow; varying vec4 vTint;
 void main() {
   float y = 1.1 - fract(seed.y + time * (0.012 + 0.02 * seed.w)) * 2.2;
   float x = fract(seed.x + turn * 1.6 + time * (0.008 + 0.012 * seed.z)) * 2.4 - 1.2 + 0.03 * sin(time * (0.5 + seed.z) + seed.y * 40.0);
   // Mostly grey flakes, a few still glowing.
   vTint = seed.z > 0.92 ? vec4(1.0, 0.5, 0.16, 0.45 + 0.3 * sin(time * 5.0 + seed.x * 60.0)) : vec4(vec3(0.35 + 0.4 * seed.w), 0.4);
+  if (snow > 0.5) vTint = vec4(0.86, 0.89, 0.93, 0.4 + 0.3 * seed.w);
   gl_PointSize = floor(2.0 + 2.0 * seed.w) * ratio;
   gl_Position = vec4(x, y, 0.0, 1.0);
 }`;
@@ -45,8 +46,9 @@ export class Weather {
   private readonly far = new THREE.Group();
   private readonly over = new THREE.Scene();
   private readonly flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private readonly uniforms = { time: { value: 0 }, turn: { value: 0 }, ratio: { value: 1 } };
+  private readonly uniforms = { time: { value: 0 }, turn: { value: 0 }, ratio: { value: 1 }, snow: { value: 0 } };
   private looping: THREE.Points[] = [];
+  private readonly rain: THREE.LineSegments;
   private table = '';
   enabled = false;
 
@@ -56,6 +58,7 @@ export class Weather {
     const ash = new THREE.Points(seeds(110, 1), material(ashVertex, ashFragment));
     rain.frustumCulled = ash.frustumCulled = false;
     this.over.add(rain, ash);
+    this.rain = rain;
     this.far.visible = false;
     stage.add(this.far);
   }
@@ -81,6 +84,9 @@ export class Weather {
     this.looping = [points(smoke, false, true), points(flames, true, true), points(glows, true, true), points(embers, true, true)];
     this.far.add(...this.looping);
   }
+
+  /** What falls on this table (theme.ts): rain with the ash, or snow in its place. */
+  sky(rain: boolean, snow: boolean): void { this.rain.visible = rain; this.uniforms.snow.value = snow ? 1 : 0; }
 
   /** Called every frame, before the picture is drawn. */
   frame(camera: THREE.Camera, ratio: number, hidden: boolean): void {

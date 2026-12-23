@@ -947,7 +947,7 @@ def roof_paint(seed):
     return speckle(img, 0.15, seed)
 
 
-for name, picture in {"snow": drift(64, 390, 0xb9bcc0, 0x8b8f98, 0.22), "ash": drift(64, 392, 0x77736c, 0x3f3b37), "soot": drift(64, 394, 0x1f1b18, 0x0d0b0a, 0.5), "slates": roof_paint(396)}.items():
+for name, picture in {"snow": drift(64, 390, 0x9ea3aa, 0x7b808a, 0.24), "ash": drift(64, 392, 0x5f5b55, 0x35322e), "soot": drift(64, 394, 0x1f1b18, 0x0d0b0a, 0.5), "slates": roof_paint(396)}.items():
     atlas.add(name, picture)
 # Candle flame and ember: they glow in the High graphics (an alpha under three quarters is the figures' own mark for it).
 for name, colour in {"flame": 0xffb347, "ember": 0xc8421a}.items():
@@ -2631,6 +2631,8 @@ other_walls()
 coverings()
 for i, seed in enumerate((511, 512)):
     rough_patch(f"torn_{i}", seed, "churned")
+for name in ("snow", "ash", "soot"):                  # a torn sheet of what the sky laid, for flat floors
+    rough_patch(f"drift_{name}", 520, name)
 parapets()
 graves()
 bones()
