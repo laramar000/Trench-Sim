@@ -232,6 +232,9 @@ public sealed record HandleSamples(Seat Seat, ModelId Model, SampleKind Kind, in
     public ModelId? Target { get; init; }
 }
 
+// Dragon Hunt (U194): the model's Shoot or Fight ACTION at the Dragon.
+public sealed record AttackDragon(Seat Seat, ModelId Model, AttackKind Kind, int Weapon) : Command;
+
 // Armoured Train (U193): pick up, set down or carry off a Supply Crate.
 public sealed record HandleCrate(Seat Seat, ModelId Model, CrateKind Kind) : Command;
 

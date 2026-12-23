@@ -16,6 +16,7 @@ export interface Scene {
   width: number; depth: number; zones: Zone[]; terrain: Terrain[]; models: Model[]; fallen: Model[];
   mines: (Point & { radius: number; known: string })[]; craters: (Point & { radius: number; depth: number })[];
   gasClouds: (Point & { reach: number })[]; caches: (Point & { destroyed: boolean })[]; relics: Point[]; samples: (Point & { count: number; carried: boolean })[];
+  dragon: (Point & { radius: number; down: boolean; markers: number; undying: number }) | null;
   shrines: (Point & { radius: number; seat: string })[]; links: { one: string; two: string }[];
 }
 

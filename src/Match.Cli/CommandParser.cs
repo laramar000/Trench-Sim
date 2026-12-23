@@ -87,6 +87,7 @@ public static class CommandParser
             "sample" => new HandleSamples(seat, Model(Arg(args, 0)), Enum.Parse<SampleKind>(Arg(args, 1), ignoreCase: true), int.Parse(Arg(args, 2), CultureInfo.InvariantCulture))
                 { Target = args.Length > 3 ? Model(Arg(args, 3)) : null },
             "crate" => new HandleCrate(seat, Model(Arg(args, 0)), Enum.Parse<CrateKind>(Arg(args, 1), ignoreCase: true)),
+            "dragon" => new AttackDragon(seat, Model(Arg(args, 0)), Enum.Parse<AttackKind>(Arg(args, 1), ignoreCase: true), args.Length > 2 ? int.Parse(Arg(args, 2), CultureInfo.InvariantCulture) : 0),
             "unlock" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.UnlockWagon),
             "draw" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.DrawSupplies),
             "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),

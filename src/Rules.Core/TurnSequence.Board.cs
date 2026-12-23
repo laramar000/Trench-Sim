@@ -1855,6 +1855,54 @@ public static partial class TurnSequence
         run.Emit(new DemoDetonated(c.Model, charge.Bunker, Scenarios.DontBreathe.NearBunker(state, bunker)));
     }
 
+    private static void ExecuteAttackDragon(Run run, AttackDragon c, IDiceSource dice)
+    {
+        var state = run.State;
+        var attacker = state.FindModel(c.Model)!;
+        var (bonus, penalty) = Dice.AttackDice.With(0, 0, Scenarios.DragonHunt.AttackDiceFor(state, attacker, c.Kind, c.Weapon));
+        var check = SuccessRoll.Roll(dice, bonus, penalty);
+        Dice.InjuryRollResult? injury = null;
+        var extra = 0;
+        if (check.Outcome != Dice.SuccessOutcome.Failure)
+        {
+            var (ib, ip, modifier) = Scenarios.DragonHunt.WoundOf(state, attacker, c.Kind, c.Weapon, check.Outcome == Dice.SuccessOutcome.CriticalSuccess);
+            injury = Dice.InjuryRoll.Roll(dice, ib, ip, [modifier], state.Dragon!.Down);
+            extra = Scenarios.DragonHunt.WoundMarkers(state, attacker, c.Kind, c.Weapon);
+        }
+        run.Emit(new DragonAttacked(c.Model, c.Kind, c.Weapon, check, injury) { ExtraMarkers = extra });
+    }
+
+    private static Rejection? ValidateAttackDragon(MatchState state, AttackDragon c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var attacker) is { } rejection)
+        {
+            return rejection;
+        }
+        if (!Enum.IsDefined(c.Kind))
+        {
+            return new(ReasonCode.InvalidChoice, "That is not an attack kind.", Scenarios.DragonHunt.Ref);
+        }
+        if (c.Kind == AttackKind.Ranged)
+        {
+            if (ShotLimit(state, c.Model, c.Weapon) is { } limited)
+            {
+                return limited;
+            }
+        }
+        else
+        {
+            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            {
+                return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
+            }
+            if (ActionLimits.MeleeExcluded(state, c.Model, ActionsTaken.Fight) is { } excluded)
+            {
+                return new(ReasonCode.ActionExcluded, excluded, ActionLimits.Ref);
+            }
+        }
+        return Scenarios.DragonHunt.AttackRefusal(state, attacker!, c.Kind, c.Weapon) is { } why ? new(ReasonCode.NotACandidate, why, Scenarios.DragonHunt.Ref) : null;
+    }
+
     private static Rejection? ValidateCrate(MatchState state, HandleCrate c)
     {
         if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)

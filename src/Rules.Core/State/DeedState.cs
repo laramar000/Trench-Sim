@@ -53,6 +53,9 @@ public enum GloriousDeed
     TrainKing,             // Scenario V (the book's King of the Hill): 3 activations running by a wagon on the railway
     OverTheEnemyLine,      // Scenario V: a model escapes with a crate while wholly within the enemy zone
     MeatGrinder,           // Scenario V: the Gun Battery takes an enemy model Out of Action
+    FireWithFire,          // Scenario VI: a FIRE, GAS or SHRAPNEL attack puts 2 BLOOD MARKERS on the Dragon (U194)
+    SkewedPriorities,      // Scenario VI: beside the Dragon, a melee takes out an enemy that is beside it too
+    TheOtherDragon,        // Scenario VI: an enemy ELITE LEADER is taken Out of Action
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

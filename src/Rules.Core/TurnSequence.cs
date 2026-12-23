@@ -469,6 +469,7 @@ public static partial class TurnSequence
             TakeSelfAction c => ValidateSelfAction(state, c),
             HandleSamples c => ValidateSample(state, c),
             HandleCrate c => ValidateCrate(state, c),
+            AttackDragon c => ValidateAttackDragon(state, c),
             VanishModel c => ValidateVanish(state, c),
             RainBlood c => ValidateRain(state, c),
             CastHex c => ValidateHex(state, c),
@@ -584,6 +585,7 @@ public static partial class TurnSequence
         TakeSelfAction c => c.Seat,
         HandleSamples c => c.Seat,
         HandleCrate c => c.Seat,
+        AttackDragon c => c.Seat,
         VanishModel c => c.Seat,
         ChargeModel c => c.Seat,
         RetreatModel c => c.Seat,
@@ -601,7 +603,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -704,6 +706,9 @@ public static partial class TurnSequence
             case AttackShrine c:
                 ExecuteAttackShrine(run, c, dice);
                 break;
+            case AttackDragon c:
+                ExecuteAttackDragon(run, c, dice);
+                break;
             case AttackCache c:
                 ExecuteAttackCache(run, c, dice);
                 break;
@@ -754,7 +759,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
                 ExecuteBoard(run, command);
                 break;
             // Rules 1.1 (U153): a commanded Chain Fiend's player ends its command, not the caster's activation.
@@ -819,6 +824,12 @@ public static partial class TurnSequence
         if (s.Retreat is { } retreat)
         {
             return AdvanceRetreat(run, s, retreat);
+        }
+
+        // Dragon Hunt (U194): it arrives at the start of Turn 2, and acts when its D6 says so.
+        if (Scenarios.DragonHunt.Is(s.Setup) && AdvanceDragon(run, s, dice))
+        {
+            return true;
         }
 
         // Armoured Train (U193): the D3 crates of a wagon just unlocked.
@@ -1196,8 +1207,84 @@ public static partial class TurnSequence
         return false;
     }
 
+    private static bool AdvanceDragon(Run run, MatchState s, IDiceSource dice)
+    {
+        if (s.Pending is not null || s.InProgress is not null || s.Retreat is not null || s.Phase is Phase.Deployment or Phase.Ended || s.ActiveModel is not null)
+        {
+            return false;
+        }
+        var dragon = s.Dragon;
+        if (dragon is null)
+        {
+            if (s.Turn < 2)
+            {
+                return false;
+            }
+            var edge = dice.RollD6();
+            run.Emit(new DragonArrived(Scenarios.DragonHunt.Entry(s, edge), edge));
+            return true;
+        }
+        if (dragon.Slain)
+        {
+            return false;
+        }
+        if (dragon.RouseOwed)
+        {
+            run.Emit(new DragonRouseRolled(dice.RollD6()));
+            return true;
+        }
+        if (!dragon.Acting)
+        {
+            // Told to, or every model is done and it has not acted this Turn.
+            if (!(dragon.ActOwed || (s.Phase == Phase.Morale && !s.TurnEnded && dragon.ActedTurn < s.Turn)))
+            {
+                return false;
+            }
+            run.Emit(new DragonStirred(Scenarios.DragonHunt.Prey(s), dragon.Down, dragon.Markers > 0));
+            return true;
+        }
+        if (!dragon.Blows.IsEmpty)
+        {
+            var blow = dragon.Blows[0];
+            var check = blow.Hit == DragonHit.Teeth ? Rules.Core.Dice.SuccessRoll.Roll(dice, Scenarios.DragonHunt.AttackDiceBonus, 0) : null;
+            Rules.Core.Dice.InjuryRollResult? injury = null;
+            if (check is null || check.Outcome != Rules.Core.Dice.SuccessOutcome.Failure)
+            {
+                var (bonus, penalty, modifier) = Scenarios.DragonHunt.InjuryOf(s, blow.Target, blow.Hit, check?.Outcome == Rules.Core.Dice.SuccessOutcome.CriticalSuccess);
+                injury = Rules.Core.Dice.InjuryRoll.Roll(dice, bonus, penalty, [modifier], s.FindModel(blow.Target)!.Status == ModelStatus.Down);
+            }
+            var model = s.FindModel(blow.Target)!;
+            var extra = injury is null ? 0 : Scenarios.DragonHunt.ExtraMarkers(s, blow.Target, blow.Hit);
+            var tough = injury is not null && Reducer.ToughSaves(s, model, injury.Outcome);
+            var spared = injury is not null && Reducer.MementoSaves(s, model, injury.Outcome);
+            var placed = injury is null ? 0 : Rules.Core.Dice.InjuryRoll.BloodMarkersFor(spared ? Rules.Core.Dice.InjuryOutcome.NoEffect : tough ? Rules.Core.Dice.InjuryOutcome.Down : injury.Outcome, injury.TargetAlreadyDown) + extra;
+            run.Emit(new DragonStruck(blow.Target, blow.Hit, check, injury) { ExtraMarkers = extra, Tough = tough, Spared = spared, Warded = Reducer.Wards(s, model, placed) });
+            return true;
+        }
+        var attacks = !dragon.Struck && (!dragon.MoveFirst || dragon.Moved);
+        if (attacks)
+        {
+            run.Emit(new DragonAimed(Scenarios.DragonHunt.Aim(s)));
+            return true;
+        }
+        if (!dragon.Moved)
+        {
+            var (to, crushed) = Scenarios.DragonHunt.Flight(s);
+            run.Emit(new DragonMoved(to, crushed));
+            return true;
+        }
+        run.Emit(new DragonRested());
+        return true;
+    }
+
     private static bool AdvanceMorale(Run run, MatchState s, IDiceSource dice)
     {
+        if (Reducer.HuntLengthOwed(s))
+        {
+            var die = Roll(dice);
+            run.Emit(new HuntLengthRolled(die, die <= Scenarios.DragonHunt.EndsOnOrBelow ? Scenarios.DragonHunt.LengthRollTurn : Scenarios.DragonHunt.TurnLimit));
+            return true;
+        }
         if (s.TurnEnded)
         {
             if (Reducer.LengthRollOwed(s))

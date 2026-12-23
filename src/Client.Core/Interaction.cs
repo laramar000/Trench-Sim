@@ -618,6 +618,15 @@ public sealed class Interaction
             {
                 items.Add(new(BarKind.Decide, $"Claim {relic}", $"Claim Reliquary ACTION: a Success Roll; on a Success {relic} is your side's for the rest of the Turn.", Command: claim));
             }
+            // U194: Dragon Hunt, one button per attack on the Dragon the model can make now.
+            if (_state.Pending is null && Rules.Core.Scenarios.DragonHunt.Present(_state) && legal.OfType<EndActivation>().Any())
+            {
+                foreach (var strike in legal.OfType<AttackDragon>())
+                {
+                    var label = (strike.Kind == AttackKind.Melee ? "Strike the Dragon" : "Shoot the Dragon") + (strike.Weapon == 1 ? " (second weapon)" : "");
+                    items.Add(new(BarKind.Decide, label, "Its Armour is -3.", Command: strike));
+                }
+            }
             // U193: Armoured Train, the wagon and crate ACTIONs open to the model now.
             if (_state.Pending is null && legal.OfType<EndActivation>().Any() && Rules.Core.Scenarios.ArmouredTrain.Is(_state.Setup))
             {

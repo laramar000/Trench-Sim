@@ -16,6 +16,7 @@ public static class MapChoices
     public const string RelicHunt = "relic-hunt";
     public const string FromBelow = "from-below";
     public const string ArmouredTrain = "armoured-train";
+    public const string DragonHunt = "dragon-hunt";
     public const string HuntForHeroes = "hunt-for-heroes";
     public const string DontBreathe = "dont-breathe";
 
@@ -42,6 +43,7 @@ public static class MapChoices
         : scenario.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) ? HighGround
         : scenario.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal) ? SupplyRaid
         : scenario.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal) ? RelicHunt
+        : scenario.EndsWith(ContentNames.DragonHuntSuffix, StringComparison.Ordinal) ? DragonHunt
         : scenario.EndsWith(ContentNames.ArmouredTrainSuffix, StringComparison.Ordinal) ? ArmouredTrain
         : scenario.EndsWith(ContentNames.FromBelowSuffix, StringComparison.Ordinal) ? FromBelow
         : scenario.EndsWith(ContentNames.HuntForHeroesSuffix, StringComparison.Ordinal) ? HuntForHeroes
@@ -71,6 +73,7 @@ public static class MapChoices
             : scenario.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) ? "high-ground"
             : scenario.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal) ? "supply-raid"
             : scenario.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal) ? "relic-hunt"
+            : scenario.EndsWith(ContentNames.DragonHuntSuffix, StringComparison.Ordinal) ? "dragon-hunt"
             : scenario.EndsWith(ContentNames.ArmouredTrainSuffix, StringComparison.Ordinal) ? "armoured-train"
             : scenario.EndsWith(ContentNames.FromBelowSuffix, StringComparison.Ordinal) ? "from-below"
             : scenario.EndsWith(ContentNames.HuntForHeroesSuffix, StringComparison.Ordinal) ? "hunt-for-heroes"

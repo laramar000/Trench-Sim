@@ -1,0 +1,26 @@
+{
+  "format": 1,
+  "id": "dragon-hunt",
+  "name": "Dragon Hunt",
+  "notes": "Layout for Scenario VI, Dragon Hunt (U194): 48\" No Man's Land, zones west and east, open lanes from the north and south edges where the Dragon enters.",
+  "width": "48",
+  "height": "48",
+  "archetype": "no-mans-land",
+  "supports": ["dragon-hunt"],
+  "zones": [
+    { "id": "west", "rect": ["0", "0", "6", "48"] },
+    { "id": "east", "rect": ["42", "0", "48", "48"] }
+  ],
+  "objectives": [],
+  "terrain": [
+    { "id": "obj-1", "rect": ["12", "10", "16", "14"], "profile": "cover" },
+    { "id": "obj-2", "rect": ["12", "34", "16", "38"], "profile": "cover" },
+    { "id": "obj-3", "rect": ["32", "10", "36", "14"], "profile": "cover" },
+    { "id": "obj-4", "rect": ["32", "34", "36", "38"], "profile": "cover" },
+    { "id": "obj-5", "rect": ["22", "22", "26", "26"], "profile": "cover" },
+    { "id": "wall-1", "rect": ["16", "20", "17", "28"], "profile": "wall" },
+    { "id": "wall-2", "rect": ["31", "20", "32", "28"], "profile": "wall" },
+    { "id": "rough-1", "rect": ["14", "4", "20", "8"], "profile": "low", "kind": ["difficult"] },
+    { "id": "rough-2", "rect": ["28", "40", "34", "44"], "profile": "low", "kind": ["difficult"] }
+  ]
+}

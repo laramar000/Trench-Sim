@@ -151,6 +151,9 @@ public enum MineKnown
 }
 
 // From Below (U192): samples in a pit, loose, or carried.
+// Dragon Hunt (U194): the Dragon where it stands.
+public sealed record DragonShape(double X, double Y, double Radius, bool Down, int Markers, int Undying);
+
 public sealed record SampleShape(string Id, double X, double Y, int Count, bool Carried);
 
 // Relic Hunt (U177): a Reliquary still on the table, and the seat that claimed it this Turn (or null). Drawn only.
@@ -241,6 +244,8 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
 
     // From Below (U192): the samples left in each pit, lying loose, or carried (drawn at the carrier).
     public IReadOnlyList<SampleShape> Samples { get; init; } = [];
+
+    public DragonShape? Dragon { get; init; }
 
     // Bodies (Jason, 2026-11-23): the models Out of Action, each at the last place the table had it (given by the caller's
     // StatusTracker: the server clears it), drawn lying where they fell. Never on the table: nothing selects, blocks or sees
@@ -343,6 +348,8 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
                     state.RelicClaims.FirstOrDefault(c => c.Relic == r.Id)?.Seat))]
                 : [],
             Samples = SamplesOf(state),
+            Dragon = state.Dragon is { Slain: false } d
+                ? new DragonShape(TableRect.Inches(d.At.X), TableRect.Inches(d.At.Y), TableRect.Inches(Rules.Core.Scenarios.DragonHunt.Radius), d.Down, d.Markers, d.Undying) : null,
             MineArea = state.Pending is { Kind: DecisionKind.LayMines } && state.Attacker is { } attacker
                 && state.SeatFor(attacker.Opponent()).ZoneId is { } defending && state.SeatFor(attacker).ZoneId is { } attacking
                 && Rules.Core.Geometry.Mines.PlacementArea(field, defending, attacking,

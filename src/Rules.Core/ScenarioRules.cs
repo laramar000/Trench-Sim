@@ -41,6 +41,10 @@ public sealed record ScenarioRules(
         {
             return HuntForHeroesRules(setup, hunt);
         }
+        if (setup?.Scenario is not null && DragonHunt.Is(setup))
+        {
+            return DragonHuntRules(setup);
+        }
         if (setup?.Scenario is not null && ArmouredTrain.Is(setup))
         {
             return ArmouredTrainRules(setup);
@@ -183,6 +187,30 @@ public sealed record ScenarioRules(
             DeedsCounted,
         ]);
 
+    // U194: Scenario VI.
+    private static ScenarioRules DragonHuntRules(MatchSetup setup) => new(
+        DragonHunt.ScenarioId,
+        "Dragon Hunt (Scenario VI)",
+        DragonHunt.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "The Dragon arrives at the start of Turn 2. After each activation a D6: on a 6 it acts; it acts at least once a Turn.",
+            "It goes for the closest model that attacked it, else the closest; flies up to 10\"; bites and tail-swipes within 1\", or breathes fire within 10\".",
+            "Attack it with a Shoot or Fight ACTION. Armour -3, -1 INJURY DICE. Three Out of Action results only mark it (4 VP each); then it counts them as Down until it holds 6 BLOOD MARKERS; then it can be slain (6 VP).",
+            "1 VP per enemy model you take Out of Action, at most 4 a Turn.",
+            DeedsLine(setup),
+        ],
+        [
+            "After Turn 4 a D6: on a 3+ a fifth Turn. More Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield, or that flees, loses at once.",
+        ],
+        [
+            "The Dragon flies over terrain and cannot be climbed; blasts do not catch it (U194).",
+            DeedsCounted,
+        ]);
+
     // U193: Scenario V.
     private static ScenarioRules ArmouredTrainRules(MatchSetup setup) => new(
         ArmouredTrain.ScenarioId,
@@ -259,7 +287,6 @@ public sealed record ScenarioRules(
         [
             "The table, trench sections and Bunkers are a fixed layout; the terrain roll-off is not played and the defender does not place them (U179).",
             "Bunkers are ruined buildings models can stand in; a Bunker is measured from the whole terrain piece (U179).",
-            "Gas Cloud explosions, Demo Charges and the scenario's Glorious Deeds are not built yet (U179).",
             "Equal Victory Points are a draw (p. 148, U40).",
         ]);
 
@@ -275,7 +302,7 @@ public sealed record ScenarioRules(
             "Four Objectives, each a whole ruined building. A warband controls one with more of its models on, in or within 1\" of it than enemy models.",
             "INFILTRATORS set up by their own rule cannot be within 8\" of an Objective.",
             $"After deployment each player secretly names up to {HuntForHeroes.MaxMarks} enemy ELITE models as Marks and one friendly ELITE model as its Asset.",
-            "At the start of each Turn after the first, a D6: on a 5 or 6 a D3 picks an Unforeseen Event. 1 Rising Fog: Ranged Weapons have their Range halved this Turn and the next. 2 Rain, Mud and Guts: -2 DICE to Melee Attacks this Turn and the next. 3 Deep Craters (not built).",
+            "At the start of each Turn after the first, a D6: on a 5 or 6 a D3 picks an Unforeseen Event. 1 Rising Fog: Ranged Weapons have their Range halved this Turn and the next. 2 Rain, Mud and Guts: -2 DICE to Melee Attacks this Turn and the next. 3 Deep Craters: players place pits.",
             "At the end of each Turn: 1 VP for each Objective with one of your models within 1\" of it, and 1 VP for each Objective you control.",
             $"At the end of the game the picks are revealed: {HuntForHeroes.MarkPoints} VP for each enemy Mark taken Out of Action, {HuntForHeroes.AssetPoints} VP if your Asset was not.",
             DeedsLine(setup),
@@ -286,8 +313,6 @@ public sealed record ScenarioRules(
         ],
         [
             "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U178).",
-            "The Gun Battery and Machine Gun Emplacement defence works are plain ruins: their weapons are not built (U178).",
-            "Deep Craters is rolled and named but places no craters, so Dangerous Fall cannot be completed (U178).",
             "Sharp Shooter's \"in cover\" is read as: a shot from the target back at the model would have the Cover modifier (U178).",
             "Equal Victory Points are a draw (p. 148, U40).",
             DeedsCounted,

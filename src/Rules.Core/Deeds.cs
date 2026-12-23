@@ -40,6 +40,9 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
         [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall];
 
+    // U194: Scenario VI, Dragon Hunt (rules 1.1); Dragon Slayer and Off My Back need climbing onto it.
+    private static readonly ImmutableArray<GloriousDeed> DragonDeeds = [GloriousDeed.FireWithFire, GloriousDeed.SkewedPriorities, GloriousDeed.TheOtherDragon];
+
     // U193: Scenario V, Armoured Train (rules 1.1).
     private static readonly ImmutableArray<GloriousDeed> TrainDeeds =
         [GloriousDeed.MeatGrinder, GloriousDeed.NoStoneUnturned, GloriousDeed.OverTheEnemyLine, GloriousDeed.SupplyRun, GloriousDeed.TrainKing];
@@ -110,6 +113,9 @@ public static class Deeds
         GloriousDeed.TrainKing => "King of the Hill",
         GloriousDeed.OverTheEnemyLine => "Over the Enemy Line",
         GloriousDeed.MeatGrinder => "Meat Grinder",
+        GloriousDeed.FireWithFire => "Fire With Fire",
+        GloriousDeed.SkewedPriorities => "Skewed Priorities",
+        GloriousDeed.TheOtherDragon => "The Other Dragon",
         GloriousDeed.Sniper => "Sniper",
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
@@ -162,6 +168,9 @@ public static class Deeds
         GloriousDeed.TrainKing => "one model ends 3 activations running on the railway within 3\" of a wagon",
         GloriousDeed.OverTheEnemyLine => "a model escapes with a crate while wholly within the enemy Deployment Zone",
         GloriousDeed.MeatGrinder => "the Gun Battery takes an enemy model Out of Action",
+        GloriousDeed.FireWithFire => "a FIRE, GAS or SHRAPNEL attack puts 2 BLOOD MARKERS on the Dragon",
+        GloriousDeed.SkewedPriorities => "within 1\" of the Dragon, your melee takes out an enemy that is within 1\" of it too",
+        GloriousDeed.TheOtherDragon => "an enemy ELITE LEADER is taken Out of Action",
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
@@ -188,6 +197,7 @@ public static class Deeds
         DontBreathe.ScenarioId => BreatheDeeds,
         FromBelow.ScenarioId => BelowDeeds,
         ArmouredTrain.ScenarioId => TrainDeeds,
+        DragonHunt.ScenarioId => DragonDeeds,
         _ => [],
     };
 
@@ -343,6 +353,24 @@ public static class Deeds
             && after.FindModel(forcer) is { } wretch && wretch.Seat != lost.Seat)
         {
             Complete(GloriousDeed.SadisticWretch, wretch.Seat, forcer);
+        }
+        // U194, Dragon Hunt.
+        if (e is DragonAttacked { Injury: { Outcome: not Dice.InjuryOutcome.OutOfAction }, ExtraMarkers: > 0 } burnt
+            && after.Dragon!.Markers - before.Dragon!.Markers >= 2)
+        {
+            Complete(GloriousDeed.FireWithFire, after.FindModel(burnt.Model)!.Seat, burnt.Model);
+        }
+        if (DragonHunt.Is(after.Setup) && e is InjuryRolled felled && after.FindModel(felled.Target) is { Status: ModelStatus.OutOfAction } gone2
+            && before.FindModel(felled.Target) is { Status: not ModelStatus.OutOfAction } stood2 && after.FindModel(felled.Attacker) is { } slayer && slayer.Seat != gone2.Seat)
+        {
+            if (after.Setup!.ProfileOf(gone2.Id)!.Traits.HasFlag(ModelTraits.Leader | ModelTraits.Elite))
+            {
+                Complete(GloriousDeed.TheOtherDragon, slayer.Seat, slayer.Id);
+            }
+            if (before.InProgress is { } swing && swing.Kind == AttackKind.Melee && DragonHunt.Within(before, slayer, DragonHunt.Reach) && DragonHunt.Within(before, stood2, DragonHunt.Reach))
+            {
+                Complete(GloriousDeed.SkewedPriorities, slayer.Seat, slayer.Id);
+            }
         }
         // U193, Armoured Train.
         if (e is SelfActionRolled { Action: SelfActionKind.UnlockWagon, Succeeded: true } opened

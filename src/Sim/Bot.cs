@@ -213,6 +213,12 @@ public sealed class Bot(Random rng)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.ClaimRelic);
         }
+        // Dragon Hunt (U194): attack the Dragon when it can.
+        if (Rules.Core.Scenarios.DragonHunt.Present(state))
+        {
+            yield return new AttackDragon(seat, model.Id, AttackKind.Ranged, 0);
+            yield return new AttackDragon(seat, model.Id, AttackKind.Melee, 0);
+        }
         // Armoured Train (U193): open, draw, carry and escape when it can.
         if (Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup))
         {
@@ -631,6 +637,11 @@ public sealed class Bot(Random rng)
             && Rules.Core.Scenarios.RelicHunt.Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id)).Select(r => r.At).ToList() is { Count: > 0 } relics)
         {
             return relics.OrderBy(r => Distance2(r, model.Position!.Value)).First();
+        }
+        // Dragon Hunt (U194): often close in on the Dragon.
+        if (Rules.Core.Scenarios.DragonHunt.Present(state) && rng.Next(100) < 40)
+        {
+            return state.Dragon!.At;
         }
         // Armoured Train (U193): a carrier heads for the nearer edge, others for a crate or a locked door.
         if (Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup) && rng.Next(100) < 70)

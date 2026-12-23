@@ -239,6 +239,7 @@ export class Board {
     for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
     for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, 0x7fbf5a, `${s.count}`);
     for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
+    if (scene.dragon) this.dragon(group, scene.dragon);
     this.links(group, scene);
     this.facings(scene);
     this.units = new Map();
@@ -251,6 +252,36 @@ export class Board {
     this.stage.add(group);
     this.animator.bind(this.units);
     this.mark();
+  }
+
+  /** Dragon Hunt: its base, and a low-poly beast on it (lying on its side when Down). */
+  private dragon(group: THREE.Group, d: NonNullable<Scene['dragon']>): void {
+    this.disc(group, d.x, d.y, d.radius, 0.03, 0x5a1e14, 0.75, `Dragon${d.markers ? ` ●${d.markers}` : ''}${d.undying ? ` ${d.undying}/3` : ''}`);
+    const hide = new THREE.MeshStandardMaterial({ color: 0x7a2a1c, roughness: 0.8, flatShading: true });
+    const wing = new THREE.MeshStandardMaterial({ color: 0x3d1a14, roughness: 0.9, flatShading: true, side: THREE.DoubleSide });
+    const beast = new THREE.Group();
+    const part = (geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number, rx = 0, rz = 0) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, 0, rz);
+      beast.add(mesh);
+    };
+    part(new THREE.DodecahedronGeometry(1.2), hide, 0, 1.4, 0);
+    part(new THREE.CylinderGeometry(0.35, 0.6, 2, 6), hide, 0, 2.5, 1.1, Math.PI / 4);
+    part(new THREE.ConeGeometry(0.55, 1.3, 5), hide, 0, 3.3, 2.1, Math.PI / 2);
+    part(new THREE.ConeGeometry(0.5, 3, 6), hide, 0, 1, -2.1, -Math.PI / 2);
+    for (const side of [-1, 1]) {
+      part(new THREE.ConeGeometry(1.4, 3.2, 3), wing, side * 2.1, 2.5, -0.3, 0, (-side * Math.PI) / 2.6);
+      part(new THREE.CylinderGeometry(0.22, 0.3, 1.4, 5), hide, side * 0.9, 0.6, 0.6);
+    }
+    if (d.down) {
+      beast.rotation.z = Math.PI / 2.2;
+      beast.position.y = 0.6;
+    }
+    const holder = new THREE.Group();
+    holder.add(beast);
+    holder.position.set(d.x, 0, d.y);
+    group.add(holder);
   }
 
   /** What a left click lands on: a model's base (its centre, so the rules' own "model at" test finds it) or the surface point. */

@@ -126,6 +126,15 @@ public static class Reducer
             PitInjured x => OnPitInjured(state, x),
             CratesFound x => OnCratesFound(state, x),
             CrateHandled x => OnCrateHandled(state, x),
+            DragonArrived x => OnDragonArrived(state, x),
+            DragonRouseRolled x => OnDragonRouse(state, x),
+            DragonStirred x => OnDragonStirred(state, x),
+            DragonMoved x => OnDragonMoved(state, x),
+            DragonAimed x => OnDragonAimed(state, x),
+            DragonStruck x => OnDragonStruck(state, x),
+            DragonRested => OnDragonRested(state),
+            DragonAttacked x => OnDragonAttacked(state, x),
+            HuntLengthRolled x => OnHuntLength(state, x),
             MarkChosen x => OnMarkChosen(state, x),
             AssetChosen x => OnAssetChosen(state, x),
             UnforeseenRolled x => OnUnforeseenRolled(state, x),
@@ -212,6 +221,12 @@ public static class Reducer
         next = PitHazards(state, e, next);
         // Armoured Train (U193): dropped crates and King of the Hill's count.
         next = TrainAfter(state, e, next);
+        next = DragonScore(state, e, next);
+        // Dragon Hunt (U194): the D6 after each activation, from Turn 2.
+        if (e is ActivationEnded && next.Dragon is { Slain: false, Acting: false, ActOwed: false } resting)
+        {
+            next = next with { Dragon = resting with { RouseOwed = true } };
+        }
         // Rules 1.1 Call of the Flesh (U187): its first ACTION taken (or its activation over), the lured model is free.
         next = next.Lured is { } lured && (next.ActiveModel != lured || next.Actions != ActionsTaken.None) ? next with { Lured = null } : next;
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
@@ -349,6 +364,163 @@ public static class Reducer
         }
         var field = scenario.Battlefield;
         return Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
+    }
+
+    internal static bool HuntLengthOwed(MatchState state) =>
+        DragonHunt.Is(state.Setup) && state.Phase == Phase.Morale && state.TurnEnded && state.Turn == DragonHunt.LengthRollTurn
+        && state.LastTurn is null && !state.One.Fled && !state.Two.Fled;
+
+    private static MatchState OnHuntLength(MatchState state, HuntLengthRolled e)
+    {
+        Require(HuntLengthOwed(state) && e.Die is >= 1 and <= 6
+            && e.LastTurn == (e.Die <= DragonHunt.EndsOnOrBelow ? DragonHunt.LengthRollTurn : DragonHunt.TurnLimit), "The game-length D6 is rolled once, at the end of Turn 4.");
+        return state with { LastTurn = e.LastTurn };
+    }
+
+    private static DragonState TheDragon(MatchState state)
+    {
+        Require(DragonHunt.Is(state.Setup) && state.Dragon is { Slain: false }, "There is no Dragon on the battlefield.");
+        return state.Dragon!;
+    }
+
+    private static MatchState OnDragonArrived(MatchState state, DragonArrived e)
+    {
+        Require(DragonHunt.Is(state.Setup) && state.Dragon is null && state.Turn >= 2 && e.Die is >= 1 and <= 6 && e.At == DragonHunt.Entry(state, e.Die),
+            "The Dragon arrives once, from Turn 2, at the north or south edge.");
+        return state with { Dragon = new DragonState { At = e.At } };
+    }
+
+    private static MatchState OnDragonRouse(MatchState state, DragonRouseRolled e)
+    {
+        var dragon = TheDragon(state);
+        Require(dragon.RouseOwed && e.Die is >= 1 and <= 6, "The Dragon's D6 follows an activation.");
+        return state with { Dragon = dragon with { RouseOwed = false, ActOwed = e.Die == 6 } };
+    }
+
+    private static MatchState OnDragonStirred(MatchState state, DragonStirred e)
+    {
+        var dragon = TheDragon(state);
+        Require(!dragon.Acting && state.ActiveModel is null && e.Prey == DragonHunt.Prey(state) && e.StoodUp == dragon.Down && e.Regenerated == dragon.Markers > 0,
+            "The Dragon takes its prey as it starts to act.");
+        var close = e.Prey is { } prey && DragonHunt.Within(state, state.FindModel(prey)!, DragonHunt.Reach);
+        return state with
+        {
+            Dragon = dragon with
+            {
+                Acting = true, ActOwed = false, RouseOwed = false, Down = false, Markers = Math.Max(0, dragon.Markers - 1),
+                Prey = e.Prey, MoveFirst = !close, Moved = false, Struck = false, ActedTurn = state.Turn,
+            },
+        };
+    }
+
+    private static MatchState OnDragonMoved(MatchState state, DragonMoved e)
+    {
+        var dragon = TheDragon(state);
+        Require(dragon.Acting && !dragon.Moved && dragon.Blows.IsEmpty, "The Dragon moves once in an activation.");
+        var (to, crushed) = DragonHunt.Flight(state);
+        Require(e.To == to && e.Crushed.SequenceEqual(crushed), "The Dragon flies straight at its prey.");
+        // After attacking first it looks for new prey to move to.
+        return state with { Dragon = dragon with { At = e.To, Moved = true, Blows = e.Crushed.Select(m => new DragonBlow(m, DragonHit.Crushed)).ToImmutableArray() } };
+    }
+
+    private static MatchState OnDragonAimed(MatchState state, DragonAimed e)
+    {
+        var dragon = TheDragon(state);
+        Require(dragon.Acting && !dragon.Struck && dragon.Blows.IsEmpty && e.Blows.SequenceEqual(DragonHunt.Aim(state)), "The Dragon attacks once, at what it can reach.");
+        var next = dragon with { Struck = true, Blows = e.Blows };
+        return state with { Dragon = next };
+    }
+
+    private static MatchState OnDragonStruck(MatchState state, DragonStruck e)
+    {
+        var dragon = TheDragon(state);
+        Require(dragon.Acting && !dragon.Blows.IsEmpty && dragon.Blows[0] == new DragonBlow(e.Model, e.Hit), "Only the next blow lands.");
+        var next = state with { Dragon = dragon with { Blows = dragon.Blows.RemoveAt(0) } };
+        var model = state.FindModel(e.Model)!;
+        if (e.Injury is null || model.Status == ModelStatus.OutOfAction)
+        {
+            return next;
+        }
+        var (_, _, modifier) = DragonHunt.InjuryOf(state, e.Model, e.Hit, e.Check?.Outcome == SuccessOutcome.CriticalSuccess);
+        Require(e.Injury.Modifier == modifier && e.ExtraMarkers == DragonHunt.ExtraMarkers(state, e.Model, e.Hit) && e.Tough == ToughSaves(state, model, e.Injury.Outcome)
+            && e.Spared == MementoSaves(state, model, e.Injury.Outcome), "The Injury Roll must follow the blow.");
+        var markers = Math.Clamp(model.BloodMarkers + e.PlacedMarkers, 0, BloodMarkers.Max);
+        var hurt = Hurt(model, e.Result!.Value, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
+        return TurnRules.WithModel(next, hurt);
+    }
+
+    private static MatchState OnDragonRested(MatchState state)
+    {
+        var dragon = TheDragon(state);
+        Require(dragon.Acting && dragon.Moved && dragon.Struck && dragon.Blows.IsEmpty, "The Dragon rests once it has moved and attacked.");
+        return state with { Dragon = dragon with { Acting = false, Prey = null } };
+    }
+
+    private static MatchState OnDragonAttacked(MatchState state, DragonAttacked e)
+    {
+        Require(state.Phase == Phase.Activation && state.Pending is null && state.ActiveModel == e.Model && state.InProgress is null, "Only the active model attacks the Dragon.");
+        var attacker = state.FindModel(e.Model)!;
+        Require(DragonHunt.AttackRefusal(state, attacker, e.Kind, e.Weapon) is null && e.Check.NetDice == DragonHunt.AttackDiceFor(state, attacker, e.Kind, e.Weapon),
+            "That attack on the Dragon is not allowed.");
+        var dragon = state.Dragon!;
+        var next = state with
+        {
+            Actions = state.Actions | (e.Kind == AttackKind.Ranged ? ActionsTaken.Shoot : ActionsTaken.Fight),
+            ShotWeapon = e.Kind == AttackKind.Ranged ? e.Weapon : state.ShotWeapon,
+            ReloadEnds = e.Kind == AttackKind.Ranged && ActionLimits.Reloads(Elemental(state, e.Model, AttackKind.Ranged, e.Weapon), AttackKind.Ranged),
+        };
+        dragon = dragon with { Attackers = dragon.Attackers.RemoveAll(a => a.Model == e.Model).Add(new DragonAttacker(e.Model, state.Turn)) };
+        var points = 0;
+        if (e.Injury is { } injury)
+        {
+            if (injury.Outcome == InjuryOutcome.OutOfAction)
+            {
+                if (dragon.Undying < DragonHunt.UndyingMarks)
+                {
+                    points = DragonHunt.UndyingPoints;
+                    dragon = dragon with { Undying = dragon.Undying + 1, Markers = 0, Defiant = dragon.Undying + 1 == DragonHunt.UndyingMarks };
+                }
+                else if (dragon.Defiant)
+                {
+                    dragon = dragon with { Down = true };
+                }
+                else
+                {
+                    points = DragonHunt.SlainPoints;
+                    dragon = dragon with { Slain = true };
+                }
+            }
+            else
+            {
+                var markers = Math.Min(BloodMarkers.Max, dragon.Markers + InjuryRoll.BloodMarkersFor(injury.Outcome, dragon.Down) + e.ExtraMarkers);
+                dragon = dragon with { Markers = markers, Down = dragon.Down || injury.Outcome == InjuryOutcome.Down, Defiant = dragon.Defiant && markers < BloodMarkers.Max };
+            }
+        }
+        next = next with { Dragon = dragon };
+        return TurnRules.WithSeat(next, attacker.Seat, next.SeatFor(attacker.Seat) with { VictoryPoints = next.SeatFor(attacker.Seat).VictoryPoints + points });
+    }
+
+    // Dragon Hunt: 1 VP per enemy model taken Out of Action, at most 4 a Turn.
+    private static MatchState DragonScore(MatchState before, GameEvent e, MatchState after)
+    {
+        if (!DragonHunt.Is(after.Setup) || after.Dragon is not { } dragon || e is not InjuryRolled hit
+            || before.FindModel(hit.Target) is not { Status: not ModelStatus.OutOfAction } was || after.FindModel(hit.Target)!.Status != ModelStatus.OutOfAction
+            || after.FindModel(hit.Attacker) is not { } attacker || attacker.Seat == was.Seat)
+        {
+            return after;
+        }
+        if (dragon.KillTurn != after.Turn)
+        {
+            dragon = dragon with { KillTurn = after.Turn, KillsOne = 0, KillsTwo = 0 };
+        }
+        var one = attacker.Seat == Seat.One;
+        if ((one ? dragon.KillsOne : dragon.KillsTwo) >= DragonHunt.KillCap)
+        {
+            return after with { Dragon = dragon };
+        }
+        dragon = one ? dragon with { KillsOne = dragon.KillsOne + 1 } : dragon with { KillsTwo = dragon.KillsTwo + 1 };
+        var scored = after with { Dragon = dragon };
+        return TurnRules.WithSeat(scored, attacker.Seat, scored.SeatFor(attacker.Seat) with { VictoryPoints = scored.SeatFor(attacker.Seat).VictoryPoints + 1 });
     }
 
     internal static ActionsTaken CrateFlag(CrateKind kind) => kind switch

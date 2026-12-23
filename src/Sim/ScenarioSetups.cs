@@ -56,6 +56,12 @@ public static class ScenarioSetups
             {
                 all[$"{name}-{size}v{size}{SupplyRaidSuffix}"] = Setup(path, maps[SupplyRaidMap], size, SupplyRaid.Definition);
             }
+            // U194: Scenario VI on its map ("ranged-dragon-hunt", "melee-2v2-dragon-hunt").
+            all[name + DragonHuntSuffix] = Setup(path, maps[DragonHuntMap], definition: DragonHunt.Definition);
+            foreach (var size in TestSizes)
+            {
+                all[$"{name}-{size}v{size}{DragonHuntSuffix}"] = Setup(path, maps[DragonHuntMap], size, DragonHunt.Definition);
+            }
             // U193: Scenario V on its map ("ranged-armoured-train", "melee-2v2-armoured-train").
             all[name + ArmouredTrainSuffix] = Setup(path, maps[ArmouredTrainMap], definition: ArmouredTrain.Definition);
             foreach (var size in TestSizes)
@@ -157,6 +163,7 @@ public static class ScenarioSetups
             [RelicHunt.ScenarioId] = RelicHunt.Definition,
             [FromBelow.ScenarioId] = FromBelow.Definition,
             [ArmouredTrain.ScenarioId] = ArmouredTrain.Definition,
+            [DragonHunt.ScenarioId] = DragonHunt.Definition,
             [HuntForHeroes.ScenarioId] = HuntForHeroes.Definition,
             [DontBreathe.ScenarioId] = DontBreathe.Definition,
         };
@@ -243,6 +250,8 @@ public static class ScenarioSetups
     public const string FromBelowMap = "from-below";
     public const string ArmouredTrainSuffix = "-armoured-train";
     public const string ArmouredTrainMap = "armoured-train";
+    public const string DragonHuntSuffix = "-dragon-hunt";
+    public const string DragonHuntMap = "dragon-hunt";
     public const string HuntForHeroesSuffix = "-hunt-for-heroes";
     public const string HuntForHeroesMap = "hunt-for-heroes";
     public const string DontBreatheSuffix = "-dont-breathe";

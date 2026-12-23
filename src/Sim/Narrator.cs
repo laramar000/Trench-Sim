@@ -128,6 +128,15 @@ public static class Narrator
         PitInjured x => $"  {x.Model} in the Ichor Pit: Injury Roll {x.Injury.Total}: {x.Result}.",
         CratesFound c => $"{c.Wagon} holds {c.Die} Supply Crate{(c.Die == 1 ? "" : "s")}.",
         CrateHandled c => $"{c.Model} {(c.Kind == CrateKind.Carry ? "picks up" : c.Kind == CrateKind.Drop ? "drops" : "escapes with")} {c.Crate}.",
+        DragonArrived => "The Dragon arrives!",
+        DragonRouseRolled r => r.Die == 6 ? "The Dragon's D6: 6. It stirs." : $"The Dragon's D6: {r.Die}.",
+        DragonStirred d => $"{(d.StoodUp ? "The Dragon rises" : "The Dragon acts")}{(d.Prey is { } p ? $" and hunts {p}" : "")}.",
+        DragonMoved m => m.Crushed.IsEmpty ? "  The Dragon flies." : $"  The Dragon flies, crushing {string.Join(", ", m.Crushed)}.",
+        DragonAimed a => a.Blows.IsEmpty ? "  The Dragon reaches no one." : $"  The Dragon attacks {string.Join(", ", a.Blows.Select(b => b.Target.Value).Distinct())}.",
+        DragonStruck s => s.Injury is null ? $"  The Dragon's {s.Hit} misses {s.Model}." : $"  The Dragon's {s.Hit} hits {s.Model}: Injury Roll {s.Injury.Total}: {s.Result}.",
+        DragonRested => "  The Dragon settles.",
+        DragonAttacked a => a.Injury is null ? $"{a.Model} attacks the Dragon: roll {a.Check.Dice.Total}, miss." : $"{a.Model} hits the Dragon: Injury Roll {a.Injury.Total}: {a.Injury.Outcome}.",
+        HuntLengthRolled g => $"Game length D6: {g.Die}. The last Turn is {g.LastTurn}.",
         MarkChosen m => m.Model is null ? $"{m.Seat} secretly names a Mark." : $"{m.Seat} secretly names {m.Model} as a Mark.",
         AssetChosen a => a.Model is null ? $"{a.Seat} has named its Marks and its Asset in secret." : $"{a.Seat} secretly names {a.Model} as its Asset.",
         UnforeseenRolled u => u.Event is { } happening ? $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, then {u.Table}: {Rules.Core.Scenarios.HuntForHeroes.Name(happening)}{UnforeseenEffect(happening)}" : $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, nothing happens.",
@@ -204,7 +213,7 @@ public static class Narrator
     {
         Rules.Core.Scenarios.UnforeseenEvent.RisingFog => ": Ranged Weapons have their Range halved this Turn and the next.",
         Rules.Core.Scenarios.UnforeseenEvent.RainMudAndGuts => ": -2 DICE to Melee Attacks this Turn and the next.",
-        _ => " (craters are not built yet: nothing changes on the table).",
+        _ => ": the players place pits.",
     };
 
     private static string Names(System.Collections.Immutable.ImmutableArray<ModelId> ids) => ids.IsDefaultOrEmpty ? "no models" : string.Join(", ", ids.Select(i => i.Value));

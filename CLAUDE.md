@@ -1415,3 +1415,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `FromBelowSoakTests`). Next: Armoured Train (V), Dragon Hunt (VI).
   U193 Armoured Train built (`Scenarios/ArmouredTrain.cs`, `HandleCrate`, `TrainState`, map `armoured-train`, tests
   `ArmouredTrainSoakTests`). Next: Dragon Hunt (VI).
+  U194 Dragon Hunt built (`Scenarios/DragonHunt.cs`, `DragonState`, `AttackDragon`, map `dragon-hunt`, tests
+  `DragonHuntSoakTests`; the web Dragon is a placeholder shape). That completes the goal: every campaign-table scenario
+  is built. Gaps to offer the owner: climbing the Dragon, the train's 5" embankments and bridge, a proper Dragon model.

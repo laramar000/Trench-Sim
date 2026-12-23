@@ -136,6 +136,11 @@ public static class Activation
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ClaimRelic));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.UnlockWagon));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.DrawSupplies));
+                foreach (var weapon in new[] { 0, 1 })
+                {
+                    attacks.Add(new AttackDragon(seat, active, AttackKind.Ranged, weapon));
+                    attacks.Add(new AttackDragon(seat, active, AttackKind.Melee, weapon));
+                }
                 // Rules 1.1 (U157): an Elemental Change to each element.
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementFire));
                 attacks.Add(new TakeSelfAction(seat, active, SelfActionKind.ElementGas));

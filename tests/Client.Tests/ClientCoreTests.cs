@@ -90,6 +90,16 @@ public class ClientCoreTests
         seen.TryAdd(typeof(SamplesHandled), new SamplesHandled(new ModelId("a1"), SampleKind.Take, null, 1, "pit-1"));
         seen.TryAdd(typeof(PitReacted), new PitReacted(new ModelId("a1")));
         seen.TryAdd(typeof(CratesFound), new CratesFound("wagon-1", 2));
+        var wound = Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2));
+        seen.TryAdd(typeof(DragonArrived), new DragonArrived(Previews.PointAt(24, 2), 1));
+        seen.TryAdd(typeof(DragonRouseRolled), new DragonRouseRolled(6));
+        seen.TryAdd(typeof(DragonStirred), new DragonStirred(new ModelId("a1"), false, false));
+        seen.TryAdd(typeof(DragonMoved), new DragonMoved(Previews.PointAt(24, 10), []));
+        seen.TryAdd(typeof(DragonAimed), new DragonAimed([new DragonBlow(new ModelId("a1"), DragonHit.Teeth)]));
+        seen.TryAdd(typeof(DragonStruck), new DragonStruck(new ModelId("a1"), DragonHit.Breath, null, wound));
+        seen.TryAdd(typeof(DragonRested), new DragonRested());
+        seen.TryAdd(typeof(DragonAttacked), new DragonAttacked(new ModelId("a1"), AttackKind.Melee, 0, Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0), wound));
+        seen.TryAdd(typeof(HuntLengthRolled), new HuntLengthRolled(4, 5));
         seen.TryAdd(typeof(CrateHandled), new CrateHandled(new ModelId("a1"), CrateKind.Carry, "crate-1"));
         seen.TryAdd(typeof(PitInjured), new PitInjured(new ModelId("a1"), Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2))));
         seen.TryAdd(typeof(HatredRolled), new HatredRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
@@ -195,7 +205,7 @@ public class ClientCoreTests
         {
             typeof(RollOffResolved), typeof(DashRolled), typeof(SideClimbRolled), typeof(RangedSuccessRolled), typeof(MeleeSuccessRolled),
             typeof(MoraleCheckRolled), typeof(InjuryRolled), typeof(ChargeRolled), typeof(ShootingTargetRolled), typeof(GameLengthRolled),
-            typeof(MineExploded), typeof(TreatRolled), typeof(PitInjured),
+            typeof(MineExploded), typeof(TreatRolled), typeof(PitInjured), typeof(DragonStruck), typeof(DragonAttacked), typeof(DragonRouseRolled), typeof(HuntLengthRolled),
         };
         foreach (var e in Matches.Value.SelectMany(m => m.Log))
         {

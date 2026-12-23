@@ -57,7 +57,8 @@ internal static class Board
     // The table as played: the scenario's, with any Field Shrine set up on it (rules 1.1, U189) as Impassable terrain.
     // Hunt for Heroes Deep Craters (U191): and with its pits.
     public static Scenario? ScenarioOf(MatchState state) =>
-        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty || state.Setup?.Scenario is not { } scenario ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters);
+        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty && state.Dragon is not { Slain: false } || state.Setup?.Scenario is not { } scenario
+            ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters, state.Dragon is { Slain: false } dragon ? dragon.At : null);
 
     private sealed class ShrineCache
     {
@@ -67,12 +68,13 @@ internal static class Board
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scenario, ShrineCache> ShrineTables = new();
 
-    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits)
+    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits, Point2? dragon)
     {
         shrines = shrines.IsDefault ? [] : shrines;
         pits = pits.IsDefault ? [] : pits;
         var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}")) + "|"
-            + string.Join(";", pits.Select(p => $"{p.Id}@{p.Centre.X.Thousandths},{p.Centre.Y.Thousandths}:{p.Depth.Thousandths}"));
+            + string.Join(";", pits.Select(p => $"{p.Id}@{p.Centre.X.Thousandths},{p.Centre.Y.Thousandths}:{p.Depth.Thousandths}"))
+            + (dragon is { } d ? $"|{d.X.Thousandths},{d.Y.Thousandths}" : "");
         var cache = ShrineTables.GetOrCreateValue(scenario);
         if (cache.Tables.TryGetValue(key, out var built))
         {
@@ -80,6 +82,11 @@ internal static class Board
         }
         var field = scenario.Battlefield;
         var terrain = field.Terrain.Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
+        if (dragon is { } at)
+        {
+            terrain = terrain.Concat(CircleBands(at, Scenarios.DragonHunt.Radius.Thousandths)
+                .Select((f, i) => new TerrainBlock($"{Scenarios.DragonHunt.DragonId}-{i + 1}", f, TerrainProfile.Cover, TerrainKind.Impassable)));
+        }
         var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround, Pits = [.. field.Pits, .. pits] }, scenario.ObjectiveIds);
         cache.Tables = (cache.Tables.Count > 64 ? ImmutableDictionary<string, Scenario>.Empty : cache.Tables).SetItem(key, table);
         return table;

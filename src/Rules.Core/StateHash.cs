@@ -318,6 +318,11 @@ public static class StateHash
                 + $"{string.Join(",", train.Carried.Select(c => $"{c.Id}:{c.Model.Value}"))};{train.Crates};{train.Revealing?.Wagon ?? "-"};{string.Join(",", train.Escaped.Select(m => m.Value))};"
                 + $"{string.Join(",", train.Unlocks.Select(u => $"{u.Model.Value}:{u.Wagon}"))};{string.Join(",", train.Holds.Select(h => $"{h.Model.Value}:{h.Count}"))}");
         }
+        if (state.Dragon is { } drg)
+        {
+            Line(sb, "dragon", $"{drg.At};{drg.Slain};{drg.Down};{drg.Markers};{drg.Undying};{drg.Defiant};{drg.ActedTurn};{drg.RouseOwed};{drg.ActOwed};{drg.Acting};{drg.MoveFirst};{drg.Moved};{drg.Struck};{drg.Prey?.Value ?? "-"};"
+                + $"{string.Join(",", drg.Blows.Select(b => $"{b.Target.Value}:{b.Hit}"))};{string.Join(",", drg.Attackers.Select(a => $"{a.Model.Value}:{a.Turn}"))};{drg.KillTurn};{drg.KillsOne};{drg.KillsTwo}");
+        }
         Optional("relics", !state.RelicClaims.IsEmpty, string.Join(";", state.RelicClaims.Select(c => $"{c.Relic}:{c.Seat}:{c.Model.Value}")));
         Optional("relics.scored", state.RelicsScoredTurn > 0, state.RelicsScoredTurn);
         // U178: Hunt for Heroes. The Marks and Assets are secret until revealed, so only how many were named is written.

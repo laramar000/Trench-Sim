@@ -400,6 +400,9 @@ public sealed record MatchState
 
     // Armoured Train (U193): doors and crates; null until something happens to them.
     public TrainState? Train { get; init; }
+
+    // Dragon Hunt (U194): the Dragon, once it has arrived.
+    public DragonState? Dragon { get; init; }
     public int RelicsScoredTurn { get; init; }
 
     // Hunt for Heroes (U178): the last Turn whose Unforeseen Event roll was made; the last Turn Rising Fog and Rain, Mud
