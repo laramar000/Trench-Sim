@@ -104,6 +104,8 @@ Texture density (2026-12-23, sharper figures): a module's texture is now as larg
 texels to an inch of the figure as drawn (`DENSITY`; steps of 128 px, never under its `TEX_SIZES` size, at most 2,048 px).
 Before, one size a module gave anything from 200 (a pauldron rim, the walker's hull) to 6,000 (a pouch), so close up some
 parts were blocks beside crisp ones. The page reads figure textures a little finer than the usual mipmap level too.
+`tools/art/pack_glb.py` then writes each file's PNGs again as small as they go, not one pixel changed (a third to a half of
+Blender's own size); the full build runs it by itself, after a single `--figure` build run it by hand.
 A script figure sets these with `BODY_BUDGET` and `TEX_SIZES` (texture size by module name). `render_turnaround.py`
 takes the catalog height as an optional last argument, so a large figure is shown at its drawn size on its base.
 

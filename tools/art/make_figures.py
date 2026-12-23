@@ -26,6 +26,7 @@ if len(sys.argv) < 4 or sys.argv[-4] != "--figure":
     out = os.path.abspath(os.path.join(HERE, "..", "..", "client", "assets", "units"))
     for name in FIGURES:
         subprocess.run([sys.executable, os.path.abspath(__file__), "--figure", name, out, mh], check=True)
+        subprocess.run([sys.executable, os.path.join(HERE, "pack_glb.py"), os.path.join(out, name + ".glb")], check=True)
     sys.exit(0)
 # Builds one modelled figure (Body textured PSX-style + untextured Accent) in headless Blender.
 import bpy, bmesh, math, os, sys
