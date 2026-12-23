@@ -91,3 +91,7 @@ export function interfaceScale(): number { const v = Number(read('trenches.scale
 export function setInterfaceScale(v: number): void { write('trenches.scale', String(v)); }
 export function soundOn(): boolean { return read('trenches.sound') === '1'; }
 export function setSoundOn(on: boolean): void { write('trenches.sound', on ? '1' : '0'); }
+
+// The roster builder's compact look (Settings).
+export const compactRoster = (): boolean => read('trenches.compactRoster') === '1';
+export const setCompactRoster = (on: boolean): void => write('trenches.compactRoster', on ? '1' : '0');

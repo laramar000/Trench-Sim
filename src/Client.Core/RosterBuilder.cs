@@ -11,13 +11,22 @@ public sealed class RosterBuilder
 
     public sealed record EntryRow(string Id, string Name, string CostText, string LimitText);
 
-    public sealed record ModelRow(int Index, string Title, string CostText);
+    public sealed record AbilityRow(string Name, string Summary);
+
+    public sealed record ModelRow(int Index, string Title, string CostText)
+    {
+
+        public string Unit { get; init; } = "";
+    }
 
     public sealed record KitRow(string Id, string Name, string Category, string CostText, string Rules);
 
     public sealed record CarriedRow(int Position, string Id, string Name, string CostText);
 
-    public sealed record UpgradeRow(string Id, string Name, string CostText, bool Bought);
+    public sealed record UpgradeRow(string Id, string Name, string CostText, bool Bought)
+    {
+        public string Rules { get; init; } = "";
+    }
 
     // Rules 1.1 AMMUNITION (U188): a piece of AMMUNITION on the selected model, the gun it is used for (null: no gun can
     // take it) and how many guns it could go on.
@@ -158,11 +167,16 @@ public sealed class RosterBuilder
         return check.Problems.Any(p => p.Contains("no verified cost", StringComparison.Ordinal)) ? null : check.Ducats;
     }
 
+    // What the page shows on a model besides its row (kept out of ModelRow, whose rows compare by value).
+    public IReadOnlyList<string> KitNamesOf(int index) => [.. _models[index].Kit.Select(KitName)];
+
+    public IReadOnlyList<AbilityRow> AbilitiesOf(int index) => [.. EntryOf(_models[index]).Abilities.Select(a => new AbilityRow(a.Name, a.Summary))];
+
     public IReadOnlyList<ModelRow> Models => _models.Select((m, i) =>
     {
         var cost = CostOf(m);
         var kit = m.Kit.Count == 0 ? "" : ": " + string.Join(", ", m.Kit.Select(KitName));
-        return new ModelRow(i, $"{i + 1}. {EntryOf(m).Name}{kit}", cost is null ? "cost not verified" : $"{cost} ducats");
+        return new ModelRow(i, $"{i + 1}. {EntryOf(m).Name}{kit}", cost is null ? "cost not verified" : $"{cost} ducats") { Unit = EntryOf(m).Name };
     }).ToList();
 
     // The battlekit the selected model may be offered, with its price for that model (the model's own price first).
@@ -266,7 +280,7 @@ public sealed class RosterBuilder
     }
 
     public IReadOnlyList<UpgradeRow> Upgrades => Selected < 0 ? [] :
-        EntryOf(_models[Selected]).Upgrades.Select(u => new UpgradeRow(u.Id, u.Name, CostText(u.Cost), _models[Selected].Upgrades.Contains(u.Id))).ToList();
+        EntryOf(_models[Selected]).Upgrades.Select(u => new UpgradeRow(u.Id, u.Name, CostText(u.Cost), _models[Selected].Upgrades.Contains(u.Id)) { Rules = u.Note ?? "" }).ToList();
 
     public void AddKit(string kitId)
     {

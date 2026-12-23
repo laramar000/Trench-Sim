@@ -1,5 +1,6 @@
+import { fillPortraits, rosterHtml, watchTips } from './roster';
 import { menuInfo, parseRoster, type Host } from './host';
-import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster } from './store';
+import { compactRoster, deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, setCompactRoster } from './store';
 import type { MenuInfo, RosterView } from './types';
 
 // The engine's scenario names are built for test lists ("melee with towers (shooting and close combat)"); say what a player picks.
@@ -33,6 +34,7 @@ export class Menu {
   private roster: RosterView | null = null;
   private playNote = '';
   private rosterNote = '';
+  private hiring = false; // the compact builder's recruit list is open
   // What each saved roster said when the Play page checked it: "" playable, or why not.
   private readonly verdicts = new Map<string, string>();
 
@@ -41,6 +43,7 @@ export class Menu {
 
   constructor(private readonly host: Host, private readonly start: (request: StartRequest) => Promise<string | null>) {
     this.info = menuInfo(host);
+    watchTips(this.root);
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => this.change(e));
     this.root.addEventListener('input', (e) => this.input(e));
@@ -74,9 +77,11 @@ export class Menu {
     // The Settings controls live in the match Menu; the main menu's Settings page borrows them (and gives them back before it redraws).
     const sets = document.getElementById('menusettings');
     if (sets) document.getElementById('menupanel')!.appendChild(sets);
-    this.root.innerHTML = `<div class="page" data-screen="${this.screen}">${body}</div>`;
+    document.getElementById('rtip')!.hidden = true;
+    this.root.innerHTML = `<div class="page ${this.screen === 'roster' && !compactRoster() ? 'wide' : ''}" data-screen="${this.screen}">${body}</div>`;
     const slot = document.getElementById('homesettings');
     if (slot && sets) slot.appendChild(sets);
+    if (this.screen === 'roster') fillPortraits(this.root);
   }
 
   private static b(label: string, id: string, extra = '', cls = '', enabled = true): string {
@@ -103,7 +108,8 @@ export class Menu {
   }
 
   private settings(): string {
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Settings</h2><div id="homesettings"></div>`;
+    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Settings</h2><div id="homesettings"></div>
+      <label class="check"><input type="checkbox" data-field="compact" ${compactRoster() ? 'checked' : ''}> Compact roster builder</label>`;
   }
 
   private credits(): string {
@@ -245,26 +251,8 @@ export class Menu {
   }
 
   private rosterScreen(): string {
-    const r = this.roster!;
-    const kit = r.kit.map((k) => `<button data-do="kit" data-id="${esc(k.id)}" title="${esc(k.rules)}">${esc(k.name)} · ${esc(k.cost)}</button>`).join('');
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Build your own roster</h2>
-      <div class="field"><label>Warband name</label><input data-field="name" value="${esc(r.name)}" maxlength="60"></div>
-      <div class="field"><label>Faction</label><select data-field="faction">${r.factions.map((f) => `<option value="${esc(f.id)}" ${f.id === r.factionId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
-      <div class="field"><label>List</label><select data-field="variant">${r.variants.map((v) => `<option value="${esc(v.id)}" ${v.id === r.variantId ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
-      <p class="total" data-id="total"><b>${esc(r.listName)}:</b> ${esc(r.total)}</p>
-      ${r.rules.length ? `<h3>List rules</h3>${r.rules.map((l) => `<p class="small">${esc(l)}</p>`).join('')}` : ''}
-      <h3>Recruit</h3><div class="grid">${r.entries.map((e) => `<button data-do="add" data-id="${esc(e.id)}">${esc(e.name)} · ${esc(e.cost)} · ${esc(e.limit)}</button>`).join('')}</div>
-      ${r.models.length ? '<h3>Your warband</h3>' + r.models.map((m) => `<div class="row"><button class="grow ${m.selected ? 'on' : ''}" data-do="select" data-index="${m.index}">${m.selected ? '▶ ' : ''}${esc(m.title)} · ${esc(m.cost)}</button><button data-do="remove" data-index="${m.index}">Remove</button></div>`).join('') : ''}
-      ${r.selected < 0 ? '' :
-        `<h3>Battlekit: ${esc(r.selectedTitle)}</h3>` +
-        r.carried.map((c) => c.position < 0 ? `<p class="small">${esc(c.name)} · ${esc(c.cost)}</p>` : `<div><button data-do="unkit" data-index="${c.position}">Remove ${esc(c.name)} · ${esc(c.cost)}</button></div>`).join('') +
-        r.upgrades.map((u) => `<label class="check"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)} · ${esc(u.cost)}</label>`).join('') +
-        r.ammunition.map((a) => a.canChange ? `<div><button data-do="ammo" data-index="${a.index}">${esc(a.label)} (change)</button></div>` : `<p class="small">${esc(a.label)}</p>`).join('') +
-        (kit ? `<div class="grid">${kit}</div>` : '<p class="small">No battlekit for this model.</p>')}
-      <h3>Check</h3><div data-id="check">${(r.check.length ? r.check : ['Legal.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}${r.match.map((l) => `<p class="small">${esc(l)}</p>`).join('')}</div>
-      <h3>Save and load</h3>${Menu.b('Save roster', 'save', '', 'primary')}<p data-id="roster-note" class="note">${esc(this.rosterNote || r.message || '')}</p>
-      ${saved.length ? saved.map((n) => `<div class="row"><button class="grow" data-do="load" data-name="${esc(n)}">${esc(n)}</button><button data-do="delete" data-name="${esc(n)}">Delete</button></div>`).join('') : ''}`;
+    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, compact: compactRoster(), hiring: this.hiring });
   }
 
   // ---- events ----
@@ -293,6 +281,7 @@ export class Menu {
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
       case 'start': void this.begin(); break;
+      case 'hire': this.hiring = !this.hiring; this.draw(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
       case 'save': {
@@ -322,6 +311,7 @@ export class Menu {
     if (el instanceof HTMLInputElement && el.dataset.do === 'upgrade') { this.rosterNote = ''; this.act({ a: 'upgrade', id: el.dataset.id }); return; }
     const field = el.dataset.field;
     if (!field) return;
+    if (field === 'compact') { setCompactRoster((el as HTMLInputElement).checked); return; }
     if (this.screen === 'roster') {
       if (field === 'faction' || field === 'variant') { this.rosterNote = ''; this.act({ a: field, id: el.value }); }
       return;

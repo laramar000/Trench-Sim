@@ -68,10 +68,10 @@ export interface RosterView {
   variants: { id: string; name: string }[];
   rules: string[];
   entries: { id: string; name: string; cost: string; limit: string }[];
-  models: { index: number; title: string; cost: string; selected: boolean }[];
+  models: { index: number; title: string; cost: string; selected: boolean; unit: string; kit: string[]; abilities: { name: string; summary: string }[] }[];
   selected: number; selectedTitle: string | null;
   carried: { position: number; name: string; cost: string }[];
-  upgrades: { id: string; name: string; cost: string; bought: boolean }[];
+  upgrades: { id: string; name: string; cost: string; bought: boolean; rules: string }[];
   ammunition: { index: number; label: string; canChange: boolean }[];
   kit: { id: string; name: string; cost: string; rules: string }[];
   check: string[]; match: string[]; message: string | null; playable: boolean;

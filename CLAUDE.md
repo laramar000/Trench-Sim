@@ -1423,3 +1423,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   gone (hover says Tower/Wagon), Ichor/Crate labels, plain scenario names, published page offers the Fly server, rules and
   scenario dialogs without working notes. Then asked for a roster builder revamp with options to pick from: three mockups
   sent (A three columns, B light minimalist list, C figure cards with a kit tray); waiting for the pick. Do not build yet.
+- 2026-12-23, Jason picked the roster builder look: figure cards (`web/src/roster.ts`, portraits in `web/src/portraits.ts`)
+  is the normal one; the dark single list is "Compact roster builder" in the main Settings. Abilities are bold and
+  underlined with a tooltip (their `summary`); upgrades and kit have one too (`[data-tip]`, box `#rtip`). The match
+  screen's unit card has no ability tooltips yet.
