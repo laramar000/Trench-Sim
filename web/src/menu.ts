@@ -78,7 +78,7 @@ export class Menu {
 
   private home(): string {
     return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
-      <p class="small">${esc(this.info.version)} <button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
+      <p class="small"><button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
   }
 
   // The developer screen (the Godot client's "·" button): every scenario with the practice warbands, the server address, the saved seat.
@@ -116,16 +116,13 @@ export class Menu {
     const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
-      <h3>Hot-seat: both sides in this window</h3>
       <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
       <div class="field"><label>Map</label><select data-field="map"><option value="">${esc(this.info.defaultMap)}</option>${maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
       <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
-      <p class="small">Your own rosters come from Build Your Own Roster: both seats need one, each legal and playable. With rosters the match plays the scenario of the map chosen.</p>
       ${Menu.b('Start hot-seat', 'start', '', 'big primary', !blocked)}
       ${Menu.b('Online', 'go-online', '', 'big')}
-      <p class="${note ? 'bad' : ''}" data-id="play-note">${esc(note)}</p>
-      <p class="small">To play someone on another computer, use Play Online from the main menu.</p>`;
+      <p class="${note ? 'bad' : ''}" data-id="play-note">${esc(note)}</p>`;
   }
 
   // ---- online (P8) ----
@@ -135,14 +132,12 @@ export class Menu {
     const { waiting, mine, scenario, saved, verdict, choices } = bits;
     void verdict; void saved; void mine; void scenario; void choices;
     return `<div class="top">${Menu.b('Back', 'go-play')}</div><h2>Online</h2>
-      <p class="small">One player hosts and gives the code; the other connects with it. The server decides everything; this page only shows it.</p>
       <div class="field"><label>Server address</label><input data-field="url" value="${esc(mine.url)}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
-      <h3>Host a match</h3>
       <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(s.label)}</option>`).join('')}</select></div>
       <div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>${scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></div>
       ${Menu.b('Host a match', 'host', '', 'big primary', !waiting)}
-      ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Give this code to your opponent. The match starts when they join.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
+      ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Waiting for your opponent.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
       ${Menu.b('Connect', 'go-connect', '', 'big', !waiting)}
       <p class="${this.onlineNote ? 'bad' : ''}" data-id="online-note">${esc(this.onlineNote)}</p>`;
   }
@@ -151,11 +146,9 @@ export class Menu {
     const { waiting, mine, saved, verdict } = this.onlineBits();
     void saved; void verdict;
     return `<div class="top">${Menu.b('Back', 'go-online')}</div><h2>Connect</h2>
-      <p class="small">Put in the server address and the code your opponent gave you.</p>
       <div class="field"><label>Server address</label><input data-field="url" value="${esc(mine.url)}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
       ${(() => { const seat = waiting ? null : savedSeat(); return seat ? `<h3>Your last match</h3><p data-id="online-saved">Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.</p>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'big primary')} ${Menu.b('Forget it', 'forget-saved')}` : ''; })()}
-      <h3>Join a match</h3>
       <div class="field"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       ${Menu.b('Join', 'join', '', 'big primary', !waiting)}
       <p class="${this.onlineNote ? 'bad' : ''}" data-id="online-note">${esc(this.onlineNote)}</p>`;
@@ -244,26 +237,25 @@ export class Menu {
 
   private rosterScreen(): string {
     const r = this.roster!;
-    const kit = r.kit.map((k) => `<button data-do="kit" data-id="${esc(k.id)}" title="${esc(k.rules)}">Add ${esc(k.name)} · ${esc(k.cost)}</button>`).join('');
+    const kit = r.kit.map((k) => `<button data-do="kit" data-id="${esc(k.id)}" title="${esc(k.rules)}">${esc(k.name)} · ${esc(k.cost)}</button>`).join('');
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Build your own roster</h2>
-      <p class="small">${esc(r.source)}</p>
       <div class="field"><label>Warband name</label><input data-field="name" value="${esc(r.name)}" maxlength="60"></div>
       <div class="field"><label>Faction</label><select data-field="faction">${r.factions.map((f) => `<option value="${esc(f.id)}" ${f.id === r.factionId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></div>
       <div class="field"><label>List</label><select data-field="variant">${r.variants.map((v) => `<option value="${esc(v.id)}" ${v.id === r.variantId ? 'selected' : ''}>${esc(v.name)}</option>`).join('')}</select></div>
       <p class="total" data-id="total"><b>${esc(r.listName)}:</b> ${esc(r.total)}</p>
-      <h3>List rules</h3>${(r.rules.length ? r.rules : ['No special rules for this list.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}
-      <h3>Recruit</h3><div class="grid">${r.entries.map((e) => `<button data-do="add" data-id="${esc(e.id)}">Add ${esc(e.name)} · ${esc(e.cost)} · ${esc(e.limit)}</button>`).join('')}</div>
-      <h3>Your warband</h3>${r.models.length ? r.models.map((m) => `<div class="row"><button class="grow ${m.selected ? 'on' : ''}" data-do="select" data-index="${m.index}">${m.selected ? '▶ ' : ''}${esc(m.title)} · ${esc(m.cost)}</button><button data-do="remove" data-index="${m.index}">Remove</button></div>`).join('') : '<p class="small">No models yet. Recruit them above.</p>'}
-      <h3>Battlekit</h3>${r.selected < 0 ? '<p class="small">Choose a model in Your warband to give it battlekit.</p>' :
-        `<p><b>For ${esc(r.selectedTitle)}</b></p>` +
+      ${r.rules.length ? `<h3>List rules</h3>${r.rules.map((l) => `<p class="small">${esc(l)}</p>`).join('')}` : ''}
+      <h3>Recruit</h3><div class="grid">${r.entries.map((e) => `<button data-do="add" data-id="${esc(e.id)}">${esc(e.name)} · ${esc(e.cost)} · ${esc(e.limit)}</button>`).join('')}</div>
+      ${r.models.length ? '<h3>Your warband</h3>' + r.models.map((m) => `<div class="row"><button class="grow ${m.selected ? 'on' : ''}" data-do="select" data-index="${m.index}">${m.selected ? '▶ ' : ''}${esc(m.title)} · ${esc(m.cost)}</button><button data-do="remove" data-index="${m.index}">Remove</button></div>`).join('') : ''}
+      ${r.selected < 0 ? '' :
+        `<h3>Battlekit: ${esc(r.selectedTitle)}</h3>` +
         r.carried.map((c) => c.position < 0 ? `<p class="small">${esc(c.name)} · ${esc(c.cost)}</p>` : `<div><button data-do="unkit" data-index="${c.position}">Remove ${esc(c.name)} · ${esc(c.cost)}</button></div>`).join('') +
         r.upgrades.map((u) => `<label class="check"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)} · ${esc(u.cost)}</label>`).join('') +
         r.ammunition.map((a) => a.canChange ? `<div><button data-do="ammo" data-index="${a.index}">${esc(a.label)} (change)</button></div>` : `<p class="small">${esc(a.label)}</p>`).join('') +
-        (kit ? `<div class="grid">${kit}</div>` : '<p class="small">This model cannot be given battlekit.</p>')}
-      <h3>Check</h3><div data-id="check">${(r.check.length ? r.check : ['Legal, nothing to note.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}${r.match.map((l) => `<p class="small">${esc(l)}</p>`).join('')}</div>
+        (kit ? `<div class="grid">${kit}</div>` : '<p class="small">No battlekit for this model.</p>')}
+      <h3>Check</h3><div data-id="check">${(r.check.length ? r.check : ['Legal.']).map((l) => `<p class="small">${esc(l)}</p>`).join('')}${r.match.map((l) => `<p class="small">${esc(l)}</p>`).join('')}</div>
       <h3>Save and load</h3>${Menu.b('Save roster', 'save', '', 'primary')}<p data-id="roster-note" class="note">${esc(this.rosterNote || r.message || '')}</p>
-      <p class="small">Saved rosters in this browser:</p>${saved.length ? saved.map((n) => `<div class="row"><button class="grow" data-do="load" data-name="${esc(n)}">Load ${esc(n)}</button><button data-do="delete" data-name="${esc(n)}">Delete</button></div>`).join('') : '<p class="small">None yet.</p>'}`;
+      ${saved.length ? saved.map((n) => `<div class="row"><button class="grow" data-do="load" data-name="${esc(n)}">${esc(n)}</button><button data-do="delete" data-name="${esc(n)}">Delete</button></div>`).join('') : ''}`;
   }
 
   // ---- events ----

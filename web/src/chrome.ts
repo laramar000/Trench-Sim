@@ -83,7 +83,6 @@ export class Chrome {
     el('ic-scenario').classList.toggle('on', what === 'scenario');
     if (what === 'keys') this.buildKeys();
     if (what === 'rules') this.buildRules();
-    if (what === 'menu') this.buildKeys();
     if (what === 'scenario') this.refreshScenario();
   }
 
@@ -187,7 +186,7 @@ export class Chrome {
 
     // The unit card: a tab; opened (click or U) it holds the unit's lines.
     const refusal = !this.unitOpen && v.panel.refusal ? ` <span class="red">· ${esc(v.panel.refusal)}</span>` : '';
-    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab)}${refusal}`);
+    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab.replace(/ · Standing$/, ''))}${refusal}`);
     const card = el('card');
     const lines = this.unitOpen ? v.panel.lines.map((l, i) => `<div${i === 0 ? ' class="head"' : ''}>${esc(l)}</div>`).join('') : '';
     this.put('card', lines);
@@ -198,7 +197,7 @@ export class Chrome {
     const code = this.d.online() ? '<button data-go="copy">Copy code</button>' : '';
     const seat = !this.d.online() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
     this.put('menubody',
-      `<h4>All choices</h4>${hints || '<div class="none">No choices wait for you now.</div>'}${v.notYetOffered ? `<div class="none">${esc(v.notYetOffered)}</div>` : ''}` +
+      `${hints ? `<h4>All choices</h4>${hints}` : ''}` +
       `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button data-go="rules">Rules in this build (F1)</button><button id="tomenu" data-go="leave">Leave the match</button>`);
     if (this.open === 'scenario') this.refreshScenario();
   }
@@ -214,8 +213,6 @@ export class Chrome {
   private buildKeys(): void {
     if (this.keysBuilt) return;
     const data = JSON.parse(this.d.host.KeySheet()) as KeySheetData;
-    // The Menu's "Battlefield keys": the same list as plain text, each group in capitals.
-    el('battlekeystext').textContent = data.groups.map((g) => `${g.group.toUpperCase()}\n${g.entries.map((e) => `  ${e.keys.join(' / ')}: ${e.what}`).join('\n')}`).join('\n');
     el('keysbody').innerHTML = `<h3>${esc(data.title)}</h3><div class="cols">${data.groups.map((g) =>
       `<div class="group"><h4>${esc(g.group)}</h4>${g.entries.map((e) => `<div class="entry"><span class="keys">${e.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(e.what)}</span></div>`).join('')}</div>`).join('')}</div>`;
     this.keysBuilt = true;

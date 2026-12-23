@@ -56,8 +56,16 @@ export class Ui {
     this.last = v;
     // The top-left block (seat, turn, phase, objectives) and the status line under it; the top-centre block (whose move, VP): the Godot HUD's three places.
     const seat = v.seat ? `<span class="seat ${v.seat === 'A' ? 'one' : 'two'}">Seat ${v.seat}</span>` : '';
-    this.put('strip', `<b>Trenches</b> ${seat} <span>${esc(v.hud.left)}</span>` + (v.hud.status ? `<div class="statusline">${esc(v.hud.status)}</div>` : '') +
-      (v.activation ? `<div class="act">${esc(v.activation)}</div>` : '') + (v.pending ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
+    // Only what the table does not already show (the owner: every piece of on-screen text must fight for its existence):
+    // the seat badge replaces the seat's words, "Activation" and the activating model go without saying (ring and bar),
+    // and an objective is listed only once someone holds it.
+    const left = v.hud.left.split(' · ').filter((p) => p !== 'Activation' && !(v.seat && p.startsWith('['))).map((p) => {
+      if (!p.startsWith('objectives now:')) return p;
+      return [...p.matchAll(/(\S+) ([AB])(?= |$)/g)].map((m) => `${m[1]} ${m[2]}`).join(' ');
+    }).filter((p) => p).join(' · ');
+    const status = v.hud.status.split(' · ').filter((p) => !p.startsWith('activating ')).join(' · ');
+    this.put('strip', `${seat} <span>${esc(left)}</span>` + (status ? `<div class="statusline">${esc(status)}</div>` : '') +
+      (v.pending ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
     this.put('topcentre', v.hud.centre ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
@@ -83,7 +91,7 @@ export class Ui {
     if (v.preview) info.push(`<div class="${v.preview.legal ? 'good' : 'bad'}">${esc(v.preview.tag)}</div>`);
     if (v.mode !== 'None') for (const l of v.lines.slice(1)) info.push(`<div>${esc(l)}</div>`); // nothing being chosen: the unit tab alone, as in the Godot client
     if (v.notice) info.push(`<div class="bad">${esc(v.notice)}</div>`);
-    if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc keeps it going)</small></div>`);
+    if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc: stay)</small></div>`);
     this.put('info', info.join(''));
 
     const fb = v.feedback && !/^Done: bot\.?$/.test(v.feedback) ? `<span class="${v.feedbackKind === 'Accepted' ? 'good' : v.feedbackKind === 'Sending' ? '' : 'bad'}">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(v.feedback)}` : '';

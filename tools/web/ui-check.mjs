@@ -174,15 +174,13 @@ try {
     const after = parseFloat(getComputedStyle(q('menubody').querySelector('button')).fontSize);
     const box = q('contrastbox'); box.checked = true; box.dispatchEvent(new Event('change')); await pause(100);
     const contrast = document.body.classList.contains('contrast') && getComputedStyle(q('menupanel')).backgroundColor === 'rgb(0, 0, 0)';
-    const keysText = q('battlekeystext').textContent;
     box.checked = false; box.dispatchEvent(new Event('change')); size.value = '1'; size.dispatchEvent(new Event('change'));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
-    return { opened, before, after, contrast, keysText };
+    return { opened, before, after, contrast };
   });
   check('F1 opens the rules in this build, Esc closes it', rules.opened);
   check('text size 150% enlarges the text', rules.after > rules.before * 1.4, `${rules.before} -> ${rules.after}`);
   check('high contrast makes the panels solid black', rules.contrast);
-  check('the Menu lists the battlefield keys', /CAMERA/.test(rules.keysText) && /Shift\+F: reset the view/.test(rules.keysText), rules.keysText.slice(0, 80));
 
   // 3d. Sound (off until turned on; cues from the engine's events) and the interface scale.
   const sound = await page.evaluate(async () => {

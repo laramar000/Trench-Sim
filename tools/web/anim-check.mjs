@@ -105,7 +105,7 @@ try {
   check('a command finishes playback at once', cut.was && !cut.now, JSON.stringify(cut));
 
   // Off plays nothing: no beats that take time.
-  await page.selectOption('#anim', 'off');
+  await page.evaluate(() => { const s = document.getElementById('anim'); s.value = 'off'; s.dispatchEvent(new Event('change')); });
   const off = await page.evaluate(async () => {
     const t = window.trenches; let longest = 0;
     for (let i = 0; i < 12; i++) { await t.host.GameBot(1); const r = await t.act({ a: 'hover', x: 1, y: 1 }); void r; longest = Math.max(longest, t.board.animator.busy ? 1 : 0); }

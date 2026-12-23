@@ -59,9 +59,9 @@ try {
   await click('[data-do=go-home]');
   await click('[data-do=go-roster]');
   await click('[data-do=remove][data-index="0"]');
-  check('removing the model empties the warband', (await page.textContent('#menu')).includes('No models yet'));
+  check('removing the model empties the warband', await page.locator('[data-do=remove]').count() === 0);
   await click('[data-do=delete]');
-  check('a deleted roster leaves the list', !(await page.textContent('#menu')).includes('Load Iron Line'));
+  check('a deleted roster leaves the list', await page.locator('[data-do=load][data-name="Iron Line"]').count() === 0);
   await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
   await click('[data-do=save]');
   await page.fill('[data-field=name]', 'Mud Saints');
@@ -69,7 +69,7 @@ try {
   await page.reload();
   await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
   await click('[data-do=go-roster]');
-  check('saved rosters are still there after a reload', (await page.textContent('#menu')).includes('Load Iron Line') && (await page.textContent('#menu')).includes('Load Mud Saints'));
+  check('saved rosters are still there after a reload', await page.locator('[data-do=load][data-name="Iron Line"]').count() === 1 && await page.locator('[data-do=load][data-name="Mud Saints"]').count() === 1);
   await click('[data-do=load][data-name="Iron Line"]');
   check('loading brings the roster back', (await page.textContent('#menu')).includes('Loaded Iron Line') && (await page.inputValue('[data-field=name]')) === 'Iron Line');
   await click('[data-do=go-home]');

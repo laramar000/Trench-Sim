@@ -80,7 +80,7 @@ try {
     if (mine) {
       const s = await screenOf(mine.x, mine.y, 0.5); await page.mouse.click(s.x, s.y); await page.waitForTimeout(300);
       v = await view();
-      check('clicking a model chooses it and the unit tab names it', v.selected === mine.id && !/No unit/.test(v.panel.tab) && (await page.evaluate(() => document.getElementById('unittab').textContent)).includes(v.panel.tab), v.panel.tab);
+      check('clicking a model chooses it and the unit tab names it', v.selected === mine.id && !/No unit/.test(v.panel.tab) && (await page.evaluate(() => document.getElementById('unittab').textContent)).includes(v.panel.tab.replace(/ · Standing$/, '')), v.panel.tab);
       await page.click('#unittab'); await page.waitForTimeout(150);
       check('a click on the tab opens the unit card, and again closes it', (await page.evaluate(() => document.getElementById('card').style.display)) === 'block' && (await (async () => { await page.click('#unittab'); await page.waitForTimeout(150); return page.evaluate(() => document.getElementById('card').style.display); })()) === 'none');
       await page.keyboard.press('m'); await page.waitForTimeout(300);

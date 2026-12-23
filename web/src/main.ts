@@ -89,7 +89,7 @@ async function main(): Promise<void> {
     const t = v.preview?.target ?? null;
     if (t && t !== board.aimTarget) board.aimAt(aimShooter!, t);
     const n = legal.findIndex((x) => x.model === board.aimTarget);
-    aimhud.textContent = `Aim view · ${aimShooter!.toUpperCase()} at ${(board.aimTarget ?? '').toUpperCase()}${legal.length > 1 && n >= 0 ? ` (${n + 1} of ${legal.length})` : ''} · N / P, ← → or rest the pointer on one to change target · ${v.preview?.legal === false ? 'this shot is refused' : 'Space fires'} · Esc leaves`;
+    aimhud.textContent = `Aim view · ${aimShooter!.toUpperCase()} at ${(board.aimTarget ?? '').toUpperCase()}${legal.length > 1 && n >= 0 ? ` (${n + 1} of ${legal.length})` : ''} · ${v.preview?.legal === false ? 'refused' : 'Space fires'} · Esc leaves`;
   };
   const enterAim = async (): Promise<void> => {
     const v = view;
@@ -281,6 +281,8 @@ async function main(): Promise<void> {
     wakeLock = null;
   };
   autoBox.addEventListener('change', () => { if (autoBox.checked) void autoLoop(); });
+  // Auto-play is a developer's tool: its box shows only with ?dev or ?auto=1.
+  if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
   if (params.get('auto') === '1') { autoBox.checked = true; void autoLoop(); }
 
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };

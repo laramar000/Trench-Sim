@@ -1406,3 +1406,6 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 - 2026-12-22, Jason approved ("1") and it is committed: gas mask muzzles centred (rigid with the head), shoulder pads
   redone (rims, rivets, domed pads; 15 figures) and a new Lieutenant helmet (`officer_helm`: crested, brimmed, cheek
   plates, neck guard). The web page needs publishing again to show them (owner's call).
+- 2026-12-23: web page text trimmed to that rule (match strip, unit tab, Menu, menus, roster builder). Animations moved
+  into the Menu's Settings; Auto-play shows only with `?dev` or `?auto=1`. Online check draws twice a second (two
+  software-drawn tables were too slow). `scenarios-check.mjs` not run after the trim.
