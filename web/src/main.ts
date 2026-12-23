@@ -146,7 +146,7 @@ async function main(): Promise<void> {
     return null;
   };
   // Full plays everything twice as slowly as the engine plans it, so each step can be followed; Fast is the plan as it stands.
-  const applySpeed = (): void => { host.GameSpeed(speedChoice.value); board.animator.timeScale = speedChoice.value === 'full' ? 2 : 1; };
+  const applySpeed = (): void => { host.GameSpeed(speedChoice.value); board.animator.timeScale = speedChoice.value === 'full' ? 2 : 1; board.animator.idle = speedChoice.value === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
   // ---- online (P8): one seat on a hosted server ----
   let online = false;
   let waitToken = 0;

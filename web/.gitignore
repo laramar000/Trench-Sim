@@ -3,4 +3,5 @@ dist/
 public/wasm/
 public/content/
 public/assets
+public/sky/
 .wasm-publish/

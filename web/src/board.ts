@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Pieces, ladder, rough, ruin, sandbags, scenery, spread, tower as towerDress } from './dress';
+import { Pieces, ladder, modelled, rough, ruin, ruinBody, sandbags, spread, surroundings, tower as towerDress } from './dress';
+import { Kit } from './kit';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -7,8 +8,12 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import { psxMaterial } from './psx';
 import { Pipeline, SUN, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
+import { photographedSky, type Sky } from './sky';
+import { mud, mudMaterial } from './ground';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './animation';
+import { Weather } from './weather';
+import { weatherOn } from './store';
 import { Rig } from './rig';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
@@ -38,6 +43,8 @@ export class Board {
   private catalog: Catalog = { entries: {} };
   private readonly figures = new Map<string, Promise<THREE.Group | null>>();
   private content = new THREE.Group();
+  /** The modelled terrain pieces; null until loaded, or if the file is missing (then plain boxes are drawn). */
+  private kit: Kit | null = null;
   private sceneToken = 0;
   private readonly labels = new CSS2DRenderer();
   private readonly facing = new Map<string, number>();
@@ -45,6 +52,7 @@ export class Board {
   /** Every model drawn now, as the animator poses it. */
   private units = new Map<string, Unit>();
   readonly animator: Animator;
+  readonly weather: Weather;
   private scene: Scene | null = null;
   private readonly picks: { id: string; x: number; y: number; radius: number; standing: number }[] = [];
   private readonly ray = new THREE.Raycaster();
@@ -58,6 +66,10 @@ export class Board {
   private readonly sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
   private readonly pipeline: Pipeline;
   private environment: THREE.Texture | null = null;
+  /** The photographed sky, once it has loaded (High only); until then, or if it cannot, the generated one lights the table. */
+  private photo: Sky | null = null;
+  private photoAsked = false;
+  private highContrast = false;
   /** "High" graphics (docs/rendering.md); false is the look before it. */
   high = highGraphics();
 
@@ -76,6 +88,8 @@ export class Board {
     this.stage.add(this.sun, this.sun.target);
     this.stage.add(this.content);
     this.animator = new Animator(this.stage);
+    this.weather = new Weather(this.stage);
+    this.weather.enabled = weatherOn(this.high);
     const overlay = this.labels.domElement;
     overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
@@ -132,8 +146,10 @@ export class Board {
   }
 
   private draw(): void {
-    if (this.high) this.pipeline.render(this.stage, this.camera, this.animator.moving);
+    this.weather.frame(this.camera, this.renderer.getPixelRatio(), document.body.classList.contains('contrast'));
+    if (this.high) { this.pipeline.focus = this.focusAt(); this.pipeline.render(this.stage, this.camera, this.animator.moving); }
     else { this.renderer.setRenderTarget(null); this.renderer.render(this.stage, this.camera); }
+    this.weather.draw(this.renderer);
   }
 
   /** Lights, sky, shadows and tone mapping for the chosen graphics. */
@@ -146,7 +162,7 @@ export class Board {
     this.renderer.shadowMap.enabled = high;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.environment ??= high ? sky(this.renderer) : null;
-    this.stage.environment = high ? this.environment : null;
+    this.stage.environment = high ? this.photo?.environment ?? this.environment : null;
     this.stage.environmentIntensity = 0.85;
     this.ambient.intensity = high ? 0 : 1.6;
     this.sun.intensity = high ? 2.6 : 2.2;
@@ -154,7 +170,13 @@ export class Board {
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
-    this.stage.fog = high ? new THREE.FogExp2(0x4a3a2b, 0.0078) : new THREE.Fog(0x382b1f, 45, 170);
+    this.backdrop();
+    if (high && !this.photoAsked) {
+      this.photoAsked = true;
+      photographedSky(this.renderer, `${this.base}sky/overcast.hdr`, new THREE.Color(0x4a3a2b))
+        .then((photo) => { this.photo = photo; if (this.high) this.stage.environment = photo.environment; this.backdrop(); })
+        .catch((e) => console.warn('The photographed sky did not load; the generated one stays.', e));
+    }
     this.resize();
   }
 
@@ -175,6 +197,7 @@ export class Board {
   async setGraphics(high: boolean): Promise<void> {
     if (high === this.high) return;
     this.high = high;
+    this.weather.enabled = weatherOn(high);
     this.figures.clear();
     this.look();
     if (this.scene) await this.show(this.scene);
@@ -206,6 +229,7 @@ export class Board {
 
   async load(): Promise<void> {
     this.catalog = await (await fetch(`${this.base}assets/catalog.json`)).json() as Catalog;
+    this.kit = await Kit.load(`${this.base}assets/terrain/kit.glb`);
   }
 
   resize(): void {
@@ -338,7 +362,7 @@ export class Board {
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
-    group.add(scenery(scene.width, scene.depth));
+    group.add(surroundings(this.kit, scene.width, scene.depth, this.high ? () => mudMaterial(mud(32, 32, true), 1) : null));
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
@@ -354,6 +378,7 @@ export class Board {
     if (token !== this.sceneToken) return;
     if (this.high) upgrade(group);
     this.sunOver(scene);
+    this.weather.round(scene.width, scene.depth);
     this.stage.remove(this.content);
     this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -533,6 +558,13 @@ export class Board {
   /** The shooter stays in the picture at the edge of the frame; it is only hidden while the camera is still inside it, so it never blocks the view. */
   private showShooter(on: boolean): void { const u = this.aim ? this.units.get(this.aim.shooter) : null; if (u) u.group.visible = on; }
 
+  /** High's soft focus while aiming: how far along the view the target stands. */
+  private focusAt(): number | null {
+    const z = this.aim && this.units.get(this.aim.target);
+    if (!z) return null;
+    return new THREE.Vector3(z.x, z.standing + 0.06 + z.tall * 0.55, z.y).sub(this.camera.position).dot(this.camera.getWorldDirection(new THREE.Vector3()));
+  }
+
   /** The cross-hair on the target's chest while aiming. */
   private aimReticle(): void {
     if (!this.aim) return;
@@ -551,7 +583,14 @@ export class Board {
   }
 
   /** High contrast draws black behind the table, as the Godot client does. */
-  setHighContrast(on: boolean): void { this.stage.background = new THREE.Color(on ? 0x000000 : 0x382b1f); this.stage.fog = new THREE.Fog(on ? 0x000000 : 0x382b1f, 45, 170); }
+  setHighContrast(on: boolean): void { this.highContrast = on; this.backdrop(); }
+
+  /** What is behind the table and the haze toward it. */
+  private backdrop(): void {
+    const on = this.highContrast, flat = on ? 0x000000 : 0x382b1f;
+    this.stage.background = !on && this.high && this.photo ? this.photo.background : new THREE.Color(flat);
+    this.stage.fog = !on && this.high ? new THREE.FogExp2(0x4a3a2b, 0.0078) : new THREE.Fog(flat, 45, 170);
+  }
 
   /** The selected ring breathes and the active model's rim glows, slowly (decoration). */
   private pulse(): void {
@@ -659,15 +698,25 @@ export class Board {
     }
     const file = this.fileOf('ground');
     const texture = file ? await this.texture(`${this.base}assets/${file}`) : null;
-    const make = (positions: number[], colour: number) => {
+    const make = (positions: number[], colour: number): THREE.Mesh => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / 6, (positions[i * 3 + 2] + positions[i * 3 + 1]) / 6]).flat(), 2));
       g.computeVertexNormals();
       return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? new THREE.Color(colour) : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
-    if (tops.length) { const t = make(tops, 0xffffff); this.surfaces.push(t); group.add(t); }
-    if (floors.length) { const f = make(floors, 0x8a7a60); this.surfaces.push(f); group.add(f); }
+    // High: one mud picture over the whole table (ruts and puddles), laid by table position.
+    const table = this.high ? mud(scene.width, scene.depth) : null;
+    const laid = (positions: number[], colour: number, shade: number) => {
+      const mesh = make(positions, colour);
+      if (!table) return mesh;
+      const at = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv');
+      for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / scene.width, 1 - at.getZ(i) / scene.depth);
+      mesh.material = mudMaterial(table, shade);
+      return mesh;
+    };
+    if (tops.length) { const t = laid(tops, 0xffffff, 1); this.surfaces.push(t); group.add(t); }
+    if (floors.length) { const f = laid(floors, 0x8a7a60, 0.6); this.surfaces.push(f); group.add(f); }
     if (walls.length) group.add(make(walls, 0x6a5a44));
   }
 
@@ -713,8 +762,16 @@ export class Board {
     const roll = spread(t.id);
     const pieces = new Pieces(roll);
     const bags: THREE.Matrix4[] = [];
+    const built = this.kit && !trench && !t.smoke ? modelled(this.kit, t, top) : null;
+    if (built) group.add(built);
     for (const part of t.parts as Rect[]) {
       if (trench) continue;   // a pit is cut into the ground
+      if (built) {
+        // The same boxes for the pointer to land on, not drawn.
+        const body = tower ? { core: top, inset: 0.1 } : t.profile === 'wall' ? ruinBody(part, top) : { core: top, inset: 0 };
+        solid(part, body.core, body.inset, false);
+        continue;
+      }
       if (t.smoke) solid(part, top, 0, true);
       else if (tower) { solid(part, top, 0.1, true); towerDress(pieces, roll, part, top, t.ladders); }
       else if (t.profile === 'wall') { const r = ruin(pieces, roll, part, top); solid(part, r.core, r.inset, true); }
@@ -728,7 +785,7 @@ export class Board {
       }
     }
     // Ladders: two rails and rungs on the side the rules climb at.
-    for (const l of t.ladders) ladder(pieces, t.area, l.at, top);
+    if (!built) for (const l of t.ladders) ladder(pieces, t.area, l.at, top);
     const dressing = pieces.mesh();
     if (dressing) group.add(dressing);
     if (bags.length) {
@@ -740,7 +797,7 @@ export class Board {
     if (t.objective) {
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0xe8c44a, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2;
-      ring.position.set(t.area.centreX, top + (tower ? 0.2 : 0.05), t.area.centreY);
+      ring.position.set(t.area.centreX, built && !tower && t.profile !== 'wall' ? 0.1 : top + (tower ? 0.2 : 0.05), t.area.centreY);
       group.add(ring);
       const seat = t.controller === 'one' ? ' A' : t.controller === 'two' ? ' B' : '';
       this.label(group, `◆${t.id.replace(/^obj-/, '')}${seat}`, t.area.centreX, top + 0.8, t.area.centreY, 'tag objective');
@@ -832,7 +889,7 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy) : null, frames: null, fallen: !onTable });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, frames: null, fallen: !onTable });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

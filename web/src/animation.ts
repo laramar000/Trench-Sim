@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { WALK, type Rig } from './rig';
+import type { Rig } from './rig';
+import { STEP, actOf, type Act, type Walk } from './motions';
+import { burst, flameJet, setAge, type RecipeName } from './effects';
 
 // What the battlefield plays for the new events of an update (web P5). The rules engine's own Choreography (Client.Core)
 // decides which beats there are and when; this file only draws them: glides, turns, lunges, flinches, falls and the
@@ -25,6 +27,25 @@ export interface Unit {
 
 interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null }
 
+const BLASTS = new Set(['Explosion', 'MineBlast', 'MartyrBlast']);
+// The flash at the muzzle: three crossed painted tongues, pointing forward (+x).
+let flashShape: THREE.BufferGeometry | null = null, flashPaint: THREE.DataTexture | null = null;
+function flashParts(): [THREE.BufferGeometry, THREE.DataTexture] {
+  if (!flashShape) flashShape = new THREE.PlaneGeometry(1.9, 0.8).translate(0.75, 0, 0);
+  if (!flashPaint) {
+    const w = 24, h = 12, data = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const along = (x + 0.5) / w, across = Math.abs((y + 0.5) / h * 2 - 1);
+      const width = Math.sin(Math.PI * Math.min(1, 0.12 + along * 0.95)) * (1 - along * 0.45) + ((x * 7 + y * 3) % 5 === 0 ? 0.18 : 0);
+      const i = (y * w + x) * 4, hot = across < width * 0.4 && along < 0.65;
+      data.set([255, hot ? 250 : 190, hot ? 220 : 90, across < width ? (hot ? 255 : 190) : 0], i);
+    }
+    flashPaint = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+    flashPaint.colorSpace = THREE.SRGBColorSpace;
+    flashPaint.needsUpdate = true;
+  }
+  return [flashShape, flashPaint];
+}
 const POSING = new Set(['Glide', 'Flinch', 'Turn', 'Lunge', 'Lean', 'Fall', 'Rise', 'Casualty', 'Recoil', 'Wound', 'Brace', 'DigIn', 'Rally', 'Reach']);
 const ease = (p: number) => p * p * (3 - 2 * p);
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p));
@@ -50,6 +71,16 @@ export class Animator {
   /** One light for every muzzle flash (always in the scene, so no shader is rebuilt when a shot is fired). */
   private readonly glow = new THREE.PointLight(0xffc060, 0, 7, 1.6);
   private readonly posed = new Map<string, string>();
+  /** The hand-made motions under way or to come (aim and fire, blow, throw), by model; they settle a little after their beat. */
+  private readonly acts = new Map<string, Act[]>();
+  /** Whether resting figures breathe (Full only), and whose turn it is: a third of them each frame. */
+  get idle(): boolean { return this.breathing; }
+  set idle(on: boolean) {
+    if (this.breathing && !on) for (const u of this.units.values()) if (u.rig && this.posed.get(u.id) === 'breath') { u.rig.reset(); this.posed.set(u.id, 'rest'); }
+    this.breathing = on;
+  }
+  private breathing = false;
+  private turnOf = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
   stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0, falls: 0, walks: 0 };
 
@@ -64,7 +95,7 @@ export class Animator {
   get busy(): boolean { return this.live.length > 0 && this.now() < this.end; }
 
   /** Anything on the table still changing (for the High graphics, which redraw shadows and motion only then). */
-  get moving(): boolean { return this.live.length > 0 || this.extras.length > 0 || this.fx.children.length > 0; }
+  get moving(): boolean { return this.live.length > 0 || this.acts.size > 0 || this.extras.length > 0 || this.fx.children.length > 0; }
 
   /** Takes the beats of an update, after whatever still plays (or now, if nothing does). */
   schedule(anim: AnimIn | undefined): void {
@@ -77,6 +108,8 @@ export class Animator {
     for (const b of anim.beats) {
       const seconds = b.seconds * k;
       this.live.push({ ...b, seconds, start: b.start * k, t0: start + b.start * k, t1: start + b.start * k + seconds, spawned: false, fx: null });
+      const act = actOf(this.live[this.live.length - 1], b.seconds, start);
+      if (act) this.acts.set(b.model, [...(this.acts.get(b.model) ?? []), act]);
     }
     this.end = Math.max(this.end, start + anim.length * k);
     this.stats.scheduled += anim.beats.length;
@@ -85,13 +118,16 @@ export class Animator {
   /** The units a redraw made: poses are applied at once, so the first frame never shows the finished picture. */
   bind(units: Map<string, Unit>): void {
     this.units = units;
+    this.posed.clear();
     this.apply();
+    this.breathe(true);
   }
 
   /** Everything finished at once (a command sent, a new match, a catch-up): effects gone, models at rest. */
   finish(): void {
     if (this.live.length > 0) this.stats.skipped++;
     this.live = [];
+    this.acts.clear();
     this.end = this.now();
     this.shownYaw.clear();
     this.clearEffects();
@@ -108,9 +144,33 @@ export class Animator {
 
   /** Called every frame. */
   frame(): void {
-    if (this.live.length === 0 && this.extras.length === 0 && this.fx.children.length === 0) return;
+    this.breathe(false);
+    if (this.live.length === 0 && this.acts.size === 0 && this.extras.length === 0 && this.fx.children.length === 0) return;
     this.apply();
     this.tickExtras(this.now());
+  }
+
+  /** Resting figures breathe: a third of them each frame (all of them after a redraw, so none jumps). */
+  private breathe(all: boolean): void {
+    if (!this.idle) return;
+    this.turnOf = (this.turnOf + 1) % 3;
+    let i = 0;
+    const t = this.now();
+    for (const u of this.units.values()) {
+      if ((i++ % 3 !== this.turnOf && !all) || !u.rig || u.lying) continue;
+      const state = this.posed.get(u.id);
+      if (state !== undefined && state !== 'rest' && state !== 'breath') continue;
+      u.rig.mover.pose(t, null, [], this.breath(u, t));
+      this.posed.set(u.id, 'breath');
+    }
+  }
+
+  /** Where a figure is in its breath (each at its own pace); 0: it holds still. */
+  private breath(u: Unit, t: number): number {
+    if (!this.idle) return 0;
+    let own = 0;
+    for (let i = 0; i < u.id.length; i++) own = (own * 31 + u.id.charCodeAt(i)) % 97;
+    return t * (1.5 + own * 0.004) + own;
   }
 
   private clearEffects(): void {
@@ -139,6 +199,7 @@ export class Animator {
       if (!list) byModel.set(b.model, list = []);
       list.push(b);
     }
+    for (const [id, acts] of this.acts) { const left = acts.filter((a) => t < a.t1); if (left.length === 0) this.acts.delete(id); else if (left.length < acts.length) this.acts.set(id, left); }
     for (const u of this.units.values()) this.pose(u, byModel.get(u.id) ?? [], t);
     for (const b of this.live) this.effect(b, t);
     // Finished beats leave; a model's last pose then is its rest.
@@ -146,7 +207,7 @@ export class Animator {
     for (const b of this.live) {
       if (t >= b.t1 && (b.spawned || POSING.has(b.kind))) {
         this.stats.finished++;
-        if (b.kind === 'MuzzleFlash') this.glow.intensity = 0;
+        if (b.kind === 'MuzzleFlash' || BLASTS.has(b.kind)) this.glow.intensity = 0;
         if (b.fx) { this.fx.remove(b.fx); b.fx = null; }
       } else if (t >= b.t1 && !b.spawned) {
         // An effect whose time passed unseen (a slow frame): never drawn, simply over.
@@ -160,7 +221,7 @@ export class Animator {
   private pose(u: Unit, beats: Live[], t: number): void {
     let x = u.x, y = u.y, yaw = this.shownYaw.get(u.id) ?? u.yaw, tilt = u.lying ? 1 : 0, pitch = 0, crouch = 1;
     let dx = 0, dz = 0;
-    let walk: { phase: number; weight: number } | null = null, ragBeat: Live | null = null;
+    let walk: Walk | null = null, ragBeat: Live | null = null;
     const firstGlide = beats.find((b) => b.kind === 'Glide' && b.from);
     if (firstGlide?.from) { x = firstGlide.from.x; y = firstGlide.from.y; }
     const toward = (other: string | null, at: { x: number; y: number } | null) => {
@@ -178,13 +239,13 @@ export class Animator {
             const at = pointAlong(way, ease(p));
             x = at.x; y = at.y;
             if (u.rig) {
-              // Walk cycle: a step every 0.55 of the figure's height along the way, at most 7 a second; fades in and out.
+              // The stride: a step every 0.55 of the figure's height along the way, at most 7 a second; fades in and out.
               let length = 0;
               for (let i = 1; i < way.length; i++) length += Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y);
-              const steps = length / (WALK.stepLength * u.tall), rate = steps / Math.max(b.seconds, 1e-6);
-              const slow = rate > WALK.maxStepsPerSecond ? WALK.maxStepsPerSecond / rate : 1;
+              const steps = length / (STEP.length * u.tall), rate = steps / Math.max(b.seconds, 1e-6);
+              const slow = rate > STEP.most ? STEP.most / rate : 1;
               const edge = Math.min(p, 1 - p) / 0.15;
-              walk = { phase: Math.PI * steps * ease(p) * slow, weight: ease(Math.min(1, edge)) };
+              walk = { phase: Math.PI * steps * ease(p) * slow, weight: ease(Math.min(1, edge)), run: b.charging ? 1 : 0.4 };
             }
           }
           break;
@@ -246,15 +307,22 @@ export class Animator {
       // A figure with a skeleton goes limp by its ragdoll (or walks); it never tips over as one piece.
       u.copy.rotation.x = 0;
       u.copy.position.set(0, u.standY, 0);
-      const key = walk ? `w${Math.round(walk.phase * 40)}:${Math.round(walk.weight * 20)}` : tilt > 0 ? `f${Math.round(tilt * 400)}:${u.frames ? 1 : 0}` : 'rest';
-      if (this.posed.get(u.id) !== key) {
+      const acts = this.acts.get(u.id)?.some((a) => t > a.t0) ? this.acts.get(u.id) : undefined;
+      if ((walk || acts) && tilt === 0) {
+        u.rig.mover.pose(t, walk, acts ?? [], this.breath(u, t));
+        this.posed.set(u.id, 'moving');
+        if (walk) this.stats.walks++;
+        return;
+      }
+      const key = tilt > 0 ? `f${Math.round(tilt * 400)}:${u.frames ? 1 : 0}` : 'rest';
+      if (this.posed.get(u.id) !== key && !(key === 'rest' && this.idle && this.posed.get(u.id) === 'breath')) {
         this.posed.set(u.id, key);
-        if (walk && tilt === 0) { u.rig.poseWalk(walk.phase, walk.weight); this.stats.walks++; }
-        else if (tilt > 0) {
+        if (tilt > 0) {
           u.group.updateWorldMatrix(true, true);
           u.frames ??= this.fallOf(u, ragBeat);
           if (u.frames) u.rig.poseFrames(u.frames, tilt); else { u.rig.reset(); u.copy.rotation.x = -Math.PI / 2 * tilt; u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt; u.copy.position.z = u.lyingZ * tilt; }
-        } else u.rig.reset();
+        } else if (this.idle) { u.rig.mover.pose(t, null, [], this.breath(u, t)); this.posed.set(u.id, 'breath'); }
+        else u.rig.reset();
       }
     } else {
       u.copy.rotation.x = -Math.PI / 2 * tilt;
@@ -297,11 +365,8 @@ export class Animator {
   /** What a shot leaves: a puff of smoke that drifts up and a brass case thrown out to the side that falls. */
   private afterShot(at: THREE.Vector3, yaw: number, b: Live): void {
     const t = this.now();
-    const smoke = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xb8b2a4, transparent: true, opacity: 0, depthWrite: false }));
-    smoke.position.copy(at);
-    this.fx.add(smoke);
-    const s0 = at.clone();
-    this.extras.push({ obj: smoke, t0: t, t1: t + 0.9 * this.timeScale, step: (o, p) => { o.position.set(s0.x, s0.y + 0.5 * p, s0.z); o.scale.setScalar(0.05 + 0.16 * p); ((o as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.35 * (1 - p) * Math.min(1, p * 8); } });
+    this.linger('muzzleSparks', at, 0.22);
+    this.linger('gunSmoke', at, 0.9);
     const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 5), new THREE.MeshBasicMaterial({ color: 0xd8b04a }));
     casing.position.copy(at);
     this.fx.add(casing);
@@ -310,10 +375,21 @@ export class Animator {
     this.extras.push({ obj: casing, t0: t + 0.03 * this.timeScale, t1: t + 0.6 * this.timeScale, step: (o, p) => { o.position.set(at.x + dx * p, Math.max(0.05, at.y + 0.5 * p - 3.2 * p * p), at.z + dz * p); o.rotation.set(p * 14, 0, p * 9); } });
   }
 
+  /** A burst that plays on its own clock and may outlive the beat that made it (times are Fast seconds). */
+  private linger(name: RecipeName, at: THREE.Vector3, seconds: number, size = 1, delay = 0): void {
+    const t = this.now() + delay * this.timeScale;
+    const o = burst(name, at, size);
+    this.fx.add(o);
+    this.extras.push({ obj: o, t0: t, t1: t + seconds * this.timeScale, step: setAge });
+  }
+
   /** Where a shot leaves the gun: at shoulder height, out in front of the firer toward its target. */
   private muzzle(id: string, toward: string | null, at: { x: number; y: number } | null): THREE.Vector3 | null {
     const u = this.units.get(id);
     if (!u) return null;
+    // An aimed gun fires from its own muzzle.
+    const t = this.now(), aimed = u.rig && this.acts.get(id)?.some((a) => a.kind === 'shoot' && t >= a.hit - 0.02 && t < a.t1) ? u.rig.mover.muzzle() : null;
+    if (aimed) return aimed;
     const o = toward ? this.units.get(toward) : undefined;
     const tx = o ? o.x : at?.x, ty = o ? o.y : at?.y;
     let dx = Math.sin(u.pivot.rotation.y), dz = Math.cos(u.pivot.rotation.y);
@@ -349,18 +425,16 @@ export class Animator {
   }
 
   private make(b: Live): THREE.Object3D | null {
-    const mat = (colour: number, opacity = 0.7) => new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity, depthWrite: false });
-    const ball = (colour: number) => new THREE.Mesh(new THREE.SphereGeometry(1, 10, 8), mat(colour));
+    const ball = (colour: number) => new THREE.Mesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: colour }));
     const spot = b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : this.chest(b.model);
     switch (b.kind) {
       case 'MuzzleFlash': {
         // A star of three crossed flashes and a hot core at the muzzle, a puff of smoke and a spent case that leave behind.
         const g = new THREE.Group();
         const c = this.muzzle(b.model, b.other, b.at);
-        const flash = new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-        for (let i = 0; i < 3; i++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.2), flash); q.rotation.x = (i * Math.PI) / 3; g.add(q); }
-        const core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), new THREE.MeshBasicMaterial({ color: 0xfff6d0, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending }));
-        g.add(core);
+        const [shape, paint] = flashParts();
+        const flash = new THREE.MeshBasicMaterial({ map: paint, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+        for (let i = 0; i < 3; i++) { const q = new THREE.Mesh(shape, flash); q.rotation.x = (i * Math.PI) / 3; g.add(q); }
         if (c) {
           g.position.copy(c);
           const o = b.other ? this.units.get(b.other) : undefined, tx = o ? o.x : b.at?.x, ty = o ? o.y : b.at?.y;
@@ -375,29 +449,41 @@ export class Animator {
         m.visible = false;
         return m;
       }
-      case 'Flame': {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, 1, 8), new THREE.MeshBasicMaterial({ color: 0xff7a2a, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
-        m.visible = false;
-        return m;
+      case 'Flame': { const jet = flameJet(); jet.visible = false; return jet; }
+      case 'HitPuff': return this.spatter('blood', this.chest(b.model));
+      case 'DirtPuff': return this.spatter('dirt', this.chest(b.model));
+      case 'Strike': return this.spatter('clash', this.chest(b.model));
+      case 'Impact': { const c = this.chest(b.model); if (c) c.y = (this.units.get(b.model)?.standing ?? 0) + 0.15; return this.spatter('dust', c); }
+      case 'Explosion': case 'MineBlast': case 'MartyrBlast': {
+        // The flash, fire and sparks belong to the beat; debris and rolling smoke play on after it.
+        const at = spot ?? new THREE.Vector3();
+        const size = Math.max(0.6, b.size * 0.8) * (b.kind === 'MineBlast' ? 0.85 : 1);
+        this.glow.position.copy(at).y += 0.6;
+        this.linger('debris', at, b.kind === 'MineBlast' ? 1 : 0.85, size);
+        this.linger('rolling', at, 1.1, size);
+        return this.spatter('blastFlash', at, size);
       }
-      case 'HitPuff': { const m = ball(0xa81e1e); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
-      case 'DirtPuff': { const m = ball(0x7a6040); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
-      case 'Strike': { const m = ball(0xf2ead8); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
-      case 'Impact': { const m = ball(0xc8b890); const c = this.chest(b.model); if (c) { c.y = (this.units.get(b.model)?.standing ?? 0) + 0.2; m.position.copy(c); } return m; }
-      case 'Explosion': case 'MineBlast': case 'MartyrBlast': { const m = ball(0xffa030); if (spot) m.position.copy(spot); return m; }
       case 'Lob': return ball(0x2a2a22);
       case 'Scatter': return ball(0x3a3a2a);
-      case 'Dust': { const m = ball(0xa89878); if (spot) m.position.copy(spot); return m; }
-      case 'Shrapnel': { const m = ball(0x8a8a8a); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
-      case 'Gas': { const m = ball(0x8aaa3a); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
-      case 'Fire': { const m = ball(0xff6a20); const c = this.chest(b.model); if (c) m.position.copy(c); return m; }
+      case 'Dust': return this.spatter('dust', spot);
+      case 'Shrapnel': return this.spatter('shrapnel', this.chest(b.model));
+      case 'Gas': return this.spatter('gas', this.chest(b.model));
+      case 'Fire': {
+        const c = this.chest(b.model);
+        if (!c) return null;
+        c.y -= 0.45;
+        this.linger('burnSmoke', c, 1.1);
+        return this.spatter('burning', c);
+      }
       default: return null;
     }
   }
 
+  private spatter(name: RecipeName, at: THREE.Vector3 | null, size = 1): THREE.Object3D | null {
+    return at ? burst(name, at, size) : null;
+  }
+
   private update(b: Live, o: THREE.Object3D, p: number): void {
-    const fade = (alpha: number) => { ((o as THREE.Mesh).material as THREE.Material).opacity = alpha; };
-    const grow = (from: number, to: number) => o.scale.setScalar(from + (to - from) * ease(p));
     switch (b.kind) {
       case 'MuzzleFlash': {
         // Brightest at once, gone in a blink; the light goes with it.
@@ -411,17 +497,12 @@ export class Animator {
         const a = b.kind === 'Tracer' ? this.muzzle(b.model, b.other, b.at) : this.chest(b.model);
         const z = a ? (b.kind === 'Tracer' ? this.shotEnd(b, a) : this.chest(b.other)) : null;
         if (!a || !z) break;
-        // A bullet is a short bright streak at speed; a jet of flame is a long fat one that thickens as it spreads.
-        const length = a.distanceTo(z), tail = b.kind === 'Flame' ? 0.6 : Math.min(0.5, 1.8 / Math.max(length, 0.5));
-        this.bolt(a, z, p, Math.max(0, p - tail), o);
-        if (b.kind === 'Flame') o.scale.x = o.scale.z = 1 + 2.5 * p;
+        // A bullet is a short bright streak at speed; a jet of flame is painted tongues rolling out to the target.
+        const length = a.distanceTo(z), tail = Math.min(0.5, 1.8 / Math.max(length, 0.5));
+        if (b.kind === 'Tracer') this.bolt(a, z, p, Math.max(0, p - tail), o);
+        else { o.visible = true; o.position.copy(a); o.lookAt(z); o.scale.set(1, 1, length); setAge(o, p); }
         break;
       }
-      case 'HitPuff': grow(0.15, 0.4); fade(0.5 * (1 - p)); (o as THREE.Mesh).position.y += 0.002; break;
-      case 'DirtPuff': grow(0.15, 0.4); fade(0.5 * (1 - p)); break;
-      case 'Strike': grow(0.2, 0.35); fade(0.5 * (1 - p)); break;
-      case 'Impact': grow(0.2, 0.45); fade(0.45 * (1 - p)); break;
-      case 'Explosion': case 'MineBlast': case 'MartyrBlast': grow(0.2, Math.max(0.6, b.size * 0.8)); fade(0.55 * (1 - p * p)); break;
       case 'Lob': case 'Scatter': {
         const a = b.kind === 'Lob' ? this.chest(b.model) : b.from ? new THREE.Vector3(b.from.x, 0.3, b.from.y) : null;
         const z = b.kind === 'Lob' ? (b.other ? this.chest(b.other) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null;
@@ -431,9 +512,11 @@ export class Animator {
         o.scale.setScalar(0.14);
         break;
       }
-      case 'Dust': grow(0.2, 0.7); fade(0.4 * (1 - p)); break;
-      case 'Shrapnel': case 'Gas': case 'Fire': grow(0.3, b.kind === 'Gas' ? 0.9 : 0.6); fade(0.45 * (1 - p)); o.position.y += 0.004; break;
-      default: break;
+      case 'Explosion': case 'MineBlast': case 'MartyrBlast':
+        setAge(o, p);
+        this.glow.intensity = 14 * Math.max(0, 1 - p * 3);
+        break;
+      default: setAge(o, p); break;
     }
   }
 }

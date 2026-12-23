@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { Mover } from './motions';
 
-// A figure's 16-bone skeleton, posed from a ragdoll fall or a walk cycle (a port of client/scripts/BoardView.Ragdoll.cs:
-// PoseRig and PoseWalk). Display only: the fall's joint frames come from the same Client.Core solver the desktop uses.
+// A figure's 16-bone skeleton, posed from a ragdoll fall (a port of client/scripts/BoardView.Ragdoll.cs: PoseRig) or by the
+// hand-made motions in motions.ts. Display only: the fall's joint frames come from the same Client.Core solver the desktop uses.
 
 // The skeleton's bone for each ragdoll joint (Client.Core.RagdollJoint's order).
 const JOINT_BONES = ['pelvis', 'head', 'headtip', 'upperarm.L', 'upperarm.R', 'lowerarm.L', 'lowerarm.R', 'hand.L', 'hand.R',
@@ -11,8 +12,6 @@ export const JOINTS = 15;
 
 // three.js drops the characters it reserves from a node's name ("upperarm.L" becomes "upperarmL").
 const plain = (name: string) => name.replace(/[.\[\]:/\\]/g, '').replace(/\s+/g, '_');
-
-export const WALK = { swing: 26, knee: 38, sway: 6, stepLength: 0.55, maxStepsPerSecond: 7 };
 
 const v = () => new THREE.Vector3();
 
@@ -27,8 +26,11 @@ export class Rig {
   /** Each bone's rest pose in the space of the node that holds the skeleton. */
   private readonly restGlobal: { p: THREE.Vector3; q: THREE.Quaternion }[];
   private readonly space: THREE.Object3D;
+  /** The hand-made motions, for this figure's build and what it carries. */
+  readonly mover: Mover;
+  private pending: ({ q: THREE.Quaternion; p: THREE.Vector3 } | null)[] = [];
 
-  private constructor(bones: THREE.Bone[], joint: number[], chest: number) {
+  private constructor(bones: THREE.Bone[], joint: number[], chest: number, figure: THREE.Object3D, file: string) {
     this.bones = bones;
     this.joint = joint;
     this.chest = chest;
@@ -43,16 +45,17 @@ export class Rig {
       this.restGlobal[i].q.copy(up ? up.q.clone().multiply(r.q) : r.q);
       this.restGlobal[i].p.copy(up ? r.p.clone().applyQuaternion(up.q).multiply(v().set(1, 1, 1)).add(up.p) : r.p);
     }
+    this.mover = new Mover(this, figure, file);
   }
 
   /** The rig of a figure (a clone with its bones), or null when it has no ragdoll skeleton. */
-  static of(figure: THREE.Object3D): Rig | null {
+  static of(figure: THREE.Object3D, file = ''): Rig | null {
     const bones: THREE.Bone[] = [];
     figure.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o as THREE.Bone); });
     if (bones.length === 0) return null;
     const find = (name: string) => bones.findIndex((b) => plain(b.name) === plain(name));
     const joint = JOINT_BONES.map(find), chest = find('chest');
-    return joint.some((i) => i < 0) || chest < 0 ? null : new Rig(bones, joint, chest);
+    return joint.some((i) => i < 0) || chest < 0 ? null : new Rig(bones, joint, chest, figure, file);
   }
 
   /** Every bone back at its rest pose. */
@@ -115,30 +118,21 @@ export class Rig {
     this.apply(pose);
   }
 
-  /** The walk cycle: each leg swings from the hip, opposite to the other, its knee bending as it comes forward; the chest
-   *  twists a little against the stride. phase is the distance walked, weight fades it in and out. */
-  poseWalk(phase: number, weight: number): void {
-    const pose = this.bones.map((_, i) => ({ q: this.restGlobal[i].q.clone(), p: this.restGlobal[i].p.clone() }));
-    const bone = (j: number) => this.joint[j];
-    const side = pose[bone(J.HipL)].p.clone().sub(pose[bone(J.HipR)].p);
-    if (side.lengthSq() < 1e-10) { this.reset(); return; }
-    side.normalize();
-    const under = (b: number, top: number) => { for (let i = b; i >= 0; i = this.parent[i]) if (i === top) return true; return false; };
-    const turn = (top: number, at: THREE.Vector3, q: THREE.Quaternion) => {
-      for (let b = 0; b < this.bones.length; b++) {
-        if (!under(b, top)) continue;
-        pose[b] = { q: q.clone().multiply(pose[b].q), p: at.clone().add(pose[b].p.clone().sub(at).applyQuaternion(q)) };
-      }
-    };
-    const rad = (d: number) => (d * Math.PI) / 180;
-    for (const [hip, knee, offset] of [[J.HipL, J.KneeL, 0], [J.HipR, J.KneeR, Math.PI]]) {
-      const ph = phase + offset;
-      const swing = rad(WALK.swing) * weight * Math.sin(ph), bend = rad(WALK.knee) * weight * Math.max(0, Math.cos(ph));
-      turn(bone(hip), pose[bone(hip)].p.clone(), new THREE.Quaternion().setFromAxisAngle(side, -swing));
-      turn(bone(knee), pose[bone(knee)].p.clone(), new THREE.Quaternion().setFromAxisAngle(side, bend));
-    }
-    turn(this.chest, pose[this.chest].p.clone(), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rad(WALK.sway) * weight * Math.sin(phase)));
-    this.apply(pose);
+  /** A joint's and the chest's place at rest, in the skeleton's space. */
+  jointRest(j: number): THREE.Vector3 { return this.restGlobal[this.joint[j]].p.clone(); }
+  chestRest(): THREE.Vector3 { return this.restGlobal[this.chest].p.clone(); }
+
+  /** A pose given bone by bone: how far each is turned from rest and where it starts, in the skeleton's space. */
+  begin(): void { this.pending = this.bones.map(() => null); }
+  put(j: number, turned: THREE.Quaternion, at: THREE.Vector3): void { this.pending[this.joint[j]] = { q: turned.clone().multiply(this.restGlobal[this.joint[j]].q), p: at.clone() }; }
+  putChest(turned: THREE.Quaternion, at: THREE.Vector3): void { this.pending[this.chest] = { q: turned.clone().multiply(this.restGlobal[this.chest].q), p: at.clone() }; }
+  end(): void { this.apply(this.pending); }
+
+  /** Where a point that is fixed to a joint's bone (given at rest) is now, in the world. */
+  carried(j: number, point: THREE.Vector3): THREE.Vector3 {
+    const bone = this.bones[this.joint[j]], r = this.restGlobal[this.joint[j]];
+    bone.updateWorldMatrix(true, false);
+    return point.clone().sub(r.p).applyQuaternion(r.q.clone().invert()).applyMatrix4(bone.matrixWorld);
   }
 
   // Global poses (in the skeleton's space) to each bone's local transform, parents first; a bone with no pose follows its parent.

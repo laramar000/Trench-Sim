@@ -1,6 +1,6 @@
 // Builds the static release: node scripts/release.mjs [publish-dir] [out-dir]
 //   A folder of plain files (default web/release) that any static web host can serve as is: index.html, app/, wasm/,
-//   content/, assets/. No server code. The WebAssembly files are left uncompressed so every host can compress them itself
+//   content/, assets/, sky/. No server code. The WebAssembly files are left uncompressed so every host can compress them itself
 //   (the sizes below are the compressed ones a visitor downloads). `node scripts/serve.mjs release` tries it locally.
 import fs from 'node:fs';
 import path from 'node:path';

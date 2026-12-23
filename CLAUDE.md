@@ -52,6 +52,9 @@ Working branch: **`m7-client`** (all current work). Older milestone branches m0-
 
 ## How the owner wants work done
 
+- 2026-12-23, the owner: "I need you to assign agents to the tasks I give you based on difficulty. Determine what model
+  would be best for the task": size each task, hand it to an agent on a fitting model (hard design: opus; defined
+  building: sonnet; small chores: haiku), then review the result yourself. Say in a line who got what.
 - Inspect first, smallest fix, never claim a check that was not run. Report: Changes, Cause, Tests, Verification
   gaps, Commit.
 - 2026-12-22, the owner, a standing rule for the game's screens: "Every piece of on-screen text must fight for its
@@ -1433,3 +1436,8 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
 - 2026-12-23, rendering upgrade: Menu Graphics High / Classic (`web/src/high.ts`, `docs/rendering.md`, PSX textures
   kept), "Measure graphics cost" button. Backup of the old code is commit 03f91ca (tag push refused, 403). Waiting on
   Jason's measurement on his PC to decide whether High is worth it.
+- 2026-12-23, goal "complete 1-5" (graphics), built and published: (1) High ground `web/src/ground.ts` (mud, ruts,
+  puddles); (2) terrain kit modelled in Blender (`tools/art/make_terrain.py` -> `client/assets/terrain/kit.glb`,
+  `web/src/kit.ts`; delete `web/.assets-cache/terrain/kit.glb` after rebuilding it); (3) `web/src/effects.ts`,
+  `weather.ts`, Weather checkbox; (4) keyframed motions `web/src/motions.ts` (per-figure `BEARINGS` table);
+  (5) `web/src/sky.ts` (Poly Haven CC0 HDRI in `web/art/`), aim-view depth of field. Art folder 91.8 of 96 MiB.

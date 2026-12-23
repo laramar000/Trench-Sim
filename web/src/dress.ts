@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Rect } from './types';
+import type { Rect, Terrain } from './types';
+import { Gather, type Kit } from './kit';
 
 // What the terrain is dressed with (2026-12-19, Jason: "tall buildings, ladders etc ... make it look good"). Decoration only, like the
 // Godot client's TerrainDress: the rules still use each piece's footprint and height, and every dressing part stays inside the
 // footprint and under the piece's height (a tower's deck and rail are the one exception, as before). The parts depend only on the
 // piece (its id, rectangles, profile and height), so every player and every redraw gets the same ones.
+// Since 2026-12-23 the pieces are modelled (the kit, kit.ts; from "modelled" below); the boxes here are what is drawn without it.
 
 /** A seeded stream of numbers in [0, 1) from a piece's id (the same piece always looks the same). */
 export function spread(seed: string): () => number {
@@ -40,11 +42,14 @@ type Palette = keyof typeof COLOUR;
 /** Gathers boxes, lumps and rods of many colours and merges them into one mesh (one draw call a piece). */
 export class Pieces {
   private readonly parts: THREE.BufferGeometry[] = [];
+  private readonly palettes: Palette[] = [];
   /** Multiplies every colour (the scenery round the table is darker and duller than the pieces on it). */
   tone = 1;
-  constructor(private readonly roll: () => number) {}
+  /** With the kit's repeating textures (`painted`), shapes keep texture coordinates in inches and are grouped by texture. */
+  constructor(private readonly roll: () => number, private readonly painted: Kit | null = null) {}
 
   private take(geometry: THREE.BufferGeometry, palette: Palette, at: THREE.Matrix4): void {
+    if (this.painted) { this.takePainted(geometry, palette, at); return; }
     const list = COLOUR[palette];
     const colour = new THREE.Color(list[Math.floor(this.roll() * list.length)]).multiplyScalar((0.86 + this.roll() * 0.28) * this.tone);
     geometry.applyMatrix4(at);
@@ -54,6 +59,39 @@ export class Pieces {
     geometry.setAttribute('color', new THREE.BufferAttribute(data, 3));
     geometry.deleteAttribute('uv');
     this.parts.push(geometry);
+  }
+
+  private takePainted(made: THREE.BufferGeometry, palette: Palette, at: THREE.Matrix4): void {
+    const geometry = made.index ? made.toNonIndexed() : made;
+    if (made !== geometry) made.dispose();
+    geometry.computeVertexNormals();
+    const shade = (0.84 + this.roll() * 0.3) * this.tone * (palette === 'dark' ? 0.14 : palette === 'rust' ? 1.1 : 1);
+    const p = geometry.getAttribute('position'), n = geometry.getAttribute('normal'), uv = new Float32Array(p.count * 2), colour = new Float32Array(p.count * 3).fill(shade);
+    const du = this.roll(), dv = this.roll();
+    for (let i = 0; i < p.count; i++) {
+      const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+      const [u, v] = ay >= ax && ay >= az ? [p.getX(i), p.getZ(i)] : ax >= az ? [p.getZ(i), p.getY(i)] : [p.getX(i), p.getY(i)];
+      uv[i * 2] = u / 4 + du; uv[i * 2 + 1] = v / 4 + dv;
+    }
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
+    geometry.applyMatrix4(at);
+    this.parts.push(geometry);
+    this.palettes.push(palette);
+  }
+
+  /** One mesh for each painted texture used. */
+  meshes(): THREE.Mesh[] {
+    const kit = this.painted;
+    if (!kit) { const one = this.mesh(); return one ? [one] : []; }
+    const tile: Record<Palette, string> = { brick: 'brick', stone: 'stone', timber: 'timber', plank: 'timber', dark: 'iron', bag: 'concrete', rubble: 'stone', rust: 'iron', concrete: 'concrete', tarp: 'concrete', wire: 'iron', mud: 'concrete' };
+    const out: THREE.Mesh[] = [];
+    for (const name of new Set(this.palettes.map((x) => tile[x]))) {
+      const mine = this.parts.filter((_, i) => tile[this.palettes[i]] === name), merged = mergeGeometries(mine, false);
+      for (const g of mine) g.dispose();
+      if (merged) out.push(new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ map: kit.tiles.get(name) ?? null, vertexColors: true })));
+    }
+    return out;
   }
 
   private static matrix(x: number, y: number, z: number, yaw = 0, tilt = 0, roll = 0): THREE.Matrix4 {
@@ -104,11 +142,15 @@ export class Pieces {
 
 const between = (roll: () => number, lo: number, hi: number): number => lo + roll() * (hi - lo);
 
+/** The solid box behind a ruined building: how high it is and how far in from the footprint (what a click lands on). */
+export function ruinBody(r: Rect, height: number): { core: number; inset: number } {
+  return { core: Math.max(0.1, height - Math.min(height * 0.22, height >= 2 ? 0.55 : 0.25)), inset: Math.min(0.2, r.width / 6, r.depth / 6) };
+}
+
 /** A ruined building (a Wall piece): plinth, corner piers, windows in storeys, a door, floor ledges, a broken crown and rubble. Returns the height of the solid core. */
 export function ruin(p: Pieces, roll: () => number, r: Rect, height: number): { core: number; inset: number } {
-  const inset = Math.min(0.2, r.width / 6, r.depth / 6);
+  const { core, inset } = ruinBody(r, height);
   const jag = Math.min(height * 0.22, height >= 2 ? 0.55 : 0.25);
-  const core = Math.max(0.1, height - jag);
   const w = r.width - 2 * inset, d = r.depth - 2 * inset;
   const cx = r.centreX, cz = r.centreY;
   // Plinth: a stone footing round the whole footprint.
@@ -304,22 +346,306 @@ export function ladder(p: Pieces, r: Rect, at: { x: number; y: number }, height:
   }
 }
 
+// ---- modelled: the same pieces built from the kit ----
+
+const PANEL = 1.5, STOREY = 2, CROWN = 1, THICK = 0.16;
+const CROWNS = ['crown_window', 'crown_slope', 'crown_peak', 'crown_notch', 'crown_low'];
+
+interface House { scale?: number; far?: boolean; tint?: number; gutted?: number }
+
+/** A gutted building: storeys of wall panels round the footprint, a broken crown on each, corner piers, fallen floors within.
+ *  Everything lies inside `r` and under `height`. */
+function house(g: Gather, roll: () => number, r: Rect, height: number, how: House = {}): void {
+  const size = how.scale ?? 1, floors = Math.max(0, Math.round((height / size - CROWN) / STOREY));
+  const up = height / (floors * STOREY + CROWN), tint = (how.tint ?? 1) * between(roll, 0.92, 1.06);   // the panels' own height, stretched to fit
+  const set = Math.min(0.14 * size, r.width / 7, r.depth / 7), thick = Math.min(size, r.width / 3 / THICK, r.depth / 3 / THICK);
+  const wall = new THREE.Color(tint, tint, tint);
+  let door = floors < 1 || !!how.far;
+  let lowest = floors;
+  for (const [side, long, out] of [[0, r.width, r.depth / 2], [2, r.width, r.depth / 2], [1, r.depth, r.width / 2], [3, r.depth, r.width / 2]] as const) {
+    const yaw = side * Math.PI / 2, run = long - 2 * set, n = Math.max(1, Math.round(run / (PANEL * size))), each = run / n;
+    const at = (along: number, depth: number): [number, number] => [r.centreX + Math.cos(yaw) * along + Math.sin(yaw) * depth, r.centreY - Math.sin(yaw) * along + Math.cos(yaw) * depth];
+    const narrow = each < PANEL * size * 0.62;       // a window squeezed this much would look wrong
+    const doorAt = !door && !narrow ? Math.floor(roll() * n) : -1;
+    if (doorAt >= 0) door = true;
+    for (let i = 0; i < n; i++) {
+      const along = -run / 2 + (i + 0.5) * each, [x, z] = at(along, out - set);
+      const stand = floors - (floors > 1 && roll() < (how.gutted ?? 0) ? 1 + Math.floor(roll() * Math.min(2, floors - 1)) : 0);
+      lowest = Math.min(lowest, stand);
+      const scale = (flip: boolean): [number, number, number] => [(flip ? -1 : 1) * each / PANEL, up, thick];
+      for (let k = 0; k < stand; k++) {
+        const pick = roll();
+        let kind = narrow ? 'blank' : k === 0 && i === doorAt ? 'door' : pick < 0.42 ? 'window' : pick < 0.66 ? 'boarded' : pick < 0.8 ? 'hole' : 'blank';
+        if (kind === 'hole' && !how.far && k > 0 && size === 1) kind = 'window';
+        g.put(`${how.far ? 'far' : 'storey'}_${kind}`, x, k * STOREY * up, z, { yaw, scale: scale(kind !== 'door' && roll() < 0.5), tint: wall, under: k === 0 ? 0.7 * size : 0 });
+      }
+      const c = narrow ? CROWNS[1 + Math.floor(roll() * 4)] : CROWNS[Math.min(4, Math.floor(roll() * 4.5))];
+      g.put(c, x, stand * STOREY * up, z, { yaw, scale: scale(roll() < 0.5), tint: wall });
+    }
+    if (!how.far) {
+      const m = Math.max(1, Math.round(run / size));
+      for (let i = 0; i < m; i++) {
+        const [x, z] = at(-run / 2 + (i + 0.5) * run / m, out - set), long1 = run / m;
+        g.put('footing', x, 0, z, { yaw, scale: [long1, size, Math.min(1, set / 0.14)], tint: wall });
+        for (let k = 1; k <= floors; k++) if (k <= lowest) g.put('band', x, k * STOREY * up, z, { yaw, scale: [long1, size, Math.min(1, set / 0.05)], tint: wall });
+      }
+    }
+  }
+  if (!how.far) {
+    const wide = 0.175 * Math.min(size, (set / 0.14) * size);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = r.centreX + sx * (r.width / 2 - wide), z = r.centreY + sz * (r.depth / 2 - wide), s = wide / 0.175, turn = Math.floor(roll() * 2) * Math.PI;
+      for (let k = 0; k < Math.max(floors, 0); k++) g.put('pier', x, k * STOREY * up, z, { scale: [s, up, s], yaw: turn, tint: wall, under: k === 0 ? 0.7 : 0 });
+      const stub = between(roll, 0.35, 0.95);
+      g.put('pier_broken', x, floors * STOREY * up, z, { scale: [s, up * stub, s], yaw: turn + (roll() < 0.5 ? Math.PI : 0), tint: wall });
+    }
+  }
+  // Inside: the floors came down in a heap, with the ends of the joists still in the walls.
+  const iw = r.width - 2 * (set + THICK * thick), id = r.depth - 2 * (set + THICK * thick);
+  if (iw <= 0.05 || id <= 0.05) return;
+  const base = how.far || size > 1 ? Math.max(0, lowest - 0.45) * STOREY * up : 0;
+  const cells = how.far ? 1 : Math.max(1, Math.round(Math.max(iw, id) / (1.4 * size))), alongX = iw >= id;
+  for (let i = 0; i < cells; i++) {
+    const off = (i + 0.5) / cells - 0.5, deep = size === 1 ? between(roll, 0.8, 1.4) * Math.min(1, height / 3) : 0.9 * size;
+    g.put('heap', r.centreX + (alongX ? off * iw : 0), base, r.centreY + (alongX ? 0 : off * id), { scale: [alongX ? iw / cells : iw, deep, alongX ? id : id / cells], tint: 0.85 });
+  }
+  if (floors < 1 || how.far) return;
+  const joists = Math.max(2, Math.round(Math.max(iw, id) / (0.55 * size))), y = floors * STOREY * up - 0.12 * size;
+  for (let i = 0; i < joists; i++) {
+    if (roll() < 0.3) continue;
+    const off = ((i + 0.5) / joists - 0.5) * (alongX ? iw : id), broken = roll() < 0.55, span = alongX ? id : iw;
+    const long = broken ? span * between(roll, 0.3, 0.65) : span, from = roll() < 0.5 ? 1 : -1, mid = broken ? from * (span - long) / 2 : 0;
+    const drop = broken ? between(roll, 0, 0.16) : 0, yaw = (alongX ? Math.PI / 2 : 0) + (from > 0 ? Math.PI : 0);
+    g.put(broken ? 'beam_torn' : 'beam', r.centreX + (alongX ? off : -mid * (alongX ? 0 : -1)), y - drop * long * 0.5, r.centreY + (alongX ? mid : 0), { yaw: alongX ? (from > 0 ? Math.PI / 2 : -Math.PI / 2) : yaw, roll: -drop, scale: [long, size, size], tint: 0.9 });
+  }
+  if (size === 1 && Math.min(iw, id) > 0.3) {        // a corner of floor still hangs in some
+    const across = Math.min(iw, id), b = Math.min(1, Math.max(iw, id) / 3), end = roll() < 0.5 ? 1 : -1, off = end * (Math.max(iw, id) / 2 - b / 2);
+    g.put('deck', r.centreX + (alongX ? off : 0), y + 0.05, r.centreY + (alongX ? 0 : off), { scale: [alongX ? b : across, 1, alongX ? across : b], tint: 0.7 });
+  }
+}
+
+/** Fallen brick and stone along the foot of a wall, inside the footprint. */
+function litter(g: Gather, roll: () => number, r: Rect, reach: number, count: number, highest: number): void {
+  for (let i = 0; i < count; i++) {
+    const side = Math.floor(roll() * 4), s = Math.min(between(roll, 0.14, 0.34), highest * 2.2, reach * 2), m = s * 0.5;
+    const across = between(roll, m, Math.max(m, reach)), along = (len: number) => between(roll, m, Math.max(m, len - m));
+    const x = side < 2 ? r.x0 + along(r.width) : side === 2 ? r.x0 + across : r.x1 - across, z = side < 2 ? (side ? r.y0 + across : r.y1 - across) : r.y0 + along(r.depth);
+    if (roll() < 0.4) g.put(`bricks_${Math.floor(roll() * 2)}`, x, 0, z, { yaw: roll() * 6.28, scale: Math.min(0.9, s * 2.4), tint: between(roll, 0.75, 1.1) });
+    else g.put(`stone_${Math.floor(roll() * 3)}`, x, 0, z, { yaw: roll() * 6.28, scale: [s, Math.min(s, highest / 0.62), s], tint: between(roll, 0.75, 1.1) });
+  }
+}
+
+/** A sandbagged post: walls of bags round trodden ground, open to the sky, with what a crew leaves in the corners. */
+function post(g: Gather, roll: () => number, r: Rect, height: number, bags: THREE.Matrix4[][]): void {
+  const courses = Math.max(1, Math.round(height / 0.25)), high = height / courses, deep = Math.min(0.3, r.width / 3, r.depth / 3), long = 0.56;
+  for (let c = 0; c < courses; c++) {
+    const y = high * (c + 0.5), lean = c * 0.018;                            // each course a little further in
+    const row = (len: number, place: (along: number) => [number, number], yaw: number) => {
+      const n = Math.max(1, Math.round(len / long)), each = len / n, odd = c % 2 === 1;
+      for (let i = 0; i < n + (odd ? 1 : 0); i++) {
+        const half = odd && (i === 0 || i === n), along = odd ? (i === 0 ? each / 4 : i === n ? len - each / 4 : i * each) : (i + 0.5) * each;
+        if (c === courses - 1 && courses > 1 && roll() < 0.1) continue;      // one has slid off the top
+        const [x, z] = place(along - len / 2);
+        const settle = c === courses - 1 ? between(roll, -0.05, -0.03) : 0;
+        const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y + settle, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(between(roll, -0.06, 0.06), yaw + (roll() < 0.5 ? Math.PI : 0) + between(roll, -0.05, 0.05), between(roll, -0.04, 0.04), 'YXZ')),
+          new THREE.Vector3((half ? 0.52 : 1) * each / 0.6 * 1.05, high / 0.225, deep / 0.31));
+        bags[Math.floor(roll() * 2)].push(m);
+      }
+    };
+    const z0 = r.y0 + deep / 2 + lean + 0.02, z1 = r.y1 - deep / 2 - lean - 0.02, x0 = r.x0 + deep / 2 + lean + 0.02, x1 = r.x1 - deep / 2 - lean - 0.02;
+    row(r.width - 2 * lean - 0.1, (a) => [r.centreX + a, z0], 0);
+    row(r.width - 2 * lean - 0.1, (a) => [r.centreX + a, z1], 0);
+    const inner = r.depth - 2 * deep - 2 * lean;
+    if (inner > 0.25) { row(inner, (a) => [x0, r.centreY + a], Math.PI / 2); row(inner, (a) => [x1, r.centreY + a], Math.PI / 2); }
+  }
+  const w = r.width - 2 * deep, d = r.depth - 2 * deep;
+  if (w < 0.9 || d < 0.6) {                                                   // too small to stand in: filled with earth
+    if (w > 0.1 && d > 0.1) g.put('heap', r.centreX, 0, r.centreY, { scale: [w + 0.1, height * 0.95, d + 0.1], tint: 0.8 });
+    return;
+  }
+  // Duckboards across the middle, and stores against the wall. Nothing stands over the bags.
+  const alongX = w >= d, lanes = Math.max(1, Math.floor((alongX ? d : w) / 1.3)), each = Math.max(1, Math.floor((alongX ? w : d) / 1.26));
+  for (let k = 0; k < lanes; k++) for (let i = 0; i < each; i++) {
+    if (roll() < 0.12) continue;
+    const a = (i + 0.5 - each / 2) * 1.24, b = ((k + 0.5) / lanes - 0.5) * (alongX ? d : w);
+    g.put('duckboard', r.centreX + (alongX ? a : b), 0.004, r.centreY + (alongX ? b : a), { yaw: (alongX ? 0 : Math.PI / 2) + between(roll, -0.05, 0.05), tint: between(roll, 0.75, 1) });
+  }
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].sort(() => roll() - 0.5), stores = Math.min(4, Math.round(w * d / 3.5) + 1);
+  for (let i = 0; i < stores; i++) {
+    const [sx, sz] = corners[i], cx = r.centreX + sx * (w / 2 - 0.36), cz = r.centreY + sz * (d / 2 - 0.34), s = Math.min(1, height / 0.6);
+    if (i % 2 === 0) {
+      g.put('crate', cx, 0, cz, { yaw: between(roll, -0.25, 0.25), scale: s, tint: between(roll, 0.85, 1.05), under: 0.2 });
+      if (height >= 0.7 && roll() < 0.5) g.put('crate', cx - sx * 0.5, 0, cz + sz * 0.02, { yaw: between(roll, -0.3, 0.3), scale: s * 0.8, tint: 0.95, under: 0.2 });
+    } else {
+      g.put('barrel', cx, 0, cz, { yaw: roll() * 6, scale: s, under: 0.2 });
+      if (roll() < 0.6) g.put('barrel', cx - sx * 0.36, 0, cz + sz * 0.03, { yaw: roll() * 6, scale: s * 0.96, tint: 0.85, under: 0.2 });
+    }
+  }
+  litter(g, roll, { ...r, x0: r.x0 + deep, x1: r.x1 - deep, y0: r.y0 + deep, y1: r.y1 - deep, width: w, depth: d }, 0.5, Math.round(w * d * 0.35), 0.08);
+}
+
+/** Broken ground: rubble trodden into the mud, loose brick, splintered planks, and wire on its pickets along the middle. */
+function broken(g: Gather, roll: () => number, r: Rect, height: number): void {
+  const nx = Math.max(1, Math.round(r.width / 1.8)), nz = Math.max(1, Math.round(r.depth / 1.8)), w = r.width / nx, d = r.depth / nz;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+    const turned = Math.floor(roll() * 4);
+    g.put(`rough_${Math.floor(roll() * 2)}`, r.x0 + (i + 0.5) * w, 0.012, r.y0 + (j + 0.5) * d, { yaw: turned * Math.PI / 2, scale: turned % 2 ? [d / 2, 1, w / 2] : [w / 2, 1, d / 2], tint: between(roll, 1.12, 1.3) });
+    // Another across each join, so the torn edges only show at the rim.
+    if (i) g.put(`rough_${Math.floor(roll() * 2)}`, r.x0 + i * w, 0.02, r.y0 + (j + 0.5) * d, { scale: [w * 0.42, 1, d / 2 * 0.98], tint: between(roll, 1.12, 1.3) });
+    if (j) g.put(`rough_${Math.floor(roll() * 2)}`, r.x0 + (i + 0.5) * w, 0.028, r.y0 + j * d, { scale: [w / 2 * 0.98, 1, d * 0.42], tint: between(roll, 1.12, 1.3) });
+    if (i && j) g.put('rough_0', r.x0 + i * w, 0.036, r.y0 + j * d, { scale: [w * 0.4, 1, d * 0.4], tint: 1.2 });
+  }
+  const top = Math.max(0.12, height), spotX = (m: number) => between(roll, r.x0 + m, Math.max(r.x0 + m, r.x1 - m)), spotZ = (m: number) => between(roll, r.y0 + m, Math.max(r.y0 + m, r.y1 - m));
+  for (let i = 0; i < Math.round(r.width * r.depth * 0.22) + 1; i++) {
+    const s = Math.min(between(roll, 0.6, 1.3), r.width - 0.1, r.depth - 0.1);
+    g.put('pile', spotX(s / 2), 0, spotZ(s / 2), { yaw: Math.floor(roll() * 4) * Math.PI / 2, scale: [s, top * between(roll, 0.45, 0.88), s], tint: between(roll, 1.1, 1.3) });
+  }
+  for (let i = 0; i < Math.round(r.width * r.depth * 1.3) + 3; i++) {
+    const s = between(roll, 0.14, 0.38);
+    if (roll() < 0.45) g.put(`bricks_${Math.floor(roll() * 2)}`, spotX(0.28), 0.03, spotZ(0.28), { yaw: roll() * 6.28, tint: between(roll, 1, 1.5) });
+    else g.put(`stone_${Math.floor(roll() * 3)}`, spotX(s / 2), 0, spotZ(s / 2), { yaw: roll() * 6.28, scale: [s, Math.min(s, top / 0.62), s], tint: between(roll, 1, 1.45) });
+  }
+  for (let i = 0; i < Math.round(r.width * r.depth * 0.16) + 1; i++) {
+    const long = Math.min(between(roll, 0.5, 1.2), r.width - 0.1, r.depth - 0.1);
+    g.put(roll() < 0.7 ? 'plank_torn' : 'beam_torn', spotX(long / 2), 0.09, spotZ(long / 2), { yaw: roll() * 6.28, roll: between(roll, -0.07, 0.07), scale: [long, 1, 1], tint: between(roll, 1, 1.4) });
+  }
+  // Wire, no higher than it always was.
+  const alongX = r.width >= r.depth, long = Math.floor(Math.max(r.width, r.depth) - 0.7), side = Math.min(r.width, r.depth);
+  if (long < 1 || side < 1) return;
+  const rad = Math.min(0.2, Math.max(0.1, height + 0.12)) / 0.2, off = between(roll, -side / 6, side / 6);
+  const at = (a: number, b: number): [number, number] => alongX ? [r.centreX + a, r.centreY + b] : [r.centreX + b, r.centreY + a];
+  let gap = Math.floor(roll() * (long + 2));                                   // cut through at one place, in some
+  if (long < 4) gap = -1;
+  for (let i = 0; i < long; i++) {
+    if (i === gap) continue;
+    const [x, z] = at(i + 0.5 - long / 2, off + Math.sin(i * 1.3) * 0.05);
+    g.put('wire', x, 0.02, z, { yaw: (alongX ? 0 : Math.PI / 2) + Math.cos(i * 1.3) * 0.06, scale: [1, rad, rad], tint: 1 });
+  }
+  for (let i = 0; i <= long; i += 2) { const [x, z] = at(i - long / 2, off + 0.02); g.put('picket', x, 0, z, { yaw: roll() * 6, scale: [1.3, rad, 1.3], roll: between(roll, -0.1, 0.1) }); }
+}
+
+/** A timber tower: boarded sides behind a braced frame, a plank deck at the height models stand at, and ladders where the rules climb. */
+function towerFrame(g: Gather, roll: () => number, r: Rect, height: number, ladders: { at: { x: number; y: number } }[]): void {
+  const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z), rows = Math.max(1, Math.round(height)), hy = height / rows;
+  const sides = [[0, r.width, r.depth / 2], [2, r.width, r.depth / 2], [1, r.depth, r.width / 2], [3, r.depth, r.width / 2]] as const;
+  for (const [side, long, out] of sides) {
+    const yaw = side * Math.PI / 2, run = long - 0.2, n = Math.max(1, Math.round(run)), panels = Math.max(1, Math.round(height / 2)), ph = height / panels;
+    const at = (along: number, y: number, depth: number) => v(r.centreX + Math.cos(yaw) * along + Math.sin(yaw) * depth, y, r.centreY - Math.sin(yaw) * along + Math.cos(yaw) * depth);
+    for (let i = 0; i < n; i++) for (let k = 0; k < rows; k++) {
+      const p = at(-run / 2 + (i + 0.5) * run / n, k * hy, out - 0.1);
+      g.put('boarding', p.x, p.y, p.z, { yaw, scale: [(roll() < 0.5 ? -1 : 1) * run / n, hy, 1], tint: between(roll, 0.7, 0.95), under: k === 0 ? 0.6 : 0 });
+    }
+    const half = long / 2 - 0.12;
+    for (let k = 0; k < panels; k++) {
+      const flip = (k + side) % 2 ? -1 : 1;
+      g.span('beam', at(-half * flip, k * ph + 0.12, out - 0.05), at(half * flip, (k + 1) * ph - 0.12, out - 0.05), 1, 1.05, 0.8);
+      g.span('beam', at(-half, (k + 1) * ph - 0.07, out - 0.045), at(half, (k + 1) * ph - 0.07, out - 0.045), 1.2, 0.95, 0.8);
+    }
+  }
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = r.centreX + sx * (r.width / 2 - 0.1), z = r.centreY + sz * (r.depth / 2 - 0.1);
+    for (let y = 0; y < height - 0.01; y += 2) { const top = Math.min(height - 0.02, y + 2); g.span('beam', v(x, y, z), v(x, top, z), 1.9, between(roll, 0.8, 0.95)); }
+  }
+  const nx = Math.max(1, Math.round(r.width)), nz = Math.max(1, Math.round(r.depth));
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) g.put('deck', r.x0 + (i + 0.5) * r.width / nx, height - 0.045, r.y0 + (j + 0.5) * r.depth / nz, { scale: [r.width / nx, 1, r.depth / nz], tint: between(roll, 0.85, 1.05) });
+  // A rail on the sides without a ladder, as high as it was.
+  const sideOf = (l: { at: { x: number; y: number } }) => Math.abs(l.at.x - r.centreX) / Math.max(r.width / 2, 0.01) > Math.abs(l.at.y - r.centreY) / Math.max(r.depth / 2, 0.01) ? (l.at.x > r.centreX ? 1 : 3) : (l.at.y > r.centreY ? 0 : 2);
+  const open = ladders.map(sideOf);
+  for (const [side, long, out] of sides) {
+    if (open.includes(side)) continue;
+    const yaw = side * Math.PI / 2, half = long / 2 - 0.05, n = Math.max(1, Math.round(long / 1.4));
+    const at = (along: number, y: number) => v(r.centreX + Math.cos(yaw) * along + Math.sin(yaw) * (out - 0.05), y, r.centreY - Math.sin(yaw) * along + Math.cos(yaw) * (out - 0.05));
+    g.span('beam', at(-half, height + 0.42), at(half, height + 0.42 - between(roll, 0, 0.05)), 0.6, 1);
+    g.span('beam', at(-half, height + 0.22), at(half, height + 0.22), 0.5, 0.9);
+    for (let i = 0; i <= n; i++) g.span('beam', at(-half + 2 * half * i / n, height), at(-half + 2 * half * i / n, height + 0.44), 0.7, 0.9);
+  }
+  for (const l of ladders) {
+    const yaw = sideOf(l) * Math.PI / 2, top = height + 0.4, n = Math.max(1, Math.round(top)), x = l.at.x + Math.sin(yaw) * 0.12, z = l.at.y + Math.cos(yaw) * 0.12;
+    for (let i = 0; i < n; i++) g.put('ladder', x, i * top / n, z, { yaw, scale: [1, top / n, 1], tint: 1.1 });
+  }
+}
+
+const kept = new Map<string, THREE.Group>();
+
+/** A terrain piece built from the kit (kept, so a redraw costs nothing): one painted mesh, and the sandbags as copies of two shapes. */
+export function modelled(kit: Kit, t: Terrain, top: number): THREE.Group {
+  const key = JSON.stringify([t.id, t.profile, top, t.parts, t.ladders]);
+  let group = kept.get(key);
+  if (!group) {
+    if (kept.size > 120) kept.clear();
+    group = new THREE.Group();
+    const roll = spread(t.id), g = new Gather(kit), bags: THREE.Matrix4[][] = [[], []];
+    for (const r of t.parts) {
+      if (t.ladders.length) towerFrame(g, roll, r, top, t.ladders);
+      else if (t.profile === 'wall') { house(g, roll, r, top, { tint: 1.28 }); litter(g, roll, r, 0.14, Math.round((r.width + r.depth) * 1.1), 0.16); }
+      else if (t.profile === 'cover') post(g, roll, r, top, bags);
+      else broken(g, roll, r, top);
+    }
+    const mesh = g.mesh();
+    if (mesh) {
+      // Nothing may stand outside the piece: what rolled a hair over its edge is drawn in at it (a tower's rail and ladder and the wire rise as they did).
+      const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+      if (!t.ladders.length) for (let i = 0; i < at.count; i++) {
+        at.setXYZ(i, Math.min(t.area.x1, Math.max(t.area.x0, at.getX(i))), t.profile === 'low' ? at.getY(i) : Math.min(top, at.getY(i)), Math.min(t.area.y1, Math.max(t.area.y0, at.getZ(i))));
+      }
+      group.add(mesh);
+    }
+    bags.forEach((list, kind) => {
+      if (!list.length) return;
+      const lumps = new THREE.InstancedMesh(kit.geometry(`bag_${kind}`), kit.material(), list.length), tint = new THREE.Color();
+      list.forEach((m, i) => { lumps.setMatrixAt(i, m); lumps.setColorAt(i, tint.setScalar(between(roll, 0.62, 0.95))); });
+      group!.add(lumps);
+    });
+    group.traverse((o) => { o.userData.shared = true; });
+    kept.set(key, group);
+  }
+  return group.clone();
+}
+
+let land: { key: string; group: THREE.Group } | null = null;
+
+/** The land and ruins round the table, built once for a table and handed out again on every redraw. */
+export function surroundings(kit: Kit | null, width: number, depth: number, mud: (() => THREE.Material) | null): THREE.Group {
+  const key = `${width}x${depth}${mud ? ' high' : ''}${kit ? ' kit' : ''}`;
+  if (land?.key !== key) {
+    land?.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    const group = scenery(width, depth, mud ? mud() : null, kit);
+    group.traverse((o) => { o.userData.shared = true; });
+    land = { key, group };
+  }
+  return land.group.clone();
+}
+
 /** The land and ruins round the table: a mud apron, broken buildings with lit windows in the haze, dead trees and posts. Decoration only, off the table. */
-export function scenery(width: number, depth: number): THREE.Group {
+export function scenery(width: number, depth: number, land: THREE.Material | null = null, kit: Kit | null = null): THREE.Group {
   const group = new THREE.Group();
   const roll = spread(`scenery-${width}-${depth}`);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(width + 420, depth + 420), new THREE.MeshLambertMaterial({ color: 0x4a3a2a }));
+  const apron = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(width + 420, depth + 420), new THREE.MeshLambertMaterial({ color: 0x4a3a2a }));
   apron.rotation.x = -Math.PI / 2;
   apron.position.set(width / 2, -0.06, depth / 2);
+  if (land) {
+    // The same mud carried on, one tile every 32 inches.
+    apron.material = land;
+    const uv = apron.geometry.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (width + 420) / 32, uv.getY(i) * (depth + 420) / 32);
+    apron.userData.ground = true;
+  }
   group.add(apron);
-  const p = new Pieces(roll);
-  p.tone = 0.62;
+  const p = new Pieces(roll, kit), g = kit ? new Gather(kit) : null;
+  p.tone = kit ? 0.8 : 0.62;
+  if (g) g.tone = 0.86;
   const margin = 3.5;
   const buildings: { x: number; z: number }[] = [];
   const tryBuilding = (x: number, z: number, w: number, d: number, h: number) => {
     if (buildings.some((b) => Math.hypot(b.x - x, b.z - z) < Math.max(w, d) * 0.85 + 1.8)) return;
     buildings.push({ x, z });
     const r: Rect = { x0: x - w / 2, x1: x + w / 2, y0: z - d / 2, y1: z + d / 2, width: w, depth: d, centreX: x, centreY: z };
+    if (g) {
+      // Close to the table they are built in full; further off the panels are flat pictures of the same walls.
+      const away = Math.hypot(Math.max(0, r.x0 - width, -r.x1), Math.max(0, r.y0 - depth, -r.y1));
+      house(g, roll, r, h, { scale: Math.min(between(roll, 1.5, 1.9), Math.max(1, h / 1.6)), far: away > 24, gutted: 0.3, tint: between(roll, 0.8, 1.05) });
+      return;
+    }
     const { core, inset } = ruin(p, roll, r, h);
     // The solid core, drawn as a mass the detail sits on.
     p.box('brick', w - 2 * inset, core, d - 2 * inset, x, core / 2, z);
@@ -352,6 +678,7 @@ export function scenery(width: number, depth: number): THREE.Group {
   chimney(width + between(roll, 6, 26), -margin - between(roll, 8, 24), between(roll, 12, 20));
   // Dead trees, fence posts and a telegraph line.
   const tree = (x: number, z: number, h: number) => {
+    if (g) { const kind = Math.floor(roll() * 3); g.put(`tree_${kind}`, x, 0, z, { yaw: roll() * 6.28, scale: h / [5.2, 4, 2.6][kind] }); return; }
     p.rod('timber', 0.14, h, x, h / 2, z, 'y', 6);
     for (let i = 0; i < 4; i++) {
       const bh = h * between(roll, 0.45, 0.95), a = roll() * Math.PI * 2, len = between(roll, 0.8, 1.8);
@@ -366,6 +693,9 @@ export function scenery(width: number, depth: number): THREE.Group {
   }
 
   // More landmarks (decoration only): a concrete bunker, a water tower, a collapsed bridge, a wrecked field gun and a burnt-out tank hulk.
+  const chunk = (w: number, h: number, d: number, x: number, y: number, z: number): void => {
+    if (g) g.put(`stone_${Math.floor(roll() * 3)}`, x, 0, z, { yaw: roll() * 6.28, scale: [w * 1.2, h * 1.5, d * 1.2] }); else p.lump('rubble', w, h, d, x, y, z);
+  };
   const free = (x: number, z: number, radius: number): boolean => !buildings.some((b) => Math.hypot(b.x - x, b.z - z) < radius + 1.5);
   const spot = (radius: number, tries = 30): { x: number; z: number } | null => {
     for (let i = 0; i < tries; i++) {
@@ -385,8 +715,8 @@ export function scenery(width: number, depth: number): THREE.Group {
     put('dark', 3.2, 0.45, 0.14, 0, h * 0.62, d / 2 + 0.04);          // firing slit
     put('dark', 1.2, 1.7, 0.14, w / 2 - 1.3, 0.85, d / 2 + 0.04);      // door
     put('rust', 1.3, 1.8, 0.1, w / 2 - 1.3, 0.9, d / 2 + 0.12, 0.2);  // door leaf hanging open
-    for (let i = 0; i < 9; i++) { const q = at(-w / 2 + 0.5 + i * (w - 1) / 8, h + 0.5, between(roll, -d / 4, d / 4)); p.lump('bag', 1.1, 0.45, 0.7, q.x, q.y, q.z, yaw); }
-    for (let i = 0; i < 6; i++) { const q = at(between(roll, -w, w), 0.2, d / 2 + between(roll, 0.5, 2)); p.lump('rubble', between(roll, 0.4, 1), between(roll, 0.25, 0.5), between(roll, 0.4, 0.9), q.x, q.y, q.z); }
+    for (let i = 0; i < 9; i++) { const q = at(-w / 2 + 0.5 + i * (w - 1) / 8, h + 0.5, between(roll, -d / 4, d / 4)); if (g) g.put(`bag_${i % 2}`, q.x, q.y - 0.02, q.z, { yaw: yaw + (i % 3) * 0.2, scale: 1.9, tint: between(roll, 0.7, 0.9) }); else p.lump('bag', 1.1, 0.45, 0.7, q.x, q.y, q.z, yaw); }
+    for (let i = 0; i < 6; i++) { const q = at(between(roll, -w, w), 0.2, d / 2 + between(roll, 0.5, 2)); chunk(between(roll, 0.4, 1), between(roll, 0.25, 0.5), between(roll, 0.4, 0.9), q.x, q.y, q.z); }
     put('concrete', 0.3, 0.5, d, -w / 2 + 0.2, h + 0.5, 0, 0.25);      // a cracked corner
   };
   const waterTower = (x: number, z: number) => {
@@ -416,7 +746,7 @@ export function scenery(width: number, depth: number): THREE.Group {
       put('rust', 7, 0.28, 0.28, -2.5, 4.9, lz, 0.2);                      // twisted girders
       put('rust', 5.5, 0.28, 0.28, 3.5, 3.3, lz, -0.65);
     }
-    for (let i = 0; i < 8; i++) { const q = at(between(roll, -5, 5), 0.2, between(roll, -wd / 2, wd / 2)); p.lump('rubble', between(roll, 0.6, 1.5), between(roll, 0.4, 0.9), between(roll, 0.6, 1.3), q.x, q.y, q.z); }
+    for (let i = 0; i < 8; i++) { const q = at(between(roll, -5, 5), 0.2, between(roll, -wd / 2, wd / 2)); chunk(between(roll, 0.6, 1.5), between(roll, 0.4, 0.9), between(roll, 0.6, 1.3), q.x, q.y, q.z); }
   };
   const fieldGun = (x: number, z: number, yaw: number) => {
     p.rod('timber', 0.9, 0.16, x - 0.9, 0.9, z, 'z', 10);                  // a wheel
@@ -435,7 +765,7 @@ export function scenery(width: number, depth: number): THREE.Group {
     put('rust', 3.4, 1.2, 3, -1.2, 2.7, 0, 0.12);                           // a turret knocked askew
     put('dark', 2.2, 0.35, 0.12, -1.2, 2.8, 1.55);                          // its scorched hatch
     p.rod('rust', 0.16, 3.6, at(1.6, 2.9, 0).x, 2.9, at(1.6, 2.9, 0).z, 'x', 6);   // a bent gun
-    for (let i = 0; i < 5; i++) { const q = at(between(roll, -4, 4), 0.2, between(roll, -2.6, 2.6)); p.lump('rubble', between(roll, 0.5, 1.2), between(roll, 0.3, 0.7), between(roll, 0.5, 1.1), q.x, q.y, q.z); }
+    for (let i = 0; i < 5; i++) { const q = at(between(roll, -4, 4), 0.2, between(roll, -2.6, 2.6)); chunk(between(roll, 0.5, 1.2), between(roll, 0.3, 0.7), between(roll, 0.5, 1.1), q.x, q.y, q.z); }
   };
   const turn = (): number => roll() * Math.PI * 2;
   for (const [make, radius] of [
@@ -445,7 +775,8 @@ export function scenery(width: number, depth: number): THREE.Group {
     [(x: number, z: number) => fieldGun(x, z, turn()), 4], [(x: number, z: number) => fieldGun(x, z, turn()), 4], [(x: number, z: number) => fieldGun(x, z, turn()), 4],
     [(x: number, z: number) => tankHulk(x, z, turn()), 7], [(x: number, z: number) => tankHulk(x, z, turn()), 7],
   ] as const) { const at = spot(radius); if (at) make(at.x, at.z); }
-  const mesh = p.mesh();
-  if (mesh) group.add(mesh);
+  for (const mesh of p.meshes()) group.add(mesh);
+  const built = g?.mesh();
+  if (built) group.add(built);
   return group;
 }

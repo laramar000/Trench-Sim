@@ -3,7 +3,7 @@ import type { Host } from './host';
 import { clean } from './ui';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
 import { watchTips } from './roster';
-import { highContrast, interfaceScale, setHighContrast, setHighGraphics, setInterfaceScale, setSoundOn, setTextScale, soundOn, textScale } from './store';
+import { highContrast, interfaceScale, setHighContrast, setHighGraphics, setInterfaceScale, setSoundOn, setTextScale, setWeatherOn, soundOn, textScale, weatherOn } from './store';
 import type { Sounds } from './sound';
 
 // The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
@@ -50,7 +50,10 @@ export class Chrome {
     const applyLook = (): void => { document.documentElement.style.setProperty('--us', String(scale.value)); this.d.sounds.enabled = sound.checked; document.documentElement.style.setProperty('--ts', String(size.value)); document.body.classList.toggle('contrast', contrast.checked); this.d.board.setHighContrast(contrast.checked); };
     const graphics = el('graphics') as HTMLSelectElement;
     graphics.value = this.d.board.high ? 'high' : 'classic';
-    graphics.addEventListener('change', () => { setHighGraphics(graphics.value === 'high'); void this.d.board.setGraphics(graphics.value === 'high'); });
+    const weather = el('weatherbox') as HTMLInputElement;
+    weather.checked = weatherOn(this.d.board.high);
+    weather.addEventListener('change', () => { setWeatherOn(weather.checked); this.d.board.weather.enabled = weather.checked; });
+    graphics.addEventListener('change', () => { setHighGraphics(graphics.value === 'high'); weather.checked = weatherOn(graphics.value === 'high'); void this.d.board.setGraphics(graphics.value === 'high'); });
     el('measure').addEventListener('click', () => {
       const out = el('measured');
       if (!this.d.board.stats.terrain) { out.textContent = 'Start a match first.'; return; }

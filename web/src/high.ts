@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
-// "High" graphics (docs/rendering.md): image-based lighting from a generated HDR war sky, physically based materials
+// "High" graphics (docs/rendering.md): image-based lighting from a photographed sky (sky.ts; the generated one until it loads), physically based materials
 // with normal and roughness maps made from the painted textures (which stay as they are, square texels and all), sun
 // shadows, ambient occlusion for contact, haze, temporal anti-aliasing, motion blur from a velocity pass, bloom and
 // filmic tone mapping. Decoration only. "Classic" is the look before this and does not touch any of it.
@@ -234,6 +234,38 @@ void main() {
   gl_FragColor = vec4(sum / 8.0, 1.0);
 }`;
 
+// Soft focus for the aim view. First a half-size picture of what is out of focus, gathered in a disc; near, sharp things
+// do not spill into it. How far out of focus a point is comes from the depth picture: sharp at the target and a little
+// either side, softer beyond, and only slightly soft right in front of the camera (the shooter's shoulder).
+const focusOf = /* glsl */ `
+uniform sampler2D depthTex; uniform float near; uniform float far; uniform float focus;
+float coc(vec2 uv) {
+  float z = texture2D(depthTex, uv).x * 2.0 - 1.0;
+  float d = 2.0 * near * far / (far + near - z * (far - near));
+  return max(smoothstep(focus + 2.0, focus * 1.6 + 14.0, d), 0.35 * (1.0 - smoothstep(focus * 0.15, focus * 0.5, d)));
+}`;
+const gather = /* glsl */ `
+uniform sampler2D colourTex; uniform vec2 texel; uniform float radius; varying vec2 vUv;
+${focusOf}
+void main() {
+  float mine = coc(vUv);
+  vec3 sum = texture2D(colourTex, vUv).rgb; float total = 1.0;
+  for (int i = 0; i < 24; i++) {
+    float t = sqrt((float(i) + 0.5) / 24.0), a = float(i) * 2.399963;
+    vec2 at = vUv + vec2(cos(a), sin(a)) * t * mine * radius * texel;
+    float w = smoothstep(0.0, 0.5, coc(at) / max(mine, 0.001));
+    sum += texture2D(colourTex, at).rgb * w; total += w;
+  }
+  gl_FragColor = vec4(sum / total, 1.0);
+}`;
+const soften = /* glsl */ `
+uniform sampler2D colourTex; uniform sampler2D softTex; uniform float amount; varying vec2 vUv;
+${focusOf}
+void main() {
+  vec3 sharp = texture2D(colourTex, vUv).rgb;
+  gl_FragColor = vec4(mix(sharp, texture2D(softTex, vUv).rgb, smoothstep(0.02, 0.3, coc(vUv)) * amount), 1.0);
+}`;
+
 const finish = /* glsl */ `
 uniform sampler2D colourTex; uniform float frame; varying vec2 vUv;
 void main() {
@@ -281,6 +313,15 @@ export class Pipeline {
   private readonly occlusion = pass(occlusion, { depthTex: { value: null }, projection: { value: new THREE.Matrix4() }, unproject: { value: new THREE.Matrix4() }, frame: { value: 0 }, size: { value: new THREE.Vector2() } });
   private readonly resolve = pass(resolve, { colourTex: { value: null }, aoTex: { value: null }, velocityTex: { value: null }, historyTex: { value: null }, texel: { value: new THREE.Vector2() }, keep: { value: 0 } });
   private readonly blur = pass(blur, { colourTex: { value: null }, velocityTex: { value: null } });
+  private readonly gather = pass(gather, { colourTex: { value: null }, depthTex: { value: null }, near: { value: 0 }, far: { value: 0 }, focus: { value: 0 }, texel: { value: new THREE.Vector2() }, radius: { value: 0 } });
+  private readonly soften = pass(soften, { colourTex: { value: null }, softTex: { value: null }, depthTex: { value: null }, near: { value: 0 }, far: { value: 0 }, focus: { value: 0 }, amount: { value: 0 } });
+  /** Made only while the soft focus shows. */
+  private lens: { soft: THREE.WebGLRenderTarget; out: THREE.WebGLRenderTarget } | null = null;
+  private softness = 0;
+  private distance = 0;
+  private last = 0;
+  /** How far from the camera (inches, along its view) to keep sharp, or null for everything sharp. Set by the aim view. */
+  focus: number | null = null;
   private readonly finish = pass(finish, { colourTex: { value: null }, frame: { value: 0 } }, true);
   private readonly motion = new THREE.ShaderMaterial({
     vertexShader: velocityVertex, fragmentShader: velocityFragment, side: THREE.DoubleSide,
@@ -307,9 +348,44 @@ export class Pipeline {
     this.history = [make(w, h), make(w, h)];
     this.moved = make(w, h);
     this.bloom.setSize(w, h);
+    this.drop();
     this.resolve.uniforms.texel.value.set(1 / w, 1 / h);
     this.occlusion.uniforms.size.value.set(w, h);
     this.fresh = true;
+  }
+
+  private drop(): void {
+    this.lens?.soft.dispose();
+    this.lens?.out.dispose();
+    this.lens = null;
+  }
+
+  /** Blurs what is away from the focus, easing in and out. Returns the picture to carry on with; costs nothing when off. */
+  private soft(picture: THREE.WebGLRenderTarget, camera: THREE.PerspectiveCamera): THREE.WebGLRenderTarget {
+    const now = performance.now(), step = Math.min(1, (now - this.last) / 350);
+    this.last = now;
+    if (this.focus !== null) this.distance = this.focus;
+    this.softness = THREE.MathUtils.clamp(this.softness + (this.focus !== null ? step : -step), 0, 1);
+    if (this.softness === 0) { this.drop(); return picture; }
+    const w = this.colour.width, h = this.colour.height;
+    this.lens ??= {
+      soft: new THREE.WebGLRenderTarget(Math.ceil(w / 2), Math.ceil(h / 2), { type: THREE.HalfFloatType, depthBuffer: false }),
+      out: new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }),
+    };
+    for (const m of [this.gather, this.soften]) {
+      m.uniforms.colourTex.value = picture.texture;
+      m.uniforms.depthTex.value = this.colour.depthTexture;
+      m.uniforms.near.value = camera.near;
+      m.uniforms.far.value = camera.far;
+      m.uniforms.focus.value = this.distance;
+    }
+    this.gather.uniforms.texel.value.set(1 / w, 1 / h);
+    this.gather.uniforms.radius.value = h * 0.009; // the widest blur, the same share of any screen
+    this.run(this.gather, this.lens.soft);
+    this.soften.uniforms.softTex.value = this.lens.soft.texture;
+    this.soften.uniforms.amount.value = this.softness;
+    this.run(this.soften, this.lens.out);
+    return this.lens.out;
   }
 
   private run(material: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null): void {
@@ -388,8 +464,10 @@ export class Pipeline {
     this.blur.uniforms.colourTex.value = into.texture;
     this.blur.uniforms.velocityTex.value = this.velocity.texture;
     this.run(this.blur, this.moved);
-    this.bloom.render(r, null as unknown as THREE.WebGLRenderTarget, this.moved, 0, false);
-    this.finish.uniforms.colourTex.value = this.moved.texture;
+    // after anti-aliasing, so the blur never goes into the history it builds on
+    const picture = this.soft(this.moved, camera);
+    this.bloom.render(r, null as unknown as THREE.WebGLRenderTarget, picture, 0, false);
+    this.finish.uniforms.colourTex.value = picture.texture;
     this.finish.uniforms.frame.value = this.frame % 60;
     this.run(this.finish, null);
     this.frame++;

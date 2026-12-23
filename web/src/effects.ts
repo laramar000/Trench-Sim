@@ -1,0 +1,242 @@
+import * as THREE from 'three';
+
+// Particle effects (smoke, fire, sparks, debris, dust): little painted squares, moved entirely on the graphics chip.
+// A burst is one THREE.Points whose particles are fixed when it is built; playing it only sets one number, the age (0..1
+// of the burst's life; below 0 nothing is drawn). Objects are pooled: one no longer in the scene is used again.
+// Decoration only.
+
+const CELL = 16, CELLS = 4;
+export const PUFF = 0, FLAME = 1, GLOW = 2, CHIP = 3;
+
+/** The painted sprites, made here: a ragged dithered puff, a flame tongue, a round glow and a chipped clod. */
+function atlas(): THREE.DataTexture {
+  const data = new Uint8Array(CELL * CELLS * CELL * 4);
+  let seed = 11;
+  const roll = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  for (let cell = 0; cell < CELLS; cell++) {
+    for (let y = 0; y < CELL; y++) {
+      for (let x = 0; x < CELL; x++) {
+        const u = (x + 0.5) / CELL * 2 - 1, v = (y + 0.5) / CELL * 2 - 1; // v runs down the sprite
+        const r = Math.hypot(u, v), dither = (x + y) % 2 ? 0.08 : -0.08, noise = roll();
+        let alpha = 0, shade = 1;
+        if (cell === PUFF) {
+          const lumps = 0.16 * Math.sin(Math.atan2(v, u) * 5 + 1) + (noise - 0.5) * 0.25;
+          alpha = r < 0.55 + lumps ? 1 : r < 0.8 + lumps + dither ? 0.55 : 0;
+          shade = 0.82 + 0.18 * Math.max(0, -v - u * 0.4) + (noise - 0.5) * 0.3; // lit from above
+        } else if (cell === FLAME) {
+          const width = v > 0.2 ? Math.sqrt(Math.max(0, 1 - ((v - 0.2) / 0.8) ** 2)) * 0.7 : 0.7 * ((v + 1) / 1.2) ** 0.8;
+          const off = Math.abs(u - 0.18 * Math.sin(v * 4)) - width - (noise - 0.5) * 0.2;
+          alpha = off < -0.2 ? 1 : off < 0 ? 0.6 : 0;
+          shade = 0.7 + 0.45 * Math.max(0, 1 - Math.hypot(u * 1.6, v - 0.35));
+        } else if (cell === GLOW) {
+          alpha = Math.round(Math.max(0, 1 - r + dither) ** 1.5 * 6) / 6;
+        } else {
+          alpha = Math.abs(u) + Math.abs(v) * 0.8 < 1.05 + (noise - 0.5) * 0.7 ? 1 : 0;
+          shade = v < -0.1 ? 1.15 : 0.7;
+        }
+        const i = (y * CELL * CELLS + cell * CELL + x) * 4;
+        data[i] = data[i + 1] = data[i + 2] = Math.min(255, Math.max(0, shade * 210));
+        data[i + 3] = Math.round(Math.min(1, alpha) * 255);
+      }
+    }
+  }
+  const t = new THREE.DataTexture(data, CELL * CELLS, CELL, THREE.RGBAFormat);
+  t.magFilter = t.minFilter = THREE.NearestFilter; // square texels
+  t.needsUpdate = true;
+  return t;
+}
+
+let sprites: THREE.DataTexture | null = null;
+export const spriteAtlas = (): THREE.DataTexture => (sprites ??= atlas());
+
+const vertex = /* glsl */ `
+attribute vec3 velocity; attribute vec4 life; attribute vec4 look; attribute vec4 tint;
+// life: birth, length, gravity, drag. look: size at birth, size at death, sprite, floor (lowest height).
+uniform float age; uniform float loop; uniform float pixels; uniform float unit;
+varying vec4 vTint; varying float vCell;
+#include <fog_pars_vertex>
+void main() {
+  float s = loop > 0.5 ? fract((age - life.x) / life.y) * life.y : age - life.x;
+  float k = s / life.y;
+  if (age < 0.0 || s < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+  float d = life.w;
+  vec3 p = position + velocity * (d > 0.0 ? (1.0 - exp(-d * s)) / d : s);
+  p.y = max(p.y - 0.5 * life.z * s * s, look.w);
+  vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mvPosition;
+  gl_PointSize = mix(look.x, look.y, 1.0 - (1.0 - k) * (1.0 - k)) * unit * pixels * projectionMatrix[1][1] / max(0.1, -mvPosition.z);
+  vTint = vec4(tint.rgb, tint.a * min(1.0, k * 8.0) * (1.0 - k * k));
+  vCell = look.z;
+  #include <fog_vertex>
+}`;
+const fragment = /* glsl */ `
+uniform sampler2D map;
+varying vec4 vTint; varying float vCell;
+#include <fog_pars_fragment>
+void main() {
+  vec4 t = texture2D(map, vec2((vCell + clamp(gl_PointCoord.x, 0.01, 0.99)) / ${CELLS}.0, gl_PointCoord.y));
+  if (t.a * vTint.a < 0.02) discard;
+  gl_FragColor = vec4(vTint.rgb * t.r * 1.2, t.a * vTint.a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`;
+
+/** One kind of particle in a burst. Ranges are [from, to]; times are fractions of the burst's life; lengths are inches. */
+export interface Spray {
+  n: number; cell: number; colours: number[]; alpha: number;
+  size: [number, number]; grow: number;                   // size at birth (range), times this at death
+  birth?: [number, number]; life: [number, number];
+  speed: [number, number]; up?: [number, number];         // outward along the ground, and upward
+  spread?: [number, number, number];                      // where they are born: a box round the middle
+  along?: [number, number, number];                       // a push every particle shares (a jet)
+  gravity?: number; drag?: number; floor?: number;
+}
+
+export function particles(sprays: Spray[], seed: number): THREE.BufferGeometry {
+  let s = seed * 7919 + 17;
+  const roll = () => { s = (s * 48271) % 2147483647; return s / 2147483647; };
+  const within = ([a, b]: [number, number]) => a + (b - a) * roll();
+  const n = sprays.reduce((a, b) => a + b.n, 0);
+  const position = new Float32Array(n * 3), velocity = new Float32Array(n * 3), life = new Float32Array(n * 4), look = new Float32Array(n * 4), tint = new Float32Array(n * 4);
+  const c = new THREE.Color();
+  let i = 0;
+  for (const p of sprays) {
+    for (let j = 0; j < p.n; j++, i++) {
+      const [bx, by, bz] = p.spread ?? [0, 0, 0], [ax, ay, az] = p.along ?? [0, 0, 0];
+      const angle = roll() * Math.PI * 2, speed = within(p.speed), size = within(p.size);
+      position.set([(roll() - 0.5) * bx, (roll() - 0.5) * by, (roll() - 0.5) * bz], i * 3);
+      velocity.set([Math.cos(angle) * speed + ax, within(p.up ?? [0, 0]) + ay, Math.sin(angle) * speed + az], i * 3);
+      life.set([within(p.birth ?? [0, 0]), within(p.life), p.gravity ?? 0, p.drag ?? 0], i * 4);
+      look.set([size, size * p.grow, p.cell, p.floor ?? -100], i * 4);
+      c.setHex(p.colours[j % p.colours.length]);
+      tint.set([c.r, c.g, c.b, p.alpha], i * 4);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(position, 3));
+  g.setAttribute('velocity', new THREE.BufferAttribute(velocity, 3));
+  g.setAttribute('life', new THREE.BufferAttribute(life, 4));
+  g.setAttribute('look', new THREE.BufferAttribute(look, 4));
+  g.setAttribute('tint', new THREE.BufferAttribute(tint, 4));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
+  return g;
+}
+
+const buffer = new THREE.Vector2();
+
+export function points(geometry: THREE.BufferGeometry, additive: boolean, loop = false): THREE.Points {
+  const material = new THREE.ShaderMaterial({
+    vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, fog: true,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), map: { value: spriteAtlas() }, age: { value: -1 }, loop: { value: loop ? 1 : 0 }, pixels: { value: 400 }, unit: { value: 1 } },
+  });
+  const o = new THREE.Points(geometry, material);
+  o.frustumCulled = false;
+  const count = geometry.getAttribute('position').count;
+  o.onBeforeRender = (renderer, _s, _c, _g, used) => {
+    // High's movement pass draws the scene with one material for everything: particles stay out of it.
+    geometry.setDrawRange(0, used === material ? count : 0);
+    const target = renderer.getRenderTarget();
+    material.uniforms.pixels.value = (target ? target.height : renderer.getDrawingBufferSize(buffer).y) / 2;
+  };
+  return o;
+}
+
+// ---- the recipes ----
+
+const SMOKE = [0x56504a, 0x6a6258, 0x433e39], DIRT = [0x4a3826, 0x5e4830, 0x2e241a], DUST = [0x8a765a, 0x9c8a6a], FIRE = [0xff8a1e, 0xffb43c, 0xd8461a], HOT = [0xffe9a0, 0xffc050];
+
+interface Recipe { additive: boolean; sprays: Spray[] }
+const RECIPES = {
+  // A shot: a few sparks and grit at the muzzle, then thin smoke that drifts up.
+  muzzleSparks: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xfff0b0], alpha: 0.9, size: [0.45, 0.45], grow: 0.5, life: [0.3, 0.3], speed: [0, 0] },
+    { n: 8, cell: CHIP, colours: HOT, alpha: 1, size: [0.03, 0.05], grow: 0.4, life: [0.3, 0.7], speed: [0.4, 1.4], up: [-0.3, 0.9], gravity: 3 },
+  ] },
+  gunSmoke: { additive: false, sprays: [
+    { n: 6, cell: PUFF, colours: [0xb0a898, 0x8c8478], alpha: 0.34, size: [0.08, 0.15], grow: 2.4, birth: [0, 0.2], life: [0.55, 0.8], speed: [0.05, 0.3], up: [0.2, 0.6], drag: 2 },
+  ] },
+  // A hit: small squares of blood, see-through, thrown apart and falling. Never a blob over the target.
+  blood: { additive: false, sprays: [
+    { n: 14, cell: CHIP, colours: [0xa81e1e, 0x6e1010, 0xc0302a], alpha: 0.75, size: [0.055, 0.11], grow: 0.7, life: [0.6, 1], speed: [0.3, 1.1], up: [0, 1.2], gravity: 4 },
+    { n: 3, cell: PUFF, colours: [0x8a1a1a], alpha: 0.3, size: [0.14, 0.2], grow: 1.8, life: [0.6, 0.8], speed: [0.1, 0.35], spread: [0.15, 0.15, 0.15] },
+  ] },
+  dirt: { additive: false, sprays: [
+    { n: 12, cell: CHIP, colours: DIRT, alpha: 0.9, size: [0.04, 0.09], grow: 0.8, life: [0.6, 1], speed: [0.2, 0.9], up: [0.6, 1.8], gravity: 5 },
+    { n: 4, cell: PUFF, colours: DUST, alpha: 0.35, size: [0.15, 0.22], grow: 2, life: [0.7, 1], speed: [0.1, 0.4], up: [0.1, 0.4], drag: 1 },
+  ] },
+  clash: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xf2ead8], alpha: 0.45, size: [0.35, 0.35], grow: 1.3, life: [0.45, 0.45], speed: [0, 0] },
+    { n: 14, cell: CHIP, colours: [0xfff2c0, 0xffc860], alpha: 0.95, size: [0.03, 0.06], grow: 0.4, life: [0.4, 1], speed: [0.8, 2], up: [-0.4, 1.6], gravity: 4, drag: 1 },
+  ] },
+  dust: { additive: false, sprays: [
+    { n: 14, cell: PUFF, colours: DUST, alpha: 0.36, size: [0.18, 0.3], grow: 2.2, birth: [0, 0.15], life: [0.55, 0.85], speed: [0.6, 1.5], up: [0.05, 0.4], drag: 2.5, spread: [0.4, 0.1, 0.4] },
+  ] },
+  shrapnel: { additive: false, sprays: [
+    { n: 18, cell: CHIP, colours: [0x9a968e, 0x5a564e, 0xc8c2b4], alpha: 0.9, size: [0.03, 0.07], grow: 0.8, birth: [0, 0.15], life: [0.45, 0.85], speed: [0.8, 2.2], up: [-0.3, 1.2], gravity: 3 },
+  ] },
+  gas: { additive: false, sprays: [
+    { n: 22, cell: PUFF, colours: [0x8a9a3a, 0x6e7e2e, 0xa6ac52], alpha: 0.3, size: [0.18, 0.3], grow: 2, birth: [0, 0.35], life: [0.45, 0.65], speed: [0.1, 0.5], up: [-0.1, 0.35], drag: 1, spread: [0.6, 0.6, 0.6] },
+  ] },
+  // A model alight: tongues of flame licking up from its feet, and dark smoke over it.
+  burning: { additive: true, sprays: [
+    { n: 48, cell: FLAME, colours: FIRE, alpha: 0.6, size: [0.22, 0.4], grow: 0.4, birth: [0, 0.65], life: [0.22, 0.35], speed: [0, 0.3], up: [1.4, 3.2], spread: [0.8, 0.8, 0.8] },
+    { n: 10, cell: CHIP, colours: HOT, alpha: 0.9, size: [0.025, 0.045], grow: 0.5, birth: [0, 0.7], life: [0.2, 0.35], speed: [0.2, 0.8], up: [1.5, 3.5], spread: [0.4, 0.5, 0.4] },
+  ] },
+  burnSmoke: { additive: false, sprays: [
+    { n: 12, cell: PUFF, colours: SMOKE, alpha: 0.34, size: [0.15, 0.24], grow: 2.6, birth: [0, 0.45], life: [0.4, 0.55], speed: [0.05, 0.25], up: [0.9, 1.8], spread: [0.3, 0.3, 0.3] },
+  ] },
+  // An explosion, in units of its radius: the flash, fire and sparks, then debris and rolling smoke.
+  blastFlash: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xffe0a0], alpha: 0.6, size: [1.5, 1.5], grow: 1.6, life: [0.18, 0.18], speed: [0, 0] },
+    { n: 16, cell: FLAME, colours: FIRE, alpha: 0.5, size: [0.3, 0.55], grow: 1.5, birth: [0, 0.1], life: [0.25, 0.45], speed: [0.5, 2.4], up: [0.2, 2.6], drag: 5 },
+    { n: 26, cell: CHIP, colours: HOT, alpha: 1, size: [0.035, 0.07], grow: 0.3, life: [0.35, 0.75], speed: [1.5, 4], up: [1, 4.5], gravity: 9, drag: 1.2, floor: 0 },
+  ] },
+  debris: { additive: false, sprays: [
+    { n: 26, cell: CHIP, colours: DIRT, alpha: 0.95, size: [0.06, 0.14], grow: 0.9, life: [0.6, 1], speed: [0.5, 2.4], up: [1.6, 4.6], gravity: 9, drag: 0.5, floor: 0 },
+    { n: 12, cell: PUFF, colours: DUST, alpha: 0.34, size: [0.35, 0.55], grow: 1.9, life: [0.45, 0.7], speed: [1.6, 3], up: [0, 0.25], drag: 3.5 },
+  ] },
+  rolling: { additive: false, sprays: [
+    { n: 18, cell: PUFF, colours: SMOKE, alpha: 0.34, size: [0.4, 0.7], grow: 1.9, birth: [0.04, 0.22], life: [0.55, 0.78], speed: [0.2, 1.3], up: [0.5, 2], drag: 2.2, spread: [0.4, 0.2, 0.4] },
+  ] },
+} satisfies Record<string, Recipe>;
+
+export type RecipeName = keyof typeof RECIPES;
+const shapes = new Map<RecipeName, THREE.BufferGeometry>();
+const pool = new Map<RecipeName, THREE.Points[]>();
+let turn = 0;
+
+/** A burst of the named kind, not yet playing: place it, add it to the effects group and set its age. */
+export function burst(name: RecipeName, at: THREE.Vector3, size = 1): THREE.Points {
+  let free = pool.get(name);
+  if (!free) pool.set(name, free = []);
+  let o = free.find((x) => !x.parent);
+  if (!o) {
+    let g = shapes.get(name);
+    if (!g) shapes.set(name, g = particles(RECIPES[name].sprays, shapes.size + 1));
+    free.push(o = points(g, RECIPES[name].additive));
+  }
+  o.position.copy(at);
+  o.scale.setScalar(size);
+  o.rotation.set(0, (turn += 2.4), 0); // the same burst never looks quite the same twice
+  const u = (o.material as THREE.ShaderMaterial).uniforms;
+  u.age.value = -1;
+  u.unit.value = size;
+  return o;
+}
+
+export function setAge(o: THREE.Object3D, p: number): void {
+  if (o instanceof THREE.Points) (o.material as THREE.ShaderMaterial).uniforms.age.value = p;
+}
+
+let jetShape: THREE.BufferGeometry | null = null;
+
+/** A jet of flame one inch long along +z; point it at the target and stretch it to the range. */
+export function flameJet(): THREE.Points {
+  jetShape ??= particles([
+    { n: 150, cell: FLAME, colours: FIRE, alpha: 0.75, size: [0.15, 0.24], grow: 3.2, birth: [0, 0.6], life: [0.3, 0.42], speed: [0, 0.3], up: [-0.1, 0.6], along: [0, 0, 2.8] },
+    { n: 16, cell: PUFF, colours: SMOKE, alpha: 0.28, size: [0.2, 0.3], grow: 2.2, birth: [0.15, 0.55], life: [0.35, 0.45], speed: [0.05, 0.2], up: [0.4, 1.2], along: [0, 0, 2.1] },
+  ], 99);
+  return points(jetShape, false);
+}
