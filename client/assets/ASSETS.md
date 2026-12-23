@@ -14,7 +14,7 @@ Rules:
   - files taken from games;
   - official Trench Crusade art, miniature sculpts, logos or designs, or close copies of them;
   - AI-generated files whose origin is unclear.
-- **Size:** at most 8 MB for one file and 96 MB in all (40 MB until 2026-11-13, when the 21st figure passed it; 64 MB until 2026-12-17, when the 30th did; 72 MB until the same day, when the 32nd did), and no Git LFS. The Test Center downloads the branch as a ZIP, and GitHub's ZIPs leave LFS files out.
+- **Size:** at most 8 MB for one file and 512 MB in all (96 MB until 2026-12-23; 40 MB until 2026-11-13, when the 21st figure passed it; 64 MB until 2026-12-17, when the 30th did; 72 MB until the same day, when the 32nd did), and no Git LFS. The Test Center downloads the branch as a ZIP, and GitHub's ZIPs leave LFS files out.
 - **Formats:** glTF 2.0 (`.glb`) for models and PNG for textures, imported by Godot 4.7.2. They must look right in both Forward+ (Windows) and Compatibility (the Linux UI check).
 - **Rules are not affected:** art is decoration only. The rules' bases, footprints, heights and positions decide everything. `catalog.json` says which file draws what, and anything without a working file is drawn with the plain shapes.
 

@@ -1441,3 +1441,7 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   `web/src/kit.ts`; delete `web/.assets-cache/terrain/kit.glb` after rebuilding it); (3) `web/src/effects.ts`,
   `weather.ts`, Weather checkbox; (4) keyframed motions `web/src/motions.ts` (per-figure `BEARINGS` table);
   (5) `web/src/sky.ts` (Poly Haven CC0 HDRI in `web/art/`), aim-view depth of field. Art folder 91.8 of 96 MiB.
+- 2026-12-23, the owner: "Is the art folder expandable ? If so just keep adding to it." The art limit
+  (`AssetManifest.MaxTotalBytes`) is now 512 MB (8 MB a file stays). Watch the real costs: repository history (about
+  440 MB now; GitHub likes under 1 GB) and the page's download on a phone. His phone: Classic 15.2 ms a frame, High
+  24.1 ms; the PC is expected to run well (not measured).

@@ -35,6 +35,7 @@ drifting, waits for the graphics chip each frame, and says milliseconds a frame.
 | --- | --- | --- |
 | Cloud test machine, software drawing (no graphics chip), 1366 x 768, 2026-12-23 | 114 ms | 439 ms |
 | Jason's PC | not measured yet | not measured yet |
+| Jason's phone, 2026-12-23 | 15.2 ms | 24.1 ms |
 
 The software figures say High does about four times the work there. They do not say what a graphics chip will do.
 
