@@ -75,6 +75,9 @@ Stage S9: `generated-claim-no-mans-land` or `generated-trench-warfare` (no versi
 map: the server picks the seed and the record names the map, for example `generated-claim-no-mans-land-v1-1234`.
 The client's Map picker offers these as "Random map (a new one each match)".
 
+`place-<map id>` (U199) is that map with its loose pieces (all but Objectives, trenches and raised ground) for the players
+to place in turns before the match. The picker offers `place-crossfire` as "Place the terrain in turns".
+
 ## Adding a map
 
 1. Add `content/maps/<id>.json`.

@@ -195,6 +195,9 @@ public static class Reducer
             ShrineAttacked x => OnShrineAttacked(state, x),
             ShrineToppled x => OnShrineToppled(state, x),
             CannonPushed x => OnCannonPushed(state, x),
+            TerrainBegun x => OnTerrainBegun(state, x),
+            TerrainPlaced x => OnTerrainPlaced(state, x),
+            TerrainFinished x => OnTerrainFinished(state, x),
             CratersBegun x => OnCratersBegun(state, x),
             CraterPlaced x => OnCraterPlaced(state, x),
             SpellCast x => OnSpellCast(state, x),
@@ -321,6 +324,36 @@ public static class Reducer
     }
 
     // ---- Hunt for Heroes Deep Craters (U191) ----
+
+    private static MatchState OnTerrainBegun(MatchState state, TerrainBegun e)
+    {
+        Require(state.Phase == Phase.PreGame && state.TerrainRound is null && state.RollOff == new RollOffResult(RollOffPurpose.Terrain, e.First) && state.Pending is null,
+            "The winner of the terrain roll-off places the first piece.");
+        return state with { RollOff = null, TerrainRound = (e.First, false) };
+    }
+
+    private static MatchState OnTerrainPlaced(MatchState state, TerrainPlaced e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.PlaceTerrain, e.Seat), "The terrain is placed a piece at a time, by the player whose turn it is.");
+        Require(PlayerTerrain.Refusal(state.Setup!, e.Piece, e.At, e.Turned) is null, "A piece of terrain goes only where it may stand.");
+        var scenario = PlayerTerrain.Placed(state.Setup!.Scenario!, e.Piece, e.At, e.Turned);
+        var alone = state.TerrainRound!.Value.Stopped;
+        return state with
+        {
+            Pending = null,
+            Setup = state.Setup with { Scenario = scenario },
+            TerrainRound = scenario.Kit.IsEmpty ? null : (alone ? e.Seat : e.Seat.Opponent(), alone),
+        };
+    }
+
+    // The last player to stop leaves the other pieces off the table.
+    private static MatchState OnTerrainFinished(MatchState state, TerrainFinished e)
+    {
+        Require(state.Pending == new PendingDecision(DecisionKind.PlaceTerrain, e.Seat), "Only the player whose turn it is stops placing terrain.");
+        return state.TerrainRound!.Value.Stopped
+            ? state with { Pending = null, TerrainRound = null, Setup = state.Setup! with { Scenario = state.Setup.Scenario! with { Kit = [] } } }
+            : state with { Pending = null, TerrainRound = (e.Seat.Opponent(), true) };
+    }
 
     private static MatchState OnCratersBegun(MatchState state, CratersBegun e)
     {
@@ -1002,9 +1035,17 @@ public static class Reducer
                     || e is DecisionRequested { Kind: DecisionKind.ChooseAttacker },
                 RollOffPurpose.Reinforcements => e is ReinforcementsRolled,
                 RollOffPurpose.Craters => e is CratersBegun,
+                RollOffPurpose.Terrain => e is TerrainBegun,
                 _ => e is InitiativeDetermined,
             };
             Require(uses, $"The {rollOff.Purpose} roll-off has to be used before anything else happens.");
+            return;
+        }
+
+        if (state.Phase == Phase.PreGame && state.Setup?.Scenario is { Kit.IsEmpty: false })
+        {
+            Require(e is RollOffResolved { Purpose: RollOffPurpose.Terrain } or DecisionRequested { Kind: DecisionKind.PlaceTerrain } or TerrainPlaced or TerrainFinished,
+                "The players place the terrain before anything else.");
             return;
         }
 
@@ -1344,6 +1385,10 @@ public static class Reducer
                 Require(state.Phase == Phase.Deployment && state.Pending is null && state.Raid is null && state.One.ZoneId is not null
                     && SupplyRaid.AttackerBySize(state) is null, "In Supply Raid equal warbands roll off for the roles, after the zones are chosen.");
                 break;
+            case RollOffPurpose.Terrain:
+                Require(state.Phase == Phase.PreGame && state.Pending is null && state.TerrainRound is null && state.Setup?.Scenario is { Kit.IsEmpty: false },
+                    "The terrain roll-off comes first, on a map whose terrain the players place.");
+                break;
             case RollOffPurpose.Craters:
                 Require(state.Phase == Phase.Initiative && state.Pending is null && state.CratersOwed, "The Deep Craters roll-off comes after the event is rolled.");
                 break;
@@ -1491,6 +1536,9 @@ public static class Reducer
                 Require(HighGround.Is(state.Setup) && state.Phase == Phase.Deployment && TurnRules.DeploymentDone(state)
                     && !state.SeatFor(e.Seat).PriorityChosen && (e.Seat == Seat.One || state.One.PriorityChosen),
                     "After deployment each player, seat One first, secretly picks a Top Priority Objective once.");
+                break;
+            case DecisionKind.PlaceTerrain:
+                Require(state.TerrainRound is { } terrainTurn && terrainTurn.Next == e.Seat, "Only the player whose turn it is places the next piece of terrain.");
                 break;
             case DecisionKind.PlaceCrater:
                 Require(state.CraterRound is { } craterTurn && craterTurn.Next == e.Seat, "Only the player whose turn it is places the next Crater Marker.");

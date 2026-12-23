@@ -155,6 +155,15 @@ public sealed class PlayScreen
             Sync();
             return;
         }
+        if (Interaction.Terrain is { } placing)
+        {
+            if (placing.Click(x, y) is { } place)
+            {
+                await Interaction.SendCommandAsync(place, "Place terrain");
+            }
+            Sync();
+            return;
+        }
         if (Interaction.Mode == InteractionMode.None && Interaction.ScatterCircle() is not null)
         {
             if (Interaction.ScatterAt(x, y) is { } landing)
@@ -285,8 +294,35 @@ public sealed class PlayScreen
         Sync();
     }
 
+    // The terrain being placed: hold another piece ("hold"), turn it, or place no more.
+    public async Task TerrainAsync(string what, string? piece = null)
+    {
+        if (Interaction.Terrain is { } placing)
+        {
+            if (what == "hold" && piece is not null)
+            {
+                placing.Hold(piece);
+            }
+            else if (what == "turn")
+            {
+                placing.Turn();
+            }
+            else if (what == "stop")
+            {
+                await Interaction.SendCommandAsync(new Rules.Core.Commands.FinishTerrain(placing.Seat), "Place no more terrain");
+            }
+        }
+        Sync();
+    }
+
     public void Hover(double x, double y)
     {
+        if (Interaction.Terrain is { } placing && Interaction.Pending is null)
+        {
+            placing.Hover(x, y);
+            Sync();
+            return;
+        }
         if (Interaction.UsesCursor && Interaction.Mines is null && Interaction.Pending is null)
         {
             Interaction.SetCursor(Math.Round(x * 10) / 10, Math.Round(y * 10) / 10);
@@ -325,6 +361,11 @@ public sealed class PlayScreen
     public async Task KeyAsync(string key, bool shift = false)
     {
         var upper = key.Length == 1 ? key.ToUpperInvariant() : key;
+        if (Interaction.Terrain is not null && upper == "R")
+        {
+            await TerrainAsync("turn");
+            return;
+        }
         var mode = upper switch
         {
             "L" => InteractionMode.Place,
@@ -566,6 +607,13 @@ public sealed class PlayScreen
                 Rays = [.. preview.Rays.Select(r => new RayView(r.From.X, r.From.Y, r.To.X, r.To.Y, r.BlockedBy))],
                 Left = preview.Left,
             },
+            Placing = Interaction.Terrain is { } placing ? new PlacingView
+            {
+                Note = placing.Note,
+                Pieces = [.. placing.Kinds.Select(k => new PlacingPieceView(k.Id, k.Count > 1 ? $"{k.Name} ({k.Count})" : k.Name, k.Id == placing.Held))],
+                Ghost = placing.Ghost is { } ghost ? new RectView(ghost.Area.X0, ghost.Area.Y0, ghost.Area.X1, ghost.Area.Y1) : null,
+                GhostRefusal = placing.Ghost?.Refusal,
+            } : null,
             Mines = Interaction.Mines is { } laying ? new MinesView
             {
                 Status = laying.Status,
@@ -648,6 +696,7 @@ public sealed class PlayView
     public IReadOnlyList<TargetView> Targets { get; init; } = [];
     public PreviewView? Preview { get; init; }
     public MinesView? Mines { get; init; }
+    public PlacingView? Placing { get; init; }
     public IReadOnlyList<HintView> Hints { get; init; } = [];
     public string DecisionTitle { get; init; } = "";
     public string? NotYetOffered { get; init; }
@@ -734,6 +783,17 @@ public sealed class PreviewView
     public IReadOnlyList<RayView> Rays { get; init; } = [];
     public double? Left { get; init; }
 }
+
+// The players place the terrain (U199).
+public sealed class PlacingView
+{
+    public string Note { get; init; } = "";
+    public IReadOnlyList<PlacingPieceView> Pieces { get; init; } = [];
+    public RectView? Ghost { get; init; }
+    public string? GhostRefusal { get; init; }
+}
+
+public sealed record PlacingPieceView(string Id, string Name, bool Held);
 
 public sealed class MinesView
 {

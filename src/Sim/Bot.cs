@@ -87,6 +87,7 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U147): a Puppet Master's pull goes to a random place offered.
             DecisionKind.PuppetMove => legal.OrderBy(_ => rng.Next()),
             // Supply Raid (U176): caches at random legal points; reinforcements at random legal places offered.
+            DecisionKind.PlaceTerrain => SomeTerrain(state, pending.Seat).Concat(legal),
             DecisionKind.PlaceCache => Rules.Core.Scenarios.SupplyRaid.CachePoints(state).OrderBy(_ => rng.Next()).Take(20)
                 .Select(at => (Command)new PlaceCache(pending.Seat, at)).Concat(legal),
             _ => legal.OrderBy(_ => rng.Next()),
@@ -125,6 +126,18 @@ public sealed class Bot(Random rng)
             FiendOrder.Move => engaged ? 5 : 3,
             _ => 6,
         };
+    }
+
+    // U199: a random piece at a few random spots, then the rules' own.
+    private IEnumerable<Command> SomeTerrain(MatchState state, Seat seat)
+    {
+        var scenario = state.Setup!.Scenario!;
+        for (var i = 0; i < 12; i++)
+        {
+            var piece = scenario.Kit[rng.Next(scenario.Kit.Length)];
+            var at = At(1000 * rng.Next((int)(scenario.Battlefield.Width.Thousandths / 1000)), 1000 * rng.Next((int)(scenario.Battlefield.Height.Thousandths / 1000)));
+            yield return new PlaceTerrain(seat, piece.Id, at, rng.Next(2) == 1);
+        }
     }
 
     private IEnumerable<Command> RandomMines(MatchState state, Seat seat)

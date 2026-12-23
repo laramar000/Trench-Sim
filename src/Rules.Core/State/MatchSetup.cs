@@ -78,7 +78,8 @@ public sealed record MatchSetup
     public ImmutableArray<SetupModel> Models { get; }
 
     // Null for the geometry-free M2 setups, where positions do not exist and DeployModel only marks a model deployed.
-    public Scenario? Scenario { get; }
+    // The terrain the players place changes it (U199).
+    public Scenario? Scenario { get; internal init; }
 
     public ModelProfile? ProfileOf(ModelId id) => Models.FirstOrDefault(m => m.Id == id)?.Profile;
 }

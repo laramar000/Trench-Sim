@@ -89,8 +89,11 @@ export class Ui {
     const decisions = v.hints.filter((h) => h.decision);
     this.put('decision', decisions.length ? `<div class="title">${esc((v.pending ?? (v.decisionTitle ?? '').replace(/^YOUR CHOICE:? ?/, '')).replace(/^You must /, '').replace(/^./, (c) => c.toUpperCase()))}</div>` + decisions.map((h) => Ui.btn(h.label, { a: 'hint', i: h.index })).join('') : '');
 
+    // Placing the terrain in turns: the pieces left (the one held is lit), then a click on the table sets it down.
+    if (!v.mines) this.put('mines', v.placing ? `<div class="title">Place a piece</div>` + v.placing.pieces.map((p) => Ui.btn(p.name, { a: 'terrain', w: 'hold', p: p.id }, true, '', p.held ? 'confirm' : '')).join('') +
+      `<div class="note">${esc(v.placing.note)}</div>` + Ui.btn('Turn · R', { a: 'terrain', w: 'turn' }) + Ui.btn('No more', { a: 'terrain', w: 'stop' }, true, 'You place no more terrain') : '');
     // Mines (Trench Warfare): the defender lays them with clicks, then sends the whole layout.
-    this.put('mines', v.mines ? `<div class="title">Lay the Mine Markers</div><div>${esc(v.mines.status)}</div><div class="note">${esc(v.mines.note)}</div>` +
+    if (!v.placing) this.put('mines', v.mines ? `<div class="title">Lay the Mine Markers</div><div>${esc(v.mines.status)}</div><div class="note">${esc(v.mines.note)}</div>` +
       Ui.btn('Fill at random', { a: 'mine', w: 'fill' }) + Ui.btn('Clear', { a: 'mine', w: 'clear' }) + Ui.btn('Undo', { a: 'undo' }) +
       Ui.btn('Send layout', { a: 'confirm' }, v.mines.ready, 'Send the layout; the server decides') : '');
 

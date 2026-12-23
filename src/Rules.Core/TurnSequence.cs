@@ -69,6 +69,9 @@ public static partial class TurnSequence
         var commands = new List<Command>();
         switch (state.Phase)
         {
+            case Phase.PreGame when state.Pending is { } early:
+                AddDecisionCommands(state, early, commands);
+                break;
             case Phase.PreGame:
                 commands.Add(new StartMatch());
                 break;
@@ -215,6 +218,10 @@ public static partial class TurnSequence
             case DecisionKind.TopPriority:
                 commands.AddRange(Board.ScenarioOf(state)!.ObjectiveIds.Select(id => new ChoosePriority(pending.Seat, id)));
                 break;
+            case DecisionKind.PlaceTerrain:
+                commands.AddRange(Scenarios.PlayerTerrain.Spots(state.Setup!).Select(s => new PlaceTerrain(pending.Seat, s.Piece, s.At)));
+                commands.Add(new FinishTerrain(pending.Seat));
+                break;
             case DecisionKind.PlaceCrater:
                 commands.AddRange(Scenarios.HuntForHeroes.CraterPoints(state).Take(8).Select(at => new PlaceCrater(pending.Seat, at)));
                 break;
@@ -316,9 +323,9 @@ public static partial class TurnSequence
         }
         if (command is StartMatch)
         {
-            return state.Phase == Phase.PreGame ? null : new(ReasonCode.WrongPhase, "The match has already started.", RefTurn);
+            return state.Phase == Phase.PreGame && state.Pending is null ? null : new(ReasonCode.WrongPhase, "The match has already started.", RefTurn);
         }
-        if (state.Phase == Phase.PreGame)
+        if (state.Phase == Phase.PreGame && state.Pending is null)
         {
             return new(ReasonCode.MatchNotStarted, "The match has not been started.", RefTurn);
         }
@@ -358,6 +365,10 @@ public static partial class TurnSequence
             if (command is ChoosePriority priority && !Board.ScenarioOf(state)!.ObjectiveIds.Contains(priority.Objective))
             {
                 return new(ReasonCode.InvalidChoice, "That is not one of the scenario's Objectives.", RefTurn);
+            }
+            if (command is PlaceTerrain terrain && Scenarios.PlayerTerrain.Refusal(state.Setup!, terrain.Piece, terrain.At, terrain.Turned) is { } terrainWhy)
+            {
+                return new(ReasonCode.PlacementIllegal, terrainWhy, Scenarios.PlayerTerrain.Ref);
             }
             // U191 Deep Craters.
             if (command is PlaceCrater crater && Scenarios.HuntForHeroes.CraterRefusal(state, crater.At) is { } craterWhy)
@@ -603,7 +614,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or PlaceTerrain or FinishTerrain or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -625,6 +636,7 @@ public static partial class TurnSequence
         GivePleasures => DecisionKind.ForbiddenPleasures,
         PlaceShrine => DecisionKind.PlaceShrine,
         PlaceCrater => DecisionKind.PlaceCrater,
+        PlaceTerrain or FinishTerrain => DecisionKind.PlaceTerrain,
         PlaceCache => DecisionKind.PlaceCache,
         Reinforce => DecisionKind.Reinforce,
         ChooseFirstActivation => DecisionKind.ChooseFirstActivation,
@@ -644,6 +656,8 @@ public static partial class TurnSequence
         GivePleasures c => c.Seat,
         PlaceShrine c => c.Seat,
         PlaceCrater c => c.Seat,
+        PlaceTerrain c => c.Seat,
+        FinishTerrain c => c.Seat,
         PlaceCache c => c.Seat,
         Reinforce c => c.Seat,
         ChooseFirstActivation c => c.Seat,
@@ -658,6 +672,24 @@ public static partial class TurnSequence
     {
         switch (command)
         {
+            case StartMatch when run.State.Setup!.Scenario is { Kit.IsEmpty: false }:
+                // The players place the terrain first (U199).
+                var terrainRoll = RollOff(dice, RollOffPurpose.Terrain);
+                run.Emit(terrainRoll);
+                run.Emit(new TerrainBegun(terrainRoll.Winner));
+                run.Emit(new DecisionRequested(DecisionKind.PlaceTerrain, terrainRoll.Winner));
+                break;
+            case PlaceTerrain or FinishTerrain:
+                run.Emit(command is PlaceTerrain set ? new TerrainPlaced(set.Seat, set.Piece, set.At, set.Turned) : new TerrainFinished(((FinishTerrain)command).Seat));
+                if (run.State.TerrainRound is { } terrain)
+                {
+                    run.Emit(new DecisionRequested(DecisionKind.PlaceTerrain, terrain.Next));
+                }
+                else
+                {
+                    Execute(run, new StartMatch(), dice);
+                }
+                break;
             case StartMatch when Scenarios.DontBreathe.Is(run.State.Setup) && Scenarios.DontBreathe.AttackerBySize(run.State) is { } bigger:
                 // Don't Breathe (p. 187, U179): the warband with more models attacks.
                 run.Emit(new PhaseEntered(Phase.Deployment));

@@ -96,7 +96,8 @@ public class TowerTests
     [Fact]
     public void ATowerNeedsUniqueLaddersOnItsSides()
     {
-        Assert.Throws<ArgumentException>(() => TwoInches());
+        // With none it is a hill with sheer sides (U198).
+        Assert.True(Platform(TwoInches()).IsTower);
         Assert.Throws<ArgumentException>(() => TwoInches(new Ladder("l", P("10", "11")), new Ladder("l", P("13", "11"))));
         // At a corner, inside, outside: refused when the piece is built.
         foreach (var at in new[] { P("10", "10"), P("13", "13"), P("11", "11"), P("9", "11"), P("10", "14") })

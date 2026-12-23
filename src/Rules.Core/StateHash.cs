@@ -143,6 +143,10 @@ public static class StateHash
         {
             Line(sb, "craters", string.Join(";", state.Craters.Select(p => $"{p.Id}:{Point(p.Centre)}:{p.Depth.Thousandths}")));
         }
+        if (state.TerrainRound is { } terrain)
+        {
+            Line(sb, "terrain.round", $"{terrain.Next}{(terrain.Stopped ? ",alone" : "")}");
+        }
         if (state.CratersOwed)
         {
             Line(sb, "cratersOwed", "yes");
@@ -397,22 +401,12 @@ public static class StateHash
         }
         foreach (var t in field.Terrain)
         {
-            Line(sb, "terrain", $"{t.Id},{Rectangle(t.Footprint)},{t.Profile},{(int)t.Kind},{t.Surface},walkable={Bool(t.IsWalkable)}");
-            // Towers only (towers proposal, T1), so every battlefield without one hashes exactly as before.
-            if (t.Climb is { } climb)
-            {
-                Line(sb, "climb", $"{t.Id},height={climb.Height.Thousandths},{string.Join(";", climb.Ladders.Select(l => $"{l.Id}@{Point(l.At)}"))}");
-            }
-            // Trenches only (trench-maps stage S3), likewise.
-            if (t.Depth is { } depth)
-            {
-                Line(sb, "trench", $"{t.Id},depth={depth.Thousandths}");
-            }
-            // Smoke only (rules 1.1, U133), likewise.
-            if (t.Smoke)
-            {
-                Line(sb, "smoke", t.Id);
-            }
+            WriteTerrain(sb, "terrain", t);
+        }
+        // Pieces the players have still to place (U199), likewise.
+        foreach (var t in scenario.Kit)
+        {
+            WriteTerrain(sb, "kit", t);
         }
         // Raised ground only (U197), likewise.
         foreach (var r in field.Raised)
@@ -420,6 +414,26 @@ public static class StateHash
             Line(sb, "raised", $"{r.Id},{Rectangle(r.Footprint)},height={r.Height.Thousandths}{(r.Bridge ? ",bridge" : "")}");
         }
         Line(sb, "objectives", string.Join(",", scenario.ObjectiveIds));
+    }
+
+    private static void WriteTerrain(StringBuilder sb, string name, TerrainBlock t)
+    {
+        Line(sb, name, $"{t.Id},{Rectangle(t.Footprint)},{t.Profile},{(int)t.Kind},{t.Surface},walkable={Bool(t.IsWalkable)}");
+        // Towers only (towers proposal, T1), so every battlefield without one hashes exactly as before.
+        if (t.Climb is { } climb)
+        {
+            Line(sb, "climb", $"{t.Id},height={climb.Height.Thousandths},{string.Join(";", climb.Ladders.Select(l => $"{l.Id}@{Point(l.At)}"))}");
+        }
+        // Trenches only (trench-maps stage S3), likewise.
+        if (t.Depth is { } depth)
+        {
+            Line(sb, "trench", $"{t.Id},depth={depth.Thousandths}");
+        }
+        // Smoke only (rules 1.1, U133), likewise.
+        if (t.Smoke)
+        {
+            Line(sb, "smoke", t.Id);
+        }
     }
 
     private static string Bool(bool value) => value ? "1" : "0";

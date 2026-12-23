@@ -328,7 +328,7 @@ public class HuntForHeroesTests
         var play = WithCrater(Picked());
         play.Put(BoardPlay.A(1), "6.5", "29.5").Put(BoardPlay.A(2), "10.6", "30").Put(BoardPlay.B(1), "34", "3");
         play.Do(new ActivateModel(Seat.One, BoardPlay.A(1)));
-        Assert.Equal(Movement.PitCrossText, play.Refused(new MoveModel(Seat.One, BoardPlay.A(1), BoardPlay.Path(("11.6", "29.5"))), ReasonCode.MoveIllegal).Text);
+        Assert.Equal(Jumps.TooFarText, play.Refused(new MoveModel(Seat.One, BoardPlay.A(1), BoardPlay.Path(("11.6", "29.5"))), ReasonCode.MoveIllegal).Text);
         play.Do(new EndActivation(Seat.One));
         play.Do(new ActivateModel(Seat.Two, BoardPlay.B(1)));
         play.Do(new EndActivation(Seat.Two));

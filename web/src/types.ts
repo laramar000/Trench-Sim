@@ -45,6 +45,7 @@ export interface PlayView {
   cursor: { x: number; y: number } | null; reach: number | null; waypoints: { x: number; y: number }[]; notice: string | null;
   targets: { model: string; refusal: string | null }[]; preview: Preview | null;
   mines: { status: string; ready: boolean; note: string; area: { x0: number; y0: number; x1: number; y1: number }; shapes: { id: string; x: number; y: number; dud: boolean }[] } | null;
+  placing: { note: string; pieces: { id: string; name: string; held: boolean }[]; ghost: { x0: number; y0: number; x1: number; y1: number } | null; ghostRefusal: string | null } | null;
   hints: Hint[]; decisionTitle: string; notYetOffered: string | null; inputLocked: string | null;
   feedback: string | null; feedbackKind: string | null; autoEnd: string | null; log: LogEntry[];
   /** The connection indicator: 0-3 bars, -1 a cross; the state in a word and the details card's lines. */

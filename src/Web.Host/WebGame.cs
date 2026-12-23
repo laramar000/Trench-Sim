@@ -244,6 +244,7 @@ internal sealed class WebGame
             case "cancel": screen.Cancel(); break;
             case "confirm": await screen.ConfirmAsync(); break;
             case "undo": screen.Undo(); break;
+            case "terrain": await screen.TerrainAsync(Text("w"), Text("p")); break;
             case "mine": screen.MineAction(Text("w")); break;
             case "select": screen.Select(Text("m") is { Length: > 0 } id ? new ModelId(id) : null); break;
             case "switch": screen.SwitchSeat(); break;

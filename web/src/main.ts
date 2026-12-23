@@ -296,7 +296,7 @@ async function main(): Promise<void> {
       const v = view, m = v.targets.filter((t) => !t.refusal && t.model !== board.aimTarget).map((t) => v.scene!.models.find((x) => x.id === t.model)).find((x) => x && Math.hypot(x.x - at.x, x.y - at.y) <= x.radius + 0.35);
       if (m) { aimHover = setTimeout(() => { aimHover = null; if (board.aiming) void act({ a: 'click', x: m.x, y: m.y, shift: false }); }, 260); return; }
     }
-    if (!playing || !view?.usesCursor || view.mines || hoverBusy) return;
+    if (!playing || (!view?.usesCursor && !view?.placing) || view.mines || hoverBusy) return;
     hoverBusy = true;
     void act({ a: 'hover', x: at.x, y: at.y }).finally(() => { hoverBusy = false; });
   };

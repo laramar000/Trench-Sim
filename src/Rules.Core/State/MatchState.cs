@@ -43,6 +43,7 @@ public enum DecisionKind
     ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
     PlaceShrine,               // a model with a Field Shrine has deployed: where its shrine goes, if anywhere (rules 1.1, U189)
     PlaceCrater,               // Hunt for Heroes Deep Craters: where this seat places the next Crater Marker (U191)
+    PlaceTerrain,              // before the match: this seat places a piece of the terrain, or stops (U199)
 }
 
 // A choice only one player can make. While one is pending, nothing else may happen.
@@ -527,6 +528,9 @@ public sealed record MatchState
 
     // Hunt for Heroes (U190): the defence works used this Turn (each once per Turn).
     public ImmutableArray<string> WorksUsed { get; init; } = [];
+
+    // The players place the terrain (U199): whose turn it is, and whether the other player has stopped.
+    public (Seat Next, bool Stopped)? TerrainRound { get; init; }
 
     // Hunt for Heroes Deep Craters (U191): the pits on the battlefield; CratersOwed, the event was rolled and the
     // roll-off for who places first is next; CraterRound, the Markers still to place and whose turn it is; PitFall, a

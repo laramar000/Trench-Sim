@@ -28,11 +28,14 @@ public static class MapChoices
         new("high-hills", "High Hills", ClaimNoMansLand),
         new("dust", "Dust", TrenchWarfare),
         new("broken-line", "Broken Line", TrenchWarfare),
+        new(PlacePrefix + "crossfire", "Place the terrain in turns", ClaimNoMansLand),
         // Trench-maps stage S9: the server makes a new map for each match; the record names the one it made.
         new(GeneratedPrefix + ClaimNoMansLand, RandomName, ClaimNoMansLand),
         new(GeneratedPrefix + TrenchWarfare, RandomName, TrenchWarfare),
     ];
 
+    // U199: the map with its loose pieces for the players to place.
+    public const string PlacePrefix = "place-";
     public const string GeneratedPrefix = "generated-";
     public const string RandomName = "Random map (a new one each match)";
 

@@ -59,7 +59,10 @@ public sealed record MapDefinition(
 
     public bool IsFor(string scenarioId) => Supports.Contains(scenarioId, StringComparer.Ordinal);
 
-    public Scenario ToScenario() => new(Battlefield, ObjectiveIds);
+    // The players place its loose pieces themselves (U199).
+    public bool PlayersPlace { get; init; }
+
+    public Scenario ToScenario() => PlayersPlace ? Rules.Core.Scenarios.PlayerTerrain.Loose(new(Battlefield, ObjectiveIds)) : new(Battlefield, ObjectiveIds);
 }
 
 public sealed class MapFormatException(string message, Exception? inner = null) : Exception(message, inner);

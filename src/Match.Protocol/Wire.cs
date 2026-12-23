@@ -489,6 +489,7 @@ public static class Wire
             (typeof(SelfActionRolled), nameof(SelfActionRolled.StoodUp)),
             (typeof(TakeSelfAction), nameof(TakeSelfAction.Movers)),
             (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Movers)),
+            (typeof(Scenario), nameof(Scenario.Kit)),
             (typeof(Battlefield), nameof(Battlefield.SlowGround)),
             (typeof(Battlefield), nameof(Battlefield.Pits)),
             (typeof(Battlefield), nameof(Battlefield.Raised)),

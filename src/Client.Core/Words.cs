@@ -55,6 +55,7 @@ public static class Words
         DecisionKind.TimeSlip => "slip the model through time to within 6\", or stay",
         DecisionKind.VanishTo => "choose where the model reappears (within 24\", more than 1\" from enemies)",
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
+        DecisionKind.PlaceTerrain => "place a piece of terrain",
         DecisionKind.PlaceCrater => "place a Crater Marker (not in a deployment zone, 2\" from terrain and models)",
         DecisionKind.PlaceShrine => "set up the Field Shrine wholly within your deployment zone, or not at all",
         DecisionKind.ForbiddenPleasures => "pick a friend without DEMONIC to start with 3 Blood Markers (Forbidden Pleasures)",

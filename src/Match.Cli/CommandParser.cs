@@ -82,6 +82,7 @@ public static class CommandParser
             "priority" => new ChoosePriority(seat, One(args)),
             "mark" => new ChooseMark(seat, Model(One(args))),
             "asset" => new ChooseAsset(seat, One(args) == "none" ? null : Model(One(args))),
+            "terrain" => One([Arg(args, 0)]) == "done" ? new FinishTerrain(seat) : new PlaceTerrain(seat, Arg(args, 0), Point(Arg(args, 1)), args.Length > 2 && Arg(args, 2) == "turned"),
             "cache" => new PlaceCache(seat, Point(One(args))),
             "claim" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.ClaimRelic),
             "sample" => new HandleSamples(seat, Model(Arg(args, 0)), Enum.Parse<SampleKind>(Arg(args, 1), ignoreCase: true), int.Parse(Arg(args, 2), CultureInfo.InvariantCulture))
