@@ -39,7 +39,7 @@ try {
   check('How to play opens it again', (await page.locator('#guide').count()) === 1);
   await page.keyboard.press('Escape');
   check('Esc closes it', (await page.locator('#guide').count()) === 0);
-  check('the main menu opens with Play, Build Your Own Roster, How to play, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Build Your Own Roster|How to play|Settings|Credits');
+  check('the main menu opens with Play, Campaign, Build Your Own Roster, How to play, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Campaign|Build Your Own Roster|How to play|Settings|Credits');
   await click('[data-do=go-settings]');
   check('Settings holds text size, interface scale, high contrast and sound, and Back returns', (await page.locator('#menu #homesettings #textsize, #menu #homesettings #uiscale, #menu #homesettings #contrastbox, #menu #homesettings #soundbox').count()) === 4);
   await click('[data-do=go-home]');

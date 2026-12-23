@@ -28,7 +28,8 @@ let proxy = null;
 const startProxy = () => new Promise((resolve) => {
   proxy = net.createServer((client) => {
     const upstream = net.connect(serverPort, '127.0.0.1');
-    for (const s of [client, upstream]) { sockets.add(s); s.on('close', () => sockets.delete(s)); s.on('error', () => s.destroy()); }
+    for (const s of [client, upstream]) { sockets.add(s); s.on('close', () => sockets.delete(s)); s.on('error', () => { client.destroy(); upstream.destroy(); }); }
+    upstream.on('close', () => client.destroy()); client.on('close', () => upstream.destroy());
     client.pipe(upstream); upstream.pipe(client);
   }).listen(proxyPort, '127.0.0.1', resolve);
 });
@@ -49,7 +50,7 @@ try {
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
     await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide: menu-check covers it
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
-    page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/ws:\/\/localhost:519[13]\/.*(ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET)/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
+    page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/ws:\/\/localhost:519[13]\/.*(ERR_CONNECTION_REFUSED|ERR_CONNECTION_RESET|Connection closed before receiving a handshake response)/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
     await page.goto(`http://localhost:${pagePort}/`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
     await page.click('[data-do=go-play]'); await page.click('[data-do=go-online]');
