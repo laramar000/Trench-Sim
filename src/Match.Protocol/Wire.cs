@@ -381,6 +381,8 @@ public static class Wire
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Fear)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Mud)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Tough)),
+            (typeof(Battlefield), nameof(Battlefield.SureFooted)),
+            (typeof(Battlefield), nameof(Battlefield.Airborne)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Steadied)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Flattened)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Doubled)),
