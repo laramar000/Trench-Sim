@@ -1463,7 +1463,7 @@ public static class Previews
     // At the elevation the battlefield gives the point (a tower's platform or the ground), as Board.BodyAt does.
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? new ModelBody(model.Id.Value, at, profile.BaseRadius, state.Setup.Scenario is { } scenario ? Towers.ElevationAt(scenario.Battlefield, at) : Length.Zero)
+            ? ModelBody.Standing(state.Setup.Scenario?.Battlefield, model.Id.Value, profile, at)
             : null;
 
     private static List<ModelBody> Bodies(MatchState state, ModelId except) =>

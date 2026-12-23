@@ -427,6 +427,8 @@ public static class StateHash
         return string.Concat(parts.Where(x => x.Item2 != 0).Select(x => $",{x.Item1}={x.Item2}"))
             + (p.RangedWeaponKeywords == WeaponKeywords.None ? "" : $",rangedWeaponKeywords={p.RangedWeaponKeywords}")
             + (p.MeleeWeaponKeywords == WeaponKeywords.None ? "" : $",meleeWeaponKeywords={p.MeleeWeaponKeywords}")
+            // U195: the short side of an oval base, only when present.
+            + (p.NarrowRadius is { } narrow ? $",narrow={narrow.Thousandths}" : "")
             // Roster stage R3: second weapons, CLEAVE, BLOCK and IMPERVIOUS, only when present.
             + (p.MeleeWeaponCleave == 0 ? "" : $",meleeWeaponCleave={p.MeleeWeaponCleave}")
             + (p.Block ? ",block=yes" : "")

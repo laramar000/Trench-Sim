@@ -1124,6 +1124,9 @@ public class MatchReadinessTests
         var ready = builder.MatchCheck();
         Assert.DoesNotContain(ready.Refused, r => r.Contains("oval", StringComparison.Ordinal));
         Assert.Contains(ready.PlayedWithout, r => r.Contains("30x60 mm oval base, played as a round 42 mm base", StringComparison.Ordinal));
+        var locust = Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[1].Profile;
+        Assert.Equal(Rules.Core.Geometry.Length.FromThousandths(Rules.Core.Geometry.Length.FromMillimetres(30).Thousandths / 2), locust.NarrowRadius);
+        Assert.Null(Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[0].Profile.NarrowRadius);
         Assert.Equal(42, MatchReadiness.OvalAsRoundMm(30, 60));
         Assert.Equal(42, MatchReadiness.OvalAsRoundMm(60, 30));
     }

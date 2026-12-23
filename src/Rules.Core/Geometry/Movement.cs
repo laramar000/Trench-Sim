@@ -117,7 +117,7 @@ public static class Movement
         // Rules 1.1 (U136): an opening at least half the base wide can be passed through, so along the legs only a
         // disc of half the base's radius has to keep clear (its strip is half the base wide); where the move ends the
         // whole base must be clear: the opening is cleared in the same move.
-        var pass = PassRadius(mover.Radius);
+        var pass = mover.PassRadius;
         foreach (var terrain in battlefield.Terrain.Where(t => !t.IsWalkable))
         {
             for (var i = 1; i < path.Count; i++)
@@ -133,7 +133,7 @@ public static class Movement
             return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, stuck.Id);
         }
 
-        if (TowerRefusal(battlefield, mover.Radius, path, sideClimb, out var climbLeg) is { } tower)
+        if (TowerRefusal(battlefield, mover.Radius, pass, path, sideClimb, out var climbLeg) is { } tower)
         {
             return tower with { Cost = cost };
         }
@@ -314,7 +314,7 @@ public static class Movement
     public const string PitSameMoveText = "A model that jumps down into a pit climbs out with a later move.";
     public const string PitClimbText = "A model leaves a pit only by climbing out, with a Move or Dash.";
 
-    private static MoveResult? TowerRefusal(Battlefield battlefield, Length radius, IReadOnlyList<Point2> path, bool sideClimb, out int? climbLeg)
+    private static MoveResult? TowerRefusal(Battlefield battlefield, Length radius, Length pass, IReadOnlyList<Point2> path, bool sideClimb, out int? climbLeg)
     {
         climbLeg = null;
         var towers = battlefield.Terrain.Where(t => t.IsTower).ToList();
@@ -330,7 +330,7 @@ public static class Movement
             if (from is null && to is null)
             {
                 // On the ground a tower is solid (its base cannot pass over the footprint's inside).
-                if (towers.FirstOrDefault(t => t.Footprint.SweptCircleOverlaps(a, b, PassRadius(radius))) is { } solid)
+                if (towers.FirstOrDefault(t => t.Footprint.SweptCircleOverlaps(a, b, pass)) is { } solid)
                 {
                     return Refuse(MoveRefusal.TowerNotByLadder, TowerNotByLadderText, RefTowers, Length.Zero, solid.Id);
                 }

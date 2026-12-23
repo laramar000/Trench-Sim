@@ -212,7 +212,7 @@ internal static class Board
     // The model's base if it stood at this point, at the elevation the battlefield gives that point.
     public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? new ModelBody(model.Id.Value, at, profile.BaseRadius, ScenarioOf(state) is { } scenario ? Towers.ElevationAt(scenario.Battlefield, at) : Length.Zero)
+            ? ModelBody.Standing(ScenarioOf(state)?.Battlefield, model.Id.Value, profile, at)
             : null;
 
     // Every model that is on the table, Down ones included (a Down model still has a base, p. 36).

@@ -154,6 +154,27 @@ public class MovementTests
     }
 
     [Fact]
+    [Trait("Rule", "U195: an opening is measured against the short side of an oval base")]
+    public void AnOvalBaseUsesItsShortSideInAnOpening()
+    {
+        // The 30 x 60 mm oval: played as a 42 mm round base (radius 0.826"), its short side 30 mm (half: 0.590").
+        var round = Body("m", "2", "9.25", "0.826");
+        var oval = round with { Narrow = L("0.59") };
+        Assert.Equal(L("0.413"), round.PassRadius);
+        Assert.Equal(L("0.295"), oval.PassRadius);
+        var gap = Field("24", Wall("a", "5", "0", "6", "8.955"), Wall("b", "5", "9.545", "6", "24"));   // 0.59" wide
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(gap, round, "10", null, W("8", "9.25")).Reason);
+        Assert.True(Move(gap, oval, "10", null, W("8", "9.25")).IsLegal);
+        var tight = Field("24", Wall("a", "5", "0", "6", "8.956"), Wall("b", "5", "9.545", "6", "24"));
+        Assert.Equal(MoveRefusal.CrossesBlockingTerrain, Move(tight, oval, "10", null, W("8", "9.25")).Reason);
+        // Everything else keeps the round base: it may not end over a wall, and a charge uses the same opening.
+        Assert.Equal(Movement.OpeningNotClearedText, Move(gap, oval, "10", null, W("6.5", "9.25")).Text);
+        var target = Body("e", "10", "9.25");
+        Assert.True(Charging.Plan(gap, oval, target, L("12"), []).Reached);
+        Assert.Equal(L("0.59"), oval.At(P("1", "1")).AtElevation(L("2")).Narrow);
+    }
+
+    [Fact]
     [Trait("Rule", "Rules 1.1 (U136): a doorway in one piece of terrain is an opening like a gap between two")]
     public void ADoorwayHalfTheBaseWideIsPassable()
     {

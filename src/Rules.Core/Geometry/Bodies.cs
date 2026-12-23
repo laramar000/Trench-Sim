@@ -28,10 +28,32 @@ public sealed record ModelBody
     public Length Radius { get; }
     public Length Elevation { get; }
 
-    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
-    public ModelBody At(Point2 centre) => new(Id, centre, Radius, Elevation);
+    // Oval bases (U170, U195): half the short side of an oval base that is played as a round one; null for a round base. Only
+    // openings read it (rules 1.1: an opening is measured against the shorter size of the base).
+    public Length? Narrow { get; init; }
 
-    public ModelBody AtElevation(Length elevation) => new(Id, Centre, Radius, elevation);
+    // The disc the base keeps clear of terrain along a move (U136): half its radius, or half the short side's.
+    public Length PassRadius => Movement.PassRadius(Narrow is { } narrow && narrow < Radius ? narrow : Radius);
+
+    // The base of a model with this profile, standing at this point at the elevation the battlefield gives it.
+    public static ModelBody Standing(Battlefield? battlefield, string id, ModelProfile profile, Point2 at)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        return new ModelBody(id, at, profile.BaseRadius, battlefield is null ? Length.Zero : Towers.ElevationAt(battlefield, at)) { Narrow = profile.NarrowRadius };
+    }
+
+    // A model on the table, as the rules measure it.
+    public static ModelBody Of(MatchState state, ModelState model)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(model);
+        return Board.BodyOf(state, model) ?? throw new ArgumentException("The model is not on the table.", nameof(model));
+    }
+
+    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
+    public ModelBody At(Point2 centre) => new(Id, centre, Radius, Elevation) { Narrow = Narrow };
+
+    public ModelBody AtElevation(Length elevation) => new(Id, Centre, Radius, elevation) { Narrow = Narrow };
 
     public override string ToString() => Elevation == Length.Zero
         ? $"{Id} at {Centre}, radius {Radius}"

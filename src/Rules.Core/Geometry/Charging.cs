@@ -247,7 +247,7 @@ public static class Charging
             _otherEnemies = _enemyObstacles.Where(o => o.Body.Id != target.Id).Select(o => o.Body).ToList();
             _friends = sorted.Where(o => o.Relation == Relation.Friendly).Select(o => o.Body).ToList();
             _zone = mover.Radius + target.Radius + Length.Inch;
-            _pass = Movement.PassRadius(mover.Radius);
+            _pass = mover.PassRadius;
         }
 
         // Rules 1.1 (U136): between legs and along them only half the base's radius keeps clear of blocking terrain

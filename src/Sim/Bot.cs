@@ -587,8 +587,8 @@ public sealed class Bot(Random rng)
 
     private static Length Gap(MatchState state, ModelState a, ModelState b) =>
         Measure.Gap(
-            new ModelBody(a.Id.Value, a.Position!.Value, state.Setup!.ProfileOf(a.Id)!.BaseRadius, ElevationAt(state, a.Position!.Value)),
-            new ModelBody(b.Id.Value, b.Position!.Value, state.Setup.ProfileOf(b.Id)!.BaseRadius, ElevationAt(state, b.Position!.Value)));
+            ModelBody.Of(state, a),
+            ModelBody.Of(state, b));
 
     // Retreat paths: the legal candidates that end farthest from the nearest enemy, best first.
     private IEnumerable<ImmutableArray<Point2>> RetreatPaths(MatchState state, ModelState model)
@@ -596,11 +596,11 @@ public sealed class Bot(Random rng)
         var scenario = state.Setup!.Scenario!;
         var profile = state.Setup.ProfileOf(model.Id)!;
         var allowance = state.MovementHalved ? Length.FromThousandths(profile.Movement.Thousandths / 2) : profile.Movement;
-        var body = new ModelBody(model.Id.Value, model.Position!.Value, profile.BaseRadius, ElevationAt(state, model.Position!.Value));
+        var body = ModelBody.Of(state, model);
         var others = state.Models
             .Where(m => m.Id != model.Id && m.Position is not null)
             .Select(m => new Obstacle(
-                new ModelBody(m.Id.Value, m.Position!.Value, state.Setup.ProfileOf(m.Id)!.BaseRadius, ElevationAt(state, m.Position!.Value)),
+                ModelBody.Of(state, m),
                 m.Seat == model.Seat ? Relation.Friendly : Relation.Enemy))
             .ToList();
         var from = model.Position!.Value;
@@ -713,11 +713,11 @@ public sealed class Bot(Random rng)
         var scenario = state.Setup!.Scenario!;
         var profile = state.Setup.ProfileOf(model.Id)!;
         var allowance = state.MovementHalved ? Length.FromThousandths(profile.Movement.Thousandths / 2) : profile.Movement;
-        var body = new ModelBody(model.Id.Value, model.Position!.Value, profile.BaseRadius, ElevationAt(state, model.Position!.Value));
+        var body = ModelBody.Of(state, model);
         var others = state.Models
             .Where(m => m.Id != model.Id && m.Position is not null)
             .Select(m => new Obstacle(
-                new ModelBody(m.Id.Value, m.Position!.Value, state.Setup.ProfileOf(m.Id)!.BaseRadius, ElevationAt(state, m.Position!.Value)),
+                ModelBody.Of(state, m),
                 m.Seat == model.Seat ? Relation.Friendly : Relation.Enemy))
             .ToList();
         var goal = Goal(state, model);
@@ -802,8 +802,4 @@ public sealed class Bot(Random rng)
         // Nearest first (ties keep id order); a path that starts where the model stands drops that point.
         return paths.OrderBy(path => Distance2(from, path[0])).Select(path => path[0] == from ? path[1..] : path);
     }
-
-    // How high a base centred here stands (a tower's platform or the ground), as the rules measure it.
-    private static Length ElevationAt(MatchState state, Point2 at) =>
-        state.Setup?.Scenario is { } scenario ? Towers.ElevationAt(scenario.Battlefield, at) : Length.Zero;
 }
