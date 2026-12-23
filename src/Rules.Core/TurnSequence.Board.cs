@@ -417,7 +417,7 @@ public static partial class TurnSequence
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(due);
-        return state.FindModel(due.Model) is { } model && Board.ClawFightsAgain(TurnRules.WithModel(state, model with { Position = at }), due.Model, due.Target);
+        return state.FindModel(due.Model) is { } model && Board.ClawFightsAgain(TurnRules.WithModel(state, Board.Placed(state, model, at)), due.Model, due.Target);
     }
 
     public static IReadOnlyList<ModelId> RallyCandidates(MatchState state, ModelId model)
@@ -466,6 +466,9 @@ public static partial class TurnSequence
 
     // The battlefield as it is now, for the client's previews: with the shrines, craters and the Dragon added to the
     // scenario's own (TableNow), and as this model moves over it (MoveTable).
+    // Whether the model is under a bridge there (U197).
+    public static bool UnderAt(MatchState state, ModelState model, Point2 at) => Board.UnderAt(state, model, at);
+
     public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
 
     public static Battlefield? MoveTable(MatchState state, ModelId model) =>
@@ -1209,7 +1212,7 @@ public static partial class TurnSequence
             case ClawStep c:
             {
                 var clawer = state.FindModel(state.ClawsOwed!.Model)!;
-                var moved = TurnRules.WithModel(state, clawer with { Position = c.At });
+                var moved = TurnRules.WithModel(state, Board.Placed(state, clawer, c.At));
                 run.Emit(new ClawMoved(clawer.Id, clawer.Position!.Value, c.At) { FightsAgain = Board.ClawFightsAgain(moved, clawer.Id, state.ClawsOwed.Target) });
                 break;
             }

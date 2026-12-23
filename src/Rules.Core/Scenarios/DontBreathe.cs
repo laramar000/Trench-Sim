@@ -183,7 +183,12 @@ public static class DontBreathe
         var length = Math.Sqrt(dx * dx + dy * dy);
         (dx, dy) = length < 1 ? (1d, 0d) : (dx / length, dy / length);
         var r = body.Radius;
-        var others = Board.AllBodies(state, model.Id);
+        // U197: a model under a bridge or beside one is pushed below it, one on the deck stops at its long sides.
+        var below = Bridges.Any(field) && body.Rise == Length.Zero;
+        var decked = Bridges.Any(field) && !below;
+        var whole = field;
+        field = below ? Bridges.Below(field) : field;
+        var others = Board.AllBodies(state, model.Id).Where(o => Measure.SameLevel(o, body)).ToList();
         var start = field.Terrain.Where(t => t.Footprint.CircleOverlaps(body.Centre, r)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         Point2? last = null;
         var total = (long)inches * Length.Inch.Thousandths;
@@ -192,7 +197,7 @@ public static class DontBreathe
             var at = new Point2(Length.FromThousandths(body.Centre.X.Thousandths + (long)Math.Round(dx * d)), Length.FromThousandths(body.Centre.Y.Thousandths + (long)Math.Round(dy * d)));
             var onTable = at.X.Thousandths - r.Thousandths >= 0 && at.Y.Thousandths - r.Thousandths >= 0
                 && at.X.Thousandths + r.Thousandths <= field.Width.Thousandths && at.Y.Thousandths + r.Thousandths <= field.Height.Thousandths;
-            if (!onTable || others.Any(o => ExactMath.Near(o.Centre, at, o.Radius + r, strict: true))
+            if (!onTable || decked && Bridges.LeavesDeckBySide(whole, [body.Centre, at]) || others.Any(o => ExactMath.Near(o.Centre, at, o.Radius + r, strict: true))
                 || field.Terrain.Any(t => !start.Contains(t.Id) && (!t.IsWalkable || t.IsTower || t.IsPlatform || t.IsTrench) && t.Footprint.CircleOverlaps(at, r)))
             {
                 break;

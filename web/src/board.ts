@@ -10,6 +10,7 @@ import { Pipeline, SUN, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
 import { photographedSky, type Sky } from './sky';
 import { mud, mudMaterial } from './ground';
+import { raisedGround } from './raised';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './animation';
 import { Weather } from './weather';
@@ -361,7 +362,14 @@ export class Board {
     await this.ground(group, scene);
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
-    scene.terrain.forEach((t) => this.terrain(group, t, scene));
+    scene.terrain.forEach((t) => {
+      if (t.raised) { this.mound(group, t, scene); return; }
+      if (!t.base) { this.terrain(group, t, scene); return; }
+      const upon = new THREE.Group();   // on raised ground
+      upon.position.y = t.base;
+      group.add(upon);
+      this.terrain(upon, t, scene);
+    });
     group.add(surroundings(this.kit, scene.width, scene.depth, this.high ? () => mudMaterial(mud(32, 32, true), 1) : null));
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
@@ -665,9 +673,10 @@ export class Board {
 
   private pillar(group: THREE.Group, x: number, z: number, height: number, colour: number, text: string): void {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, height, 10), new THREE.MeshLambertMaterial({ color: colour }));
-    mesh.position.set(x, height / 2, z);
+    const rise = this.riseAt(x, z);
+    mesh.position.set(x, rise + height / 2, z);
     group.add(mesh);
-    this.label(group, text, x, height + 0.4, z);
+    this.label(group, text, x, rise + height + 0.4, z);
   }
 
   /** The table, with the trenches cut out as real pits: the floor lies below the ground and the sides stand between. */
@@ -730,6 +739,21 @@ export class Board {
       group.add(plane);
       this.label(group, z.short, z.area.centreX, 0.1, z.area.y0 + 1, 'tag zone');
     }
+  }
+
+  /** Raised ground and bridges (rules U197). */
+  private mound(group: THREE.Group, t: Terrain, scene: Scene): void {
+    const under = scene.models.some((m) => m.under && m.x > t.area.x0 && m.x < t.area.x1 && m.y > t.area.y0 && m.y < t.area.y1);
+    const earth = this.high ? mudMaterial(mud(32, 32, true), 0.95) : new THREE.MeshLambertMaterial({ color: 0x5c4f3a, side: THREE.DoubleSide });
+    earth.side = THREE.DoubleSide;
+    const drawn = raisedGround(t, scene, earth, under);
+    group.add(drawn.group);
+    this.surfaces.push(...drawn.surfaces);
+  }
+
+  /** How high the raised ground is at a table point (0 off it). */
+  private riseAt(x: number, y: number): number {
+    return Math.max(0, ...(this.scene?.terrain ?? []).filter((t) => t.raised && x > t.area.x0 && x < t.area.x1 && y > t.area.y0 && y < t.area.y1).map((t) => t.height));
   }
 
   private terrain(group: THREE.Group, t: Terrain, scene: Scene): void {

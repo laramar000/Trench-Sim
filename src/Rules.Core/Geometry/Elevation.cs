@@ -26,6 +26,10 @@ public static class Elevation
     {
         ArgumentNullException.ThrowIfNull(battlefield);
         ArgumentNullException.ThrowIfNull(body);
+        if (body.Under)
+        {
+            return ModelPosition.OnGround;
+        }
         foreach (var platform in battlefield.Terrain.Where(t => t.IsPlatform))
         {
             if (platform.Footprint.MoreThanHalfInside(body.Centre, body.Radius) == AreaDecision.MoreThanHalf)

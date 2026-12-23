@@ -47,7 +47,7 @@ public static class TargetSights
     // At the elevation the battlefield gives the point, as the rules' Board.BodyAt does.
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(Rules.Core.TurnSequence.TableNow(state), model.Id.Value, profile, at)
+            ? ModelBody.Standing(Rules.Core.TurnSequence.TableNow(state), model.Id.Value, profile, at, Rules.Core.TurnSequence.UnderAt(state, model, at))
             : null;
 
     // What the icon says in words, for the panel and the UI check: "seen", "partly seen" or "hidden", and "in cover".

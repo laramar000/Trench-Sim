@@ -97,6 +97,16 @@ public static class Movement
         var path = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         path.AddRange(waypoints);
 
+        if (Bridges.Any(battlefield))
+        {
+            var under = Bridges.PassesUnder(battlefield, mover.Under, path);
+            if (!under && Bridges.LeavesDeckBySide(battlefield, path))
+            {
+                return Refuse(MoveRefusal.OffPlatformEdge, Bridges.SideText, Bridges.Ref, PathCost(battlefield, path, mover.Radius));
+            }
+            return CheckAtLevel(battlefield, under, mover, waypoints, path, allowance, [.. others], chargeTargetId, retreat, sideClimb);
+        }
+
         // Cost of the whole path, so a refusal can report it.
         var micro = PathMicro(battlefield, path, mover.Radius);
         var cost = ToLength(micro);
@@ -246,6 +256,38 @@ public static class Movement
         }
 
         return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null);
+    }
+
+    // A move on a battlefield with a bridge (U197): over it with the models on the raised ground, or under it with those on
+    // the ground, on the table that level sees; then where it ends is judged against everyone.
+    private static MoveResult CheckAtLevel(Battlefield field, bool under, ModelBody mover, IReadOnlyList<Point2> waypoints, List<Point2> path, Length allowance,
+        IReadOnlyList<Obstacle> others, string? chargeTargetId, bool retreat, bool sideClimb)
+    {
+        var end = path[^1];
+        var endsUnder = Bridges.EndsUnder(field, mover.Under, path, end);
+        var landed = mover.At(end) with { Under = endsUnder, Rise = endsUnder ? Length.Zero : RaisedGrounds.HeightAt(field, end) };
+        // Bodies on the deck are out of the way of a model that passes below, and the other way round.
+        var met = others.Where(o => under ? o.Body.Rise == Length.Zero || !mover.Under && !field.Raised.Any(r => r.Bridge && r.Holds(o.Body.Centre)) : !o.Body.Under || mover.Rise == Length.Zero && landed.Rise == Length.Zero)
+            .Select(o => o with { Body = o.Body with { Under = false, Rise = Length.Zero } }).ToList();
+        var level = under ? Bridges.Below(field) : new Battlefield(field.Width, field.Height, field.Terrain, field.Zones) { SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
+        var result = CheckPath(level, mover with { Under = false, Rise = Length.Zero }, waypoints, allowance, met, chargeTargetId, retreat, sideClimb);
+        if (!result.IsLegal)
+        {
+            return result;
+        }
+        foreach (var other in others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal))
+        {
+            var target = other.Body.Id == chargeTargetId;
+            if (Measure.Overlap(landed, other.Body) || target && !Measure.IsWithin(landed, other.Body, Length.Inch))
+            {
+                return Refuse(target ? MoveRefusal.NoRoute : MoveRefusal.EndsOnBase, target ? Bridges.SideText : "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", result.Cost, other.Body.Id);
+            }
+            if (chargeTargetId is null && !retreat && other.Relation == Relation.Enemy && !Measure.IsWithin(mover, other.Body, Length.Inch) && Measure.IsWithin(landed, other.Body, Length.Inch))
+            {
+                return Refuse(MoveRefusal.EntersEnemyZone, "A model can only move within 1\" of an enemy by charging.", "1.0.2 pp. 35, 36", result.Cost, other.Body.Id);
+            }
+        }
+        return result;
     }
 
     public const string OpeningNotClearedText = "A model can pass through an opening at least half its base wide, but it must clear the opening in the same move: its base cannot end over terrain that cannot be crossed.";

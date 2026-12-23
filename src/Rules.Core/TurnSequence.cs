@@ -905,7 +905,7 @@ public static partial class TurnSequence
         {
             var friend = s.FindModel(s.Rallying[0])!;
             var (at, towards) = Board.RallyEnd(s, friend);
-            var charged = at != friend.Position && !Board.IsEngaged(s, friend) && Board.IsEngaged(s, friend with { Position = at });
+            var charged = at != friend.Position && !Board.IsEngaged(s, friend) && Board.IsEngaged(s, Board.Placed(s, friend, at));
             run.Emit(new RallyMoved(friend.Id, friend.Position!.Value, at) { Towards = towards, Charged = charged });
             return true;
         }

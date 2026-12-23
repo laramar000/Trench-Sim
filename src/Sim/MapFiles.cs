@@ -105,7 +105,7 @@ public static class MapFiles
             try
             {
                 var root = Object(doc.RootElement, "the file");
-                Only(root, "the file", "format", "id", "name", "notes", "width", "height", "archetype", "supports", "zones", "objectives", "terrain");
+                Only(root, "the file", "format", "id", "name", "notes", "width", "height", "archetype", "supports", "zones", "objectives", "terrain", "raised");
                 if (Required(root, "format").ValueKind != JsonValueKind.Number || Required(root, "format").GetInt32() != Format)
                 {
                     throw new MapFormatException($"format must be {Format}.");
@@ -135,6 +135,18 @@ public static class MapFiles
                     var zoneId = Text(o, "id");
                     return Build($"zone '{zoneId}'", () => new DeploymentZone(zoneId, Footprint.Of(RectOf(o, $"zone '{zoneId}'"))));
                 }).ToList();
+                var raised = !root.TryGetProperty("raised", out _) ? [] : Array(root, "raised").Select((r, i) =>
+                {
+                    var what = $"raised ground {i + 1}";
+                    var o = Object(r, what);
+                    Only(o, what, "id", "rect", "height", "bridge");
+                    var raisedId = Text(o, "id");
+                    if (o.TryGetProperty("bridge", out var b) && b.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+                    {
+                        throw new MapFormatException($"{what}: bridge must be true or false.");
+                    }
+                    return Build($"raised ground '{raisedId}'", () => new RaisedGround(raisedId, Footprint.Of(RectOf(o, $"raised ground '{raisedId}'")), LengthOf(o, "height"), b.ValueKind == JsonValueKind.True));
+                }).ToList();
                 var pieces = Array(root, "terrain").Select((t, i) => Piece(t, i)).ToList();
                 var terrain = pieces.Select(p => p.Block).ToList();
                 for (var i = 0; i < terrain.Count; i++)
@@ -154,7 +166,7 @@ public static class MapFiles
                         "may not touch, because sight would pass along the seam between them (U94). Make them one piece with \"parts\" " +
                         "(ground pieces of one profile) or leave a gap between them.");
                 }
-                var battlefield = Build("the battlefield", () => new Battlefield(LengthOf(root, "width"), LengthOf(root, "height"), terrain, zones));
+                var battlefield = Build("the battlefield", () => new Battlefield(LengthOf(root, "width"), LengthOf(root, "height"), terrain, zones) { Raised = [.. raised] });
                 var objectives = Texts(root, "objectives");
                 // The Scenario's own checks: two zones, objectives are walkable pieces on this battlefield, no repeats.
                 Build("the objectives", () => new Scenario(battlefield, objectives));
@@ -300,6 +312,23 @@ public static class MapFiles
                 w.WriteEndObject();
             }
             w.WriteEndArray();
+            if (!field.Raised.IsEmpty)
+            {
+                w.WriteStartArray("raised");
+                foreach (var r in field.Raised)
+                {
+                    w.WriteStartObject();
+                    w.WriteString("id", r.Id);
+                    Strings("rect", RectText(r.Footprint.Bounds));
+                    w.WriteString("height", In(r.Height));
+                    if (r.Bridge)
+                    {
+                        w.WriteBoolean("bridge", true);
+                    }
+                    w.WriteEndObject();
+                }
+                w.WriteEndArray();
+            }
             w.WriteEndObject();
         }
         return System.Text.Encoding.UTF8.GetString(stream.ToArray()) + "\n";

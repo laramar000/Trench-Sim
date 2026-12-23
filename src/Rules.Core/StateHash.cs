@@ -367,7 +367,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : ""));
         }
         return sb.ToString();
     }
@@ -409,6 +409,11 @@ public static class StateHash
             {
                 Line(sb, "smoke", t.Id);
             }
+        }
+        // Raised ground only (U197), likewise.
+        foreach (var r in field.Raised)
+        {
+            Line(sb, "raised", $"{r.Id},{Rectangle(r.Footprint)},height={r.Height.Thousandths}{(r.Bridge ? ",bridge" : "")}");
         }
         Line(sb, "objectives", string.Join(",", scenario.ObjectiveIds));
     }

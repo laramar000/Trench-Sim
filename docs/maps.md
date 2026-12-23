@@ -15,6 +15,9 @@ C# code. The format is described at the top of `src/Sim/MapFiles.cs`.
   to 16 rectangles that do not overlap and are joined along shared edges, for L, T and plus shapes. Seams between
   parts are inside the piece. Platforms, roofs, towers and deployment zones stay one rectangle. A one-rectangle piece
   is stored, sent and hashed exactly as before; joined parts travel as a list of rectangles.
+- **Raised ground (U197):** an optional `"raised"` list beside the terrain: `{ "id", "rect", "height", "bridge" }`. A bank or
+  hill with walkable sides, up to 12" high; terrain on it must stand wholly on it. `"bridge": true` is a deck (at least 3"
+  up) whose two ends meet raised ground of the same height. `armoured-train` uses it.
 - **Trenches (stage S3):** a `low` piece with `"depth"` (1/2" to under 3") is a trench section (U80 to U83 in
   `docs/interpretations.md`). All trenches on a map share one depth and nothing may overlap one; sections that touch
   form a network.

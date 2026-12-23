@@ -8,7 +8,13 @@ export function describeTerrain(t: Terrain): TerrainInfo {
   const words = t.label.toLowerCase();
   const lines: string[] = [];
   let title: string;
-  if (t.tower) {
+  if (t.raised) {
+    title = `${t.bridge ? 'Bridge' : 'Raised ground'}, ${t.height.toFixed(1)}" high`;
+    lines.push(t.bridge ? 'Models cross it from its ends and pass under it between its long sides.' : 'Models walk up and down its sides freely.');
+  } else if (t.sheer) {
+    title = `Hill, ${t.height.toFixed(1)}" high`;
+    lines.push('Sheer sides: climbing one is a Risky roll.');
+  } else if (t.tower) {
     title = `${t.id.startsWith('wagon') ? 'Wagon' : 'Tower'}, ${t.height.toFixed(1)}" high`;
     lines.push(t.label);
   } else if (t.smoke) {

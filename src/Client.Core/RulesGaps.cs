@@ -11,7 +11,6 @@ public static class RulesGaps
         ("There are no gaps to jump across.", "Jumping 3\" or more down from a tower is a Fall."),
         ("Dangerous terrain has no effect.", "Moving through it is safe."),
         ("Some unit abilities and keywords are listed but not played.", "A roster with equipment the game cannot play cannot start a match."),
-        ("The train's banks and bridge are flat.", "The Armoured Train is simplified there."),
         ("Great War does not halve the defender's ducats.", "Both sides bring full warbands."),
         ("Charge routes are approximated.", "Rarely, a possible charge is refused."),
         ("Some rules are our own reading where the book is unclear.", "Tell us if something looks wrong."),

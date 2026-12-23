@@ -315,6 +315,19 @@ public sealed record Battlefield
     // Dragon Hunt (U196): the Dragon, while models can climb onto it (Board.ScenarioOf). Empty on a scenario's own table.
     public ImmutableArray<Mount> Mounts { get; init; } = [];
 
+    // Hills, embankments and bridges that models walk onto (U197), in id order. Empty on most tables.
+    public ImmutableArray<RaisedGround> Raised
+    {
+        get => _raised;
+        init
+        {
+            _raised = value.IsDefaultOrEmpty ? [] : [.. value.OrderBy(r => r.Id, StringComparer.Ordinal)];
+            RaisedGrounds.Check(this, _raised);
+        }
+    }
+
+    private readonly ImmutableArray<RaisedGround> _raised = [];
+
     public ImmutableArray<DeploymentZone> Zones { get; }
 
     // The trenches' one depth (null with no trench), and every part of every trench with its piece's id, in id order.

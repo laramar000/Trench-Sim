@@ -2,7 +2,7 @@
   "format": 1,
   "id": "armoured-train",
   "name": "Armoured Train",
-  "notes": "Layout for Scenario V, Armoured Train (U193): a 48\" table, zones along the west and east edges, the derailed train down the middle as three 3\" wagons with a ladder (and door) on each long side; the middle one carries the Gun Battery.",
+  "notes": "Layout for Scenario V, Armoured Train (U193): a 48\" table, zones along the west and east edges, two 5\" embankments and the bridge between them down the middle, and on them the derailed train as three 3\" wagons with a ladder (and door) on each long side; the middle one carries the Gun Battery.",
   "width": "48",
   "height": "48",
   "archetype": "no-mans-land",
@@ -12,6 +12,11 @@
     { "id": "east", "rect": ["42", "0", "48", "48"] }
   ],
   "objectives": [],
+  "raised": [
+    { "id": "bank-1", "rect": ["18", "0", "30", "20"], "height": "5" },
+    { "id": "bank-2", "rect": ["18", "28", "30", "48"], "height": "5" },
+    { "id": "bridge", "rect": ["18", "20", "30", "28"], "height": "5", "bridge": true }
+  ],
   "terrain": [
     { "id": "wagon-1", "rect": ["22", "8", "26", "18"], "profile": "wall", "surface": "high", "walkable": true,
       "climb": { "height": "3", "ladders": [ { "id": "wagon-1-west", "at": ["22", "13"] }, { "id": "wagon-1-east", "at": ["26", "13"] } ] } },

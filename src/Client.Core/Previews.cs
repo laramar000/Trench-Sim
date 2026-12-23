@@ -657,11 +657,12 @@ public static class Previews
         {
             return new(ReasonCode.TargetOutOfRange, "The target of a charge must be within 12\".", "1.0.2 p. 36");
         }
-        if (from.Elevation != to.Elevation)
+        if (!Measure.SameLevel(from, to) && from.Under == to.Under)
         {
             return new(ReasonCode.ChargeRouteBlocked, Charging.CrossLevelText, Charging.RefCrossLevel);
         }
-        var others = Obstacles(state, charger).Where(o => o.Body.Elevation == from.Elevation).ToList();
+        var others = Obstacles(state, charger).Where(o => Bridges.ChargeMeets(field, from, to, o.Body)).ToList();
+        field = Bridges.ForCharge(field, from, to);
         // Performance: one planner for the declaration's route check and every die result below, so the routes are
         // searched once (each answer is the same as Charging.CheckRoute and Charging.Plan on their own).
         var planner = Charging.For(field, from, to, others);
@@ -1463,7 +1464,7 @@ public static class Previews
     // At the elevation the battlefield gives the point (a tower's platform or the ground), as Board.BodyAt does.
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(TurnSequence.TableNow(state), model.Id.Value, profile, at)
+            ? ModelBody.Standing(TurnSequence.TableNow(state), model.Id.Value, profile, at, TurnSequence.UnderAt(state, model, at))
             : null;
 
     private static List<ModelBody> Bodies(MatchState state, ModelId except) =>
@@ -1507,6 +1508,8 @@ public static class Previews
         {
             return marks;
         }
+        field = Bridges.TableFor(field, body, waypoints);
+        body = body with { Under = false };
         marks.Add(new PathMark(TablePoint.Of(body.Centre), 0, Height(field, body, body.Centre)));
         for (var i = 1; i <= waypoints.Count; i++)
         {

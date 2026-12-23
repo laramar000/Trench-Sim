@@ -33,6 +33,9 @@ public sealed record ModelState(
     // Rules 1.1 (U144): INFECTION MARKERS are spent as BLOOD MARKERS are (Blood Markers first, then Infection); these are
     // all the markers that can be spent on its rolls.
     public int Markers => BloodMarkers + InfectionMarkers;
+
+    // Under a bridge, not on its deck (U197); false anywhere else.
+    public bool Under { get; init; }
 }
 
 // Rules 1.1 Elemental Change (U157): Element, the element a successful Elemental Change switched its weapons to (none:

@@ -53,6 +53,16 @@ public static class Cover
                 return new CoverResult(true, terrain.Id, sight);
             }
         }
+        // Raised ground (U197) covers a model at its foot as any piece does; a model on top of it is not hidden by it.
+        foreach (var raised in battlefield.Raised)
+        {
+            if (raised.Height >= MinimumHeight && raised.Footprint.CircleTouches(target.Centre, target.Radius)
+                && raised.Footprint.IsAtLeastAsWideAcross(attacker.Centre, target.Centre, target.Radius * 2)
+                && sight.Rays.Any(r => r.Obstructing.Contains(raised.Id)))
+            {
+                return new CoverResult(true, raised.Id, sight);
+            }
+        }
         return new CoverResult(false, null, sight);
     }
 }

@@ -5,11 +5,13 @@ export interface Terrain {
   id: string; area: Rect; profile: 'low' | 'cover' | 'wall'; height: number; platform: boolean; objective: boolean; label: string;
   parts: Rect[]; depth: number; smoke: boolean; ladders: { id: string; at: { x: number; y: number }; side: string }[];
   controller: string | null; trench?: boolean; tower?: boolean;
+  /** Raised ground (U197), a bridge between two pieces of it, and how high the ground under a piece is. */
+  raised?: boolean; bridge?: boolean; northSouth?: boolean; flatSides?: string[]; base?: number; sheer?: boolean;
 }
 export interface Model {
   id: string; name: string; seat: 'one' | 'two'; seatLetter: string; x: number; y: number; radius: number; highGround: boolean;
   standing: number; status: 'standing' | 'down' | 'outOfAction'; active: boolean; yours: boolean; activated: boolean; eligible: boolean;
-  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string;
+  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean;
 }
 export interface Point { id: string; x: number; y: number }
 export interface Scene {

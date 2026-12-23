@@ -232,7 +232,7 @@ public sealed record ScenarioRules(
             "A warband with no model on the battlefield, or that flees, loses at once.",
         ],
         [
-            "The railway is level ground: the 5\" embankments and the passage under the bridge are not built (U193).",
+            "The train stands on 5\" embankments with Open sides. Models cross the bridge by its ends or pass under it (U197).",
             "The wagons are 3\" tall; an escaped model is no casualty for Morale; crates cannot be destroyed (U193).",
             DeedsCounted,
         ]);

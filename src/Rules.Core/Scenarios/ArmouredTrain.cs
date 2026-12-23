@@ -14,8 +14,8 @@ namespace Rules.Core.Scenarios;
 // carrier attacked in melee, taken Down or Out of Action leaves the crate where it is. A model within 1" of the Gun
 // Battery on the middle wagon may fire it (as Hunt for Heroes' battery: 48", +2 INJURY DICE, HEAVY, IGNORE ARMOUR,
 // pushes), if it has not moved.
-// Our readings (U193): the railway is level ground (the 5" embankments and the passage under the bridge are not built),
-// the "on an embankment" of King of the Hill is the 12" strip the wagons stand on; wagons are 3" tall; an escaped model
+// Two embankments 5" high with Open sides carry the train, joined by a bridge models pass over or under (U197).
+// Our readings (U193): "on an embankment" of King of the Hill is any part of the base on the 12" strip; wagons are 3" tall; an escaped model
 // is no casualty for Morale; the book gives no way to destroy a crate, so none is destroyed.
 public static class ArmouredTrain
 {
@@ -53,7 +53,7 @@ public static class ArmouredTrain
         });
 
     private static bool Near(MatchState state, ModelState model, Point2 at) =>
-        Board.BodyOf(state, model) is { } body && ExactMath.Near(body.Centre, at, body.Radius + Reach, strict: false);
+        Board.BodyOf(state, model) is { Under: false } body && ExactMath.Near(body.Centre, at, body.Radius + Reach, strict: false);
 
     // The locked wagon whose door the model is within 1" of, and that door.
     public static (string Wagon, Point2 Door)? DoorFor(MatchState state, ModelState model)
@@ -85,7 +85,7 @@ public static class ArmouredTrain
 
     // King of the Hill: on the railway strip and within 3" of a wagon.
     public static bool Holding(MatchState state, ModelState model) =>
-        Board.BodyOf(state, model) is { } body && body.Centre.X + body.Radius > StripMin && body.Centre.X - body.Radius < StripMax
+        Board.BodyOf(state, model) is { Under: false } body && body.Centre.X + body.Radius > StripMin && body.Centre.X - body.Radius < StripMax
         && Wagons(state).Any(w => w.Footprint.CircleWithin(body.Centre, body.Radius, HoldReach));
 
     public static string? ActionRefusal(MatchState state, ModelState model, SelfActionKind action) =>

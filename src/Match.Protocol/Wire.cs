@@ -489,6 +489,8 @@ public static class Wire
             (typeof(SelfActionDeclared), nameof(SelfActionDeclared.Movers)),
             (typeof(Battlefield), nameof(Battlefield.SlowGround)),
             (typeof(Battlefield), nameof(Battlefield.Pits)),
+            (typeof(Battlefield), nameof(Battlefield.Raised)),
+            (typeof(Battlefield), nameof(Battlefield.Mounts)),
             (typeof(MatchState), nameof(MatchState.Spurned)),
             (typeof(MatchState), nameof(MatchState.PleasuresGiven)),
         ];

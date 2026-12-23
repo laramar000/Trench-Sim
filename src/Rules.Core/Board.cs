@@ -90,6 +90,7 @@ internal static class Board
         var table = new Scenario(new Battlefield(field.Width, field.Height, terrain, field.Zones)
         {
             SlowGround = field.SlowGround, Pits = [.. field.Pits, .. pits],
+            Raised = field.Raised,
             Mounts = dragon is { } on ? [new Mount(Scenarios.DragonHunt.DragonId, on, Scenarios.DragonHunt.Radius, Scenarios.DragonHunt.Back)] : [],
         }, scenario.ObjectiveIds);
         cache.Tables = (cache.Tables.Count > 64 ? ImmutableDictionary<string, Scenario>.Empty : cache.Tables).SetItem(key, table);
@@ -216,8 +217,24 @@ internal static class Board
     // The model's base if it stood at this point, at the elevation the battlefield gives that point.
     public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
         state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(ScenarioOf(state)?.Battlefield, model.Id.Value, profile, at)
+            ? ModelBody.Standing(ScenarioOf(state)?.Battlefield, model.Id.Value, profile, at, UnderAt(state, model, at))
             : null;
+
+    // U197: whether the model is under a bridge where it stands, or would be after a straight move to the point.
+    internal static bool UnderAt(MatchState state, ModelState model, Point2 at) =>
+        at == model.Position ? model.Under : Placed(state, model, at).Under;
+
+    // The model moved there in a straight line or along the path (or to a point on it), under a bridge or on it.
+    public static ModelState Placed(MatchState state, ModelState model, Point2 at) => Placed(state, model, [at], at);
+
+    public static ModelState Placed(MatchState state, ModelState model, ImmutableArray<Point2> path) => Placed(state, model, path, path[^1]);
+
+    internal static ModelState Placed(MatchState state, ModelState model, ImmutableArray<Point2> path, Point2 at)
+    {
+        var under = state.Setup?.Scenario?.Battlefield is { } field && Bridges.Any(field)
+            && Bridges.EndsUnder(field, model.Under, model.Position is { } from ? [from, .. path] : path, at);
+        return model with { Position = at, Under = under };
+    }
 
     // Every model that is on the table, Down ones included (a Down model still has a base, p. 36).
     public static IEnumerable<ModelState> OnTable(MatchState state) => state.Models.Where(m => m.Position is not null);
@@ -300,7 +317,7 @@ internal static class Board
     public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path, bool falls = true) =>
         ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
             ? []
-            : Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
+            : Mines.Stops(Bridges.TableFor(scenario.Battlefield, body, path), body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
 
     // U172: a tower 3" or taller, so a jump down can be a Fall.
     public static bool HasFallHeights(Battlefield battlefield) => !battlefield.Pits.IsDefaultOrEmpty || battlefield.Terrain.Any(t => t.Climb is { } c && c.Height >= Towers.FallHeight);
@@ -358,7 +375,7 @@ internal static class Board
             var mount = ScenarioOf(state)!.Battlefield.Mounts[0];
             return (mount.Id, mount.Height, BesideMount(state, model, mount));
         }
-        if (model.Position is not { } at || ScenarioOf(state) is not { } scenario || Towers.TowerAt(scenario.Battlefield, at) is not { } tower
+        if (model.Position is not { } at || model.Under || ScenarioOf(state) is not { } scenario || Towers.TowerAt(scenario.Battlefield, at) is not { } tower
             || state.Setup!.ProfileOf(model.Id) is not { } profile)
         {
             return null;
@@ -635,9 +652,9 @@ internal static class Board
         dx /= length;
         dy /= length;
         var t = Math.Min(reach, Exit(x0, y0, dx, dy, 0, 0, battlefield.Width.Thousandths, battlefield.Height.Thousandths));
-        var head = from.Elevation + SightHeights.Eye;
+        var head = SightHeights.StandingHeight(battlefield, from, Elevation.Of(battlefield, from)) + SightHeights.Eye;
         var platform = Elevation.Of(battlefield, from).PlatformId;
-        foreach (var piece in battlefield.Terrain.Where(p => !p.Smoke && p.Id != platform && SightHeights.TopOf(p) > head))
+        foreach (var piece in battlefield.Terrain.Where(p => !p.Smoke && p.Id != platform && SightHeights.TopOn(battlefield, p) > head))
         {
             foreach (var rect in piece.Footprint.Parts)
             {
@@ -1005,7 +1022,7 @@ internal static class Board
         {
             return new(ReasonCode.TargetOutOfRange, "The target of a charge must be within 12\".", "1.0.2 p. 36");
         }
-        if (from.Elevation != to.Elevation)
+        if (!Measure.SameLevel(from, to) && from.Under == to.Under)
         {
             // U173: from a tower at least 3" above a target on the ground, the charge is a straight jump down into
             // contact (a Diving Charge when its player chooses, p. 41); any other charge between heights is refused.
@@ -1013,7 +1030,7 @@ internal static class Board
                 ? new(ReasonCode.ChargeRouteBlocked, Charging.CrossLevelText, Charging.RefCrossLevel)
                 : null;
         }
-        var route = Charging.CheckRoute(MoveField(state, charger), from, to, ChargeObstaclesFor(state, charger, from));
+        var route = Charging.CheckRoute(Bridges.ForCharge(MoveField(state, charger), from, to), from, to, ChargeObstaclesFor(state, charger, from, to));
         return route.IsLegal ? null : new(ReasonCode.ChargeRouteBlocked, route.Text, route.RuleRef);
     }
 
@@ -1029,7 +1046,7 @@ internal static class Board
         }
         var from = BodyOf(state, charger)!;
         var to = BodyOf(state, target)!;
-        var route = Charging.CheckRoute(MoveField(state, charger), from, to, ChargeObstaclesFor(state, charger, from));
+        var route = Charging.CheckRoute(Bridges.ForCharge(MoveField(state, charger), from, to), from, to, ChargeObstaclesFor(state, charger, from, to));
         if (route.Reason is not (MoveRefusal.EntersEnemyZone or MoveRefusal.CrossesEnemyBase) || route.SubjectId is not { } id)
         {
             return null;
@@ -1041,8 +1058,11 @@ internal static class Board
     }
 
     // The models a charge at this height can meet: those at the charger's elevation (all of them without towers).
-    private static List<Obstacle> ChargeObstaclesFor(MatchState state, ModelState charger, ModelBody from) =>
-        ObstaclesFor(state, charger).Where(o => o.Body.Elevation == from.Elevation).ToList();
+    private static List<Obstacle> ChargeObstaclesFor(MatchState state, ModelState charger, ModelBody from, ModelBody to)
+    {
+        var field = ScenarioOf(state)!.Battlefield;
+        return ObstaclesFor(state, charger).Where(o => Bridges.ChargeMeets(field, from, to, o.Body)).ToList();
+    }
 
     public static readonly Length ChargeRange = Length.FromInches(12);
 
@@ -1073,7 +1093,7 @@ internal static class Board
     public static (ImmutableArray<Point2> Path, Length Cost, Length Drop)? DiveLanding(MatchState state, ModelState charger, ModelState target)
     {
         if (ScenarioOf(state) is not { } scenario || BodyOf(state, charger) is not { } from || BodyOf(state, target) is not { } to
-            || to.Elevation != Length.Zero || from.Elevation - to.Elevation < Towers.FallHeight
+            || to.Under || to.Elevation != Length.Zero || from.Elevation - to.Elevation < Towers.FallHeight
             || Towers.TowerAt(scenario.Battlefield, from.Centre) is not { } tower)
         {
             return null;
@@ -1135,8 +1155,11 @@ internal static class Board
         return check.IsLegal ? ([.. path], check.Cost, drop) : null;
     }
 
-    private static ChargePlan ChargePlanSameLevel(MatchState state, ModelState charger, ModelState target, int bonus) =>
-        Charging.Plan(MoveField(state, charger), BodyOf(state, charger)!, BodyOf(state, target)!, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, BodyOf(state, charger)!));
+    private static ChargePlan ChargePlanSameLevel(MatchState state, ModelState charger, ModelState target, int bonus)
+    {
+        var (from, to) = (BodyOf(state, charger)!, BodyOf(state, target)!);
+        return Charging.Plan(Bridges.ForCharge(MoveField(state, charger), from, to), from, to, ChargeReach(state, charger, bonus), ChargeObstaclesFor(state, charger, from, to));
+    }
 
     // ---- Moves made by another model's rule (rules 1.1, U147-U149) ----
 
@@ -1648,7 +1671,7 @@ internal static class Board
     // of the model's base.
     public static (string Id, bool Battery, Point2 At)? WorksUsedBy(MatchState state, ModelState attacker, int weapon)
     {
-        if (!ModelProfile.IsWorks(weapon) || BodyOf(state, attacker) is not { } from)
+        if (!ModelProfile.IsWorks(weapon) || BodyOf(state, attacker) is not { Under: false } from)
         {
             return null;
         }
