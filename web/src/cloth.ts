@@ -335,3 +335,57 @@ export class Skirt {
     }
   }
 }
+
+/** A flail's ball, a bunch of bells, a rag on a spear: what hangs from a weapon, by which bone, where, and which way at rest. */
+export interface Hung { bone: number; hinge: THREE.Vector3; way: THREE.Vector3 }
+
+/** Swings it: a weight on a cord that comes after the hand, falls back and settles as sculpted. */
+export class Dangle {
+  private readonly bone = new THREE.Bone();
+  private readonly at = V();
+  private readonly speed = V();
+  private last = -Infinity;
+
+  constructor(readonly hung: Hung, figure: THREE.Object3D, private readonly space: THREE.Object3D) {
+    this.bone.name = 'loose';
+    this.rest();
+    space.add(this.bone);
+    const inverse = new THREE.Matrix4().makeTranslation(-hung.hinge.x, -hung.hinge.y, -hung.hinge.z), made = new Map<THREE.Skeleton, THREE.Skeleton>();
+    figure.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      let own = made.get(mesh.skeleton);
+      if (!own) {
+        const bones = [...mesh.skeleton.bones], bind = [...mesh.skeleton.boneInverses];
+        while (bones.length < hung.bone) { bones.push(bones[0]); bind.push(bind[0]); }
+        made.set(mesh.skeleton, own = new THREE.Skeleton([...bones, this.bone], [...bind, inverse]));
+      }
+      mesh.bind(own, mesh.bindMatrix);
+    });
+  }
+
+  rest(): void { this.bone.position.copy(this.hung.hinge); this.bone.quaternion.identity(); this.last = -Infinity; }
+
+  /** On a body that falls it goes with the hand. */
+  stiff(turn: THREE.Quaternion, handRest: THREE.Vector3, hand: THREE.Vector3): void {
+    this.bone.position.copy(this.hung.hinge).sub(handRest).applyQuaternion(turn).add(hand); this.bone.quaternion.copy(turn); this.last = -Infinity;
+  }
+
+  /** At moment t, hanging from a point given in the skeleton's space. The weight itself moves in the world. */
+  swing(t: number, hinge: THREE.Vector3): void {
+    this.space.updateWorldMatrix(true, false);
+    const world = this.space.matrixWorld, from = hinge.clone().applyMatrix4(world), still = this.hung.way.clone().transformDirection(world), long = this.hung.way.length() * world.getMaxScaleOnAxis();
+    const gone = t - this.last;
+    if (!(gone >= 0 && gone < 0.25)) { this.at.copy(from).addScaledVector(still, long); this.speed.set(0, 0, 0); }
+    else for (let left = gone; left > 1e-5;) {
+      const dt = Math.min(left, 1 / 120); left -= dt;
+      this.speed.addScaledVector(still, 90 * long * dt).multiplyScalar(Math.exp(-3.5 * dt));
+      const next = this.at.clone().addScaledVector(this.speed, dt), way = next.sub(from).setLength(long).add(from);
+      this.speed.copy(way).sub(this.at).divideScalar(dt).clampLength(0, 40 * long);
+      this.at.copy(way);
+    }
+    this.last = t;
+    this.bone.position.copy(hinge);
+    this.bone.quaternion.setFromUnitVectors(this.hung.way.clone().normalize(), this.at.clone().applyMatrix4(world.clone().invert()).sub(hinge).normalize());
+  }
+}

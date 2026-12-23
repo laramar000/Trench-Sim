@@ -62,6 +62,7 @@ export class Rig {
   reset(): void {
     this.bones.forEach((b, i) => { b.position.copy(this.restLocal[i].p); b.quaternion.copy(this.restLocal[i].q); b.scale.copy(this.restLocal[i].s); });
     this.mover?.skirt?.rest();
+    this.mover?.dangle?.rest();
   }
 
   /** The way from the world into the skeleton's space (its parents' placing must be set; their matrices are brought up to date). */
@@ -119,6 +120,7 @@ export class Rig {
       const upper = along(torso, shoulder, elbow, P(shoulder), this.joint[shoulder]);
       const lower = along(upper, elbow, hand, P(elbow), this.joint[elbow]);
       set(this.joint[hand], lower, P(hand));
+      if (hand === J.HandR) this.mover.dangle?.stiff(lower, R(hand), P(hand));
       if (shoulder === J.HipL || shoulder === J.HipR) { thighs.push(upper); shins.push(lower); }
     }
     this.apply(pose);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { J, type Rig } from './rig';
-import { Skirt, cutSkirt, weld, type Cut } from './cloth';
+import { Dangle, Skirt, cutSkirt, weld, type Cut, type Hung } from './cloth';
 import type { Foot } from './gait';
 
 // Hand-made motions (walk and run, aiming and firing, blows, throws, breathing) laid over each figure's own rest pose.
@@ -27,8 +27,11 @@ interface Bearing {
   lob?: Side;
   /** One weapon in both hands: the other hand stays on it. */
   two?: boolean;
-  /** A blow: swung overhead, thrust, or clawed. */
-  blow?: 'chop' | 'stab' | 'claw';
+  /** A blow: swung overhead, cut across with an edge, whipped round (a flail), heaved over the shoulder (a head too broad to
+   *  swing over), thrust, or clawed. low: a thrust that comes down on smaller folk. */
+  blow?: 'chop' | 'slash' | 'lash' | 'heave' | 'stab' | 'claw'; low?: boolean;
+  /** What a shot is for one that holds no gun: fire or light sent from what it holds, or a stone hurled by the free hand. */
+  fling?: Fling;
   /** A shot, by what the figure holds. A gun: a long one to the shoulder, a heavy one from the hip, a pistol with that arm
    *  alone. No gun: a cast (the arm, or both, winds up and is flung forward and up, with no kick), or only a heave of the body. */
   shot?: 'shoulder' | 'hip' | 'arm' | 'cast' | 'none';
@@ -47,39 +50,41 @@ interface Bearing {
 }
 
 const BEARINGS: Record<string, Bearing> = {
-  'assault-beast': { gait: 'fours', blow: 'claw', shot: 'none', bare: true },
-  'barbed-wire-banshee': { gait: 'float', blow: 'stab', shot: 'cast' },
+  'assault-beast': { fling: 'hurl', gait: 'fours', blow: 'claw', shot: 'none', bare: true },
+  'barbed-wire-banshee': { fling: 'fire', gait: 'float', blow: 'stab', shot: 'cast' },
   'blind-marksman': { two: true, blow: 'stab', shot: 'shoulder' },
-  'bombard-witch': { gait: 'float', shot: 'cast', asIs: true },
-  'brand-sworn-heavy-infantry': { two: true, shot: 'cast', flip: true },
-  castigator: { lob: 1, guard: true, shot: 'cast', asIs: true, stride: 0.8 },
-  chorister: { blow: 'claw', shot: 'cast', asIs: true, aim: 0, stride: 0.6 },
+  'bombard-witch': { fling: 'fire', gait: 'float', shot: 'cast', asIs: true },
+  'brand-sworn-heavy-infantry': { fling: 'fire', two: true, shot: 'cast', flip: true },
+  castigator: { fling: 'light', blow: 'lash', lob: 1, guard: true, shot: 'cast', asIs: true, stride: 0.8 },
+  chorister: { fling: 'fire', blow: 'claw', shot: 'cast', asIs: true, aim: 0, stride: 0.6 },
   'combat-engineer': { two: true, blow: 'stab', shot: 'shoulder' },
   'combat-medic': { shot: 'arm' },
-  'ecclesiastic-prisoner': { two: true, blow: 'stab', shot: 'none', bare: true, stride: 0.4 },   // both hands locked in the board
-  'goetic-warlock': { blow: 'claw', shot: 'cast', bare: true, stride: 0.8 },
-  'heretic-priest': { strike: 0, flip: true, shot: 'cast', asIs: true, stride: 0.7 },
+  'ecclesiastic-prisoner': { fling: 'hurl', two: true, blow: 'stab', shot: 'none', bare: true, stride: 0.4 },   // both hands locked in the board
+  'goetic-warlock': { fling: 'fire', blow: 'claw', shot: 'cast', bare: true, stride: 0.8 },
+  'heretic-priest': { fling: 'fire', strike: 0, flip: true, shot: 'cast', asIs: true, stride: 0.7 },
   'heretic-trooper': { two: true, blow: 'stab', shot: 'shoulder' },
-  'holy-warrior': { two: true, shot: 'cast' },
-  lieutenant: { shot: 'cast' },
-  'mechanized-heavy-infantry': { two: true, blow: 'stab', shot: 'hip', stride: 0.8 },
-  'night-commando': { blow: 'claw', shot: 'cast', bare: true },
-  'reliquary-walker': { lob: 1, shot: 'none', swing: 0.7 },
+  'holy-warrior': { fling: 'light', two: true, shot: 'cast' },
+  lieutenant: { fling: 'hurl', blow: 'slash', shot: 'cast' },
+  'mechanized-heavy-infantry': { two: true, blow: 'stab', low: true, shot: 'hip', stride: 0.8 },
+  'night-commando': { fling: 'hurl', blow: 'claw', shot: 'cast', bare: true },
+  'reliquary-walker': { fling: 'light', lob: 1, shot: 'none', swing: 0.7 },
   rifleman: { two: true, blow: 'stab', shot: 'shoulder' },
-  'sanctified-giant': { two: true, shot: 'cast', dir: [-0.76, 0.62, 0.15] },
-  'scripture-guardian': { lob: 1, strike: 0, shot: 'cast', asIs: true, stride: 0.5, swing: 0.7 },
-  shield: { lob: 1, guard: true, shot: 'cast' },
-  'shock-trooper': { two: true, shot: 'cast' },
-  'sin-eater': { two: true, shot: 'cast', flip: true, stride: 0.8 },
+  'sanctified-giant': { fling: 'light', two: true, shot: 'cast', dir: [-0.76, 0.62, 0.15] },
+  'scripture-guardian': { fling: 'light', lob: 1, strike: 0, shot: 'cast', asIs: true, stride: 0.5, swing: 0.7 },
+  shield: { fling: 'hurl', lob: 1, guard: true, shot: 'cast' },
+  'shock-trooper': { fling: 'hurl', two: true, shot: 'cast' },
+  'sin-eater': { fling: 'hurl', blow: 'heave', two: true, shot: 'cast', flip: true, stride: 0.8 },
   skirmisher: { two: true, blow: 'stab', shot: 'shoulder' },
-  standard: { two: true, flip: true, blow: 'stab', shot: 'none', strike: 0, aim: 0 },
-  'stigmatic-nun': { strike: 0, shot: 'arm', stride: 0.7 },
+  standard: { fling: 'light', two: true, flip: true, blow: 'stab', shot: 'none', strike: 0, aim: 0 },
+  'stigmatic-nun': { strike: 0, blow: 'slash', shot: 'arm', stride: 0.7 },
   'trench-cleric': { lob: 1, shot: 'arm', stride: 0.8 },
   'trench-pilgrim': { two: true, blow: 'stab', shot: 'shoulder' },
-  'war-prophet': { flip: true, shot: 'cast', asIs: true, stride: 0.7, swing: 0.8 },
-  wretched: { shot: 'cast', asIs: true, aim: 0 },
+  'war-prophet': { fling: 'light', flip: true, shot: 'cast', asIs: true, stride: 0.7, swing: 0.8 },
+  wretched: { fling: 'hurl', lob: 0, shot: 'cast', asIs: true, aim: 0 },
   yeoman: { two: true, blow: 'stab', shot: 'shoulder' },
 };
+
+export type Fling = 'fire' | 'light' | 'hurl';
 
 interface Hold { p: THREE.Vector3; q: THREE.Quaternion }
 /** The handles, all as differences from rest. Hands (and what they hold) are in the chest's frame. (The feet: gait.ts.) */
@@ -122,7 +127,7 @@ export const STEP = { length: 0.5, most: 7 };
 type Clip = { at: number; pose: Pose }[];
 /** A foot as sculpted: the ankle, the turn that sets it flat on its sole, the way its toes point, and the ball's distance. */
 interface Sole { ankle: THREE.Vector3; flat: THREE.Quaternion; toe: THREE.Vector3; ball: number; high: number }
-interface Shape { axis: ({ dir: THREE.Vector3; back: number; front: number } | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null }
+interface Shape { axis: ({ dir: THREE.Vector3; back: number; front: number } | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null }
 interface Key { chest: THREE.Quaternion; hipQ: THREE.Quaternion; hip: THREE.Vector3; reach: THREE.Vector3; dir: THREE.Vector3 | null; at: number }
 
 export class Mover {
@@ -136,6 +141,9 @@ export class Mover {
   private readonly clips: Map<string, Clip>;
   private readonly soles: [Sole, Sole];
   readonly skirt: Skirt | null;
+  /** What hangs from the weapon on a chain or a cord. */
+  readonly dangle: Dangle | null;
+  private clock = 0;
 
   constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string, space: THREE.Object3D) {
     const name = file.replace(/^.*\//, '').replace(/\.glb$/, '');
@@ -152,11 +160,12 @@ export class Mover {
       freeArms(figure, this.R, this.chest, name, !!this.b.bare);
       const soles = standFeet(figure, this.R, name), pair = (a: number, b: number): [THREE.Vector3, THREE.Vector3] => [this.R(a), this.R(b)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
-      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], this.b), clips: new Map(), soles, cut };
+      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], this.b), clips: new Map(), soles, cut, hung: hangLoose(figure, name) };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
     this.axis = shape.axis; this.clips = shape.clips; this.soles = shape.soles;
     this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
+    this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
   }
 
   /** How it steps, in its own units: whether it does at all, where each foot is set under the body (the hands too, on all
@@ -174,15 +183,20 @@ export class Mover {
   /** Whether it holds a gun: only then does a shot kick, throw out a case or leave from the weapon's tip. */
   get gun(): boolean { const s = this.shotKind(); return s !== 'cast' && s !== 'none'; }
 
+  /** What it sends in place of a bullet (null: it holds a gun). */
+  get fling(): Fling | null { return this.gun ? null : this.b.fling ?? 'hurl'; }
+  private lobSide(): Side { return this.b.lob ?? ((this.aimSide() === 0 ? 1 : 0) as Side); }
+
   /** Poses the figure: breathing, then the walk, then the actions under way at moment t, each laid over the one before. */
   pose(t: number, walk: Walk | null, acts: Act[], breath: number, ground: Ground | null = null): void {
+    this.clock = t;
     let p = this.breathe(breath);
     if (walk && walk.weight > 0) p = mix(p, this.stride(walk), walk.weight);
     for (const a of acts) {
       if (t <= a.t0 || t >= a.t1) continue;
-      if (a.kind === 'shoot') p = this.shoot(p, a, t);
+      if (a.kind === 'shoot' && this.fling !== 'hurl') p = this.shoot(p, a, t);
       else {
-        const clip = a.kind === 'throw' ? this.clip('throw') : this.clip('strike');
+        const clip = a.kind === 'strike' ? this.clip('strike') : this.clip('throw');
         // The clip's clock: 0 the wind-up reached, 1 the blow landing, 2 the follow-through; faded in from what went before.
         const lead = a.hit - a.t0, wound = a.t0 + lead * 0.55, tail = a.t1 - a.hit;
         const c = t < wound ? 0 : t < a.hit ? Math.pow((t - wound) / (a.hit - wound), 1.6) : 1 + Math.sin(clamp01((t - a.hit) / (tail * 0.35)) * Math.PI / 2);
@@ -197,6 +211,19 @@ export class Mover {
     const side = this.aimSide(), axis = this.axis[side];
     if (!axis || !this.gun) return null;
     return this.rig.carried(side === 0 ? J.HandL : J.HandR, this.R(side === 0 ? J.HandL : J.HandR).add(axis.dir.clone().multiplyScalar(axis.front)));
+  }
+
+  /** The hand that throws, now, in the world. */
+  hand(side: Side = this.lobSide()): THREE.Vector3 { const j = side === 0 ? J.HandL : J.HandR; return this.rig.carried(j, this.R(j)); }
+
+  /** Where what it flings leaves from, now, in the world: the hand, the tip of what it holds, a maw or a shrine. */
+  source(): THREE.Vector3 {
+    const side = this.aimSide(), axis = this.axis[side], b = this.b;
+    if (this.fling === 'hurl') return this.hand();
+    if (b.shot === 'none' && !b.two) return this.rig.carried(J.Neck, this.R(J.Neck).lerp(this.chest, 0.3).add(V(0, 0, this.arm[side] * 0.5)));
+    if (!axis || b.bare || b.gait === 'float' && b.asIs || Math.max(axis.front, -axis.back) < this.arm[side] * 0.3) return this.hand(side);
+    const j = side === 0 ? J.HandL : J.HandR;
+    return this.rig.carried(j, this.R(j).add(axis.dir.clone().multiplyScalar(axis.front)));
   }
 
   // Breathing: the chest swells and settles a little, the head keeps level.
@@ -316,10 +343,23 @@ export class Mover {
     let made: Clip;
     if ((b.blow ?? 'chop') === 'stab') {
       made = this.keys(two
-        ? [k(0, [2, 30], [-2, 10], [-0.01, -0.045], [0.02, -0.42, 0.12], [-0.05, 0.12, 1]), k(1, [16, -6], [7, -6], [-0.045, 0.085], [-0.3, -0.22, 0.78], [0, 0.02, 1]), k(2, [13, -2], [6, -4], [-0.04, 0.07], [-0.24, -0.28, 0.6], [0, 0.08, 1])]
+        ? b.low ? [k(0, [2, 26], [-2, 9], [-0.02, -0.045], [0.02, -0.4, 0.15], [-0.05, -0.1, 1]), k(1, [18, -6], [8, -6], [-0.06, 0.085], [-0.25, -0.5, 0.72], [0, -0.42, 1]), k(2, [15, -2], [7, -4], [-0.05, 0.07], [-0.2, -0.5, 0.6], [0, -0.35, 1])]
+        : [k(0, [2, 30], [-2, 10], [-0.01, -0.045], [0.02, -0.42, 0.12], [-0.05, 0.12, 1]), k(1, [16, -6], [7, -6], [-0.045, 0.085], [-0.3, -0.22, 0.78], [0, 0.02, 1]), k(2, [13, -2], [6, -4], [-0.04, 0.07], [-0.24, -0.28, 0.6], [0, 0.08, 1])]
         : [k(0, [-4, 30], [-2, 10], [0, -0.04], [0.15, -0.25, 0.1], [0, 0.05, 1]), k(1, [16, -22], [7, -8], [-0.04, 0.085], [-0.25, -0.05, 0.93], [0, -0.03, 1]), k(2, [12, -16], [6, -6], [-0.035, 0.07], [-0.25, -0.15, 0.75], [0, 0.03, 1])], side);
     } else if (b.blow === 'claw') {
       made = this.keys([k(0, [-10, 32], [-3, 10], [0, -0.035], [0.45, 0.4, 0.15], null), k(1, [17, -16], [7, -7], [-0.04, 0.075], [-0.25, 0.02, 0.88], null), k(2, [24, -38], [9, -12], [-0.05, 0.075], [-0.7, -0.4, 0.5], null)], side);
+    } else if (b.blow === 'slash') {
+      // Drawn back beside the shoulder and cut across to the other side.
+      made = this.keys([k(0, [-6, 36], [-3, 12], [0, -0.04], [0.5, 0.4, 0.1], [0.75, 0.75, -0.4]), k(0.6, [6, 14], [3, 4], [-0.02, 0.03], [0.3, 0.3, 0.65], [0.95, 0.35, 0.4]),
+        k(1, [16, -10], [7, -5], [-0.045, 0.085], [-0.15, 0.05, 0.92], [0.2, 0.05, 1]), k(2, [18, -36], [8, -12], [-0.05, 0.08], [-0.75, -0.25, 0.5], [-1, -0.35, 0.35])], side);
+    } else if (b.blow === 'lash') {
+      // Whipped round from behind the shoulder; the chain comes after (Dangle).
+      made = this.keys([k(0, [-10, 34], [-4, 11], [0.005, -0.04], [0.35, 0.6, -0.1], [0.3, 0.9, -0.5]), k(0.55, [2, 16], [1, 5], [-0.01, 0.02], [0.55, 0.55, 0.4], [0.7, 0.7, 0.2]),
+        k(1, [16, -12], [7, -6], [-0.04, 0.08], [-0.05, 0.12, 0.92], [0.25, 0.25, 1]), k(2, [22, -36], [9, -12], [-0.05, 0.08], [-0.7, -0.25, 0.5], [-0.8, -0.35, 0.5])], side);
+    } else if (b.blow === 'heave') {
+      // The haft stays out beside the helm: back over the shoulder, up on that side and down before the feet.
+      made = this.keys([k(0, [-8, 26], [-4, 9], [-0.01, -0.04], [0.3, 0.05, 0.45], [0.75, 0.75, -0.2]), k(0.55, [2, 14], [1, 4], [-0.01, 0.02], [0.3, 0.25, 0.7], [0.45, 0.95, 0.3]),
+        k(1, [16, -4], [7, -3], [-0.045, 0.08], [-0.02, -0.15, 0.93], [0.02, -0.12, 1]), k(2, [24, -14], [10, -6], [-0.055, 0.08], [-0.15, -0.55, 0.7], [-0.15, -0.6, 0.8])], side);
     } else {
       made = this.keys([
         k(0, [-12, 28], [-4, 9], [0.005, -0.04], [two ? -0.18 : 0.12, 0.5, 0.18], [0.25, 0.85, -0.5]),
@@ -336,7 +376,7 @@ export class Mover {
 
   // A grenade: the off hand draws back over the shoulder and throws; a weapon stays in the other.
   private lob(): Clip {
-    const side = this.b.lob ?? ((this.aimSide() === 0 ? 1 : 0) as Side), o = out(side);
+    const side = this.lobSide(), o = out(side);
     const k = (at: number, pitch: number, yaw: number, z: number, reach: THREE.Vector3): Key => ({ at, chest: turn(pitch, o * yaw), hipQ: turn(0, o * yaw * 0.3), hip: V(0, -0.01, z), reach, dir: null });
     return this.keys([k(0, -12, 30, -0.04, V(0.3, 0.45, -0.25)), k(0.6, 0, 5, 0.02, V(0.05, 0.75, 0.3)), k(1, 12, -16, 0.05, V(-0.1, 0.45, 0.75)), k(2, 20, -28, 0.055, V(-0.4, -0.35, 0.7))], side, true);
   }
@@ -443,6 +483,7 @@ export class Mover {
     }
     rig.end();
     this.skirt?.hang(p.hipQ, pelvis, hipAt, knees, ankles, V(0, 0, -run));
+    this.dangle?.swing(this.clock, this.dangle.hung.hinge.clone().sub(hands[1]).applyQuaternion(held[1]).add(at[1]));
   }
 
   // One foot: where its ankle is and how the foot is turned, in the skeleton's space.
@@ -604,6 +645,31 @@ function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name
     for (let c = 0; c < 4; c++) if (index.getComponent(i, c) === own) { if (share > 0.98 || slot < 0) index.setComponent(i, c, share > 0.5 ? foot : own); else { weight.setComponent(i, c, w * (1 - share)); index.setComponent(i, slot, foot); weight.setComponent(i, slot, w * share); } }
   });
   return soles;
+}
+
+/** The number of the bone for what hangs from a weapon: after the skirt's. */
+const LOOSE = BONES + 18;
+/** What hangs from the weapon in the right hand: the pieces (by their middle) and where they hang. */
+const HANGS: Record<string, { mesh: RegExp; piece: (c: THREE.Vector3) => boolean; hinge: [number, number, number] }> = {
+  castigator: { mesh: /Weapon$|Weapon /, piece: (c) => c.x < -0.35, hinge: [-0.325, 1.115, 0.01] },
+  'sanctified-giant': { mesh: /Weapon/, piece: (c) => c.y < 1.04 && c.x < -0.25 && c.z > 0.28, hinge: [-0.33, 1.05, 0.355] },
+  'barbed-wire-banshee': { mesh: /Accent/, piece: () => true, hinge: [-0.195, 0.86, 0.48] },
+};
+function hangLoose(figure: THREE.Object3D, name: string): Hung | null {
+  const what = HANGS[name];
+  if (!what) return null;
+  const hinge = V(...what.hinge), sum = V(); let n = 0;
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !what.mesh.test(`${mesh.name} ${mesh.parent?.name ?? ''}`)) return;
+    const index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute, { place, members, pieces } = weld(mesh.geometry);
+    for (const piece of pieces) {
+      if (!what.piece(piece.reduce((a, i) => a.add(place[i]), V()).divideScalar(piece.length))) continue;
+      for (const i of piece) { sum.add(place[i]); n++; for (const k of members[i]) { index.setXYZW(k, LOOSE, 0, 0, 0); weight.setXYZW(k, 1, 0, 0, 0); } }
+    }
+    index.needsUpdate = weight.needsUpdate = true;
+  });
+  return n === 0 ? null : { bone: LOOSE, hinge, way: sum.divideScalar(n).sub(hinge) };
 }
 
 /** The files bind a held weapon to the forearm. Here it goes to the hand's own bone (which carries nothing else), so a wrist

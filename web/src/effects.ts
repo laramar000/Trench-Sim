@@ -157,6 +157,24 @@ const RECIPES = {
   gunSmoke: { additive: false, sprays: [
     { n: 6, cell: PUFF, colours: [0xb0a898, 0x8c8478], alpha: 0.34, size: [0.08, 0.15], grow: 2.4, birth: [0, 0.2], life: [0.55, 0.8], speed: [0.05, 0.3], up: [0.2, 0.6], drag: 2 },
   ] },
+  // A shot from one with no gun: fire or a pale light gathers where it is sent from, flies as a trail and breaks where it lands.
+  castFire: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xff8a30], alpha: 0.7, size: [0.55, 0.55], grow: 1.3, life: [0.5, 0.5], speed: [0, 0] },
+    { n: 14, cell: FLAME, colours: FIRE, alpha: 0.75, size: [0.12, 0.2], grow: 0.5, birth: [0, 0.2], life: [0.35, 0.75], speed: [0.2, 0.8], up: [0.2, 1.2] },
+    { n: 10, cell: CHIP, colours: HOT, alpha: 1, size: [0.025, 0.045], grow: 0.5, life: [0.5, 1], speed: [0.4, 1.3], up: [0.2, 1.6], gravity: 2 },
+  ] },
+  castLight: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xffe9b8], alpha: 0.75, size: [0.65, 0.65], grow: 1.5, life: [0.6, 0.6], speed: [0, 0] },
+    { n: 16, cell: CHIP, colours: [0xfff4d0, 0xf0cf80], alpha: 0.95, size: [0.025, 0.05], grow: 0.5, birth: [0, 0.2], life: [0.5, 0.8], speed: [0.2, 0.7], up: [0.1, 0.9], drag: 1 },
+  ] },
+  boltFire: { additive: true, sprays: [
+    { n: 2, cell: GLOW, colours: [0xffa040, 0xffe0a0], alpha: 0.8, size: [0.28, 0.42], grow: 1, life: [1.5, 1.5], speed: [0, 0] },
+    { n: 34, cell: FLAME, colours: FIRE, alpha: 0.8, size: [0.13, 0.22], grow: 0.4, birth: [0, 0.75], life: [0.2, 0.35], speed: [0, 0.35], up: [-0.1, 0.5], along: [0, 0, -3.6] },
+  ] },
+  boltLight: { additive: true, sprays: [
+    { n: 2, cell: GLOW, colours: [0xffe9b8, 0xffffff], alpha: 0.85, size: [0.24, 0.4], grow: 1, life: [1.5, 1.5], speed: [0, 0] },
+    { n: 30, cell: CHIP, colours: [0xfff4d0, 0xf0cf80], alpha: 0.9, size: [0.03, 0.06], grow: 0.4, birth: [0, 0.75], life: [0.2, 0.4], speed: [0, 0.3], up: [-0.1, 0.3], along: [0, 0, -3.6] },
+  ] },
   // A hit: small squares of blood, see-through, thrown apart and falling. Never a blob over the target.
   blood: { additive: false, sprays: [
     { n: 14, cell: CHIP, colours: [0xa81e1e, 0x6e1010, 0xc0302a], alpha: 0.75, size: [0.055, 0.11], grow: 0.7, life: [0.6, 1], speed: [0.3, 1.1], up: [0, 1.2], gravity: 4 },

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Rig } from './rig';
-import { STEP, actOf, type Act, type Walk } from './motions';
+import { STEP, actOf, type Act, type Fling, type Walk } from './motions';
 import { footAt, mixYaw, slotAt, stepTo, strides, type Foot, type Spot } from './gait';
 import { burst, flameJet, setAge, type RecipeName } from './effects';
 
@@ -28,7 +28,9 @@ export interface Unit {
 
 interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
   /** The way the model faced before a turn (the feet step round from there). */
-  yaw0?: number }
+  yaw0?: number;
+  /** Where something flung or thrown left the hand. */
+  origin?: THREE.Vector3 }
 
 const BLASTS = new Set(['Explosion', 'MineBlast', 'MartyrBlast']);
 // The flash at the muzzle: three crossed painted tongues, pointing forward (+x).
@@ -414,7 +416,6 @@ export class Animator {
     const t = this.now();
     this.linger('muzzleSparks', at, 0.22);
     this.linger('gunSmoke', at, 0.9);
-    if (this.units.get(b.model)?.rig?.mover.gun === false) return;   // no gun in its hands: no brass case
     const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 5), new THREE.MeshBasicMaterial({ color: 0xd8b04a }));
     casing.position.copy(at);
     this.fx.add(casing);
@@ -435,6 +436,7 @@ export class Animator {
   private muzzle(id: string, toward: string | null, at: { x: number; y: number } | null): THREE.Vector3 | null {
     const u = this.units.get(id);
     if (!u) return null;
+    if (u.rig && !u.rig.mover.gun) return u.rig.mover.source();   // what it casts leaves its hand, not a barrel
     // An aimed gun fires from its own muzzle.
     const t = this.now(), aimed = u.rig && this.acts.get(id)?.some((a) => a.kind === 'shoot' && t >= a.hit - 0.02 && t < a.t1) ? u.rig.mover.muzzle() : null;
     if (aimed) return aimed;
@@ -467,6 +469,9 @@ export class Animator {
     return z.clone().add(dir.normalize().multiplyScalar(2.2)).add(side.multiplyScalar(0.55 * sign)).setY(z.y - 0.45);
   }
 
+  /** What a model without a gun sends in place of a bullet (null: it has one, or no skeleton to tell by). */
+  private fling(id: string): Fling | null { return this.units.get(id)?.rig?.mover.fling ?? null; }
+
   private chest(id: string | null): THREE.Vector3 | null {
     const u = id ? this.units.get(id) : undefined;
     return u ? new THREE.Vector3(u.x, u.standing + 0.8, u.y) : null;
@@ -477,6 +482,13 @@ export class Animator {
     const spot = b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : this.chest(b.model);
     switch (b.kind) {
       case 'MuzzleFlash': {
+        const fling = this.fling(b.model), flame = this.live.some((o) => o.kind === 'Flame' && o.model === b.model && Math.abs(o.t0 - b.t0) < 1e-3);
+        this.glow.color.setHex(fling === 'light' ? 0xffe6b0 : fling === 'fire' || flame ? 0xff8a30 : 0xffc060);
+        if (fling || flame) {   // no powder, no case: fire or light gathers at the hand (a hurled stone shows nothing), a jet at its nozzle
+          const from = fling === 'hurl' && !flame ? null : this.muzzle(b.model, b.other, b.at);
+          if (from) { this.glow.position.copy(from); this.linger(fling === 'light' && !flame ? 'castLight' : 'castFire', from, 0.35); }
+          return null;
+        }
         // A star of three crossed flashes and a hot core at the muzzle, a puff of smoke and a spent case that leave behind.
         const g = new THREE.Group();
         const c = this.muzzle(b.model, b.other, b.at);
@@ -493,6 +505,14 @@ export class Animator {
         return g;
       }
       case 'Tracer': {
+        const fling = this.fling(b.model);
+        if (fling) {
+          const from = b.origin = this.muzzle(b.model, b.other, b.at) ?? undefined, to = from ? this.shotEnd(b, from) : null;
+          if (!from || !to) return null;
+          if (fling === 'hurl') return new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true }));
+          if (b.hit) this.linger(fling === 'fire' ? 'castFire' : 'castLight', to, 0.4, 1.2, b.seconds / this.timeScale);
+          return burst(fling === 'fire' ? 'boltFire' : 'boltLight', from);
+        }
         const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 5), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
         m.visible = false;
         return m;
@@ -533,6 +553,24 @@ export class Animator {
 
   private update(b: Live, o: THREE.Object3D, p: number): void {
     switch (b.kind) {
+      case 'Tracer': case 'Flame': {
+        const flung = b.kind === 'Tracer' && b.origin;
+        const a = flung || this.muzzle(b.model, b.other, b.at);
+        const z = a ? (b.kind === 'Tracer' ? this.shotEnd(b, a) : this.chest(b.other)) : null;
+        if (!a || !z) break;
+        if (flung) {
+          // Fire and light fly straight with their trail behind; a stone goes over in a low arc, tumbling.
+          o.position.copy(a).lerp(z, p);
+          if (o instanceof THREE.Points) { o.lookAt(z.clone().add(z).sub(a)); setAge(o, p); }
+          else { o.position.y += Math.sin(Math.PI * p) * Math.min(0.8, a.distanceTo(z) * 0.08); o.rotation.set(p * 11, p * 4, 0); }
+          break;
+        }
+        // A bullet is a short bright streak at speed; a jet of flame is painted tongues rolling out to the target.
+        const length = a.distanceTo(z), tail = Math.min(0.5, 1.8 / Math.max(length, 0.5));
+        if (b.kind === 'Tracer') this.bolt(a, z, p, Math.max(0, p - tail), o);
+        else { o.visible = true; o.position.copy(a); o.lookAt(z); o.scale.set(1, 1, length); setAge(o, p); }
+        break;
+      }
       case 'MuzzleFlash': {
         // Brightest at once, gone in a blink; the light goes with it.
         const k = Math.pow(1 - p, 2.2);
@@ -541,23 +579,13 @@ export class Animator {
         this.glow.intensity = 9 * k;
         break;
       }
-      case 'Tracer': case 'Flame': {
-        const a = b.kind === 'Tracer' ? this.muzzle(b.model, b.other, b.at) : this.chest(b.model);
-        const z = a ? (b.kind === 'Tracer' ? this.shotEnd(b, a) : this.chest(b.other)) : null;
-        if (!a || !z) break;
-        // A bullet is a short bright streak at speed; a jet of flame is painted tongues rolling out to the target.
-        const length = a.distanceTo(z), tail = Math.min(0.5, 1.8 / Math.max(length, 0.5));
-        if (b.kind === 'Tracer') this.bolt(a, z, p, Math.max(0, p - tail), o);
-        else { o.visible = true; o.position.copy(a); o.lookAt(z); o.scale.set(1, 1, length); setAge(o, p); }
-        break;
-      }
       case 'Lob': case 'Scatter': {
-        const a = b.kind === 'Lob' ? this.chest(b.model) : b.from ? new THREE.Vector3(b.from.x, 0.3, b.from.y) : null;
+        const a = b.kind === 'Lob' ? (b.origin ??= this.units.get(b.model)?.rig?.mover.hand() ?? this.chest(b.model) ?? undefined) ?? null : b.from ? new THREE.Vector3(b.from.x, 0.3, b.from.y) : null;
         const z = b.kind === 'Lob' ? (b.other ? this.chest(b.other) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null;
         if (!a || !z) break;
         o.position.copy(a.clone().lerp(z, p));
         o.position.y += Math.sin(Math.PI * p) * (b.kind === 'Lob' ? 2.2 : 0.6);
-        o.scale.setScalar(0.14);
+        o.scale.setScalar(0.1);
         break;
       }
       case 'Explosion': case 'MineBlast': case 'MartyrBlast':
