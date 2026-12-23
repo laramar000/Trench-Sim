@@ -32,6 +32,7 @@ try {
   const problems = [];
   const open = async (name) => {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage();
+    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide is menu-check's
     // Two live tables drawn in software starve each other; this check is not about the drawing.
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
