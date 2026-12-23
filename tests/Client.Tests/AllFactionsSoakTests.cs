@@ -170,4 +170,31 @@ public class AllFactionsSoakTests
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         Assert.True(scored > 0);
     }
+
+    // The same rosters on random battlefields: every scenario's, with different factions, seeds and big bases among them.
+    [Fact]
+    public void EveryFactionPlaysOnRandomBattlefields()
+    {
+        const int Each = 3;
+        var byFaction = PlayableProfiles(out _);
+        var template = Content.Load(Content.MeleePath());
+        var factions = RosterBuilder.ShippedFactions;
+        var failures = new List<string>();
+        for (var n = 0; n < MapBattlefields.Kinds.Length * Each; n++)
+        {
+            var map = MapGenerator.Generate(MapBattlefields.Kinds[n % MapBattlefields.Kinds.Length], 500 + n);
+            var pair = new[] { factions[n % factions.Count], factions[(n + 1 + n / factions.Count) % factions.Count] };
+            var warbands = template.Select((w, wi) =>
+            {
+                var pool = byFaction[pair[wi]];
+                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 7 + n * 3 + wi) % pool.Count] })] };
+            }).ToList();
+            var result = Runner.Run(n, warbands, setupOf: models => ScenarioSetups.DefinitionFor(map)!.Setup(map.ToScenario(), map.ArchetypeKind, models));
+            if (!result.Terminal)
+            {
+                failures.Add($"{map.Id} {pair[0]} v {pair[1]}: {result.Describe()}");
+            }
+        }
+        Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
 }
