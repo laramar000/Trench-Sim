@@ -713,6 +713,18 @@ public sealed class Interaction
                         ? $"Fire the Gun Battery (48\", +2 Injury Dice, IGNORE ARMOUR; measured from the battery) at {NameOf(works.Target)}. Its Shoot ACTION; it cannot move this activation."
                         : $"Fire the Machine Gun Emplacement (36\", HEAVY, RELOAD) at {NameOf(works.Target)}. Its Shoot ACTION.", Command: works));
             }
+            // Rules 1.1 (U204, U205): the ACTIONs its abilities and battlekit give, at the three nearest targets each.
+            if (_state.Pending is null)
+            {
+                foreach (var kind in RiteRules.Open(_state, seat, active).GroupBy(RiteLabel))
+                {
+                    foreach (var rite in kind.Take(3))
+                    {
+                        var on = rite switch { TakeSelfAction s => s.Target, UseRite u => u.Target, Shoot s => s.Target, _ => null };
+                        items.Add(new(BarKind.Decide, on is { } target ? $"{kind.Key}: {NameOf(target)}" : kind.Key, RiteTip(rite), Command: rite));
+                    }
+                }
+            }
             // Rules 1.1 (U189): an enemy Field Shrine the model can attack.
             foreach (var shrine in ShrineAttacks(seat, active))
             {
@@ -749,6 +761,49 @@ public sealed class Interaction
     }
 
     private static double Sq(long v) => (double)v * v;
+
+    private string RiteLabel(Command rite) => rite switch
+    {
+        TakeSelfAction s => Client.Core.Words.SelfAction(s.Action),
+        UseRite { Rite: Rites.BlessedPsalm } => "Blessed Psalm",
+        UseRite { Rite: Rites.BreakVessel } => "Break Sin Vessel",
+        UseRite { Rite: Rites.WindAmulet } => "Wind Amulet",
+        UseRite { Rite: Rites.HoldFire } => "Hold Your Fire!",
+        UseRite { Rite: Rites.SelfSacrifice } => "Feed the wound",
+        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", _ => "Overcharge" },
+        UseRite => "Holy Diesel Engine",
+        Shoot s => RiteRules.WordName(_state.Setup!.ProfileOf(s.Attacker)!.Rites),
+        _ => "",
+    };
+
+    private string RiteTip(Command rite) => rite switch
+    {
+        TakeSelfAction { Action: SelfActionKind.SpeakBlessing } => "Success Roll: 1 Blessing Marker on it.",
+        TakeSelfAction { Action: SelfActionKind.GodIsWithUs } => "Risky roll: 1 Blessing Marker on it.",
+        TakeSelfAction { Action: SelfActionKind.Arise } => "Risky roll: it stands up and loses D3 Blood or Infection Markers.",
+        TakeSelfAction { Action: SelfActionKind.AwaySerpents } => "Risky roll: it is taken Down. -1 DICE against a base of 40 mm or larger.",
+        TakeSelfAction => "Success Roll: 1 Blood Marker on it, 2 on a Critical.",
+        UseRite { Rite: Rites.BlessedPsalm } => "No roll: 1 of this model's Blessing Markers goes to it.",
+        UseRite { Rite: Rites.BreakVessel } => "No roll, once per game: 2 Sin Markers.",
+        UseRite { Rite: Rites.WindAmulet } => "Once per game: +3\" Movement this activation.",
+        UseRite { Rite: Rites.HoldFire } => "Ends this activation: that enemy must activate next.",
+        UseRite { Rite: Rites.SelfSacrifice } => "1 Blood Marker on this model, 1 Infection Marker on the model it hit; up to 3 times.",
+        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch
+        {
+            WeaponKeywords.FullAuto => "Its shot has 5 attacks, +1 INJURY DICE, RISKY and RELOAD.",
+            WeaponKeywords.Excruciates => "Its shot has 2 attacks and RELOAD.",
+            _ => "Its shot has BLAST 3\" and RELOAD, and puts 1 Blood Marker on this model.",
+        },
+        UseRite => "+2 DICE on its Dash this activation, for 1 Blood Marker when it Dashes.",
+        Shoot s => _state.Setup!.ProfileOf(s.Attacker)!.Rites switch
+        {
+            var r when r.HasFlag(Rites.DivineJudgement) => "A FIRE attack that needs no Line of Sight; Out of Action is Down instead.",
+            var r when r.HasFlag(Rites.PriceOfGreed) => "Risky roll, then an Injury Roll with +1 DICE for each -1 of its Armour.",
+            var r when r.HasFlag(Rites.DayOfHisWrath) => "Risky roll, then an Injury Roll with IGNORE ARMOUR.",
+            _ => "Success Roll, then an Injury Roll with +1 for each Blood Marker on it.",
+        },
+        _ => "",
+    };
 
     // Hunt for Heroes (U190): shots with a defence works' gun the rules accept now, at most three a gun, nearest first.
     private IEnumerable<Shoot> WorksShots(Seat seat, ModelId active)

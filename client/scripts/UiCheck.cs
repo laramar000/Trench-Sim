@@ -8971,7 +8971,7 @@ public partial class UiCheck : Node
 
     private (string Playable, string Refused, string Second) _pickerRosters;
 
-    // Roster stage 5c: saved rosters for the picker checks: two playable and one the game cannot play yet (Binoculars).
+    // Roster stage 5c: saved rosters for the picker checks: two playable and one the game cannot play yet (an Alchemist without an element).
     private (string Playable, string Refused, string Second) SaveCheckRosters()
     {
         var folder = ((Main)_main).RosterFolder;
@@ -8986,7 +8986,17 @@ public partial class UiCheck : Node
             }
             return System.IO.Path.GetFileName(builder.Save(folder));
         }
-        return (Save("Picker Line", "bolt-action-rifle"), Save("Picker Lookouts", "binoculars"), Save("Picker Saints", "bolt-action-rifle", "standard-armour"));
+        string Lookouts()
+        {
+            var builder = RosterBuilder.Shipped();
+            builder.Name = "Picker Lookouts";
+            builder.ChooseFaction("sultanate");
+            builder.Add("yuzbasi");
+            builder.Select(builder.Add("alchemist"));
+            builder.AddKit("pistol");
+            return System.IO.Path.GetFileName(builder.Save(folder));
+        }
+        return (Save("Picker Line", "bolt-action-rifle"), Lookouts(), Save("Picker Saints", "bolt-action-rifle", "standard-armour"));
     }
 
     // Roster stages 5b and 5c (play-roster-pickers): by keyboard on the Play screen, a saved roster for Seat One only
@@ -9033,13 +9043,13 @@ public partial class UiCheck : Node
         await ChooseOption(online, rosters.Refused, null);
         await Press(ButtonNamed(Main.HostText), Key.Enter, null);
         var refused = await Until(() => Message("Your roster Picker Lookouts has what the game cannot play yet"), 5, "roster-pickers-refused");
-        if (refused is null || !refused.Contains("Binoculars", StringComparison.Ordinal) || main.MatchCode is not null)
+        if (refused is null || !refused.Contains("choose its element", StringComparison.Ordinal) || main.MatchCode is not null)
         {
             problems.Add($"hosting with Picker Lookouts: {refused ?? "no message"}; match {main.MatchCode ?? "none"}");
         }
         else
         {
-            steps.Add("hosting with Binoculars: \"" + refused + "\"");
+            steps.Add("hosting without an element: \"" + refused + "\"");
         }
         await ChooseOption(online, MainMenuPractice, null);
         await Press(ButtonNamed(Main.BackText), Key.Enter, null);

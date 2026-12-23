@@ -188,7 +188,7 @@ public static class Bridges
         ArgumentNullException.ThrowIfNull(field);
         var terrain = field.Terrain.Where(t => !field.Raised.Any(r => t.Footprint.IsWithin(r.Footprint)))
             .Concat(field.Raised.Where(r => !r.Bridge).Select(r => new TerrainBlock(r.Id, r.Footprint, TerrainProfile.Wall, TerrainKind.Impassable)));
-        return new Battlefield(field.Width, field.Height, terrain, field.Zones) { SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
+        return new Battlefield(field.Width, field.Height, terrain, field.Zones) { SureFooted = field.SureFooted, SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
     }
 
     // The table a move along the path meets: Below when it goes under a bridge.
@@ -215,7 +215,7 @@ public static class Bridges
                 : [new(new Point2(r.Min.X, r.Min.Y - thin), new Point2(r.Max.X, r.Min.Y)), new(new Point2(r.Min.X, r.Max.Y), new Point2(r.Max.X, r.Max.Y + thin))];
             return sides.Select((side, i) => new TerrainBlock($"{bridge.Id}-rail-{i + 1}", Footprint.Of(side), TerrainProfile.Wall, TerrainKind.Impassable));
         });
-        return new Battlefield(field.Width, field.Height, field.Terrain.Concat(rails), field.Zones) { SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts, Raised = field.Raised };
+        return new Battlefield(field.Width, field.Height, field.Terrain.Concat(rails), field.Zones) { SureFooted = field.SureFooted, SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts, Raised = field.Raised };
     }
 
     // The table a charge from one base to another is planned on: under the bridges when either model is under one, or when

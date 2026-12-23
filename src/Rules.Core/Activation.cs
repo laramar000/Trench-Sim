@@ -186,6 +186,7 @@ public static class Activation
                 }
             }
         }
-        return true;
+        // Rules 1.1 (U204, U205).
+        return !RiteRules.Open(state, seat, active).Any();
     }
 }

@@ -165,6 +165,12 @@ public sealed record PlaceShrine(Seat Seat, Point2? At) : Command;
 
 // Hunt for Heroes Deep Craters (U191): the answer to DecisionKind.PlaceCrater.
 public sealed record PlaceCrater(Seat Seat, Point2 At) : Command;
+// Rules 1.1 (U204): an ability or battlekit used with no roll (RiteRules.UseRefusal); only a Blessed Psalm has a Target.
+public sealed record UseRite(Seat Seat, ModelId Model, Rites Rite) : Command
+{
+    public ModelId? Target { get; init; }
+}
+
 public sealed record AttackShrine(Seat Seat, ModelId Model, string Shrine, AttackKind Kind, int Weapon = 0) : Command;
 public sealed record FallDown(Seat Seat) : Command;
 

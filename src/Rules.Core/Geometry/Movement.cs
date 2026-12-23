@@ -100,6 +100,11 @@ public static class Movement
         var path = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         path.AddRange(waypoints);
 
+        if (battlefield.Airborne)
+        {
+            return Flight.Check(battlefield, mover, path, allowance, others, chargeTargetId, retreat);
+        }
+
         if (Bridges.Any(battlefield))
         {
             var under = Bridges.PassesUnder(battlefield, mover.Under, path);
@@ -287,7 +292,7 @@ public static class Movement
         // Bodies on the deck are out of the way of a model that passes below, and the other way round.
         var met = others.Where(o => under ? o.Body.Rise == Length.Zero || !mover.Under && !field.Raised.Any(r => r.Bridge && r.Holds(o.Body.Centre)) : !o.Body.Under || mover.Rise == Length.Zero && landed.Rise == Length.Zero)
             .Select(o => o with { Body = o.Body with { Under = false, Rise = Length.Zero } }).ToList();
-        var level = under ? Bridges.Below(field) : new Battlefield(field.Width, field.Height, field.Terrain, field.Zones) { SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
+        var level = under ? Bridges.Below(field) : new Battlefield(field.Width, field.Height, field.Terrain, field.Zones) { SureFooted = field.SureFooted, SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
         var result = CheckPath(level, mover with { Under = false, Rise = Length.Zero }, waypoints, allowance, met, chargeTargetId, retreat, sideClimb);
         if (!result.IsLegal)
         {
@@ -517,7 +522,7 @@ public static class Movement
 
     private static Int128 PathMicro(Battlefield battlefield, IReadOnlyList<Point2> path, Length radius)
     {
-        var difficult = battlefield.Terrain.Where(t => t.IsDifficult).Select(t => t.Footprint).Concat(battlefield.SlowGround).ToList();
+        var difficult = battlefield.Terrain.Where(t => t.IsDifficult && !battlefield.SureFooted).Select(t => t.Footprint).Concat(battlefield.SlowGround).ToList();
         var towers = battlefield.Terrain.Any(t => t.IsTower);
         Int128 micro = 0;
         for (var i = 1; i < path.Count; i++)

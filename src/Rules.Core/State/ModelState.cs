@@ -34,6 +34,13 @@ public sealed record ModelState(
     // all the markers that can be spent on its rolls.
     public int Markers => BloodMarkers + InfectionMarkers;
 
+    // Rules 1.1 (U203): the ranged weapons used once per game that it has used, one bit for each weapon number.
+    public int WeaponsSpent { get; init; }
+
+    // Rules 1.1 (U204): battlekit it has used once per game or per Turn, and how many of its Piece of Silver's three 6s.
+    public KitUses KitSpent { get; init; }
+    public int LuckSpent { get; init; }
+
     // Under a bridge, not on its deck (U197); false anywhere else.
     public bool Under { get; init; }
 }

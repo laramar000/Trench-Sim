@@ -139,6 +139,8 @@ public sealed class BattleEffectsTracker
             // Set Mine and Defuse Mine (U146): it kneels and works at the piece, as for a Treat's reach.
             SelfActionDeclared { Action: SelfActionKind.SetMine or SelfActionKind.Defuse } d => new(d.Model, ActionStyle.Fortify),
             SelfActionDeclared { Action: SelfActionKind.EnforcedOrthodoxy } d => new(d.Model, ActionStyle.Rally),
+            SelfActionDeclared { Action: SelfActionKind.Arise } d => new(d.Model, ActionStyle.Treat, d.Target),
+            SelfActionDeclared { Action: SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs or SelfActionKind.AwaySerpents or SelfActionKind.GoeticGaze } d => new(d.Model, ActionStyle.Rally),
             SelfActionDeclared { Action: SelfActionKind.LayingOnHands or SelfActionKind.Mend } d => new(d.Model, ActionStyle.Treat, d.Target),
             TreatDeclared t => new(t.Model, ActionStyle.Treat, t.Target),
             ActivationEnded { Reason: ActivationEndReason.Reload } r => new(r.Model, ActionStyle.Reload),

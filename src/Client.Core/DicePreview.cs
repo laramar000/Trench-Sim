@@ -32,7 +32,11 @@ public sealed record DicePreview(
     public int TargetInjuryDice { get; init; }
 
     // The Success Roll's dice before markers, as the server rolls them: +DICE and -DICE cancel in pairs (p. 15).
-    public int HitNetDice => HitBonus + AimDice + CounterDice + DiveDice + HordeDice - HitPenalty + OwnHitDice;
+    public int HitNetDice => HitBonus + AimDice + CounterDice + DiveDice + HordeDice - HitPenalty + OwnHitDice + PerkHits.Sum(p => p.Value);
+
+    // Rules 1.1 (U200): the dice of abilities, upgrades and battlekit, and of the weapon's own rule, by name.
+    public IReadOnlyList<PerkPart> PerkHits { get; init; } = [];
+    public IReadOnlyList<PerkPart> PerkInjuries { get; init; } = [];
 
     // Roster stage R6d (U120): Overwhelming Horde's +1 DICE per friend within 3".
     public int HordeDice { get; init; }
@@ -41,7 +45,7 @@ public sealed record DicePreview(
     public int AimDice { get; init; }
 
     // The Injury Roll's dice before markers and a Critical Success.
-    public int InjuryNetDice => InjuryBonus + OwnInjuryDice + ShotgunInjuryDice + TargetInjuryDice + FinishDice + HuntDice;
+    public int InjuryNetDice => InjuryBonus + OwnInjuryDice + ShotgunInjuryDice + TargetInjuryDice + FinishDice + HuntDice + PerkInjuries.Sum(p => p.Value);
 
     // Roster stage R6c (U119): Mubarizun's +1 INJURY DICE against a TOUGH target, and Counter-Charge's +1 DICE on the hit roll.
     public int HuntDice { get; init; }
@@ -75,12 +79,14 @@ public sealed record DicePreview(
     internal static DicePreview Of(MatchState state, ModelState attacker, ModelState target, AttackKind kind, int hitPenalty, IReadOnlyList<string> reasons, int hitBonus = 0, int shotgunInjury = 0, int weapon = 0)
     {
         var setup = state.Setup!;
-        var profile = setup.ProfileOf(attacker.Id)!.Using(kind, weapon);
-        var modifier = InjuryRoll.CombineModifiers(AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind));
+        var profile = RiteRules.Drive(state, attacker.Id, setup.ProfileOf(attacker.Id)!.Using(kind, weapon));
+        var modifier = InjuryRoll.CombineModifiers([.. AttackDice.InjuryModifiers(profile, setup.ProfileOf(target.Id)!, kind), .. PerkRules.ModifierParts(state, target.Id, kind, profile).Select(p => p.Value)]);
         var bonus = AttackDice.InjuryBonus(critical: false, meleeOnDownTarget: kind == AttackKind.Melee && target.Status == ModelStatus.Down);
         return new(hitPenalty, reasons, Rules.Core.Scenarios.DragonHunt.RiskyAttack(state, attacker.Id, profile, kind), bonus, modifier, attacker.Markers, target.Markers)
         {
             ShotgunInjuryDice = shotgunInjury,
+            PerkHits = PerkRules.HitParts(state, attacker.Id, target.Id, kind, weapon),
+            PerkInjuries = PerkRules.InjuryParts(state, attacker.Id, target.Id, kind, profile),
             OnDragon = TurnSequence.OnDragon(state, attacker.Id),
             // SHRAPNEL, GAS and FIRE are named only when the target does not NEGATE them (roster stage R4a).
             KeywordNotes = [.. Notes(profile.AttackKeywords(kind) & ~setup.ProfileOf(target.Id)!.Negates & ~(profile.Traits.HasFlag(ModelTraits.NegateHeavy) ? WeaponKeywords.Heavy : WeaponKeywords.None), kind), .. CleaveNote(profile, kind), .. BlastNote(state, attacker, target, profile, kind, weapon)],
@@ -187,7 +193,7 @@ public sealed record DicePreview(
         var t = target.Value.ToUpperInvariant();
         var lines = new List<string>
         {
-            HitPenalty == 0 ? "Hit roll: no penalty dice" : $"Hit roll: -{HitPenalty} DICE ({string.Join("; ", HitReasons)})",
+            HitPenalty == 0 ? "Hit roll: no penalty dice" : HitPenalty < 0 ? $"Hit roll: +{-HitPenalty} DICE ({string.Join("; ", HitReasons)})" : $"Hit roll: -{HitPenalty} DICE ({string.Join("; ", HitReasons)})",
         };
         if (HitBonus > 0)
         {
@@ -208,6 +214,10 @@ public sealed record DicePreview(
         if (HordeDice > 0)
         {
             lines.Insert(0, $"Hit roll: +{HordeDice} DICE (Overwhelming Horde: friends within 3\", Warbands p. 137)");
+        }
+        foreach (var part in PerkHits)
+        {
+            lines.Insert(0, $"Hit roll: {part.Value:+0;-0} DICE ({part.Reason})");
         }
         if (OwnHitDice != 0)
         {
@@ -235,6 +245,7 @@ public sealed record DicePreview(
         {
             injury.Add($"{TargetInjuryDice:+0;-0} DICE (target's battlekit and abilities)");
         }
+        injury.AddRange(PerkInjuries.Select(p => $"{p.Value:+0;-0} DICE ({p.Reason})"));
         if (FinishDice != 0)
         {
             injury.Add($"+{FinishDice} DICE (Finish the Fallen)");

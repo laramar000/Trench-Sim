@@ -78,11 +78,22 @@ public sealed class RosterPageTests
         Assert.Contains("cannot be read", fresh.Act("load", text: "not a roster") ?? "", StringComparison.Ordinal);
     }
 
+    // An Alchemist that has not chosen its element cannot be played.
+    private static RosterPage Lookouts()
+    {
+        var page = Build("Lookouts");
+        page.Act("faction", id: "sultanate");
+        page.Act("add", id: "yuzbasi");
+        page.Act("add", id: "alchemist");
+        page.Act("kit", id: "pistol");
+        return page;
+    }
+
     [Fact]
     public void TheViewSaysWhetherTheRosterCanBePlayed()
     {
         Assert.True(Build("Plain", ("lieutenant", ["bolt-action-rifle", "standard-armour"])).View().Playable);
-        Assert.False(Build("Lookouts", ("lieutenant", ["binoculars"])).View().Playable);
+        Assert.False(Lookouts().View().Playable);
         Assert.False(new RosterPage().View().Playable);
     }
 
@@ -91,7 +102,7 @@ public sealed class RosterPageTests
     {
         var good = RosterMatch.PrepareText(Build("Plain", ("lieutenant", ["bolt-action-rifle", "standard-armour"])).Text(), "Plain");
         Assert.Null(good.Problem);
-        var bad = RosterMatch.PrepareText(Build("Lookouts", ("lieutenant", ["binoculars"])).Text(), "Lookouts");
+        var bad = RosterMatch.PrepareText(Lookouts().Text(), "Lookouts");
         Assert.Contains("cannot play yet", bad.Problem, StringComparison.Ordinal);
     }
 
@@ -121,7 +132,7 @@ public sealed class RosterPageTests
             await Task.Delay(50, token);
         }
         var setup = hot.One.Session!.Mirror.State.Setup!;
-        Assert.Equal(3, setup.Models.Length);
+        Assert.True(setup.Models.Length == 3, string.Join("; ", setup.Models.Select(m => $"{m.Id.Value} {m.Profile}")));
         Assert.Equal(-1, setup.Models.Single(m => m.Id.Value == "b1").Profile!.Armour);
         var screen = new PlayScreen(hot);
         screen.Sync();

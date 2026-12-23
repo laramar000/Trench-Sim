@@ -91,7 +91,8 @@ public static class AttackDice
     {
         var k = attacker.RangedWeaponKeywords;
         var counts = ShotModifiers(k, longRange, inCover, elevated, target?.BlendsIn == true);
-        var (bonus, penalty) = With(counts.Elevated + aim, counts.LongRange + counts.Cover + (whispers ? 1 : 0) + (target?.Stealthy == true ? 1 : 0), OwnDice(attacker, AttackKind.Ranged));
+        var fewer = counts.LongRange + counts.Cover + (whispers ? 1 : 0) + (target?.Stealthy == true ? 1 : 0);
+        var (bonus, penalty) = With(counts.Elevated + aim + Math.Max(0, -fewer), Math.Max(0, fewer), OwnDice(attacker, AttackKind.Ranged));
         return (bonus, penalty, counts.ShotgunInjury);
     }
 
@@ -102,10 +103,12 @@ public static class AttackDice
     {
         var far = longRange && !k.HasFlag(WeaponKeywords.IgnoreLongRange);
         var shotgun = far && k.HasFlag(WeaponKeywords.Shotgun);
+        // Rules 1.1 (U200): the Ophidian Rifle's Cover and Long Range count the other way.
+        var way = k.HasFlag(WeaponKeywords.Inverts) ? -1 : 1;
         return (
             ShotBonus(elevated && !k.HasFlag(WeaponKeywords.IgnoreElevatedPosition)),
-            far && !shotgun ? ShotPenalty(true, false) : 0,
-            ShotPenalty(false, inCover && !k.HasFlag(WeaponKeywords.IgnoreCover)) + (blendsIn && inCover ? 1 : 0),
+            far && !shotgun ? way * ShotPenalty(true, false) : 0,
+            way * ShotPenalty(false, inCover && !k.HasFlag(WeaponKeywords.IgnoreCover)) + (blendsIn && inCover ? 1 : 0),
             shotgun ? -1 : 0);
     }
 
@@ -114,7 +117,9 @@ public static class AttackDice
     // Alchemical Fire (rules 1.1, U154): the bearer's FIRE gets past NEGATE FIRE.
     public static int ExtraMarkers(ModelProfile attacker, AttackKind kind, ModelProfile target) =>
         System.Numerics.BitOperations.PopCount((uint)(attacker.AttackKeywords(kind) & ModelProfile.MarkerKeywords
-            & ~(attacker.AlchemicalFire ? target.Negates & ~WeaponKeywords.Fire : target.Negates)));
+            & ~(attacker.AlchemicalFire ? target.Negates & ~WeaponKeywords.Fire : target.Negates)))
+        // Rules 1.1 (U200): the Gavel of Justice.
+        + (!attacker.AttackKeywords(kind).HasFlag(WeaponKeywords.Condemns) ? 0 : (target.Traits & (ModelTraits.Cult | ModelTraits.Demonic | ModelTraits.Heretic)) != 0 ? 2 : 1);
 
     // Roster stage R2: RISKY makes the attack's Success Roll Risky (p. 55). Since rules 1.1 (U127) a Shaken warband's
     // rolls are no longer Risky.

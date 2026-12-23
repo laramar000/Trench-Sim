@@ -241,7 +241,7 @@ public static class Charging
             // Charges between heights are refused before planning (Board.AssessCharge, U72). Without towers, unchanged.
             _platform = Towers.TowerAt(field, mover.Centre);
             _blocking = field.Terrain.Where(t => !t.IsWalkable || (_platform is null && t.IsTower)).ToList();
-            _difficult = field.Terrain.Where(t => t.IsDifficult).Select(t => t.Footprint).Concat(field.SlowGround).ToList();
+            _difficult = field.Terrain.Where(t => t.IsDifficult && !field.SureFooted).Select(t => t.Footprint).Concat(field.SlowGround).ToList();
             var sorted = others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal).ToList();
             _enemyObstacles = sorted.Where(o => o.Relation == Relation.Enemy).ToList();
             _otherEnemies = _enemyObstacles.Where(o => o.Body.Id != target.Id).Select(o => o.Body).ToList();

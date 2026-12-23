@@ -41,7 +41,7 @@ Each confirm bar, preview, narration and dice breakdown shows the right text (UI
 
 ## Roster builder and match readiness
 
-- [x] "For a match" names what is refused; Binoculars show as not playable (`play-roster-pickers`, `roster-builder`).
+- [x] "For a match" names what is refused; an Alchemist without an element shows as not playable (`play-roster-pickers`, `roster-builder`).
 - [x] A roster with the R6 abilities and upgrades plays in hot-seat (group `abilities`) and online
   (`online-roster-match`, unit tests `RosterOnlineTests`).
 

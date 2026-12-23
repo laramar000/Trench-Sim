@@ -83,7 +83,7 @@ public class GrenadeTests
         Assert.Equal(1, injury.ExtraMarkers);
         Assert.Throws<InvalidEventException>(() => Reducer.Apply(state, injury with { ExtraMarkers = 0 }));
         Assert.Throws<InvalidEventException>(() => Reducer.Apply(state, injury with { ExtraMarkers = 2 }));
-        Assert.Throws<ArgumentOutOfRangeException>(() => injury with { ExtraMarkers = 4 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => injury with { ExtraMarkers = 6 });
     }
 
     [Fact]

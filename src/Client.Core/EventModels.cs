@@ -60,6 +60,7 @@ public static class EventModels
             CharmUsed c => [c.Model],
             ShrinePlaced p => [p.Owner],
             CannonPushed c => [c.Model],
+            RiteUsed r => [r.Model, .. r.Target is { } blessed ? [blessed] : Array.Empty<ModelId>()],
             ShrineAttacked a => [a.Model],
             PleasuresGiven p => p.Target is { } t ? [p.Giver, t] : [p.Giver],
             LedgeRolled l => [l.Model],

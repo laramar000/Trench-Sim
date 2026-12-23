@@ -19,6 +19,9 @@ public class RosterOnlineTests
     private static string RosterFile(string name, params (string Entry, string[] Kit)[] models) =>
         new WarbandRoster(name, "principality", null, 700, 0, [.. models.Select(m => new RosterModel(m.Entry, null, m.Kit, []))]).ToJson();
 
+    // What the game cannot play: an Alchemist with no element chosen.
+    private static readonly string Lookouts = new WarbandRoster("Lookouts", "sultanate", null, 700, 0,
+        [new RosterModel("yuzbasi", null, [], []), new RosterModel("alchemist", null, ["pistol"], [])]).ToJson();
     private static readonly string IronLine = RosterFile("Iron Line", ("lieutenant", ["pistol", "sword-axe"]), ("yeoman", ["bolt-action-rifle"]));
     private static readonly string MudSaints = RosterFile("Mud Saints", ("lieutenant", ["bolt-action-rifle", "standard-armour"]));
 
@@ -115,10 +118,10 @@ public class RosterOnlineTests
     {
         var harness = NewHarness();
         var one = harness.Connect();
-        one.Send(new CreateMatch(RosterText.Scenario) { Roster = RosterFile("Lookouts", ("lieutenant", ["binoculars"])) });
+        one.Send(new CreateMatch(RosterText.Scenario) { Roster = Lookouts });
         var rejected = Assert.IsType<Rejected>(one.LastAnswer);
         Assert.Equal(nameof(ProtocolError.RosterRefused), rejected.Code);
-        Assert.Contains("Binoculars", rejected.Text, StringComparison.Ordinal);
+        Assert.Contains("choose its element", rejected.Text, StringComparison.Ordinal);
         Assert.Null(one.Welcome);
 
         // Text that is not a roster, an illegal roster, a faction the server does not have, a roster with another scenario.
@@ -149,7 +152,7 @@ public class RosterOnlineTests
         without.Send(new JoinMatch(host.Welcome!.Code));
         Assert.Contains("join with one of your saved rosters", Assert.IsType<Rejected>(without.LastAnswer).Text, StringComparison.Ordinal);
         var bad = harness.Connect();
-        bad.Send(new JoinMatch(host.Welcome.Code) { Roster = RosterFile("Lookouts", ("lieutenant", ["binoculars"])) });
+        bad.Send(new JoinMatch(host.Welcome.Code) { Roster = Lookouts });
         Assert.Equal(nameof(ProtocolError.RosterRefused), Assert.IsType<Rejected>(bad.LastAnswer).Code);
         // Still waiting, and still joinable with a playable roster.
         Assert.Equal(MatchStatus.Waiting, harness.Lobby.StatusOf(host.Welcome.Code));

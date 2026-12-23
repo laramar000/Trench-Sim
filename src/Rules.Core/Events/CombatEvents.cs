@@ -199,7 +199,7 @@ public sealed record RangedAttackDeclared : GameEvent
     public bool Elevated { get; init; }
 
     // Roster stage R3 (U100): the weapon that shoots, 0 or 1 (the model's second ranged weapon). Left off the wire when 0.
-    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 || ModelProfile.IsWorks(value) ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades), 5 to 7 (Burning Inferno) or 8 and 9 (defence works)."); }
+    public int Weapon { get => _weapon; init => _weapon = value is 0 or 1 or ModelProfile.GrenadeWeapon || ModelProfile.InfernoCost(value) > 0 || ModelProfile.IsWorks(value) || value == ModelProfile.WordWeapon ? value : throw new ArgumentOutOfRangeException(nameof(Weapon), "A Ranged Attack is made with weapon 0, 1, 2 (grenades), 5 to 7 (Burning Inferno) or 8 and 9 (defence works)."); }
 
     private readonly int _weapon;
 
@@ -243,7 +243,7 @@ public sealed record InjuryRolled : GameEvent
 
     // Roster stage R4a (U101): the extra BLOOD MARKERS the weapon's SHRAPNEL, GAS and FIRE put on the target (0 to 3),
     // added to the result's own; left out when 0.
-    public int ExtraMarkers { get => _extra; init => _extra = value is >= 0 and <= 3 ? value : throw new ArgumentOutOfRangeException(nameof(ExtraMarkers), "SHRAPNEL, GAS and FIRE put 0 to 3 extra markers."); }
+    public int ExtraMarkers { get => _extra; init => _extra = value is >= 0 and <= 5 ? value : throw new ArgumentOutOfRangeException(nameof(ExtraMarkers), "SHRAPNEL, GAS, FIRE and a Gavel of Justice put 0 to 5 extra markers."); }
 
     private readonly int _extra;
 
@@ -259,7 +259,16 @@ public sealed record InjuryRolled : GameEvent
 
     // The result the model takes, and the BLOOD MARKERS it gives (TOUGH's Down or Memento Mori's No Effect instead of
     // Out of Action).
-    public InjuryOutcome Result => Cloaked || Spared || Proud ? InjuryOutcome.NoEffect : Tough ? InjuryOutcome.Down : Injury.Outcome;
+    public InjuryOutcome Result => Cloaked || Spared || Proud ? InjuryOutcome.NoEffect : Flattened ? InjuryOutcome.Down : Steadied ? InjuryOutcome.MinorHit : Tough ? InjuryOutcome.Down : Injury.Outcome;
+
+    // Rules 1.1 (U200): the Down result counts as a Minor Hit (Machine Armour, Winged Plate); left out when false.
+    public bool Steadied { get => _steadied; init => _steadied = value && Injury.Outcome != InjuryOutcome.Down ? throw new ArgumentException("Only a Down result counts as a Minor Hit instead.", nameof(Steadied)) : value; }
+
+    private readonly bool _steadied;
+
+    // Rules 1.1 (U200): a Thunder Bombard's blast beside its direct hit: the model is taken Down whatever the roll; left out
+    // when false.
+    public bool Flattened { get; init; }
 
     // Rules 1.1 (U181): Too Proud to Fall was cast: the Down result is ignored and the model stays standing, but its BLOOD
     // MARKERS are placed and TOUGH stays spent; left out when false.
@@ -273,7 +282,10 @@ public sealed record InjuryRolled : GameEvent
 
     private readonly bool _cloaked;
 
-    public int ResultMarkers => InjuryRoll.BloodMarkersFor(Proud ? InjuryOutcome.Down : Result, Injury.TargetAlreadyDown);
+    public int ResultMarkers => (Doubled ? 2 : 1) * InjuryRoll.BloodMarkersFor(Proud ? InjuryOutcome.Down : Result, Injury.TargetAlreadyDown);
+
+    // Rules 1.1 (U207): a Demonic Aura Grenade's roll places twice its BLOOD MARKERS; left out when false.
+    public bool Doubled { get; init; }
 
     // Roster stage R5e (U109): the Sacrificial Lamb's blood kept off the first BLOOD MARKER placed on the model; left out
     // when false.
@@ -829,6 +841,12 @@ public sealed record PleasuresGiven(ModelId Giver, ModelId? Target) : GameEvent;
 // Rules 1.1 Field Shrine (U189): set up wholly within its model's deployment zone (At null: not set up); attacked as if
 // an enemy model (a Success or Critical Success removes it); caught in a BLAST and removed.
 public sealed record ShrinePlaced(ModelId Owner, string Shrine, Point2? At) : GameEvent;
+
+// Rules 1.1 (U204): what UseRite did.
+public sealed record RiteUsed(ModelId Model, Rites Rite) : GameEvent
+{
+    public ModelId? Target { get; init; }
+}
 
 public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kind, int Weapon, SuccessRollResult Check) : GameEvent
 {

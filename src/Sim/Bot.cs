@@ -221,6 +221,14 @@ public sealed class Bot(Random rng)
             }
         }
         var profile = state.Setup!.ProfileOf(model.Id)!;
+        // Rules 1.1 (U204, U205): whatever its abilities and battlekit let it do now, the first of each kind (a Blessed Psalm
+        // only when it can bless again).
+        foreach (var rite in Rules.Core.RiteRules.Open(state, seat, model.Id).Where(c => c is not UseRite { Rite: Rites.BlessedPsalm } || profile.Rites.HasFlag(Rites.GodIsWithUs))
+            // Hold Your Fire! ends its activation, so only once it has done something else.
+            .Where(c => c is not UseRite { Rite: Rites.HoldFire } || state.Actions != ActionsTaken.None))
+        {
+            yield return rite;
+        }
         // Relic Hunt (U177): claim a Reliquary within reach first (the rules refuse it elsewhere).
         if (Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !state.Actions.HasFlag(ActionsTaken.ClaimRelic))
         {
@@ -492,7 +500,7 @@ public sealed class Bot(Random rng)
         {
             kinds.Add("move");
         }
-        if (!state.Actions.HasFlag(ActionsTaken.Shoot))
+        if (!state.Actions.HasFlag(ActionsTaken.Shoot) || state.Volley is not null)
         {
             kinds.Add("shoot");
         }
@@ -509,6 +517,12 @@ public sealed class Bot(Random rng)
         {
             order.Remove("charge");
             order.Insert(0, "charge");
+        }
+        // Rules 1.1 (U203): an AUTOMATIC weapon shoots on before anything else.
+        if (state.Volley is not null)
+        {
+            order.Remove("shoot");
+            order.Insert(0, "shoot");
         }
         foreach (var kind in order)
         {

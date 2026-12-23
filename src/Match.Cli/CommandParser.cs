@@ -89,6 +89,8 @@ public static class CommandParser
                 { Target = args.Length > 3 ? Model(Arg(args, 3)) : null },
             "crate" => new HandleCrate(seat, Model(Arg(args, 0)), Enum.Parse<CrateKind>(Arg(args, 1), ignoreCase: true)),
             "dragon" => new AttackDragon(seat, Model(Arg(args, 0)), Enum.Parse<AttackKind>(Arg(args, 1), ignoreCase: true), args.Length > 2 ? int.Parse(Arg(args, 2), CultureInfo.InvariantCulture) : 0),
+            // Rules 1.1 (U204): rite <model> <SelfActionKind or Rites> [target].
+            "rite" => Rite(seat, args),
             "unlock" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.UnlockWagon),
             "draw" => new TakeSelfAction(seat, Model(One(args)), SelfActionKind.DrawSupplies),
             "reinforce" => new Reinforce(seat, Model(Arg(args, 0)), Point(Arg(args, 1))),
@@ -110,6 +112,14 @@ public static class CommandParser
     private static string One(string[] args) => args.Length == 1 ? args[0] : throw new FormatException("Expected one argument.");
 
     private static string Arg(string[] args, int index) => index < args.Length ? args[index] : throw new FormatException("Missing argument.");
+
+    private static Command Rite(Seat seat, string[] args)
+    {
+        ModelId? target = args.Length > 2 ? Model(args[2]) : null;
+        return Enum.TryParse<SelfActionKind>(Arg(args, 1), ignoreCase: true, out var action)
+            ? new TakeSelfAction(seat, Model(args[0]), action) { Target = target }
+            : new UseRite(seat, Model(args[0]), Enum.Parse<Rites>(args[1], ignoreCase: true)) { Target = target };
+    }
 
     private static ModelId Model(string text) => new(text);
 

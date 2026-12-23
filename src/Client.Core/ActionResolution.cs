@@ -1,3 +1,4 @@
+using Rules.Core;
 using Rules.Core.Dice;
 using Rules.Core.Events;
 using Rules.Core.State;
@@ -507,6 +508,7 @@ public sealed class ResolutionLog
     private void Success(int seq, Builder action, SuccessRollResult check, MatchSetup? setup, string what, string pass, string fail)
     {
         var parts = action.Dice.ToList();
+        Rest(parts, check.NetDice, setup);
         var why = new RollWhy(parts, check.NetDice, [], null, parts.Sum(p => p.Value) == check.NetDice);
         _why[seq] = why;
         var outcome = check.Outcome switch
@@ -527,6 +529,17 @@ public sealed class ResolutionLog
         action.Critical = check.Outcome == SuccessOutcome.CriticalSuccess;
         // The Injury Roll starts afresh: its dice come from the hit and the target's markers.
         action.Dice.Clear();
+    }
+
+    private const string OwnRulesWord = "abilities and battlekit";
+
+    // Rules 1.1 (U200): the dice the models' abilities and battlekit gave this roll beside the ones named above.
+    private static void Rest(List<ResolutionPart> parts, int net, MatchSetup? setup)
+    {
+        if (setup is not null && net - parts.Sum(p => p.Value) is not 0 and var rest && PerkRules.Play(setup))
+        {
+            parts.Add(new(OwnRulesWord, rest));
+        }
     }
 
     private void Injury(int seq, Builder action, InjuryRolled i, MatchSetup? setup)
@@ -602,6 +615,12 @@ public sealed class ResolutionLog
                 modifiers.Add(new("Grovelling Devotees", values[2]));
             }
             combined = InjuryRoll.CombineModifiers(values);
+        }
+        Rest(dice, injury.NetDice, setup);
+        if (combined is { } known && injury.Modifier is { } all && known != all && setup is not null && PerkRules.Play(setup))
+        {
+            modifiers.Add(new(OwnRulesWord, all - known));
+            combined = all;
         }
         var explained = dice.Sum(p => p.Value) == injury.NetDice && combined == injury.Modifier;
         var why = new RollWhy(dice, injury.NetDice, modifiers, injury.Modifier, explained);
