@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import { Pieces, ladder, modelled, rough, ruin, ruinBody, sandbags, spread, surroundings, tower as towerDress } from './dress';
+import { Pieces, ladder, rough, ruin, ruinBody, sandbags, tower as towerDress } from './dress';
+import { dressTable } from './build';
+import { surroundings } from './scenery';
+import { THEMES, themeOf, type Theme } from './theme';
+import { spread } from './spread';
 import { Kit } from './kit';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -174,7 +178,7 @@ export class Board {
     this.backdrop();
     if (high && !this.photoAsked) {
       this.photoAsked = true;
-      photographedSky(this.renderer, `${this.base}sky/overcast.hdr`, new THREE.Color(0x4a3a2b))
+      photographedSky(this.renderer, `${this.base}sky/overcast.hdr`)
         .then((photo) => { this.photo = photo; if (this.high) this.stage.environment = photo.environment; this.backdrop(); })
         .catch((e) => console.warn('The photographed sky did not load; the generated one stays.', e));
     }
@@ -359,11 +363,14 @@ export class Board {
     this.picks.length = 0;
     this.pulses.length = 0;
     this.surfaces.length = 0;
+    const theme = this.high ? themeOf(scene) : THEMES.mud;   // Classic has the one ground picture
+    if (theme !== this.theme) { this.theme = theme; this.backdrop(); }
     await this.ground(group, scene);
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
-    group.add(surroundings(this.kit, scene.width, scene.depth, this.high ? () => mudMaterial(mud(32, 32, true), 1) : null));
+    if (this.kit) group.add(dressTable(this.kit, scene, theme));
+    group.add(surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1) : null));
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
@@ -380,6 +387,7 @@ export class Board {
     if (this.high) upgrade(group);
     this.sunOver(scene);
     this.weather.round(scene.width, scene.depth);
+    this.weather.sky(this.theme.rain, this.theme.snowfall);
     this.stage.remove(this.content);
     this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -586,11 +594,17 @@ export class Board {
   /** High contrast draws black behind the table, as the Godot client does. */
   setHighContrast(on: boolean): void { this.highContrast = on; this.backdrop(); }
 
+  /** How this table looks (theme.ts), from its layout. */
+  private theme: Theme = THEMES.mud;
+  /** The theme the photographed sky is graded for. */
+  private hazed: Theme | null = null;
+
   /** What is behind the table and the haze toward it. */
   private backdrop(): void {
-    const on = this.highContrast, flat = on ? 0x000000 : 0x382b1f;
+    const on = this.highContrast, flat = on ? 0x000000 : this.theme.flat;
+    if (this.high && this.photo && this.hazed !== this.theme) { this.hazed = this.theme; this.photo.haze(new THREE.Color(this.theme.haze)); }
     this.stage.background = !on && this.high && this.photo ? this.photo.background : new THREE.Color(flat);
-    this.stage.fog = !on && this.high ? new THREE.FogExp2(0x4a3a2b, 0.0078) : new THREE.Fog(flat, 45, 170);
+    this.stage.fog = !on && this.high ? new THREE.FogExp2(this.theme.haze, 0.0078) : new THREE.Fog(flat, 45, 170);
   }
 
   /** The selected ring breathes and the active model's rim glows, slowly (decoration). */
@@ -704,10 +718,10 @@ export class Board {
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / 6, (positions[i * 3 + 2] + positions[i * 3 + 1]) / 6]).flat(), 2));
       g.computeVertexNormals();
-      return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? new THREE.Color(colour) : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
+      return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? colour : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
     // High: one mud picture over the whole table (ruts and puddles), laid by table position.
-    const table = this.high ? mud(scene.width, scene.depth) : null;
+    const table = this.high ? mud(scene.width, scene.depth, false, this.theme) : null;
     const laid = (positions: number[], colour: number, shade: number) => {
       const mesh = make(positions, colour);
       if (!table) return mesh;
@@ -742,10 +756,11 @@ export class Board {
     // The solid body the rules see (a box of the footprint, inset where the dressing stands proud), textured as before.
     const solid = (part: Rect, height: number, inset: number, pick: boolean): void => {
       const colour = t.smoke ? 0xb0b0b0 : t.objective ? 0xb89a52 : 0x7d7566;
-      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke || !pick, opacity: t.smoke ? 0.4 : pick ? 1 : 0, depthWrite: !t.smoke && pick });
+      const material = new THREE.MeshLambertMaterial({ color: colour, transparent: t.smoke || !pick, opacity: !pick ? 0 : t.smoke ? 0.4 : 1, depthWrite: !t.smoke && pick });
       const w = Math.max(0.05, part.width - 2 * inset), d = Math.max(0.05, part.depth - 2 * inset);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, height, d), material);
       mesh.position.set(part.centreX, height / 2, part.centreY);
+      mesh.visible = pick;      // the pointer still finds it
       group.add(mesh);
       this.surfaces.push(mesh);
       if (file && !t.smoke && pick) {
@@ -763,8 +778,7 @@ export class Board {
     const roll = spread(t.id);
     const pieces = new Pieces(roll);
     const bags: THREE.Matrix4[] = [];
-    const built = this.kit && !trench && !t.smoke ? modelled(this.kit, t, top) : null;
-    if (built) group.add(built);
+    const built = this.kit !== null;     // from the kit, all pieces at once (dressTable)
     for (const part of t.parts as Rect[]) {
       if (trench) continue;   // a pit is cut into the ground
       if (built) {
@@ -803,7 +817,7 @@ export class Board {
       const seat = t.controller === 'one' ? ' A' : t.controller === 'two' ? ' B' : '';
       this.label(group, `◆${t.id.replace(/^obj-/, '')}${seat}`, t.area.centreX, top + 0.8, t.area.centreY, 'tag objective');
     }
-    if (t.smoke) this.label(group, 'Smoke', t.area.centreX, 1.2, t.area.centreY);
+    if (t.smoke && !built) this.label(group, 'Smoke', t.area.centreX, 1.2, t.area.centreY);
     void scene;
   }
 

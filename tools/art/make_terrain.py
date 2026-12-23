@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """The terrain kit for the web page (web/src/kit.ts places the pieces): ruined walls, broken crowns, corner piers, rubble,
-sandbags, dead trees, timber, crates, barrels and barbed wire, modelled in Blender with textures painted here in numpy.
+sandbags, dead trees, wire, chapels, pillboxes, graves, statues, guns, wrecks, shell holes and trench works, modelled in Blender with textures painted here in numpy.
 
     <python with bpy 5.1> tools/art/make_terrain.py [out.glb]        default: client/assets/terrain/kit.glb
 
 Every piece is a named mesh node at the origin, in inches, standing on y = 0. All of them share one painted atlas (material
-"atlas"); the nodes tile_<name> only carry the repeating textures for the big shapes round the table. Vertex colours hold
-the shading that belongs to the piece itself (dark insides, dark undersides). Original designs, painted in the project's
+"atlas"; texels with an alpha under three quarters glow in the High graphics, as on the figures). Vertex colours hold the
+shading that belongs to the piece itself (dark insides, dark undersides). Original designs, painted in the project's
 PSX style: small textures, square texels, 15-bit colour, grime painted in. The same run always gives the same kit.
 """
 import math
@@ -25,7 +25,7 @@ OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "client/asset
 RNG = np.random.default_rng(1917)
 RND = random.Random(1917)
 PX = 64                      # painted texels an inch
-SIZE = 512                   # the atlas
+SIZE = 1024                  # the atlas
 
 # ---------------------------------------------------------------- painting
 
@@ -312,10 +312,11 @@ class Atlas:
 
     def __init__(self):
         self.img = np.zeros((SIZE, SIZE, 3)) + hexed(0x3a3128)
+        self.alpha = np.ones((SIZE, SIZE))
         self.at = {}
         self.x = self.y = self.row = 0
 
-    def add(self, name, picture):
+    def add(self, name, picture, alpha=1.0):
         h, w, _ = picture.shape
         pad = 2
         if self.x + w + 2 * pad > SIZE:
@@ -323,6 +324,7 @@ class Atlas:
         if self.y + h + 2 * pad > SIZE:
             raise SystemExit(f"the atlas is full at {name}")
         self.img[self.y:self.y + h + 2 * pad, self.x:self.x + w + 2 * pad] = np.pad(np.clip(picture, 0, 1), ((pad, pad), (pad, pad), (0, 0)), "edge")
+        self.alpha[self.y:self.y + h + 2 * pad, self.x:self.x + w + 2 * pad] = alpha
         self.at[name] = (self.x + pad, self.y + pad, w, h)
         self.x += w + 2 * pad
         self.row = max(self.row, h + 2 * pad)
@@ -514,39 +516,445 @@ for name, picture in {
     atlas.add(name, picture)
 
 
-def tile_concrete():
-    img = flat(128, 128, 0x6f6b60) * (0.72 + 0.42 * noise(128, 128, 4, 4, 200))[..., None]
-    for y in range(0, 128, 21):                      # marks of the shuttering boards
+# ---------------------------------------------------------------- the war's other buildings and leavings (2026-12-23)
+
+
+def ashlar(h, w, seed, course=16, colour=0x6d685b, wide=(18, 34)):
+    """Dressed stone in courses. The blocks end with the panel, so two side by side share a joint."""
+    img = flat(h, w, 0x25211b)
+    r = np.random.default_rng(seed)
+    for row in range(math.ceil(h / course)):
+        y1, x = h - row * course, 0
+        first = True
+        while x < w:
+            n = int(r.integers(*wide)) // (2 if first and row % 2 else 1)
+            if w - x - n < 9:
+                n = w - x
+            stone_block(img, x, y1 - course, x + n - 1, y1 - 1, seed * 53 + row * 17 + x, colour)
+            x, first = x + n, False
+    img *= (0.74 + 0.42 * joined(noise(h, w, 4, 4, seed + 3), 5))[..., None]
+    return img
+
+
+def lichen(img, seed, amount=0.5, colour=0x4c4e2f):
+    h, w, _ = img.shape
+    mix(img, colour, np.clip(joined(noise(h, w, 7, 4, seed), 6) * 2.6 - 1.35, 0, 1) * amount)
+
+
+def arch_mask(h, w, x0, x1, top, foot):
+    """A pointed (lancet) opening: two arcs meeting over the middle."""
+    yy, xx = np.mgrid[0:h, 0:w]
+    half, mid, spring = (x1 - x0) / 2, (x0 + x1 - 1) / 2, top + (x1 - x0) * 0.8
+    lean = np.clip((spring - yy) / (spring - top), 0, 1)
+    return (np.abs(xx - mid) <= half * np.sqrt(np.clip(1 - lean ** 1.7, 0, 1))) & (yy >= top) & (yy < foot)
+
+
+GLASS = [0x3d1f1c, 0x1f2b36, 0x3f3a1c, 0x24331f, 0x33202e, 0x4a4632]
+
+
+def storey_lancet(seed):
+    img = ashlar(128, 96, seed)
+    lichen(img, seed)
+    grime(img, seed)
+    x0, x1, y0, y1 = 32, 64, 24, 96
+    soot(img, x0, x1, y0 + 8, 24, 0.6, seed)
+    streaks(img, x0, x1, y1 + 4, 24, 0.5, seed)
+    r = np.random.default_rng(seed)
+    pane = flat(y1 - y0, x1 - x0, 0x0c0a09)
+    for j in range(0, y1 - y0, 9):                    # leaded glass; most of it was blown in
+        for i in range(0, x1 - x0, 8):
+            if r.random() < 0.55:
+                c = hexed(GLASS[r.integers(len(GLASS))]) * (0.9 + 0.7 * r.random())
+                pane[j + 1:j + 9, i + 1:i + 8] = c
+                pane[j + 1:j + 3, i + 1:i + 5] = np.clip(c * 1.6, 0, 1)
+    pane[:, 15:17] = hexed(0x565144)
+    img[y0:y1, x0:x1] = np.where(arch_mask(128, 96, x0, x1, y0, y1)[y0:y1, x0:x1, None], pane, hexed(0x4b463a))
+    return img
+
+
+def storey_niche(seed):
+    img = ashlar(128, 96, seed)
+    lichen(img, seed)
+    grime(img, seed)
+    mix(img, 0x14110d, arch_mask(128, 96, 32, 64, 28, 108) * 0.86)
+    return img
+
+
+def storey_frame(seed, window):
+    """A framed house: black timbers with daub between, falling out."""
+    img = flat(128, 96, 0x857a63) * (0.72 + 0.4 * joined(noise(128, 96, 4, 4, seed), 7))[..., None]
+    speckle(img, 0.16, seed)
+    lost = joined(np.clip((noise(128, 96, 5, 4, seed + 2) - 0.6) * 9, 0, 1), 8)
+    lath = flat(128, 96, 0x2a2119)
+    lath[::4] = hexed(0x5b4933)
+    lath[1::4] = hexed(0x47392a)
+    img[lost > 0.5] = lath[lost > 0.5]
+    img[(np.roll(lost, 1, 0) > 0.5) & (lost <= 0.5)] *= 1.2
+    grime(img, seed)
+    if window:
+        img[44:80, 36:60] = dark_opening(36, 24, seed)
+        soot(img, 36, 60, 44, 30, 0.75, seed)
+    return img
+
+
+def concrete(h, w, seed, colour=0x6f6b60):
+    img = flat(h, w, colour) * (0.72 + 0.42 * joined(noise(h, w, 4, 4, seed), 9))[..., None]
+    for y in range(0, h, 16):                         # the marks of the boards it was poured in
         img[y] *= 0.68
-        img[(y + 1) % 128] = np.clip(img[(y + 1) % 128] * 1.12, 0, 1)
-    mix(img, 0x2a251d, np.clip(noise(128, 128, 5, 4, 201) * 2.4 - 1.35, 0, 1) * 0.8)
-    return speckle(img, 0.14, 202)
+        img[min(h - 1, y + 1)] = np.clip(img[min(h - 1, y + 1)] * 1.12, 0, 1)
+    mix(img, 0x2a251d, np.clip(joined(noise(h, w, 5, 4, seed + 1), 10) * 2.4 - 1.35, 0, 1) * 0.7)
+    r = np.random.default_rng(seed)
+    for _ in range(h * w // 700):                     # splinter marks
+        x, y, n = int(4 + r.random() * (w - 10)), int(4 + r.random() * (h - 10)), int(r.integers(1, 4))
+        img[y:y + n, x:x + n] *= 0.5
+        img[y - 1, x:x + n] = np.clip(img[y - 1, x:x + n] * 1.4, 0, 1)
+    return speckle(img, 0.14, seed)
 
 
-def tile_stone():
-    img = flat(128, 128, 0x2f2a23)
-    r = np.random.default_rng(210)
-    for row in range(8):
-        x = -int(r.integers(0, 14)) if row % 2 else 0
-        start = x
-        while x < 128 + start:
-            w = int(r.integers(18, 34))
-            if 128 + start - x - w < 12:
-                w = 128 + start - x
-            for off in (0, 128):
-                stone_block(img, x + off, row * 16, x + off + w - 1, row * 16 + 15, 220 + row * 31 + x + 50, 0x746e60)
+def storey_slit(seed):
+    img = concrete(128, 96, seed)
+    grime(img, seed)
+    img[48:64, 8:88] = hexed(0x0b0908)
+    soot(img, 8, 88, 48, 20, 0.7, seed)
+    streaks(img, 4, 92, 64, 34, 0.55, seed)
+    streaks(img, 20, 40, 66, 44, 0.45, seed + 1, 0x5e3a22)
+    return img
+
+
+def storey_concrete(seed):
+    img = concrete(128, 96, seed)
+    d = np.hypot((np.mgrid[0:128, 0:96][1] - 60) / 20, (np.mgrid[0:128, 0:96][0] - 46) / 17) + (noise(128, 96, 9, 3, seed) - 0.5) * 0.9
+    mix(img, 0x3f3a32, (d < 1) * 0.8)                   # a bite out of it, with the bars showing
+    for x in (48, 58, 68):
+        img[34:60, x:x + 2] = np.where((d < 0.95)[34:60, x:x + 2, None], hexed(0x6b3f25), img[34:60, x:x + 2])
+    streaks(img, 46, 72, 62, 40, 0.5, seed, 0x5e3a22)
+    grime(img, seed)
+    return img
+
+
+def draw_skull(img, x, y, s, r):
+    """One skull seen from the front, `s` texels across, its crown at y."""
+    h, w, _ = img.shape
+    c = hexed([0x9a8f73, 0x887d63, 0xa59a80, 0x776c55][r.integers(4)]) * (0.75 + 0.3 * r.random())
+    for j in range(int(s * 1.15)):
+        for i in range(s):
+            u, v = (i + 0.5) / s * 2 - 1, (j + 0.5) / s * 2 - 1
+            inside = u * u + v * v < 1 if v < 0.3 else abs(u) < 0.62 and v < 1.25
+            if not inside or not (0 <= y + j < h):
+                continue
+            k = c * (1.18 - 0.3 * (v + 1) / 2 - 0.25 * max(0, u))
+            if (abs(abs(u) - 0.42) < 0.24 and abs(v - 0.12) < 0.25) or (abs(u) < 0.1 and 0.35 < v < 0.62):
+                k = hexed(0x14100c)
+            elif v > 0.85 and i % 2 == 0:
+                k = c * 0.45
+            img[y + j, (x + i) % w] = k
+
+
+def bones_wall(h, w, seed):
+    """An ossuary wall: courses of skulls between courses of thigh bones laid end on."""
+    img = flat(h, w, 0x1c1712)
+    r = np.random.default_rng(seed)
+    y, k = 0, 0
+    while y < h:
+        if k % 2 == 0:
+            for x in range(0, w, 16):
+                draw_skull(img, x + 1, y + int(r.integers(0, 2)), 14, r)
+            y += 17
+        else:
+            for row in range(2):
+                for x in range(0, w, 8):
+                    c = hexed([0x8b8068, 0x776c55, 0x968b72][r.integers(3)]) * (0.7 + 0.35 * r.random())
+                    yy, xx = np.mgrid[0:7, 0:7]
+                    knob = np.minimum(np.hypot(xx - 2, yy - 3), np.hypot(xx - 5, yy - 3)) < 2.1
+                    a, b = y + row * 7, (x + row * 4) % w
+                    if a + 7 <= h and b + 7 <= w:
+                        img[a:a + 7, b:b + 7][knob] = c
+                        img[a, b:b + 7][knob[1]] = c * 1.2
+            y += 15
+        k += 1
+    img *= (0.68 + 0.5 * joined(noise(h, w, 4, 3, seed + 1), 11))[..., None]
+    return speckle(img, 0.12, seed)
+
+
+def tin(h, w, seed):
+    """Corrugated iron: painted waves, rust from the edges and the nail holes."""
+    x = np.arange(w)
+    img = flat(h, w, 0x57544c) * (0.72 + 0.36 * np.sin(x / 6 * 2 * math.pi))[None, :, None]
+    img *= (0.75 + 0.4 * noise(h, w, 4, 3, seed))[..., None]
+    mix(img, 0x6e3c21, np.clip(noise(h, w, 5, 4, seed + 1) * 2.6 - 1.05, 0, 1) * 0.85)
+    for y in range(8, h, 34):
+        for q in range(4, w, 18):
+            img[y, q] = hexed(0x15100c)
+            streaks(img, q, q + 1, y + 1, 14, 0.6, seed + q + y, 0x7a4526)
+    mix(img, 0x2e2519, np.clip(np.linspace(-3, 1, h), 0, 1)[:, None] * np.ones((h, w)) * 0.7)
+    return speckle(img, 0.14, seed)
+
+
+def stakes_paint(h, w, seed, count=7):
+    img = np.zeros((h, w, 3))
+    r = np.random.default_rng(seed)
+    bark = paint_bark()
+    for k in range(count):
+        a, b = round(k * w / count), round((k + 1) * w / count)
+        off = int(r.integers(0, 24))
+        strip = np.tile(bark, (h // 64 + 1, 2, 1))[:h, off:off + b - a] * (1.05 + 0.4 * r.random())
+        img[:, a:b] = strip * np.sin(np.linspace(0.35, 2.8, b - a))[None, :, None]
+    grime(img, seed)
+    return img
+
+
+def flags(n, seed, colour=0x6a6558, big=24):
+    """Flagstones seen from above, with weeds and mud in the joints, one or two gone."""
+    img = flat(n, n, 0x2b241b)
+    r = np.random.default_rng(seed)
+    y = 0
+    while y < n:
+        x, h = 0, big
+        while x < n:
+            w = int(r.integers(big - 6, big + 12))
+            w = n - x if n - x - w < 10 else w
+            if r.random() > 0.1:
+                stone_block(img, x, y, x + w - 1, y + h - 1, seed * 31 + x * 7 + y, colour)
             x += w
-    img *= (0.68 + 0.5 * noise(128, 128, 3, 4, 211))[..., None]
+        y += h
+    img *= (0.7 + 0.45 * noise(n, n, 4, 4, seed + 1))[..., None]
+    for _ in range(4):
+        x, yy, way = r.random() * n, r.random() * n, r.random() * 6
+        for _ in range(40):
+            way += (r.random() - 0.5) * 0.9
+            x, yy = x + math.cos(way), yy + math.sin(way)
+            img[int(yy) % n, int(x) % n] *= 0.5
+    mix(img, 0x3a3123, np.clip(noise(n, n, 4, 3, seed + 2) * 2.4 - 1.2, 0, 1) * 0.8)
     return img
 
 
-def tile_brick():
-    img = bricks(128, 128, 230)
-    img *= (0.68 + 0.5 * noise(128, 128, 3, 4, 231))[..., None]
+def cobbles(n, seed):
+    img = flat(n, n, 0x201b15)
+    r = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:n, 0:n]
+    for row in range(n // 8):
+        for col in range(n // 8):
+            cx, cy = col * 8 + 4 + (row % 2) * 4, row * 8 + 4
+            dx, dy = (xx - cx + n / 2) % n - n / 2, yy - cy
+            d = np.hypot(dx / 3.7, dy / 3.5)
+            c = hexed([0x5f5b51, 0x6b665a, 0x534f47, 0x655c4e][r.integers(4)]) * (0.75 + 0.4 * r.random())
+            m = d < 1
+            img[m] = (c * (1.25 - 0.45 * d - 0.03 * (dx + dy))[..., None])[m]
+    img *= (0.7 + 0.45 * noise(n, n, 3, 3, seed))[..., None]
+    mix(img, 0x3a2e20, np.clip(noise(n, n, 4, 3, seed + 1) * 2.6 - 1.25, 0, 1) * 0.85)
+    return speckle(img, 0.1, seed)
+
+
+def mosaic(n, seed):
+    """A chapel floor: a worn eight-pointed star in tile, no sign of any order."""
+    yy, xx = np.mgrid[0:n, 0:n]
+    u, v = (xx + 0.5) / n * 2 - 1, (yy + 0.5) / n * 2 - 1
+    star = np.minimum(np.maximum(np.abs(u), np.abs(v)), (np.abs(u) + np.abs(v)) / 1.414)
+    img = flat(n, n, 0x6f695a)
+    for hi, c in ((0.9, 0x35302a), (0.82, 0x7a7260), (0.62, 0x4a2e25), (0.5, 0x7d7257), (0.34, 0x2f3130), (0.2, 0x7c6a3c)):
+        img[star < hi] = hexed(c)
+    img[(xx % 4 == 0) | (yy % 4 == 0)] *= 0.72
+    img *= (0.72 + 0.4 * np.random.default_rng(seed).random((n // 4 + 1, n // 4 + 1)).repeat(4, 0).repeat(4, 1)[:n, :n])[..., None]
+    lost = noise(n, n, 4, 4, seed + 1)
+    mix(img, 0x3a3123, np.clip((lost - 0.55) * 9, 0, 1) * 0.92)
+    return speckle(img, 0.12, seed)
+
+
+def churned(n, seed):
+    """Broken ground: black wet clods, pale stone and brick turned up. Darker and harsher than the ground round it, so it shows."""
+    v = noise(n, n, 6, 4, seed)
+    img = flat(n, n, 0x33271b) * (0.4 + 1.25 * v)[..., None]
+    lit = np.clip((v - np.roll(np.roll(v, 1, 0), 1, 1)) * 14, -0.45, 0.7)
+    img *= (1 + lit)[..., None]
+    r = np.random.default_rng(seed)
+    yy, xx = np.mgrid[0:n, 0:n]
+    lies = noise(n, n, 4, 3, seed + 6)
+    for _ in range(n * n // 90):
+        x, y, a, b, t = r.random() * n, r.random() * n, 1.0 + r.random() * 2.8, 0.9 + r.random() * 1.5, r.random() * math.pi
+        if lies[int(y), int(x)] < 0.42 + 0.3 * r.random():
+            continue
+        dx, dy = (xx - x + n / 2) % n - n / 2, (yy - y + n / 2) % n - n / 2
+        p, q = dx * math.cos(t) + dy * math.sin(t), -dx * math.sin(t) + dy * math.cos(t)
+        inside = (np.abs(p) < a) & (np.abs(q) < b)
+        c = hexed([0x54392c, 0x5c4234, 0x605a4d, 0x6c6658, 0x463f36, 0x4f3e2b][r.integers(6)]) * (0.75 + 0.45 * r.random())
+        img[np.roll(np.roll(inside, 1, 0), 1, 1)] *= 0.45
+        img[inside] = c
+        img[inside & (q < -b + 1)] = np.clip(c * 1.3, 0, 1)
+    return speckle(img, 0.18, seed)
+
+
+def crater_paint(n, seed):
+    """A shell hole from above: black in the middle, streaked clay sides, a crust of thrown earth, rays of it outside."""
+    yy, xx = np.mgrid[0:n, 0:n]
+    u, v = (xx + 0.5) / n * 2 - 1, (yy + 0.5) / n * 2 - 1
+    d, a = np.hypot(u, v), np.arctan2(v, u)
+    img = churned(n, seed)
+    ray = 0.5 + 0.5 * np.sin(a * 17 + 5 * noise(n, n, 4, 3, seed + 1)) * np.sin(a * 7 + 2)
+    side = np.clip((0.66 - d) / 0.4, 0, 1)
+    img *= (1.25 - 1.05 * side + 0.35 * np.exp(-((d - 0.66) / 0.1) ** 2) * 1.4)[..., None]
+    img *= (0.75 + 0.5 * ray * np.clip(d * 1.6, 0, 1))[..., None]
+    mix(img, 0x0e0b08, np.clip((0.34 - d) / 0.2, 0, 1) * 0.85)
     return img
 
 
-TILES = {"brick": tile_brick(), "stone": tile_stone(), "concrete": tile_concrete(), "timber": boards(64, 64, 240, "x", 5, nails=False), "iron": paint_iron(64, 64, 250)}
+def marble(n, seed, colour=0x8c877a):
+    img = flat(n, n, colour) * (0.66 + 0.5 * noise(n, n, 4, 4, seed))[..., None]
+    img[np.abs(noise(n, n, 4, 3, seed + 1) - 0.5) < 0.016] *= 0.6
+    mix(img, 0x34301f, np.clip(noise(n, n, 5, 3, seed + 2) * 2.4 - 1.2, 0, 1) * 0.7)
+    return speckle(img, 0.14, seed)
+
+
+def grave_paint(seed):
+    """A headstone: a plain cross cut in it, lines worn past reading, moss at the foot."""
+    img = marble(64, seed)[:, :48].copy()
+    for y in range(10, 30):
+        img[y, 22:26] *= 0.5
+        img[y, 26] = np.clip(img[y, 26] * 1.3, 0, 1)
+    img[15:18, 16:32] *= 0.5
+    r = np.random.default_rng(seed)
+    for y in (36, 41, 46, 51):
+        for x in range(10, 38):
+            if r.random() < 0.6:
+                img[y:y + 2, x] *= 0.62
+    grime(img, seed)
+    return img
+
+
+def plate(h, w, seed, colour=0x4a4841):
+    """Armour plate: riveted seams, scorch, chipped edges bright, rust running from the rivets."""
+    img = flat(h, w, colour) * (0.7 + 0.45 * noise(h, w, 4, 4, seed))[..., None]
+    mix(img, 0x5f3821, np.clip(noise(h, w, 5, 4, seed + 1) * 2.5 - 1.2, 0, 1) * 0.8)
+    for x in (0, w // 2):
+        img[:, x] = hexed(0x15120e)
+        img[:, (x + 1) % w] = np.clip(img[:, (x + 1) % w] * 1.4, 0, 1)
+    for y in range(4, h, 9):
+        for x in (4, w // 2 - 4, w // 2 + 4, w - 4):
+            img[y:y + 2, x:x + 2] = np.clip(img[y:y + 2, x:x + 2] * 1.6 + 0.04, 0, 1)
+            img[y + 2, x:x + 2] *= 0.35
+            streaks(img, x, x + 1, y + 3, 7, 0.5, seed + x + y, 0x7a4526)
+    return speckle(img, 0.14, seed)
+
+
+def track_paint():
+    img = paint_iron(32, 64, 340) * 0.75
+    for x in range(0, 64, 8):
+        img[:, x] = hexed(0x0c0a08)
+        img[:, x + 1:x + 3] = np.clip(img[:, x + 1:x + 3] * 1.7 + 0.03, 0, 1)
+    return img
+
+
+def wattle(h, w, seed):
+    """Willow woven round stakes: a trench side, a gabion."""
+    img = np.zeros((h, w, 3))
+    r = np.random.default_rng(seed)
+    for row in range(h // 4):
+        c = hexed([0x5a4a33, 0x6a573a, 0x4b3d2a][r.integers(3)]) * (0.8 + 0.35 * r.random())
+        x = np.arange(w)
+        over = np.sin((x / 8 + (row % 2)) * math.pi)
+        img[row * 4:row * 4 + 4] = (c * (0.72 + 0.42 * over)[:, None])[None]
+        img[row * 4] *= 1.25
+        img[row * 4 + 3] *= 0.4
+    grime(img, seed)
+    return speckle(img, 0.18, seed)
+
+
+def earth_paint(n, seed):
+    img = flat(n, n, 0x493a28) * (0.55 + 0.85 * noise(n, n, 6, 4, seed))[..., None]
+    r = np.random.default_rng(seed)
+    for _ in range(n * n // 160):
+        x, y, s = int(r.integers(0, n - 4)), int(r.integers(1, n - 4)), int(r.integers(1, 4))
+        img[y:y + s, x:x + s + 1] = hexed([0x6c6656, 0x5c4c36, 0x2a2118][r.integers(3)]) * (0.8 + 0.4 * r.random())
+        img[y + s, x:x + s + 1] *= 0.5
+    return speckle(img, 0.2, seed)
+
+
+def turf(n, seed):
+    img = flat(n, n, 0x3c3a24) * (0.55 + 0.8 * noise(n, n, 6, 4, seed))[..., None]
+    r = np.random.default_rng(seed)
+    for _ in range(n * n // 14):
+        x, y = int(r.integers(0, n)), int(r.integers(2, n))
+        img[y - 2:y, x] = hexed([0x55512f, 0x6a6039, 0x2c2b1a, 0x4a4a2a][r.integers(4)]) * (0.8 + 0.4 * r.random())
+    mix(img, 0x3a2d1e, np.clip(noise(n, n, 4, 3, seed + 1) * 2.4 - 1.15, 0, 1) * 0.85)
+    return img
+
+
+def skull_face():
+    img = flat(24, 24, 0x8f8469)
+    draw_skull(img, 0, 0, 24, np.random.default_rng(3))
+    return img
+
+
+def bone_paint():
+    img = flat(24, 48, 0x8f8469) * (0.7 + 0.45 * noise(24, 48, 5, 3, 360))[..., None]
+    mix(img, 0x3a2d1e, np.clip(noise(24, 48, 4, 3, 361) * 2 - 1, 0, 1) * 0.7)
+    return speckle(img, 0.14, 362)
+
+
+def cloth_paint(seed, colour):
+    img = flat(64, 48, colour) * (0.68 + 0.4 * noise(64, 48, 3, 3, seed))[..., None]
+    img *= (0.85 + 0.2 * np.sin(np.arange(48) / 48 * 18 + 3 * noise(64, 48, 3, 2, seed + 1)))[..., None]
+    mix(img, 0x241b12, np.clip(noise(64, 48, 4, 3, seed + 2) * 2.2 - 1.05, 0, 1) * 0.8)
+    return speckle(img, 0.12, seed)
+
+
+def brass_paint():
+    img = flat(32, 32, 0x6b5a30) * (0.6 + 0.65 * noise(32, 32, 4, 4, 370))[..., None]
+    mix(img, 0x2f4034, np.clip(noise(32, 32, 5, 3, 371) * 2.4 - 1.2, 0, 1) * 0.7)
+    return speckle(img, 0.16, 372)
+
+
+for name, picture in {
+    "storey_ashlar": (lambda a: (lichen(a, 300), grime(a, 300), a)[2])(ashlar(128, 96, 300)),
+    "storey_lancet": storey_lancet(301), "storey_niche": storey_niche(302),
+    "storey_frame": storey_frame(303, False), "storey_framed_window": storey_frame(304, True),
+    "storey_slit": storey_slit(305), "storey_concrete": storey_concrete(306),
+    "storey_bones": bones_wall(128, 96, 307), "storey_tin": tin(128, 96, 308), "storey_stakes": stakes_paint(128, 96, 309),
+    "churned": churned(128, 320), "crater": crater_paint(128, 321), "earth": earth_paint(128, 322),
+    "flags": flags(96, 323), "cobbles": cobbles(96, 324), "mosaic": mosaic(96, 325), "turf": turf(96, 326),
+    "slab": concrete(96, 96, 327), "brickface": bricks(96, 96, 328),
+    "crown_stone": ashlar(64, 96, 310), "crown_concrete": concrete(64, 96, 311),
+    "plate": plate(64, 96, 330), "wattle": wattle(64, 64, 331), "marble": marble(64, 332), "grave": grave_paint(333),
+    "shroud": cloth_paint(334, 0x77705e), "canvas": cloth_paint(335, 0x4a4a34), "banner": cloth_paint(336, 0x2b2320),
+    "track": track_paint(), "bone": bone_paint(), "brass": brass_paint(), "skull": skull_face(),
+}.items():
+    atlas.add(name, picture)
+
+
+def drift(n, seed, colour, low, contrast=0.35):
+    """What the sky lays on everything: snow, ash or soot, seen from above."""
+    v = noise(n, n, 4, 4, seed)
+    img = flat(n, n, colour) * (1 - contrast + contrast * 1.5 * v)[..., None]
+    mix(img, low, np.clip(noise(n, n, 5, 3, seed + 1) * 2.4 - 1.35, 0, 1) * 0.6)
+    return speckle(img, 0.08, seed)
+
+
+def roof_paint(seed):
+    """Slates in courses, a few slipped or gone."""
+    img = flat(64, 64, 0x15120f)
+    r = np.random.default_rng(seed)
+    for row in range(8):
+        for col in range(-1, 8):
+            if r.random() < 0.1:
+                continue
+            x0, y0 = col * 8 + (row % 2) * 4, row * 8 + int(r.random() < 0.15) * 2
+            c = hexed([0x3d3f42, 0x35363a, 0x494844, 0x2f3033][r.integers(4)]) * (0.85 + 0.35 * r.random())
+            a, b = max(0, x0), min(64, x0 + 7)
+            if b > a:
+                img[y0:min(64, y0 + 8), a:b] = c
+                img[min(63, y0 + 7), a:b] = c * 0.45
+                img[y0:min(64, y0 + 8), a] = c * 1.25
+    lichen(img, seed, 0.4)
+    return speckle(img, 0.15, seed)
+
+
+for name, picture in {"snow": drift(64, 390, 0x9ea3aa, 0x7b808a, 0.24), "ash": drift(64, 392, 0x5f5b55, 0x35322e), "soot": drift(64, 394, 0x1f1b18, 0x0d0b0a, 0.5), "slates": roof_paint(396)}.items():
+    atlas.add(name, picture)
+# Candle flame and ember: they glow in the High graphics (an alpha under three quarters is the figures' own mark for it).
+for name, colour in {"flame": 0xffb347, "ember": 0xc8421a}.items():
+    p = flat(12, 12, colour)
+    p *= (0.75 + 0.4 * noise(12, 12, 3, 2, 380))[..., None]
+    atlas.add(name, p, 0.5)
+
 
 # ---------------------------------------------------------------- modelling (x right, y up, z towards the viewer; inches)
 
@@ -554,9 +962,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 SCRATCH = Path(tempfile.mkdtemp())
 
 
-def material(name, picture):
+def material(name, picture, alpha):
     path = SCRATCH / f"{name}.png"
-    Image.fromarray((posterise(picture) * 255).round().astype(np.uint8)).save(path, optimize=True)
+    Image.fromarray((np.dstack([posterise(picture), alpha]) * 255).round().astype(np.uint8)).save(path, optimize=True)
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     tex = m.node_tree.nodes.new("ShaderNodeTexImage")
@@ -568,7 +976,7 @@ def material(name, picture):
     return m
 
 
-ATLAS_MATERIAL = material("atlas", atlas.img)
+ATLAS_MATERIAL = material("atlas", atlas.img, atlas.alpha)
 
 
 class Piece:
@@ -763,7 +1171,7 @@ def panel(name):
     f = Piece()
     f.face([(-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, STOREY, 0), (-W / 2, STOREY, 0)], [atlas.uv(name, *q) for q in ((0, 0), (1, 0), (1, 1), (0, 1))])
     f.face([(W / 2, 0, 0), (-W / 2, 0, 0), (-W / 2, STOREY, 0), (W / 2, STOREY, 0)], [atlas.uv("inside", *q) for q in ((0, 0), (1, 0), (1, 1), (0, 1))], 0.6)
-    f.node(name.replace("storey", "far"))
+    f.node(name.replace("storey_", "far_"))
 
 
 def crown(name):
@@ -889,7 +1297,7 @@ def heaps():
     mound("pile", pile, 9, 1.0).node("pile")
 
 
-def rough_patch(name, seed):
+def rough_patch(name, seed, tex="scree"):
     """A yard and a half of ground broken up by shelling: an uneven sheet of brick and mud just proud of the earth. Models stand on
     the ground itself, so it stays thin, and its edge is torn so two side by side run together."""
     r = random.Random(seed)
@@ -909,7 +1317,7 @@ def rough_patch(name, seed):
     for i in range(n):
         for j in range(n):
             q = [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)]
-            uv = [atlas.uv("scree", v[0] / 2 + 0.5, 0.5 - v[2] / 2) for v in q]
+            uv = [atlas.uv(tex, v[0] / 2 + 0.5, 0.5 - v[2] / 2) for v in q]
             shade = [0.62 if v[1] < 0.01 else 0.8 + v[1] * 4 for v in q]
             for tri in ((0, 1, 2), (0, 2, 3)):
                 p.face([q[k] for k in tri], [uv[k] for k in tri], [shade[k] for k in tri])
@@ -1174,10 +1582,1069 @@ wire()
 tree("tree_0", 5, 5.2, 0.05)
 tree("tree_1", 21, 4.0, -0.12)
 tree("tree_2", 33, 2.6, 0.2)
-for name, picture in TILES.items():
+
+
+# ---------------------------------------------------------------- the war's other buildings and leavings: shapes
+
+
+def turned(at=(0, 0, 0), yaw=0.0, pitch=0.0, roll=0.0, scale=1.0):
+    """A move for Piece.box(tilt=...) and Piece.add: scaled, rolled about z, pitched about x, turned about y, then put down."""
+    cy, sy, cp, sp, cr, sr = math.cos(yaw), math.sin(yaw), math.cos(pitch), math.sin(pitch), math.cos(roll), math.sin(roll)
+
+    def move(q):
+        x, y, z = q[0] * scale, q[1] * scale, q[2] * scale
+        x, y = x * cr - y * sr, x * sr + y * cr
+        y, z = y * cp - z * sp, y * sp + z * cp
+        x, z = x * cy + z * sy, -x * sy + z * cy
+        return (x + at[0], y + at[1], z + at[2])
+    return move
+
+
+def quad(p, a, b, c, d, tex, shade=1.0, s=(0, 1), t=(0, 1)):
+    p.face([a, b, c, d], [atlas.uv(tex, *q) for q in ((s[0], t[0]), (s[1], t[0]), (s[1], t[1]), (s[0], t[1]))], shade)
+
+
+def lathe(p, profile, tex, sides, shade=1.0, squash=1.0, move=None, smooth=True, wrap=1.0):
+    """Rings of (height, radius) round the y axis."""
+    move = move or (lambda q: q)
+    rings = [[move((math.cos(2 * math.pi * k / sides) * r, y, -math.sin(2 * math.pi * k / sides) * r * squash)) for k in range(sides)] for y, r in profile]
+    lo, hi = profile[0][0], profile[-1][0]
+    span = max(1e-6, max(q[0] for q in profile) - min(q[0] for q in profile))
+    base = min(q[0] for q in profile)
+    for i in range(len(profile) - 1):
+        v0, v1 = (profile[i][0] - base) / span, (profile[i + 1][0] - base) / span
+        if v0 == v1:
+            v0, v1 = i / len(profile), (i + 1) / len(profile)
+        for k in range(sides):
+            m = (k + 1) % sides
+            sh = shade((profile[i][0], profile[i + 1][0])) if callable(shade) else shade
+            f = [rings[i][k], rings[i][m], rings[i + 1][m], rings[i + 1][k]]
+            uv = [atlas.uv(tex, *q) for q in ((k / sides * wrap % 1, v0), ((k + 1) / sides * wrap % 1.0001, v0), ((k + 1) / sides * wrap % 1.0001, v1), (k / sides * wrap % 1, v1))]
+            if len({tuple(round(c, 5) for c in q) for q in f}) == 4:
+                p.face(f, uv, sh, smooth)
+            elif profile[i + 1][1] < 1e-4:
+                p.face(f[:3], uv[:3], sh, smooth)
+            elif profile[i][1] < 1e-4:
+                p.face([f[0], f[2], f[3]], [uv[0], uv[2], uv[3]], sh, smooth)
+
+
+def robed(p, height, tex="marble", move=None, wings=False, head=True, halo=False):
+    """A weathered statue of a hooded, robed figure with its hands joined. No face: the weather has had it."""
+    move = move or (lambda q: q)
+    h = height
+    prof = [(0, 0.24), (0.06, 0.25), (0.2, 0.2), (0.42, 0.165), (0.62, 0.185), (0.76, 0.2), (0.82, 0.13)]
+    folds = lambda y, k: 1 + (0.09 if k % 2 else -0.05) * (1 - y)
+    n = 10
+    ring = lambda y, r: [move((math.cos(2 * math.pi * k / n) * r * folds(y, k) * h, y * h, -math.sin(2 * math.pi * k / n) * r * 0.78 * folds(y, k) * h)) for k in range(n)]
+    rings = [ring(*q) for q in prof]
+    for i in range(len(prof) - 1):
+        for k in range(n):
+            m = (k + 1) % n
+            quad(p, rings[i][k], rings[i][m], rings[i + 1][m], rings[i + 1][k], tex, 0.72 if k % 2 else 1.0, (k / n, (k + 1) / n), (prof[i][0], prof[i + 1][0]))
+    p.face(rings[-1], [atlas.uv(tex, 0.5 + 0.3 * math.cos(k), 0.5 + 0.3 * math.sin(k)) for k in range(n)], 0.9)
+    if head:
+        hood = [(0.80, 0.075), (0.86, 0.105), (0.93, 0.095), (1.0, 0.03)]
+        lathe(p, [(y * h, r * h) for y, r in hood], tex, 7, 1.0, 1.05, move)
+        # The shadow in the hood, and the joined hands.
+        quad(p, *[move((x * h, y * h, 0.1 * h)) for x, y in ((-0.05, 0.84), (0.05, 0.84), (0.04, 0.94), (-0.04, 0.94))], "dark")
+    p.box(-0.045 * h, 0.52 * h, 0.12 * h, 0.045 * h, 0.7 * h, 0.2 * h, tex, shade=1.05, tilt=move)
+    for s in (-1, 1):
+        p.box(-0.12 * h, -0.035 * h, -0.035 * h, 0.1 * h, 0.04 * h, 0.035 * h, tex, shade=0.9, tilt=lambda q, s=s: move(turned((s * 0.12 * h, 0.6 * h, 0.1 * h), yaw=s * 0.9, roll=-0.3)((q[0] * s, q[1], q[2]))))
+    if halo:
+        c, r0, r1 = 0.92 * h, 0.13 * h, 0.17 * h
+        for k in range(12):
+            a, b = 2 * math.pi * k / 12, 2 * math.pi * (k + 1) / 12
+            pts = lambda z: [move((math.cos(t) * r, c + math.sin(t) * r, z)) for t, r in ((a, r0), (a, r1), (b, r1), (b, r0))]
+            quad(p, *pts(-0.05 * h), "brass", 1.1)
+            quad(p, *pts(-0.055 * h)[::-1], "brass", 0.6)
+    if wings:
+        for s in (-1, 1):
+            tips = [(0.06, 0.55), (0.12, 0.8), (0.3, 1.02), (0.4, 0.86), (0.38, 0.6), (0.3, 0.4), (0.2, 0.3), (0.1, 0.38)]
+            for z0, sh in ((-0.13, 1.0), (-0.16, 0.6)):
+                pts = [move((s * x * h, y * h, (z0 - x * 0.16) * h)) for x, y in tips]
+                order = pts if (s > 0) == (z0 < -0.14) else pts[::-1]
+                p.face(order, [atlas.uv(tex, 0.2 + x, y - 0.3) for x, y in (tips if order is pts else tips[::-1])], sh)
+            for k in range(3):                        # feathers in relief
+                x = 0.16 + k * 0.075
+                p.box(-0.02 * h, 0, -0.01 * h, 0.03 * h, (0.42 - k * 0.05) * h, 0.012 * h, tex, shade=0.85, tilt=lambda q, x=x, s=s, k=k: move((s * (x * h + q[0]), (0.42 + k * 0.03) * h + q[1], (-0.12 - x * 0.16) * h + q[2])))
+
+
+# ---- wall panels in other materials (1.5" wide, 2" high; crowns up to 1")
+
+def shaped_panel(name, tex, is_open, extra=None, far=None, height=STOREY, inside="inside"):
+    """A panel with cells left out, the same painting set back in the opening, and whatever stands proud of it."""
+    rows = round(height / CELL)
     p = Piece()
-    p.face([(0, 0, 0), (0.01, 0, 0), (0.01, 0.01, 0), (0, 0.01, 0)], [(0, 0), (1, 0), (1, 1), (0, 1)])
-    p.node(f"tile_{name}", material(name, picture))
+    solid = [[not is_open(c, r) for c in range(COLS)] for r in range(rows)]
+    shell(p, tex, solid, height, lambda c, r: False)
+    if any(not v for row in solid for v in row):
+        z = -THICK * 0.72
+        cells = [(c, r) for r in range(rows) for c in range(COLS) if is_open(c, r)]
+        c0, c1, r0, r1 = min(c for c, _ in cells), max(c for c, _ in cells) + 1, min(r for _, r in cells), max(r for _, r in cells) + 1
+        a, b, lo, hi = c0 * CELL - W / 2, c1 * CELL - W / 2, r0 * CELL, r1 * CELL
+        s, t = (c0 / COLS, c1 / COLS), (r0 * CELL / height, r1 * CELL / height)
+        quad(p, (a, lo, z), (b, lo, z), (b, hi, z), (a, hi, z), tex, 1.0, s, t)
+        quad(p, (b, lo, z - 0.01), (a, lo, z - 0.01), (a, hi, z - 0.01), (b, hi, z - 0.01), "dark")
+    if extra:
+        extra(p)
+    p.node(name)
+    if far:
+        f = Piece()
+        quad(f, (-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, height, 0), (-W / 2, height, 0), tex)
+        quad(f, (W / 2, 0, 0), (-W / 2, 0, 0), (-W / 2, height, 0), (W / 2, height, 0), "inside", 0.6)
+        f.node(far)
+
+
+def lancet_extra(p):
+    """The pointed arch in cut stone, its sill, and what is left of the mullion."""
+    half, spring, top = 0.27, 1.1, 1.66
+    for s in (-1, 1):
+        p.box(s * 0.31 - 0.045, 0.46, -0.05, s * 0.31 + 0.045, spring, 0.05, "marble", shade=0.95, along="y")
+        last = (half + 0.04, spring)
+        for k in range(1, 4):
+            t = k / 3
+            q = ((half + 0.04) * (1 - t ** 1.7), spring + (top - spring) * t)
+            mid, d = ((last[0] + q[0]) / 2, (last[1] + q[1]) / 2), math.atan2(q[1] - last[1], (q[0] - last[0]) * s)
+            n = math.hypot(q[0] - last[0], q[1] - last[1]) / 2 + 0.02
+            p.box(-n, -0.045, -0.05, n, 0.045, 0.05, "marble", shade=0.9 + 0.05 * k, tilt=turned((s * mid[0], mid[1], 0), roll=d))
+            last = q
+    p.box(-0.4, 0.42, -0.06, 0.4, 0.5, 0.075, "marble")
+    p.box(-0.022, 0.5, -0.09, 0.022, 1.45, -0.04, "marble", along="y", shade=0.85)
+
+
+def niche_extra(p):
+    p.box(-0.33, 0.24, -0.06, 0.33, 0.33, 0.1, "marble")
+    for s in (-1, 1):
+        p.box(s * 0.3 - 0.04, 0.33, -0.05, s * 0.3 + 0.04, 1.35, 0.04, "marble", along="y", shade=0.95)
+        p.box(-0.22, -0.045, -0.05, 0.22, 0.045, 0.07, "marble", tilt=turned((s * 0.17, 1.47, 0), roll=-s * 0.75))
+    robed(p, 0.95, "marble", turned((0, 0.33, -0.02), scale=1.0), halo=False)
+
+
+def frame_extra(window):
+    def make(p):
+        beam = lambda x0, y0, x1, y1: p.box(x0, y0, -0.02, x1, y1, 0.035, "beam", "end", along="y" if y1 - y0 > x1 - x0 else "x", shade=0.8)
+        for x in (-0.75, -0.26 if window else -0.06, 0.63) + ((0.19,) if window else ()):
+            beam(x, 0.0, x + 0.11, 2.0)
+        for y in (0.0, 0.93, 1.88):
+            beam(-0.75, y, 0.75, y + 0.11)
+        for a, b, way in ((-0.72, 0.1, 1),) if window else ((-0.62, 0.1, 1), (0.55, 1.05, -1)):
+            n = 0.42
+            p.box(-n, -0.04, -0.02, n, 0.04, 0.025, "beam", "end", shade=0.72, tilt=turned((a + way * 0.26, b + 0.42, 0), roll=way * 1.05))
+    return make
+
+
+def slit_extra(p):
+    p.box(-0.7, 1.24, -0.04, 0.7, 1.36, 0.14, "slab")        # the brow over the slit
+    p.box(-0.68, 0.9, -0.04, 0.68, 0.98, 0.07, "slab", shade=0.9)
+    p.box(-0.03, 0.98, -0.1, 0.03, 1.25, -0.05, "iron", along="y")
+
+
+def rods(p, seed, xs, base, tall):
+    r = random.Random(seed)
+    for x in xs:
+        bend, up = (r.random() - 0.5) * 0.3, tall * (0.5 + 0.5 * r.random())
+        tube(p, [(x, base - 0.05, -0.08), (x + bend * 0.3, base + up * 0.6, -0.08), (x + bend, base + up, -0.08 + bend * 0.4)], [0.014] * 3, "iron", 3, 1.1, False)
+
+
+def bones_extra(p):
+    skull = skull_faces()
+    r = random.Random(5)
+    for y in (0.62, 1.36):
+        p.box(-0.75, y - 0.05, -0.02, 0.75, y, 0.12, "stone")
+        for k in range(6):
+            p.add(skull, turned((-0.62 + k * 0.25, y, 0.03), yaw=(r.random() - 0.5) * 0.7, scale=0.95 + 0.15 * r.random()))
+
+
+def skull_faces():
+    """A skull 0.2" across, looking along z."""
+    p = Piece()
+    face = lambda pts, uv, sh: p.face(pts, [atlas.uv("skull", *q) for q in uv], sh)
+    w, d = 0.1, 0.13
+    jaw, brow, top = 0.0, 0.12, 0.2
+    A = [(-0.055, jaw, 0.09), (0.055, jaw, 0.09), (w * 0.95, brow, 0.095), (-w * 0.95, brow, 0.095), (-0.06, top, 0.055), (0.06, top, 0.055)]
+    B = [(-0.05, jaw + 0.04, -0.06), (0.05, jaw + 0.04, -0.06), (w, brow, -d * 0.8), (-w, brow, -d * 0.8), (-0.055, top, -0.06), (0.055, top, -0.06)]
+    face([A[0], A[1], A[2], A[3]], ((0.2, 0), (0.8, 0), (0.98, 0.62), (0.02, 0.62)), 1.0)
+    face([A[3], A[2], A[5], A[4]], ((0.02, 0.62), (0.98, 0.62), (0.75, 0.97), (0.25, 0.97)), 1.1)
+    plain = ((0.4, 0.8), (0.6, 0.8), (0.6, 0.95), (0.4, 0.95))
+    for q, sh in (((A[4], A[5], B[5], B[4]), 1.15), ((A[1], B[1], B[2], A[2]), 0.75), ((B[0], A[0], A[3], B[3]), 0.8), ((A[2], B[2], B[5], A[5]), 0.95), ((B[3], A[3], A[4], B[4]), 0.95), ((B[1], B[0], B[3], B[2]), 0.6), ((B[2], B[3], B[4], B[5]), 0.8)):
+        face(list(q), plain, sh)
+    return p
+
+
+def tin_extra(tall):
+    def make(p):
+        r = random.Random(round(tall * 10))
+        for k, x in enumerate((-0.45, 0.02, 0.48)):
+            lean, top = (r.random() - 0.5) * 0.07, tall * (0.8 + 0.2 * r.random()) if tall < 1.5 else tall
+            p.box(-0.27, 0, -0.012, 0.27, top, 0.012, "storey_tin", shade=0.85 + 0.2 * r.random(), along="z", tilt=turned((x, 0, 0.015 + 0.02 * (k % 2)), roll=lean))
+        for x in (-0.68, 0.0, 0.62):
+            p.box(x, 0, -0.12, x + 0.09, tall * (0.75 + 0.25 * r.random()) if tall < 1.5 else tall, -0.03, "beam", "end", along="y", shade=0.8)
+        if tall > 1.5:
+            for y in (0.5, 1.5):
+                p.box(-0.75, y, 0.03, 0.75, y + 0.09, 0.07, "beam", "end", shade=0.9)
+    return make
+
+
+def stakes(name, tall, pointed):
+    """A palisade: split trunks side by side."""
+    p = Piece()
+    r = random.Random(name)
+    for k in range(7):
+        x, q = -0.75 + (k + 0.5) * W / 7, W / 7 * 0.56
+        up = tall * (0.62 + 0.38 * r.random()) if pointed else tall
+        s = (k / 7, (k + 1) / 7)
+        ring = [(x + math.cos(a) * q, -0.06 + math.sin(a) * q * 0.9) for a in (0.4, 1.57, 2.74, 4.2, 5.2)]
+        for i in range(5):
+            (x0, z0), (x1, z1) = ring[(i + 1) % 5], ring[i]
+            body = up - (0.22 if pointed else 0)
+            quad(p, (x0, 0, z0), (x1, 0, z1), (x1, body, z1), (x0, body, z0), "storey_stakes", 0.95 if i < 2 else 0.6, s, (0, min(1, body / 2)))
+            if pointed:
+                p.face([(x0, body, z0), (x1, body, z1), (x, up, -0.06)], [atlas.uv("end", *u) for u in ((0.1, 0.1), (0.9, 0.1), (0.5, 0.9))], 1.0 if i < 2 else 0.7)
+    for y in ((0.55, 1.5) if not pointed else (0.12,)):
+        p.box(-0.75, y, 0.05, 0.75, y + 0.09, 0.11, "beam", "end", shade=0.85)
+    p.node(name)
+    if not pointed:
+        f = Piece()
+        quad(f, (-W / 2, 0, 0), (W / 2, 0, 0), (W / 2, STOREY, 0), (-W / 2, STOREY, 0), "storey_stakes")
+        quad(f, (W / 2, 0, 0), (-W / 2, 0, 0), (-W / 2, STOREY, 0), (W / 2, STOREY, 0), "storey_stakes", 0.6)
+        f.node("far_stakes")
+
+
+def shaped_crown(name, tex, heights, extra=None):
+    p = Piece()
+    shell(p, tex, [[r < heights[c] for c in range(COLS)] for r in range(round(CROWN / CELL))], CROWN, lambda c, r: True)
+    if extra:
+        extra(p)
+    p.node(name)
+
+
+def bare_frame(name, seed, tall):
+    """The top of a framed house with its daub gone: studs and a burnt plate."""
+    p = Piece()
+    r = random.Random(seed)
+    p.box(-0.75, 0, -0.1, 0.75, 0.1, 0.03, "beam", "end", shade=0.75)
+    for x in (-0.75, -0.3, 0.12, 0.62):
+        up = tall * (0.35 + 0.65 * r.random())
+        p.box(x, 0.1, -0.09, x + 0.11, up, 0.02, "beam", "end", along="y", shade=0.7, tilt=lambda q, l=(r.random() - 0.5) * 0.12: (q[0] + q[1] * l, q[1], q[2]))
+    p.box(-0.45, -0.04, -0.03, 0.45, 0.04, 0.03, "beam", "end", shade=0.7, tilt=turned((-0.2, tall * 0.42, -0.03), roll=0.55))
+    p.node(name)
+
+
+def other_walls():
+    arch = lambda c, r: 4 <= c < 8 and 4 <= r < 12 or c in (5, 6) and r == 12
+    shaped_panel("ashlar_blank", "storey_ashlar", lambda c, r: False, None, "far_ashlar")
+    shaped_panel("ashlar_window", "storey_lancet", arch, lancet_extra, "far_lancet")
+    shaped_panel("ashlar_niche", "storey_niche", lambda c, r: 4 <= c < 8 and 3 <= r < 11 or c in (5, 6) and r == 11, niche_extra)
+    shaped_crown("ashlar_crown_0", "crown_stone", [6, 8, 7, 5, 4, 4, 2, 3, 5, 4, 2, 1])
+    shaped_crown("ashlar_crown_1", "crown_stone", [2, 1, 2, 3, 3, 1, 2, 1, 1, 3, 2, 2])
+    shaped_crown("ashlar_crown_2", "crown_stone", [8, 8, 6, 1, 1, 1, 1, 1, 1, 6, 8, 7], lambda p: [p.box(-0.2, -0.05, -0.05, 0.2, 0.05, 0.05, "marble", tilt=turned((s * 0.34, 0.62, -0.02), roll=-s * 0.95)) for s in (-1, 1)])
+    shaped_crown("ashlar_gable", "crown_stone", [1, 2, 4, 5, 7, 8, 8, 7, 5, 4, 2, 1])
+    shaped_panel("frame_blank", "storey_frame", lambda c, r: False, frame_extra(False), "far_frame")
+    shaped_panel("frame_window", "storey_framed_window", lambda c, r: False, frame_extra(True), "far_framed")
+    bare_frame("frame_crown_0", 3, 1.0)
+    bare_frame("frame_crown_1", 8, 0.7)
+    shaped_panel("concrete_blank", "storey_concrete", lambda c, r: False, None, "far_concrete")
+    shaped_panel("concrete_slit", "storey_slit", lambda c, r: 1 <= c < 11 and 8 <= r < 10, slit_extra)
+    shaped_crown("concrete_crown_0", "crown_concrete", [8, 7, 7, 6, 4, 3, 3, 4, 6, 6, 5, 3], lambda p: rods(p, 1, (-0.18, 0.0, 0.55), 0.4, 0.4))
+    shaped_crown("concrete_crown_1", "crown_concrete", [2, 3, 3, 4, 6, 7, 5, 3, 2, 2, 1, 1], lambda p: rods(p, 2, (-0.5, 0.35, 0.6), 0.2, 0.5))
+    shaped_panel("bones_blank", "storey_bones", lambda c, r: False, bones_extra, "far_bones")
+    shaped_crown("bones_crown_0", "storey_bones", [5, 6, 7, 7, 6, 8, 7, 5, 4, 4, 3, 4])
+    shaped_crown("bones_crown_1", "storey_bones", [2, 3, 2, 2, 4, 3, 1, 2, 3, 4, 4, 3])
+    p = Piece()
+    tin_extra(STOREY)(p)
+    p.node("tin_blank")
+    for i, tall in enumerate((1.0, 0.6)):
+        p = Piece()
+        tin_extra(tall)(p)
+        p.node(f"tin_crown_{i}")
+    stakes("stakes_blank", STOREY, False)
+    stakes("stakes_crown_0", 1.0, True)
+    stakes("stakes_crown_1", 0.75, True)
+    # A stepped buttress 3" high, its back at z = 0.
+    p = Piece()
+    for y0, y1, d, w in ((0, 1.05, 0.3, 0.19), (1.05, 1.95, 0.2, 0.16), (1.95, 2.6, 0.11, 0.13)):
+        n = max(2, round((y1 - y0) / 0.26))
+        for k in range(n):
+            a = y0 + (y1 - y0) * k / n
+            p.box(-w - 0.008 * (k % 2), a + 0.004, 0, w + 0.008 * ((k + 1) % 2), a + (y1 - y0) / n - 0.004, d, "stone", shade=0.85 + 0.07 * (k % 3), skip="bu")
+        p.face([(-w - 0.02, y1, d + 0.03), (w + 0.02, y1, d + 0.03), (w + 0.02, y1 + 0.13, 0), (-w - 0.02, y1 + 0.13, 0)], [atlas.uv("marble", *q) for q in ((0, 0), (1, 0), (1, 1), (0, 1))], 1.1)
+    p.node("buttress")
+
+
+# ---- faces and tops: 1" square coverings for anything solid (a gun platform, a tower, a wagon, the sides of a bed)
+
+def coverings():
+    r = random.Random(71)
+    for name, tex in (("ashlar", "crown_stone"), ("concrete", "slab"), ("brick", "brickface"), ("tin", "storey_tin"), ("wattle", "wattle"), ("plate", "plate"), ("earth", "earth"), ("bones", "storey_bones")):
+        p = Piece()
+        t = (0, 1) if name not in ("tin", "bones") else (0.3, 0.8)
+        s = (0, 1) if name in ("concrete", "brick", "wattle", "plate", "earth") else (0, 0.667)
+        quad(p, (-0.5, 0, -0.03), (0.5, 0, -0.03), (0.5, 1, -0.03), (-0.5, 1, -0.03), tex, [0.72, 0.72, 1, 1], s, t)
+        if name == "ashlar":                            # a few blocks stand proud
+            for _ in range(3):
+                x, y = -0.5 + r.random() * 0.6, round(r.random() * 3) * 0.25
+                p.box(x, y + 0.01, -0.03, x + 0.36, min(1, y + 0.24), 0.0, "stone", skip="b", shade=0.95)
+        elif name == "wattle":
+            for x in (-0.36, 0.02, 0.38):
+                p.box(x, 0, -0.03, x + 0.07, 1, 0.0, "beam", "end", along="y", skip="b", shade=0.85)
+        elif name == "plate":
+            for x in (-0.5, -0.03):
+                p.box(x, 0, -0.03, x + 0.06, 1, -0.006, "iron", along="y", skip="b", shade=1.1)
+            p.box(-0.5, 0.92, -0.03, 0.5, 1, 0.0, "iron", skip="b", shade=1.1)
+        elif name == "concrete":
+            p.box(-0.5, 0.86, -0.03, 0.5, 1, 0.0, "slab", skip="b")
+        elif name == "earth":
+            for _ in range(3):
+                stone_faces(p, [[(a * 0.16 + x, b * 0.12 + y, c * 0.05 - 0.03) for a, b, c in f] for x, y in ((r.random() - 0.5, 0.2 + r.random() * 0.6),) for f in lump(0.5, r.randint(1, 99), (1, 0.8, 0.9), 0.3, 1, 0.3)], "rock", 0, 0.9)
+        p.node(f"face_{name}")
+    for name, tex, bump in (("flags", "flags", 0.0), ("cobbles", "cobbles", 0.0), ("slab", "slab", 0.0), ("mosaic", "mosaic", 0.0), ("plate", "plate", 0.0), ("earth", "earth", 0.03), ("turf", "turf", 0.035), ("churned", "churned", 0.05), ("snow", "snow", 0.0), ("ash", "ash", 0.0), ("soot", "soot", 0.0)):
+        p = Piece()
+        n = 5 if bump else 1
+        jag = {(i, j): 0 if i in (0, n) or j in (0, n) else (r.random() - 0.5) * bump for i in range(n + 1) for j in range(n + 1)}
+        for i in range(n):
+            for j in range(n):
+                q = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)]
+                p.face([(a / n - 0.5, jag[(a, b)], b / n - 0.5) for a, b in q], [atlas.uv(tex, a / n, 1 - b / n) for a, b in q], [1 + jag[(a, b)] * 6 for a, b in q])
+        if name == "flags":                             # two stones heaved up by the frost
+            for x, z, a in ((-0.2, 0.18, 0.05), (0.26, -0.22, -0.04)):
+                p.box(-0.17, -0.02, -0.15, 0.17, 0.03, 0.15, "marble", shade=0.8, skip="u", tilt=turned((x, 0, z), yaw=a * 5, roll=a))
+        p.node(f"top_{name}")
+
+
+# ---- parapets: 1" long along x, 1" high (scaled to the piece), about 0.3" deep, both sides good
+
+def jagged(name, tex, heights, depth, raw="raw", seed=1):
+    p = Piece()
+    r = random.Random(seed)
+    n = len(heights) - 1
+    xs = [i / n - 0.5 for i in range(n + 1)]
+    for i in range(n):
+        x0, x1, a, b = xs[i], xs[i + 1], heights[i], heights[i + 1]
+        for z, flip, sh in ((depth / 2, False, 1.0), (-depth / 2, True, 0.8)):
+            pts, uv = [(x0, 0, z), (x1, 0, z), (x1, b, z), (x0, a, z)], [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, b), (i / n, a)]
+            p.face(pts[::-1] if flip else pts, [atlas.uv(tex, *q) for q in (uv[::-1] if flip else uv)], [0.7 * sh, 0.7 * sh, sh, sh] if not flip else [sh, sh, 0.7 * sh, 0.7 * sh])
+        p.face([(x0, a, depth / 2), (x1, b, depth / 2), (x1, b, -depth / 2), (x0, a, -depth / 2)], [atlas.uv(raw, *q) for q in ((i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 0.4), (i / n, 0.4))], 1.05)
+    for x, h, s in ((-0.5, heights[0], -1), (0.5, heights[-1], 1)):
+        q = [(x, 0, -s * depth / 2), (x, 0, s * depth / 2), (x, h, s * depth / 2), (x, h, -s * depth / 2)]
+        p.face(q if s < 0 else q, [atlas.uv(raw, *u) for u in ((0, 0), (0.4, 0), (0.4, h), (0, h))], 0.7)
+    for _ in range(3):                                 # loose ones along the top
+        i = r.randrange(n)
+        p.box(-0.07, 0, -0.05, 0.07, 0.09, 0.05, "raw" if raw == "raw" else "rock", shade=1.0, skip="u", tilt=turned(((xs[i] + xs[i + 1]) / 2, min(0.9, (heights[i] + heights[i + 1]) / 2 - 0.02), (r.random() - 0.5) * 0.1), yaw=r.random() * 3, roll=(r.random() - 0.5) * 0.6))
+    p.node(name)
+
+
+def parapets():
+    r = random.Random(91)
+    jagged("edge_brick_0", "brickface", [0.9, 1, 0.95, 0.7, 0.72, 0.5, 0.55, 0.85, 0.9], 0.24)
+    jagged("edge_brick_1", "brickface", [0.9, 0.6, 0.55, 0.3, 0.35, 0.3, 0.6, 0.95, 0.9], 0.24)
+    jagged("edge_ashlar_0", "crown_stone", [0.92, 0.95, 1, 0.98, 0.75, 0.74, 0.9, 0.95, 0.92], 0.28, "rock")
+    jagged("edge_ashlar_1", "crown_stone", [0.92, 0.7, 0.68, 0.4, 0.38, 0.45, 0.8, 0.95, 0.92], 0.28, "rock")
+    jagged("edge_concrete", "slab", [0.95, 0.98, 0.98, 0.8, 0.6, 0.62, 0.8, 0.95, 0.95], 0.3, "rock")
+    # Dry stone: rough blocks laid up by hand.
+    for i in range(2):
+        p = Piece()
+        for row in range(3):
+            n = 4 if row < 2 else 3
+            for k in range(n):
+                if row == 2 and r.random() < 0.25:
+                    continue
+                x, y = -0.5 + (k + 0.5) / n + (0.06 if row % 2 else -0.02), (row + 0.5) / 3
+                faces = lump(0.5, 700 + i * 20 + row * 5 + k, (1.12 / n, 0.38, 0.3), 0.18, 1, 0.45)
+                stone_faces(p, [[(max(-0.5, min(0.5, q[0] + x)), min(1, max(0, q[1] + y)), q[2]) for q in f] for f in faces], "rock", 0, 0.9, 0.95 + 0.1 * (k % 2))
+        p.node(f"edge_rocks_{i}")
+    # Logs between stakes.
+    p = Piece()
+    for k in range(3):
+        q = 0.17
+        tube(p, [(-0.5, (k + 0.5) / 3, 0.01 * (k % 2)), (0.5, (k + 0.5) / 3, -0.01)], [q, q * 0.94], "bark", 7, 1.2, True)
+        ring = [(-0.5, (k + 0.5) / 3 + math.sin(a) * q, -math.cos(a) * q) for a in np.linspace(0, 2 * math.pi, 7, endpoint=False)]
+        p.face(ring, [atlas.uv("end", 0.5 + 0.45 * math.cos(a), 0.5 + 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7, endpoint=False)], 1.0)
+    for x in (-0.3, 0.33):
+        p.box(x, 0, 0.12, x + 0.07, 0.98, 0.18, "beam", "end", along="y")
+    p.node("edge_logs")
+    # Two gabions: willow baskets of earth.
+    p = Piece()
+    for k, x in enumerate((-0.25, 0.25)):
+        lathe(p, [(0, 0.225), (0.5, 0.245), (0.94, 0.235)], "wattle", 9, 1.0, 0.75, turned((x, 0, 0)), wrap=2)
+        top = [(x + math.cos(a) * 0.235, 0.94, -math.sin(a) * 0.176) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)]
+        for a, b in zip(top, top[1:] + top[:1]):
+            p.face([a, b, (x, 1.0 - 0.06 * k, 0)], [atlas.uv("earth", 0.5 + q[0] * 0.8, 0.5 + q[2] * 0.8) for q in (a, b, (x, 0, 0))], [0.75, 0.75, 1.1])
+    p.node("edge_gabions")
+    # Boards and doors nailed to posts.
+    p = Piece()
+    for k in range(4):
+        y, lean = 0.02 + k * 0.235, (r.random() - 0.5) * 0.05
+        p.box(-0.5 + 0.05 * (k == 2), y, 0.03, 0.5 - 0.08 * (k == 1), y + 0.2, 0.065, "planks", "end", shade=0.8 + 0.3 * r.random(), tilt=lambda q, l=lean: (q[0], min(1, max(0, q[1] + q[0] * l)), q[2]))
+    for x in (-0.44, 0.02, 0.38):
+        p.box(x, 0, -0.07, x + 0.09, 0.97, 0.03, "beam", "end", along="y", shade=0.9)
+    p.node("edge_boards")
+    p = Piece()
+    for x, lean in ((-0.26, 0.05), (0.24, -0.04)):
+        p.box(-0.27, 0, -0.012, 0.27, 0.94, 0.012, "storey_tin", along="z", tilt=turned((x, 0, 0.03), roll=lean))
+    for x in (-0.42, 0.36):
+        p.box(x, 0, -0.08, x + 0.08, 0.98, 0.0, "beam", "end", along="y")
+    p.node("edge_tin")
+    # Graveyard railings on a stone kerb, a bar or two bent.
+    p = Piece()
+    p.box(-0.5, 0, -0.09, 0.5, 0.18, 0.09, "stone")
+    for k in range(6):
+        x, lean = -0.44 + k * 0.175, 0.0 if k != 3 else 0.22
+        p.box(x, 0.18, -0.016, x + 0.032, 0.9, 0.016, "iron", along="y", skip="tu", tilt=lambda q, l=lean: (q[0] + (q[1] - 0.18) * l, q[1], q[2]))
+        t = (x + 0.016 + 0.72 * lean, 1.0, 0)
+        b = [(x - 0.014 + 0.72 * lean, 0.88, 0.02), (x + 0.046 + 0.72 * lean, 0.88, 0.02), (x + 0.046 + 0.72 * lean, 0.88, -0.02), (x - 0.014 + 0.72 * lean, 0.88, -0.02)]
+        for m in range(4):
+            p.face([b[m], b[(m + 1) % 4], t], [atlas.uv("iron", *q) for q in ((0.2, 0.2), (0.4, 0.2), (0.3, 0.4))], 1.1)
+    for y in (0.3, 0.76):
+        p.box(-0.5, y, -0.022, 0.5, y + 0.045, 0.022, "iron", skip="rl", shade=1.1)
+    p.node("edge_rails")
+    # Banked earth: from the parapet's inner side down to the floor. z runs inward from 0 to 1.
+    p = Piece()
+    n = 5
+    rows = [(0.0, 1.0), (0.22, 0.8), (0.6, 0.3), (1.0, 0.0)]
+    jag = {(i, k): (r.random() - 0.5) * 0.14 for i in range(n + 1) for k in range(4)}
+    pt = lambda i, k: (i / n - 0.5, max(0, min(1, rows[k][1] + (jag[(i, k)] if 0 < k < 3 and 0 < i < n else 0))), rows[k][0])
+    for i in range(n):
+        for k in range(3):
+            q = [pt(i, k + 1), pt(i + 1, k + 1), pt(i + 1, k), pt(i, k)]
+            p.face(q, [atlas.uv("earth", v[0] + 0.5, v[2]) for v in q], [0.65 + 0.4 * v[1] for v in q])
+    p.node("bank")
+
+
+# ---- what lies about
+
+def graves():
+    for i, prof in enumerate(([(-0.17, 0), (0.17, 0), (0.17, 0.4), (0.12, 0.5), (0, 0.55), (-0.12, 0.5), (-0.17, 0.4)], [(-0.17, 0), (0.17, 0), (0.17, 0.24), (0.06, 0.3), (-0.02, 0.24), (-0.17, 0.36)])):
+        p = Piece()
+        for z, flip in ((0.045, False), (-0.045, True)):
+            pts = [(x, y, z) for x, y in prof]
+            uv = [atlas.uv("grave", x / 0.36 + 0.5, y / 0.56) for x, y in prof]
+            p.face(pts[::-1] if flip else pts, uv[::-1] if flip else uv, 0.85 if flip else 1.0)
+        for k in range(1, len(prof)):
+            (x0, y0), (x1, y1) = prof[k], prof[(k + 1) % len(prof)]
+            quad(p, (x0, y0, 0.045), (x0, y0, -0.045), (x1, y1, -0.045), (x1, y1, 0.045), "marble", 1.05 if y1 >= 0.2 else 0.8, (0, 0.2), (0, 0.4))
+        p.node(f"grave_{i}")
+    p = Piece()                                        # a cross cut in stone, on a step
+    p.box(-0.15, 0, -0.1, 0.15, 0.08, 0.1, "marble", shade=0.9)
+    p.box(-0.045, 0.08, -0.04, 0.045, 0.66, 0.04, "marble", along="y")
+    p.box(-0.17, 0.4, -0.038, 0.17, 0.49, 0.038, "marble", shade=1.05)
+    p.node("grave_cross")
+    p = Piece()                                        # two boards nailed together, a helmet hung on it
+    p.box(-0.035, 0, -0.02, 0.035, 0.6, 0.02, "beam", "end", along="y")
+    p.box(-0.16, 0.39, 0.015, 0.16, 0.46, 0.045, "beam", "end", tilt=turned((0, 0, 0), roll=0.06))
+    lathe(p, [(0.56, 0.115), (0.585, 0.085), (0.64, 0.06), (0.665, 0.0)], "iron", 8, 1.0, 1.15)
+    p.node("grave_wood")
+    p = Piece()                                        # the mound over it, 0.4 x 0.9 along z
+    n = 6
+    r = random.Random(15)
+    for i in range(n):
+        for k in range(4):
+            def pt(a, b):
+                s, t = a / n * 2 - 1, b / 4 * 2 - 1
+                fall = max(0, 1 - s ** 4) * max(0, 1 - t * t)
+                return (t * 0.2, 0.14 * fall ** 0.6 * (0.85 + 0.3 * random.Random(a * 9 + b).random()), s * 0.45)
+            q = [pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1), pt(i, k)]
+            p.face(q, [atlas.uv("earth", v[0] + 0.5, v[2] + 0.5) for v in q], [0.7 + 2.4 * v[1] for v in q])
+    p.node("mound")
+    p = Piece()                                        # a table tomb with the lid shifted, 0.5 x 1.0 along z, 0.42 high
+    p.box(-0.24, 0, -0.48, 0.24, 0.06, 0.48, "marble", shade=0.8)
+    p.box(-0.2, 0.06, -0.42, 0.2, 0.32, 0.42, "grave", shade=0.85, skip="u")
+    p.box(-0.23, 0.32, -0.47, 0.23, 0.4, 0.47, "marble", tilt=turned((0.05, 0, 0.03), yaw=0.12))
+    robed(p, 0.8, "marble", lambda q: turned((0.05, 0.385, 0.4), yaw=0.12, pitch=-math.pi / 2)((q[0] * 0.8, q[1], q[2] * 0.45)))
+    p.node("tomb")
+    p = Piece()                                        # a coffin, lid prised off, its tenant at home: 0.32 x 0.86
+    out = [(-0.09, -0.43), (0.09, -0.43), (0.16, -0.18), (0.1, 0.43), (-0.1, 0.43), (-0.16, -0.18)]
+    for k in range(6):
+        (x0, z0), (x1, z1) = out[k], out[(k + 1) % 6]
+        quad(p, (x1, 0, z1), (x0, 0, z0), (x0, 0.17, z0), (x1, 0.17, z1), "planks", 0.8, (0, 0.6), (0, 0.18))
+        quad(p, (x0 * 0.85, 0.04, z0 * 0.93), (x1 * 0.85, 0.04, z1 * 0.93), (x1 * 0.85, 0.17, z1 * 0.93), (x0 * 0.85, 0.17, z0 * 0.93), "planks", 0.35, (0, 0.6), (0, 0.18))
+        quad(p, (x0, 0.17, z0), (x0 * 0.85, 0.17, z0 * 0.93), (x1 * 0.85, 0.17, z1 * 0.93), (x1, 0.17, z1), "beam", 1.1, (0, 0.5), (0, 0.4))
+    p.face([(x * 0.85, 0.045, z * 0.93) for x, z in out[::-1]], [atlas.uv("shroud", x * 2 + 0.5, z + 0.5) for x, z in out[::-1]], 0.6)
+    p.add(skull_faces(), turned((0, 0.05, -0.27), pitch=-1.2, scale=0.75))
+    for x, z, a in ((0.0, 0.1, 1.5), (0.04, 0.22, 1.7), (-0.05, -0.05, 0.3)):
+        p.box(-0.13, 0.05, -0.012, 0.13, 0.075, 0.012, "bone", tilt=turned((x, 0, z), yaw=a), skip="u")
+    p.node("coffin")
+    p = Piece()                                        # one wrapped in a blanket and roped: 0.26 x 0.95 along z
+    lathe(p, [(-0.47, 0.03), (-0.42, 0.075), (-0.26, 0.095), (-0.05, 0.125), (0.2, 0.1), (0.4, 0.07), (0.47, 0.05)], "shroud", 7, 0.95, 0.8, lambda q: (q[0], max(0.0, q[2] + 0.085), q[1]))
+    for z in (-0.3, 0.02, 0.28):
+        lathe(p, [(z - 0.015, 0.118), (z + 0.015, 0.118)], "beam", 7, 0.7, 0.86, lambda q: (q[0], max(0.0, q[2] + 0.085), q[1]))
+    p.node("shroud")
+
+
+def bones():
+    skull_faces().node("skull")
+    r = random.Random(31)
+    for name, n, wide, up in (("bones", 9, 0.32, 0.1), ("bone_heap", 26, 0.42, 0.34)):
+        p = Piece()
+        if up > 0.2:
+            p.add(mound_of("earth", 0.9, 0.3, 6), lambda q: q)
+        for k in range(n):
+            a, d = r.random() * 6.28, r.random() * wide
+            y = max(0.0, up * (1 - d / wide)) * (0.9 if up > 0.2 else 0.3)
+            if k % 3 == 0:
+                p.add(skull_faces(), turned((math.cos(a) * d, y, math.sin(a) * d), yaw=r.random() * 6.28, roll=(r.random() - 0.5) * 0.9, pitch=-r.random() * 0.6, scale=0.75 + 0.2 * r.random()))
+            else:
+                n1 = 0.1 + 0.06 * r.random()
+                p.box(-n1, 0, -0.014, n1, 0.028, 0.014, "bone", shade=0.95, skip="u", tilt=turned((math.cos(a) * d, y + 0.01, math.sin(a) * d), yaw=r.random() * 3.14, roll=(r.random() - 0.5) * 0.5))
+        p.node(name)
+
+
+def mound_of(tex, size, up, n, seed=5):
+    r = random.Random(seed)
+    jag = {(i, j): r.random() for i in range(n + 1) for j in range(n + 1)}
+    return mound("_", lambda u, v, i, j: max(0.0, 1 - math.hypot(u, v) ** 1.5) * up * (0.8 + 0.4 * jag[(i, j)]) - 0.001, n, size, tex, 0.55)
+
+
+def holy():
+    p = Piece()                                        # a saint on a plinth: 1.3" high
+    p.box(-0.26, 0, -0.26, 0.26, 0.1, 0.26, "marble", shade=0.85, skip="u")
+    p.box(-0.21, 0.1, -0.21, 0.21, 0.32, 0.21, "grave", shade=0.95, skip="u")
+    p.box(-0.24, 0.32, -0.24, 0.24, 0.38, 0.24, "marble", skip="u")
+    robed(p, 0.92, "marble", turned((0, 0.38, 0)), halo=True)
+    p.node("saint")
+    p = Piece()
+    robed(p, 1.0, "marble", wings=True)
+    p.node("angel")
+    p = Piece()                                        # the same saint thrown down and broken at the waist, lying along x
+    robed(p, 0.92, "marble", lambda q: turned((0.35, 0.17, 0), roll=math.pi / 2 - 0.12, pitch=0.0)((q[0], q[1] - 0.1, q[2])), head=False)
+    stone_faces(p, [[(q[0] * 0.24 - 0.62, q[1], q[2] * 0.24 + 0.16) for q in f] for f in lump(0.5, 811, (1, 0.45, 1), 0.2, 1, 0.3)], "marble", 0.1, 0.9)
+    p.box(0.42, 0, -0.24, 0.62, 0.42, 0.24, "marble", shade=0.85, tilt=turned((0.05, 0, 0), roll=-0.3))
+    p.node("saint_fallen")
+    p = Piece()                                        # candles in their own wax
+    r = random.Random(61)
+    p.add(mound_of("shroud", 0.34, 0.05, 4, 7), lambda q: q)
+    for k in range(6):
+        x, z, h = (r.random() - 0.5) * 0.2, (r.random() - 0.5) * 0.2, 0.07 + 0.12 * r.random()
+        p.box(x - 0.016, 0.02, z - 0.016, x + 0.016, h, z + 0.016, "bone", along="y", skip="u", shade=1.35)
+        t = (x, h + 0.055, z)
+        for (ax, az), (bx, bz) in (((-0.014, 0.014), (0.014, 0.014)), ((0.014, 0.014), (0.014, -0.014)), ((0.014, -0.014), (-0.014, -0.014)), ((-0.014, -0.014), (-0.014, 0.014))):
+            p.face([(x + ax, h, z + az), (x + bx, h, z + bz), t], [atlas.uv("flame", *q) for q in ((0.1, 0.1), (0.9, 0.1), (0.5, 0.9))], 1.5)
+    p.node("candles")
+    p = Piece()                                        # a wayside shrine: a gabled box on a post, a small figure in it: 1.1" high
+    p.box(-0.16, 0, -0.12, 0.16, 0.42, 0.12, "stone", shade=0.9, skip="u")
+    p.box(-0.21, 0.42, -0.16, 0.21, 0.47, 0.16, "marble")
+    for s in (-1, 1):
+        p.box(s * 0.18 - 0.025, 0.47, -0.13, s * 0.18 + 0.025, 0.86, 0.13, "beam", "end", along="y", shade=0.9)
+        p.box(-0.17, -0.02, -0.17, 0.17, 0.02, 0.17, "planks", shade=0.85, tilt=turned((s * 0.11, 0.95, 0), roll=-s * 0.75))
+    quad(p, (-0.16, 0.47, -0.11), (0.16, 0.47, -0.11), (0.16, 0.9, -0.11), (-0.16, 0.9, -0.11), "planks", 0.45)
+    robed(p, 0.34, "marble", turned((0, 0.47, -0.02)))
+    p.node("shrine")
+    p = Piece()                                        # a cracked bell, tipped over: 0.7" across
+    ring = [(0, 0.3), (0.03, 0.335), (0.1, 0.27), (0.24, 0.215), (0.38, 0.185), (0.44, 0.13), (0.46, 0.0)]
+    move = turned((-0.12, 0.27, 0), roll=-1.2)
+    lathe(p, ring, "brass", 11, 1.0, 1.0, move)
+    lathe(p, [(0.4, 0.0), (0.2, 0.17), (0, 0.29)], "brass", 11, 0.35, 1.0, move)
+    p.box(-0.05, 0.44, -0.03, 0.05, 0.54, 0.03, "iron", tilt=move)
+    p.node("bell")
+    p = Piece()                                        # an altar slab with a cloth over it, cracked: 1.1 x 0.45
+    p.box(-0.42, 0, -0.16, 0.42, 0.36, 0.16, "grave", shade=0.85, skip="u")
+    p.box(-0.55, 0.36, -0.22, 0.55, 0.44, 0.22, "marble")
+    p.box(-0.2, 0.2, -0.228, 0.2, 0.448, 0.228, "shroud", along="z")
+    p.node("altar")
+    p = Piece()                                        # a broken pew: 1.0 along x
+    for s in (-0.45, 0.4):
+        p.box(s, 0, -0.14, s + 0.05, 0.42, 0.14, "planks", "end", along="y", shade=0.85)
+    p.box(-0.45, 0.17, -0.12, 0.45, 0.21, 0.12, "planks", "end")
+    p.box(-0.45, 0.24, -0.15, 0.45, 0.42, -0.11, "planks", "end", shade=0.95)
+    p.node("pew")
+    p = Piece()                                        # a pole with a torn black banner: 2.2" high
+    tube(p, [(0, 0, 0), (0.02, 1.1, 0), (0, 2.2, 0)], [0.03, 0.027, 0.02], "bark", 5, 1.2)
+    p.box(-0.32, 1.98, -0.015, 0.32, 2.02, 0.015, "beam", "end")
+    edge = [0.75, 0.62, 0.9, 0.66, 0.84, 0.5]
+    for k in range(5):
+        x0, x1 = -0.3 + k * 0.12, -0.3 + (k + 1) * 0.12
+        z = lambda i: 0.03 + 0.03 * math.sin(i * 2)
+        for flip in (False, True):
+            q = [(x0, 2 - edge[k], z(k) * 1.8), (x1, 2 - edge[k + 1], z(k + 1) * 1.8), (x1, 1.98, z(k + 1)), (x0, 1.98, z(k))]
+            uv = [atlas.uv("banner", *v) for v in ((k / 5, 0), ((k + 1) / 5, 0), ((k + 1) / 5, 1), (k / 5, 1))]
+            p.face(q[::-1] if flip else q, uv[::-1] if flip else uv, 0.7 if flip else 1.1)
+    p.node("banner")
+
+
+def wheel_faces(radius, spokes=8, wide=0.07):
+    """A spoked gun wheel standing in the xy plane, its middle at the origin."""
+    p = Piece()
+    n = 14
+    for k in range(n):
+        a, b = 2 * math.pi * k / n, 2 * math.pi * (k + 1) / n
+        P = lambda t, r, z: (math.cos(t) * r, math.sin(t) * r, z)
+        r0, r1, z = radius * 0.86, radius, wide / 2
+        quad(p, P(a, r1, z), P(a, r1, -z), P(b, r1, -z), P(b, r1, z), "iron", 1.0)
+        quad(p, P(a, r0, z), P(a, r1, z), P(b, r1, z), P(b, r0, z), "beam", 0.95, (0, 0.3), (0.1, 0.9))
+        quad(p, P(b, r0, -z), P(b, r1, -z), P(a, r1, -z), P(a, r0, -z), "beam", 0.8, (0, 0.3), (0.1, 0.9))
+        quad(p, P(b, r0, z), P(b, r0, -z), P(a, r0, -z), P(a, r0, z), "beam", 0.6, (0, 0.3), (0.1, 0.9))
+    for k in range(spokes // 2):
+        p.box(-radius * 0.88, -0.018, -0.018, radius * 0.88, 0.018, 0.018, "beam", tilt=turned(roll=math.pi * k / (spokes // 2) + 0.2), skip="rl")
+    lathe(p, [(-wide, 0.05), (-wide, 0.06), (wide, 0.06), (wide, 0.0)], "iron", 6, 1.0, 1.0, lambda q: (q[0], q[2], q[1]))
+    return p
+
+
+def guns():
+    w = wheel_faces(0.3)
+    w.node("wheel")
+    p = Piece()                                        # a field gun, muzzle along +x: 2.3 long, 0.75 high
+    for s in (-1, 1):
+        p.add(w, turned((0, 0.3, s * 0.3)))
+        p.box(-1.25, 0.0, s * 0.05 - 0.035, 0.05, 0.09, s * 0.05 + 0.035, "iron", tilt=turned((0, 0, 0), yaw=0) if False else (lambda q, s=s: (q[0], q[1] + max(0, (q[0] + 1.2) * 0.22), q[2] - s * (q[0]) * 0.02)))
+    p.box(-1.32, 0, -0.12, -1.16, 0.12, 0.12, "iron", shade=0.9)
+    lathe(p, [(-0.45, 0.0), (-0.45, 0.085), (-0.15, 0.09), (0.1, 0.075), (0.62, 0.05), (0.9, 0.045), (0.9, 0.06), (0.97, 0.06), (0.97, 0.025), (0.85, 0.0)], "plate", 8, 1.0, 1.0, lambda q: (q[1], 0.42 + q[0] + q[1] * 0.1, q[2]))
+    p.box(-0.36, 0.28, -0.05, 0.3, 0.36, 0.05, "iron", tilt=lambda q: (q[0], q[1] + q[0] * 0.1, q[2]))
+    p.box(0.1, 0.14, -0.26, 0.13, 0.74, 0.26, "plate", along="x", tilt=lambda q: (q[0] - (q[1] - 0.14) * 0.18, q[1], q[2]))
+    p.node("fieldgun")
+    p = Piece()                                        # a water-cooled machine gun on its tripod, muzzle +x: 0.9 long
+    tube(p, [(-0.3, 0.33, 0), (0.0, 0.35, 0)], [0.05, 0.05], "iron", 6, 0.9)
+    tube(p, [(0.0, 0.35, 0), (0.42, 0.375, 0)], [0.06, 0.06], "plate", 8, 1.05)
+    tube(p, [(0.42, 0.375, 0), (0.55, 0.385, 0)], [0.022, 0.03], "iron", 5, 1.1)
+    for x, z in ((0.3, 0.2), (0.3, -0.2), (-0.45, 0)):
+        tube(p, [(-0.02, 0.3, 0), (x, 0.0, z)], [0.022, 0.02], "iron", 4, 1.0, False)
+    p.box(-0.12, 0.0, 0.14, 0.12, 0.15, 0.3, "crate", shade=0.8)
+    p.node("machinegun")
+    p = Piece()                                        # a trench mortar on its plate, barrel up: 0.6 high
+    p.box(-0.2, 0, -0.2, 0.2, 0.05, 0.2, "plate")
+    tube(p, [(-0.08, 0.05, 0), (0.18, 0.58, 0)], [0.085, 0.08], "plate", 9, 1.0, False)
+    ring = [(0.18 + math.cos(a) * 0.07, 0.58 - math.cos(a) * 0.035, math.sin(a) * 0.075) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)]
+    p.face(ring[::-1], [atlas.uv("dark", 0.5, 0.5)] * 9, 0.6)
+    for s in (-1, 1):
+        tube(p, [(0.12, 0.45, 0), (0.33, 0.0, s * 0.17)], [0.018] * 2, "iron", 4, 1.0, False)
+    p.node("mortar")
+    p = Piece()                                        # shells stood in rows: 0.6 x 0.35
+    for i in range(5):
+        for j in range(3):
+            if (i, j) in ((4, 0), (3, 2)):
+                continue
+            m = turned((-0.24 + i * 0.12, 0, -0.12 + j * 0.12))
+            lathe(p, [(0, 0.045), (0.2, 0.045), (0.3, 0.03), (0.36, 0.0)], "brass" if (i + j) % 3 else "iron", 6, 0.95, 1.0, m)
+    p.node("shells")
+    p = Piece()                                        # stores under a tarpaulin: 0.9 x 0.6 x 0.45
+    r = random.Random(17)
+    n, m = 7, 5
+    hgt = {(i, j): (0.0 if i in (0, n) or j in (0, m) else 0.36 + (0.1 if i < 4 else -0.06) + (r.random() - 0.5) * 0.05) for i in range(n + 1) for j in range(m + 1)}
+    pt = lambda i, j: ((i / n - 0.5) * (0.9 if hgt[(i, j)] == 0 else 0.82) * (1.0 + (0.05 if (i + j) % 2 else 0)), hgt[(i, j)], (j / m - 0.5) * (0.62 if hgt[(i, j)] == 0 else 0.6) * (1 + (0.06 if (i + j) % 2 else 0)))
+    for i in range(n):
+        for j in range(m):
+            q = [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)]
+            p.face(q, [atlas.uv("canvas", a / n, b / m) for a, b in ((i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j))], [0.6 + v[1] * 1.1 for v in q])
+    for x in (-0.18, 0.2):
+        p.box(x, 0.0, -0.33, x + 0.02, 0.475, 0.33, "beam", along="z", shade=1.0, skip="lrub")
+    p.node("tarpaulin")
+    p = Piece()                                        # a limber or cart with a wheel off: 1.3 long
+    p.add(w, turned((-0.1, 0.27, 0.34), roll=0.4))
+    p.add(w, turned((0.45, 0.03, -0.62), pitch=-math.pi / 2 + 0.06))
+    tilt = turned((0, 0.2, 0), pitch=-0.3)
+    p.box(-0.55, 0.0, -0.26, 0.5, 0.05, 0.26, "planks", "end", tilt=tilt)
+    for z in (-0.26, 0.23):
+        p.box(-0.55, 0.05, z, 0.5, 0.24, z + 0.035, "planks", "end", shade=0.9, tilt=tilt)
+    p.box(-0.55, 0.05, -0.23, -0.515, 0.24, 0.23, "planks", "end", along="z", tilt=tilt)
+    p.box(0.5, 0.0, -0.04, 1.05, 0.06, 0.04, "beam", "end", tilt=turned((0, 0.18, 0), roll=-0.18))
+    p.node("cart")
+
+
+def landship():
+    """A burnt-out landship of no particular army: 4.4 long along x, 2.3 wide, 1.55 high. The tracks run right round the sides."""
+    p = Piece()
+    side = [(-2.05, 0.35), (-1.7, 0.02), (1.35, 0.02), (2.15, 0.62), (2.1, 0.86), (1.5, 1.12), (-1.2, 1.06), (-2.0, 0.72)]
+    for s in (-1, 1):
+        zo, zi = s * 1.12, s * 0.72
+        n = len(side)
+        for k in range(n):
+            (x0, y0), (x1, y1) = side[k], side[(k + 1) % n]
+            long = math.hypot(x1 - x0, y1 - y0)
+            m = max(1, round(long / 0.8))
+            for i in range(m):
+                a, b = i / m, (i + 1) / m
+                A, B = (x0 + (x1 - x0) * a, y0 + (y1 - y0) * a), (x0 + (x1 - x0) * b, y0 + (y1 - y0) * b)
+                q = [(A[0], A[1], max(zo, zi)), (A[0], A[1], min(zo, zi)), (B[0], B[1], min(zo, zi)), (B[0], B[1], max(zo, zi))]
+                p.face(q, [atlas.uv("track", *u) for u in ((0, 0), (0, 1), (long / m / 0.9, 1), (long / m / 0.9, 0))], 0.95)
+        for z, flip, sh in ((zo, s < 0, 0.95), (zi, s > 0, 0.6)):
+            pts = [(x, y, z) for x, y in side]
+            uv = [atlas.uv("plate", x / 4.4 + 0.5, y / 1.2) for x, y in side]
+            p.face(pts[::-1] if flip else pts, uv[::-1] if flip else uv, sh)
+        for x in (-1.3, -0.6, 0.1, 0.8, 1.4):          # rollers
+            lathe(p, [(0, 0.17), (0.05, 0.17), (0.05, 0.0)], "iron", 8, 0.9, 1.0, lambda q, x=x, s=s, z=zo: (x + q[0], 0.3 + q[2], z + s * q[1]) if s > 0 else (x - q[0], 0.3 + q[2], z + s * q[1]))
+        p.box(-0.55, 0.42, s * 1.12 if s > 0 else -1.4, 0.45, 0.92, 1.4 if s > 0 else -1.12, "plate", shade=0.9, tilt=lambda q, s=s: (q[0] * (0.8 if abs(q[2]) > 1.2 else 1), q[1], q[2]))
+        tube(p, [(0.1, 0.68, s * 1.35), (0.75, 0.7 + 0.1 * s, s * 1.52)], [0.07, 0.05], "iron", 6, 1.0)
+    p.box(-1.45, 0.3, -0.72, 1.55, 1.2, 0.72, "plate", shade=0.95, skip="u")
+    p.box(-1.2, 1.2, -0.52, 0.55, 1.36, 0.52, "plate", shade=1.0, skip="u")
+    p.box(0.2, 1.2, -0.42, 1.15, 1.55, 0.42, "plate", shade=1.05, skip="u", tilt=lambda q: (q[0] - (0.12 if q[0] > 0.8 and q[1] > 1.3 else 0), q[1], q[2]))
+    for z in (-0.2, 0.2):
+        quad(p, (1.055, 1.34, z + 0.12), (1.055, 1.34, z - 0.12), (1.04, 1.44, z - 0.12), (1.04, 1.44, z + 0.12), "dark")
+    # The hole that finished it, and the hatch blown open.
+    hole = [(-0.75 + math.cos(a) * (0.26 + 0.07 * math.sin(a * 3)), 1.365, math.sin(a) * (0.24 + 0.05 * math.cos(a * 4))) for a in np.linspace(0, 2 * math.pi, 11, endpoint=False)]
+    p.face(hole[::-1], [atlas.uv("dark", 0.5, 0.5)] * 11)
+    for k in range(0, 11, 2):
+        a, b, c = np.array(hole[k]), np.array(hole[(k + 1) % 11]), np.array([-0.75, 1.36, 0])
+        tip = (a + b) / 2 + ((a + b) / 2 - c) * 0.3 + (0, 0.1, 0)
+        p.face([a, b, tip], [atlas.uv("iron", *q) for q in ((0.1, 0.1), (0.3, 0.1), (0.2, 0.4))], 1.2)
+        p.face([b, a, tip], [atlas.uv("iron", *q) for q in ((0.1, 0.1), (0.3, 0.1), (0.2, 0.4))], 0.7)
+    p.box(-0.02, 0, -0.2, 0.02, 0.36, 0.2, "plate", tilt=turned((-0.2, 1.33, 0.1), roll=0.35))
+    tube(p, [(-1.5, 1.05, 0.4), (-1.9, 1.15, 0.4), (-2.0, 1.3, 0.42)], [0.06, 0.06, 0.05], "iron", 6, 0.9)
+    p.node("landship")
+
+
+def obstacles():
+    r = random.Random(23)
+    p = Piece()                                        # a hedgehog of three girders: 0.5 high
+    for yaw, pitch in ((0, 0.75), (2.1, 0.75), (4.2, 0.75)):
+        m = turned((0, 0.26, 0), yaw=yaw, roll=pitch)
+        for a, b in (((-0.38, -0.05, -0.012), (0.38, 0.05, 0.012)), ((-0.38, 0.04, -0.045), (0.38, 0.055, 0.045)), ((-0.38, -0.055, -0.045), (0.38, -0.04, 0.045))):
+            p.box(*a, *b, "iron", tilt=m, shade=1.0)
+    p.node("hedgehog")
+    p = Piece()                                        # a cheval-de-frise 1" long: a beam bristling with sharpened stakes
+    p.box(-0.5, 0.2, -0.05, 0.5, 0.3, 0.05, "beam", "end")
+    for k in range(7):
+        x, way = -0.45 + k * 0.15, 1 if k % 2 else -1
+        for s in (-1, 1):
+            tip = (x + (r.random() - 0.5) * 0.06, 0.25 + s * 0.24 * (1 if s > 0 else 1), way * s * 0.24)
+            base = np.array((x, 0.25, 0))
+            tube(p, [base, base + (np.array(tip) - base) * 0.8, tip], [0.022, 0.02, 0.003], "bark", 4, 1.2, False)
+    p.node("cheval")
+    p = Piece()                                        # a stump, split: 0.6 high
+    lathe(p, [(0, 0.3), (0.05, 0.22), (0.2, 0.17), (0.42, 0.155)], "bark", 8, lambda y: 0.7 + y[0], 1.0)
+    top = [(math.cos(a) * 0.155, 0.42, -math.sin(a) * 0.155) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+    for k in range(8):
+        a, b = top[k], top[(k + 1) % 8]
+        tip = ((a[0] + b[0]) * 0.36, 0.42 + 0.05 + 0.2 * r.random(), (a[2] + b[2]) * 0.36)
+        for tri in ((a, b, tip), (b, a, tip)):
+            p.face(tri, [atlas.uv("end", *q) for q in ((0.1, 0.1), (0.9, 0.1), (0.5, 0.9))], 1.1)
+    p.face(top, [atlas.uv("end", 0.5 + x * 3, 0.5 + z * 3) for x, _, z in top], 0.8)
+    for k in range(5):
+        a = k * 1.3 + 0.4
+        d = np.array([math.cos(a), 0, math.sin(a)])
+        tube(p, [d * 0.15 + (0, 0.14, 0), d * 0.34 + (0, 0.05, 0), d * (0.45 + 0.12 * r.random()) + (0, -0.02, 0)], [0.07, 0.05, 0.015], "bark", 4, 0.9, False)
+    p.node("stump")
+    p = Piece()                                        # a fallen trunk 1" long with stubs of limbs (stretched where it is used)
+    tube(p, [(-0.5, 0.15, 0), (0, 0.155, 0.02), (0.5, 0.13, 0)], [0.15, 0.14, 0.115], "bark", 8, 1.1, True)
+    for x, a in ((-0.2, 0.9), (0.15, 2.3), (0.33, 0.4)):
+        tube(p, [(x, 0.2, 0), (x + 0.05, 0.2 + math.sin(a) * 0.2, math.cos(a) * 0.24)], [0.045, 0.02], "bark", 4, 1.0)
+    ring = [(-0.5, 0.15 + math.sin(a) * 0.15, -math.cos(a) * 0.15) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+    p.face(ring, [atlas.uv("end", 0.5 + 0.45 * math.cos(a), 0.5 + 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)], 1.05)
+    p.node("trunk")
+    p = Piece()                                        # a slab of concrete thrown up on end, its bars out: 1.0 x 0.6 x 0.8 thick 0.14
+    p.box(-0.5, -0.07, -0.32, 0.36, 0.07, 0.32, "slab", tilt=turned((0, 0.2, 0), roll=0.36, yaw=0.0), shade=0.95)
+    for z in (-0.2, 0.0, 0.21):
+        tube(p, [turned((0, 0.2, 0), roll=0.36)(q) for q in ((0.33, 0, z), (0.48, 0.02, z), (0.58, -0.05 + 0.1 * r.random(), z + 0.05))], [0.014] * 3, "iron", 3, 1.1, False)
+    p.node("slab_fallen")
+    p = Piece()                                        # a signboard at a crossing, nothing legible: 0.9 high
+    p.box(-0.03, 0, -0.03, 0.03, 0.85, 0.03, "beam", "end", along="y")
+    for y, a, l in ((0.68, 0.12, 0.3), (0.52, -0.1, 0.26)):
+        p.box(-l * 0.3, -0.055, 0.03, l, 0.055, 0.055, "planks", "end", tilt=turned((0, y, 0), roll=a))
+    p.node("sign")
+    p = Piece()                                        # sleepers and rails, 1" of track along x, 0.7 wide
+    for x in (-0.36, -0.02, 0.32):
+        p.box(x, 0, -0.35, x + 0.12, 0.035, 0.35, "beam", "end", along="z", shade=0.8, skip="u")
+    for z in (-0.22, 0.19):
+        p.box(-0.5, 0.035, z, 0.5, 0.085, z + 0.035, "iron", skip="rlu", shade=1.15)
+    p.node("rails")
+
+
+def craters():
+    """A shell hole, 2" across (scaled to size), rim 1 high: thrown-up lip, clay sides, black middle. Its floor is the ground."""
+    r = random.Random(88)
+    p = Piece()
+    n = 18
+    prof = [(0.0, 0.03), (0.3, 0.05), (0.5, 0.34), (0.64, 0.98), (0.78, 0.55), (0.97, 0.0)]
+    jag = {(i, k): (r.random(), r.random()) for i in range(len(prof)) for k in range(n)}
+
+    def pt(i, k):
+        k %= n
+        rad, y = prof[i]
+        a = 2 * math.pi * (k + (0.5 if i % 2 else 0)) / n
+        j, m = jag[(i, k)]
+        rad *= 1 + ((j - 0.5) * 0.13 if 0 < i < 5 else -0.14 * j if i == 5 else 0)
+        y *= 0.72 + 0.28 * m
+        return (math.cos(a) * rad, y, -math.sin(a) * rad)
+    lit = [0.6, 0.7, 0.85, 1.25, 1.1, 0.8]
+    for i in range(len(prof) - 1):
+        for k in range(n):
+            q = [pt(i, k), pt(i, k + 1), pt(i + 1, k + 1), pt(i + 1, k)] if i else [pt(0, k), pt(1, k), pt(1, k + 1)]
+            sh = [lit[i], lit[i], lit[i + 1], lit[i + 1]] if i else [lit[0], lit[1], lit[1]]
+            q, sh = (q[::-1], sh[::-1]) if i else (q, sh)
+            if i:
+                q, sh = [pt(i + 1, k), pt(i + 1, k + 1), pt(i, k + 1), pt(i, k)], [lit[i + 1]] * 2 + [lit[i]] * 2
+            else:
+                q, sh = [pt(1, k), pt(1, k + 1), (0, prof[0][1], 0)], [lit[1], lit[1], lit[0]]
+            p.face(q, [atlas.uv("crater", v[0] / 2 + 0.5, 0.5 - v[2] / 2) for v in q], sh, True)
+    p.node("crater")
+    p = Piece()                                        # standing water: a ragged disc 2" across, laid flat (dress.ts gives it its own shine)
+    ring = [(math.cos(2 * math.pi * k / 16) * (0.86 + 0.14 * r.random()), 0, -math.sin(2 * math.pi * k / 16) * (0.86 + 0.14 * r.random())) for k in range(16)]
+    p.face(ring, [atlas.uv("dark", 0.5, 0.5)] * 16)
+    p.node("pool")
+
+
+def trenchwork():
+    p = Piece()                                        # a dugout's mouth, 1.0 wide, 1" high: props, lintel, steps going down in the dark
+    quad(p, (-0.32, 0, 0.004), (0.32, 0, 0.004), (0.32, 0.86, 0.004), (-0.32, 0.86, 0.004), "dark")
+    for x in (-0.42, 0.3):
+        p.box(x, 0, 0, x + 0.12, 0.88, 0.1, "beam", "end", along="y")
+    p.box(-0.5, 0.86, 0, 0.5, 0.98, 0.12, "beam", "end")
+    for k in range(3):
+        p.box(-0.3, 0.0, 0.0, 0.3, 0.1 + 0.0 * k, 0.05, "planks", shade=0.6 - 0.15 * k) if k == 0 else None
+    p.box(0.02, 0.0, 0.0, 0.3, 0.8, 0.035, "canvas", along="z", shade=0.8, tilt=lambda q: (q[0] + (0.8 - q[1]) * 0.12, q[1], q[2] + (0.8 - q[1]) * 0.05))
+    p.node("dugout")
+    p = Piece()                                        # a prop against a trench side: 1" high
+    p.box(-0.05, 0, 0.0, 0.05, 1.0, 0.08, "beam", "end", along="y", skip="b")
+    p.node("prop")
+    p = Piece()                                        # a tent-peg row of screw stakes and strung wire, 1" along x, 0.4 high
+    for k in range(3):
+        a, b = (-0.5, 0.36, 0.0), (0.5, 0.36, 0.0)
+        y = (0.12, 0.25, 0.37)[k]
+        tube(p, [(-0.5, y, 0.0), (0.0, y - 0.03, 0.02 * (k - 1)), (0.5, y, 0.0)], [0.008] * 3, "iron", 3, 1.4, False)
+        for x in (-0.36, -0.12, 0.13, 0.37):
+            for d in ((0.03, 0.035, 0), (0.0, 0.035, 0.03)):
+                c = np.array((x + 0.04 * k, y - 0.015, 0.0))
+                p.face([c + d, c - d, c + (0.012, 0, 0.012)], [atlas.uv("iron", *q) for q in ((0.2, 0.2), (0.4, 0.2), (0.3, 0.4))], 1.4)
+                p.face([c - d, c + d, c - (0.012, 0, 0.012)], [atlas.uv("iron", *q) for q in ((0.2, 0.2), (0.4, 0.2), (0.3, 0.4))], 1.4)
+    p.node("wire_strands")
+
+
+def small_bag():
+    """A sandbag for the long rows: fewer sides than bag_0, the same size."""
+    r = random.Random(5)
+    p = Piece()
+    around = 6
+    s_at, fat = [-1, -0.72, 0.72, 1], [0.5, 1.0, 0.96, 0.46]
+    grid = []
+    for s, f in zip(s_at, fat):
+        ring = []
+        for k in range(around):
+            t = (k + 0.5) / around * 2 * math.pi
+            sq = lambda v: math.copysign(abs(v) ** 0.6, v)
+            ring.append((s * 0.295, 0.112 * f * sq(math.sin(t)) + (r.random() - 0.5) * 0.012, 0.15 * f ** 0.5 * sq(math.cos(t))))
+        grid.append(ring)
+    for i in range(3):
+        for k in range(around):
+            m = (k + 1) % around
+            q = [grid[i][k], grid[i + 1][k], grid[i + 1][m], grid[i][m]]
+            uv = [atlas.uv("bag", *v) for v in ((i / 3, k / around), ((i + 1) / 3, k / around), ((i + 1) / 3, (k + 1) / around), (i / 3, (k + 1) / around))]
+            p.face(q, uv, [min(1.15, 0.85 + v[1] * 2.6) for v in q], True)
+    for ring in (grid[0], grid[-1][::-1]):
+        p.face(ring, [atlas.uv("bag", 0.03, 0.3 + 0.03 * k) for k in range(around)], 0.6, True)
+    p.node("bag_2")
+
+
+def camp():
+    """More of what an army and a dead village leave: shelter, fire, water, the machinery of both."""
+    r = random.Random(131)
+    p = Piece()                                        # a well with its windlass, 0.6 across, 1.0 high
+    for row in range(3):
+        for k in range(9):
+            a = 2 * math.pi * (k + 0.5 * (row % 2)) / 9
+            p.box(-0.1, 0, -0.045, 0.1, 0.105, 0.045, "stone", shade=0.8 + 0.25 * r.random(), skip="u", tilt=turned((math.sin(a) * 0.25, row * 0.11, math.cos(a) * 0.25), yaw=a))
+    p.face([(math.cos(a) * 0.21, 0.2, -math.sin(a) * 0.21) for a in np.linspace(0, 2 * math.pi, 9, endpoint=False)], [atlas.uv("dark", 0.5, 0.5)] * 9)
+    for s in (-1, 1):
+        p.box(s * 0.28 - 0.03, 0, -0.03, s * 0.28 + 0.03, 0.92, 0.03, "beam", "end", along="y")
+        p.box(-0.36, -0.015, 0, 0.36, 0.015, 0.24, "planks", shade=0.9, tilt=turned((0, 0.98, 0), pitch=s * 0.6) if s > 0 else (lambda q: turned((0, 0.98, 0), pitch=-0.6)((q[0], q[1], -q[2]))))
+    tube(p, [(-0.3, 0.72, 0), (0.3, 0.72, 0)], [0.035, 0.035], "bark", 5, 1.1)
+    p.node("well")
+    p = Piece()                                        # a brazier of coals on three legs, 0.4 high
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        tube(p, [(math.cos(a) * 0.16, 0, math.sin(a) * 0.16), (math.cos(a) * 0.09, 0.2, math.sin(a) * 0.09)], [0.014, 0.014], "iron", 4, 1, False)
+    lathe(p, [(0.14, 0.09), (0.32, 0.15)], "iron", 8, 0.85)
+    lathe(p, [(0.32, 0.145), (0.16, 0.085)], "iron", 8, 0.5)
+    for k in range(9):
+        a, d = r.random() * 6.28, r.random() * 0.1
+        p.box(-0.032, 0, -0.03, 0.032, 0.05, 0.03, "ember" if k % 3 else "flame", shade=1.0, skip="u", tilt=turned((math.cos(a) * d, 0.27 + r.random() * 0.03, math.sin(a) * d), yaw=a, roll=r.random() * 0.5))
+    p.node("brazier")
+    p = Piece()                                        # a ridge tent of patched canvas, half down: 1.0 x 0.8 x 0.62
+    n = 5
+    for s in (-1, 1):
+        for k in range(n):
+            x0, x1 = -0.5 + k / n, -0.5 + (k + 1) / n
+            sag = lambda x: 0.6 - 0.16 * (1 - (2 * x) ** 2) - (0.16 if x > 0.3 else 0)
+            out = lambda x: 0.36 + 0.05 * math.sin(x * 17)
+            q = [(x0, 0, s * out(x0)), (x1, 0, s * out(x1)), (x1, sag(x1), 0), (x0, sag(x0), 0)]
+            uv = [(k / n, 0), ((k + 1) / n, 0), ((k + 1) / n, 1), (k / n, 1)]
+            p.face(q if s > 0 else q[::-1], [atlas.uv("canvas", *u) for u in (uv if s > 0 else uv[::-1])], [0.75, 0.75, 1.1, 1.1] if s > 0 else [1.1, 1.1, 0.75, 0.75])
+    p.face([(-0.499, 0, 0.36), (-0.499, 0.6, 0), (-0.499, 0, -0.36)], [atlas.uv("dark", 0.5, 0.5)] * 3)
+    tube(p, [(-0.51, 0, 0), (-0.51, 0.62, 0)], [0.02, 0.02], "bark", 4, 1.1)
+    p.node("tent")
+    p = Piece()                                        # an iron cage hung on a gibbet, somebody still in it: 1.35 high
+    p.box(-0.35, 0, -0.04, -0.27, 1.32, 0.04, "beam", "end", along="y")
+    p.box(-0.35, 1.24, -0.035, 0.14, 1.31, 0.035, "beam", "end")
+    p.box(-0.17, -0.025, -0.025, 0.17, 0.025, 0.025, "beam", "end", tilt=turned((-0.2, 1.12, 0), roll=0.78))
+    for k in range(6):
+        a = 2 * math.pi * k / 6
+        tube(p, [(0.05, 1.12, 0), (0.05 + math.cos(a) * 0.13, 1.0, math.sin(a) * 0.13), (0.05 + math.cos(a) * 0.14, 0.62, math.sin(a) * 0.14), (0.05, 0.5, 0)], [0.011] * 4, "iron", 3, 1.1, False)
+    p.box(0.04, 1.1, -0.008, 0.06, 1.26, 0.008, "iron", along="y")
+    p.add(skull_faces(), turned((0.05, 0.8, 0.01), yaw=0.3, roll=0.25, scale=0.7))
+    for k in range(4):
+        p.box(-0.09, 0, -0.012, 0.09, 0.024, 0.012, "bone", shade=0.95, tilt=turned((0.05, 0.62 + k * 0.035, 0), yaw=k * 1.1, roll=0.3 * (k % 2)))
+    p.node("gibbet")
+    p = Piece()                                        # a wayside cross of rough timber, leaning: 1.3 high
+    lean = turned((0, 0, 0), roll=0.07)
+    p.box(-0.05, 0, -0.045, 0.05, 1.3, 0.045, "beam", "end", along="y", tilt=lean)
+    p.box(-0.34, 0.86, -0.05, 0.34, 0.95, 0.05, "beam", "end", tilt=lean)
+    for k in range(5):
+        a = 1.2 * k
+        stone_faces(p, [[(q[0] * 0.16 + math.cos(a) * 0.13, q[1] * 0.12, q[2] * 0.16 + math.sin(a) * 0.13) for q in f] for f in lump(0.5, 900 + k, (1, 0.8, 0.9), 0.3, 1, 0.3)], "rock", 0.045, 0.9)
+    for k in range(4):                                 # wire wound round it
+        lathe(p, [(0.5 + k * 0.07, 0.078), (0.512 + k * 0.07, 0.078)], "iron", 5, 1.2, 1.0, lean)
+    p.node("cross_wayside")
+    p = Piece()                                        # part of a roof that came down whole: rafters under slates, 1.0 x 1.0, 0.5 high
+    slope = turned((0, 0.02, 0.5), pitch=0.46)
+    for i in range(4):
+        for j in range(4):
+            if (i, j) in ((3, 3), (0, 3), (3, 2)):
+                continue
+            quad(p, *[slope((x, 0.03, z)) for x, z in ((-0.5 + i / 4, -j / 4), (-0.5 + (i + 1) / 4, -j / 4), (-0.5 + (i + 1) / 4, -(j + 1) / 4), (-0.5 + i / 4, -(j + 1) / 4))], "slates", 1.15, (i / 4, (i + 1) / 4), (j / 4, (j + 1) / 4))
+    for x in (-0.44, -0.12, 0.2, 0.44):
+        p.box(x - 0.03, -0.03, -1.04, x + 0.03, 0.025, 0.0, "beam", "end", along="z", shade=0.85, tilt=slope)
+    for z in (-0.3, -0.78):
+        p.box(-0.5, 0.0, z, 0.5, 0.028, z + 0.05, "beam", "end", shade=0.8, tilt=slope)
+    p.node("roof_fallen")
+    p = Piece()                                        # steps going up to nothing: 0.6 wide, 0.9 long along x, 0.7 high
+    for k in range(5):
+        p.box(-0.45 + k * 0.18, 0, -0.3 + 0.03 * (k == 3), 0.45 - 0.1 * (k == 4), 0.14 * (k + 1), 0.3 - 0.06 * (k == 4), "stone", shade=0.8 + 0.06 * k, skip="u")
+    p.node("steps")
+    p = Piece()                                        # a chimney stack left standing: 0.42 across, 2" high and a pot
+    for k in range(8):
+        y, w = k * 0.25, 0.21 - (0.03 if k > 2 else 0)
+        p.box(-w, y, -w * 0.8, w, y + 0.25, w * 0.8, "raw", shade=0.75 + 0.08 * (k % 3), skip="u")
+    p.box(-0.23, 1.75, -0.19, 0.23, 1.83, 0.19, "stone")
+    p.box(-0.12, 0.02, 0.14, 0.12, 0.42, 0.172, "dark", skip="b")
+    lathe(p, [(2.0, 0.075), (2.22, 0.06)], "brass", 7, 0.8)
+    p.node("chimney")
+    p = Piece()                                        # railway wheels on an axle, for the wagons: gauge 1.2 along z, 0.5 across
+    for s in (-1, 1):
+        lathe(p, [(0, 0.0), (0, 0.23), (0.03, 0.23), (0.03, 0.26), (0.05, 0.26), (0.05, 0.06), (0.09, 0.05), (0.09, 0.0)], "iron", 12, 1.05, 1.0, lambda q, s=s: (q[0], 0.26 + q[2] * s, s * (0.6 + q[1])))
+    tube(p, [(0, 0.26, -0.6), (0, 0.26, 0.6)], [0.04, 0.04], "iron", 6, 0.8, False)
+    p.node("bogie")
+    p = Piece()                                        # split logs stacked between stakes: 0.9 x 0.4 x 0.4
+    for row, n in enumerate((4, 3, 2)):
+        for k in range(n):
+            z, y, q = (k - (n - 1) / 2) * 0.125, 0.065 + row * 0.11, 0.064
+            tube(p, [(-0.44 + 0.04 * r.random(), y, z), (0.44 - 0.04 * r.random(), y, z)], [q, q * 0.93], "bark", 6, 1.15, True)
+            ring = [(-0.42, y + math.sin(a) * q * 0.95, z - math.cos(a) * q * 0.95) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)]
+            p.face(ring, [atlas.uv("end", 0.5 + 0.45 * math.cos(a), 0.5 + 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 6, endpoint=False)], 1.0)
+    p.node("logpile")
+    p = Piece()                                        # an iron bedstead, sprung: 0.45 x 1.0 along z
+    for z, h in ((-0.48, 0.45), (0.48, 0.32)):
+        for x in (-0.2, -0.07, 0.07, 0.2):
+            p.box(x - 0.012, 0 if abs(x) > 0.1 else 0.14, z - 0.012, x + 0.012, h, z + 0.012, "iron", along="y", skip="tu", shade=1.15)
+        p.box(-0.21, h - 0.02, z - 0.015, 0.21, h + 0.01, z + 0.015, "iron", shade=1.2)
+    p.box(-0.2, 0.13, -0.48, 0.2, 0.2, 0.46, "shroud", along="z", tilt=lambda q: (q[0], q[1] - 0.05 * (1 - (q[0] / 0.2) ** 2), q[2]))
+    p.node("bedstead")
+
+
+def beyond():
+    """The big things on the skyline: made at the size of a figure's world, scaled up where they stand."""
+    r = random.Random(151)
+    p = Piece()                                        # a telegraph pole, 5" high, a wire or two hanging
+    tube(p, [(0, 0, 0), (0.05, 2.5, 0), (0.02, 5, 0)], [0.09, 0.08, 0.06], "bark", 6, 1.1)
+    for y, l in ((4.6, 0.7), (4.2, 0.55)):
+        p.box(-l, y, -0.05, l, y + 0.1, 0.05, "beam", "end", tilt=lambda q, y=y: (q[0], q[1] + (0.12 * q[0] if y < 4.5 else 0), q[2]))
+        for x in (-0.9, -0.45, 0.45, 0.9):
+            p.box(x * l - 0.03, y + 0.1, -0.03, x * l + 0.03, y + 0.21, 0.03, "marble", along="y", skip="u")
+    tube(p, [(0.63, 4.75, 0), (0.9, 3.0, 0.2), (1.4, 0.05, 0.5)], [0.012] * 3, "iron", 3, 0.8, False)
+    p.node("pole")
+    p = Piece()                                        # a crashed biplane, nose down, tail up: 5 across the wings
+    down = turned((0, 0.95, 0), roll=-0.42, yaw=0.0)
+    body = [(-2.2, 0.08), (-1.2, 0.2), (0.2, 0.3), (1.0, 0.33), (1.35, 0.26), (1.4, 0.0)]
+    lathe(p, body, "canvas", 8, 1.05, 1.0, lambda q: down((q[1], q[0], q[2])))
+    for y, a in ((-0.22, 0.05), (0.62, -0.03)):
+        for s in (-1, 1):
+            if y > 0 and s < 0:
+                long, sag = 1.5, 0.5                   # one top wing has folded
+            else:
+                long, sag = 2.4, 0.04
+            pts = [(0.75, y, 0), (0.75, y - sag, s * long), (0.05, y - sag, s * long), (-0.05, y, 0)]
+            m = [down(q) for q in pts]
+            order = m if s < 0 else m[::-1]
+            uv = [atlas.uv("shroud", *u) for u in ((0, 0), (0, 1), (1, 1), (1, 0))]
+            uv = uv if s < 0 else uv[::-1]
+            p.face(order[::-1], uv[::-1], 1.0)
+            p.face([(q[0], q[1] - 0.04, q[2]) for q in order], uv, 0.6)
+            for k in range(1, 4):                      # ribs showing through the cloth
+                z = s * long * k / 4
+                p.box(-0.04, -0.03, -0.02, 0.76, 0.03, 0.02, "beam", shade=0.8, tilt=lambda q, z=z, y=y, sag=sag, long=long: down((q[0], q[1] + y - sag * abs(z) / long, q[2] + z)))
+    for z in (-1.4, 1.4):
+        for x in (0.1, 0.65):
+            tube(p, [down((x, -0.22, z)), down((x, 0.6 - (0.45 if z < 0 else 0.02), z))], [0.025, 0.025], "beam", 4, 0.9, False)
+    for pts in ([(-2.2, 0.05, 0), (-1.75, 0.1, 0), (-1.9, 0.75, 0), (-2.35, 0.65, 0)], [(-1.75, 0.08, -0.7), (-1.75, 0.08, 0.7), (-2.2, 0.08, 0.6), (-2.2, 0.08, -0.6)]):
+        m = [down(q) for q in pts]
+        for f in (m, m[::-1]):
+            p.face(f, [atlas.uv("banner", *u) for u in ((0, 0), (1, 0), (1, 1), (0, 1))], 1.3)
+    p.box(1.38, -0.85, -0.05, 1.44, 0.75, 0.05, "beam", "end", along="y", tilt=down)
+    w = wheel_faces(0.27, 6, 0.06)
+    for s in (-1, 1):
+        p.add(w, lambda q, s=s: down((q[0] + 0.85, q[1] - 0.75, q[2] + s * 0.5)))
+        tube(p, [down((0.85, -0.75, s * 0.5)), down((0.6, -0.25, s * 0.2))], [0.03, 0.03], "iron", 4, 1, False)
+    p.node("biplane")
+    p = Piece()                                        # a four-sided spire, its slates half gone: 2 across, 5 high
+    n = 8
+    for side in range(4):
+        m = turned((0, 0, 0), yaw=side * math.pi / 2)
+        for k in range(n):
+            a, b = 1 - k / n * 0.96, 1 - (k + 1) / n * 0.96
+            for j in range(4):
+                if r.random() < 0.14 + 0.05 * k * (side == 1):
+                    continue
+                s0, s1 = j / 2 - 1, (j + 1) / 2 - 1
+                quad(p, *[m(q) for q in ((s0 * a, k * 5 / n, a), (s1 * a, k * 5 / n, a), (s1 * b, (k + 1) * 5 / n, b), (s0 * b, (k + 1) * 5 / n, b))], "slates", 1.1 - 0.1 * (side % 2))
+        for k in range(n):                             # the timbers inside show where they are gone
+            a, b = (1 - k / n * 0.96) * 0.95, (1 - (k + 1) / n * 0.96) * 0.95
+            quad(p, *[m(q) for q in ((-a, k * 5 / n, a), (a, k * 5 / n, a), (b, (k + 1) * 5 / n, b), (-b, (k + 1) * 5 / n, b))], "dark" if k % 2 else "beam", 0.45)
+    p.box(-0.04, 4.9, -0.04, 0.04, 5.9, 0.04, "iron", along="y")
+    p.box(-0.26, 5.45, -0.03, 0.26, 5.53, 0.03, "iron")
+    p.node("spire")
+    p = Piece()                                        # a water tank on a trestle: 5.4 high
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            tube(p, [(sx * 0.95, 0, sz * 0.95), (sx * 0.62, 3.6, sz * 0.62)], [0.09, 0.075], "bark", 5, 1.1, False)
+    for y in (1.1, 2.3, 3.45):
+        k = 0.95 - 0.33 * y / 3.6
+        for a in range(4):
+            m = turned((0, y, 0), yaw=a * math.pi / 2)
+            p.box(-k, -0.05, k - 0.04, k, 0.05, k + 0.04, "beam", "end", tilt=m, shade=0.9)
+            if y < 3:
+                p.box(-k * 1.15, -0.035, k - 0.05, k * 1.15, 0.035, k, "beam", "end", tilt=lambda q, m=m, a=a: m((q[0], q[1] + q[0] * 0.55 * (1 if a % 2 else -1) + 0.55, q[2] - 0.05)), shade=0.8)
+    lathe(p, [(3.6, 0.0), (3.6, 0.95), (4.15, 0.98), (4.75, 0.95)], "barrel", 14, 1.0, 1.0, wrap=3)
+    lathe(p, [(4.75, 1.08), (5.35, 0.0)], "slates", 14, 1.05, 1.0, wrap=3)
+    for k in range(3):
+        a = 0.6 + 0.12 * k
+        p.box(-0.09, 0, 0.0, 0.09, 0.25, 0.03, "dark", tilt=turned((math.sin(a) * 0.96, 3.75 + k * 0.17, math.cos(a) * 0.96), yaw=a, roll=0.3))
+    p.node("tank")
+    p = Piece()                                        # a windmill's cap and sails, for a tower 1.0 across: sails 4 long, torn
+    lathe(p, [(0, 0.62), (0.3, 0.58), (0.62, 0.32), (0.75, 0.0)], "slates", 10, 1.0, 1.0, wrap=2)
+    tube(p, [(0, 0.25, 0.2), (0, 0.3, 0.95)], [0.08, 0.07], "bark", 6, 1.0)
+    for k in range(4):
+        m = turned((0, 0.3, 0.86), roll=k * math.pi / 2 + 0.35)
+        long = 2.1 if k != 2 else 1.0
+        p.box(0, -0.035, -0.03, long, 0.035, 0.03, "beam", "end", tilt=m)
+        for j in range(3, int(long * 6)):
+            p.box(j / 6 - 0.012, -0.02, -0.012, j / 6 + 0.012, 0.42, 0.012, "beam", along="y", tilt=m, shade=0.8, skip="tu")
+        if k in (0, 3):
+            quad(p, *[m(q) for q in ((0.5, 0, 0.02), (1.3, 0, 0.02), (1.2, 0.4, 0.02), (0.5, 0.4, 0.02))], "shroud", 1.0)
+            quad(p, *[m(q) for q in ((0.5, 0.4, 0.01), (1.2, 0.4, 0.01), (1.3, 0, 0.01), (0.5, 0, 0.01))], "shroud", 0.7)
+    p.node("sails")
+    p = Piece()                                        # a searchlight on its carriage: 1.1 high
+    p.box(-0.35, 0.18, -0.25, 0.35, 0.26, 0.25, "plate")
+    for sx in (-1, 1):
+        p.add(wheel_faces(0.17, 6, 0.05), turned((sx * 0.25, 0.17, 0.28)))
+        p.add(wheel_faces(0.17, 6, 0.05), turned((sx * 0.25, 0.17, -0.28)))
+        p.box(sx * 0.3 - 0.02, 0.26, -0.04, sx * 0.3 + 0.02, 0.75, 0.04, "iron", along="y")
+    lathe(p, [(-0.2, 0.0), (-0.2, 0.22), (0.18, 0.28), (0.18, 0.24), (0.1, 0.0)], "iron", 12, 1.0, 1.0, lambda q: turned((0, 0.75, 0), pitch=-0.5)((q[0], q[2], q[1])))
+    p.node("searchlight")
+
+
+other_walls()
+coverings()
+for i, seed in enumerate((511, 512)):
+    rough_patch(f"torn_{i}", seed, "churned")
+for name in ("snow", "ash", "soot"):                  # a torn sheet of what the sky laid, for flat floors
+    rough_patch(f"drift_{name}", 520, name)
+parapets()
+graves()
+bones()
+holy()
+guns()
+landship()
+obstacles()
+craters()
+trenchwork()
+small_bag()
+camp()
+beyond()
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(OUT), export_format="GLB", export_yup=True, export_apply=True, export_animations=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False, export_image_format="AUTO", export_materials="EXPORT")

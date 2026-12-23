@@ -57,11 +57,38 @@ occlusion 42, tone, vignette and grain 40. The phone tier keeps only the first.
 
 ## Terrain kit
 
-Ruins, sandbags, broken ground, towers, and the near ruins and dead trees round the table are modelled pieces from
-`client/assets/terrain/kit.glb` (both graphics modes). `tools/art/make_terrain.py` builds it in Blender (bpy 5.1) and
-paints its textures; `web/src/kit.ts` loads it and joins what is placed into one mesh a terrain piece; `web/src/dress.ts`
-places it. Decoration only: pieces stay inside the rules' footprint and height (as before, a tower's rail and ladder and
-the wire on low ground stand a little higher), and the pointer still lands on the same unseen boxes. Posts of sandbags are
-hollow, because models in Cover stand on the ground. If the file does not load, the plain boxes are drawn.
+Everything on and round the table is put together from the named shapes of `client/assets/terrain/kit.glb` (both graphics
+modes), modelled and painted by `tools/art/make_terrain.py` (bpy 5.1). After rebuilding it, delete
+`web/.assets-cache/terrain/kit.glb` so `prepare.mjs` copies the new one. If the file does not load, plain boxes are drawn
+(`dress.ts`).
 
-After rebuilding the kit, delete `web/.assets-cache/terrain/kit.glb` so `prepare.mjs` copies the new one.
+- `sets.ts`: the ways a piece can be built, by class: 11 walls, 15 covers, 8 low floors, 10 rough grounds, 7 trenches,
+  9 towers, 8 platforms, 6 smokes. A set fills any footprint, L shapes too (`site.ts` finds the open sides and lays rows along
+  them). Its `fits` may prefer a piece by its id (`grave-2` likes the graveyard); a new set only needs a new entry.
+- `build.ts`: picks a set for every piece from its id and the table's layout, so both players and every redraw see the
+  same table, and neighbours differ. Trenches that meet are
+  lined as one, with no wall between. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
+  smoke's points.
+- `theme.ts`: a table is mud, flooded, ash, snow or scorched, also from its layout: ground, what lies on things, haze,
+  sky, rain or snow. Water, snow and ash are decoration, never terrain. Classic is always mud.
+- `scenery.ts`: the shelled country behind and beside the table; the front stays low so the view is open.
+
+Decoration only: every piece stays inside the rules' footprint and height (a ladder, a wire belt and smoke stand a
+little higher, `spare` in `build.ts`), and the pointer still lands on the same unseen boxes. Posts in Cover are open
+inside, with a floor and stores, because models in Cover stand on the ground.
+
+`node tools/web/terrain-check.mjs` dresses every map in `content/maps` and six made-up tables and checks footprint,
+height and repeatability; `--maps <folder>` adds generated ones, `--shots <folder>` (with `--close`, `--turn`) takes
+pictures, `--classic` draws Classic.
+
+What a frame costs (High, the whole table in view, 2026-12-23; the sun's shadow, redrawn only when something moves,
+doubles the triangles). Before is the same check on the old dressing code.
+
+| Table | Draw calls before | after | Triangles before | after |
+|---|---|---|---|---|
+| ruined-village (9 pieces) | 67 | 36 | 180,000 | 191,000 |
+| trench-warfare (11) | 56 | 39 | 146,000 | 204,000 |
+| great-war (12) | 54 | 40 | 132,000 | 212,000 |
+| supply-raid (9) | 62 | 36 | 187,000 | 220,000 |
+| made-3 (36) | 117 | 39 | 321,000 | 275,000 |
+| made-6 (36) | 117 | 38 | 318,000 | 300,000 |

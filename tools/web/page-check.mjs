@@ -65,8 +65,9 @@ try {
       const n = v.scene.models.filter(m => m.seat === (v.seat === 'A' ? 'one' : 'two')).length;
       const s = await screenOf(zone.x0 + zone.width / 2, 18 + 3 * (n % 2 ? 1 : -1) * Math.ceil(n / 2));
       await page.mouse.move(s.x, s.y); await page.waitForTimeout(700);
-      await page.mouse.click(s.x, s.y); await page.waitForTimeout(1000);
-      const w = await view();
+      await page.mouse.click(s.x, s.y);
+      let w = await view();
+      for (let i = 0; i < 60 && w.scene.models.length <= v.scene.models.length; i++) { await page.waitForTimeout(250); w = await view(); }   // software drawing on a busy machine is slow
       if (w.scene.models.length > v.scene.models.length) placed++; else break;
     }
     check('every model is placed by clicking the table', placed >= 6, `${placed} placed`);
@@ -87,8 +88,8 @@ try {
       const t = await screenOf(mine.x + (mine.x < 18 ? 3 : -3), mine.y); await page.mouse.move(t.x, t.y); await page.waitForTimeout(250);
       v = await view();
       check('the Move preview shows a legal path', v.mode === 'Move' && v.preview && v.preview.legal, JSON.stringify(v.preview && v.preview.legal));
-      await page.mouse.click(t.x, t.y); await page.waitForTimeout(600);
-      v = await view();
+      await page.mouse.click(t.x, t.y);
+      for (let i = 0; i < 60; i++) { await page.waitForTimeout(250); v = await view(); if (v.activation) break; }
       check('the click sends the move and the activation starts', /Move/.test(v.activation ?? '') , v.activation);
       check('the log shows the new events with dice', (await page.evaluate(() => document.querySelectorAll('#log .die').length)) > 0);
     } else check('a unit is ready to activate', false, v.status);
