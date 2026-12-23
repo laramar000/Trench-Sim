@@ -5,7 +5,7 @@ namespace Sim;
 
 // The computer player's arithmetic: the exact chances of the rules' own rolls (2D6 plus or minus dice, keeping the best or
 // worst two) and what a hit is worth. The dice pools come from Rules.Core's AttackDice; nothing here decides a rule.
-internal static class Odds
+public static class Odds
 {
     private const int MaxNet = 4;
 

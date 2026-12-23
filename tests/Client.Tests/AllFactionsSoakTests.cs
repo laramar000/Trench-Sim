@@ -7,7 +7,7 @@ namespace Client.Tests;
 // A wide pass over every faction list: each unit entry (in every variant) is made legal with the first kit that does
 // it, alone and with each of its upgrades, turned into the engine's profile by MatchReadiness, and played by the bot in
 // matches between every pair of factions. The Runner checks the rules, invariants and replay of every match.
-public class AllFactionsSoakTests
+public class AllFactionsSoakTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static Dictionary<string, List<ModelProfile>> PlayableProfiles(out List<string> unplayed)
     {
@@ -196,5 +196,32 @@ public class AllFactionsSoakTests
             }
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
+    }
+
+    // The computer player with real rosters: Great War (every model has its price) and random battlefields in turn, against
+    // the plain bot. Every match ends, and it takes out clearly more than it loses.
+    [Fact]
+    public void TheComputerPlaysEveryFaction()
+    {
+        var byFaction = PlayableProfiles(out _);
+        var template = Content.Load(Content.MeleePath());
+        var great = MapFiles.Load(Path.Combine(MapFiles.FolderNextTo(Content.MeleePath()), ScenarioSetups.GreatWarMap + ".json"));
+        var factions = RosterBuilder.ShippedFactions;
+        int won = 0, lost = 0;
+        for (var n = 0; n < 18; n++)
+        {
+            var map = n % 2 == 0 ? great : MapGenerator.Generate(MapBattlefields.Kinds[n / 2 % MapBattlefields.Kinds.Length], 700 + n);
+            var warbands = template.Select((w, wi) =>
+            {
+                var pool = byFaction[wi == 0 ? factions[n % factions.Count] : factions[(n + 1 + n / factions.Count) % factions.Count]];
+                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + n + wi) % pool.Count] })] };
+            }).ToList();
+            var setup = ScenarioSetups.DefinitionFor(map)!.Setup(map.ToScenario(), map.ArchetypeKind, warbands.Select((w, wi) => new SetupModel(new ModelId($"m{wi}"), (Seat)wi, w.Models[0].Profile))); // Runner seats the real ones
+            var score = Duel.Play(map.Id, setup, warbands, 1, n);
+            Assert.Empty(score.Unfinished);
+            (won, lost) = (won + score.Won, lost + score.Lost);
+        }
+        output.WriteLine($"won {won}, lost {lost}");
+        Assert.True(won >= 2 * lost, $"won {won}, lost {lost}");
     }
 }
