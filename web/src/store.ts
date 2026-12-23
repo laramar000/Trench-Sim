@@ -116,3 +116,13 @@ export const highGraphics = (): boolean => {
 export const weatherOn = (high: boolean): boolean => { const v = read('trenches.weather'); return v ? v === 'on' : high; };
 export const setWeatherOn = (on: boolean): void => write('trenches.weather', on ? 'on' : 'off');
 export const setHighGraphics = (on: boolean): void => write('trenches.graphics', on ? 'high' : 'classic');
+
+// Campaigns, each as the engine's own text (docs/campaign.md), by a key of the page's.
+export function savedCampaigns(): Record<string, string> {
+  try { return JSON.parse(read('trenches.campaigns') ?? '{}') as Record<string, string>; } catch { return {}; }
+}
+export function saveCampaign(key: string, text: string | null): void {
+  const all = savedCampaigns();
+  if (text === null) delete all[key]; else all[key] = text;
+  write('trenches.campaigns', JSON.stringify(all));
+}

@@ -32,6 +32,11 @@ public sealed class RosterBuilder
     // take it) and how many guns it could go on.
     public sealed record AmmoRow(int Index, string Name, string? GunName, int Choices);
 
+    // The shipped data for what else needs it (campaign play).
+    public Catalogue Catalogue => _catalogue;
+
+    public IReadOnlyList<Faction> Lists => _factions;
+
     private readonly Catalogue _catalogue;
     private readonly IReadOnlyList<Faction> _factions;
     private readonly List<RosterModel> _models = [];
@@ -245,7 +250,7 @@ public sealed class RosterBuilder
             ?? Shown.Armoury.FirstOrDefault(a => a.Kit == kitId && a.From == from)?.Cost;
     }
 
-    private static string RulesText(CatalogueEntry kit, ArmouryItem? from, KitGroup? group)
+    public static string RulesText(CatalogueEntry kit, ArmouryItem? from, KitGroup? group)
     {
         var parts = new List<string>();
         if (kit.Hands is { } hands)

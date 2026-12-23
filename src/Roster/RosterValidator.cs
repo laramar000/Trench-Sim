@@ -95,6 +95,13 @@ public static class RosterValidator
                 if (upgrade.Note is not null)
                     notes.Add($"{upgrade.Name}: {upgrade.Note}");
             }
+            foreach (var mark in model.Marks)
+            {
+                if (!roster.Campaign || !CampaignMarks.Known(mark))
+                    problems.Add($"{who}: {(roster.Campaign ? $"unknown campaign mark \"{mark}\"" : "only a campaign warband has skills and injuries")}");
+                foreach (var gained in CampaignMarks.Keywords(mark))
+                    keywords.Add(gained);
+            }
             // Roster stage R6f (U122): upgrades that exclude each other on one model.
             foreach (var (one, other) in ExclusiveUpgrades)
                 if (model.Upgrades.Contains(one) && model.Upgrades.Contains(other))
@@ -169,7 +176,9 @@ public static class RosterValidator
                 if (!carried.Any(o => o.Kit.Id == c.From!.NeedsKit))
                     problems.Add($"{who}: {c.Kit.Name} needs {catalogue.Find(c.From!.NeedsKit!)?.Name ?? c.From!.NeedsKit}");
             CheckCarried(who, carried, keywords, entry.KitRules?.Arms, problems);
-            if (entry.KitRules is { } must)
+            if (CampaignMarks.KitProblem(model.Marks, carried.Where(c => c.Bought).Select(c => c.Kit)) is { } wounded)
+                problems.Add($"{who}: {wounded}");
+            if (entry.KitRules is { } must && !roster.Campaign)
             {
                 foreach (var category in must.MustHave)
                     if (!carried.Any(c => c.Kit.Category == category))
@@ -184,7 +193,7 @@ public static class RosterValidator
         foreach (var entry in entries)
         {
             var taken = roster.Models.Count(m => m.Entry == entry.Id);
-            if (taken < entry.Min)
+            if (taken < entry.Min && !roster.Campaign)
                 problems.Add(entry.Min == 1 && entry.Max == 1
                     ? $"{listName} must include 1 {entry.Name}"
                     : $"{listName} must include at least {entry.Min} {entry.Name} (it has {taken})");
@@ -203,10 +212,11 @@ public static class RosterValidator
         // Roster stage R6f (U122): never more Legionnaires than plain Heretic Troopers (Warbands p. 112).
         var troopers = roster.Models.Where(m => entries.FirstOrDefault(e => e.Id == m.Entry)?.Upgrades.Any(u => Legionnaires.Contains(u.Id)) == true).ToList();
         var legionnaires = troopers.Count(m => m.Upgrades.Any(Legionnaires.Contains));
-        if (legionnaires > troopers.Count - legionnaires)
+        if (!roster.Campaign && legionnaires > troopers.Count - legionnaires)
             problems.Add($"a warband can never have more Legionnaires than plain Troopers (it has {legionnaires} and {troopers.Count - legionnaires})");
-        if (elites > MaximumElites)
-            problems.Add($"a warband can never include more than {MaximumElites} ELITE models (it has {elites})");
+        var mostElites = MaximumElites + (roster.Models.Any(m => m.Marks.Contains(CampaignMarks.BadCompany)) ? 1 : 0);
+        if (elites > mostElites)
+            problems.Add($"a warband can never include more than {mostElites} ELITE models (it has {elites})");
         foreach (var item in armoury)
             if (item.Limit is { } limit && kitCounts.GetValueOrDefault(item.Ref) > limit)
                 problems.Add($"{catalogue.Find(item.Kit)?.Name ?? item.Kit} has Limit: {limit} for the whole warband (it has {kitCounts[item.Ref]})");

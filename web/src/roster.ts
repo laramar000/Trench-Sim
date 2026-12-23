@@ -9,7 +9,7 @@ const short = (cost: string): string => cost.replace(/ ducats$/, '');
 export interface RosterScreenState { view: RosterView; saved: string[]; note: string; compact: boolean; hiring: boolean; open: Set<string> }
 
 // The kit sections, in the order they are listed. A category not named here goes under Special.
-const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
+export const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
 
 export function rosterHtml({ view: r, saved, note, compact, hiring, open }: RosterScreenState): string {
   const options = (list: { id: string; name: string }[], on: string) => list.map((o) => `<option value="${esc(o.id)}" ${o.id === on ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
