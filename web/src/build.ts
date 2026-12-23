@@ -23,31 +23,42 @@ function listFor(t: Terrain): TerrainSet[] {
   return t.profile === 'wall' ? WALLS : t.profile === 'cover' ? COVERS : rough(t) ? ROUGHS : LOWS;
 }
 
-export interface Choice { t: Terrain; set: TerrainSet; seed: string }
+/** `parts` are the piece's own and those of trenches dug into it: trenches that meet are one trench, with no wall between. */
+export interface Choice { t: Terrain; set: TerrainSet; seed: string; parts: Rect[] }
+
+const meets = (a: Rect, b: Rect) => {
+  const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), z = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+  return x > -0.01 && z > -0.01 && Math.max(x, z) > 0.05;
+};
 
 /** Which set every piece gets. A set already on the table is less likely to come again. */
 export function choose(scene: Scene): Choice[] {
   const layout = layoutOf(scene), used = new Map<string, number>();
-  return scene.terrain.map((t) => {
+  const made: Choice[] = [];
+  for (const t of scene.terrain) {
+    const dug = t.depth > 0 ? scene.terrain.filter((q) => q !== t && q.depth === t.depth && q.parts.some((a) => t.parts.some((b) => meets(a, b)))) : [];
+    const parts = [...t.parts, ...dug.flatMap((q) => q.parts)], like = made.find((c) => dug.includes(c.t));
     const seed = `${t.id} ${layout}`, roll = spread(`set ${seed}`), sizes = t.parts.map((r) => [Math.min(r.width, r.depth), Math.max(r.width, r.depth)]);
     const small = Math.min(...sizes.map((q) => q[0])), long = Math.max(...sizes.map((q) => q[1])), list = listFor(t), odds = list.map((q) => q.fits(t, small, long) / (1 + 2 * (used.get(q.name) ?? 0)));
+    if (like) { made.push({ t, set: like.set, seed, parts }); continue; }
     let at = roll() * odds.reduce((a, b) => a + b, 0), i = 0;
     while (i < list.length - 1 && (at -= odds[i]) >= 0) i++;
     while (!odds[i]) i--;
     used.set(list[i].name, (used.get(list[i].name) ?? 0) + 1);
-    return { t, set: list[i], seed };
-  });
+    made.push({ t, set: list[i], seed, parts });
+  }
+  return made;
 }
 
 type Pool = Site['pools'][number];
 interface Laid { g: Gather; bags: THREE.Matrix4[]; pools: Pool[] }
 
 /** Builds one piece into what is being gathered. */
-function lay({ t, set, seed }: Choice, theme: Theme, into: Laid): void {
+function lay({ t, set, seed, parts }: Choice, theme: Theme, into: Laid): void {
   const roll = spread(seed), height = t.depth > 0 ? 0 : Math.max(t.height, 0.05), over = spare(t);
-  const beside = (r: Rect, side: number) => t.parts.some((q) => q !== r && q.x0 < r.x1 + 0.1 && q.x1 > r.x0 - 0.1 && q.y0 < r.y1 + 0.1 && q.y1 > r.y0 - 0.1 && (side === 0 ? q.x0 < r.x0 : side === 1 ? q.x1 > r.x1 : side === 2 ? q.y0 < r.y0 : q.y1 > r.y1)) ? 0.25 : 0;
+  const beside = (r: Rect, side: number) => parts.some((q) => q !== r && q.x0 < r.x1 + 0.1 && q.x1 > r.x0 - 0.1 && q.y0 < r.y1 + 0.1 && q.y1 > r.y0 - 0.1 && (side === 0 ? q.x0 < r.x0 : side === 1 ? q.x1 > r.x1 : side === 2 ? q.y0 < r.y0 : q.y1 > r.y1)) ? 0.25 : 0;
   for (const r of t.parts) {
-    const s = new Site(into.g, roll, t, r, t.parts, height, theme);
+    const s = new Site(into.g, roll, t, r, parts, height, theme);
     // A ladder is let stand a hair proud of the wall it leans on; everything else is held in the footprint.
     into.g.clip = { x0: r.x0 - beside(r, 0), x1: r.x1 + beside(r, 1), z0: r.y0 - beside(r, 2), z1: r.y1 + beside(r, 3), top: height + over };
     set.build(s);

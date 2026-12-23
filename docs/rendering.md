@@ -50,7 +50,8 @@ modes), modelled and painted by `tools/art/make_terrain.py` (bpy 5.1). After reb
   9 towers, 8 platforms, 6 smokes. A set fills any footprint, L shapes too (`site.ts` finds the open sides and lays rows along
   them). Its `fits` may prefer a piece by its id (`grave-2` likes the graveyard); a new set only needs a new entry.
 - `build.ts`: picks a set for every piece from its id and the table's layout, so both players and every redraw see the
-  same table, and neighbours differ. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
+  same table, and neighbours differ. Trenches that meet are
+  lined as one, with no wall between. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
   smoke's points.
 - `theme.ts`: a table is mud, flooded, ash, snow or scorched, also from its layout: ground, what lies on things, haze,
   sky, rain or snow. Water, snow and ash are decoration, never terrain. Classic is always mud.
