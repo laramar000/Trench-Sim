@@ -344,9 +344,10 @@ export class Dangle {
   private readonly bone = new THREE.Bone();
   private readonly at = V();
   private readonly speed = V();
+  private readonly from = V();
   private last = -Infinity;
 
-  constructor(readonly hung: Hung, figure: THREE.Object3D, private readonly space: THREE.Object3D) {
+  constructor(readonly hung: Hung, figure: THREE.Object3D, space: THREE.Object3D) {
     this.bone.name = 'loose';
     this.rest();
     space.add(this.bone);
@@ -371,21 +372,22 @@ export class Dangle {
     this.bone.position.copy(this.hung.hinge).sub(handRest).applyQuaternion(turn).add(hand); this.bone.quaternion.copy(turn); this.last = -Infinity;
   }
 
-  /** At moment t, hanging from a point given in the skeleton's space. The weight itself moves in the world. */
+  /** At moment t, hanging from a point given in the skeleton's space. The weight feels the body's own motion, not the
+   *  figure's way over the table (that is far quicker than a man walks, and would whirl it round). */
   swing(t: number, hinge: THREE.Vector3): void {
-    this.space.updateWorldMatrix(true, false);
-    const world = this.space.matrixWorld, from = hinge.clone().applyMatrix4(world), still = this.hung.way.clone().transformDirection(world), long = this.hung.way.length() * world.getMaxScaleOnAxis();
+    const from = hinge.clone(), still = this.hung.way.clone().normalize(), long = this.hung.way.length();
     const gone = t - this.last;
     if (!(gone >= 0 && gone < 0.25)) { this.at.copy(from).addScaledVector(still, long); this.speed.set(0, 0, 0); }
-    else for (let left = gone; left > 1e-5;) {
+    else { const pull = from.clone().sub(this.from).divideScalar(Math.max(gone, 1e-4)), start = this.from.clone(); for (let left = gone; left > 1e-5;) {
       const dt = Math.min(left, 1 / 120); left -= dt;
-      this.speed.addScaledVector(still, 90 * long * dt).multiplyScalar(Math.exp(-3.5 * dt));
-      const next = this.at.clone().addScaledVector(this.speed, dt), way = next.sub(from).setLength(long).add(from);
-      this.speed.copy(way).sub(this.at).divideScalar(dt).clampLength(0, 40 * long);
+      start.addScaledVector(pull, dt);   // the hand's own way between two frames; the swing dies down against it, not against still air
+      this.speed.sub(pull).addScaledVector(still, 90 * long * dt).multiplyScalar(Math.exp(-5 * dt)).add(pull);
+      const next = this.at.clone().addScaledVector(this.speed, dt), way = next.sub(start).setLength(long).add(start);
+      this.speed.copy(way).sub(this.at).divideScalar(dt).clampLength(0, 40 * long + pull.length());
       this.at.copy(way);
-    }
-    this.last = t;
+    } }
+    this.last = t; this.from.copy(from);
     this.bone.position.copy(hinge);
-    this.bone.quaternion.setFromUnitVectors(this.hung.way.clone().normalize(), this.at.clone().applyMatrix4(world.clone().invert()).sub(hinge).normalize());
+    this.bone.quaternion.setFromUnitVectors(this.hung.way.clone().normalize(), this.at.clone().sub(hinge).normalize());
   }
 }
