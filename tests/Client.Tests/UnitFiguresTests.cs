@@ -218,4 +218,23 @@ public class UnitFiguresTests
         // Inside its base at its drawn height, so the client never has to shrink it.
         Assert.True(Max(0) - Min(0) <= width && Max(2) - Min(2) <= width, $"{Max(0) - Min(0)} x {Max(2) - Min(2)}");
     }
+
+    // Dragon Hunt's Dragon (2026-12-23, web/src/dragon.ts): not a unit, so it has its own check. It is listed art, stands on
+    // the table, its feet are inside its 120 mm base, its iron platform can hold a climbing model, and it has both motions.
+    [Fact]
+    public void TheDragonStandsOnItsBaseAndHasItsMotions()
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(Assets, "units/dragon.glb"));
+        using var gltf = JsonDocument.Parse(Encoding.UTF8.GetString(bytes, 20, BitConverter.ToInt32(bytes, 12)));
+        var root = gltf.RootElement;
+        Assert.Equal(["down", "idle"], root.GetProperty("animations").EnumerateArray().Select(a => a.GetProperty("name").GetString()).Order(StringComparer.Ordinal));
+        var parts = root.GetProperty("meshes").EnumerateArray().ToDictionary(m => m.GetProperty("name").GetString()!,
+            m => root.GetProperty("accessors")[m.GetProperty("primitives")[0].GetProperty("attributes").GetProperty("POSITION").GetInt32()]);
+        Assert.Equal(["Bone", "Front", "Iron", "Rear", "Wings"], parts.Keys.Order(StringComparer.Ordinal));
+        float At(string part, string side, int axis) => parts[part].GetProperty(side)[axis].GetSingle();
+        Assert.InRange(parts.Keys.Min(p => At(p, "min", 1)), -0.05f, 0.05f);
+        Assert.InRange(At("Iron", "max", 1), 2.9f, 6f);
+        Assert.InRange(At("Front", "max", 1), 3f, 6f);
+        Assert.All(root.GetProperty("nodes").EnumerateArray().Where(n => n.TryGetProperty("mesh", out _)), n => Assert.True(n.TryGetProperty("skin", out _)));
+    }
 }
