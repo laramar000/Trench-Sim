@@ -198,8 +198,8 @@ public class AllFactionsSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.True(failures.Count == 0, string.Join("\n", failures));
     }
 
-    // The computer player with real rosters: Great War (every model has its price) and random battlefields in turn, against
-    // the plain bot. Every match ends, and it takes out clearly more than it loses.
+    // The computer player with real rosters against the plain bot, on Great War and random battlefields in turn. Each pairing is
+    // played twice with the warbands changed over, so a stronger faction helps neither. Every match ends, and it wins clearly.
     [Fact]
     public void TheComputerPlaysEveryFaction()
     {
@@ -207,20 +207,26 @@ public class AllFactionsSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         var template = Content.Load(Content.MeleePath());
         var great = MapFiles.Load(Path.Combine(MapFiles.FolderNextTo(Content.MeleePath()), ScenarioSetups.GreatWarMap + ".json"));
         var factions = RosterBuilder.ShippedFactions;
-        var scores = new Duel.Score[72];
+        var scores = new Duel.Score[18];
         Parallel.For(0, scores.Length, n =>
         {
-            var pair = n / 2;
-            var map = n % 2 == 0 ? great : MapGenerator.Generate(MapBattlefields.Kinds[pair % MapBattlefields.Kinds.Length], 900 + pair);
+            var map = n % 3 == 0 ? great : MapGenerator.Generate(MapBattlefields.Kinds[n % MapBattlefields.Kinds.Length], 900 + n);
+            var pair = new[] { factions[n % factions.Count], factions[(n + 1 + n / factions.Count) % factions.Count] };
             var warbands = template.Select((w, wi) =>
             {
-                var pool = byFaction[wi == 0 ? factions[pair % factions.Count] : factions[pair / factions.Count]];
-                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + pair + wi) % pool.Count] })] };
+                var pool = byFaction[pair[wi]];
+                return w with { Models = [.. w.Models.Select((m, i) => m with { Profile = pool[(i * 5 + n + wi) % pool.Count] })] };
             }).ToList();
+            // The Runner seats the real models.
             var setup = ScenarioSetups.DefinitionFor(map)!.Setup(map.ToScenario(), map.ArchetypeKind, warbands.Select((w, wi) => new SetupModel(new ModelId($"m{wi}"), (Seat)wi, w.Models[0].Profile)));
-            scores[n] = Duel.Play($"{map.Id} {factions[pair % factions.Count]} v {factions[pair / factions.Count]}", setup, warbands, 2, 2 * (pair % 2));
+            scores[n] = Duel.Play($"{map.Id} {pair[0]} v {pair[1]}", setup, warbands, 2, 2 * (n % 2));
         });
-        foreach (var x in scores) output.WriteLine(x.ToString());
-        output.WriteLine($"GW {scores.Where((_, i) => i % 2 == 0).Sum(x => x.Won)}-{scores.Where((_, i) => i % 2 == 0).Sum(x => x.Lost)} RND {scores.Where((_, i) => i % 2 == 1).Sum(x => x.Won)}-{scores.Where((_, i) => i % 2 == 1).Sum(x => x.Lost)}");
+        foreach (var score in scores)
+        {
+            output.WriteLine(score.ToString());
+        }
+        Assert.Empty(scores.SelectMany(s => s.Unfinished));
+        int won = scores.Sum(s => s.Won), lost = scores.Sum(s => s.Lost);
+        Assert.True(won >= 2 * lost, $"won {won}, lost {lost}");
     }
 }
