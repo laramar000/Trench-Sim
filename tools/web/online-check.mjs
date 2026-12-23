@@ -34,7 +34,8 @@ const startProxy = () => new Promise((resolve) => {
 });
 const stopProxy = () => new Promise((resolve) => { for (const s of sockets) s.destroy(); proxy.close(() => resolve()); });
 await startProxy();
-const server = spawn('dotnet', [dll, '--port', String(serverPort), '--data', data], { stdio: 'ignore' });
+const startServer = () => spawn('dotnet', [dll, '--port', String(serverPort), '--data', data], { stdio: 'ignore' });
+let server = startServer();
 const vite = spawn('npx', ['vite', '--port', String(pagePort), '--strictPort'], { cwd: web, stdio: 'ignore' });
 let failures = 0;
 const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
@@ -125,6 +126,18 @@ try {
   check('the seat reconnects by itself when the server is reachable again', true);
   await a.waitForFunction(() => !document.querySelector('[data-id=link-away]'), null, { timeout: 30000 });
   check('the away note clears for the opponent', true);
+
+  // The server is stopped and started again (a deploy): both pages come back to the same match by themselves.
+  const tables = () => Promise.all([a, b].map((p) => p.evaluate(() => window.trenches.view.scene.models.length)));
+  const kept = await tables();
+  const stopped = new Promise((resolve) => server.once('exit', resolve));
+  server.kill();
+  await stopped;
+  await a.waitForSelector('[data-id=link-text]', { timeout: 30000 });
+  check('a stopped server is a lost connection, not the end of the match', !(await a.evaluate(() => window.trenches.view.ended)), await text(a, 'link-text'));
+  server = startServer();
+  await Promise.all([a, b].map((p) => p.waitForFunction(() => window.trenches.view.connected && !document.querySelector('[data-id=link-text]') && !document.querySelector('[data-id=link-away]'), null, { timeout: 90000 })));
+  check('both players come back by themselves after the server restarts', JSON.stringify(await tables()) === JSON.stringify(kept), JSON.stringify([kept, await tables()]));
 
   // Closing the page and opening it again: the saved seat takes the match back.
   const before = await b.evaluate(() => ({ seat: window.trenches.view.seat, models: window.trenches.view.scene.models.length }));

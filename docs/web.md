@@ -149,8 +149,8 @@ Use your own app name in all four commands and in `deploy/fly.toml`. The page th
 On a machine with Docker, a domain name pointing at it and ports 80 and 443 open:
 `DOMAIN=play.example.org docker compose -f deploy/docker-compose.yml up -d --build`, then give the page `wss://play.example.org/match`.
 The published server was started on its own here (it serves its content and listens); the Docker files themselves were not
-built or run (no Docker daemon in the session). Matches in progress live in the server's memory: a restart ends them (a
-rejoin then says the match is gone).
+built or run (no Docker daemon in the session). Matches in play are kept in the data folder and go on after a
+restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or players use "Rejoin that match".
 
 - **The page** is static: `cd web && node scripts/release.mjs`, upload `web/release` anywhere. For GitHub Pages the
   manual workflow `.github/workflows/web-pages.yml` builds and deploys it; turn Pages on first (Settings > Pages >
@@ -159,7 +159,7 @@ rejoin then says the match is gone).
   --data <folder>`). A page served over https can only reach a `wss://` address, so put the server behind a reverse proxy
   with a TLS certificate (Caddy or nginx; forward WebSocket upgrades on `/match`). The server has no accounts: a match code is
   the only secret, and anyone who reaches the address can host. Keep `--data` on a disk that survives restarts (signed
-  records and the signing key live there).
+  records, the signing key and the matches in play live there).
 
 ## Page polish (2026-12-19, Jason's play-test)
 

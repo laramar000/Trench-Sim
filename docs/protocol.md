@@ -147,7 +147,12 @@ Every `Welcome` that seats a player in a match not yet over carries a new seat t
 - **Replay.** If the client's first `knownEvents` events match the server's log (the hash at that point is equal), `replayFrom` is `knownEvents` and only the later events are sent. Otherwise `replayFrom` is 0 and every event is sent, so a client with a wrong or longer history starts again.
 - **Pause.** If a seated player drops while the match is being played, the match is paused: both seats get `MatchPaused{seat, rejoinBy}` (the opponent at once, the absent player when they rejoin), and commands are refused with `MatchPaused`. `rejoinBy` is fixed when that player drops (now plus the rejoin window); rejoining or dropping again in the meantime never moves it. When every absent player is back, the others get `MatchResumed`. If a deadline passes first, the match aborts with `RejoinExpired` for the seat whose deadline passed first. There is no cap on total pause time across separate disconnects; each disconnect has its own deadline.
 - **Read-only.** A finished or aborted match can be rejoined while it is kept, to see the whole log and how it ended. No token is issued (`seatToken` is null) and nothing changes: commands get `MatchFinished` or `MatchAborted`, and `TokenSaved` is refused. An aborted match also sends its `MatchAborted` after the events.
-- A match that was not finished when the server stopped is never restored to play: after a restart its code is unknown and its record says it was aborted or unrecorded.
+
+### Restarts
+
+A match in play survives a stop, a crash or an upgrade of the server, when the server has a data folder and the new build plays by the same rules version (`docs/records.md`, The journal). After the restart it is paused with both seats away, and both have a full rejoin window from the start of the server. Each player rejoins as after any lost connection, with the same code and the last token they saved; `nextSeq` and `lastAnswer` carry on, and a resent command gets the answer it already had. If nobody comes back in time the match aborts with `RejoinExpired`.
+
+Not kept: a match nobody has joined yet, a match that is over (its record is), and a match whose journal cannot be used. Their codes are unknown afterwards (`UnknownMatch`).
 
 
 ## Lifecycle
@@ -165,7 +170,7 @@ Every `Welcome` that seats a player in a match not yet over carries a new seat t
 
 On Ctrl+C or SIGTERM:
 1. The server stops accepting connections; new ones get 503.
-2. Every match in progress, paused or waiting is aborted with `MatchAborted ServerShutdown`. Every seated player then gets `Notice ServerShutdown`.
+2. A match in play (or paused) that has a journal is left as it is for the next start: no `MatchAborted`, so clients reconnect by themselves. Any other unfinished match is aborted with `MatchAborted ServerShutdown`. Every seated player then gets `Notice ServerShutdown`.
 3. Each connection's queued messages are sent, followed by a close with 1001 (Going Away). The client has up to 5 seconds to answer the close.
 4. The server waits for the records still being written, within the same 5 seconds, and then the host stops. A record it could not finish is settled on the next start (`docs/records.md`).
 

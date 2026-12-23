@@ -39,8 +39,8 @@ Over 1,500 random multi-wall scenes and 1,000 scenes with a friend beside the ta
 - **Dice fairness.** A signed record proves who wrote it and that its events follow the rules from the recorded dice. It does not prove the dice were fair; there is no commit-reveal scheme.
 - **Durability** is guaranteed on Linux only. On macOS and Windows, records are flushed but folder flushes are best effort. The CLI's session files are replaced atomically, but their folder is not flushed.
 - **Plain `ws://`.** Seat tokens travel unencrypted. Someone who can read the traffic can take a seat; with token rotation, a thief who confirms a token first can lock the owner out of that seat. Run the server behind TLS (`wss://`) where that matters.
-- **No restore after a restart.** A match in progress when the server stops is recorded as aborted (graceful stop) or unrecorded (crash), and cannot be continued.
-- **No retry of a failed record write.** The match is left with an open marker and becomes `Unrecorded` on the next start.
+- **Restarts.** A match in play survives a server restart, but one still waiting for its second player does not, nor one played across an upgrade that changes the rules version or replay compatibility (it becomes `Unrecorded`).
+- **No retry of a failed record write.** It is written from the match's journal on the next start; if that is gone too, the match becomes `Unrecorded`.
 - **No cumulative pause cap.** Each disconnect has its own five-minute deadline, but separate disconnects can pause one match many times.
 - **One rules version** is verifiable at a time; records from other versions are `Unverifiable`.
 - **The signing key's owner** is not checked: the key and `keys/` must be owner-only and not links, but the server does not check that the owner is the user it runs as (another user's owner-only key cannot be read by a non-root server anyway). The data folder above `keys/` is not checked.

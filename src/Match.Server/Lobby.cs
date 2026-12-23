@@ -186,12 +186,27 @@ public sealed class Lobby
         }
     }
 
+    // Puts a match that was in play when the server stopped back, paused until both players rejoin. The transport calls it
+    // before it takes connections. Only the server's own journal can be restored, never a record.
+    internal void Restore(SavedMatch saved, MatchJournal? journal)
+    {
+        lock (_gate)
+        {
+            _matches.Add(saved.Header.Code, new MatchHost(saved, journal, _newDice(), _outbox, _recorder, _rejoinWindow, _time.GetUtcNow()));
+        }
+    }
+
     // Expires paused matches whose earliest rejoin deadline has passed, and drops matches nobody can come back to. The
     // transport calls it on a timer; tests call it after moving their clock.
     public void Tick()
     {
         lock (_gate)
         {
+            if (_shutDown)
+            {
+                // The matches now wait for the next start; no deadline passes while the server stops.
+                return;
+            }
             var now = _time.GetUtcNow();
             foreach (var host in _matches.Values.ToList())
             {
@@ -201,7 +216,7 @@ public sealed class Lobby
         }
     }
 
-    // Tells every seated connection, and refuses everything from now on. The transport then closes the connections.
+    // Leaves every match that has a journal for the next start and aborts the others, tells every seated connection, and refuses everything from now on. The transport then closes the connections.
     public void Shutdown()
     {
         lock (_gate)

@@ -108,6 +108,10 @@ public sealed class MatchServer : IAsyncDisposable
             recorder: (IMatchRecorder?)data?.Writer ?? NullRecorder.Instance,
             maps: options.Maps ?? ScenarioCatalog.Maps,
             rosters: options.Rosters ?? RosterMatches.FromContent(options.Maps ?? ScenarioCatalog.Maps, options.Log));
+        foreach (var saved in data?.Recovery.Restorable ?? [])
+        {
+            Lobby.Restore(saved, data!.Store.ReopenJournal(saved));
+        }
         _ticker = options.Time.CreateTimer(_ => Lobby.Tick(), null, options.TickInterval, options.TickInterval);
 
         // A client that does not answer a ping within twice the interval is dropped; a zero interval turns pings off.
@@ -153,8 +157,8 @@ public sealed class MatchServer : IAsyncDisposable
     // Returns when the host is told to stop (Ctrl+C, SIGTERM), after the graceful shutdown.
     public Task WaitForShutdownAsync(CancellationToken cancellationToken = default) => _app.WaitForShutdownAsync(cancellationToken);
 
-    // Graceful shutdown: every seated player is told (MatchAborted for a match in progress, then ServerShutdown), every
-    // connection gets its queued messages and a Going Away close, then the host stops.
+    // Graceful shutdown: every seated player is told (ServerShutdown; first MatchAborted if the match cannot be kept for the
+    // next start), every connection gets its queued messages and a Going Away close, then the host stops.
     public Task StopAsync() => _app.StopAsync();
 
     public async ValueTask DisposeAsync()
@@ -165,7 +169,7 @@ public sealed class MatchServer : IAsyncDisposable
         _data?.Dispose();
     }
 
-    // Aborts what is in progress (each started match queues its Aborted record), closes every connection, and gives
+    // Leaves the matches in play in their journals for the next start (without a journal a match is aborted), closes every connection, and gives
     // the record writer the shutdown grace to make those records durable. What it cannot finish keeps its marker, and
     // the next start records it as Unrecorded.
     private void BeginShutdown()

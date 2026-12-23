@@ -75,9 +75,10 @@ await using (server)
         Console.WriteLine();
     }
     var recovery = server.Recovery!;
-    if (recovery.Unrecorded.Count + recovery.BadRecords.Count + recovery.TempFilesRemoved + recovery.BadMarkers > 0)
+    if (recovery.Unrecorded.Count + recovery.BadRecords.Count + recovery.TempFilesRemoved + recovery.BadMarkers + recovery.Restored.Count + recovery.Completed.Count + recovery.BadJournals.Count > 0)
     {
-        Console.WriteLine($"Recovered from an earlier stop: {recovery.Unrecorded.Count} match(es) recorded as Unrecorded, " +
+        Console.WriteLine($"Recovered from an earlier stop: {recovery.Restored.Count} match(es) waiting for their players to rejoin, " +
+            $"{recovery.Completed.Count} record(s) finished, {recovery.Unrecorded.Count} match(es) recorded as Unrecorded, {recovery.BadJournals.Count} journal(s) set aside, " +
             $"{recovery.BadRecords.Count} bad record(s) set aside, {recovery.TempFilesRemoved} temporary file(s) removed.");
     }
     Console.WriteLine($"Listening on {server.Endpoint} (protocol {MatchServer.SubProtocol}). Ctrl+C stops.");

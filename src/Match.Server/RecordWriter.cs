@@ -3,13 +3,17 @@ using Match.Protocol;
 
 namespace Match.Server;
 
-// Where a match reports that it started and that it closed. The Lobby calls it under its lock, so it must only
-// enqueue: file work happens elsewhere.
+// Where a match reports that it started and that it closed. The Lobby calls it under its lock, so these must only
+// enqueue: file work happens elsewhere. (The journal is the exception; see StartJournal.)
 public interface IMatchRecorder
 {
     void MatchStarted(OpenMatch match);
 
     void MatchClosed(MatchRecordBody record);
+
+    // Starts the journal that lets a restarted server go on with this match, or null when nothing is kept. Unlike the
+    // calls above it writes at once: a step must be on disk before the players see it.
+    internal MatchJournal? StartJournal(JournalHeader header, JournalEntry first) => null;
 }
 
 public sealed class NullRecorder : IMatchRecorder
@@ -80,6 +84,8 @@ public sealed class RecordWriter : IMatchRecorder, IAsyncDisposable
         }
         return outcome;
     });
+
+    MatchJournal? IMatchRecorder.StartJournal(JournalHeader header, JournalEntry first) => _store.StartJournal(header, first);
 
     // Waits until everything reported so far has been written, or the time runs out. Returns true if it all was.
     public async Task<bool> DrainAsync(TimeSpan timeout)

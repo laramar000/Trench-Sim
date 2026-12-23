@@ -336,20 +336,20 @@ public sealed class ReconnectNetworkTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ShutdownWhilePausedWritesAnAbortedRecordBeforeStopping()
+    public async Task ShutdownWhilePausedKeepsTheMatchForTheNextStart()
     {
         var (one, two, welcome) = await Pair();
         two.Abort();
         await one.WaitForAsync(c => c.IsPaused, Token);
         var store = _server.Records!.Store;
-        var key = _server.SigningKey!.Trusted;
         await _server.StopAsync();
-        await one.WaitForAsync(c => c.Aborted is not null || c.IsClosed, Token);
-        Assert.Equal(AbortReason.ServerShutdown, one.Aborted?.Reason);
-        var verdict = RecordVerifier.VerifyFile(store.RecordPath(welcome.MatchId), [key]);
-        Assert.Equal(VerdictKind.Aborted, verdict.Kind);
-        Assert.Equal(nameof(AbortReason.ServerShutdown), verdict.Body!.Result.Reason);
-        Assert.Empty(Directory.EnumerateFiles(store.OpenDirectory));
+        await one.Completion.WaitAsync(Token);
+        Assert.Null(one.Aborted);
+        Assert.False(File.Exists(store.RecordPath(welcome.MatchId)));
+        await _server.DisposeAsync();
+        _server = await Start();
+        Assert.Equal([welcome.MatchId], _server.Recovery!.Restored);
+        Assert.Equal(MatchStatus.Paused, _server.Lobby.StatusOf(welcome.Code));
     }
 
     // The backlog after a rejoin is the whole match; it is exempt from the live queue limit.
@@ -431,9 +431,10 @@ public sealed class ReconnectNetworkTests : IAsyncLifetime
         Assert.Equal(Phase.Ended, other1.Mirror.State.Phase);
     }
 
-    // The real server binary, killed without warning in the middle of a match, then started again on the same data.
+    // The real server binary, killed without warning in the middle of a match, then started again on the same data: the
+    // match is back exactly as the players last saw it, and both of them rejoin with the tokens they saved.
     [Fact]
-    public async Task AServerKilledMidMatchRecordsItAsUnrecordedAtTheNextStart()
+    public async Task AServerKilledMidMatchRestoresItAtTheNextStart()
     {
         await _server.DisposeAsync();
         var data = Path.Combine(_dir.FullName, "process");
@@ -449,30 +450,45 @@ public sealed class ReconnectNetworkTests : IAsyncLifetime
             await one.WaitForAsync(c => c.Mirror.Events > 1, Token);
             var marker = Path.Combine(data, "matches", "open", welcome.MatchId + ".json");
             await WaitUntil(() => File.Exists(marker));
+            var playing = Task.WhenAll(PlayQuietly(one, 1), PlayQuietly(two, 2));
+            await one.WaitForAsync(c => c.Mirror.Events > 30, Token);
 
             process.Kill();
-            await one.Completion.WaitAsync(Token);
+            await playing;
+            await Task.WhenAll(one.Completion, two.Completion).WaitAsync(Token);
+            Assert.Null(one.Aborted);
+            var (oneSaw, twoSaw) = (one.Mirror.Events, two.Mirror.Events);
 
             using var restarted = ServerProcess.Start(data);
             var newEndpoint = await restarted.EndpointAsync(Token);
-            Assert.Contains("1 match(es) recorded as Unrecorded", restarted.Output, StringComparison.Ordinal);
+            Assert.Contains("1 match(es) waiting for their players to rejoin", restarted.Output, StringComparison.Ordinal);
+
+            // Nothing a player saw was lost: each copy is still a prefix of the match.
+            var oneBack = await ClientSession.ConnectAsync(newEndpoint, Token, mirror: one.Mirror);
+            _clients.Add(oneBack);
+            Assert.Equal(oneSaw, Assert.IsType<Welcome>(await oneBack.RejoinAsync(welcome.Code, one.SeatToken!, Token)).ReplayFrom);
+            var twoBack = await ClientSession.ConnectAsync(newEndpoint, Token, mirror: two.Mirror);
+            _clients.Add(twoBack);
+            Assert.Equal(twoSaw, Assert.IsType<Welcome>(await twoBack.RejoinAsync(welcome.Code, two.SeatToken!, Token)).ReplayFrom);
+            await Task.WhenAll(PlayQuietly(oneBack, 3), PlayQuietly(twoBack, 4));
+            await oneBack.WaitForAsync(c => c.Mirror.State.Phase == Phase.Ended, Token);
+
+            await WaitUntil(() => !File.Exists(marker));
             var key = RecordKeys.FromPem(File.ReadAllText(Path.Combine(data, "keys", "signing.pub")))!;
             var verdict = RecordVerifier.VerifyFile(Path.Combine(data, "matches", welcome.MatchId + ".json"), [key]);
-            Assert.Equal(VerdictKind.Unrecorded, verdict.Kind);
-            Assert.False(verdict.IsCompletedMatch);
-            Assert.False(File.Exists(marker));
-
-            // The match is gone: an old token finds nothing, and nothing is resumed.
-            var late = await ClientSession.ConnectAsync(newEndpoint, Token);
-            _clients.Add(late);
-            Assert.Equal(ProtocolError.UnknownMatch, ProtocolCode(await late.RejoinAsync(welcome.Code, two.SeatToken!, Token)));
-            Assert.DoesNotContain(two.SeatToken!, restarted.Output, StringComparison.Ordinal);
+            Assert.Equal((VerdictKind.Completed, oneBack.Mirror.Hash), (verdict.Kind, verdict.FinalHash));
+            foreach (var token in new[] { one.SeatToken!, two.SeatToken!, oneBack.SeatToken!, twoBack.SeatToken! })
+            {
+                Assert.DoesNotContain(token, process.Output + restarted.Output, StringComparison.Ordinal);
+            }
             restarted.Kill();
         }
     }
 
+    // The real binary stopped as a deploy stops it, and started again on the same address: the players' clients come back
+    // by themselves, as after any other lost connection, and nobody was told the match ended.
     [Fact]
-    public async Task AServerStoppedWithSigtermRecordsTheMatchAsAborted()
+    public async Task AServerStoppedWithSigtermIsRejoinedAutomaticallyAfterItStartsAgain()
     {
         if (OperatingSystem.IsWindows())
         {
@@ -491,13 +507,24 @@ public sealed class ReconnectNetworkTests : IAsyncLifetime
         await one.WaitForAsync(c => c.Mirror.Events > 1, Token);
 
         process.Terminate();
-        await one.WaitForAsync(c => c.Aborted is not null || c.IsClosed, Token);
-        Assert.Equal(AbortReason.ServerShutdown, one.Aborted?.Reason);
+        await Task.WhenAll(one.Completion, two.Completion).WaitAsync(Token);
+        Assert.Null(one.Aborted);
         await process.ExitAsync(Token);
-        var key = RecordKeys.FromPem(File.ReadAllText(Path.Combine(data, "keys", "signing.pub")))!;
-        var verdict = RecordVerifier.VerifyFile(Path.Combine(data, "matches", welcome.MatchId + ".json"), [key]);
-        Assert.Equal(VerdictKind.Aborted, verdict.Kind);
-        Assert.Empty(Directory.EnumerateFiles(Path.Combine(data, "matches", "open")));
+        Assert.Equal(0, process.ExitCode);
+
+        var policy = new ReconnectPolicy { Delays = [TimeSpan.FromMilliseconds(200)], Repeat = TimeSpan.FromMilliseconds(500), GiveUpAfter = TimeSpan.FromMinutes(1) };
+        var coming = new[] { one, two }.Select(s => Reconnector.RunAsync(s,
+            (mirror, ct) => ClientSession.ConnectAsync(endpoint, ct, mirror: mirror), policy: policy, cancellationToken: Token)).ToList();
+        using var restarted = ServerProcess.Start(data, endpoint.Port);
+        await restarted.EndpointAsync(Token);
+        foreach (var result in await Task.WhenAll(coming))
+        {
+            Assert.Equal(ReconnectOutcome.Rejoined, result.Outcome);
+            _clients.Add(result.Session!);
+            await result.Session!.WaitForAsync(c => c.Synchronized && !c.IsPaused, Token);
+        }
+        await Task.WhenAll(PlayQuietly(_clients[^2], 1), PlayQuietly(_clients[^1], 2));
+        Assert.Equal(Phase.Ended, _clients[^1].Mirror.State.Phase);
     }
 
     // The real server binary keeps one identity across restarts, and refuses to start, without touching the key, when the
@@ -582,7 +609,7 @@ internal sealed class ServerProcess : IDisposable
         }
     }
 
-    public static ServerProcess Start(string data)
+    public static ServerProcess Start(string data, int port = 0)
     {
         var info = new System.Diagnostics.ProcessStartInfo("dotnet")
         {
@@ -591,7 +618,7 @@ internal sealed class ServerProcess : IDisposable
             UseShellExecute = false,
             WorkingDirectory = AppContext.BaseDirectory,
         };
-        foreach (var arg in new[] { Path.Combine(AppContext.BaseDirectory, "Match.Server.dll"), "--port", "0", "--data", data })
+        foreach (var arg in new[] { Path.Combine(AppContext.BaseDirectory, "Match.Server.dll"), "--port", port.ToString(System.Globalization.CultureInfo.InvariantCulture), "--data", data })
         {
             info.ArgumentList.Add(arg);
         }

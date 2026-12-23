@@ -1,11 +1,12 @@
 # Match records, version 1
 
-Every match that started is written to disk as a signed record when it ends. A record is for checking a result afterwards. It is never used to put a match back into play: a match that was interrupted stays interrupted.
+Every match that started is written to disk as a signed record when it ends. A record is for checking a result afterwards. It is never used to put a match back into play: a restarted server goes on with a match from its own private journal (below), never from a record.
 
 Code:
 - `src/Match.Protocol/MatchRecord.cs`: the format, signing and key ids.
 - `src/Match.Protocol/RecordVerifier.cs`: the verifier. It reads untrusted bytes and never throws.
 - `src/Match.Server/RecordStore.cs`, `RecordWriter.cs`, `DurableFile.cs`, `ServerData.cs`: the server's data folder, durable writes and recovery.
+- `src/Match.Server/MatchJournal.cs`: the journal of a match in play, and reading it back.
 - `src/Match.Cli/Verify.cs`: `trench-cli verify`.
 
 ## What a record proves, and what it does not
@@ -45,8 +46,8 @@ One JSON object, UTF-8, at most 16 MiB and 100,000 events:
 | verdict | exit | meaning |
 |---|---|---|
 | `Completed` | 0 | Signed by a trusted key, and every event replays with matching hashes to a `MatchEnded` that agrees with the result. **Only this verdict counts as a finished match.** |
-| `Aborted` | 10 | Signed and replays, but the match stopped before the rules ended it (disconnect, expired rejoin, fault, shutdown). Not a draw or a victory. |
-| `Unrecorded` | 11 | Signed stub: the server stopped before it could write this match's record. No result. |
+| `Aborted` | 10 | Signed and replays, but the match stopped before the rules ended it (expired rejoin, fault, or a shutdown with nothing kept). Not a draw or a victory. |
+| `Unrecorded` | 11 | Signed stub: the server stopped before it could write this match's record and could not go on with the match. No result. |
 | `Invalid` | 20 | The record is damaged or forged: bad signature, malformed JSON, broken setup or sequence, an illegal event, a hash mismatch, or a result that does not match the events. |
 | `Unverifiable` | 30 | This verifier cannot judge it: unsupported record version, signature algorithm or rules version, or no trusted key with its id. |
 | usage | 64 | Bad arguments, or the file or a key cannot be read. |
@@ -65,6 +66,7 @@ keys/signing.key     PKCS#8 private key, 0600
 keys/signing.pub     public key (PEM), to copy into players' trusted-keys folders
 matches/<id>.json    one record per match
 matches/open/<id>.json  open-match markers
+matches/live/<id>.jsonl journals of matches in play, 0600 in a 0700 folder
 ```
 
 **Signing key.** On first start (no `keys/` folder) the server creates the key, written 0600 in a 0700 `keys/` folder, and prints its id and the public PEM. Afterwards it loads that key and keeps the same identity across restarts; it never makes a new one on its own. It refuses to start, with a message naming the path and the problem and never any of the key, when:
@@ -78,14 +80,25 @@ The key's mode is read from the open file, so it is the mode of what is read. Th
 1. signs the record;
 2. writes it to a temporary file, flushes it to disk, renames it into place without overwriting, and flushes the folder;
 3. reads it back and verifies it with the server's own key;
-4. only then deletes the marker and reports it written.
+4. only then deletes the journal and the marker, and reports it written.
 
-If any step fails there is no retry. The marker stays, the failure is logged, and the record is never reported as `Completed`. On the next start the marker is settled (below).
+If any step fails there is no retry while the server runs. The journal and the marker stay, the failure is logged, and the record is never reported as `Completed`. On the next start they are settled (below).
+
+**The journal.** From the moment the second player joins, every step of a match is appended to its journal and flushed to disk *before* anything in it is sent to a player. So a restarted server knows everything a player has seen: no die that was shown is ever rolled again. New dice are used only for rolls nobody has seen.
+- One line per step, `<first 16 hex digits of the JSON's SHA-256> <JSON>`. The first line is the header: format and version, `matchId`, `code`, `createdAt`, `scenario`, `map`, `warbands`, `contentFingerprint` and `engine`. Each later line may hold `events` (with their hashes), the `answer` to the command that made them, the `seats` whose tokens changed, and `closed` (the result, on the same line as the last events). A line counts whole or not at all.
+- Seat tokens are in it only as SHA-256 hashes, as in memory. Like a record, it holds the players' secret picks in the clear, so it is for the server's owner only. It is not signed and `verify` does not read it: it proves nothing to anybody else.
+- If a write fails, or the journal passes 64 MiB, it is deleted and the match goes on without one: an incomplete journal would put the players back to before something they saw. That match is then lost if the server restarts.
+- There is no journal before the second player joins, without a data folder, or with `--rejoin-window` zero.
 
 **Recovery on start.** Before accepting connections the server:
 - deletes leftover temporary files;
-- settles each marker. A record that is present and verifies is kept and the marker cleared. Otherwise any record that is there is set aside as `<id>.json.bad`, and a signed `Unrecorded` stub takes its place. A marker it cannot read is set aside as `.bad`.
+- settles each journal:
+  - its match has a record that verifies: the journal is deleted;
+  - the match was still in play: every event is replayed through the rules and its hash checked, a last line cut short by a crash is dropped (nobody was sent it), and the match is put back, paused, with the same code and seats and a fresh rejoin window (`docs/protocol.md`, Restarts);
+  - the match had closed, but its record was not written: the real signed `Completed` or `Aborted` record is written now;
+  - it is damaged, a link, or from a build with another `rulesVersion`, `stateHashVersion` or `replayCompatibility`: it is set aside as `<id>.jsonl.bad` and never played on;
+- settles each other marker. A record that is present and verifies is kept and the marker cleared. Otherwise any record that is there is set aside as `<id>.json.bad`, and a signed `Unrecorded` stub takes its place. A marker it cannot read is set aside as `.bad`.
 
-So a match whose record was never safely written shows as `Unrecorded`, never as `Completed`, a draw or a victory. The matches themselves are not restored: their codes are unknown after a restart.
+So a match whose record was never safely written shows as `Unrecorded`, never as `Completed`, a draw or a victory. A folder from an older server has no `matches/live/`; its open matches become `Unrecorded` as before.
 
 **Durability.** Linux only. There the server flushes each file and its folder (`fsync`), so a record reported as written survives a power cut. On macOS and Windows the same steps run, but folder flushes are not available or not guaranteed, so durability is best effort.

@@ -171,9 +171,21 @@ public enum RecordWriteOutcome
 }
 
 // What start-up recovery did.
-public sealed record RecoveryReport(int TempFilesRemoved, int MarkersCleared, IReadOnlyList<string> Unrecorded, IReadOnlyList<string> BadRecords, int BadMarkers);
+public sealed record RecoveryReport(int TempFilesRemoved, int MarkersCleared, IReadOnlyList<string> Unrecorded, IReadOnlyList<string> BadRecords, int BadMarkers)
+{
+    // Matches still in play when the server stopped, for the Lobby to restore.
+    internal IReadOnlyList<SavedMatch> Restorable { get; init; } = [];
+    public IReadOnlyList<string> Restored => [.. Restorable.Select(m => m.Header.MatchId)];
 
-// Match records and open-match markers in <data>/matches. Not thread-safe: the RecordWriter calls it from one task.
+    // Matches that had closed but whose record was not written yet: written now, from the journal.
+    public IReadOnlyList<string> Completed { get; init; } = [];
+
+    // Journals that could not be used (damaged, or made under other rules), set aside as .bad.
+    public IReadOnlyList<string> BadJournals { get; init; } = [];
+}
+
+// Match records, open-match markers and the journals of matches in play, in <data>/matches. Not thread-safe: the
+// RecordWriter calls it from one task. The journal calls are the exception: they touch only their own match's file.
 public sealed class RecordStore
 {
     private readonly SigningKey _key;
@@ -189,12 +201,15 @@ public sealed class RecordStore
         _time = time ?? TimeProvider.System;
         MatchesDirectory = Path.Combine(dataDirectory, "matches");
         OpenDirectory = Path.Combine(MatchesDirectory, "open");
+        LiveDirectory = Path.Combine(MatchesDirectory, "live");
         SigningKey.CreateDirectory(MatchesDirectory);
         SigningKey.CreateDirectory(OpenDirectory);
+        SigningKey.CreateDirectory(LiveDirectory);
     }
 
     public string MatchesDirectory { get; }
     public string OpenDirectory { get; }
+    public string LiveDirectory { get; }
 
     public static string Build { get; } = ReadBuild();
 
@@ -202,13 +217,20 @@ public sealed class RecordStore
 
     public string MarkerPath(string matchId) => Path.Combine(OpenDirectory, MatchIds.Check(matchId, nameof(matchId)) + ".json");
 
+    public string JournalPath(string matchId) => Path.Combine(LiveDirectory, MatchIds.Check(matchId, nameof(matchId)) + ".jsonl");
+
+    internal MatchJournal? StartJournal(JournalHeader header, JournalEntry first) =>
+        MatchJournal.Create(JournalPath(header.MatchId), header, first, _faults, _log);
+
+    internal MatchJournal? ReopenJournal(SavedMatch saved) => MatchJournal.Reopen(saved, _faults, _log);
+
     public void WriteMarker(OpenMatch match)
     {
         DurableFile.Write(MarkerPath(match.MatchId), JsonSerializer.SerializeToUtf8Bytes(match, RecordFormat.Options), _faults);
     }
 
     // Signs and writes a record, reads it back and verifies it with the server's own key, and only then removes the
-    // marker. Fails closed: any problem leaves the marker for recovery and reports Failed.
+    // journal and the marker. Fails closed: any problem leaves them for recovery and reports Failed.
     public RecordWriteOutcome WriteRecord(MatchRecordBody body)
     {
         var path = RecordPath(body.MatchId);
@@ -234,26 +256,31 @@ public sealed class RecordStore
         }
         try
         {
-            if (File.Exists(MarkerPath(body.MatchId)))
+            foreach (var leftover in new[] { JournalPath(body.MatchId), MarkerPath(body.MatchId) })
             {
-                DurableFile.DeleteDurably(MarkerPath(body.MatchId));
+                if (File.Exists(leftover))
+                {
+                    DurableFile.DeleteDurably(leftover);
+                }
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // The record is durable and verified; a stale marker is cleared at the next start.
-            _log($"record {body.MatchId}: written and verified; the marker could not be removed ({e.GetType().Name})");
+            _log($"record {body.MatchId}: written and verified; the journal or marker could not be removed ({e.GetType().Name})");
         }
         _log($"record {body.MatchId}: written and verified ({expected})");
         return RecordWriteOutcome.Written;
     }
 
-    // Start-up: removes leftover temporary files, then settles every open-match marker. A marker whose record exists and
-    // verifies is cleared; otherwise the record (if any) is set aside as .bad and a signed Unrecorded stub takes its place.
+    // Start-up: removes leftover temporary files, then settles every journal and every open-match marker. A journal whose
+    // match was still in play is kept for the Lobby; one whose match had closed gives the record that was still to be
+    // written; one that cannot be used is set aside as .bad. Then a marker whose record exists and verifies is cleared, one
+    // whose match is restored stays; otherwise the record (if any) is set aside as .bad and a signed Unrecorded stub takes its place.
     public RecoveryReport Recover()
     {
         var temps = 0;
-        foreach (var dir in new[] { MatchesDirectory, OpenDirectory })
+        foreach (var dir in new[] { MatchesDirectory, OpenDirectory, LiveDirectory })
         {
             foreach (var file in Directory.EnumerateFiles(dir).Where(DurableFile.IsTemp).ToList())
             {
@@ -266,6 +293,23 @@ public sealed class RecordStore
         var badMarkers = 0;
         var unrecorded = new List<string>();
         var badRecords = new List<string>();
+        var restorable = new Dictionary<string, SavedMatch>(StringComparer.Ordinal);
+        var completed = new List<string>();
+        var badJournals = new List<string>();
+        foreach (var journalPath in Directory.EnumerateFiles(LiveDirectory, "*.jsonl").Order(StringComparer.Ordinal).ToList())
+        {
+            var saved = SettleJournal(journalPath, badRecords, completed, badJournals);
+            if (saved is not null && restorable.Values.Any(m => m.Header.Code == saved.Header.Code))
+            {
+                SetAsideJournal(journalPath, "its match code is taken by another match", badJournals);
+            }
+            else if (saved is not null)
+            {
+                restorable.Add(saved.Header.MatchId, saved);
+                _log($"recovery: match {saved.Header.MatchId} was in play; its players can rejoin");
+            }
+        }
+
         foreach (var markerPath in Directory.EnumerateFiles(OpenDirectory, "*.json").Order(StringComparer.Ordinal).ToList())
         {
             OpenMatch? marker;
@@ -286,19 +330,15 @@ public sealed class RecordStore
                 continue;
             }
 
-            var recordPath = RecordPath(marker.MatchId);
-            if (File.Exists(recordPath))
+            if (restorable.ContainsKey(marker.MatchId))
             {
-                if (VerifiesAs(recordPath, marker.MatchId, null, out _))
-                {
-                    DurableFile.DeleteDurably(markerPath);
-                    cleared++;
-                    continue;
-                }
-                File.Move(recordPath, recordPath + ".bad", overwrite: true);
-                DurableFile.SyncDirectory(MatchesDirectory);
-                badRecords.Add(marker.MatchId);
-                _log($"recovery: record {marker.MatchId} did not verify; set aside as .bad");
+                continue;
+            }
+            if (HasRecord(marker.MatchId, badRecords))
+            {
+                DurableFile.DeleteDurably(markerPath);
+                cleared++;
+                continue;
             }
 
             var stub = new MatchRecordBody(marker.MatchId, marker.Code, marker.CreatedAt, _time.GetUtcNow(), marker.Engine,
@@ -310,7 +350,78 @@ public sealed class RecordStore
             unrecorded.Add(marker.MatchId);
             _log($"recovery: match {marker.MatchId} started but has no record; recorded as Unrecorded");
         }
-        return new RecoveryReport(temps, cleared, unrecorded, badRecords, badMarkers);
+        return new RecoveryReport(temps, cleared, unrecorded, badRecords, badMarkers)
+        {
+            Restorable = [.. restorable.Values],
+            Completed = completed,
+            BadJournals = badJournals,
+        };
+    }
+
+    // One journal left from the last run; the match to restore, or null when there is nothing to go on with.
+    private SavedMatch? SettleJournal(string journalPath, List<string> badRecords, List<string> completed, List<string> badJournals)
+    {
+        var saved = MatchJournal.Read(journalPath, out var problem);
+        // A record already there settles the match, whatever the journal says.
+        if (saved is not null && HasRecord(saved.Header.MatchId, badRecords))
+        {
+            DurableFile.DeleteDurably(journalPath);
+            return null;
+        }
+        if (saved is null)
+        {
+            SetAsideJournal(journalPath, problem, badJournals);
+            return null;
+        }
+        var header = saved.Header;
+        if (saved.Closed is not { } closed)
+        {
+            if (!File.Exists(MarkerPath(header.MatchId)))
+            {
+                // It stopped before the marker was written; without one, losing the journal later would leave no trace.
+                WriteMarker(new OpenMatch(header.MatchId, header.Code, header.CreatedAt, header.Scenario, header.ContentFingerprint, header.Engine));
+            }
+            return saved;
+        }
+        var setup = ((Rules.Core.Events.MatchCreated)saved.Log[0].Event).Setup;
+        var body = MatchHost.BodyOf(header.MatchId, header.Code, header.CreatedAt, closed.At, header.Engine, header.Scenario, header.Map, setup, saved.Log, closed.Result);
+        if (WriteRecord(body) == RecordWriteOutcome.Written)
+        {
+            completed.Add(header.MatchId);
+            _log($"recovery: match {header.MatchId} had closed; its record is written now");
+        }
+        else
+        {
+            SetAsideJournal(journalPath, "its record could not be written", badJournals);
+        }
+        return null;
+    }
+
+    private void SetAsideJournal(string path, string problem, List<string> badJournals)
+    {
+        File.Move(path, path + ".bad", overwrite: true);
+        DurableFile.SyncDirectory(LiveDirectory);
+        badJournals.Add(Path.GetFileNameWithoutExtension(path));
+        _log($"recovery: journal {Path.GetFileNameWithoutExtension(path)} cannot be used: {problem}; set aside as .bad");
+    }
+
+    // True when the match has a record of this server's that verifies. One that does not verify is set aside as .bad.
+    private bool HasRecord(string matchId, List<string> badRecords)
+    {
+        var recordPath = RecordPath(matchId);
+        if (!File.Exists(recordPath))
+        {
+            return false;
+        }
+        if (VerifiesAs(recordPath, matchId, null, out _))
+        {
+            return true;
+        }
+        File.Move(recordPath, recordPath + ".bad", overwrite: true);
+        DurableFile.SyncDirectory(MatchesDirectory);
+        badRecords.Add(matchId);
+        _log($"recovery: record {matchId} did not verify; set aside as .bad");
+        return false;
     }
 
     // True when the file verifies with this server's key, for this match, as the expected kind (or as any kind of

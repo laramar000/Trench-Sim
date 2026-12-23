@@ -368,7 +368,7 @@ What it found and what changed in M7.3:
 - At 150 % text, long section titles and hint buttons widened the page beyond the window; they now wrap.
 - The event list could not be scrolled with the keyboard.
 
-A server restart does not keep matches: the server records an unfinished match as Unrecorded when it starts again, and a client that rejoins is told the match is gone (`UnknownMatch`); the screen says so and offers nothing to send.
+A match in play survives a server restart (docs/protocol.md, Restarts): the client reconnects by itself. If the server no longer has the match, the client is told so (`UnknownMatch`); the screen says so and offers nothing to send.
 
 `ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN` (at `init_output_device`, `drivers/alsa/audio_driver_alsa.cpp`) appears when the machine has no audio output, as in a Linux container. Godot then says "All audio drivers failed, falling back to the dummy driver" and runs without sound; the client plays no sound, so nothing is lost. `--audio-driver Dummy` avoids the message.
 

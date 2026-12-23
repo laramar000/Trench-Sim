@@ -31,6 +31,11 @@ internal sealed class MatchHost
     private DateTimeOffset? _endedAt;
     private DateTimeOffset? _lastLeftAt;
 
+    // What a restarted server needs to go on with this match. Null before it starts, once it is over, and when nothing is
+    // kept (no data folder, a rejoin window of zero, or a failed write).
+    private MatchJournal? _journal;
+    private bool _suspended;
+
     public MatchHost(
         string code,
         string matchId,
@@ -52,6 +57,45 @@ internal sealed class MatchHost
         _recorder = recorder;
         _rejoinWindow = rejoinWindow;
         Append(new MatchCreated(setup));
+    }
+
+    // A match that was in play when the server stopped, from its journal: paused, with both seats away and a full rejoin
+    // window from now, so both players come back with their saved tokens as after any other lost connection.
+    public MatchHost(SavedMatch saved, MatchJournal? journal, IDiceSource dice, Outbox outbox, IMatchRecorder recorder, TimeSpan rejoinWindow, DateTimeOffset now)
+    {
+        Code = saved.Header.Code;
+        MatchId = saved.Header.MatchId;
+        Scenario = saved.Header.Scenario;
+        CreatedAt = saved.Header.CreatedAt;
+        Map = saved.Header.Map;
+        Warbands = saved.Header.Warbands;
+        _setup = ((MatchCreated)saved.Log[0].Event).Setup;
+        _dice = dice;
+        _outbox = outbox;
+        _recorder = recorder;
+        _rejoinWindow = rejoinWindow;
+        _journal = journal;
+        _log.AddRange(saved.Log);
+        _state = saved.State;
+        _started = true;
+        _lastLeftAt = now;
+        Status = MatchStatus.Paused;
+        foreach (var seat in saved.Seats.Values)
+        {
+            var slot = Slot(seat.Seat);
+            slot.Taken = true;
+            slot.AwayDeadline = now + rejoinWindow;
+            slot.RestoreTokens(seat);
+        }
+        foreach (var answer in saved.Answers)
+        {
+            Slot(answer.Seat).Remember(answer.CommandId, answer.Fingerprint, answer.Answer);
+        }
+        if (_log.Count == 1)
+        {
+            // The server stopped between seating the second player and starting the match.
+            StartMatch(now);
+        }
     }
 
     public string Code { get; }
@@ -96,6 +140,18 @@ internal sealed class MatchHost
         {
             Status = MatchStatus.Playing;
             _started = true;
+            // Before the seat's token is sent, so a token a player holds is always one a restarted server knows.
+            if (_rejoinWindow > TimeSpan.Zero)
+            {
+                _journal = _recorder.StartJournal(
+                    new JournalHeader(JournalHeader.CurrentFormat, JournalHeader.CurrentVersion, MatchId, Code, CreatedAt, Scenario, Map, Warbands,
+                        RecordFormat.ContentFingerprint(_setup), RecordFormat.CurrentEngine(RecordStore.Build)),
+                    new JournalEntry
+                    {
+                        Events = Recorded(_log),
+                        Seats = [Slot(Rules.Core.State.Seat.One).Tokens(Rules.Core.State.Seat.One), slot.Tokens(seat)],
+                    });
+            }
         }
         _outbox.Send(connection, WelcomeFor(seat, token, replayFrom: 0));
         _outbox.SendBacklog(connection, ViewOf(seat, _log));
@@ -108,15 +164,20 @@ internal sealed class MatchHost
             {
                 _outbox.Send(first, new Notice(NoticeKind.OpponentJoined));
             }
-            // The server, not a player, starts the match.
-            var result = Decide(new StartMatch());
-            if (result is null || !result.IsAccepted)
-            {
-                Fault(now);
-                return;
-            }
-            Commit(result, now);
+            StartMatch(now);
         }
+    }
+
+    // The server, not a player, starts the match.
+    private void StartMatch(DateTimeOffset now)
+    {
+        var result = Decide(new StartMatch());
+        if (result is null || !result.IsAccepted)
+        {
+            Fault(now);
+            return;
+        }
+        Commit(result, now, answer: null);
     }
 
     // Roster stage 5c: a match made with a roster waits with a placeholder setup (Seat One's roster on both sides).
@@ -185,6 +246,7 @@ internal sealed class MatchHost
         {
             slot.PromoteIfIssued(TokenHash(rejoin.SeatToken));
             token = slot.Issue(connection);
+            Save(new JournalEntry { Seats = [slot.Tokens(seat)] });
         }
 
         var wasAway = slot.AwayDeadline is not null;
@@ -215,7 +277,19 @@ internal sealed class MatchHost
     }
 
     // The client saved the token it was last sent on this connection: from now on only that token is valid.
-    public bool TokenSaved(Seat seat, ConnectionId from) => Slot(seat).Confirm(from);
+    public bool TokenSaved(Seat seat, ConnectionId from)
+    {
+        var slot = Slot(seat);
+        if (!slot.Confirm(from, out var changed))
+        {
+            return false;
+        }
+        if (changed)
+        {
+            Save(new JournalEntry { Seats = [slot.Tokens(seat)] });
+        }
+        return true;
+    }
 
     public void Submit(Seat seat, ConnectionId from, SubmitCommand submit, DateTimeOffset now)
     {
@@ -283,22 +357,21 @@ internal sealed class MatchHost
         ServerMessage reply;
         if (result.IsAccepted)
         {
-            var first = _log.Count + 1;
-            if (!Commit(result, now))
+            reply = new Accepted(submit.CommandId, submit.Seq, _log.Count + 1, _log.Count + result.Events.Length, Duplicate: false);
+            if (!Commit(result, now, new JournalAnswer(seat, submit.CommandId, fingerprint, reply)))
             {
                 return;
             }
-            reply = new Accepted(submit.CommandId, submit.Seq, first, _log.Count, Duplicate: false);
         }
         else
         {
             var rejection = result.Rejection!;
             reply = new Rejected(submit.CommandId, submit.Seq, RejectionKind.Rules, rejection.Code.ToString(), rejection.Text,
                 rejection.RuleRef, _log.Count, submit.Seq + 1, Duplicate: false);
+            Save(new JournalEntry { Answer = new JournalAnswer(seat, submit.CommandId, fingerprint, reply) });
         }
 
         // An accepted or rules-refused command uses up its number, and its answer is kept for resends.
-        slot.NextSeq = submit.Seq + 1;
         slot.Remember(submit.CommandId, fingerprint, reply);
         _outbox.Send(from, reply);
     }
@@ -311,6 +384,11 @@ internal sealed class MatchHost
         if (!HasConnections)
         {
             _lastLeftAt = now;
+        }
+        if (_suspended)
+        {
+            // The server is stopping: this match waits, as it is, for the next start.
+            return;
         }
         switch (Status)
         {
@@ -373,7 +451,14 @@ internal sealed class MatchHost
 
     public void Shutdown(DateTimeOffset now)
     {
-        if (!IsOver)
+        if (_journal is { } journal)
+        {
+            // In play and safe on disk: not aborted, so the clients reconnect and find it on the next start.
+            _suspended = true;
+            journal.Dispose();
+            _journal = null;
+        }
+        else if (!IsOver)
         {
             Abort(AbortReason.ServerShutdown, null, now);
         }
@@ -409,8 +494,9 @@ internal sealed class MatchHost
         }
     }
 
-    // Applies the accepted events one at a time, checks the result against Decide's own, then publishes them in order.
-    private bool Commit(DecideResult result, DateTimeOffset now)
+    // Applies the accepted events one at a time, checks the result against Decide's own, saves them with the command's
+    // answer, then publishes them in order.
+    private bool Commit(DecideResult result, DateTimeOffset now, JournalAnswer? answer)
     {
         var state = _state;
         var published = new List<EventPublished>(result.Events.Length);
@@ -435,14 +521,21 @@ internal sealed class MatchHost
 
         _state = state;
         _log.AddRange(published);
+        RecordResult? ended = null;
+        if (_state.Phase == Phase.Ended)
+        {
+            var outcome = _state.Outcome!;
+            ended = new RecordResult(RecordKind.Completed, _log.Count, _log[^1].Hash, outcome.Winner, outcome.Reason.ToString(), null);
+        }
+        // On disk before anyone is told: what a player has seen is never rolled again after a restart.
+        Save(new JournalEntry { Events = Recorded(published), Answer = answer, Closed = ended is null ? null : new JournalClosed(ended, now) });
         // The record is handed over before anyone is told the match ended, so a client that saw the end and then asks
         // the writer to drain always finds the record queued.
-        if (_state.Phase == Phase.Ended)
+        if (ended is not null)
         {
             Status = MatchStatus.Finished;
             _endedAt = now;
-            var outcome = _state.Outcome!;
-            Record(new RecordResult(RecordKind.Completed, _log.Count, _log[^1].Hash, outcome.Winner, outcome.Reason.ToString(), null), now);
+            Record(ended, now);
         }
         foreach (var p in published)
         {
@@ -503,22 +596,42 @@ internal sealed class MatchHost
         }
         if (_started)
         {
-            Record(new RecordResult(RecordKind.Aborted, _log.Count, _log[^1].Hash, null, reason.ToString(), seat), now);
+            var result = new RecordResult(RecordKind.Aborted, _log.Count, _log[^1].Hash, null, reason.ToString(), seat);
+            Save(new JournalEntry { Closed = new JournalClosed(result, now) });
+            Record(result, now);
         }
         Broadcast(new MatchAborted(reason, seat, _log.Count, _log[^1].Hash));
     }
 
-    // Hands the closed match to the recorder; the file work happens off the lock.
-    private void Record(RecordResult result, DateTimeOffset now)
+    // Writes a step to the match's journal, if it has one. The last step is the closed match.
+    private void Save(JournalEntry entry)
     {
-        var events = _log.Select(p => new RecordedEvent(p.Seq, p.Event, p.Hash)).ToList();
-        _recorder.MatchClosed(new MatchRecordBody(MatchId, Code, CreatedAt, now, RecordFormat.CurrentEngine(RecordStore.Build),
-            Scenario, RecordFormat.ContentFingerprint(_setup), events, result)
+        if (_journal is not { } journal)
         {
-            Map = Map,
-            MapHash = _setup.Scenario is { } played ? RecordFormat.MapHash(played) : null,
-        });
+            return;
+        }
+        if (!journal.Append(entry) || entry.Closed is not null)
+        {
+            journal.Dispose();
+            _journal = null;
+        }
     }
+
+    private static List<RecordedEvent> Recorded(IEnumerable<EventPublished> events) =>
+        [.. events.Select(p => new RecordedEvent(p.Seq, p.Event, p.Hash))];
+
+    // Hands the closed match to the recorder; the file work happens off the lock.
+    private void Record(RecordResult result, DateTimeOffset now) =>
+        _recorder.MatchClosed(BodyOf(MatchId, Code, CreatedAt, now, RecordFormat.CurrentEngine(RecordStore.Build), Scenario, Map, _setup, _log, result));
+
+    // The record of a closed match, also for one whose record the server did not live to write (RecordStore.Recover).
+    internal static MatchRecordBody BodyOf(string matchId, string code, DateTimeOffset createdAt, DateTimeOffset closedAt, RecordEngine engine,
+        string scenario, string? map, MatchSetup setup, IEnumerable<EventPublished> log, RecordResult result) =>
+        new(matchId, code, createdAt, closedAt, engine, scenario, RecordFormat.ContentFingerprint(setup), Recorded(log), result)
+        {
+            Map = map,
+            MapHash = setup.Scenario is { } played ? RecordFormat.MapHash(played) : null,
+        };
 
     private void Refuse(ConnectionId to, SubmitCommand submit, SeatSlot slot, ProtocolError error, string text) =>
         _outbox.Send(to, new Rejected(submit.CommandId, submit.Seq, RejectionKind.Protocol, error.ToString(), text, null,
@@ -545,7 +658,7 @@ internal sealed class MatchHost
 
         public ConnectionId? Connection { get; set; }
         public bool Taken { get; set; }
-        public long NextSeq { get; set; } = 1;
+        public long NextSeq { get; private set; } = 1;
         public ServerMessage? LastAnswer { get; private set; }
         public DateTimeOffset? AwayDeadline { get; set; }
         public Dictionary<string, (string Fingerprint, ServerMessage Result)> Answers { get; } = new(StringComparer.Ordinal);
@@ -554,11 +667,23 @@ internal sealed class MatchHost
         {
             Answers[commandId] = (fingerprint, result);
             LastAnswer = result;
+            NextSeq = 1 + (result is Accepted a ? a.Seq : ((Rejected)result).Seq!.Value);
             _order.Enqueue(commandId);
             if (_order.Count > RememberedAnswers)
             {
                 Answers.Remove(_order.Dequeue());
             }
+        }
+
+        // The token hashes as the journal keeps them, and back.
+        public JournalSeat Tokens(Seat seat) =>
+            new(seat, _current is null ? null : Convert.ToHexStringLower(_current), [.. _issued.Select(h => Convert.ToHexStringLower(h))]);
+
+        public void RestoreTokens(JournalSeat saved)
+        {
+            _current = saved.Current is null ? null : Convert.FromHexString(saved.Current);
+            _issued.Clear();
+            _issued.AddRange(saved.Issued.Select(Convert.FromHexString));
         }
 
         // A new token, valid alongside the older ones until one is confirmed. Only its hash is kept.
@@ -595,9 +720,10 @@ internal sealed class MatchHost
             }
         }
 
-        // TokenSaved from the connection the last token went to. A repeat after confirming is harmless.
-        public bool Confirm(ConnectionId from)
+        // TokenSaved from the connection the last token went to. A repeat after confirming is harmless and changes nothing.
+        public bool Confirm(ConnectionId from, out bool changed)
         {
+            changed = false;
             if (_lastSent is not { } sent || sent.Connection != from)
             {
                 return false;
@@ -612,6 +738,7 @@ internal sealed class MatchHost
             }
             _current = sent.Hash;
             _issued.Clear();
+            changed = true;
             return true;
         }
     }
