@@ -59,7 +59,7 @@ const BEARINGS: Record<string, Bearing> = {
   chorister: { fling: 'fire', blow: 'claw', shot: 'cast', asIs: true, aim: 0, stride: 0.6 },
   'combat-engineer': { two: true, blow: 'stab', shot: 'shoulder' },
   'combat-medic': { shot: 'arm' },
-  'ecclesiastic-prisoner': { fling: 'hurl', two: true, blow: 'stab', shot: 'none', bare: true, stride: 0.4 },   // both hands locked in the board
+  'ecclesiastic-prisoner': { fling: 'hurl', lob: 1, two: true, blow: 'stab', shot: 'none', bare: true, stride: 0.4 },   // both hands locked in the board
   'goetic-warlock': { fling: 'fire', blow: 'claw', shot: 'cast', bare: true, stride: 0.8 },
   'heretic-priest': { fling: 'fire', strike: 0, flip: true, shot: 'cast', asIs: true, stride: 0.7 },
   'heretic-trooper': { two: true, blow: 'stab', shot: 'shoulder' },
