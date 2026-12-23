@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Rig } from './rig';
 import { STEP, actOf, type Act, type Walk } from './motions';
+import { footAt, mixYaw, slotAt, stepTo, strides, type Foot, type Spot } from './gait';
 import { burst, flameJet, setAge, type RecipeName } from './effects';
 
 // What the battlefield plays for the new events of an update (web P5). The rules engine's own Choreography (Client.Core)
@@ -25,7 +26,9 @@ export interface Unit {
   fallen: boolean;
 }
 
-interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null }
+interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
+  /** The way the model faced before a turn (the feet step round from there). */
+  yaw0?: number }
 
 const BLASTS = new Set(['Explosion', 'MineBlast', 'MartyrBlast']);
 // The flash at the muzzle: three crossed painted tongues, pointing forward (+x).
@@ -221,7 +224,8 @@ export class Animator {
   private pose(u: Unit, beats: Live[], t: number): void {
     let x = u.x, y = u.y, yaw = this.shownYaw.get(u.id) ?? u.yaw, tilt = u.lying ? 1 : 0, pitch = 0, crouch = 1;
     let dx = 0, dz = 0;
-    let walk: Walk | null = null, ragBeat: Live | null = null;
+    let walk: Walk | null = null, ragBeat: Live | null = null, going: { way: { x: number; y: number }[]; gone: number; length: number; rate: number; run: number; yaw0: number } | null = null;
+    let turning: { from: number; to: number; p: number } | null = null, lunge: { dx: number; dz: number; p: number } | null = null, stirs = false;
     const firstGlide = beats.find((b) => b.kind === 'Glide' && b.from);
     if (firstGlide?.from) { x = firstGlide.from.x; y = firstGlide.from.y; }
     const toward = (other: string | null, at: { x: number; y: number } | null) => {
@@ -239,13 +243,11 @@ export class Animator {
             const at = pointAlong(way, ease(p));
             x = at.x; y = at.y;
             if (u.rig) {
-              // The stride: a step every 0.55 of the figure's height along the way, at most 7 a second; fades in and out.
               let length = 0;
               for (let i = 1; i < way.length; i++) length += Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y);
-              const steps = length / (STEP.length * u.tall), rate = steps / Math.max(b.seconds, 1e-6);
-              const slow = rate > STEP.most ? STEP.most / rate : 1;
-              const edge = Math.min(p, 1 - p) / 0.15;
-              walk = { phase: Math.PI * steps * ease(p) * slow, weight: ease(Math.min(1, edge)), run: b.charging ? 1 : 0.4 };
+              const set = beats.find((o) => o.kind === 'Turn' && Math.abs(o.t0 - b.t0) < 1e-3);
+              going = { way, gone: length * ease(p), length, rate: length / Math.max(b.seconds, 1e-6), run: b.charging ? 1 : 0.4, yaw0: set?.yaw0 ?? yaw };
+              walk = { phase: 0, weight: ease(Math.min(1, Math.min(p, 1 - p) / 0.15)), run: going.run, flight: 0 };
             }
           }
           break;
@@ -254,12 +256,14 @@ export class Animator {
           const d = toward(b.other, b.at);
           if (!d || Math.hypot(d.x, d.y) < 0.01) break;
           const target = Math.atan2(d.x, d.y);
+          if (t >= b.t0) b.yaw0 ??= yaw;
+          if (running) turning = { from: b.yaw0 ?? yaw, to: target, p };
           if (done) { yaw = target; this.shownYaw.set(u.id, target); }
           else if (running) yaw = lerpAngle(this.shownYaw.get(u.id) ?? u.yaw, target, ease(p));
           break;
         }
         case 'Lunge':
-          if (running) { const d = toward(b.other, null); if (d) { const n = Math.hypot(d.x, d.y) || 1; const s = 0.6 * Math.sin(Math.PI * p); dx += (d.x / n) * s; dz += (d.y / n) * s; } }
+          if (running) { const d = toward(b.other, null); if (d) { const n = Math.hypot(d.x, d.y) || 1; const s = 0.6 * Math.sin(Math.PI * p); dx += (d.x / n) * s; dz += (d.y / n) * s; lunge = { dx: (d.x / n) * 0.6, dz: (d.y / n) * 0.6, p }; } }
           break;
         case 'Lean':
           if (running) pitch = Math.max(pitch, 0.28 * ease(Math.min(1, p * 3)) * (1 - (p > 0.8 ? (p - 0.8) * 5 : 0)));
@@ -300,6 +304,7 @@ export class Animator {
         default: break;
       }
     }
+    stirs = beats.some((b) => b.kind !== 'Glide' && b.kind !== 'Fall' && b.kind !== 'Casualty' && b.kind !== 'Rise' && POSING.has(b.kind) && t >= b.t0 && t < b.t1);
     u.group.position.set(x + dx, u.standing, y + dz);
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(pitch, yaw, 0);
@@ -309,8 +314,9 @@ export class Animator {
       u.copy.rotation.x = 0;
       u.copy.position.set(0, u.standY, 0);
       const acts = this.acts.get(u.id)?.some((a) => t > a.t0) ? this.acts.get(u.id) : undefined;
-      if ((walk || acts) && tilt === 0) {
-        u.rig.mover.pose(t, walk, acts ?? [], this.breath(u, t));
+      if ((walk || acts || stirs) && tilt === 0) {
+        const feet = this.feet(u, { x, y, yaw }, going, walk, turning, lunge);
+        u.rig.mover.pose(t, walk, acts ?? [], this.breath(u, t), feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x });
         this.posed.set(u.id, 'moving');
         if (walk) this.stats.walks++;
         return;
@@ -330,6 +336,46 @@ export class Animator {
       u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt;
       u.copy.position.z = u.lyingZ * tilt;
     }
+  }
+
+  /** Where the feet are: set down in the world and left there while the body passes over them (gait.ts), stepping round when
+   *  it turns, forward and back in a lunge, and still under a body that only leans or is knocked. Null: it floats. */
+  private feet(u: Unit, at: { x: number; y: number; yaw: number }, going: { way: { x: number; y: number }[]; gone: number; length: number; rate: number; run: number; yaw0: number } | null,
+    walk: Walk | null, turning: { from: number; to: number; p: number } | null, lunge: { dx: number; dz: number; p: number } | null): Foot[] | null {
+    const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.run ?? 0);
+    if (g.floats) return null;
+    const spot = (x: number, y: number, yaw: number, p: THREE.Vector3): Spot => ({ x: x + (p.x * Math.cos(yaw) + p.z * Math.sin(yaw)) * k, z: y + (p.z * Math.cos(yaw) - p.x * Math.sin(yaw)) * k, yaw });
+    if (going && walk && going.length > 0.05) {
+      const { way, length } = going, end = way[way.length - 1], yaw1 = turning?.to ?? at.yaw, first = way[0];
+      const s = strides(length, Math.max(STEP.length * u.tall * g.step, going.rate / STEP.most), g.hold * k);
+      const head = Math.atan2(end.x - first.x, end.y - first.y);
+      const lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(head) + o.z * Math.cos(head); };
+      // The foot behind goes first; on all fours the paw across from it goes with it.
+      const behind = lead(g.rest[0], going.yaw0) <= lead(g.rest[1], going.yaw0) ? 0 : 1;
+      walk.phase = Math.PI * (slotAt(s, going.gone) - (behind === 0 ? 1 : 0));
+      walk.flight = clamp01((s.step - s.hold) / s.step);
+      const pitch = u.pivot.rotation.x * u.tall * 0.35;   // leaning into a charge, the feet come down farther ahead
+      return g.rest.map((r, i) => {
+        const turn = ((i < 2 ? i : 3 - i) === behind ? 0 : 1) as 0 | 1;
+        const under = (d: number) => { const o = pointAlong(way, d / length), f = spot(o.x, o.y, yaw1, g.under[i]); return { x: f.x + Math.sin(head) * pitch, z: f.z + Math.cos(head) * pitch, yaw: yaw1 }; };
+        const foot = footAt(s, going.gone, turn, under, { ...spot(first.x, first.y, going.yaw0, r), lead: lead(r, going.yaw0) }, { ...spot(end.x, end.y, yaw1, r), lead: lead(r, yaw1) }, g.lift * k * (1 + walk.flight * 0.6));
+        return i < 2 ? foot : { ...foot, pitch: 0 };
+      });
+    }
+    const ahead = g.rest[0].z >= g.rest[1].z ? 0 : 1;
+    return g.rest.map((r, i) => {
+      const own = spot(at.x, at.y, at.yaw, r), leads = (i < 2 ? i : 3 - i) === ahead;
+      if (turning && Math.abs(mixYaw(0, turning.to - turning.from, 1)) > 0.12) {
+        const a = spot(at.x, at.y, turning.from, r), b = spot(at.x, at.y, turning.to, r);
+        return stepTo(a, b, turning.p, leads ? 0 : 0.45, leads ? 0.55 : 1, g.lift * k * 0.6);
+      }
+      if (lunge) {
+        // The front foot steps in under the blow and back; the other gathers half as far.
+        const share = leads ? 1 : 0.5, out = { x: own.x + lunge.dx * share, z: own.z + lunge.dz * share, yaw: own.yaw };
+        return lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.7) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.6);
+      }
+      return { ...own, lift: 0, pitch: 0, flat: 0 };
+    });
   }
 
   /** The fall a body lies in: thrown the way its last hit sent it (else backwards), worked out by Client.Core's solver. */

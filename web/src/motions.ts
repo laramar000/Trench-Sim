@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { J, type Rig } from './rig';
+import { Skirt, cutSkirt, weld, type Cut } from './cloth';
+import type { Foot } from './gait';
 
 // Hand-made motions (walk and run, aiming and firing, blows, throws, breathing) laid over each figure's own rest pose.
 // A pose is a small set of handles: hips, chest, head, the two hands (with what they hold) and the feet; the arms and legs
@@ -54,7 +56,7 @@ const BEARINGS: Record<string, Bearing> = {
   chorister: { blow: 'claw', shot: 'cast', asIs: true, aim: 0, stride: 0.6 },
   'combat-engineer': { two: true, blow: 'stab', shot: 'shoulder' },
   'combat-medic': { shot: 'arm' },
-  'ecclesiastic-prisoner': { two: true, blow: 'stab', shot: 'none', bare: true },   // both hands locked in the board
+  'ecclesiastic-prisoner': { two: true, blow: 'stab', shot: 'none', bare: true, stride: 0.4 },   // both hands locked in the board
   'goetic-warlock': { blow: 'claw', shot: 'cast', bare: true, stride: 0.8 },
   'heretic-priest': { strike: 0, flip: true, shot: 'cast', asIs: true, stride: 0.7 },
   'heretic-trooper': { two: true, blow: 'stab', shot: 'shoulder' },
@@ -80,10 +82,10 @@ const BEARINGS: Record<string, Bearing> = {
 };
 
 interface Hold { p: THREE.Vector3; q: THREE.Quaternion }
-/** The handles, all as differences from rest. Hands (and what they hold) are in the chest's frame, feet on the ground. */
-interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold]; foot: [THREE.Vector3, THREE.Vector3] }
+/** The handles, all as differences from rest. Hands (and what they hold) are in the chest's frame. (The feet: gait.ts.) */
+interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold] }
 
-const rest = (): Pose => ({ hip: V(), hipQ: Q(), chestQ: Q(), headQ: Q(), hand: [{ p: V(), q: Q() }, { p: V(), q: Q() }], foot: [V(), V()] });
+const rest = (): Pose => ({ hip: V(), hipQ: Q(), chestQ: Q(), headQ: Q(), hand: [{ p: V(), q: Q() }, { p: V(), q: Q() }] });
 
 function mix(a: Pose, b: Pose, w: number): Pose {
   if (w <= 0) return a;
@@ -91,14 +93,17 @@ function mix(a: Pose, b: Pose, w: number): Pose {
   const hold = (i: Side): Hold => ({ p: a.hand[i].p.clone().lerp(b.hand[i].p, w), q: a.hand[i].q.clone().slerp(b.hand[i].q, w) });
   return {
     hip: a.hip.clone().lerp(b.hip, w), hipQ: a.hipQ.clone().slerp(b.hipQ, w), chestQ: a.chestQ.clone().slerp(b.chestQ, w), headQ: a.headQ.clone().slerp(b.headQ, w),
-    hand: [hold(0), hold(1)], foot: [a.foot[0].clone().lerp(b.foot[0], w), a.foot[1].clone().lerp(b.foot[1], w)],
+    hand: [hold(0), hold(1)],
   };
 }
 
 /** One motion on the clock: it begins at t0, fires or lands at hit and is back at rest by t1. */
 export interface Act { kind: 'shoot' | 'strike' | 'throw'; t0: number; hit: number; t1: number }
-/** A walk under way: phase in steps (half cycles) times pi, weight fading it in and out, run 0 (walk) to 1 (charge). */
-export interface Walk { phase: number; weight: number; run: number }
+/** A walk under way: phase in steps (half cycles) times pi, a left step ending on every even one; weight fading it in and
+ *  out, run 0 (walk) to 1 (charge), and how much of the time both feet are off the ground (0..1). */
+export interface Walk { phase: number; weight: number; run: number; flight: number }
+/** The feet now, in the world, and the way from there into the skeleton's space. */
+export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number }
 
 /** The actions an update's beats bring: when each begins, lands and is over. soonest is the first moment it may begin. */
 export function actOf(beat: { kind: string; t0: number; seconds: number }, planned: number, soonest: number): Act | null {
@@ -111,11 +116,13 @@ export function actOf(beat: { kind: string; t0: number; seconds: number }, plann
   return { kind, hit, t0: Math.max(soonest, hit - (kind === 'shoot' ? 0.26 : 0.32) * pace), t1: hit + (beat.kind === 'Flame' ? 0.95 : 0.62) * pace };
 }
 
-/** Steps: each covers this share of the figure's height, at most so many a second. */
-export const STEP = { length: 0.55, most: 7 };
+/** Steps: each covers this share of the figure's height, or more so that there are at most so many a second. */
+export const STEP = { length: 0.5, most: 7 };
 
 type Clip = { at: number; pose: Pose }[];
-interface Shape { axis: ({ dir: THREE.Vector3; back: number; front: number } | null)[]; clips: Map<string, Clip> }
+/** A foot as sculpted: the ankle, the turn that sets it flat on its sole, the way its toes point, and the ball's distance. */
+interface Sole { ankle: THREE.Vector3; flat: THREE.Quaternion; toe: THREE.Vector3; ball: number; high: number }
+interface Shape { axis: ({ dir: THREE.Vector3; back: number; front: number } | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null }
 interface Key { chest: THREE.Quaternion; hipQ: THREE.Quaternion; hip: THREE.Vector3; reach: THREE.Vector3; dir: THREE.Vector3 | null; at: number }
 
 export class Mover {
@@ -127,8 +134,10 @@ export class Mover {
   /** Where the weapon of each hand points at rest, and how far it runs behind and ahead of the hand. */
   private readonly axis: Shape['axis'];
   private readonly clips: Map<string, Clip>;
+  private readonly soles: [Sole, Sole];
+  readonly skirt: Skirt | null;
 
-  constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string) {
+  constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string, space: THREE.Object3D) {
     const name = file.replace(/^.*\//, '').replace(/\.glb$/, '');
     this.b = BEARINGS[name] ?? {};
     this.R = (j) => rig.jointRest(j);
@@ -141,10 +150,22 @@ export class Mover {
     figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
     if (!shape) {
       freeArms(figure, this.R, this.chest, name, !!this.b.bare);
-      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], this.b), clips: new Map() };
+      const soles = standFeet(figure, this.R, name), pair = (a: number, b: number): [THREE.Vector3, THREE.Vector3] => [this.R(a), this.R(b)];
+      const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
+      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], this.b), clips: new Map(), soles, cut };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
-    this.axis = shape.axis; this.clips = shape.clips;
+    this.axis = shape.axis; this.clips = shape.clips; this.soles = shape.soles;
+    this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
+  }
+
+  /** How it steps, in its own units: whether it does at all, where each foot is set under the body (the hands too, on all
+   *  fours), how far the body passes over a foot that is down, a step's share of the usual, and how high a foot is picked up. */
+  gait(run: number): { floats: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; step: number; lift: number } {
+    const b = this.b, k = b.stride ?? 1, fours = b.gait === 'fours', L = this.leg, rest = [this.soles[0].ankle.clone(), this.soles[1].ankle.clone()];
+    const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.05 * L); });
+    if (fours) { const mid = (rest[0].z + rest[1].z) / 2; under.forEach((u) => { u.z = mid; }); for (const j of [J.HandL, J.HandR]) { const h = this.R(j); rest.push(h); under.push(V(h.x, 0, (this.R(J.HandL).z + this.R(J.HandR).z) / 2)); } }
+    return { floats: b.gait === 'float', rest, under, hold: L * (0.68 + 0.1 * run) * (fours ? 0.7 : Math.pow(k, 0.7)), step: fours ? 1 : Math.pow(k, 0.7), lift: L * (0.2 + 0.1 * run) * Math.pow(k, 1.7) };
   }
 
   private strikeSide(): Side { return this.b.strike ?? 1; }
@@ -154,7 +175,7 @@ export class Mover {
   get gun(): boolean { const s = this.shotKind(); return s !== 'cast' && s !== 'none'; }
 
   /** Poses the figure: breathing, then the walk, then the actions under way at moment t, each laid over the one before. */
-  pose(t: number, walk: Walk | null, acts: Act[], breath: number): void {
+  pose(t: number, walk: Walk | null, acts: Act[], breath: number, ground: Ground | null = null): void {
     let p = this.breathe(breath);
     if (walk && walk.weight > 0) p = mix(p, this.stride(walk), walk.weight);
     for (const a of acts) {
@@ -168,7 +189,7 @@ export class Mover {
         p = mix(p, play(clip, c), smooth((t - a.t0) / Math.max(lead * 0.55, 1e-6)) * (1 - smooth((t - a.hit - tail * 0.35) / (tail * 0.65))));
       }
     }
-    this.solve(p);
+    this.solve(p, ground, walk ? walk.weight * (0.4 + 0.6 * walk.run) : 0);
   }
 
   /** Where the aimed gun's muzzle is now, in the world (null: no gun held to aim). */
@@ -189,38 +210,27 @@ export class Mover {
     return p;
   }
 
-  // The stride: a foot is planted and drawn back under the body, then picked up and swung through with the knee bent; the
-  // hips rise between steps and turn with the leading leg, the shoulders turn against them, free arms swing.
-  private stride({ phase, run }: Walk): Pose {
+  // The stride of the body: the hips rise and fall with the steps and turn with the leading leg, the shoulders turn against
+  // them, free arms swing. (The feet themselves are set down in the world: gait.ts.)
+  private stride({ phase, run, flight }: Walk): Pose {
     const p = rest(), b = this.b, k = b.stride ?? 1, s = Math.sin(phase), c = Math.cos(phase);
     if (b.gait === 'float') {
       p.hipQ.copy(turn(7 + 5 * run, 0, 2.5 * s)); p.chestQ.copy(turn(4, 5 * s)); p.headQ.copy(turn(-8, -4 * s));
       p.hip.y = 0.02 * Math.sin(phase * 2);
       return p;
     }
-    const L = this.leg, fours = b.gait === 'fours', reach = L * (0.42 + 0.12 * run) * k, lift = L * (0.26 + 0.1 * run) * Math.sqrt(k);
-    const step = (offset: number): { z: number; y: number } => {
-      const u = (((phase + offset) / (2 * Math.PI)) % 1 + 1) % 1, stance = 0.42;
-      if (u < stance) return { z: reach * (1 - 2 * u / stance), y: 0 };
-      const q = (u - stance) / (1 - stance);
-      return { z: reach * (-1 + 2 * smooth(q)), y: lift * Math.sin(Math.PI * Math.pow(q, 0.75)) };
-    };
+    const L = this.leg, fours = b.gait === 'fours';
     const hipY = (this.R(J.HipL).y + this.R(J.HipR).y) / 2;
-    const rise = fours ? 0 : Math.min(0.24, Math.max(-0.05, 0.9 * L - hipY));   // a kneeling or crouching figure gets up to run
-    p.hip.set(0, rise + L * 0.05 * k * Math.cos(phase * 2 - 0.9), 0);
+    const rise = fours ? 0 : Math.min(0.26, Math.max(-0.05, (0.92 - 0.04 * run) * L - hipY));   // a kneeling or crouching figure gets up to run
+    // Walking it is highest over the foot that is down; running it is lowest there and highest in the air.
+    p.hip.set(0, rise + L * k * Math.cos(phase * 2) * (-0.018 + (0.04 + 0.1 * flight) * Math.min(1, flight * 3)), 0);
     p.hipQ.copy(turn(fours ? 3 * Math.sin(phase * 2) : 5 + 3 * run, fours ? 0 : -7 * k * c, 2.5 * k * s));
     p.chestQ.copy(turn(fours ? -5 * Math.sin(phase * 2) : 6 + 4 * run, fours ? 0 : 15 * k * c, -3.5 * k * s));
     p.headQ.copy(turn(fours ? 0 : -8 - 5 * run, fours ? 0 : -8 * k * c, 1 * k * s));
-    const middle = (this.R(J.FootL).z + this.R(J.FootR).z) / 2;
+    if (fours) return p;
     for (const i of [0, 1] as Side[]) {
-      const foot = this.R(i === 0 ? J.FootL : J.FootR), hip = this.R(i === 0 ? J.HipL : J.HipR), at = step(i === 0 ? 0 : Math.PI);
-      const x = foot.x + (hip.x - foot.x) * (fours ? 0 : 0.5);
-      p.foot[i].set(x - foot.x, at.y, (fours ? middle : hip.z - 0.03) + at.z - foot.z);
       const fore = i === 0 ? -c : c;   // the arm swings against its own leg
-      if (fours) {
-        const f = step(i === 0 ? Math.PI : 0), hand = this.R(i === 0 ? J.HandL : J.HandR), mid = (this.R(J.HandL).z + this.R(J.HandR).z) / 2;
-        p.hand[i].p.set(0, f.y * 0.8, mid + f.z * 0.7 - hand.z);
-      } else if (b.two) {
+      if (b.two) {
         p.hand[i].q.copy(turn(4 * Math.sin(phase * 2), 0)); p.hand[i].p.set(0, 0.012 * Math.sin(phase * 2 + 1), 0);
       } else {
         const swing = this.arm[i] * (this.axis[i] ? 0.1 : 0.3) * k * fore;
@@ -357,7 +367,7 @@ export class Mover {
   }
 
   // The handles to bones.
-  private solve(p: Pose): void {
+  private solve(p: Pose, ground: Ground | null, run: number): void {
     const { rig, b, R } = this, pelvis = R(J.Hips);
     const hipAt = pelvis.clone().add(p.hip), chestQ = p.hipQ.clone().multiply(p.chestQ);
     const byHip = (x: THREE.Vector3) => x.clone().sub(pelvis).applyQuaternion(p.hipQ).add(hipAt);
@@ -372,7 +382,8 @@ export class Mover {
 
     // The hands: each where its handle says; with one weapon in both, the off hand goes where the weapon takes it.
     const fours = b.gait === 'fours', shoulders = [byChest(R(J.ShoulderL)), byChest(R(J.ShoulderR))], hands = [R(J.HandL), R(J.HandR)];
-    const at = ([0, 1] as Side[]).map((i) => (fours ? hands[i].clone().add(p.hand[i].p) : byChest(hands[i].clone().add(p.hand[i].p))));
+    const paw = (i: Side) => { const f = ground?.feet[2 + i]; return f && p.hand[i].p.lengthSq() < 1e-8 ? V(f.x, ground!.level + f.lift + hands[i].y * ground!.scale, f.z).applyMatrix4(ground!.into) : null; };
+    const at = ([0, 1] as Side[]).map((i) => paw(i) ?? (fours ? hands[i].clone().add(p.hand[i].p) : byChest(hands[i].clone().add(p.hand[i].p))));
     const held = ([0, 1] as Side[]).map((i) => (fours ? Q() : chestQ.clone().multiply(p.hand[i].q)));
     const within = (i: Side) => { const d = at[i].clone().sub(shoulders[i]), most = this.arm[i] * 0.985, n = d.length(); if (n > most) at[i].copy(shoulders[i]).add(d.multiplyScalar(most / n)); };
     const lead = this.aimSide(), off = (lead === 0 ? 1 : 0) as Side;
@@ -408,9 +419,42 @@ export class Mover {
     const item = (i: Side) => (b.bare ? null : held[i]);
     limb(J.ShoulderL, J.ElbowL, J.HandL, shoulders[0], at[0], chestQ, item(0), off === 0 ? other : null);
     limb(J.ShoulderR, J.ElbowR, J.HandR, shoulders[1], at[1], chestQ, item(1), off === 1 ? other : null);
-    limb(J.HipL, J.KneeL, J.FootL, byHip(R(J.HipL)), R(J.FootL).add(p.foot[0]), p.hipQ, null, null);
-    limb(J.HipR, J.KneeR, J.FootR, byHip(R(J.HipR)), R(J.FootR).add(p.foot[1]), p.hipQ, null, null);
+    const knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
+    for (const i of [0, 1] as Side[]) {
+      const [h, n, f] = i === 0 ? [J.HipL, J.KneeL, J.FootL] : [J.HipR, J.KneeR, J.FootR], sole = this.soles[i], from = byHip(R(h));
+      const rh = R(h), rn = R(n), l1 = rh.distanceTo(rn), l2 = rn.distanceTo(sole.ankle);
+      const to = sole.ankle.clone(), q = Q();
+      if (ground && ground.feet[i]) this.foot(ground.feet[i], sole, ground, to, q);
+      const way = to.clone().sub(from), d = Math.max(1e-4, Math.min(way.length(), (l1 + l2) * 0.999)), dir = way.clone().normalize();
+      const swing = arc(sole.ankle.clone().sub(rh).applyQuaternion(p.hipQ), way);
+      const bend = rn.clone().sub(rh).applyQuaternion(p.hipQ).applyQuaternion(swing);
+      bend.addScaledVector(dir, -bend.dot(dir));
+      // The knee bends forward, over the toes: as sculpted while the leg is where it was, more so the straighter it stood.
+      if (ground) bend.normalize().multiplyScalar(0.6).add(V(0, 0, 0.5).applyQuaternion(q).addScaledVector(dir, -V(0, 0, 0.5).applyQuaternion(q).dot(dir)).multiplyScalar(ground.feet[i].flat));
+      if (bend.lengthSq() < 1e-8) bend.set(0, 0, 1).addScaledVector(dir, -dir.z);
+      bend.normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      const knee = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), ankle = from.clone().addScaledVector(dir, d);
+      const upper = arc(rn.clone().sub(rh).applyQuaternion(p.hipQ), knee.clone().sub(from)).multiply(p.hipQ);
+      const lower = arc(sole.ankle.clone().sub(rn).applyQuaternion(upper), ankle.clone().sub(knee)).multiply(upper);
+      rig.put(h, upper, from); rig.put(n, lower, knee);
+      rig.put(f, q, R(f).sub(sole.ankle).applyQuaternion(q).add(ankle));
+      knees.push(knee); ankles.push(ankle);
+    }
     rig.end();
+    this.skirt?.hang(p.hipQ, pelvis, hipAt, knees, ankles, V(0, 0, -run));
+  }
+
+  // One foot: where its ankle is and how the foot is turned, in the skeleton's space.
+  private foot(f: Foot, sole: Sole, g: Ground, to: THREE.Vector3, q: THREE.Quaternion): void {
+    const yaw = turn(0, f.yaw / RAD), side = V(0, 1, 0).cross(sole.toe), tip = Q().setFromAxisAngle(side, f.pitch * RAD);
+    // As sculpted: the ankle over its spot. Flat: rolled over the ball of the foot as the heel comes up.
+    const own = V(0, sole.ankle.y, 0), ball = sole.toe.clone().multiplyScalar(sole.ball);
+    if (f.pitch !== 0 && f.flat < 1) { own.sub(ball).applyQuaternion(tip).add(ball); }
+    const flat = f.pitch > 0 ? ball.clone().add(ball.clone().negate().setY(sole.high).applyQuaternion(tip)) : V(0, sole.high, 0);
+    const local = own.lerp(flat, f.flat).multiplyScalar(g.scale).applyQuaternion(yaw);
+    to.copy(local).add(V(f.x, g.level + f.lift, f.z)).applyMatrix4(g.into);
+    q.copy(tip).slerp(tip.clone().multiply(sole.flat), f.flat).premultiply(yaw).premultiply(g.turn);
   }
 
   private throwing(p: Pose, off: Side): boolean { return p.hand[off].p.lengthSq() > p.hand[off === 0 ? 1 : 0].p.lengthSq() * 1.0001; }
@@ -440,19 +484,9 @@ function freeArms(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, chest
   figure.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
     if (!mesh.isSkinnedMesh || /Weapon|Shield/.test(`${mesh.name} ${mesh.parent?.name ?? ''}`)) return;
-    const g = mesh.geometry, at = g.getAttribute('position') as THREE.BufferAttribute, index = g.getAttribute('skinIndex') as THREE.BufferAttribute, weight = g.getAttribute('skinWeight') as THREE.BufferAttribute;
+    const g = mesh.geometry, index = g.getAttribute('skinIndex') as THREE.BufferAttribute, weight = g.getAttribute('skinWeight') as THREE.BufferAttribute;
     const bone = (n: string) => mesh.skeleton.bones.findIndex((x) => x.name === n || x.name === n.replace('.', ''));
-    // Points at the same place are one (the file splits them at texture seams); then the shape's own neighbours.
-    const spot = new Map<string, number>(), one: number[] = [], place: THREE.Vector3[] = [], members: number[][] = [];
-    for (let i = 0; i < at.count; i++) {
-      const p = V().fromBufferAttribute(at, i), key = `${p.x.toFixed(4)},${p.y.toFixed(4)},${p.z.toFixed(4)}`;
-      let n = spot.get(key);
-      if (n === undefined) { spot.set(key, n = place.length); place.push(p); members.push([]); }
-      one.push(n); members[n].push(i);
-    }
-    const near: Set<number>[] = place.map(() => new Set<number>());
-    const corner = (i: number) => one[g.index ? g.index.getX(i) : i], corners = g.index ? g.index.count : at.count;
-    for (let i = 0; i + 2 < corners; i += 3) { const a = corner(i), b = corner(i + 1), c = corner(i + 2); near[a].add(b).add(c); near[b].add(a).add(c); near[c].add(a).add(b); }
+    const { place, members, near, pieces } = weld(g);
     const trunkOf = (n: number): void => {
       const d = trunk.map(([name, a, b]) => ({ to: bone(name), d: from(place[n], a, b).length() })).sort((x, y) => x.d - y.d);
       const second = Math.max(0, 1 - (d[1].d - d[0].d) / Math.max(0.02, d[0].d * 0.6)) * 0.5;
@@ -464,9 +498,6 @@ function freeArms(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, chest
       for (let k = 0; k < patch.length; k++) for (const m of near[patch[k]]) if (!seen.has(m) && may(m)) { seen.add(m); patch.push(m); }
       return patch;
     };
-    const seen = new Set<number>(), pieces: number[][] = [];
-    for (let n = 0; n < place.length; n++) if (!seen.has(n)) pieces.push(spread(n, seen, () => true));
-    pieces.sort((x, y) => y.length - x.length);
     const limbs = [0, 1].map((s) => [bone(['upperarm.L', 'upperarm.R'][s]), bone(['lowerarm.L', 'lowerarm.R'][s])]);
     const belt = (name === 'blind-marksman' ? /Hip|Accent/ : /Hip|Coat/).test(`${mesh.name} ${mesh.parent?.name ?? ''}`);
     const body = /Body/.test(`${mesh.name} ${mesh.parent?.name ?? ''}`) && name !== 'reliquary-walker';   // (the Walker is all hull plates)
@@ -531,6 +562,50 @@ function freeArms(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, chest
   });
 }
 
+/** The file's bones (the skirt's ring is numbered after them). */
+const BONES = 16;
+
+/** The files bind a foot to its shin, so it could only slope with it. Here it goes to the foot's own bone (which carries
+ *  nothing else). Done once per loaded figure; returns how each foot was sculpted. */
+function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name: string): [Sole, Sole] {
+  const walker = name === 'reliquary-walker';
+  const legs = [[J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]].map(([h, k, f]) => ({ thigh: R(h).distanceTo(R(k)), knee: R(k), foot: R(f) }));
+  const high = walker ? 0.09 : legs[0].thigh * 0.2;
+  // The file gives the ground under each ankle, not the ankle: both shins are as long as the one that stands flat.
+  const shin = Math.min(...legs.map((l) => l.knee.distanceTo(l.foot.clone().setY(high))));
+  const points: THREE.Vector3[][] = [[], []];
+  const each = (visit: (p: THREE.Vector3, side: Side, i: number, index: THREE.BufferAttribute, weight: THREE.BufferAttribute, bones: [number, number], part: string) => void) => figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh, part = `${mesh.name} ${mesh.parent?.name ?? ''}`;
+    if (!mesh.isSkinnedMesh) return;
+    const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+    const bone = (n: string) => mesh.skeleton.bones.findIndex((x) => x.name === n || x.name === n.replace('.', ''));
+    const pairs: [number, number][] = [[bone('lowerleg.L'), bone('foot.L')], [bone('lowerleg.R'), bone('foot.R')]];
+    for (let i = 0; i < at.count; i++) for (const s of [0, 1] as Side[]) for (let c = 0; c < 4; c++) if (index.getComponent(i, c) === pairs[s][0] && weight.getComponent(i, c) > 0.5) visit(V().fromBufferAttribute(at, i), s, i, index, weight, pairs[s], part);
+    index.needsUpdate = weight.needsUpdate = true;
+  });
+  each((p, s, _i, _x, _w, _b, part) => { if (/Body/.test(part)) points[s].push(p); });
+  const soles = legs.map((l, s): Sole => {
+    const across = Math.hypot(l.knee.x - l.foot.x, l.knee.z - l.foot.z), y = Math.max(high, across < shin ? l.knee.y - Math.sqrt(shin * shin - across * across) : l.knee.y + high * 0.5);
+    const ankle = V(l.foot.x, Math.min(y, high * 3), l.foot.z);
+    let tip = V(0, 0, high * 2), far = 0;
+    if (!walker) for (const p of points[s]) { const d = p.clone().sub(ankle), n = d.length(); if (n > far && n < high * 3.4 && (l.knee.y < high * 1.5 ? d.z < 0 : d.z > 0) && Math.abs(d.x) < 0.7 * Math.abs(d.z) + 0.01 && p.y < ankle.y + high * 0.4 && d.dot(l.knee.clone().sub(ankle)) < 0.35 * n * shin) { far = n; tip = d; } }
+    // The toes' way over the ground (a kneeling foot points back: it turns under, not round).
+    const ahead = tip.z > 0 ? V(tip.x, 0, tip.z).normalize() : V(0, 0, 1), along = tip.dot(ahead);
+    const now = Math.atan2(-tip.y, along), flat = Math.asin(clamp01((high - 0.012) / Math.max(tip.length(), high)));
+    const by = walker || name === 'assault-beast' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
+    return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
+  }) as [Sole, Sole];
+  const up = soles.map((o) => V(0, 1, 0).applyQuaternion(o.flat.clone().invert()));
+  each((p, s, i, index, weight, [own, foot]) => {
+    const above = p.clone().sub(soles[s].ankle).dot(up[s]), share = 1 - smooth((above + high * 0.35) / (high * 0.7));
+    if (share <= 0 || p.distanceTo(soles[s].ankle) > high * 4.5) return;
+    let slot = -1, w = 0;
+    for (let c = 0; c < 4; c++) { if (index.getComponent(i, c) === own) w = weight.getComponent(i, c); else if (slot < 0 && weight.getComponent(i, c) < 0.002) slot = c; }
+    for (let c = 0; c < 4; c++) if (index.getComponent(i, c) === own) { if (share > 0.98 || slot < 0) index.setComponent(i, c, share > 0.5 ? foot : own); else { weight.setComponent(i, c, w * (1 - share)); index.setComponent(i, slot, foot); weight.setComponent(i, slot, w * share); } }
+  });
+  return soles;
+}
+
 /** The files bind a held weapon to the forearm. Here it goes to the hand's own bone (which carries nothing else), so a wrist
  *  can turn it; at rest and in a fall it is drawn exactly as before. Done once per loaded figure (its clones share the shapes).
  *  Returns each hand's weapon: where it points and how far it runs behind and ahead of the hand. */
@@ -551,7 +626,7 @@ function holdWeapons(figure: THREE.Object3D, name: string, hands: [THREE.Vector3
         p.fromBufferAttribute(at as THREE.BufferAttribute, i);
         const give = (to: number) => { index.setXYZW(i, to, 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); };
         if (name === 'heretic-trooper' && /Weapon2/.test(part)) give(pelvis);   // the blade in its scabbard rides the hip
-        else if (name === 'night-commando' && held) give(p.y < 0.2 ? bone(p.x > 0 ? 'lowerleg.L' : 'lowerleg.R') : fore[p.x > 0 ? 0 : 1]);   // claws on both hands and feet
+        else if (name === 'night-commando' && held) give(p.y < 0.2 ? bone(p.x > 0 ? 'foot.L' : 'foot.R') : fore[p.x > 0 ? 0 : 1]);   // claws on both hands and feet
         else if (name === 'standard' && /Accent/.test(part) && p.y > 0.6 && p.x < -0.04) give(hand[0]);   // the flag goes with its staff
         else if (name === 'shield' && /Accent/.test(part) && p.z > 0.19) give(hand[0]);   // the shield's painted face
         else if (name === 'scripture-guardian' && /Chest|Accent/.test(part) && p.x < -0.12 && p.y > 0.4 && p.y < 0.9 && p.z > 0.2) give(hand[1]);   // the book
