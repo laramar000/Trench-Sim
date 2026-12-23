@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Rig } from './rig';
-import { STEP, actOf, type Act, type Walk } from './motions';
+import { STEP, actOf, type Act, type Fling, type Walk } from './motions';
+import { footAt, mixYaw, slotAt, stepTo, strides, type Foot, type Spot } from './gait';
 import { burst, flameJet, setAge, type RecipeName } from './effects';
 
 // What the battlefield plays for the new events of an update (web P5). The rules engine's own Choreography (Client.Core)
@@ -25,7 +26,11 @@ export interface Unit {
   fallen: boolean;
 }
 
-interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null }
+interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
+  /** The way the model faced before a turn (the feet step round from there). */
+  yaw0?: number;
+  /** Where something flung or thrown left the hand. */
+  origin?: THREE.Vector3 }
 
 const BLASTS = new Set(['Explosion', 'MineBlast', 'MartyrBlast']);
 // The flash at the muzzle: three crossed painted tongues, pointing forward (+x).
@@ -221,7 +226,8 @@ export class Animator {
   private pose(u: Unit, beats: Live[], t: number): void {
     let x = u.x, y = u.y, yaw = this.shownYaw.get(u.id) ?? u.yaw, tilt = u.lying ? 1 : 0, pitch = 0, crouch = 1;
     let dx = 0, dz = 0;
-    let walk: Walk | null = null, ragBeat: Live | null = null;
+    let walk: Walk | null = null, ragBeat: Live | null = null, going: { way: { x: number; y: number }[]; gone: number; length: number; rate: number; run: number; yaw0: number } | null = null;
+    let turning: { from: number; to: number; p: number } | null = null, lunge: { dx: number; dz: number; p: number } | null = null, stirs = false;
     const firstGlide = beats.find((b) => b.kind === 'Glide' && b.from);
     if (firstGlide?.from) { x = firstGlide.from.x; y = firstGlide.from.y; }
     const toward = (other: string | null, at: { x: number; y: number } | null) => {
@@ -239,13 +245,11 @@ export class Animator {
             const at = pointAlong(way, ease(p));
             x = at.x; y = at.y;
             if (u.rig) {
-              // The stride: a step every 0.55 of the figure's height along the way, at most 7 a second; fades in and out.
               let length = 0;
               for (let i = 1; i < way.length; i++) length += Math.hypot(way[i].x - way[i - 1].x, way[i].y - way[i - 1].y);
-              const steps = length / (STEP.length * u.tall), rate = steps / Math.max(b.seconds, 1e-6);
-              const slow = rate > STEP.most ? STEP.most / rate : 1;
-              const edge = Math.min(p, 1 - p) / 0.15;
-              walk = { phase: Math.PI * steps * ease(p) * slow, weight: ease(Math.min(1, edge)), run: b.charging ? 1 : 0.4 };
+              const set = beats.find((o) => o.kind === 'Turn' && Math.abs(o.t0 - b.t0) < 1e-3);
+              going = { way, gone: length * ease(p), length, rate: length / Math.max(b.seconds, 1e-6), run: b.charging ? 1 : 0.4, yaw0: set?.yaw0 ?? yaw };
+              walk = { phase: 0, weight: ease(Math.min(1, Math.min(p, 1 - p) / 0.15)), run: going.run, flight: 0 };
             }
           }
           break;
@@ -254,12 +258,14 @@ export class Animator {
           const d = toward(b.other, b.at);
           if (!d || Math.hypot(d.x, d.y) < 0.01) break;
           const target = Math.atan2(d.x, d.y);
+          if (t >= b.t0) b.yaw0 ??= yaw;
+          if (running) turning = { from: b.yaw0 ?? yaw, to: target, p };
           if (done) { yaw = target; this.shownYaw.set(u.id, target); }
           else if (running) yaw = lerpAngle(this.shownYaw.get(u.id) ?? u.yaw, target, ease(p));
           break;
         }
         case 'Lunge':
-          if (running) { const d = toward(b.other, null); if (d) { const n = Math.hypot(d.x, d.y) || 1; const s = 0.6 * Math.sin(Math.PI * p); dx += (d.x / n) * s; dz += (d.y / n) * s; } }
+          if (running) { const d = toward(b.other, null); if (d) { const n = Math.hypot(d.x, d.y) || 1; const s = 0.6 * Math.sin(Math.PI * p); dx += (d.x / n) * s; dz += (d.y / n) * s; lunge = { dx: (d.x / n) * 0.6, dz: (d.y / n) * 0.6, p }; } }
           break;
         case 'Lean':
           if (running) pitch = Math.max(pitch, 0.28 * ease(Math.min(1, p * 3)) * (1 - (p > 0.8 ? (p - 0.8) * 5 : 0)));
@@ -300,6 +306,7 @@ export class Animator {
         default: break;
       }
     }
+    stirs = beats.some((b) => b.kind !== 'Glide' && b.kind !== 'Fall' && b.kind !== 'Casualty' && b.kind !== 'Rise' && POSING.has(b.kind) && t >= b.t0 && t < b.t1);
     u.group.position.set(x + dx, u.standing, y + dz);
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(pitch, yaw, 0);
@@ -309,8 +316,9 @@ export class Animator {
       u.copy.rotation.x = 0;
       u.copy.position.set(0, u.standY, 0);
       const acts = this.acts.get(u.id)?.some((a) => t > a.t0) ? this.acts.get(u.id) : undefined;
-      if ((walk || acts) && tilt === 0) {
-        u.rig.mover.pose(t, walk, acts ?? [], this.breath(u, t));
+      if ((walk || acts || stirs) && tilt === 0) {
+        const feet = this.feet(u, { x, y, yaw }, going, walk, turning, lunge);
+        u.rig.mover.pose(t, walk, acts ?? [], this.breath(u, t), feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x });
         this.posed.set(u.id, 'moving');
         if (walk) this.stats.walks++;
         return;
@@ -330,6 +338,46 @@ export class Animator {
       u.copy.position.y = u.standY + (u.lyingY - u.standY) * tilt;
       u.copy.position.z = u.lyingZ * tilt;
     }
+  }
+
+  /** Where the feet are: set down in the world and left there while the body passes over them (gait.ts), stepping round when
+   *  it turns, forward and back in a lunge, and still under a body that only leans or is knocked. Null: it floats. */
+  private feet(u: Unit, at: { x: number; y: number; yaw: number }, going: { way: { x: number; y: number }[]; gone: number; length: number; rate: number; run: number; yaw0: number } | null,
+    walk: Walk | null, turning: { from: number; to: number; p: number } | null, lunge: { dx: number; dz: number; p: number } | null): Foot[] | null {
+    const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.run ?? 0);
+    if (g.floats) return null;
+    const spot = (x: number, y: number, yaw: number, p: THREE.Vector3): Spot => ({ x: x + (p.x * Math.cos(yaw) + p.z * Math.sin(yaw)) * k, z: y + (p.z * Math.cos(yaw) - p.x * Math.sin(yaw)) * k, yaw });
+    if (going && walk && going.length > 0.05) {
+      const { way, length } = going, end = way[way.length - 1], yaw1 = turning?.to ?? at.yaw, first = way[0];
+      const s = strides(length, Math.max(STEP.length * u.tall * g.step, going.rate / STEP.most), g.hold * k);
+      const head = Math.atan2(end.x - first.x, end.y - first.y);
+      const lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(head) + o.z * Math.cos(head); };
+      // The foot behind goes first; on all fours the paw across from it goes with it.
+      const behind = lead(g.rest[0], going.yaw0) <= lead(g.rest[1], going.yaw0) ? 0 : 1;
+      walk.phase = Math.PI * (slotAt(s, going.gone) - (behind === 0 ? 1 : 0));
+      walk.flight = clamp01((s.step - s.hold) / s.step);
+      const pitch = u.pivot.rotation.x * u.tall * 0.35;   // leaning into a charge, the feet come down farther ahead
+      return g.rest.map((r, i) => {
+        const turn = ((i < 2 ? i : 3 - i) === behind ? 0 : 1) as 0 | 1;
+        const under = (d: number) => { const o = pointAlong(way, d / length), f = spot(o.x, o.y, yaw1, g.under[i]); return { x: f.x + Math.sin(head) * pitch, z: f.z + Math.cos(head) * pitch, yaw: yaw1 }; };
+        const foot = footAt(s, going.gone, turn, under, { ...spot(first.x, first.y, going.yaw0, r), lead: lead(r, going.yaw0) }, { ...spot(end.x, end.y, yaw1, r), lead: lead(r, yaw1) }, g.lift * k * (1 + walk.flight * 0.6));
+        return i < 2 ? foot : { ...foot, pitch: 0 };
+      });
+    }
+    const ahead = g.rest[0].z >= g.rest[1].z ? 0 : 1;
+    return g.rest.map((r, i) => {
+      const own = spot(at.x, at.y, at.yaw, r), leads = (i < 2 ? i : 3 - i) === ahead;
+      if (turning && Math.abs(mixYaw(0, turning.to - turning.from, 1)) > 0.12) {
+        const a = spot(at.x, at.y, turning.from, r), b = spot(at.x, at.y, turning.to, r);
+        return stepTo(a, b, turning.p, leads ? 0 : 0.45, leads ? 0.55 : 1, g.lift * k * 0.6);
+      }
+      if (lunge) {
+        // The front foot steps in under the blow and back; the other gathers half as far.
+        const share = leads ? 1 : 0.5, out = { x: own.x + lunge.dx * share, z: own.z + lunge.dz * share, yaw: own.yaw };
+        return lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.7) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.6);
+      }
+      return { ...own, lift: 0, pitch: 0, flat: 0 };
+    });
   }
 
   /** The fall a body lies in: thrown the way its last hit sent it (else backwards), worked out by Client.Core's solver. */
@@ -368,7 +416,6 @@ export class Animator {
     const t = this.now();
     this.linger('muzzleSparks', at, 0.22);
     this.linger('gunSmoke', at, 0.9);
-    if (this.units.get(b.model)?.rig?.mover.gun === false) return;   // no gun in its hands: no brass case
     const casing = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.07, 5), new THREE.MeshBasicMaterial({ color: 0xd8b04a }));
     casing.position.copy(at);
     this.fx.add(casing);
@@ -389,6 +436,7 @@ export class Animator {
   private muzzle(id: string, toward: string | null, at: { x: number; y: number } | null): THREE.Vector3 | null {
     const u = this.units.get(id);
     if (!u) return null;
+    if (u.rig && !u.rig.mover.gun) return u.rig.mover.source();   // what it casts leaves its hand, not a barrel
     // An aimed gun fires from its own muzzle.
     const t = this.now(), aimed = u.rig && this.acts.get(id)?.some((a) => a.kind === 'shoot' && t >= a.hit - 0.02 && t < a.t1) ? u.rig.mover.muzzle() : null;
     if (aimed) return aimed;
@@ -421,6 +469,9 @@ export class Animator {
     return z.clone().add(dir.normalize().multiplyScalar(2.2)).add(side.multiplyScalar(0.55 * sign)).setY(z.y - 0.45);
   }
 
+  /** What a model without a gun sends in place of a bullet (null: it has one, or no skeleton to tell by). */
+  private fling(id: string): Fling | null { return this.units.get(id)?.rig?.mover.fling ?? null; }
+
   private chest(id: string | null): THREE.Vector3 | null {
     const u = id ? this.units.get(id) : undefined;
     return u ? new THREE.Vector3(u.x, u.standing + 0.8, u.y) : null;
@@ -431,6 +482,13 @@ export class Animator {
     const spot = b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : this.chest(b.model);
     switch (b.kind) {
       case 'MuzzleFlash': {
+        const fling = this.fling(b.model), flame = this.live.some((o) => o.kind === 'Flame' && o.model === b.model && Math.abs(o.t0 - b.t0) < 1e-3);
+        this.glow.color.setHex(fling === 'light' ? 0xffe6b0 : fling === 'fire' || flame ? 0xff8a30 : 0xffc060);
+        if (fling || flame) {   // no powder, no case: fire or light gathers at the hand (a hurled stone shows nothing), a jet at its nozzle
+          const from = fling === 'hurl' && !flame ? null : this.muzzle(b.model, b.other, b.at);
+          if (from) { this.glow.position.copy(from); this.linger(fling === 'light' && !flame ? 'castLight' : 'castFire', from, 0.35); }
+          return null;
+        }
         // A star of three crossed flashes and a hot core at the muzzle, a puff of smoke and a spent case that leave behind.
         const g = new THREE.Group();
         const c = this.muzzle(b.model, b.other, b.at);
@@ -447,6 +505,14 @@ export class Animator {
         return g;
       }
       case 'Tracer': {
+        const fling = this.fling(b.model);
+        if (fling) {
+          const from = b.origin = this.muzzle(b.model, b.other, b.at) ?? undefined, to = from ? this.shotEnd(b, from) : null;
+          if (!from || !to) return null;
+          if (fling === 'hurl') return new THREE.Mesh(new THREE.DodecahedronGeometry(0.07), new THREE.MeshLambertMaterial({ color: 0x57504a, flatShading: true }));
+          if (b.hit) this.linger(fling === 'fire' ? 'castFire' : 'castLight', to, 0.4, 1.2, b.seconds / this.timeScale);
+          return burst(fling === 'fire' ? 'boltFire' : 'boltLight', from);
+        }
         const m = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 1, 5), new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
         m.visible = false;
         return m;
@@ -487,6 +553,24 @@ export class Animator {
 
   private update(b: Live, o: THREE.Object3D, p: number): void {
     switch (b.kind) {
+      case 'Tracer': case 'Flame': {
+        const flung = b.kind === 'Tracer' && b.origin;
+        const a = flung || this.muzzle(b.model, b.other, b.at);
+        const z = a ? (b.kind === 'Tracer' ? this.shotEnd(b, a) : this.chest(b.other)) : null;
+        if (!a || !z) break;
+        if (flung) {
+          // Fire and light fly straight with their trail behind; a stone goes over in a low arc, tumbling.
+          o.position.copy(a).lerp(z, p);
+          if (o instanceof THREE.Points) { o.lookAt(z.clone().add(z).sub(a)); setAge(o, p); }
+          else { o.position.y += Math.sin(Math.PI * p) * Math.min(0.8, a.distanceTo(z) * 0.08); o.rotation.set(p * 11, p * 4, 0); }
+          break;
+        }
+        // A bullet is a short bright streak at speed; a jet of flame is painted tongues rolling out to the target.
+        const length = a.distanceTo(z), tail = Math.min(0.5, 1.8 / Math.max(length, 0.5));
+        if (b.kind === 'Tracer') this.bolt(a, z, p, Math.max(0, p - tail), o);
+        else { o.visible = true; o.position.copy(a); o.lookAt(z); o.scale.set(1, 1, length); setAge(o, p); }
+        break;
+      }
       case 'MuzzleFlash': {
         // Brightest at once, gone in a blink; the light goes with it.
         const k = Math.pow(1 - p, 2.2);
@@ -495,23 +579,13 @@ export class Animator {
         this.glow.intensity = 9 * k;
         break;
       }
-      case 'Tracer': case 'Flame': {
-        const a = b.kind === 'Tracer' ? this.muzzle(b.model, b.other, b.at) : this.chest(b.model);
-        const z = a ? (b.kind === 'Tracer' ? this.shotEnd(b, a) : this.chest(b.other)) : null;
-        if (!a || !z) break;
-        // A bullet is a short bright streak at speed; a jet of flame is painted tongues rolling out to the target.
-        const length = a.distanceTo(z), tail = Math.min(0.5, 1.8 / Math.max(length, 0.5));
-        if (b.kind === 'Tracer') this.bolt(a, z, p, Math.max(0, p - tail), o);
-        else { o.visible = true; o.position.copy(a); o.lookAt(z); o.scale.set(1, 1, length); setAge(o, p); }
-        break;
-      }
       case 'Lob': case 'Scatter': {
-        const a = b.kind === 'Lob' ? this.chest(b.model) : b.from ? new THREE.Vector3(b.from.x, 0.3, b.from.y) : null;
+        const a = b.kind === 'Lob' ? (b.origin ??= this.units.get(b.model)?.rig?.mover.hand() ?? this.chest(b.model) ?? undefined) ?? null : b.from ? new THREE.Vector3(b.from.x, 0.3, b.from.y) : null;
         const z = b.kind === 'Lob' ? (b.other ? this.chest(b.other) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null) : b.at ? new THREE.Vector3(b.at.x, 0.3, b.at.y) : null;
         if (!a || !z) break;
         o.position.copy(a.clone().lerp(z, p));
         o.position.y += Math.sin(Math.PI * p) * (b.kind === 'Lob' ? 2.2 : 0.6);
-        o.scale.setScalar(0.14);
+        o.scale.setScalar(0.1);
         break;
       }
       case 'Explosion': case 'MineBlast': case 'MartyrBlast':

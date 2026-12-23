@@ -45,7 +45,7 @@ export class Rig {
       this.restGlobal[i].q.copy(up ? up.q.clone().multiply(r.q) : r.q);
       this.restGlobal[i].p.copy(up ? r.p.clone().applyQuaternion(up.q).multiply(v().set(1, 1, 1)).add(up.p) : r.p);
     }
-    this.mover = new Mover(this, figure, file);
+    this.mover = new Mover(this, figure, file, this.space);
   }
 
   /** The rig of a figure (a clone with its bones), or null when it has no ragdoll skeleton. */
@@ -61,7 +61,12 @@ export class Rig {
   /** Every bone back at its rest pose. */
   reset(): void {
     this.bones.forEach((b, i) => { b.position.copy(this.restLocal[i].p); b.quaternion.copy(this.restLocal[i].q); b.scale.copy(this.restLocal[i].s); });
+    this.mover?.skirt?.rest();
+    this.mover?.dangle?.rest();
   }
+
+  /** The way from the world into the skeleton's space (its parents' placing must be set; their matrices are brought up to date). */
+  into(): THREE.Matrix4 { this.space.updateWorldMatrix(true, false); return this.space.matrixWorld.clone().invert(); }
 
   /** The joints standing at rest, in the world, as the figure is placed now (its parents' matrices must be current). */
   standingWorld(): number[] {
@@ -110,12 +115,16 @@ export class Rig {
     set(this.chest, torso, P(J.Hips).clone().add(this.restGlobal[this.chest].p.clone().sub(R(J.Hips)).applyQuaternion(torso)));
     const head = along(torso, J.Neck, J.HeadTop, P(J.Neck), this.joint[J.Neck]);
     set(this.joint[J.HeadTop], head, P(J.HeadTop));
+    const thighs: THREE.Quaternion[] = [], shins: THREE.Quaternion[] = [];
     for (const [shoulder, elbow, hand] of [[J.ShoulderL, J.ElbowL, J.HandL], [J.ShoulderR, J.ElbowR, J.HandR], [J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]]) {
       const upper = along(torso, shoulder, elbow, P(shoulder), this.joint[shoulder]);
       const lower = along(upper, elbow, hand, P(elbow), this.joint[elbow]);
       set(this.joint[hand], lower, P(hand));
+      if (hand === J.HandR) this.mover.dangle?.stiff(lower, R(hand), P(hand));
+      if (shoulder === J.HipL || shoulder === J.HipR) { thighs.push(upper); shins.push(lower); }
     }
     this.apply(pose);
+    this.mover.skirt?.limp(torso, R(J.Hips), P(J.Hips), thighs, shins);
   }
 
   /** A joint's and the chest's place at rest, in the skeleton's space. */
