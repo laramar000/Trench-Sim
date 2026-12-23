@@ -177,7 +177,7 @@ export class Board {
     this.backdrop();
     if (high && !this.photoAsked) {
       this.photoAsked = true;
-      photographedSky(this.renderer, `${this.base}sky/overcast.hdr`, new THREE.Color(0x4a3a2b))
+      photographedSky(this.renderer, `${this.base}sky/overcast.hdr`)
         .then((photo) => { this.photo = photo; if (this.high) this.stage.environment = photo.environment; this.backdrop(); })
         .catch((e) => console.warn('The photographed sky did not load; the generated one stays.', e));
     }
@@ -362,13 +362,13 @@ export class Board {
     this.picks.length = 0;
     this.pulses.length = 0;
     this.surfaces.length = 0;
-    const theme = themeOf(scene);
+    const theme = this.high ? themeOf(scene) : THEMES.mud;   // Classic has the one ground picture
     if (theme !== this.theme) { this.theme = theme; this.backdrop(); }
     await this.ground(group, scene);
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
     scene.terrain.forEach((t) => this.terrain(group, t, scene));
-    if (this.kit) group.add(dressTable(this.kit, scene));
+    if (this.kit) group.add(dressTable(this.kit, scene, theme));
     group.add(surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1) : null));
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
@@ -595,10 +595,13 @@ export class Board {
 
   /** How this table looks (theme.ts), from its layout. */
   private theme: Theme = THEMES.mud;
+  /** The theme the photographed sky is graded for. */
+  private hazed: Theme | null = null;
 
   /** What is behind the table and the haze toward it. */
   private backdrop(): void {
     const on = this.highContrast, flat = on ? 0x000000 : this.theme.flat;
+    if (this.high && this.photo && this.hazed !== this.theme) { this.hazed = this.theme; this.photo.haze(new THREE.Color(this.theme.haze)); }
     this.stage.background = !on && this.high && this.photo ? this.photo.background : new THREE.Color(flat);
     this.stage.fog = !on && this.high ? new THREE.FogExp2(this.theme.haze, 0.0078) : new THREE.Fog(flat, 45, 170);
   }
@@ -714,7 +717,7 @@ export class Board {
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / 6, (positions[i * 3 + 2] + positions[i * 3 + 1]) / 6]).flat(), 2));
       g.computeVertexNormals();
-      return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? new THREE.Color(colour).multiply(this.theme.plain) : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
+      return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? colour : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
     // High: one mud picture over the whole table (ruts and puddles), laid by table position.
     const table = this.high ? mud(scene.width, scene.depth, false, this.theme) : null;

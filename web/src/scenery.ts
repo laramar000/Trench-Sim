@@ -188,7 +188,7 @@ export function surroundings(kit: Kit | null, scene: Scene, theme: Theme, mud: (
     plane.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
     plane.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     plane.computeVertexNormals();
-    const apron = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(plane, mud?.() ?? new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4a3a2a).multiply(theme.plain) }));
+    const apron = new THREE.Mesh<THREE.BufferGeometry, THREE.Material>(plane, mud?.() ?? new THREE.MeshLambertMaterial({ color: 0x4a3a2a }));
     apron.userData.ground = true;
     group.add(apron);
     group.traverse((o) => { o.userData.shared = true; });

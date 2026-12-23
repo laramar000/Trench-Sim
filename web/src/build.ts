@@ -104,11 +104,11 @@ function clouds(choices: Choice[]): THREE.Points[] {
 let kept: { key: string; kit: Kit; group: THREE.Group } | null = null;
 
 /** Every terrain piece of the table, built once for a layout and handed out again on every redraw. */
-export function dressTable(kit: Kit, scene: Scene): THREE.Group {
-  const key = layoutOf(scene);
+export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
+  const key = `${theme.name} ${layoutOf(scene)}`;
   if (kept?.key !== key || kept.kit !== kit) {
     kept?.group.traverse((o) => { if (o instanceof THREE.Mesh || o instanceof THREE.Points) o.geometry.dispose(); });
-    const theme = themeOf(scene), choices = choose(scene), laid = begin(kit, theme), group = new THREE.Group();
+    const choices = choose(scene), laid = begin(kit, theme), group = new THREE.Group();
     for (const c of choices) lay(c, theme, laid);
     const mesh = laid.g.mesh(), wet = water(kit, laid.pools, theme);
     if (mesh) group.add(mesh);

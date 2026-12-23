@@ -85,12 +85,14 @@ export function mud(width: number, depth: number, tile = false, theme: Theme = T
     }
   }
   const stone = new Uint8Array(w * h);
-  for (let k = 0; k < width * depth * 0.7; k++) {
-    const x = Math.floor(roll() * w), y = Math.floor(roll() * h), r = 1 + Math.floor(roll() * roll() * 4);
+  for (let k = 0; k < width * depth * 0.45; k++) {
+    // Lopsided pebbles, a few texels across: a small round one would be a plus sign.
+    const x = Math.floor(roll() * w), y = Math.floor(roll() * h), wide = 0.8 + roll() * roll() * 2.6, deep = wide * (0.5 + 0.4 * roll()), ox = roll() - 0.5, oy = roll() - 0.5, r = Math.ceil(wide);
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (dx * dx + dy * dy > r * r) continue;
+      const off = ((dx + ox) / wide) ** 2 + ((dy + oy + dx * 0.3) / deep) ** 2;
+      if (off > 1) continue;
       const i = ((y + dy + h) % h) * w + ((x + dx + w) % w);
-      stone[i] = 1; height[i] += 0.05 * (1 - (dx * dx + dy * dy) / (r * r + 1));
+      stone[i] = 1; height[i] += 0.04 * (1 - off * 0.8);
     }
   }
   // Water stands where the ground is low inside the wet patches.
@@ -119,7 +121,7 @@ export function mud(width: number, depth: number, tile = false, theme: Theme = T
     const v = 0.58 + (height[i] - 0.5) * 0.9 + (speck(x, y) - 0.5) * 0.35, warm = tint(x, y);
     // Three muds (umber, ochre clay, grey silt), mixed by patch, darkened as they get wet, then stepped like a painted picture.
     let r = (theme.soil[0] + theme.warm[0] * warm) * v + 8, g = (theme.soil[1] + theme.warm[1] * warm) * v + 7, b = (theme.soil[2] + theme.warm[2] * warm) * v + 6;
-    if (stone[i]) { r = theme.stone[0] * (1 + 0.7 * v); g = theme.stone[1] * (1 + 0.7 * v); b = theme.stone[2] * (1 + 0.7 * v); }
+    if (stone[i]) { r = r * 0.35 + theme.stone[0] * (0.4 + 0.6 * v); g = g * 0.35 + theme.stone[1] * (0.4 + 0.6 * v); b = b * 0.35 + theme.stone[2] * (0.4 + 0.6 * v); }
     const damp = smooth(0.55, 0.3, height[i]) * 0.3 + water[i] * 0.55;
     r *= 1 - damp; g *= 1 - damp; b *= 1 - damp * 0.9;
     if (water[i] > 0) { r += (theme.water[0] - r) * water[i] * 0.6; g += (theme.water[1] - g) * water[i] * 0.6; b += (theme.water[2] - b) * water[i] * 0.6; }

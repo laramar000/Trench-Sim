@@ -104,7 +104,7 @@ try {
       b.resetView(s);
       const r = b.renderer;
       r.info.autoReset = false; r.info.reset();
-      r.shadowMap.autoUpdate = false; window.frames(1);
+      r.shadowMap.autoUpdate = r.shadowMap.needsUpdate = false; window.frames(1);   // counted without the sun's shadow pass
       const out = { built, calls: r.info.render.calls, triangles: r.info.render.triangles };
       const dress = window.dressReport?.(s), again = window.dressReport?.(s);
       return { ...out, dress, same: dress?.sum === again?.sum };
