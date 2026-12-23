@@ -10214,7 +10214,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
-DENSITY = 1000
+DENSITY = 900
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
@@ -10304,14 +10304,15 @@ for name, o in OBJS.items():
         for t in holes: px[t * 4:t * 4 + 3] = rgb
     paint_ = accent_cloth if name == "Accent" else PAINT
     if paint_ is not None and not os.environ.get("FIG_FAST"):   # painted: each texel coloured from the surface point it maps to, then grown 4 texels past each island (FIG_FAST: a quick unpainted build, to check a pose)
-        # each texel first takes the colour at its middle; where that differs from a neighbour's (a line, a rim, a stitch)
-        # it becomes the mean of four samples inside its faces (2026-12-23), so an edge is whole and clean, not a row of
-        # dashes; a texel with no sample inside any face takes one from just outside
+        # (2026-12-23) every other texel takes the colour at its middle; one between them whose four neighbours agree takes
+        # their mean, else its own; and a texel that differs from a neighbour (a line, a rim, a stitch) becomes the mean of
+        # its middle and two samples more, all inside its faces, so an edge is whole and clean, not a row of dashes. A texel
+        # with no sample inside any face takes one from just outside.
         V, names, out_ = o.data.vertices, [m_.name for m_ in o.data.materials], [None] * (size * size)
-        SS = 2; acc = {}; inside = set(); legs_down = GROUND > 0 and name in ("Body", "Boots")
+        acc = {}; inside = set(); legs_down = GROUND > 0 and name in ("Body", "Boots")
         fold_ = o.data.attributes.get("fold")
-        for pass_ in (0, 1):
-          if pass_ == 1:   # the texels to look at closer
+        for pass_ in (0, 1, 2):
+          if pass_ == 2:   # the texels to look at closer
             flat = np.full((size * size, 3), np.nan, np.float32)
             for t_, c_ in enumerate(out_):
                 if c_ is not None: flat[t_] = c_[:3]
@@ -10341,19 +10342,25 @@ for name, o in OBJS.items():
             for ty in range(max(0, int(min(a.y, b.y, c.y))), min(size, int(max(a.y, b.y, c.y)) + 1)):
                 for tx in range(max(0, int(min(a.x, b.x, c.x))), min(size, int(max(a.x, b.x, c.x)) + 1)):
                     t = ty * size + tx
-                    if pass_ == 0:
-                        if t in inside: continue
+                    if pass_ < 2:
+                        if (tx + ty) % 2 != pass_ or t in inside: continue
+                        if pass_ == 1 and 0 < tx < size - 1 and 0 < ty < size - 1:   # all round it painted, and alike
+                            q0, q1, q2, q3 = out_[t - 1], out_[t + 1], out_[t - size], out_[t + size]
+                            if q0 and q1 and q2 and q3 and len(q0) == len(q1) == len(q2) == len(q3) == 3 and t - 1 in inside and t + 1 in inside and t - size in inside and t + size in inside \
+                               and all(max(q0[k], q1[k], q2[k], q3[k]) - min(q0[k], q1[k], q2[k], q3[k]) < 0.05 for k in (0, 1, 2)):
+                                out_[t] = tuple((q0[k] + q1[k] + q2[k] + q3[k]) / 4 for k in (0, 1, 2)); inside.add(t); continue
                         r_ = at(tx + 0.5, ty + 0.5, 0.0)
                         if r_ is not None: out_[t] = r_; inside.add(t)
                         elif out_[t] is None: out_[t] = at(tx + 0.5, ty + 0.5, -0.05)
                         continue
                     if not edge[t]: continue
-                    for sy in range(SS):
-                        for sx in range(SS):
-                            r_ = at(tx + (sx + 0.5) / SS, ty + (sy + 0.5) / SS, 0.0)
-                            if r_ is None: continue
-                            s_ = acc.setdefault(t, [0.0, 0.0, 0.0, 0, 0])
-                            s_[0] += r_[0]; s_[1] += r_[1]; s_[2] += r_[2]; s_[3] += 1; s_[4] += len(r_) > 3
+                    for sx, sy in ((0.25, 0.3), (0.75, 0.7)):
+                        r_ = at(tx + sx, ty + sy, 0.0)
+                        if r_ is None: continue
+                        s_ = acc.get(t)
+                        if s_ is None:
+                            q0 = out_[t] if t in inside else (0.0, 0.0, 0.0); s_ = acc[t] = [q0[0], q0[1], q0[2], int(t in inside), int(len(q0) > 3)]
+                        s_[0] += r_[0]; s_[1] += r_[1]; s_[2] += r_[2]; s_[3] += 1; s_[4] += len(r_) > 3
         # a painter marks a texel that glows by returning four values (2026-11-16, the Heretic Trooper's lenses): the
         # texel's alpha is then 0.5, and the client's figure shader draws it at its own colour, unlit and ungraded
         for t, s_ in acc.items(): out_[t] = (s_[0] / s_[3], s_[1] / s_[3], s_[2] / s_[3]) + ((1.0,) if s_[4] * 2 > s_[3] else ())
