@@ -232,6 +232,9 @@ public sealed record HandleSamples(Seat Seat, ModelId Model, SampleKind Kind, in
     public ModelId? Target { get; init; }
 }
 
+// Armoured Train (U193): pick up, set down or carry off a Supply Crate.
+public sealed record HandleCrate(Seat Seat, ModelId Model, CrateKind Kind) : Command;
+
 // Rules 1.1 (U149): answers the SplitTarget decision (asked once the Temporal Assassin's Charge Bonus is rolled): it splits
 // through time, Target its second target (a model it could have chosen for the Charge).
 public sealed record NameSplitTarget(Seat Seat, ModelId Target) : Command;

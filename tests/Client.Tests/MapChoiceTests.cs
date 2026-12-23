@@ -32,7 +32,7 @@ public class MapChoiceTests
     public void TheListMatchesTheServersPresetMaps()
     {
         var maps = MapFiles.LoadFolder(Path.Combine(Repository.Root, "content", MapFiles.Folder));
-        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap, ScenarioSetups.RelicHuntMap, ScenarioSetups.HuntForHeroesMap, ScenarioSetups.DontBreatheMap, ScenarioSetups.FromBelowMap };
+        var own = new[] { ScenarioSetups.PlainMap, ScenarioSetups.TowersMap, ScenarioSetups.TrenchWarfareMap, ScenarioSetups.FieldsOfGloryMap, ScenarioSetups.GreatWarMap, ScenarioSetups.HighGroundMap, ScenarioSetups.SupplyRaidMap, ScenarioSetups.RelicHuntMap, ScenarioSetups.HuntForHeroesMap, ScenarioSetups.DontBreatheMap, ScenarioSetups.FromBelowMap, ScenarioSetups.ArmouredTrainMap };
         var presets = MapChoices.All.Where(m => !m.Id.StartsWith(MapChoices.GeneratedPrefix, StringComparison.Ordinal)).ToList();
         Assert.Equal(maps.Keys.Except(own).Order(), presets.Select(m => m.Id).Order());
         // Stage S9: one random map per scenario, a request the server's generator answers with a map for that scenario.
@@ -60,7 +60,7 @@ public class MapChoiceTests
         Assert.All(ContentNames.Choices.Where(c => !c.EndsWith(ContentNames.FieldsOfGlorySuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.GreatWarSuffix, StringComparison.Ordinal)
             && !c.EndsWith(ContentNames.HighGroundSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.SupplyRaidSuffix, StringComparison.Ordinal)
             && !c.EndsWith(ContentNames.RelicHuntSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.HuntForHeroesSuffix, StringComparison.Ordinal)
-            && !c.EndsWith(ContentNames.DontBreatheSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.FromBelowSuffix, StringComparison.Ordinal)),
+            && !c.EndsWith(ContentNames.DontBreatheSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.FromBelowSuffix, StringComparison.Ordinal) && !c.EndsWith(ContentNames.ArmouredTrainSuffix, StringComparison.Ordinal)),
             c => Assert.NotEmpty(MapChoices.For(c)));
         Assert.Empty(MapChoices.For("melee-fields-of-glory"));
         Assert.Empty(MapChoices.For("ranged-great-war"));

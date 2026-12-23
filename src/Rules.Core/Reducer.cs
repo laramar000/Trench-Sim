@@ -124,6 +124,8 @@ public static class Reducer
             SamplesHandled x => OnSamplesHandled(state, x),
             PitReacted x => OnPitReacted(state, x),
             PitInjured x => OnPitInjured(state, x),
+            CratesFound x => OnCratesFound(state, x),
+            CrateHandled x => OnCrateHandled(state, x),
             MarkChosen x => OnMarkChosen(state, x),
             AssetChosen x => OnAssetChosen(state, x),
             UnforeseenRolled x => OnUnforeseenRolled(state, x),
@@ -208,6 +210,8 @@ public static class Reducer
         next = PitPushes(state, e, next);
         // From Below (U192): Volatile Reaction, the pits' Injury Rolls and dropped samples.
         next = PitHazards(state, e, next);
+        // Armoured Train (U193): dropped crates and King of the Hill's count.
+        next = TrainAfter(state, e, next);
         // Rules 1.1 Call of the Flesh (U187): its first ACTION taken (or its activation over), the lured model is free.
         next = next.Lured is { } lured && (next.ActiveModel != lured || next.Actions != ActionsTaken.None) ? next with { Lured = null } : next;
         // Great War (U171): an enemy model this event took Out of Action scores its cost.
@@ -345,6 +349,72 @@ public static class Reducer
         }
         var field = scenario.Battlefield;
         return Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
+    }
+
+    internal static ActionsTaken CrateFlag(CrateKind kind) => kind switch
+    {
+        CrateKind.Carry => ActionsTaken.CarryCrate,
+        CrateKind.Drop => ActionsTaken.DropCrate,
+        _ => ActionsTaken.EscapeCrate,
+    };
+
+    private static MatchState OnCratesFound(MatchState state, CratesFound e)
+    {
+        Require(state.Train?.Revealing is { } door && door.Wagon == e.Wagon && e.Die is >= 1 and <= 3, "Only a wagon just unlocked shows its D3 crates.");
+        var train = state.Train!;
+        var at = train.Revealing!.Value.At;
+        return state with
+        {
+            Train = train with { Revealing = null, Crates = train.Crates + e.Die, Loose = train.Loose.AddRange(Enumerable.Range(train.Crates + 1, e.Die).Select(n => new CrateAt($"crate-{n}", at))) },
+        };
+    }
+
+    private static MatchState OnCrateHandled(MatchState state, CrateHandled e)
+    {
+        var model = Active(state, e.Model, "A crate ACTION");
+        Require(Enum.IsDefined(e.Kind) && state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(CrateFlag(e.Kind))
+            && ArmouredTrain.CrateRefusal(state, model, e.Kind) is null, "That crate ACTION is not possible.");
+        var train = state.Train!;
+        Require(e.Crate == (e.Kind == CrateKind.Carry ? ArmouredTrain.CrateNear(state, model)!.Value.Id : ArmouredTrain.CarriedBy(state, e.Model)), "Only that crate.");
+        var next = state with { Actions = state.Actions | CrateFlag(e.Kind) };
+        if (e.Kind == CrateKind.Carry)
+        {
+            return next with { Train = train with { Loose = train.Loose.RemoveAll(c => c.Id == e.Crate), Carried = train.Carried.Add(new CrateHeld(e.Crate, e.Model)) } };
+        }
+        train = train with { Carried = train.Carried.RemoveAll(c => c.Id == e.Crate) };
+        if (e.Kind == CrateKind.Drop)
+        {
+            return next with { Train = train with { Loose = train.Loose.Add(new CrateAt(e.Crate, model.Position!.Value)) } };
+        }
+        // Escape: the model leaves the table with the crate (no casualty: TurnRules.DownOrOut skips it).
+        next = next with { Train = train with { Escaped = train.Escaped.Add(e.Model) } };
+        next = TurnRules.WithModel(next, model with { Status = ModelStatus.OutOfAction, Position = null });
+        return TurnRules.WithSeat(next, model.Seat, next.SeatFor(model.Seat) with { VictoryPoints = next.SeatFor(model.Seat).VictoryPoints + ArmouredTrain.EscapePoints });
+    }
+
+    private static MatchState TrainAfter(MatchState before, GameEvent e, MatchState after)
+    {
+        if (!ArmouredTrain.Is(after.Setup))
+        {
+            return after;
+        }
+        var train = after.Train ?? TrainState.Empty;
+        foreach (var held in train.Carried)
+        {
+            var carrier = after.FindModel(held.Model)!;
+            var attacked = e is MeleeAttackDeclared melee && melee.Target == held.Model;
+            if ((carrier.Status != ModelStatus.Standing || attacked) && (carrier.Position ?? before.FindModel(held.Model)?.Position) is { } at)
+            {
+                train = train with { Carried = train.Carried.Remove(held), Loose = train.Loose.Add(new CrateAt(held.Id, at)) };
+            }
+        }
+        if (e is ActivationEnded ended && after.FindModel(ended.Model) is { } done)
+        {
+            var holds = train.Holds.FirstOrDefault(h => h.Model == done.Id).Count;
+            var rest = train.Holds.Where(h => h.Model != done.Id);
+            train = train with { Holds = ArmouredTrain.Holding(after, done) ? [.. rest, new HoldCount(done.Id, holds + 1)] : [.. rest] };
+        }
+        return train == (after.Train ?? TrainState.Empty) ? after : after with { Train = train };
     }
 
     private static MatchState PitHazards(MatchState before, GameEvent e, MatchState after)
@@ -935,6 +1005,12 @@ public static class Reducer
             if (state.Commanded is { Order: not null } fallen && fallen.Fiend == active)
             {
                 Require(e is CommandEnded ended && ended.Fiend == active, "A commanded Chain Fiend taken Down gives the activation back to its caster.");
+                return;
+            }
+            // Armoured Train (U193): a model that escaped with its crate just ends.
+            if (Scenarios.ArmouredTrain.Escaped(state, active))
+            {
+                Require(e is ActivationEnded left && left.Model == active, "A model that escaped ends its activation.");
                 return;
             }
             if (state.Actions == ActionsTaken.None && !state.MovementHalved)
@@ -1695,6 +1771,8 @@ public static class Reducer
         Require(state.InProgress is null && state.Retreat is null && !state.Actions.HasFlag(SelfActionFlag(e.Action)), "That ACTION can be taken once per activation.");
         Require(MayTakeSelfAction(state, e.Model, e.Action), "Only a model whose unit has it can take that ACTION.");
         Require(e.Action != SelfActionKind.ClaimRelic || RelicHunt.ClaimRefusal(state, model) is null, "A Claim Reliquary ACTION needs an unclaimed Reliquary within 1\".");
+        Require(e.Action is not (SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies) || ArmouredTrain.ActionRefusal(state, model, e.Action) is null,
+            "Unlock Wagon needs a locked door, Draw Supplies a crate, within 1\".");
         Require(e.Action == SelfActionKind.LayingOnHands
             ? e.Target is { } target && HandsRefusal(state, model, target) is null
             : e.Action == SelfActionKind.Mend
@@ -1753,6 +1831,19 @@ public static class Reducer
             case SelfActionKind.ClaimRelic:
                 // U177: claimed for the side for the rest of the Turn.
                 return next with { RelicClaims = next.RelicClaims.Add(new RelicClaim(RelicHunt.ClaimableBy(state, model)!, model.Seat, model.Id)) };
+            case SelfActionKind.UnlockWagon:
+            {
+                var door = ArmouredTrain.DoorFor(state, model)!.Value;
+                var train = next.Train ?? TrainState.Empty;
+                return next with { Train = train with { Unlocked = train.Unlocked.Add(door.Wagon), Unlocks = train.Unlocks.Add(new WagonUnlock(model.Id, door.Wagon)), Revealing = new CrateDoor(door.Wagon, door.Door) } };
+            }
+            case SelfActionKind.DrawSupplies:
+            {
+                var crate = ArmouredTrain.CrateNear(state, model)!.Value;
+                var drawn = next with { Train = next.Train! with { Loose = next.Train!.Loose.Remove(crate) } };
+                drawn = TurnRules.WithModel(drawn, model with { BlessingMarkers = Math.Min(BloodMarkers.Max, model.BlessingMarkers + 1) });
+                return TurnRules.WithSeat(drawn, model.Seat, drawn.SeatFor(model.Seat) with { VictoryPoints = drawn.SeatFor(model.Seat).VictoryPoints + ArmouredTrain.DrawPoints });
+            }
             case SelfActionKind.SetMine:
                 return next with { Mined = next.Mined.Add(MinePiece(state, model, e.Action)!) };
             case SelfActionKind.Defuse:
@@ -1832,13 +1923,17 @@ public static class Reducer
         SelfActionKind.Fortify => ActionsTaken.Fortify,
         SelfActionKind.EnforcedOrthodoxy => ActionsTaken.Orthodoxy,
         SelfActionKind.Mend => ActionsTaken.Mend,
+        SelfActionKind.UnlockWagon => ActionsTaken.UnlockWagon,
+        SelfActionKind.DrawSupplies => ActionsTaken.DrawSupplies,
         SelfActionKind.ClaimRelic => ActionsTaken.ClaimRelic,
         _ => ActionsTaken.LayingOnHands,
     };
 
     // U177: any model in Relic Hunt may take a Claim Reliquary ACTION; the others need the unit's own rule.
     internal static bool MayTakeSelfAction(MatchState state, ModelId model, SelfActionKind action) =>
-        action == SelfActionKind.ClaimRelic ? RelicHunt.Is(state.Setup) : HasSelfAction(state.Setup!.ProfileOf(model)!, action);
+        action == SelfActionKind.ClaimRelic ? RelicHunt.Is(state.Setup)
+        : action is SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies ? ArmouredTrain.Is(state.Setup)
+        : HasSelfAction(state.Setup!.ProfileOf(model)!, action);
 
     internal static bool HasSelfAction(ModelProfile profile, SelfActionKind action) => action switch
     {
@@ -1853,6 +1948,7 @@ public static class Reducer
         SelfActionKind.Fortify => profile.Fortifies,
         SelfActionKind.EnforcedOrthodoxy => profile.EnforcesOrthodoxy,
         SelfActionKind.Mend => profile.Mends,
+        SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies => false,
         SelfActionKind.ClaimRelic => false,
         _ => profile.LaysOnHands,
     };
@@ -1874,7 +1970,7 @@ public static class Reducer
     // Every one of these ACTIONS is Risky but Laying on of Hands, a plain Success Roll (since rules 1.1 also for a Shaken
     // warband, U127).
     internal static bool SelfActionRisky(MatchState state, ModelState model, SelfActionKind action) =>
-        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic);
+        action is not (SelfActionKind.LayingOnHands or SelfActionKind.Ram or SelfActionKind.SetMine or SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies);
 
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>

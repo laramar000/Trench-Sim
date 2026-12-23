@@ -441,6 +441,13 @@ public static partial class TurnSequence
             return new(ReasonCode.MustCharge, $"Call of the Flesh: {luredModel} must first Retreat.", Spells.Ref);
         }
 
+        // Armoured Train (U193): a model carrying a crate may only Move or Retreat (or set it down or carry it off).
+        if (state.Pending is null && state.ActiveModel is { } laden && Scenarios.ArmouredTrain.CarriedBy(state, laden) is not null
+            && ActingSeat(command) == state.FindModel(laden)!.Seat && command is not (MoveModel or RetreatModel or EndActivation or HandleCrate or SpendMarkers or CarryOnCharge or StopCharge))
+        {
+            return new(ReasonCode.ActionExcluded, "A model carrying a crate can only Move or Retreat.", Scenarios.ArmouredTrain.Ref);
+        }
+
         // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given (or its player ends the command).
         if (state.Commanded is { Order: { } order } commanded && ActingSeat(command) == state.FindModel(commanded.Fiend)!.Seat
             && CommandRefusal(command, commanded.Fiend, order) is { } notCommanded)
@@ -461,6 +468,7 @@ public static partial class TurnSequence
             TriggerMartyrdom c => ValidateTrigger(state, c),
             TakeSelfAction c => ValidateSelfAction(state, c),
             HandleSamples c => ValidateSample(state, c),
+            HandleCrate c => ValidateCrate(state, c),
             VanishModel c => ValidateVanish(state, c),
             RainBlood c => ValidateRain(state, c),
             CastHex c => ValidateHex(state, c),
@@ -575,6 +583,7 @@ public static partial class TurnSequence
         TriggerMartyrdom c => c.Seat,
         TakeSelfAction c => c.Seat,
         HandleSamples c => c.Seat,
+        HandleCrate c => c.Seat,
         VanishModel c => c.Seat,
         ChargeModel c => c.Seat,
         RetreatModel c => c.Seat,
@@ -592,7 +601,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or AttackShrine or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -745,7 +754,7 @@ public static partial class TurnSequence
                     run.Emit(new ChargeCompelled(c.Model, hated));
                 }
                 break;
-            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
+            case PlaceModel or MoveModel or DashModel or Shoot or ShootPoint or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend:
                 ExecuteBoard(run, command);
                 break;
             // Rules 1.1 (U153): a commanded Chain Fiend's player ends its command, not the caster's activation.
@@ -810,6 +819,14 @@ public static partial class TurnSequence
         if (s.Retreat is { } retreat)
         {
             return AdvanceRetreat(run, s, retreat);
+        }
+
+        // Armoured Train (U193): the D3 crates of a wagon just unlocked.
+        if (s.Train is { Revealing: { } door } && s.Pending is null && s.InProgress is null && s.Phase != Phase.Ended)
+        {
+            var die = dice.RollD6();
+            run.Emit(new CratesFound(door.Wagon, (die + 1) / 2));
+            return true;
         }
 
         // From Below (U192): the pits' Injury Rolls, then the Volatile Reaction of the ACTION just resolved.

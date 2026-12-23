@@ -89,6 +89,8 @@ public class ClientCoreTests
         seen.TryAdd(typeof(CharmUsed), new CharmUsed(new ModelId("a1")));
         seen.TryAdd(typeof(SamplesHandled), new SamplesHandled(new ModelId("a1"), SampleKind.Take, null, 1, "pit-1"));
         seen.TryAdd(typeof(PitReacted), new PitReacted(new ModelId("a1")));
+        seen.TryAdd(typeof(CratesFound), new CratesFound("wagon-1", 2));
+        seen.TryAdd(typeof(CrateHandled), new CrateHandled(new ModelId("a1"), CrateKind.Carry, "crate-1"));
         seen.TryAdd(typeof(PitInjured), new PitInjured(new ModelId("a1"), Rules.Core.Dice.InjuryRoll.Roll(new SeededDice(2))));
         seen.TryAdd(typeof(HatredRolled), new HatredRolled(new ModelId("a1"), Rules.Core.Dice.SuccessRoll.Roll(new SeededDice(1), 0, 0, risky: true)));
         // The High Ground (U174): no bot match plays it here.

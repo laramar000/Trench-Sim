@@ -305,7 +305,7 @@ internal static class Board
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
         return Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
-            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
+            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -1624,7 +1624,7 @@ internal static class Board
             return null;
         }
         var battery = weapon == ModelProfile.BatteryWeapon;
-        var near = Scenarios.HuntForHeroes.Works(state).Where(w => w.Battery == battery && ExactMath.Near(from.Centre, w.At, from.Radius + EngagementRange, strict: false))
+        var near = Scenarios.HuntForHeroes.Works(state).Concat(Scenarios.ArmouredTrain.Gun(state)).Where(w => w.Battery == battery && ExactMath.Near(from.Centre, w.At, from.Radius + EngagementRange, strict: false))
             .OrderBy(w => ExactMath.DistanceSquared(from.Centre, w.At)).ToList();
         return near.Count == 0 ? null : near[0];
     }
@@ -1637,16 +1637,16 @@ internal static class Board
         {
             return null;
         }
-        if (!Scenarios.HuntForHeroes.Is(state.Setup))
+        if (!Scenarios.HuntForHeroes.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup))
         {
-            return "Defence works are only in Hunt for Heroes.";
+            return "There is no such gun in this scenario.";
         }
         var name = weapon == ModelProfile.BatteryWeapon ? "Gun Battery" : "Machine Gun Emplacement";
         if (WorksUsedBy(state, attacker, weapon) is not { } works)
         {
             return $"The model needs a {name} within 1\".";
         }
-        if (state.WorksUsed.Contains(works.Id))
+        if (state.WorksUsed.Contains(works.Id) && !Scenarios.ArmouredTrain.Is(state.Setup))
         {
             return $"That {name} has already been used this Turn.";
         }

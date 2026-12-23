@@ -1413,3 +1413,5 @@ Heretics, The Cult, The Court. Rules version 1.0.2; no paid expansions; a fan co
   refuses fetches; rules come from trench-companion.com scenario pages plus the community 1.1 changelog (not committed).
   U192 From Below built (`Scenarios/FromBelow.cs`, command `HandleSamples`, `BelowState`, map `from-below`, tests
   `FromBelowSoakTests`). Next: Armoured Train (V), Dragon Hunt (VI).
+  U193 Armoured Train built (`Scenarios/ArmouredTrain.cs`, `HandleCrate`, `TrainState`, map `armoured-train`, tests
+  `ArmouredTrainSoakTests`). Next: Dragon Hunt (VI).

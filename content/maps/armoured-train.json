@@ -1,0 +1,31 @@
+{
+  "format": 1,
+  "id": "armoured-train",
+  "name": "Armoured Train",
+  "notes": "Layout for Scenario V, Armoured Train (U193): a 48\" table, zones along the west and east edges, the derailed train down the middle as three 3\" wagons with a ladder (and door) on each long side; the middle one carries the Gun Battery.",
+  "width": "48",
+  "height": "48",
+  "archetype": "no-mans-land",
+  "supports": ["armoured-train"],
+  "zones": [
+    { "id": "west", "rect": ["0", "0", "6", "48"] },
+    { "id": "east", "rect": ["42", "0", "48", "48"] }
+  ],
+  "objectives": [],
+  "terrain": [
+    { "id": "wagon-1", "rect": ["22", "8", "26", "18"], "profile": "wall", "surface": "high", "walkable": true,
+      "climb": { "height": "3", "ladders": [ { "id": "wagon-1-west", "at": ["22", "13"] }, { "id": "wagon-1-east", "at": ["26", "13"] } ] } },
+    { "id": "wagon-2", "rect": ["22", "20", "26", "28"], "profile": "wall", "surface": "high", "walkable": true,
+      "climb": { "height": "3", "ladders": [ { "id": "wagon-2-west", "at": ["22", "24"] }, { "id": "wagon-2-east", "at": ["26", "24"] } ] } },
+    { "id": "wagon-3", "rect": ["22", "30", "26", "40"], "profile": "wall", "surface": "high", "walkable": true,
+      "climb": { "height": "3", "ladders": [ { "id": "wagon-3-west", "at": ["22", "35"] }, { "id": "wagon-3-east", "at": ["26", "35"] } ] } },
+    { "id": "obj-1", "rect": ["10", "8", "14", "12"], "profile": "cover" },
+    { "id": "obj-2", "rect": ["10", "36", "14", "40"], "profile": "cover" },
+    { "id": "obj-3", "rect": ["34", "8", "38", "12"], "profile": "cover" },
+    { "id": "obj-4", "rect": ["34", "36", "38", "40"], "profile": "cover" },
+    { "id": "wall-1", "rect": ["13", "21", "14", "27"], "profile": "wall" },
+    { "id": "wall-2", "rect": ["34", "21", "35", "27"], "profile": "wall" },
+    { "id": "rough-1", "rect": ["14", "14", "18", "20"], "profile": "low", "kind": ["difficult"] },
+    { "id": "rough-2", "rect": ["30", "28", "34", "34"], "profile": "low", "kind": ["difficult"] }
+  ]
+}

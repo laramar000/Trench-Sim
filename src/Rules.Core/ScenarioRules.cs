@@ -41,6 +41,10 @@ public sealed record ScenarioRules(
         {
             return HuntForHeroesRules(setup, hunt);
         }
+        if (setup?.Scenario is not null && ArmouredTrain.Is(setup))
+        {
+            return ArmouredTrainRules(setup);
+        }
         if (setup?.Scenario is not null && FromBelow.Is(setup))
         {
             return FromBelowRules(setup);
@@ -176,6 +180,31 @@ public sealed record ScenarioRules(
             "The table and terrain are a fixed No Man's Land layout; the terrain roll-off is not played (U177).",
             "A Reliquary is a point; within 1\" is measured from the model's base (U177).",
             "Equal Victory Points are a draw (p. 148, U40).",
+            DeedsCounted,
+        ]);
+
+    // U193: Scenario V.
+    private static ScenarioRules ArmouredTrainRules(MatchSetup setup) => new(
+        ArmouredTrain.ScenarioId,
+        "Armoured Train (Scenario V)",
+        ArmouredTrain.Ref,
+        [],
+        0,
+        setup.TurnLimit,
+        [
+            "Unlock Wagon: at a locked wagon's door (its ladders), a Success Roll; the wagon then shows D3 Supply Crates there.",
+            $"Draw Supplies: within 1\" of a crate, a Success Roll; 1 BLESSING MARKER, the crate is emptied, {ArmouredTrain.DrawPoints} VP.",
+            $"Carry a crate to a table edge in a Deployment Zone and escape with it: {ArmouredTrain.EscapePoints} VP. A carrier may only Move or Retreat; attacked in melee, Down or Out of Action it leaves the crate.",
+            "Gun Battery on the middle wagon: 48\", +2 INJURY DICE, HEAVY, IGNORE ARMOUR, pushes; not for a model that has moved. INFILTRATORS deploy normally.",
+            DeedsLine(setup),
+        ],
+        [
+            $"After Turn {setup.TurnLimit}: the warband with more Victory Points wins; equal points are a draw.",
+            "A warband with no model on the battlefield, or that flees, loses at once.",
+        ],
+        [
+            "The railway is level ground: the 5\" embankments and the passage under the bridge are not built (U193).",
+            "The wagons are 3\" tall; an escaped model is no casualty for Morale; crates cannot be destroyed (U193).",
             DeedsCounted,
         ]);
 

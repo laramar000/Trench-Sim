@@ -618,6 +618,26 @@ public sealed class Interaction
             {
                 items.Add(new(BarKind.Decide, $"Claim {relic}", $"Claim Reliquary ACTION: a Success Roll; on a Success {relic} is your side's for the rest of the Turn.", Command: claim));
             }
+            // U193: Armoured Train, the wagon and crate ACTIONs open to the model now.
+            if (_state.Pending is null && legal.OfType<EndActivation>().Any() && Rules.Core.Scenarios.ArmouredTrain.Is(_state.Setup))
+            {
+                foreach (var action in new[] { SelfActionKind.UnlockWagon, SelfActionKind.DrawSupplies })
+                {
+                    if (new TakeSelfAction(seat, active, action) is var train && TurnSequence.Check(_state, train) is null)
+                    {
+                        items.Add(new(BarKind.Decide, Client.Core.Words.SelfAction(action), action == SelfActionKind.UnlockWagon
+                            ? "A Success Roll; the wagon then shows its crates." : "A Success Roll; 1 VP and a Blessing Marker.", Command: train));
+                    }
+                }
+                foreach (var kind in Enum.GetValues<CrateKind>())
+                {
+                    if (new HandleCrate(seat, active, kind) is var crate && TurnSequence.Check(_state, crate) is null)
+                    {
+                        items.Add(new(BarKind.Decide, kind == CrateKind.Carry ? "Carry Crate" : kind == CrateKind.Drop ? "Drop Crate" : "Escape With Crate",
+                            kind == CrateKind.Carry ? "It may then only Move or Retreat." : kind == CrateKind.Drop ? "Ends the activation." : "The model leaves the table: 3 VP.", Command: crate));
+                    }
+                }
+            }
             // U192: From Below, one button per sample ACTION the model can take now.
             if (_state.Pending is null && legal.OfType<EndActivation>().Any() && Rules.Core.Scenarios.FromBelow.Is(_state.Setup) && _state.FindModel(active) is { } handler)
             {

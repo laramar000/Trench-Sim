@@ -75,6 +75,9 @@ public sealed class ContentNames
             "melee-1v1-supply-raid", "melee-2v2-supply-raid", "melee-3v3-supply-raid",
             "ranged-relic-hunt", "melee-relic-hunt", "ranged-1v1-relic-hunt", "ranged-2v2-relic-hunt", "ranged-3v3-relic-hunt",
             "melee-1v1-relic-hunt", "melee-2v2-relic-hunt", "melee-3v3-relic-hunt",
+            // U193: Scenario V, Armoured Train, on its map.
+            "ranged-armoured-train", "melee-armoured-train", "ranged-1v1-armoured-train", "ranged-2v2-armoured-train", "ranged-3v3-armoured-train",
+            "melee-1v1-armoured-train", "melee-2v2-armoured-train", "melee-3v3-armoured-train",
             // U192: Scenario VIII, From Below, on its map.
             "ranged-from-below", "melee-from-below", "ranged-1v1-from-below", "ranged-2v2-from-below", "ranged-3v3-from-below",
             "melee-1v1-from-below", "melee-2v2-from-below", "melee-3v3-from-below",
@@ -92,6 +95,7 @@ public sealed class ContentNames
     public const string SupplyRaidSuffix = "-supply-raid";
     public const string RelicHuntSuffix = "-relic-hunt";
     public const string FromBelowSuffix = "-from-below";
+    public const string ArmouredTrainSuffix = "-armoured-train";
     public const string HuntForHeroesSuffix = "-hunt-for-heroes";
     public const string DontBreatheSuffix = "-dont-breathe";
 
@@ -104,6 +108,7 @@ public sealed class ContentNames
         : scenario.EndsWith(HighGroundSuffix, StringComparison.Ordinal) ? (scenario[..^HighGroundSuffix.Length], ", The High Ground")
         : scenario.EndsWith(SupplyRaidSuffix, StringComparison.Ordinal) ? (scenario[..^SupplyRaidSuffix.Length], ", Supply Raid")
         : scenario.EndsWith(RelicHuntSuffix, StringComparison.Ordinal) ? (scenario[..^RelicHuntSuffix.Length], ", Relic Hunt")
+        : scenario.EndsWith(ArmouredTrainSuffix, StringComparison.Ordinal) ? (scenario[..^ArmouredTrainSuffix.Length], ", Armoured Train")
         : scenario.EndsWith(FromBelowSuffix, StringComparison.Ordinal) ? (scenario[..^FromBelowSuffix.Length], ", From Below")
         : scenario.EndsWith(HuntForHeroesSuffix, StringComparison.Ordinal) ? (scenario[..^HuntForHeroesSuffix.Length], ", Hunt for Heroes")
         : scenario.EndsWith(DontBreatheSuffix, StringComparison.Ordinal) ? (scenario[..^DontBreatheSuffix.Length], ", Don't Breathe")

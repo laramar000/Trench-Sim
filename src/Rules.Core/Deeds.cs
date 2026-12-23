@@ -40,6 +40,10 @@ public static class Deeds
     private static readonly ImmutableArray<GloriousDeed> HuntDeeds =
         [GloriousDeed.DeathFromAbove, GloriousDeed.HighRiskHighReward, GloriousDeed.KillTheirLeaders, GloriousDeed.LongShot, GloriousDeed.DangerousFall];
 
+    // U193: Scenario V, Armoured Train (rules 1.1).
+    private static readonly ImmutableArray<GloriousDeed> TrainDeeds =
+        [GloriousDeed.MeatGrinder, GloriousDeed.NoStoneUnturned, GloriousDeed.OverTheEnemyLine, GloriousDeed.SupplyRun, GloriousDeed.TrainKing];
+
     // U192: Scenario VIII, From Below (rules 1.1).
     private static readonly ImmutableArray<GloriousDeed> BelowDeeds =
         [GloriousDeed.ForScience, GloriousDeed.IchorFrenzy, GloriousDeed.SadisticWretch, GloriousDeed.SplashBack, GloriousDeed.VialThief];
@@ -101,6 +105,11 @@ public static class Deeds
         GloriousDeed.SadisticWretch => "Sadistic Wretch",
         GloriousDeed.VialThief => "Vial Thief",
         GloriousDeed.SplashBack => "Splash Back",
+        GloriousDeed.NoStoneUnturned => "No Stone Left Unturned",
+        GloriousDeed.SupplyRun => "Supply Run",
+        GloriousDeed.TrainKing => "King of the Hill",
+        GloriousDeed.OverTheEnemyLine => "Over the Enemy Line",
+        GloriousDeed.MeatGrinder => "Meat Grinder",
         GloriousDeed.Sniper => "Sniper",
         GloriousDeed.LongShot => "Sharp Shooter",
         GloriousDeed.HighRiskHighReward => "High Risk, High Reward",
@@ -148,6 +157,11 @@ public static class Deeds
         GloriousDeed.SadisticWretch => "an enemy forced into an Ichor Pit is taken Out of Action",
         GloriousDeed.VialThief => "a sample stolen from an enemy is secured",
         GloriousDeed.SplashBack => "a model that began its activation in a pit takes an enemy Out of Action with a Melee Attack",
+        GloriousDeed.NoStoneUnturned => "one model unlocks two different wagons",
+        GloriousDeed.SupplyRun => "a second of your models escapes with a crate",
+        GloriousDeed.TrainKing => "one model ends 3 activations running on the railway within 3\" of a wagon",
+        GloriousDeed.OverTheEnemyLine => "a model escapes with a crate while wholly within the enemy Deployment Zone",
+        GloriousDeed.MeatGrinder => "the Gun Battery takes an enemy model Out of Action",
         GloriousDeed.Sniper => "a model takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range and Cover modifiers",
         GloriousDeed.LongShot => "a model in cover from its target takes an enemy ELITE model Out of Action with a Ranged Attack that has the Long Range modifier",
         GloriousDeed.HighRiskHighReward => "a warband's Asset takes one of its enemy Marks Out of Action (claimed when the picks are revealed at the end)",
@@ -173,6 +187,7 @@ public static class Deeds
         HuntForHeroes.ScenarioId => HuntDeeds,
         DontBreathe.ScenarioId => BreatheDeeds,
         FromBelow.ScenarioId => BelowDeeds,
+        ArmouredTrain.ScenarioId => TrainDeeds,
         _ => [],
     };
 
@@ -329,6 +344,27 @@ public static class Deeds
         {
             Complete(GloriousDeed.SadisticWretch, wretch.Seat, forcer);
         }
+        // U193, Armoured Train.
+        if (e is SelfActionRolled { Action: SelfActionKind.UnlockWagon, Succeeded: true } opened
+            && after.Train!.Unlocks.Where(u => u.Model == opened.Model).Select(u => u.Wagon).Distinct().Count() >= 2)
+        {
+            Complete(GloriousDeed.NoStoneUnturned, after.FindModel(opened.Model)!.Seat, opened.Model);
+        }
+        if (e is CrateHandled { Kind: CrateKind.Escape } gone && before.FindModel(gone.Model) is { } bearer)
+        {
+            if (after.Train!.Escaped.Count(m => after.FindModel(m)!.Seat == bearer.Seat) == 2)
+            {
+                Complete(GloriousDeed.SupplyRun, bearer.Seat, gone.Model);
+            }
+            if (WhollyInEnemyZone(before, bearer))
+            {
+                Complete(GloriousDeed.OverTheEnemyLine, bearer.Seat, gone.Model);
+            }
+        }
+        if (e is ActivationEnded stood && after.Train?.Holds.Any(h => h.Model == stood.Model && h.Count >= ArmouredTrain.HoldsAt) == true)
+        {
+            Complete(GloriousDeed.TrainKing, after.FindModel(stood.Model)!.Seat, stood.Model);
+        }
         // U175 Back to the Mud: the Fall off an Objective's ledge that an enemy model caused took the model Out of Action.
         if (e is ModelFell fell && before.LedgeFall is { OnObjective: true, Cause: { } cause } ledge && ledge.Model == fell.Model
             && after.FindModel(fell.Model) is { Status: ModelStatus.OutOfAction } && after.FindModel(cause) is { } causer)
@@ -445,6 +481,10 @@ public static class Deeds
                     if (attack.Kind == AttackKind.Melee && active && before.Below?.StartedInPit == attacker.Id && attacker.Seat != hurt.Seat)
                     {
                         Complete(GloriousDeed.SplashBack, attacker.Seat, attacker.Id);
+                    }
+                    if (attack.Weapon == ModelProfile.BatteryWeapon && attacker.Seat != hurt.Seat)
+                    {
+                        Complete(GloriousDeed.MeatGrinder, attacker.Seat, attacker.Id);
                     }
                     if (attack.Kind == AttackKind.Melee && attack.DiveAttack)
                     {

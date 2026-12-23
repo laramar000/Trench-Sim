@@ -153,6 +153,8 @@ public static class Words
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
         SelfActionKind.Mend => "Mend (Al-inbiq Kit)",
         SelfActionKind.ClaimRelic => "Claim Reliquary",
+        SelfActionKind.UnlockWagon => "Unlock Wagon",
+        SelfActionKind.DrawSupplies => "Draw Supplies",
         _ => "Laying on of Hands",
     };
 
@@ -161,6 +163,7 @@ public static class Words
         SelfActionKind.Aim => "an Aim",
         SelfActionKind.EnforcedOrthodoxy => "an Enforced Orthodoxy",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"an {SelfAction(action)}",
+        SelfActionKind.UnlockWagon => "an Unlock Wagon",
         _ => $"a {SelfAction(action)}",
     };
 
@@ -178,6 +181,8 @@ public static class Words
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => "CHANGES ITS ELEMENT",
         SelfActionKind.Mend => "MENDS",
         SelfActionKind.ClaimRelic => "CLAIMS",
+        SelfActionKind.UnlockWagon => "UNLOCKS",
+        SelfActionKind.DrawSupplies => "DRAWS",
         _ => "LAYS ON HANDS",
     };
 
@@ -197,6 +202,8 @@ public static class Words
         SelfActionKind.ElementShrapnel => ("NOW SHRAPNEL", "ELEMENT UNCHANGED"),
         SelfActionKind.Mend => ("MENDED", "MEND FAILED"),
         SelfActionKind.ClaimRelic => ("CLAIMED", "CLAIM FAILED"),
+        SelfActionKind.UnlockWagon => ("UNLOCKED", "STILL LOCKED"),
+        SelfActionKind.DrawSupplies => ("SUPPLIES DRAWN", "DRAW FAILED"),
         _ => ("HANDS LAID", "HANDS FAILED"),
     };
 
@@ -214,6 +221,8 @@ public static class Words
         SelfActionKind.Fortify => "it has COVER until it moves",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"its weapons are {SelfAction(rolled.Action)["Elemental Change to ".Length..]} instead",
         SelfActionKind.Hide => HideResult,
+        SelfActionKind.UnlockWagon => "the wagon is open",
+        SelfActionKind.DrawSupplies => "the crate is emptied",
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
         SelfActionKind.SetMine => MineSet,
         SelfActionKind.Defuse => MineDefused,

@@ -126,6 +126,8 @@ public static class Narrator
         SamplesHandled h => $"{h.Model} {Sampled(h)}{(h.Pit is null ? "" : $" from {h.Pit}")}.",
         PitReacted p => $"  {p.Model} takes 1 BLOOD MARKER from the Ichor Pit.",
         PitInjured x => $"  {x.Model} in the Ichor Pit: Injury Roll {x.Injury.Total}: {x.Result}.",
+        CratesFound c => $"{c.Wagon} holds {c.Die} Supply Crate{(c.Die == 1 ? "" : "s")}.",
+        CrateHandled c => $"{c.Model} {(c.Kind == CrateKind.Carry ? "picks up" : c.Kind == CrateKind.Drop ? "drops" : "escapes with")} {c.Crate}.",
         MarkChosen m => m.Model is null ? $"{m.Seat} secretly names a Mark." : $"{m.Seat} secretly names {m.Model} as a Mark.",
         AssetChosen a => a.Model is null ? $"{a.Seat} has named its Marks and its Asset in secret." : $"{a.Seat} secretly names {a.Model} as its Asset.",
         UnforeseenRolled u => u.Event is { } happening ? $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, then {u.Table}: {Rules.Core.Scenarios.HuntForHeroes.Name(happening)}{UnforeseenEffect(happening)}" : $"Unforeseen Events, Turn {u.Turn}: rolled {u.Roll}, nothing happens.",
@@ -166,6 +168,8 @@ public static class Narrator
         SelfActionKind.ElementFire => "Elemental Change to FIRE",
         SelfActionKind.ElementGas => "Elemental Change to GAS",
         SelfActionKind.ElementShrapnel => "Elemental Change to SHRAPNEL",
+        SelfActionKind.UnlockWagon => "Unlock Wagon",
+        SelfActionKind.DrawSupplies => "Draw Supplies",
         _ => "Laying on of Hands",
     };
 
@@ -184,6 +188,8 @@ public static class Narrator
         SelfActionKind.Fortify => "it has COVER until it moves",
         SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel => $"its weapons are {SelfAction(rolled.Action)["Elemental Change to ".Length..]} instead",
         SelfActionKind.Ram => $"{rolled.Target} is taken Down",
+        SelfActionKind.UnlockWagon => "the wagon is open",
+        SelfActionKind.DrawSupplies => "the crate is emptied",
         SelfActionKind.SetMine => "the terrain piece it touches is MINED",
         SelfActionKind.Defuse => "the terrain piece it touches is no longer MINED",
         SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved",

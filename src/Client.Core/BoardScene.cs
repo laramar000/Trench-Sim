@@ -250,6 +250,13 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     private static List<SampleShape> SamplesOf(MatchState state)
     {
         var shapes = new List<SampleShape>();
+        if (state.Train is { } train)
+        {
+            // Armoured Train (U193): crates, lying or carried, as markers.
+            shapes.AddRange(train.Loose.GroupBy(c => c.At).Select(g => new SampleShape(g.First().Id, TableRect.Inches(g.Key.X), TableRect.Inches(g.Key.Y), g.Count(), false)));
+            shapes.AddRange(train.Carried.Where(c => state.FindModel(c.Model)?.Position is not null)
+                .Select(c => new SampleShape(c.Id, TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.X), TableRect.Inches(state.FindModel(c.Model)!.Position!.Value.Y), 1, true)));
+        }
         if (!Rules.Core.Scenarios.FromBelow.Is(state.Setup))
         {
             return shapes;

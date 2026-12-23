@@ -124,6 +124,11 @@ public enum ActionsTaken : long
     TradeSample = 1L << 35,
     StealSample = 1L << 36,
     SecureSample = 1L << 37,
+    UnlockWagon = 1L << 38,  // Armoured Train ACTIONS (U193)
+    DrawSupplies = 1L << 39,
+    CarryCrate = 1L << 40,
+    DropCrate = 1L << 41,
+    EscapeCrate = 1L << 42,
 }
 
 public enum RollStage
@@ -176,6 +181,8 @@ public enum SelfActionKind
     ElementShrapnel,   // rules 1.1 (U157): Elemental Change ACTION, to SHRAPNEL
     Mend,              // rules 1.1 (U163): the Al-inbiq Kit, with a Target: itself or a friendly ARTIFICIAL model within 1"
     ClaimRelic,        // Relic Hunt (U177): Claim Reliquary ACTION, any model within 1" of a Reliquary
+    UnlockWagon,       // Armoured Train (U193): any model at a locked wagon's door
+    DrawSupplies,      // Armoured Train (U193): any model within 1" of a Supply Crate
 }
 
 public enum AttackKind
@@ -390,6 +397,9 @@ public sealed record MatchState
 
     // From Below (U192): the samples; null until something happens to them.
     public BelowState? Below { get; init; }
+
+    // Armoured Train (U193): doors and crates; null until something happens to them.
+    public TrainState? Train { get; init; }
     public int RelicsScoredTurn { get; init; }
 
     // Hunt for Heroes (U178): the last Turn whose Unforeseen Event roll was made; the last Turn Rising Fog and Rain, Mud

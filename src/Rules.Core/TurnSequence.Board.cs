@@ -255,6 +255,11 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.NotACandidate, relicWhy, Scenarios.RelicHunt.Ref);
         }
+        // Armoured Train (U193): Unlock Wagon at a door, Draw Supplies at a crate.
+        if (c.Action is SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies && Scenarios.ArmouredTrain.ActionRefusal(state, actor!, c.Action) is { } trainWhy)
+        {
+            return new(ReasonCode.NotACandidate, trainWhy, Scenarios.ArmouredTrain.Ref);
+        }
         // Hide ACTION (U126): only in contact with terrain at least 1/2" high.
         if (c.Action == SelfActionKind.Ram && Reducer.RamRefusal(state, actor!) is { } ramWhy)
         {
@@ -1088,6 +1093,16 @@ public static partial class TurnSequence
                 run.Emit(new MartyrdomTriggered(c.Model, hit, close));
                 break;
             }
+            case HandleCrate c:
+                run.Emit(new CrateHandled(c.Model, c.Kind, c.Kind == CrateKind.Carry
+                    ? Scenarios.ArmouredTrain.CrateNear(run.State, run.State.FindModel(c.Model)!)!.Value.Id
+                    : Scenarios.ArmouredTrain.CarriedBy(run.State, c.Model)!));
+                // Setting a crate down, or carrying it off, ends the activation.
+                if (c.Kind != CrateKind.Carry && run.State.Phase == Phase.Activation && run.State.ActiveModel == c.Model)
+                {
+                    run.Emit(new ActivationEnded(c.Model, ActivationEndReason.Voluntary));
+                }
+                break;
             case HandleSamples c:
                 ExecuteSample(run, c);
                 break;
@@ -1838,6 +1853,19 @@ public static partial class TurnSequence
         var charge = Scenarios.DontBreathe.ChargeOf(state, c.Model)!;
         var bunker = Scenarios.DontBreathe.Bunkers(state).First(b => b.Id == charge.Bunker);
         run.Emit(new DemoDetonated(c.Model, charge.Bunker, Scenarios.DontBreathe.NearBunker(state, bunker)));
+    }
+
+    private static Rejection? ValidateCrate(MatchState state, HandleCrate c)
+    {
+        if (ValidateActing(state, c.Seat, c.Model, out var actor) is { } rejection)
+        {
+            return rejection;
+        }
+        if (Enum.IsDefined(c.Kind) && state.Actions.HasFlag(Reducer.CrateFlag(c.Kind)))
+        {
+            return new(ReasonCode.ActionAlreadyTaken, "That ACTION can be taken only once per activation.", RefActions);
+        }
+        return Scenarios.ArmouredTrain.CrateRefusal(state, actor!, c.Kind) is { } why ? new(ReasonCode.NotACandidate, why, Scenarios.ArmouredTrain.Ref) : null;
     }
 
     private static void AdvancePit(Run run, MatchState s, IDiceSource dice)

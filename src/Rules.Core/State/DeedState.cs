@@ -48,6 +48,11 @@ public enum GloriousDeed
     SadisticWretch,        // Scenario VIII: an enemy forced into an Ichor Pit is taken Out of Action
     VialThief,             // Scenario VIII: a sample stolen from an enemy is secured
     SplashBack,            // Scenario VIII: a model that began its activation in a pit takes an enemy Out of Action in melee
+    NoStoneUnturned,       // Scenario V: one model unlocks two different wagons (U193)
+    SupplyRun,             // Scenario V: a warband's second model escapes with a crate
+    TrainKing,             // Scenario V (the book's King of the Hill): 3 activations running by a wagon on the railway
+    OverTheEnemyLine,      // Scenario V: a model escapes with a crate while wholly within the enemy zone
+    MeatGrinder,           // Scenario V: the Gun Battery takes an enemy model Out of Action
 }
 
 // A deed and who completed it. Model is the model that did it; Hold Your Ground is a warband's, with no model.

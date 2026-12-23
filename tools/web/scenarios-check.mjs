@@ -14,7 +14,7 @@ execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inher
 const port = 5197;
 const out = '';
 const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
-const ALL = ['ranged', 'melee', ...['trench-warfare', 'towers', 'fields-of-glory', 'great-war', 'high-ground', 'hunt-for-heroes', 'relic-hunt', 'supply-raid', 'dont-breathe', 'from-below'].flatMap((n) => [`ranged-${n}`, `melee-${n}`])];
+const ALL = ['ranged', 'melee', ...['trench-warfare', 'towers', 'fields-of-glory', 'great-war', 'high-ground', 'hunt-for-heroes', 'relic-hunt', 'supply-raid', 'dont-breathe', 'from-below', 'armoured-train'].flatMap((n) => [`ranged-${n}`, `melee-${n}`])];
 const names = process.argv.length > 3 ? process.argv.slice(3) : ALL;
 let failures = 0;
 try {

@@ -213,6 +213,17 @@ public sealed class Bot(Random rng)
         {
             yield return new TakeSelfAction(seat, model.Id, SelfActionKind.ClaimRelic);
         }
+        // Armoured Train (U193): open, draw, carry and escape when it can.
+        if (Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup))
+        {
+            yield return new HandleCrate(seat, model.Id, CrateKind.Escape);
+            yield return new TakeSelfAction(seat, model.Id, SelfActionKind.UnlockWagon);
+            if (rng.Next(100) < 30)
+            {
+                yield return new TakeSelfAction(seat, model.Id, SelfActionKind.DrawSupplies);
+            }
+            yield return new HandleCrate(seat, model.Id, CrateKind.Carry);
+        }
         // From Below (U192): handle samples whenever it can (no trading: it would only pass them round).
         if (Rules.Core.Scenarios.FromBelow.Is(state.Setup))
         {
@@ -621,6 +632,24 @@ public sealed class Bot(Random rng)
         {
             return relics.OrderBy(r => Distance2(r, model.Position!.Value)).First();
         }
+        // Armoured Train (U193): a carrier heads for the nearer edge, others for a crate or a locked door.
+        if (Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup) && rng.Next(100) < 70)
+        {
+            var at = model.Position!.Value;
+            var width = scenario.Battlefield.Width;
+            if (Rules.Core.Scenarios.ArmouredTrain.CarriedBy(state, model.Id) is not null)
+            {
+                var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius;
+                return new Point2(at.X.Thousandths * 2 < width.Thousandths ? radius : width - radius, at.Y);
+            }
+            var trainGoals = (state.Train?.Loose.Select(c => c.At) ?? []).Concat(Rules.Core.Scenarios.ArmouredTrain.Wagons(state)
+                .Where(w => state.Train?.Unlocked.Contains(w.Id) != true).SelectMany(w => w.Climb!.Ladders).Select(l => l.At))
+                .Select(p => new Point2(Length.FromThousandths(p.X.Thousandths + (p.X.Thousandths * 2 < width.Thousandths ? -700 : 700)), p.Y)).ToList();
+            if (trainGoals.Count > 0)
+            {
+                return trainGoals.OrderBy(p => Distance2(p, at)).First();
+            }
+        }
         // From Below (U192): a carrier heads for the nearer table edge, others for a pit that still has samples.
         if (Rules.Core.Scenarios.FromBelow.Is(state.Setup) && rng.Next(100) < 70)
         {
@@ -704,6 +733,12 @@ public sealed class Bot(Random rng)
             }
         }
 
+        // Armoured Train (U193): a carrier steps exactly to the edge when it can.
+        if (Rules.Core.Scenarios.ArmouredTrain.CarriedBy(state, model.Id) is not null)
+        {
+            candidates.Add([goal]);
+        }
+
         bool Legal(ImmutableArray<Point2> path) => Movement.CheckPath(scenario.Battlefield, body, path, allowance, others).IsLegal;
         // On a tower with an enemy in charge range it stays up there (to charge or shoot from it); with none, it may come
         // down as before.
@@ -715,7 +750,7 @@ public sealed class Bot(Random rng)
         // it (or come down), so simulated tower matches use the towers. Without towers no die is drawn here, so those
         // matches play exactly as before.
         // On The High Ground (U174) the towers are the Objectives, so three times in four.
-        if (scenario.Battlefield.Terrain.Any(t => t.IsTower) && rng.Next(100) < (Rules.Core.Scenarios.HighGround.Is(state.Setup) ? 75 : 50))
+        if (scenario.Battlefield.Terrain.Any(t => t.IsTower) && Rules.Core.Scenarios.ArmouredTrain.CarriedBy(state, model.Id) is null && rng.Next(100) < (Rules.Core.Scenarios.HighGround.Is(state.Setup) ? 75 : 50))
         {
             var climbs = ClimbPaths(scenario.Battlefield, from, profile.BaseRadius).ToList();
             var ladder = climbs[0][0];
