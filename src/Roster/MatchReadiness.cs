@@ -958,7 +958,8 @@ public static class MatchReadiness
                 }
                 ready = WithElement(ready, element);
             }
-            models.Add(Unburdened(ready, abilities, grenade));
+            // Campaign play (docs/campaign.md): the skills and injuries of earlier matches.
+            models.Add(CampaignMarks.Apply(Unburdened(ready, abilities, grenade), model.Marks, guns));
         }
         return new MatchReady(models, refused, without.Distinct().ToList(), check.Problems);
     }

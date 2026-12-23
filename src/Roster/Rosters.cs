@@ -10,6 +10,10 @@ public sealed record RosterModel(string Entry, string? Name, IReadOnlyList<strin
     // model is deployed; the roster keeps the player's pick (by catalogue id, the n-th piece of AMMUNITION in Kit order
     // goes on the n-th gun named). Empty: each piece goes on the first gun that can take it.
     public IReadOnlyList<string> AmmoGuns { get; init; } = [];
+
+    // Campaign play (docs/campaign.md): what the model carries from earlier matches, by the ids in CampaignMarks. Only a
+    // campaign roster may have them.
+    public IReadOnlyList<string> Marks { get; init; } = [];
 }
 
 public sealed record WarbandRoster(
@@ -20,6 +24,10 @@ public sealed record WarbandRoster(
     int BudgetGlory,
     IReadOnlyList<RosterModel> Models)
 {
+    // The force one side of a campaign takes to a match (docs/campaign.md): the list's minimums, required weapons and
+    // Legionnaire ratio are rules for hiring, not for who is left, so they are not asked of it.
+    public bool Campaign { get; init; }
+
     public static Checked<WarbandRoster> Parse(string json)
     {
         var problems = new List<string>();
@@ -46,12 +54,14 @@ public sealed record WarbandRoster(
                 var kit = Json.Strings(m, "kit", at, problems);
                 var upgrades = Json.Strings(m, "upgrades", at, problems);
                 var ammoGuns = m.TryGetProperty("ammoGuns", out _) ? Json.Strings(m, "ammoGuns", at, problems) : [];
+                var marks = m.TryGetProperty("marks", out _) ? Json.Strings(m, "marks", at, problems) : [];
                 if (entry is not null)
-                    models.Add(new RosterModel(entry, given, kit, upgrades) { AmmoGuns = ammoGuns });
+                    models.Add(new RosterModel(entry, given, kit, upgrades) { AmmoGuns = ammoGuns, Marks = marks });
             }
             if (name is null || faction is null || ducats is null || problems.Count > 0)
                 return new(null, problems);
-            return new(new WarbandRoster(name, faction, variant, ducats.Value, glory, models), problems);
+            var campaign = root.TryGetProperty("campaign", out var c) && c.ValueKind == JsonValueKind.True;
+            return new(new WarbandRoster(name, faction, variant, ducats.Value, glory, models) { Campaign = campaign }, problems);
         }
     }
 
@@ -70,6 +80,8 @@ public sealed record WarbandRoster(
             w.WriteNumber("budgetDucats", BudgetDucats);
             if (BudgetGlory != 0)
                 w.WriteNumber("budgetGlory", BudgetGlory);
+            if (Campaign)
+                w.WriteBoolean("campaign", true);
             w.WriteStartArray("models");
             foreach (var m in Models)
             {
@@ -93,6 +105,13 @@ public sealed record WarbandRoster(
                     w.WriteStartArray("ammoGuns");
                     foreach (var g in m.AmmoGuns)
                         w.WriteStringValue(g);
+                    w.WriteEndArray();
+                }
+                if (m.Marks.Count > 0)
+                {
+                    w.WriteStartArray("marks");
+                    foreach (var mark in m.Marks)
+                        w.WriteStringValue(mark);
                     w.WriteEndArray();
                 }
                 w.WriteEndObject();
