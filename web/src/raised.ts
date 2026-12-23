@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Terrain } from './types';
 
 // Raised ground (rules U197): hills and embankments as mounds whose top is the rules' own footprint, and bridges as a deck with
-// low parapets. Decoration only. A deck is drawn see-through while a model is under it.
+// low parapets; and hills with sheer sides (U198) as rocks. Decoration only. A deck is drawn see-through while a model is under it.
 
 const FLARE = 0.5;   // how far the slope's foot stands out from the top's edge
 
@@ -26,6 +26,24 @@ export function raisedGround(t: Terrain, table: { width: number; depth: number }
       if (along) { box(0.25, 0.9, depth, centreX + side * (width / 2 - 0.12), t.height - 0.6, centreY); box(0.15, 0.35, depth, centreX + side * (width / 2 - 0.08), t.height + 0.17, centreY); }
       else { box(width, 0.9, 0.25, centreX, t.height - 0.6, centreY + side * (depth / 2 - 0.12)); box(width, 0.35, 0.15, centreX, t.height + 0.17, centreY + side * (depth / 2 - 0.08)); }
     }
+    return { group, surfaces };
+  }
+  if (t.sheer) {
+    // A rock with upright sides, inside its footprint: courses that step in and out, and the ground on top.
+    const rock = [0x4d463a, 0x5a5244, 0x524a3d];
+    const courses = Math.max(2, Math.round(t.height));
+    for (let i = 0; i < courses; i++) {
+      const inset = i === courses - 1 ? 0 : 0.06 + 0.1 * ((i * 7 + t.id.length) % 3);
+      const stone = new THREE.Mesh(new THREE.BoxGeometry(width - 2 * inset, t.height / courses, depth - 2 * inset), new THREE.MeshLambertMaterial({ color: rock[i % 3] }));
+      stone.position.set(centreX, (t.height * (i + 0.5)) / courses, centreY);
+      group.add(stone);
+      surfaces.push(stone);
+    }
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), earth);
+    top.rotation.x = -Math.PI / 2;
+    top.position.set(centreX, t.height + 0.01, centreY);
+    group.add(top);
+    surfaces.push(top);
     return { group, surfaces };
   }
   // The slopes run out at the foot, except along the table's edges and against a bridge (flat faces there).

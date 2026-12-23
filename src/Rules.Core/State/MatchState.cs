@@ -539,6 +539,9 @@ public sealed record MatchState
 
     public PitFall? PitFall { get; init; }
 
+    // U198: a jump that failed, before the model falls.
+    public (ModelId Model, Geometry.JumpFall Fall)? JumpFall { get; init; }
+
     // Hunt for Heroes (U190): Unstoppable Object: a model a Gun Battery hit and did not take Out of Action, pushed next
     // (From: where the attacking model stands).
     public (ModelId Model, Point2 From)? PushOwed { get; init; }

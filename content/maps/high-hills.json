@@ -1,0 +1,133 @@
+{
+  "format": 1,
+  "id": "high-hills",
+  "name": "High Hills",
+  "notes": "Preset for Claim No Man's Land (U198): sheer hills to climb and jump between, and an Objective on a hill with open slopes (U197). The Objectives are sandbag positions on the printed marker positions (U32).",
+  "width": "36",
+  "height": "36",
+  "archetype": "no-mans-land",
+  "supports": [
+    "claim-no-mans-land"
+  ],
+  "zones": [
+    {
+      "id": "west",
+      "rect": ["0", "0", "6", "36"]
+    },
+    {
+      "id": "east",
+      "rect": ["30", "0", "36", "36"]
+    }
+  ],
+  "objectives": [
+    "obj-1",
+    "obj-2",
+    "obj-3",
+    "obj-4",
+    "obj-5"
+  ],
+  "raised": [
+    {
+      "id": "hill-middle",
+      "rect": ["14", "14", "22", "22"],
+      "height": "3"
+    }
+  ],
+  "terrain": [
+    {
+      "id": "obj-1",
+      "rect": ["10", "4", "14", "8"],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-2",
+      "rect": ["10", "28", "14", "32"],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-3",
+      "rect": ["22", "4", "26", "8"],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-4",
+      "rect": ["22", "28", "26", "32"],
+      "profile": "cover"
+    },
+    {
+      "id": "obj-5",
+      "rect": ["16", "16", "20", "20"],
+      "profile": "cover"
+    },
+    {
+      "id": "hill-1",
+      "rect": ["15.5", "2", "20.5", "6"],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "3",
+        "ladders": []
+      }
+    },
+    {
+      "id": "hill-2",
+      "rect": ["15.5", "8", "20.5", "12"],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "3",
+        "ladders": []
+      }
+    },
+    {
+      "id": "hill-3",
+      "rect": ["15.5", "24", "20.5", "28"],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "3",
+        "ladders": []
+      }
+    },
+    {
+      "id": "hill-4",
+      "rect": ["15.5", "30", "20.5", "34"],
+      "profile": "wall",
+      "surface": "high",
+      "walkable": true,
+      "climb": {
+        "height": "3",
+        "ladders": []
+      }
+    },
+    {
+      "id": "wall-1",
+      "rect": ["8", "14", "9", "22"],
+      "profile": "wall"
+    },
+    {
+      "id": "wall-2",
+      "rect": ["27", "14", "28", "22"],
+      "profile": "wall"
+    },
+    {
+      "id": "rough-1",
+      "rect": ["10.5", "16", "12.5", "20"],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    },
+    {
+      "id": "rough-2",
+      "rect": ["23.5", "16", "25.5", "20"],
+      "profile": "low",
+      "kind": [
+        "difficult"
+      ]
+    }
+  ]
+}

@@ -155,6 +155,10 @@ public static class StateHash
         {
             Line(sb, "pitFall", $"{pitFall.Model.Value}:{pitFall.Pit}:{pitFall.Drop.Thousandths}:{pitFall.Cause?.Value ?? "-"}");
         }
+        if (state.JumpFall is { } jumpFall)
+        {
+            Line(sb, "jumpFall", $"{jumpFall.Model.Value}:{jumpFall.Fall.From}:{jumpFall.Fall.At.X.Thousandths},{jumpFall.Fall.At.Y.Thousandths}:{jumpFall.Fall.Drop.Thousandths}");
+        }
         if (!state.WorksUsed.IsDefaultOrEmpty)
         {
             Line(sb, "worksUsed", string.Join(";", state.WorksUsed));

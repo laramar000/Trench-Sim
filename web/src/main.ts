@@ -104,7 +104,7 @@ async function main(): Promise<void> {
     if (!board.aimAt(aimShooter, t)) aimShooter = null; else aimSync(now);
   };
   aimbtn.addEventListener('click', () => { if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); });
-  let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: '', rosterOne: '', rosterTwo: '' };
+  let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: params.get('map') ?? '', rosterOne: '', rosterTwo: '' };
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (!online) await begin(last); return view; }

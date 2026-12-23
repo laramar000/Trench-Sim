@@ -804,6 +804,13 @@ public static partial class TurnSequence
             return true;
         }
 
+        // U198: a missed jump: the model is at the gap, and falls.
+        if (s.JumpFall is { } miss && s.InProgress is null)
+        {
+            run.Emit(new JumpMissed(miss.Model, miss.Fall.From, miss.Fall.At, miss.Fall.Drop));
+            return true;
+        }
+
         // U191: a model pushed into a pit Falls.
         if (s.PitFall is { } pitFall)
         {

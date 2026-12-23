@@ -18,6 +18,8 @@ C# code. The format is described at the top of `src/Sim/MapFiles.cs`.
 - **Raised ground (U197):** an optional `"raised"` list beside the terrain: `{ "id", "rect", "height", "bridge" }`. A bank or
   hill with walkable sides, up to 12" high; terrain on it must stand wholly on it. `"bridge": true` is a deck (at least 3"
   up) whose two ends meet raised ground of the same height. `armoured-train` uses it.
+- **Sheer hills (U198):** a tower (`climb`) with `"ladders": []`: climbed only by a Risky roll. Tops at most half a
+  Movement apart can be jumped between.
 - **Trenches (stage S3):** a `low` piece with `"depth"` (1/2" to under 3") is a trench section (U80 to U83 in
   `docs/interpretations.md`). All trenches on a map share one depth and nothing may overlap one; sections that touch
   form a network.
@@ -42,6 +44,7 @@ C# code. The format is described at the top of `src/Sim/MapFiles.cs`.
 | `claim-no-mans-land` | Claim No Man's Land | The fixed layout (U32) |
 | `trench-warfare` | Trench Warfare | Stage S6: three 8" trench sections in the east zone (the defender's, U88), No Man's Land terrain between the zones. Server names `ranged-trench-warfare`, `melee-2v2-trench-warfare` and so on |
 | `claim-no-mans-land-towers` | Claim No Man's Land | The same layout with two 2" towers and, since stage S3, six 1" trench sections in the deployment zones (the Test Center's default map). A test layout closer than No Man's Land spacing, so it names no archetype |
+| `high-hills` | Claim No Man's Land | Hills (U197, U198): two pairs of sheer 3" hills 2" apart to climb and jump between, the middle Objective on a 3" hill with open slopes |
 | `ruined-village`, `shell-holes`, `crossfire` | Claim No Man's Land | Stage S7 presets: the five Objectives on the printed marker positions (U32) as ruined houses, shell holes or sandbag positions |
 | `dust`, `broken-line` | Trench Warfare | Stage S7 presets: Dust has two L-shaped trench sites and a connector; Broken Line has three straight sections behind a cratered No Man's Land |
 

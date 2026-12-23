@@ -180,7 +180,7 @@ public static class Mines
             var inside = IsWithin(points[0], mover.Radius, marker.At);
             for (var leg = 1; leg < points.Count; leg++)
             {
-                if (!inside && Entry(points[leg - 1], points[leg], marker.At, reach) is { } t)
+                if (!inside && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && Entry(points[leg - 1], points[leg], marker.At, reach) is { } t)
                 {
                     entries.Add((leg, t, marker.Id, false, Length.Zero));
                     break;
@@ -194,7 +194,7 @@ public static class Mines
             var touching = Touches(piece, points[0], mover.Radius);
             for (var leg = 1; leg < points.Count; leg++)
             {
-                if (!touching && TouchEntry(points[leg - 1], points[leg], piece, mover.Radius) is { } t)
+                if (!touching && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && TouchEntry(points[leg - 1], points[leg], piece, mover.Radius) is { } t)
                 {
                     entries.Add((leg, t, piece.Id, true, Length.Zero));
                     break;
@@ -221,7 +221,7 @@ public static class Mines
                 var inside = pit.Holds(points[0]);
                 for (var leg = 1; leg < points.Count && !inside; leg++)
                 {
-                    if (Entry(points[leg - 1], points[leg], pit.Centre, (Pit.Radius + Pit.Spare).Thousandths) is { } t)
+                    if (!Jumps.Is(battlefield, points[leg - 1], points[leg]) && Entry(points[leg - 1], points[leg], pit.Centre, (Pit.Radius + Pit.Spare).Thousandths) is { } t)
                     {
                         entries.Add((leg, t, pit.Id, false, pit.Depth));
                         break;

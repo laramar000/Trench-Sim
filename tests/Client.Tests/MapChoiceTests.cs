@@ -53,7 +53,7 @@ public class MapChoiceTests
     [Fact]
     public void ANameOffersThePresetsOfItsScenario()
     {
-        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "generated-claim-no-mans-land"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
+        Assert.Equal(["ruined-village", "shell-holes", "crossfire", "high-hills", "generated-claim-no-mans-land"], MapChoices.For("melee-2v2-towers").Select(m => m.Id));
         Assert.Equal(["dust", "broken-line", "generated-trench-warfare"], MapChoices.For("ranged-trench-warfare").Select(m => m.Id));
         // U169, U171, U174, U176: Fields of Glory, Great War, The High Ground and Supply Raid have only their own maps so far
         // (no other presets, no random map).

@@ -372,6 +372,8 @@ public static class Wire
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Block)),
             (typeof(MineExploded), nameof(MineExploded.Negated)),
             (typeof(ModelFell), nameof(ModelFell.Tough)),
+            (typeof(SideClimbDeclared), nameof(SideClimbDeclared.Jump)),
+            (typeof(SideClimbRolled), nameof(SideClimbRolled.Jump)),
             (typeof(ModelFell), nameof(ModelFell.Spared)),
             (typeof(ModelFell), nameof(ModelFell.Warded)),
             (typeof(MeleeAttackDeclared), nameof(MeleeAttackDeclared.Fear)),

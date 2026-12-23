@@ -25,6 +25,7 @@ public static class MapChoices
         new("ruined-village", "Ruined Village", ClaimNoMansLand),
         new("shell-holes", "Shell Holes", ClaimNoMansLand),
         new("crossfire", "Crossfire", ClaimNoMansLand),
+        new("high-hills", "High Hills", ClaimNoMansLand),
         new("dust", "Dust", TrenchWarfare),
         new("broken-line", "Broken Line", TrenchWarfare),
         // Trench-maps stage S9: the server makes a new map for each match; the record names the one it made.

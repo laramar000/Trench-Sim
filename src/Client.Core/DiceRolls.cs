@@ -65,7 +65,7 @@ public static class DiceRolls
             DashRolled d => Success(d.Model, $"{Id(d.Model)} DASHES: Risky roll", d.Check, setup, "DASH", "DASH FAILED"),
             TreatRolled t => Success(t.Model, $"{Id(t.Model)} TREATS {Id(t.Target)}: Risky roll", t.Check, setup, "TREATED", "TREAT FAILED"),
             SelfActionRolled s => Success(s.Model, $"{Id(s.Model)} {Words.SelfActionVerb(s.Action)}: {(s.Check.Risky ? "Risky roll" : "Success Roll")}", s.Check, setup, Words.SelfActionVerdicts(s.Action).Pass, Words.SelfActionVerdicts(s.Action).Fail),
-            SideClimbRolled c => Success(c.Model, $"{Id(c.Model)} CLIMBS THE SIDE: Risky roll", c.Check, setup, "CLIMB", "CLIMB FAILED"),
+            SideClimbRolled c => Success(c.Model, $"{Id(c.Model)} {(c.Jump ? "JUMPS" : "CLIMBS THE SIDE")}: Risky roll", c.Check, setup, c.Jump ? "JUMP" : "CLIMB", c.Jump ? "FALLS" : "CLIMB FAILED"),
             DiveRolled d => Success(d.Model, $"{Id(d.Model)} DIVING CHARGE: Risky roll", d.Check, setup, "DIVE", "DIVE FAILED"),
             HatredRolled h => Success(h.Model, $"{Id(h.Model)} CHARGE OF HATRED: Risky roll", h.Check, setup, "CHARGES", "HELD BACK"),
             LedgeRolled l => Success(l.Model, $"{Id(l.Model)} HOLDS ON: roll", l.Check, setup, "HOLDS ON", "FALLS"),

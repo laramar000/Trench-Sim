@@ -15,7 +15,7 @@ namespace Client.Core;
 // p. 39, U75), at the point of the sides that makes the route shortest.
 public static class TowerRoute
 {
-    public static List<Point2> Expand(Battlefield field, Length radius, Point2 start, IReadOnlyList<Point2> points, bool sides = false)
+    public static List<Point2> Expand(Battlefield field, Length radius, Point2 start, IReadOnlyList<Point2> points, bool sides = false, Length? movement = null)
     {
         ArgumentNullException.ThrowIfNull(field);
         ArgumentNullException.ThrowIfNull(points);
@@ -30,19 +30,23 @@ public static class TowerRoute
             var to = OnPlatform(field, radius, picked);
             var up = Towers.TowerAt(field, from);
             var down = Towers.TowerAt(field, to);
-            if (up != down)
+            if (up is not null && down is not null && up != down && movement is { } reach && Jumps.Across(field, radius, from, to) is { } jump && 2 * (jump.Width + jump.Rise).Thousandths <= reach.Thousandths)
+            {
+                // Close enough to jump across (U198): straight over.
+            }
+            else if (up != down)
             {
                 if (up is not null)
                 {
                     // Down from this platform by its ladder nearest the way on.
-                    var (foot, top) = sides ? NearestSide(up, radius, to, from) : Nearest(up, radius, to, from);
+                    var (foot, top) = sides || up.Climb!.Ladders.IsEmpty ? NearestSide(up, radius, to, from) : Nearest(up, radius, to, from);
                     Add(route, from, top);
                     Add(route, from, foot);
                 }
                 if (down is not null)
                 {
                     var last = route.Count > 0 ? route[^1] : from;
-                    var (foot, top) = sides ? NearestSide(down, radius, last, to) : Nearest(down, radius, last, to);
+                    var (foot, top) = sides || down.Climb!.Ladders.IsEmpty ? NearestSide(down, radius, last, to) : Nearest(down, radius, last, to);
                     Add(route, from, foot);
                     Add(route, from, top);
                 }

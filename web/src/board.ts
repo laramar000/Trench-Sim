@@ -363,7 +363,7 @@ export class Board {
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
     scene.terrain.forEach((t) => {
-      if (t.raised) { this.mound(group, t, scene); return; }
+      if (t.raised || t.sheer) { this.mound(group, t, scene); return; }
       if (!t.base) { this.terrain(group, t, scene); return; }
       const upon = new THREE.Group();   // on raised ground
       upon.position.y = t.base;

@@ -25,7 +25,7 @@ public static class EventText
         TreatRolled t => $"  {t.Model} Treat roll {t.Check.Dice.Total}: {t.Check.Outcome}{(t.Treated ? t.Choice == TreatChoice.StandUp ? $"; {t.Target} stands up." : $"; 1 Blood Marker removed from {t.Target}." : t.Check.Outcome == SuccessOutcome.Failure ? "." : $"; {t.Target} has no Blood Marker left to remove.")}",
         SelfActionRolled s => $"  {s.Model} {Words.SelfAction(s.Action)} roll {s.Check.Dice.Total}: {s.Check.Outcome}{(s.Succeeded ? $"; {Words.SelfActionResult(s)}." : ".")}",
         DashRolled d => $"  {d.Model} Dash roll {d.Check.Dice.Total}: {d.Check.Outcome}.",
-        SideClimbRolled c => $"  {c.Model} climb roll {c.Check.Dice.Total}: {c.Check.Outcome}.",
+        SideClimbRolled c => $"  {c.Model} {(c.Jump ? "jump" : "climb")} roll {c.Check.Dice.Total}: {c.Check.Outcome}.",
         RangedAttackDeclared r => $"  {r.Attacker} shoots {r.Target}{(r.Elevated ? " from an elevated position" : "")}{(r.LongRange ? " at long range" : "")}{(r.InCover ? $" (cover: {r.CoverTerrainId})" : "")}.",
         ChargeDeclared { RedirectedFrom: { } first } c => $"  {c.Model} declares a charge on {first}; {c.Target} is in the way, so the charge is on {c.Target}.",
         ChargeDeclared c => $"  {c.Model} declares a charge on {c.Target}.",
@@ -177,7 +177,8 @@ public static class EventText
         DashDeclared d => $"  {d.Model} declares a Dash.",
         TreatDeclared t => $"  {t.Model} declares a Treat ACTION on {t.Target} ({(t.Choice == TreatChoice.StandUp ? "stand it up" : "remove 1 Blood Marker")}).",
         SelfActionDeclared s => $"  {s.Model} declares {Words.SelfActionWithArticle(s.Action)} ACTION{(s.Target is { } t ? $" on {t}" : "")}.",
-        SideClimbDeclared c => $"  {c.Model} climbs a tower's side ({(c.Kind == MoveKind.Dash ? "Dash" : "Move")}): a Risky roll first.",
+        JumpMissed j => $"  {j.Model} misses the jump and falls {j.Drop}.",
+        SideClimbDeclared c => $"  {c.Model} {(c.Jump ? "jumps a gap" : "climbs a tower's side")} ({(c.Kind == MoveKind.Dash ? "Dash" : "Move")}): a Risky roll first.",
         _ => e.GetType().Name + ".",
     };
 
@@ -211,8 +212,9 @@ public static class EventText
         DragonAttacked a => new(Id(a.Model), "ATTACKS", a.Injury is null ? "Dragon: miss" : $"Dragon: {a.Injury.Outcome}"),
         HuntLengthRolled g => new("", "LENGTH", $"last Turn {g.LastTurn}"),
         DashRolled d => new(Id(d.Model), "ROLLS", $"Dash {d.Check.Dice.Total}: {d.Check.Outcome}"),
-        SideClimbDeclared c => new(Id(c.Model), "CLIMBS", "a tower's side (Risky roll)"),
-        SideClimbRolled c => new(Id(c.Model), "ROLLS", $"climb {c.Check.Dice.Total}: {c.Check.Outcome}"),
+        JumpMissed j => new(Id(j.Model), "MISSES", $"the jump, falls {j.Drop}"),
+        SideClimbDeclared c => c.Jump ? new(Id(c.Model), "JUMPS", "a gap (Risky roll)") : new(Id(c.Model), "CLIMBS", "a tower's side (Risky roll)"),
+        SideClimbRolled c => new(Id(c.Model), "ROLLS", $"{(c.Jump ? "jump" : "climb")} {c.Check.Dice.Total}: {c.Check.Outcome}"),
         RangedAttackDeclared r => new(Id(r.Attacker), "SHOOTS", Id(r.Target) + (r.LongRange ? " (long range)" : "") + (r.InCover ? $" (cover: {r.CoverTerrainId})" : "")),
         RangedSuccessRolled { Fumbled: true } r => new(Id(r.Attacker), "FUMBLES", $"{r.Check.Dice.Total} to hit {Id(r.Target)}: hits itself"),
         RangedSuccessRolled r => new(Id(r.Attacker), "ROLLS", $"{r.Check.Dice.Total} to hit {Id(r.Target)}: {r.Check.Outcome}"),
@@ -354,7 +356,7 @@ public static class EventText
         MatchCreated or RollOffResolved or DeploymentZoneChosen or DeploymentOrderSet or ModelDeployed or AttackerChosen or MinesLaid or PriorityChosen or MarkChosen or AssetChosen or RaidRolesSet or CachePlaced or RaidCapRolled => EventKind.Setup,
         TurnStarted or TurnEnded or PhaseEntered or UnforeseenRolled or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
-        ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
+        ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or JumpMissed or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
             or PuppetRolled or PuppetMoved or RallyMoved or LureMoved or TimeSplit or SplitLapsed or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
         RangedAttackDeclared or ShootingTargetRolled or FriendlyTargetChosen or RangedSuccessRolled or BlastHit or AttackScattered or ScatterMissed
             or PointAttackDeclared or PointSuccessRolled or PointBlastHit or CloudShot => EventKind.Shooting,

@@ -182,10 +182,10 @@ public sealed class ResolutionLog
                 break;
             case SideClimbDeclared c:
                 // Towers stage T6: a Move or Dash that climbs a tower's side is its own action with its own roll.
-                Start(seq, c.Model, $"{Id(c.Model)} CLIMBS A TOWER'S SIDE", null, null);
+                Start(seq, c.Model, $"{Id(c.Model)} {(c.Jump ? "JUMPS A GAP" : "CLIMBS A TOWER'S SIDE")}", null, null);
                 _current!.Climb = true;
                 // Roster stage R5d (U108).
-                if (setup?.ProfileOf(c.Model) is { ClimbDice: > 0 } climber)
+                if (setup?.ProfileOf(c.Model) is { ClimbDice: > 0 } climber && !c.Jump)
                 {
                     _current!.Dice.Add(new("Mountaineer Kit", climber.ClimbDice));
                 }
@@ -321,7 +321,7 @@ public sealed class ResolutionLog
                 }
                 break;
             case SideClimbRolled c:
-                Success(seq, action, c.Check, setup, "Risky roll", "CLIMB", "CLIMB FAILED");
+                Success(seq, action, c.Check, setup, "Risky roll", c.Jump ? "JUMP" : "CLIMB", c.Jump ? "FALLS" : "CLIMB FAILED");
                 action.Failed = c.Check.Outcome == SuccessOutcome.Failure;
                 break;
             case RangedSuccessRolled r:

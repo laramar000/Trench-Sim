@@ -260,7 +260,7 @@ public static class Previews
         var marks = Marks(state, model, path);
         // Towers proposal, stage T4: a path that goes up or down a ladder says so, and what the climb costs (U66).
         var climbs = marks.Zip(marks.Skip(1)).Where(m => m.First.Height != m.Second.Height).Select(m => Math.Abs(m.Second.Height - m.First.Height)).ToList();
-        if (climbs.Count > 0)
+        if (climbs.Count > 0 && !facts.Contains(JumpFact))
         {
             // Stage T6: one of them may be up or down a side rather than a ladder; it costs the same (U75).
             var side = facts.Contains(SideClimbFact);
@@ -357,14 +357,14 @@ public static class Previews
         }
         if (result.SideClimb is not null)
         {
-            facts.Add(SideClimbFact);
-            if (state.Setup!.ProfileOf(id)!.ClimbDice is var climb and > 0)
+            facts.Add(result.Jump is null ? SideClimbFact : JumpFact);
+            if (result.Jump is null && state.Setup!.ProfileOf(id)!.ClimbDice is var climb and > 0)
             {
                 facts.Add($"+{climb} DICE on the climb roll: Mountaineer Kit (p. 84).");
             }
             if (state.Setup!.ProfileOf(id)!.Agile)
             {
-                facts.Add("+1 DICE on the climb roll: Agile.");
+                facts.Add($"+1 DICE on the {(result.Jump is null ? "climb" : "jump")} roll: Agile.");
             }
         }
         if ((kind == PreviewKind.Dash || result.SideClimb is not null) && !TurnSequence.RiskyEnds(state, id))
@@ -384,6 +384,7 @@ public static class Previews
 
     // Roster stage R5k (U116).
     public const string TalismanFact = "A failed Risky roll: you may use one of this model's Talismans so its activation does not end (once per game each).";
+    public const string JumpFact = "Jumps the gap: a Risky Success Roll at its edge. On a Failure it falls and its activation ends (server).";
     public const string SideClimbFact = "Climbs the tower's side: a Risky Success Roll when the model reaches it. On a Success it makes the whole move; on a Failure it stops where the climb starts and its activation ends (server).";
 
     // A legal Fight target is engaged with the attacker: within 1" (pp. 45-46).
@@ -1302,7 +1303,7 @@ public static class Previews
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(points);
         return state.Setup?.Scenario is { } scenario && state.FindModel(model) is { Position: { } at } && state.Setup.ProfileOf(model) is { } profile
-            ? TowerRoute.Expand(scenario.Battlefield, profile.BaseRadius, at, points, sides)
+            ? TowerRoute.Expand(scenario.Battlefield, profile.BaseRadius, at, points, sides, Allowance(state, state.FindModel(model)!))
             : [.. points];
     }
 

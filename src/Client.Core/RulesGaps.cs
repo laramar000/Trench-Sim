@@ -8,7 +8,6 @@ public static class RulesGaps
     public static IReadOnlyList<(string Gap, string Effect)> All { get; } =
     [
         ("The Victory or Death Glorious Deed is not played.", "It is for campaign games only."),
-        ("There are no gaps to jump across.", "Jumping 3\" or more down from a tower is a Fall."),
         ("Dangerous terrain has no effect.", "Moving through it is safe."),
         ("Some unit abilities and keywords are listed but not played.", "A roster with equipment the game cannot play cannot start a match."),
         ("Great War does not halve the defender's ducats.", "Both sides bring full warbands."),

@@ -80,6 +80,7 @@ public static class Reducer
             DashRolled x => OnDashRolled(state, x),
             SideClimbDeclared x => OnSideClimbDeclared(state, x),
             SideClimbRolled x => OnSideClimbRolled(state, x),
+            JumpMissed x => OnJumpMissed(state, x),
             ModelMoved x => OnModelMoved(state, x),
             MarkersSpent x => OnMarkersSpent(state, x),
             RangedAttackDeclared x => OnRangedAttackDeclared(state, x),
@@ -1133,6 +1134,18 @@ public static class Reducer
                 Require(e is DecisionRequested { Kind: DecisionKind.TimeSlip } asked && asked.Seat == state.FindModel(slipping)!.Seat,
                     "The player of a model with Time Slip is asked whether it slips away once an attack at it fails.");
             }
+            return;
+        }
+
+        // Rules 1.1 (U198): a failed jump falls before anything else, and its Fall is rolled.
+        if (state.JumpFall is { } falling && state.InProgress is null && state.MineStop is null)
+        {
+            Require(e is JumpMissed miss && miss.Model == falling.Model, "A model whose jump failed falls into the gap.");
+            return;
+        }
+        if (state.MustEndActivation && state.PitFall is { } gap)
+        {
+            Require(e is ModelFell fell && fell.Model == gap.Model, "A model that fell 3\" or more makes its Injury Roll.");
             return;
         }
 
@@ -2349,12 +2362,12 @@ public static class Reducer
             Require(state.InProgress is { Stage: RollStage.DashMove } p && p.Actor == e.Model && p.DashPath.SequenceEqual(e.Path),
                 "A Dash climbs only after its own roll succeeded, along the declared path.");
         }
-        Require(Board.CheckMove(state, model, e.Path) is { IsLegal: true, SideClimb: not null }, "A climb must be part of a legal move that climbs a tower's side.");
+        Require(Board.CheckMove(state, model, e.Path) is { IsLegal: true, SideClimb: not null } way && way.Jump is not null == e.Jump, "A climb or jump must be part of a legal move that makes one.");
         var action = e.Kind == MoveKind.Move ? ActionsTaken.Move : ActionsTaken.Dash;
         return state with
         {
             Actions = state.Actions | action,
-            InProgress = new RollInProgress(RollStage.ClimbRoll, e.Model, BonusDice: ClimbDice(state, e.Model), DashPath: e.Path, ClimbAction: action),
+            InProgress = new RollInProgress(RollStage.ClimbRoll, e.Model, BonusDice: ClimbDice(state, e.Model, e.Jump), DashPath: e.Path, ClimbAction: action),
         };
     }
 
@@ -2367,12 +2380,27 @@ public static class Reducer
         {
             return state with { InProgress = progress with { Stage = RollStage.ClimbMove } };
         }
+        // U198: a failed jump falls, once it has come to the gap.
+        var missed = Board.CheckMove(state, state.FindModel(e.Model)!, progress.DashPath).Jump;
         // Failed: the model moves only as far as the climb's start, if it is not there already, and then stops.
         var stops = ClimbStopPath(state, progress).Length > 0;
         return state with
         {
             InProgress = stops ? progress with { Stage = RollStage.ClimbStop } : null,
             MustEndActivation = !stops && RiskyEnds(state, e.Model),
+            JumpFall = missed is null ? null : (e.Model, missed),
+        };
+    }
+
+    private static MatchState OnJumpMissed(MatchState state, JumpMissed e)
+    {
+        Require(state.JumpFall is { } miss && miss.Model == e.Model && miss.Fall == new JumpFall(e.From, e.At, e.Drop) && state.MineStop is null && state.InProgress is null && state.Pending is null,
+            "Only a model whose jump just failed falls into the gap.");
+        var model = state.FindModel(e.Model)!;
+        return TurnRules.WithModel(state, Board.Placed(state, model, e.At) with { Hidden = false, DugInAt = null }) with
+        {
+            JumpFall = null,
+            PitFall = e.Drop >= Towers.FallHeight ? new PitFall(e.Model, e.From, e.Drop, null) : null,
         };
     }
 
@@ -3351,7 +3379,8 @@ public static class Reducer
 
     private static readonly Length FanfareReach = Length.FromInches(4);
 
-    internal static int ClimbDice(MatchState state, ModelId model) => state.Setup!.ProfileOf(model) is { } p ? p.ClimbDice + (p.Agile ? 1 : 0) : 0;
+    // U198: the Mountaineer Kit is for climbing only, Agile for a jump too.
+    internal static int ClimbDice(MatchState state, ModelId model, bool jump) => state.Setup!.ProfileOf(model) is { } p ? (jump ? 0 : p.ClimbDice) + (p.Agile ? 1 : 0) : 0;
 
     // The part of a climbing move before the climb: where a failed climb leaves the model (may be empty).
     internal static ImmutableArray<Point2> ClimbStopPath(MatchState state, RollInProgress progress)
@@ -3376,7 +3405,9 @@ public static class Reducer
                 InProgress = null,
                 MustEndActivation = climb.Stage == RollStage.ClimbStop && RiskyEnds(state, e.Model),
             };
-            return HaltAtMine(state, climbedTo, e.Model, e.Path);
+            // U198: a mine on the way halts the move there, so a missed jump never comes to its gap.
+            var halted = HaltAtMine(state, climbedTo, e.Model, e.Path);
+            return halted.MineStop is null ? halted : halted with { JumpFall = null };
         }
         if (e.Kind == MoveKind.Move)
         {
@@ -4640,7 +4671,7 @@ public static class Reducer
         var hurt = Hurt(model, e.Result, markers, e.Tough || e.Spared) with { WardSpent = model.WardSpent || e.Warded };
         if (pushed)
         {
-            return TurnRules.WithModel(state, hurt) with { PitFall = null };
+            return TurnRules.WithModel(state, hurt) with { PitFall = null, MustEndActivation = state.MustEndActivation && hurt.Status == ModelStatus.Standing };
         }
         if (ledge)
         {

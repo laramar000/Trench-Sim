@@ -40,6 +40,9 @@ public enum MoveRefusal
 public sealed record MoveResult(bool IsLegal, MoveRefusal? Reason, string Text, string RuleRef, Length Cost, string? SubjectId)
 {
     public int? SideClimb { get; init; }
+
+    // Rules 1.1 (U198): that leg jumps a gap instead, and where the model lands if the roll fails.
+    public JumpFall? Jump { get; init; }
 }
 
 // Checking an ordinary Move (Movement p. 35) along a path of straight legs through the given waypoints.
@@ -160,6 +163,21 @@ public static class Movement
         {
             return Refuse(MoveRefusal.OffPlatformEdge, MountEdgeText, "1.1", cost, half.Id);
         }
+        JumpFall? jumpFall = null;
+        if (climbLeg is { } jumped && Jumps.Is(battlefield, path[jumped - 1], path[jumped]))
+        {
+            var jump = Jumps.Across(battlefield, mover.Radius, path[jumped - 1], path[jumped]);
+            if (jump is not null && 2 * (jump.Width + jump.Rise).Thousandths > allowance.Thousandths)
+            {
+                return Refuse(MoveRefusal.SideClimbNotAllowed, Jumps.TooFarText, Jumps.Ref, cost);
+            }
+            var around = others.Where(o => o.Body.Id != mover.Id).Select(o => o.Body).ToList();
+            jumpFall = jump?.Falls.FirstOrDefault(f => Placement.Check(battlefield, new ModelBody(mover.Id, f.At, mover.Radius), around).IsLegal);
+            if (jumpFall is null)
+            {
+                return Refuse(MoveRefusal.SideClimbNotAllowed, Jumps.BlockedText, Jumps.Ref, cost);
+            }
+        }
         if (climbLeg is { } climbFrom && path[climbFrom - 1] is var climbStart
             && battlefield.Terrain.FirstOrDefault(t => (!t.IsWalkable || t.IsTower && Towers.TowerAt(battlefield, climbStart) is null) && t.Footprint.CircleOverlaps(climbStart, mover.Radius)) is { } inGap)
         {
@@ -252,7 +270,7 @@ public static class Movement
                     return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbStopText, RefSideClimb, cost, friend.Id);
                 }
             }
-            return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { SideClimb = leg - 1 };
+            return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { SideClimb = leg - 1, Jump = jumpFall };
         }
 
         return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null);
@@ -327,9 +345,18 @@ public static class Movement
             var to = Pits.At(battlefield, b);
             if (from is null && to is null)
             {
-                if (battlefield.Pits.FirstOrDefault(p => Shapes.PointNearSegment(p.Centre, a, b, Pit.Radius, strict: true)) is { } crossed)
+                // Over the pit: a jump (U198). Between towers the pit below does not matter.
+                if (Towers.TowerAt(battlefield, a) is null && Jumps.Is(battlefield, a, b))
                 {
-                    return Refuse(MoveRefusal.CrossesBlockingTerrain, PitCrossText, RefPits, Length.Zero, crossed.Id);
+                    if (!sideClimb)
+                    {
+                        return Refuse(MoveRefusal.CrossesBlockingTerrain, PitCrossText, RefPits, Length.Zero);
+                    }
+                    if (climbLeg is not null)
+                    {
+                        return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbOnceText, RefSideClimb, Length.Zero);
+                    }
+                    climbLeg = i;
                 }
             }
             else if (from is null)
@@ -357,7 +384,7 @@ public static class Movement
     }
 
     public const string RefPits = "1.0.2 p. 155 (Deep Craters), p. 39";
-    public const string PitCrossText = "A model cannot move across a pit: it jumps down into it (a Fall), and climbs out with a later move.";
+    public const string PitCrossText = "Only a Move or Dash jumps across a pit.";
     public const string PitSameMoveText = "A model that jumps down into a pit climbs out with a later move.";
     public const string PitClimbText = "A model leaves a pit only by climbing out, with a Move or Dash.";
 
@@ -421,8 +448,20 @@ public static class Movement
             }
             else
             {
-                // From one tower straight to another: there are no walkways.
-                return Refuse(MoveRefusal.TowerNotByLadder, TowerNotByLadderText, RefTowers, Length.Zero, to!.Id);
+                // From one tower straight to another: a jump across the gap (U198), in a Move or Dash.
+                if (!sideClimb)
+                {
+                    return Refuse(MoveRefusal.TowerNotByLadder, TowerNotByLadderText, RefTowers, Length.Zero, to!.Id);
+                }
+                if (climbLeg is not null)
+                {
+                    return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbOnceText, RefSideClimb, Length.Zero, to!.Id);
+                }
+                if ((from!.Footprint.CircleInside(a, radius) ? to!.Footprint.CircleInside(b, radius) ? null : to : from) is { } edge)
+                {
+                    return Refuse(MoveRefusal.OffPlatformEdge, OffPlatformEdgeText, RefTowers, Length.Zero, edge.Id);
+                }
+                climbLeg = i;
             }
         }
         return null;
@@ -490,6 +529,15 @@ public static class Movement
             }
             // Climbing a ladder or a side costs its height only (rules 1.1: only the vertical part of a climb counts; the
             // step onto the surface reached is free; U66 changed). Only ladder and side-climb legs change level.
+            // A jump from tower to tower (U198): the gap, and the height gained.
+            if (towers && Towers.TowerAt(battlefield, path[i - 1]) is { Climb: { } off } leaving && Towers.TowerAt(battlefield, path[i]) is { Climb: { } onto } reaching && leaving.Id != reaching.Id)
+            {
+                // The base is put down beyond the edge for nothing: only the way up to the gap and the gap itself count.
+                var leg = LegCostMicro(path[i - 1], path[i], []) - 2 * (Int128)radius.Thousandths * MicroPerThousandth;
+                var gap = (Int128)(Jumps.Across(battlefield, radius, path[i - 1], path[i])?.Width.Thousandths ?? 0) * MicroPerThousandth;
+                micro += Int128.Max(leg, gap) + Int128.Max(0, onto.Height.Thousandths - off.Height.Thousandths) * MicroPerThousandth;
+                continue;
+            }
             var climb = towers ? Towers.ElevationAt(battlefield, path[i]).Thousandths - Towers.ElevationAt(battlefield, path[i - 1]).Thousandths : 0;
             // Going down (U167): the model may jump down instead of climbing, and a jump down does not count the drop,
             // only the step off the edge; it pays the cheaper of the two.

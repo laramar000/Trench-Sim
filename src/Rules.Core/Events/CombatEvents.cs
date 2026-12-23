@@ -98,7 +98,13 @@ public sealed record SideClimbDeclared : GameEvent
     public ModelId Model { get; }
     public MoveKind Kind { get; }
     public ImmutableArray<Point2> Path { get; }
+
+    // Rules 1.1 (U198): it jumps a gap instead of climbing.
+    public bool Jump { get; init; }
 }
+
+// Rules 1.1 (U198): a failed jump. The model lands at At, Drop below From; from 3" its ModelFell follows.
+public sealed record JumpMissed(ModelId Model, string From, Point2 At, Length Drop) : GameEvent;
 
 public sealed record SideClimbRolled : GameEvent
 {
@@ -111,6 +117,7 @@ public sealed record SideClimbRolled : GameEvent
 
     public ModelId Model { get; }
     public SuccessRollResult Check { get; }
+    public bool Jump { get; init; }
 }
 
 public enum MarkerSpendPurpose

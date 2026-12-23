@@ -15,6 +15,7 @@ public class PresetMapTests
         { "ruined-village", "ranged-1v1" },
         { "shell-holes", "melee-2v2" },
         { "crossfire", "ranged-2v2" },
+        { "high-hills", "melee-2v2" },
         { "dust", "ranged-2v2-trench-warfare" },
         { "broken-line", "melee-1v1-trench-warfare" },
     };

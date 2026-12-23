@@ -816,7 +816,7 @@ public static partial class TurnSequence
     // Kit) would start with now, and whether a failed Risky roll ends the model's activation (not with a Crucifix).
     public static int DashDice(MatchState state, ModelId model) => state.FindModel(model) is { } m ? Reducer.DashDice(state, m) : 0;
 
-    public static int ClimbDice(MatchState state, ModelId model) => Reducer.ClimbDice(state, model);
+    public static int ClimbDice(MatchState state, ModelId model, bool jump = false) => Reducer.ClimbDice(state, model, jump);
 
     public static bool RiskyEnds(MatchState state, ModelId model) => Reducer.RiskyEnds(state, model);
 
@@ -1460,8 +1460,8 @@ public static partial class TurnSequence
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
-                run.Emit(new SideClimbRolled(progress.Actor, check));
-                if (run.State.MustEndActivation && run.State.InProgress is null)
+                run.Emit(new SideClimbRolled(progress.Actor, check) { Jump = Board.CheckMove(s, actor, progress.DashPath).Jump is not null });
+                if (run.State.MustEndActivation && run.State.InProgress is null && run.State.JumpFall is null)
                 {
                     EndForRisky(run, progress.Actor);
                 }
@@ -1479,7 +1479,7 @@ public static partial class TurnSequence
                 var stop = Reducer.ClimbStopPath(s, progress);
                 run.Emit(new ModelMoved(progress.Actor, kind, stop, Board.CheckMove(s, actor, stop).Cost));
                 // A Mine Marker on the way halts the move first; the activation ends once the move is over.
-                if (run.State.MineStop is null && run.State.MustEndActivation)
+                if (run.State.MineStop is null && run.State.JumpFall is null && run.State.MustEndActivation)
                 {
                     EndForRisky(run, progress.Actor);
                 }
@@ -2092,8 +2092,7 @@ public static partial class TurnSequence
     // A Move or Dash that climbs a tower's side: the roll waits for the opponent's Blood Marker decision, as a Dash does.
     private static void DeclareClimb(Run run, ModelId model, MoveKind kind, ImmutableArray<Point2> path)
     {
-        run.Emit(new SideClimbDeclared(model, kind, path));
-        var climber = run.State.FindModel(model)!;
+        run.Emit(new SideClimbDeclared(model, kind, path) { Jump = Board.CheckMove(run.State, run.State.FindModel(model)!, path).Jump is not null });
         Offer(run);
     }
 
