@@ -620,7 +620,7 @@ public sealed class Interaction
             // Rules 1.1 Court variant spells (U166): one button per model each hex can be cast at.
             foreach (var hex in legal.OfType<CastHex>())
             {
-                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, Tag(hex.Target)), Client.Core.Words.HexTip(hex, NameOf(hex.Target)), Command: hex));
+                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, Tag(hex.Target), KitName(hex)), Client.Core.Words.HexTip(hex, NameOf(hex.Target), KitName(hex)), Command: hex));
             }
             // Rules 1.1 (U161): Left-Hand Path, as the Move or as the Dash.
             foreach (var vanish in legal.OfType<VanishModel>())
@@ -760,6 +760,9 @@ public sealed class Interaction
     }
 
     private static double Sq(long v) => (double)v * v;
+
+    // Uncaring Gluttony (U220): the piece's name.
+    private string? KitName(CastHex hex) => _state.Setup?.ProfileOf(hex.Target)?.KitPieces().FirstOrDefault(k => k.Id == hex.Piece)?.Name;
 
     private string RiteLabel(Command rite) => rite switch
     {

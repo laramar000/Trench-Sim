@@ -108,6 +108,11 @@ public static partial class TurnSequence
                         {
                             commands.AddRange(new[] { false, true }.Select(dash => new VanishModel(activeSeat, active2, dash)).Where(c => Validate(state, c) is null));
                         }
+                        // Rules 1.1 Court variant spells (U166 on): each hex at each model it can be cast at.
+                        if (state.Setup!.Scenario is not null)
+                        {
+                            commands.AddRange(state.Models.SelectMany(m => Activation.Hexes(state, active2, m)).Where(c => Validate(state, c) is null));
+                        }
                         commands.Add(new EndActivation(activeSeat));
                     }
                     else if (TurnRules.NextActivator(state) is { } next)

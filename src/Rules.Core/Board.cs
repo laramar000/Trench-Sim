@@ -1264,7 +1264,7 @@ internal static class Board
     // another model on the battlefield in the caster's sight, friend or foe. What is Yours is Mine needs a marker of the
     // kind taken on it; Coveted Position needs it within 12" and more than 1" from every other model, and both models
     // set up legally at each other's centre (Placement.Check, the other models where they stand).
-    public static string? HexRefusal(MatchState state, ModelState caster, SpellKind spell, ModelId targetId, bool blessing)
+    public static string? HexRefusal(MatchState state, ModelState caster, SpellKind spell, ModelId targetId, bool blessing, string? piece = null)
     {
         var name = Spells.Name(spell);
         if (targetId == caster.Id || state.FindModel(targetId) is not { } target || target.Status == ModelStatus.OutOfAction
@@ -1283,6 +1283,10 @@ internal static class Board
                     : !blessing && Reducer.MarkersLocked(state, target, caster.Seat) ? "A GOLEM's own player cannot remove its BLOOD MARKERS." : null;
             case SpellKind.ExquisitePain:
                 return null;
+            // Rules 1.1 (U220): an enemy that has not activated this Turn.
+            case SpellKind.UncaringGluttony:
+                return target.Seat == caster.Seat || target.ActivatedThisTurn ? "Uncaring Gluttony is aimed at an enemy model that has not activated this Turn."
+                    : !state.Setup!.ProfileOf(targetId)!.KitPieces().Any(k => k.Id == piece) ? $"{targetId} has no such piece of Equipment." : null;
             // Rules 1.1 (U182): an enemy model within 24".
             case SpellKind.LightOfSamael:
                 return target.Seat == caster.Seat ? "Light of Samael is aimed at an enemy model."

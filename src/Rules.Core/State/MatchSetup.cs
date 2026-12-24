@@ -54,7 +54,9 @@ public sealed record MatchSetup
         {
             throw new ArgumentException("Each seat needs at least one model.", nameof(models));
         }
-        Models = list.OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToImmutableArray();
+        // Rules 1.1 (U220): what a model is without each piece of its Equipment is kept only when an enemy may take one away.
+        Models = list.Select(m => m.Profile is { Kit: not null } p && !list.Any(o => o.Seat != m.Seat && o.Profile?.Perks.HasFlag(Perks.Gluttonous) == true) ? m with { Profile = p with { Kit = null } } : m)
+            .OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToImmutableArray();
 
         if (scenario is not null)
         {

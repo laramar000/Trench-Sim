@@ -142,6 +142,7 @@ public enum ActionsTaken : long
     TriggerMine = 1L << 51,  // U211
     SetBarricade = 1L << 52, // U216
     PlaceAltar = 1L << 53,   // U217
+    Gluttony = 1L << 55,     // U220
     SetOff = 1L << 54,       // U218: no ACTION, but something the model has done
 }
 
@@ -318,6 +319,7 @@ public enum SpellKind
     LightOfSamael, // rules 1.1 Pride (U182)
     CharmOfAcedia, // rules 1.1 Sloth (U184)
     CallOfTheFlesh, // rules 1.1 Lust (U187)
+    UncaringGluttony, // rules 1.1 Gluttony (U220)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.

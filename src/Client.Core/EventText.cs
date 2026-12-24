@@ -83,6 +83,7 @@ public static class EventText
             SpellKind.ExquisitePain => $"  Exquisite Pain: BLOOD MARKERS on {h.Target}.",
             SpellKind.CharmOfAcedia => $"  Charm of Acedia: the first Success Roll of {h.Caster}'s next ACTION is an automatic Success.",
             SpellKind.CallOfTheFlesh => $"  Call of the Flesh: the next enemy model to activate must first Move, Charge or Retreat towards {h.Caster}.",
+            SpellKind.UncaringGluttony => $"  Uncaring Gluttony: {h.Target} plays on without its {h.Piece?.Replace('-', ' ')}.",
             _ => $"  Coveted Position: {h.Caster} and {h.Target} swap places.",
         },
         BloodRained r => $"  Raining Blood: 1 BLOOD MARKER on {string.Join(", ", r.Targets)}{(r.Warded.IsDefaultOrEmpty ? "" : $" (the Sacrificial Lamb keeps it off {string.Join(", ", r.Warded)})")}.",

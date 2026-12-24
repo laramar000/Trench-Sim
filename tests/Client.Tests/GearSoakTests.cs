@@ -29,13 +29,17 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
                     builder.Remove(index);
                     foreach (var (pickKit, pickUpgrade) in kit.Select(k => (Kit: (string?)k, Upgrade: (string?)null)).Concat(upgrades.Select(u => ((string?)null, (string?)u))).Prepend((null, null)))
                     {
-                        if (Profile(builder, entry.Id, pickKit, pickUpgrade) is not { } profile || profile.Gear == Gear.None && profile.Rites < Rites.Torture)
+                        if (Profile(builder, entry.Id, pickKit, pickUpgrade) is not { } profile || profile.Gear == Gear.None && profile.Rites < Rites.Torture && profile.Perks < Perks.Gluttonous)
                         {
                             continue;
                         }
                         foreach (var gear in Enum.GetValues<Gear>().Where(g => g != Gear.None && profile.Gear.HasFlag(g)))
                         {
                             found.TryAdd(gear.ToString(), profile);
+                        }
+                        foreach (var perk in Enum.GetValues<Perks>().Where(p => p >= Perks.Gluttonous && profile.Perks.HasFlag(p)))
+                        {
+                            found.TryAdd(perk.ToString(), profile);
                         }
                         foreach (var rite in Enum.GetValues<Rites>().Where(r => r >= Rites.Torture && profile.Rites.HasFlag(r)))
                         {
@@ -98,7 +102,7 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
             }
             foreach (var name in result.Log.Select(e => e switch
             {
-                GearTested t => $"test {t.What}", GearUsed { Use: true } u => $"use {u.What}", SelfActionRolled { Succeeded: true } s => $"action {s.Action}", RiteUsed r => $"rite {r.Rite}", _ => null,
+                GearTested t => $"test {t.What}", GearUsed { Use: true } u => $"use {u.What}", SelfActionRolled { Succeeded: true } s => $"action {s.Action}", RiteUsed r => $"rite {r.Rite}", HexTaken h => $"spell {h.Spell}", _ => null,
             }).OfType<string>())
             {
                 seen[name] = seen.GetValueOrDefault(name) + 1;

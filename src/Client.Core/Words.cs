@@ -297,7 +297,7 @@ public static class Words
     };
 
     // Rules 1.1 Court variant spells (U166): the action bar's button and tip for a hex.
-    public static string Hex(CastHex hex, string target) => hex.Spell switch
+    public static string Hex(CastHex hex, string target, string? piece = null) => hex.Spell switch
     {
         SpellKind.WhatIsYours => $"Take {(hex.Blessing ? "Blessing" : "Blood")} from {target}",
         SpellKind.ExquisitePain => $"Exquisite Pain {target}, {hex.Cost} Sin",
@@ -305,16 +305,18 @@ public static class Words
         SpellKind.LightOfSamael => $"Light of Samael {target}",
         SpellKind.CharmOfAcedia => "Charm of Acedia",
         SpellKind.CallOfTheFlesh => "Call of the Flesh",
+        SpellKind.UncaringGluttony => $"Ruin {target}: {piece}",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };
 
-    public static string HexTip(CastHex hex, string target) => hex.Spell switch
+    public static string HexTip(CastHex hex, string target, string? piece = null) => hex.Spell switch
     {
         SpellKind.WhatIsYours => $"What is Yours is Mine, a spell (1 Sin Marker): move 1 {(hex.Blessing ? "Blessing" : "Blood")} Marker from {target} to the caster.",
         SpellKind.ExquisitePain => $"Exquisite Pain, a spell ({hex.Cost} Sin Marker{(hex.Cost == 1 ? "" : "s")}): {target} gets {hex.Cost} Blood Marker{(hex.Cost == 1 ? "" : "s")}.",
         SpellKind.CovetedPosition => $"Coveted Position, a spell (2 Sin Markers): the caster and {target} swap places.",
         SpellKind.LightOfSamael => $"Light of Samael, a spell (2 Sin Markers): an Injury Roll for {target}; a small model is driven back a D6\".",
         SpellKind.CharmOfAcedia => "Charm of Acedia, a spell (1 Sin Marker): the first Success Roll of this model's next ACTION is an automatic Success.",
+        SpellKind.UncaringGluttony => $"Uncaring Gluttony, a spell (2 Sin Markers): {target} plays on without its {piece}.",
         SpellKind.CallOfTheFlesh => "Call of the Flesh, a spell (2 Sin Markers): this activation ends; the next enemy to activate must first Move, Charge or Retreat towards this model.",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };

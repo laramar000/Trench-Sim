@@ -1134,7 +1134,7 @@ public static class Reducer
                     ? e is BloodRained rained && rained.Caster == casting.Caster
                     : casting.Spell == SpellKind.Slavemaster
                     ? e is FiendChosen chosen && chosen.Caster == casting.Caster
-                    : casting.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh
+                    : casting.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony
                     ? e is HexTaken hex && hex.Caster == casting.Caster
                     : casting.Spell == SpellKind.LightOfSamael
                     ? e is SamaelBurned burned && burned.Caster == casting.Caster
@@ -2649,13 +2649,13 @@ public static class Reducer
         SpellKind.LeftHandPath => 2,
         SpellKind.ExquisitePain => 2,
         SpellKind.CovetedPosition => 2,
-        SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh => 2,
+        SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony => 2,
         _ => 1,
     };
 
     // The costs a spell may be cast at: Blessing of the Serpent Moon 2, 4 or 6 (U152), the others 1 to MostCost.
     internal static bool CostAllowed(SpellKind spell, int cost) =>
-        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : spell is SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
+        spell == SpellKind.SerpentMoon ? cost is 2 or 4 or 6 : spell == SpellKind.ShadowWalker ? cost == 2 : spell == SpellKind.OracleCloak ? cost == 3 : spell == SpellKind.LeftHandPath ? cost == 2 : spell is SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony ? cost == 2 : cost >= 1 && cost <= MostCost(spell);
 
     internal static string CostText(SpellKind spell) => spell switch
     {
@@ -2663,7 +2663,7 @@ public static class Reducer
         SpellKind.ShadowWalker => "2 SIN MARKERS",
         SpellKind.OracleCloak => "3 SIN MARKERS",
         SpellKind.LeftHandPath => "2 SIN MARKERS",
-        SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh => "2 SIN MARKERS",
+        SpellKind.CovetedPosition or SpellKind.TooProud or SpellKind.LightOfSamael or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony => "2 SIN MARKERS",
         _ when MostCost(spell) == 1 => "1 SIN MARKER",
         _ => $"1 to {MostCost(spell)} SIN MARKERS",
     };
@@ -2686,6 +2686,7 @@ public static class Reducer
         SpellKind.LightOfSamael => profile.LightOfSamael,
         SpellKind.CharmOfAcedia => profile.CharmOfAcedia,
         SpellKind.CallOfTheFlesh => profile.CallOfTheFlesh,
+        SpellKind.UncaringGluttony => profile.Perks.HasFlag(Perks.Gluttonous),
         _ => false,
     };
 
@@ -2805,6 +2806,7 @@ public static class Reducer
         SpellKind.LightOfSamael => ActionsTaken.LightOfSamael,
         SpellKind.CharmOfAcedia => ActionsTaken.CharmOfAcedia,
         SpellKind.CallOfTheFlesh => ActionsTaken.CallOfTheFlesh,
+        SpellKind.UncaringGluttony => ActionsTaken.Gluttony,
         _ => ActionsTaken.Inferno,
     };
 
@@ -2863,7 +2865,7 @@ public static class Reducer
 
     private static MatchState OnHexTaken(MatchState state, HexTaken e)
     {
-        Require(state.Casting is { } casting && casting.Spell == e.Spell && casting.Caster == e.Caster && e.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh,
+        Require(state.Casting is { } casting && casting.Spell == e.Spell && casting.Caster == e.Caster && e.Spell is SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony,
             "A hex takes effect after its own SpellCast.");
         if (e.Spell == SpellKind.CallOfTheFlesh)
         {
@@ -2878,7 +2880,7 @@ public static class Reducer
             var charmed = state with { Casting = null, Actions = state.Actions | ActionsTaken.CharmOfAcedia };
             return charmed with { Charm = new CharmState(e.Caster, charmed.Actions) };
         }
-        Require(Board.HexRefusal(state, state.FindModel(e.Caster)!, e.Spell, e.Target, e.Blessing) is null, "The hex's target must still be one it may take.");
+        Require(Board.HexRefusal(state, state.FindModel(e.Caster)!, e.Spell, e.Target, e.Blessing, e.Piece) is null, "The hex's target must still be one it may take.");
         var next = state with { Casting = null, Actions = state.Actions | SpellAction(e.Spell) };
         var caster = next.FindModel(e.Caster)!;
         var target = next.FindModel(e.Target)!;
@@ -2890,6 +2892,9 @@ public static class Reducer
                 return TurnRules.WithModel(next, e.Blessing
                     ? caster with { BlessingMarkers = Math.Min(BloodMarkers.Max, caster.BlessingMarkers + 1) }
                     : caster with { BloodMarkers = Math.Min(BloodMarkers.Max, caster.BloodMarkers + 1) });
+            // Rules 1.1 (U220): for the rest of the match it is the model it would be without that piece.
+            case SpellKind.UncaringGluttony:
+                return next with { Setup = next.Setup!.With(e.Target, next.Setup.ProfileOf(e.Target)!.KitPieces().First(k => k.Id == e.Piece).Without) };
             case SpellKind.ExquisitePain:
             {
                 var placed = state.Casting!.Cost;

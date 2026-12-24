@@ -392,6 +392,17 @@ public sealed class Bot(Random rng)
             yield return new CastHex(seat, model.Id, SpellKind.ExquisitePain, pained.Id, 2);
             yield return new CastHex(seat, model.Id, SpellKind.ExquisitePain, pained.Id, 1);
         }
+        // Rules 1.1 (U220): Uncaring Gluttony on the nearest enemy with something to ruin.
+        if (profile.Perks.HasFlag(Perks.Gluttonous) && !state.Actions.HasFlag(ActionsTaken.Gluttony))
+        {
+            foreach (var other in Targets(state, model).Where(m => !m.ActivatedThisTurn))
+            {
+                foreach (var piece in state.Setup!.ProfileOf(other.Id)!.KitPieces())
+                {
+                    yield return new CastHex(seat, model.Id, SpellKind.UncaringGluttony, other.Id, 2) { Piece = piece.Id };
+                }
+            }
+        }
         // Rules 1.1 (U161): Left-Hand Path as its Move (the rules refuse it when engaged or unpaid).
         if (profile.LeftHandPath && !state.Actions.HasFlag(ActionsTaken.Move))
         {

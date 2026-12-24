@@ -989,7 +989,11 @@ public sealed record ChargeCompelled(ModelId Model, ModelId Target) : GameEvent;
 // Rules 1.1 Court variant spells (U166): the effect of a CastHex, after its SpellCast. What is Yours is Mine moves one
 // marker (a BLESSING MARKER when Blessing) from Target to Caster; Exquisite Pain puts as many BLOOD MARKERS on Target as
 // SIN MARKERS were paid; Coveted Position swaps the two models' places.
-public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent;
+public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent
+{
+    // Uncaring Gluttony (U220): the piece of its Equipment that is no more use.
+    public string? Piece { get; init; }
+}
 
 // Rules 1.1 Light of Samael (U182): after its SpellCast, an Injury Roll for the enemy model (its armour counts); one
 // on a base of 32 mm or less that stays on the battlefield is driven back a D6" straight away from the caster, stopping

@@ -23,6 +23,7 @@ public static class Spells
         SpellKind.LightOfSamael => "Light of Samael",
         SpellKind.CharmOfAcedia => "Charm of Acedia",
         SpellKind.CallOfTheFlesh => "Call of the Flesh",
+        SpellKind.UncaringGluttony => "Uncaring Gluttony",
         _ => spell.ToString(),
     };
 

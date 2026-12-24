@@ -378,7 +378,7 @@ public static partial class TurnSequence
         {
             return rejection;
         }
-        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.LightOfSamael or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh))
+        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.LightOfSamael or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony))
         {
             return new(ReasonCode.NoSuchAction, "That spell is not cast at a model this way.", Spells.Ref);
         }
@@ -401,7 +401,7 @@ public static partial class TurnSequence
         }
         return c.Blessing && c.Spell != SpellKind.WhatIsYours
             ? new(ReasonCode.NotACandidate, "Only What is Yours is Mine takes a BLESSING MARKER.", Spells.Ref)
-            : Board.HexRefusal(state, caster, c.Spell, c.Target, c.Blessing) is { } why ? new(ReasonCode.NotACandidate, why, Spells.Ref) : null;
+            : Board.HexRefusal(state, caster, c.Spell, c.Target, c.Blessing, c.Piece) is { } why ? new(ReasonCode.NotACandidate, why, Spells.Ref) : null;
     }
 
     // Rules 1.1 (U153): a Slavemaster Cast Spell ACTION, once per activation, on a friendly Chain Fiend within 18".
@@ -1377,7 +1377,7 @@ public static partial class TurnSequence
                 break;
             case CastHex c:
                 run.Emit(new SpellCast(c.Caster, c.Spell, c.Cost, Reducer.SinsFor(state, c.Caster, c.Cost)!.Value));
-                run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing));
+                run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing) { Piece = c.Spell == SpellKind.UncaringGluttony ? c.Piece : null });
                 if (c.Spell == SpellKind.CallOfTheFlesh)
                 {
                     // Rules 1.1 (U187): the caster's activation ends at once.

@@ -482,6 +482,13 @@ public sealed class SmartBot
         {
             yield return new CastHex(_seat, model.Id, SpellKind.CallOfTheFlesh, model.Id, 2);
         }
+        if (profile.Perks.HasFlag(Perks.Gluttonous))
+        {
+            foreach (var spell in state.Models.Where(m => m.Seat != _seat && m.Position is not null).SelectMany(m => state.Setup.ProfileOf(m.Id)!.KitPieces().Select(k => new CastHex(_seat, model.Id, SpellKind.UncaringGluttony, m.Id, 2) { Piece = k.Id })).Where(c => TurnSequence.Check(state, c) is null))
+            {
+                yield return spell;
+            }
+        }
         if (!profile.LightOfSamael && !profile.CovetedPosition && !profile.StealsMarkers)
         {
             yield break;

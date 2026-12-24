@@ -525,6 +525,7 @@ public static class StateHash
             + (p.Perks == Perks.None ? "" : $",perks={p.Perks}")
             + (p.Rites == Rites.None ? "" : $",rites={p.Rites}")
             + (p.Gear == Gear.None ? "" : $",gear={p.Gear}")
+            + (p.Kit is null ? "" : $",kit={string.Join("+", p.KitPieces().Select(k => k.Id))}")
             // Roster stage R5c: battlekit that changes Injury Rolls, only when present.
             + (p.InjuryDiceTaken == 0 ? "" : $",injuryDiceTaken={p.InjuryDiceTaken}")
             + (p.MeleeInjuryBonus == 0 ? "" : $",meleeInjuryBonus={p.MeleeInjuryBonus}")
