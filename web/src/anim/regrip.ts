@@ -51,6 +51,19 @@ function bare(root: THREE.Object3D, drops: Ready['drops']): THREE.Object3D {
   return copy;
 }
 
+/** A hand modelled apart from its arm goes with the hand it is, all of it (in a file with the fists close together one can be bound to the other). */
+function mitts(figure: THREE.Object3D, hands: THREE.Vector3[], metre: number): void {
+  for (const m of skins(figure)) if (/Body/.test(partOf(m))) {
+    const { place, members, pieces } = weld(m.geometry), index = m.geometry.getAttribute('skinIndex'), weight = m.geometry.getAttribute('skinWeight');
+    for (const piece of pieces) {
+      const c = piece.reduce((a, i) => a.add(place[i]), V()).divideScalar(piece.length), near = hands.map((h) => h.distanceTo(c)), i = near[0] < near[1] ? 0 : 1;
+      if (piece.length > 60 || near[i] > 0.09 * metre) continue;
+      const bone = m.skeleton.bones.findIndex((b) => same(b.name, i === 0 ? 'hand.L' : 'hand.R'));
+      for (const v of piece) for (const k of members[v]) { index.setXYZW(k, bone, 0, 0, 0); weight.setXYZW(k, 1, 0, 0, 0); }
+    }
+  }
+}
+
 /** A hood is one piece with its cloak, on the back; what is over the neck turns with the head, or the face comes through it. */
 function hooded(figure: THREE.Object3D, name: string, neck: number, metre: number): void {
   if (name !== 'blind-marksman') return;
@@ -69,6 +82,8 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (mover.profile.name !== 'mechanized-heavy-infantry') freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
   for (const o of [from, made]) hooded(o, mover.profile.name, R(J.Neck).y, metre);
+
+  for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
 
   // ---- the pose ----
   const hip = pelvis.clone(), chestQ = turn(...stance.chest), knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
@@ -195,8 +210,16 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const slungOf = (model: string) => V(...(armoury.get(model)?.userData.slung as Three | undefined ?? [0, 0, 0])).multiplyScalar(metre), basis = (x: THREE.Vector3, z: THREE.Vector3) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
   // What is thrown hangs at the front of the left hip; a weapon for one hand at the right one, then the left, its flat to the body, a gun's muzzle down.
   let hips = 0;
+  // What it keeps from its file hangs at the left hip.
+  const kept = load.ready.keeps && skins(root).find((m) => partOf(m).split(' ').includes(load.ready.keeps!));
+  if (kept) {
+    const g = kept.geometry.clone(), box = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), middle = box.getCenter(V()), a = 72 * Math.PI / 180;
+    g.translate(-middle.x, -box.max.y, -middle.z).scale(1 / metre, 1 / metre, 1 / metre);
+    armoury = new Map(armoury).set('kept', new THREE.Mesh(g, kept.material));
+    lay('kept', 'pelvis', 'Kept', hip.clone().setY(hip.y + 0.07 * metre), V(Math.sin(a), 0, Math.cos(a)), Q().setFromAxisAngle(V(0, 1, 0), a * 0.8), V(), 0.34 * metre, 0.08);
+  }
   held.belt.forEach((model, k) => {
-    const kind = KIND(model), thrown = kind === 'grenade', a = (thrown ? 52 : hips++ === 0 ? -98 : 98) * Math.PI / 180, way = V(Math.sin(a), 0, Math.cos(a)), bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
+    const kind = KIND(model), thrown = kind === 'grenade', a = (thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98) * Math.PI / 180, way = V(Math.sin(a), 0, Math.cos(a)), bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
     const down = !thrown && kind !== 'club' && kind !== 'flail', z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize();
     lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), 0.34 * metre, 0.08);
   });
