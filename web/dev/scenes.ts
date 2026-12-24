@@ -5,7 +5,7 @@ import type { BeatIn } from '../src/anim/animator';
 // the contact sheets and the golden poses all look at the same list. See docs/animation-suite.md.
 export interface Staged {
   /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
-  a?: { x?: number; y?: number; lying?: boolean; fallen?: boolean };
+  a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean };
   b?: { x?: number; y?: number };
   beats: BeatIn[]; length: number;
   /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
@@ -18,7 +18,7 @@ const base: BeatIn = { kind: '', start: 0, seconds: 0, model: 'a', other: 'b', h
 const at = (y: number, x = 0) => ({ x, y });
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 // Choreography.TravelSeconds in Full.
-const SETTLE = 0.13, seconds = (inches: number, act = 'Move') => (act === 'Climb' ? clamp(SETTLE + inches / 9, 0.7, 1.4) : act === 'Jump' || act === 'Dive' ? clamp(SETTLE + inches / 13, 0.45, 1.4)
+const SETTLE = 0.13, seconds = (inches: number, act = 'Move') => (act === 'Climb' ? clamp(SETTLE + inches / 9, 0.95, 1.4) : act === 'Jump' || act === 'Dive' ? clamp(SETTLE + inches / 13, 0.45, 1.4)
   : clamp(SETTLE + inches / (act === 'Dash' || act === 'Retreat' ? 19 : 13), 0.3, 1.4)), rush = (inches: number) => clamp(SETTLE / 2 + inches / 20, 0.3, 1.1);
 const turn = (start: number, to: { x: number; y: number } | null = null): BeatIn => ({ ...base, kind: 'Turn', start, seconds: 0.15, other: to ? null : 'b', at: to });
 const shot = (start: number, hit = true, size = 2): BeatIn[] => [
@@ -34,11 +34,11 @@ const blow = (start: number, hit = true, size = 2): BeatIn[] => [
 ];
 const push = (dx: number, dy: number, strength: number, lift = 0, hit = 0.65) => ({ dx, dy, strength, lift, hit });
 
-const walk = (path: { x: number; y: number }[], act = 'Move'): Staged => {
+const walk = (path: { x: number; y: number }[], act = 'Move', heights?: { x: number; y: number }[]): Staged => {
   const end = path[path.length - 1];
   let far = 0, p = at(0);
   for (const q of path) { far += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
-  return { a: end, b: { x: 0, y: 60 }, beats: [turn(0, path[0]), { ...base, kind: 'Glide', seconds: seconds(far, act), other: null, from: at(0), path, act }], length: seconds(far, act) };
+  return { a: { ...end, up: heights?.[heights.length - 1].y }, b: { x: 0, y: 60 }, beats: [turn(0, path[0]), { ...base, kind: 'Glide', seconds: seconds(far, act), other: null, from: at(0), path, act, heights }], length: seconds(far, act) };
 };
 const charge = (inches: number, reached = true): Staged => {
   const s = rush(inches);
@@ -55,6 +55,14 @@ export const SCENES: Record<string, () => Staged> = {
   walk: () => walk([at(6)]),
   walk12: () => walk([at(12)]),
   dash: () => walk([at(6)], 'Dash'),
+  retreat: () => walk([at(6)], 'Retreat'),
+  climb: () => walk([at(1.5), at(2.7)], 'Climb', [at(0), at(0, 2.05), at(2, 2.1), at(2, 2.7)]),
+  climbdown: () => walk([at(0.6), at(1.8)], 'Climb', [at(2), at(2, 1.15), at(0, 1.2), at(0, 1.8)]),
+  jump: () => walk([at(5)], 'Jump', [at(1), at(1, 1.6), at(-0.5, 1.7), at(-0.5, 3.4), at(1, 3.5), at(1, 5)]),
+  jumpdown: () => walk([at(3)], 'Move', [at(2), at(2, 1.5), at(0, 1.6), at(0, 3)]),
+  ditch: () => walk([at(6)], 'Move', [at(0), at(0, 1.9), at(-0.5, 2), at(-0.5, 4), at(0, 4.1), at(0, 6)]),
+  bank: () => walk([at(6)], 'Move', [at(0), at(0, 1.5), at(1, 4), at(1, 6)]),
+  walkturned: () => { const w = walk([at(-5)]); return { ...w, b: { x: 0, y: -60 } }; },
   corner: () => walk([at(3), at(3, 3)]),
   charge: () => charge(6),
   chargeshort: () => charge(6, false),

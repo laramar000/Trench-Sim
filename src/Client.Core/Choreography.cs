@@ -122,7 +122,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
     public const double GlideMaxSeconds = 1.4;
     public const double DashInchesPerSecond = 19;
     public const double ClimbInchesPerSecond = 9;
-    public const double ClimbMinSeconds = 0.7;
+    public const double ClimbMinSeconds = 0.95;
     public const double JumpMinSeconds = 0.45;
     public const double QuickInchesPerSecond = 24;
     public const double QuickMinSeconds = 0.25;

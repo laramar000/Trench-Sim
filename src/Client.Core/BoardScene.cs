@@ -322,6 +322,20 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
         return shapes;
     }
 
+    // How high a base stands at a place. On a tower: the tower's own height (towers proposal, stage T4); on another platform: its
+    // display height; in a trench: its floor, below the ground (trench-maps stage S3; the rules' own test, U81).
+    internal static double StandingAt(Battlefield field, Battlefield now, ModelBody body, Point2 at, bool under)
+    {
+        var level = Elevation.Of(field, body);
+        var tower = under ? null : Towers.TowerAt(field, at);
+        var standing = Mounts.At(now, at) is { } mount ? TableRect.Inches(mount.Height)
+            : tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
+            : level.Level == ModelLevel.High && field.Terrain.FirstOrDefault(t => t.Id == level.PlatformId) is { } platform ? DisplayHeight.Of(platform.Profile)
+            : Trenches.Of(field, body) is not null ? -TableRect.Inches(field.TrenchDepth!.Value)
+            : 0;
+        return standing + (under ? 0 : TableRect.Inches(RaisedGrounds.HeightAt(field, at)));
+    }
+
     // Null when the match has no battlefield yet (before the Welcome, or a setup without a scenario).
     public static BoardScene? Of(MatchState state, Seat? you, ContentNames names, IReadOnlyDictionary<ModelId, Point2>? fallen = null)
     {
@@ -368,15 +382,8 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             }
             var body = ModelBody.Standing(null, model.Id.Value, profile, at, model.Under, model.Facing);
             var level = Elevation.Of(field, body);
-            // On a tower: the tower's own height (towers proposal, stage T4); on another platform: its display height.
             var tower = model.Under ? null : Towers.TowerAt(field, at);
-            // In a trench: its floor, below the ground (trench-maps stage S3; the rules' own test, U81).
-            var standing = Mounts.At(now, at) is { } mount ? TableRect.Inches(mount.Height)
-                : tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
-                : level.Level == ModelLevel.High && field.Terrain.FirstOrDefault(t => t.Id == level.PlatformId) is { } platform ? DisplayHeight.Of(platform.Profile)
-                : Trenches.Of(field, body) is not null ? -TableRect.Inches(field.TrenchDepth!.Value)
-                : 0;
-            standing += model.Under ? 0 : TableRect.Inches(RaisedGrounds.HeightAt(field, at));
+            var standing = StandingAt(field, now, body, at, model.Under);
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,

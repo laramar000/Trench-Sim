@@ -6,7 +6,9 @@ import type { Point } from './maths';
 export interface Impact { dx: number; dy: number; strength: number; lift: number; hit: number }
 export interface BeatIn {
   kind: string; start: number; seconds: number; model: string; other: string | null; hit: boolean;
-  path: Point[] | null; charging: string | null; from: Point | null; at: Point | null; size: number;
+  path: Point[] | null;
+  /** The ground's height along the path, where it changes (x: inches from the start, y: how high); none: level. */
+  heights?: Point[] | null; charging: string | null; from: Point | null; at: Point | null; size: number;
   impact?: Impact | null;
   /** What the model is really doing (StageAct: Dash, Climb, Cast, Aim...) and the class of weapon it does it with (WeaponClass);
    *  null when the event does not say. */

@@ -131,6 +131,19 @@ public class TowerClientTests
     }
 
     [Fact]
+    public void AWayUpATowerGivesTheHeightsOnTheWayAndLevelGroundGivesNone()
+    {
+        var (state, _, model) = Activating(14, 6.5);
+        var up = PathHeights.Of(state, model, new(14, 6.5), [new(16, 6.5), new(17, 6.5), new(17.5, 6.5)]);
+        Assert.Equal(new PathHeight(0, 0), up[0]);
+        Assert.Equal(3.5, up[^1].Along, 3);
+        Assert.Equal(2, up[^1].Height, 3);
+        Assert.All(up.Zip(up.Skip(1)), p => Assert.True(p.Second.Along > p.First.Along && p.Second.Height >= p.First.Height));
+        Assert.True(up.Count <= 6, $"{up.Count} points");
+        Assert.Empty(PathHeights.Of(state, model, new(14, 6.5), [new(12, 6.5)]));
+    }
+
+    [Fact]
     public void TheSceneDrawsEachTowerAtItsHeightWithItsLadders()
     {
         var (state, _, _) = Activating(14, 6.5);

@@ -16,7 +16,7 @@ const SLACK = 0.12;
 export class Performer {
   unit!: Unit;
   playing: Playing[] = [];
-  /** The way it last turned, until the board has it as its own. */
+  /** The way it faces, once it is known: it goes on facing where its last motion left it, whatever the board would guess. */
   yaw: number | null = null;
   /** What it shows now ('' after a redraw: nothing yet), so a figure at rest is not posed again. */
   shown = '';
@@ -25,10 +25,16 @@ export class Performer {
   /** What last laid it down, for the way it was thrown. */
   private fell: Live | null = null;
   private at = { x: 0, y: 0 };
+  /** How high it stood before the last redraw. */
+  private stood = 0;
   private grip: { turns: THREE.Quaternion[]; body: Playing } | null = null;
 
   /** The unit a redraw made of this model. */
   take(unit: Unit): void {
+    // New, moved with nothing to show it (a catch-up), or on a base that lies as the rules say: the board knows best.
+    const was = this.unit as Unit | undefined, moved = !was || Math.hypot(unit.x - was.x, unit.y - was.y) > 0.05;
+    if (!this.playing.some((m) => m.beat.kind === 'Glide') && (moved || unit.base)) this.yaw = unit.yaw;
+    this.stood = was?.standing ?? unit.standing;
     this.unit = unit; this.shown = ''; this.grip = null;
     if (!unit.lying && !this.playing.some((m) => m.motion.layer === 'state')) this.lie = this.fell = null;
   }
@@ -39,7 +45,10 @@ export class Performer {
   }
 
   /** Everything over at once: it is where the server has it, standing or lying. */
-  stop(): void { this.playing = []; this.yaw = null; this.grip = null; }
+  stop(stage: Stage['unit']): void {
+    if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing }).yaw;
+    this.playing = []; this.grip = null;
+  }
 
   /** Motions whose time is up leave; a turn made stays made. */
   settle(t: number): void {
@@ -51,10 +60,10 @@ export class Performer {
 
   /** The model as its motions have it at moment t. */
   private compose(t: number, stage: Stage): Frame {
-    const u = this.unit, first = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat.from, laid = this.playing.find((m) => m.motion.layer === 'state');
+    const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
-      t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0 }, walk: null, going: null, turning: null, lunge: null,
+      t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0 }, walk: null, going: null, feat: null, turning: null, lunge: null,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null,
     };
@@ -77,7 +86,7 @@ export class Performer {
       this.grip = { turns: u.rig.turns(), body: f.body };
     }
     this.at = { x: f.x, y: f.y };
-    u.group.position.set(f.x + f.shift.x, u.standing, f.y + f.shift.y);
+    u.group.position.set(f.x + f.shift.x, u.standing + f.up, f.y + f.shift.y);
     // An oval base turns only with a move, so it goes with the figure until the walk is done and then lies as the rules say.
     if (u.base) u.base.rotation.y = this.playing.some((m) => m.beat.kind === 'Glide' && t < m.beat.t1) ? f.yaw : u.yaw;
     u.pivot.rotation.order = 'YXZ';

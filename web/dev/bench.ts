@@ -20,7 +20,8 @@ const grid = new THREE.GridHelper(80, 160, 0x222222, 0x4a463f);   // a line ever
 grid.position.y = 0.06;
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x8a8272 }));
 floor.position.y = 0.03;
-scene.add(grid, floor);
+const props = new THREE.Group();
+scene.add(grid, floor, props);
 let clock = 100;
 const animator = new Animator(scene, () => clock);
 const loader = new GLTFLoader();
@@ -79,7 +80,22 @@ function begin(what: string, scale: number): number {
   unit.rig?.reset(); target.rig?.reset();
   const { a, b } = staged;
   unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = Math.PI;
-  unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
+  unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
+  // What it goes over: blocks as high as the ground along the way, and the floor as low as it gets.
+  props.clear();
+  for (const b of staged.beats) if (b.heights) {
+    const low = Math.min(0, ...b.heights.map((h) => h.y)), way = [b.from!, ...b.path!];
+    for (const o of [floor, grid]) o.userData.y ??= o.position.y;
+    floor.position.y = floor.userData.y + low; grid.position.y = grid.userData.y + low;
+    b.heights.forEach((h, i, all) => {
+      if (i === 0) return;
+      const was = all[i - 1], parts = Math.abs(h.y - was.y) > 0.01 && h.x - was.x > 0.2 ? 12 : 1;
+      for (let j = 0; j < parts; j++) { const a = was.x + (h.x - was.x) * j / parts, e = was.x + (h.x - was.x) * (j + 1) / parts + (i === all.length - 1 && j === parts - 1 ? 1.5 : 0), a0 = i === 1 && j === 0 ? a - 1.5 : a, top = was.y + (h.y - was.y) * (j + 1) / parts;
+        if (top - low < 0.02 || Math.abs(h.y - was.y) > (h.x - was.x) * 1.5) continue;
+        const box = new THREE.Mesh(new THREE.BoxGeometry(3, top - low, e - a0), new THREE.MeshBasicMaterial({ color: 0x776f60 })), mid = (a0 + e) / 2;
+        box.position.set(way[0].x, (top + low) / 2 + 0.055, way[0].y + mid); props.add(box); }
+    });
+  } else { floor.position.y = floor.userData.y ?? floor.position.y; grid.position.y = grid.userData.y ?? grid.position.y; }
   watch = staged.who ?? 'a'; shown = (watch === 'b' ? target : unit).group;
   next = staged.then ?? null; due = clock + (next?.at ?? 0) * scale;
   animator.timeScale = scale; animator.idle = true;
@@ -118,7 +134,7 @@ function sheet(what: string, o: { scale?: number; frames?: number; view?: number
     for (; t < until; t += 1 / 60) tick(t0 + t);
     tick(t0 + until);
     const p = shown.position, r = unit.tall * (o.wide ?? 1.7), d = r / 2 / Math.tan(12 * Math.PI / 180);
-    const look = new THREE.Vector3(o.follow === false ? 0 : p.x, unit.tall * 0.52, o.follow === false ? 1 : p.z);
+    const look = new THREE.Vector3(o.follow === false ? 0 : p.x, unit.tall * 0.52 + p.y, o.follow === false ? 1 : p.z);
     camera.position.set(look.x + Math.sin(turn) * Math.cos(pitch) * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(turn) * Math.cos(pitch) * d);
     camera.lookAt(look); camera.updateProjectionMatrix();
     const x = (i % columns) * cell, y = (rows - 1 - Math.floor(i / columns)) * cell;

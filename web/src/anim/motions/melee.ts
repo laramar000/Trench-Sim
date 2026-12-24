@@ -8,9 +8,11 @@ export const lunge: Motion = {
   whole(f, m, stage) {
     const way = when(m, f.t) === 0 ? step(f, stage, m.beat.other) : null;
     if (!way) return;
-    const p = through(m, f.t), s = 0.6 * Math.sin(Math.PI * p);
+    const p = through(m, f.t), other = stage.unit(m.beat.other), room = other ? Math.hypot(other.x - f.x, other.y - f.y) - 0.4 * (f.unit.tall + other.tall) : 0.6;
+    // It steps in as far as there is room before the other's chest.
+    const far = Math.max(0.12, Math.min(0.6, room)), s = far * Math.sin(Math.PI * p);
     f.shift.x += way.x * s; f.shift.y += way.y * s;
-    f.lunge = { dx: way.x * 0.6, dz: way.y * 0.6, p };
+    f.lunge = { dx: way.x * far, dz: way.y * far, p };
   },
 };
 

@@ -203,6 +203,7 @@ internal sealed class WebGame
         // Each model's last hit, so a fall is thrown the way the hit sent it (Client.Core/RagdollImpacts).
         var impacts = RagdollImpacts.Of(plan, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null);
         var lines = fresh.ToDictionary(l => l.Seq);
+        var table = State;
         var beats = plan.Beats.Select(b => new BeatView
         {
             Kind = b.Kind.ToString(),
@@ -212,6 +213,7 @@ internal sealed class WebGame
             Other = b.Other?.Value,
             Hit = b.Hit,
             Path = b.Motion is { } m ? [.. m.Path.Select(p => new PointView(p.X, p.Y))] : null,
+            Heights = b is { Motion: { } way, From: { } start } && PathHeights.Of(table, b.Model, start, way.Path) is { Count: > 0 } heights ? [.. heights.Select(h => new PointView(h.Along, h.Height))] : null,
             Charging = b.Motion?.Charging?.Value,
             From = b.From is { } f ? new PointView(f.X, f.Y) : null,
             At = b.At is { } a ? new PointView(a.X, a.Y) : null,
@@ -462,6 +464,8 @@ internal sealed class BeatView
     public string? Other { get; set; }
     public bool Hit { get; set; }
     public List<PointView>? Path { get; set; }
+    // The ground's height along the path, where it changes: x inches from the start, y how high.
+    public List<PointView>? Heights { get; set; }
     public string? Charging { get; set; }
     public PointView? From { get; set; }
     public PointView? At { get; set; }
