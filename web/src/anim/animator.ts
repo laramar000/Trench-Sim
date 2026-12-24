@@ -84,7 +84,7 @@ export class Animator {
   finish(): void {
     if (this.live.length > 0) this.stats.skipped++;
     this.live = [];
-    for (const p of this.performers.values()) p.stop();
+    for (const p of this.performers.values()) p.stop((id) => this.unit(id));
     this.end = this.now();
     this.effects.clear();
     this.shake.clear();

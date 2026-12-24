@@ -6,7 +6,10 @@ import { Q, RAD, V, arc, clamp01, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
-import { aimSide, aimed, blow, breathe, hasGun, lob, lobSide, type Build } from './clips';
+import { aimSide, hasGun, lobSide, type Build } from './clips/build';
+import { aimed, lob } from './clips/shoot';
+import { blow } from './clips/strike';
+import { breathe } from './clips/walk';
 
 // A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
 // IK), so a two-handed weapon stays in both hands whatever pose the figure was sculpted in. It knows nothing of beats or
@@ -59,13 +62,14 @@ export class Mover {
   }
 
   /** How it steps, in its own units: whether it does at all, where each foot is set under the body (the hands too, on all
-   *  fours), how far the body passes over a foot that is down, a step's share of the usual, and how high a foot is picked up. */
-  gait(run: number): { floats: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; step: number; lift: number } {
+   *  fours), how far the body passes over a foot that is down, how high a foot is picked up and how far its heel comes up. */
+  gait(run: number): { floats: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; lift: number; heel: number } {
     const b = this.b, k = b.stride ?? 1, fours = b.gait === 'fours', L = this.build.leg, rest = [this.soles[0].ankle.clone(), this.soles[1].ankle.clone()];
-    const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.05 * L); });
+    const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.02 * L); });
     if (fours) { const mid = (rest[0].z + rest[1].z) / 2; under.forEach((u) => { u.z = mid; }); for (const j of [J.HandL, J.HandR]) { const h = this.R(j); rest.push(h); under.push(V(h.x, 0, (this.R(J.HandL).z + this.R(J.HandR).z) / 2)); } }
-    return { floats: b.gait === 'float', rest, under, hold: L * (0.68 + 0.1 * run) * (fours ? 0.7 : Math.pow(k, 0.7)), step: fours ? 1 : Math.pow(k, 0.7), lift: L * (0.2 + 0.1 * run) * Math.pow(k, 1.7) };
+    return { floats: this.floats, rest, under, hold: L * (0.74 + 0.08 * run) * (fours ? 0.7 : Math.pow(k, 0.5)), lift: L * (0.16 + 0.26 * run) * Math.pow(k, 1.3), heel: (48 + 28 * run) * Math.sqrt(k) };
   }
+  get floats(): boolean { return this.b.gait === 'float'; }
 
   /** Whether it holds a gun: only then does a shot kick, throw out a case or leave from the weapon's tip. */
   get gun(): boolean { return hasGun(this.b); }
@@ -122,7 +126,7 @@ export class Mover {
 
     // The hands: each where its handle says; with one weapon in both, the off hand goes where the weapon takes it.
     const fours = b.gait === 'fours', shoulders = [byChest(R(J.ShoulderL)), byChest(R(J.ShoulderR))], hands = [R(J.HandL), R(J.HandR)];
-    const paw = (i: Side) => { const f = ground?.feet[2 + i]; return f && p.hand[i].p.lengthSq() < 1e-8 ? V(f.x, ground!.level + f.lift + hands[i].y * ground!.scale, f.z).applyMatrix4(ground!.into) : null; };
+    const paw = (i: Side) => { const f = ground?.feet[2 + i]; return f && p.hand[i].p.lengthSq() < 1e-8 ? V(f.x, ground!.level + (f.h ?? 0) + f.lift + hands[i].y * ground!.scale, f.z).applyMatrix4(ground!.into) : null; };
     const at = ([0, 1] as Side[]).map((i) => paw(i) ?? (fours ? hands[i].clone().add(p.hand[i].p) : byChest(hands[i].clone().add(p.hand[i].p))));
     const held = ([0, 1] as Side[]).map((i) => (fours ? Q() : chestQ.clone().multiply(p.hand[i].q)));
     const within = (i: Side) => { const d = at[i].clone().sub(shoulders[i]), most = this.arm[i] * 0.985, n = d.length(); if (n > most) at[i].copy(shoulders[i]).add(d.multiplyScalar(most / n)); };
@@ -194,7 +198,7 @@ export class Mover {
     if (f.pitch !== 0 && f.flat < 1) { own.sub(ball).applyQuaternion(tip).add(ball); }
     const flat = f.pitch > 0 ? ball.clone().add(ball.clone().negate().setY(sole.high).applyQuaternion(tip)) : V(0, sole.high, 0);
     const local = own.lerp(flat, f.flat).multiplyScalar(g.scale).applyQuaternion(yaw);
-    to.copy(local).add(V(f.x, g.level + f.lift, f.z)).applyMatrix4(g.into);
+    to.copy(local).add(V(f.x, g.level + (f.h ?? 0) + f.lift, f.z)).applyMatrix4(g.into);
     q.copy(tip).slerp(tip.clone().multiply(sole.flat), f.flat).premultiply(yaw).premultiply(g.turn);
   }
 

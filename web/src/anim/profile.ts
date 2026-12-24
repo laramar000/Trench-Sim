@@ -1,9 +1,11 @@
 import type { Side } from './pose';
+import { STYLES, usual, type Style } from './styles';
+export type { Style } from './styles';
 
 // Who moves how. A figure's carriage is put together from reusable parts: a body (its build and gait), a hold (what is in its
 // hands, which decides the blow, the shot and the throw) and a style (its faction's bearing). A new figure needs one line in
-// FIGURES naming the three, and `also` only for what its file does differently. What a weapon does to the one who fires it is
-// WEAPONS, by the class the rules give the attack (Client.Core/StageCues.cs), whatever the figure carries.
+// FIGURES naming the three, and `also` only for what its file does differently. The styles are in styles.ts; what a weapon does
+// to the one who fires it is in weapons.ts.
 
 export type Fling = 'fire' | 'light' | 'hurl';
 export type Blow = 'chop' | 'slash' | 'lash' | 'heave' | 'stab' | 'claw';
@@ -13,6 +15,8 @@ export type Shot = 'shoulder' | 'hip' | 'arm' | 'cast' | 'none';
 export interface Carriage {
   /** Goes on all fours, or glides without steps. */
   gait?: 'fours' | 'float';
+  /** Rolls: it goes like one that glides, but heavy and level. */
+  wheels?: boolean;
   /** Share of the ordinary stride (long robes, short legs) and of a blow's reach. */
   stride?: number; swing?: number;
   /** The hand that leads a blow and the one that aims (the right unless said). */
@@ -39,10 +43,6 @@ export interface Carriage {
   flip?: boolean; dir?: [number, number, number];
 }
 
-/** A faction's bearing, as shares of the usual: how deep it breathes, how much its shoulders swing as it goes, and degrees it
- *  leans forward on the move. */
-export interface Style { breath: number; sway: number; lean: number }
-
 const BODIES = {
   soldier: {},
   heavy: { stride: 0.8 },
@@ -50,7 +50,7 @@ const BODIES = {
   shuffling: { stride: 0.5 },
   beast: { gait: 'fours', bare: true },
   floating: { gait: 'float' },
-  engine: { swing: 0.7 },
+  engine: { gait: 'float', wheels: true, swing: 0.7 },
 } satisfies Record<string, Carriage>;
 
 const HOLDS = {
@@ -71,12 +71,6 @@ const HOLDS = {
   /** Nothing to aim with: the whole body heaves. */
   none: { shot: 'none' },
 } satisfies Record<string, Carriage>;
-
-const usual: Style = { breath: 1, sway: 1, lean: 0 };
-const STYLES = {
-  // Every faction still moves alike: these are the dials for telling them apart (docs/animation-suite.md, phase 2).
-  principality: usual, pilgrims: usual, sultanate: usual, heretics: usual, cult: usual, court: usual, none: usual,
-} satisfies Record<string, Style>;
 
 interface Entry { body: keyof typeof BODIES; hold: keyof typeof HOLDS; style: keyof typeof STYLES; also?: Carriage }
 
@@ -127,10 +121,3 @@ export function profileOf(file: string): Profile {
   const name = file.replace(/^.*\//, '').replace(/\.glb$/, ''), e = FIGURES[name];
   return e ? { name, known: true, carriage: { ...BODIES[e.body], ...HOLDS[e.hold], ...e.also }, style: STYLES[e.style] } : { name, known: false, carriage: {}, style: usual };
 }
-
-/** What firing a weapon of each class does to the one who fires: how hard it kicks (1: a rifle). */
-export interface Weapon { kick: number }
-const WEAPONS: Record<string, Weapon> = {
-  Pistol: { kick: 0.7 }, Rifle: { kick: 1 }, Automatic: { kick: 0.8 }, Shotgun: { kick: 1.4 }, Heavy: { kick: 1.5 }, Launcher: { kick: 1.3 },
-};
-export const weaponOf = (weapon: string | null | undefined): Weapon => WEAPONS[weapon ?? ''] ?? WEAPONS.Rifle;

@@ -1,42 +1,80 @@
-import { lerpAngle, pointAlong, smooth, wayLength } from '../maths';
-import { through, toward, when, type Motion } from '../motion';
-import { stride } from '../clips';
-import { mix } from '../pose';
+import { clamp01, lerpAngle, pointAlong, smooth } from '../maths';
+import { through, toward, when, type Motion, type Playing, type Stage } from '../motion';
+import { climb, leap, round, settle, stride } from '../clips/walk';
+import { add, mix } from '../pose';
+import { between } from '../../gait';
+import { EDGE, FOOT, climbing, descent, leaping, pace, stretchAt, wayOf } from './way';
 
-// Getting about: along a path, round to face something, leaning into a charge.
+// Getting about: along a path and over what is in its way, round to face something, leaning into a charge.
 
 export const travel: Motion = {
-  layer: 'move',
-  whole(f, m, stage) {
-    const b = m.beat, way = [b.from ?? { x: f.x, y: f.y }, ...(b.path ?? [])], now = when(m, f.t), p = through(m, f.t);
-    if (now > 0) { const end = way[way.length - 1]; f.x = end.x; f.y = end.y; }
-    if (now !== 0) return;
-    const at = pointAlong(way, smooth(p));
-    f.x = at.x; f.y = at.y;
+  layer: 'move', settle: 0.21,
+  whole(f, m) {
+    const now = when(m, f.t);
+    if (now < 0) return;
+    const w = wayOf(f, m), { way, length, wait } = w, end = way[way.length - 1];
+    m.yaw0 = w.yaw0; m.yaw1 = w.last;
+    if (now > 0) { f.x = end.x; f.y = end.y; f.up = 0; f.yaw = m.yaw1; return; }
+    const p = through(m, f.t), clear = (d: number) => clamp01(d / length);
+    if (p < wait) { f.up = w.ground(0); f.x = way[0].x; f.y = way[0].y; f.turning = { from: w.yaw0, to: w.first, p: p / wait }; f.yaw = lerpAngle(w.yaw0, w.first, smooth(p / wait)); return; }
+    const { s, q } = stretchAt(f, m, w), { d0, d1, n, a, d } = s, long = d1 - d0, whole = clamp01((p - wait) / (1 - wait)), turned = wait > 0 ? 1 : smooth(whole / 0.3);
+    if (s.kind === 'climb') {
+      const c = climbing(s, q), o = pointAlong(way, clear(c.far)), yaw = w.heading(s.wall) + (s.h1 < s.h0 ? Math.PI : 0);
+      f.x = o.x; f.y = o.y; f.up = s.h0 + (s.h1 - s.h0) * c.up;
+      // Going down it turns its face to the wall, and away from it at the foot.
+      f.yaw = s.h1 < s.h0 ? lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / EDGE)), w.heading(d1), smooth((q - FOOT) / (1 - FOOT))) : lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / 0.1)), w.heading(d1), smooth((q - 0.8) / 0.2));
+      f.feat = { s, q, w, yaw };
+      return;
+    }
+    if (s.kind === 'leap') {
+      const l = leaping(s, q), o = pointAlong(way, clear(l.far));
+      f.x = o.x; f.y = o.y; f.up = l.h; f.yaw = lerpAngle(w.yaw0, w.heading(l.far), turned); f.feat = { s, q, w, yaw: f.yaw };
+      return;
+    }
+    const far = (x: number) => d0 + long * pace(clamp01(x), a, d), gone = far(q);
+    // The body cuts a corner by a hair.
+    const cut = Math.min(0.22, gone - d0, d1 - gone), before = pointAlong(way, clear(gone - cut)), after = pointAlong(way, clear(gone + cut)), here = pointAlong(way, clear(gone));
+    f.x = (before.x + here.x * 2 + after.x) / 4; f.y = (before.y + here.y * 2 + after.y) / 4; f.up = w.body(gone);
+    // (Near a face it is still on its own level.)
+    if (s !== w.stretches[0]) f.up += (s.h0 - f.up) * (1 - smooth(q / 0.25));
+    if (s !== w.stretches[w.stretches.length - 1]) f.up += (s.h1 - f.up) * smooth((q - 0.75) / 0.25);
+    f.yaw = lerpAngle(w.yaw0, w.heading(gone), turned);
     if (!f.unit.rig) return;
-    const length = wayLength(way), run = b.charging ? 1 : 0.4, set = stage.playing.find((o) => o.beat.kind === 'Turn' && Math.abs(o.beat.t0 - b.t0) < 1e-3);
-    f.going = { way, gone: length * smooth(p), length, rate: length / Math.max(b.seconds, 1e-6), run, yaw0: set?.yaw0 ?? f.yaw };
-    f.walk = { phase: 0, weight: smooth(Math.min(p, 1 - p) / 0.15), run, flight: 0 };
+    const bend = between(w.heading(Math.max(d0, gone - 0.3)), w.heading(Math.min(d1, gone + 0.3))), push = q < a ? 1 - 0.5 * q / a : q > 1 - d ? -(1 - Math.pow((1 - q) / d, 2)) : 0;
+    const slope = (w.body(Math.min(length, gone + 0.3)) - w.body(Math.max(0, gone - 0.3))) / 0.6;
+    f.going = { s, u: q * n, far: (x) => far(x / n), w, yaw0: turned < 1 && s === w.stretches[0] ? w.yaw0 : w.heading(d0) };
+    f.walk = { phase: 0, weight: smooth(q / 0.12) * (1 - smooth((q - 1 + d * 0.8) / (d * 0.8))), run: w.run, flight: 0, push: push * Math.min(1, long / 3) + Math.max(-0.5, Math.min(0.6, slope * 0.8)), bank: Math.max(-0.2, Math.min(0.2, bend * 0.22)), look: Math.max(-0.7, Math.min(0.7, between(w.heading(gone), w.heading(Math.min(length, gone + 1.1))))) };
   },
-  lay: (_m, f) => (under, body) => (f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under),
+  lay: (m, f) => (under, body) => {
+    if (f.t >= m.beat.t1) return add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
+    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive');
+    if (f.turning) return round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p);
+    return f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under;
+  },
 };
+
+/** Whether this turn is only the start of a move, which turns the model itself. */
+const setsOff = (m: Playing, stage: Stage) => stage.playing.some((o) => o.beat.kind === 'Glide' && Math.abs(o.beat.t0 - m.beat.t0) < 1e-3);
 
 export const face: Motion = {
   layer: 'move',
   whole(f, m, stage) {
-    const d = toward(f, stage, m.beat.other, m.beat.at), now = when(m, f.t);
-    if (!d || d.far < 0.01 || now < 0) return;
+    const now = when(m, f.t);
+    if (now < 0 || setsOff(m, stage)) return;
+    const d = toward(f, stage, m.beat.other, m.beat.at);
+    if (!d || d.far < 0.01) return;
     const to = Math.atan2(d.x, d.y);
     m.yaw0 ??= f.yaw; m.yaw1 = to;
     if (now === 0) { f.turning = { from: m.yaw0, to, p: through(m, f.t) }; f.yaw = lerpAngle(m.yaw0, to, smooth(f.turning.p)); }
     else f.yaw = to;
   },
+  lay: (_, f) => (under, body) => (f.turning && !f.walk && !f.feat ? round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p) : under),
 };
 
 export const lean: Motion = {
   layer: 'move',
   whole(f, m) {
     const p = through(m, f.t);
-    if (when(m, f.t) === 0) f.pitch = Math.max(f.pitch, 0.28 * smooth(p * 3) * (1 - (p > 0.8 ? (p - 0.8) * 5 : 0)));
+    if (when(m, f.t) === 0 && !f.feat) f.pitch = Math.max(f.pitch, 0.14 * smooth(p * 3) * (1 - smooth((p - 0.75) * 4)));
   },
 };

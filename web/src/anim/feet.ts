@@ -1,47 +1,70 @@
 import type * as THREE from 'three';
-import { footAt, mixYaw, slotAt, stepTo, strides, type Foot, type Spot } from '../gait';
-import { clamp01, pointAlong } from './maths';
+import { between, footAt, stepTo, type Foot, type Spot } from '../gait';
+import { clamp01, pointAlong, smooth } from './maths';
 import type { Frame } from './motion';
-
-/** Steps: each covers this share of the figure's height, or more so that there are at most so many a second. */
-const STEP = { length: 0.5, most: 7 };
+import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
 
 /** Where the feet of a frame are: set down in the world and left there while the body passes over them (gait.ts), stepping
- *  round when it turns, forward and back in a lunge, and still under a body that only leans or is knocked. Null: it floats.
- *  Works out the walk's phase and flight on the way. */
+ *  round when it turns, up the face it climbs, drawn in under a leap, forward and back in a lunge, and still under a body that
+ *  only leans or is knocked. Null: it floats. Works out the walk's phase and flight on the way. */
 export function feetOf(f: Frame): Foot[] | null {
-  const u = f.unit, { going, walk, turning, lunge } = f;
-  const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.run ?? 0);
-  if (g.floats) return null;
+  const u = f.unit, { going, feat, walk, turning, lunge } = f;
+  const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.w.run ?? 0);
+  if (g.floats) { if (going && walk) walk.phase = Math.PI * going.u; return null; }
   const spot = (x: number, y: number, yaw: number, p: THREE.Vector3): Spot => ({ x: x + (p.x * Math.cos(yaw) + p.z * Math.sin(yaw)) * k, z: y + (p.z * Math.cos(yaw) - p.x * Math.sin(yaw)) * k, yaw });
-  if (going && walk && going.length > 0.05) {
-    const { way, length } = going, end = way[way.length - 1], yaw1 = turning?.to ?? f.yaw, first = way[0];
-    const s = strides(length, Math.max(STEP.length * u.tall * g.step, going.rate / STEP.most), g.hold * k);
-    const head = Math.atan2(end.x - first.x, end.y - first.y);
-    const lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(head) + o.z * Math.cos(head); };
-    // The foot behind goes first; on all fours the paw across from it goes with it.
+  /** A foot's place at rest when the model stands so far along a way. */
+  const stand = (w: { way: { x: number; y: number }[]; length: number }, d: number, h: number, yaw: number, p: THREE.Vector3): Spot => { const o = pointAlong(w.way, clamp01(d / w.length)); return { ...spot(o.x, o.y, yaw, p), h }; };
+  const front = g.rest[0].z >= g.rest[1].z ? 0 : 1, pair = (i: number) => (i < 2 ? i : 3 - i);   // (on all fours the paw across from a foot goes with it)
+  if (going && walk) {
+    const { s, w } = going, yaw0 = w.heading(s.d0), lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(yaw0) + o.z * Math.cos(yaw0); };
+    // The foot behind goes first.
     const behind = lead(g.rest[0], going.yaw0) <= lead(g.rest[1], going.yaw0) ? 0 : 1;
-    walk.phase = Math.PI * (slotAt(s, going.gone) - (behind === 0 ? 1 : 0));
-    walk.flight = clamp01((s.step - s.hold) / s.step);
-    const pitch = u.pivot.rotation.x * u.tall * 0.35;   // leaning into a charge, the feet come down farther ahead
+    walk.phase = Math.PI * (going.u - (behind === 0 ? 1 : 0));
+    walk.flight = clamp01(s.over * 2);
+    const ahead = u.pivot.rotation.x * u.tall * 0.35 + walk.run * u.tall * 0.03;   // leaning into it, the feet come down farther ahead
     return g.rest.map((r, i) => {
-      const turn = ((i < 2 ? i : 3 - i) === behind ? 0 : 1) as 0 | 1;
-      const under = (d: number) => { const o = pointAlong(way, d / length), at = spot(o.x, o.y, yaw1, g.under[i]); return { x: at.x + Math.sin(head) * pitch, z: at.z + Math.cos(head) * pitch, yaw: yaw1 }; };
-      const foot = footAt(s, going.gone, turn, under, { ...spot(first.x, first.y, going.yaw0, r), lead: lead(r, going.yaw0) }, { ...spot(end.x, end.y, yaw1, r), lead: lead(r, yaw1) }, g.lift * k * (1 + walk.flight * 0.6));
+      const under = (d: number) => { const o = pointAlong(w.way, clamp01(d / w.length)), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
+      const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, stand(w, s.d0, s.h0, going.yaw0, r), stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel, toe: 13 });
       return i < 2 ? foot : { ...foot, pitch: 0 };
     });
   }
-  const ahead = g.rest[0].z >= g.rest[1].z ? 0 : 1;
+  if (feat && feat.s.kind === 'climb') {
+    // Toes to the face, one above the other; the way down is the way up backwards.
+    const { s, w } = feat, down = s.h1 < s.h0, q = down ? 1 - descent(feat.q) : feat.q, [foot, top] = down ? [{ d: s.d1, h: s.h1 }, { d: s.d0, h: s.h0 }] : [{ d: s.d0, h: s.h0 }, { d: s.d1, h: s.h1 }], face = pointAlong(w.way, clamp01(s.wall / w.length));
+    const step = { n: s.n, far: (x: number) => x, over: s.over }, toe = u.tall * 0.13, rise = top.h - foot.h;
+    if (down && feat.q < EDGE) return g.rest.map((r, i) => ({ ...stepTo(stand(w, top.d, top.h, w.heading(s.d0), r), stand(w, top.d, top.h, feat.yaw, r), feat.q / EDGE, pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: top.h }));
+    if (down && feat.q > FOOT) return g.rest.map((r, i) => ({ ...stepTo(stand(w, foot.d, foot.h, feat.yaw, r), stand(w, foot.d, foot.h, w.heading(s.d1), r), (feat.q - FOOT) / (1 - FOOT), pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: foot.h }));
+    return g.rest.map((r, i) => {
+      const wall = (n: number): Spot => { const at = spot(face.x, face.y, feat.yaw, g.under[i]), out = g.under[i].z * k + toe; return { x: at.x - Math.sin(feat.yaw) * out, z: at.z - Math.cos(feat.yaw) * out, yaw: feat.yaw, h: foot.h + Math.min(rise * 0.97 - (i < 2 ? u.tall * 0.1 : 0), rise * n / s.n + u.tall * (i < 2 ? 0.02 : 0.5)) }; };
+      const made = footAt(step, Math.min(s.n, q * 1.04 * s.n), pair(i) === front ? 0 : 1, wall, stand(w, foot.d, foot.h, feat.yaw, r), stand(w, top.d, top.h, feat.yaw, r), { lift: u.tall * 0.03, heel: 20, toe: 0 });
+      return i < 2 ? made : { ...made, pitch: 0 };
+    });
+  }
+  if (feat) {
+    // Both feet leave together, one a little before the other, are drawn up, and reach for the ground.
+    const { s, q, w } = feat;
+    return g.rest.map((r, i) => {
+      const late = pair(i) === front ? 0.02 : 0, off = LEFT - 0.02 + late, on = LANDED - 0.03 + late, from = stand(w, s.d0, s.h0, w.heading(s.d0), r), to = stand(w, s.d1, s.h1, w.heading(s.d1), r);
+      if (q < off) return { ...from, lift: 0, pitch: 38 * smooth((q - off + 0.07) / 0.07), flat: 0 };
+      if (q >= on) return { ...to, lift: 0, pitch: 0, flat: 0 };
+      const p = (q - off) / (on - off), here = spot(f.x, f.y, f.yaw, r), w0 = 1 - smooth(p / 0.25), w1 = smooth((p - 0.7) / 0.3), tuck = Math.sin(Math.PI * p) * (pair(i) === front ? 0.2 : 0.3) * u.tall * 0.55, trail = pair(i) === front ? 0.06 : -0.1;
+      const x = here.x + Math.sin(f.yaw) * trail * u.tall * Math.sin(Math.PI * p), z = here.z + Math.cos(f.yaw) * trail * u.tall * Math.sin(Math.PI * p);
+      const h = (f.up + tuck) * (1 - w0 - w1) + (from.h ?? 0) * w0 + (to.h ?? 0) * w1;
+      return { x: x * (1 - w0 - w1) + from.x * w0 + to.x * w1, z: z * (1 - w0 - w1) + from.z * w0 + to.z * w1, yaw: f.yaw, h, lift: 0, pitch: 38 * w0 + 26 * Math.sin(Math.PI * p) * (i < 2 ? 1 : 0), flat: 0 };
+    });
+  }
   return g.rest.map((r, i) => {
-    const own = spot(f.x, f.y, f.yaw, r), leads = (i < 2 ? i : 3 - i) === ahead;
-    if (turning && Math.abs(mixYaw(0, turning.to - turning.from, 1)) > 0.12) {
-      const a = spot(f.x, f.y, turning.from, r), b = spot(f.x, f.y, turning.to, r);
-      return stepTo(a, b, turning.p, leads ? 0 : 0.45, leads ? 0.55 : 1, g.lift * k * 0.6);
+    const own = { ...spot(f.x, f.y, f.yaw, r), h: f.up }, leads = pair(i) === front;
+    if (turning && Math.abs(between(turning.from, turning.to)) > 0.12) {
+      // A long way round is taken in two goes, each foot in turn.
+      const far = between(turning.from, turning.to), goes = Math.abs(far) > 1.9 ? 2 : 1, q = Math.min(goes - 1e-6, turning.p * goes), i0 = Math.floor(q);
+      const a = spot(f.x, f.y, turning.from + far * i0 / goes, r), b = spot(f.x, f.y, turning.from + far * (i0 + 1) / goes, r);
+      return { ...stepTo(a, b, q - i0, leads ? 0 : 0.42, leads ? 0.58 : 1, g.lift * k * 0.45), h: f.up };
     }
     if (lunge) {
       // The front foot steps in under the blow and back; the other gathers half as far.
       const share = leads ? 1 : 0.5, out = { x: own.x + lunge.dx * share, z: own.z + lunge.dz * share, yaw: own.yaw };
-      return lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.7) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.6);
+      return { ...(lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.5) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.45)), h: f.up };
     }
     return { ...own, lift: 0, pitch: 0, flat: 0 };
   });

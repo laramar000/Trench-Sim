@@ -1,7 +1,8 @@
 import type { Point } from './maths';
 import type { Lay } from './body';
-import type { Walk } from './clips';
+import type { Walk } from './clips/walk';
 import type { Live, Unit } from './types';
+import type { Stretch, Way } from './motions/way';
 
 // The contract of a motion: one thing a model does for a while. Motions are registered by name (motions/index.ts), started by
 // the director for the engine's beats and put together by the performer, layer over layer, into one Frame a model. A motion
@@ -20,6 +21,8 @@ export interface Motion {
   /** Seconds round the moment it lands, for a beat of the engine's own full length: when the wind-up begins before it, and when
    *  the figure is back at rest after it. `land`: the share of the beat at which it lands. Not given: just the beat's own time. */
   times?: { full: number; land: number; lead: number; tail: number };
+  /** Seconds (at the engine's own full length) it takes to come to rest after its beat, while `lay` still runs. */
+  settle?: number;
   /** Moves, turns, leans or lays down the model as one piece. Called every frame from the update's arrival on (before, during
    *  and after the beat: see `when`). */
   whole?(f: Frame, m: Playing, stage: Stage): void;
@@ -41,15 +44,21 @@ export interface Playing {
 /** One model, one moment. */
 export interface Frame {
   t: number; unit: Unit; x: number; y: number; yaw: number;
+  /** How far its feet are over the height it stands at in the end, and the height it stood at before. */
+  up: number; stood: number;
   /** Off its place for a moment (a lunge, a reach), and the whole figure's lean (radians, forward) and crouch (share of its height). */
   shift: Point; pitch: number; crouch: number;
   /** Knocks added up, and the hardest one. */
   knock: { x: number; y: number; pitch: number; most: number; steepest: number };
-  walk: Walk | null; going: Going | null; turning: { from: number; to: number; p: number } | null; lunge: { dx: number; dz: number; p: number } | null;
+  walk: Walk | null; going: Going | null; feat: Feat | null; turning: { from: number; to: number; p: number } | null; lunge: { dx: number; dz: number; p: number } | null;
   /** 0 upright, 1 lying; and the motion that laid it down or raises it (null: it already lay so). */
   limp: number; body: Playing | null;
 }
-export interface Going { way: Point[]; gone: number; length: number; rate: number; run: number; yaw0: number }
+/** A walk or a run under way: the stretch of the way it is on (motions/way.ts), how many steps are done, how far it has come after
+ *  so many, and the way it faced as it set off. */
+export interface Going { s: Stretch; u: number; far: (u: number) => number; w: Way; yaw0: number }
+/** A climb or a leap under way: how far through it is, and the way its face is set. */
+export interface Feat { s: Stretch; q: number; w: Way; yaw: number }
 
 export interface Stage {
   unit(id: string | null): Unit | undefined;
@@ -60,6 +69,9 @@ export interface Stage {
 /** -1 before the beat, 0 during it, 1 after; and how far through it is. */
 export const when = (m: Playing, t: number): -1 | 0 | 1 => (t < m.beat.t0 ? -1 : t < m.beat.t1 ? 0 : 1);
 export const through = (m: Playing, t: number): number => Math.min(1, Math.max(0, (t - m.beat.t0) / Math.max(m.beat.seconds, 1e-6)));
+
+/** How far an act may take the hips and legs: over legs that still walk only the upper body takes aim or winds up. */
+export const low = (f: Frame): number => 1 - (f.walk?.weight ?? 0);
 
 /** The way from where the model is to another model or a point; null when neither is there. */
 export function toward(f: Frame, stage: Stage, other: string | null, at: Point | null): (Point & { far: number }) | null {

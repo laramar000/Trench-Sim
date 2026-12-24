@@ -9,7 +9,7 @@ namespace Client.Tests;
 // matches, cut into updates of a few events each: every line is shown once, in order; every beat names only models of its
 // own event; a glide follows the event's own path from where the model was drawn; a shot's flash and tracer come before
 // its hit or miss, which comes with the roll's line and follows the rules' verdict; what follows a move waits for it to
-// arrive; an update never plays longer than MaxSeconds; Fast takes half the time and Off plays nothing.
+// arrive; an update never plays longer than MaxSeconds; Fast takes half the time or less and Off plays nothing.
 public class ChoreographyTests
 {
     private const double Eps = 1e-9;
@@ -209,20 +209,55 @@ public class ChoreographyTests
     }
 
     [Fact]
-    public void FastTakesHalfTheTimeAndOffPlaysNothing()
+    public void FastTakesHalfTheTimeOrLessAndOffPlaysNothing()
     {
         foreach (var (lines, _, before) in Updates(8))
         {
             var full = Choreography.Of(lines, At(before));
             var fast = Choreography.Of(lines, At(before), AnimationSpeed.Fast);
             var off = Choreography.Of(lines, At(before), AnimationSpeed.Off);
-            Assert.Equal(full.Length / 2, fast.Length, 9);
+            // (Less where something travels or gets up: Full gives that time to look right, Fast does not.)
+            Assert.True(fast.Length <= full.Length / 2 + Eps && fast.Length <= Choreography.QuickMaxUpdateSeconds / 2 + Eps, $"{fast.Length} of {full.Length}");
+            if (full.Length <= Choreography.QuickMaxUpdateSeconds && !full.Beats.Any(b => b.Kind is BeatKind.Glide or BeatKind.Rise))
+            {
+                Assert.Equal(full.Length / 2, fast.Length, 9);
+            }
             Assert.Equal(full.Beats.Select(b => (b.Seq, b.Kind, b.Model)), fast.Beats.Select(b => (b.Seq, b.Kind, b.Model)));
             // Stage A5: Off shows nothing moving; it only turns models at once (zero-second turns).
             Assert.All(off.Beats, b => Assert.True(b.Kind == BeatKind.Turn && b.Seconds == 0 && b.Start == 0, b.ToString()));
             Assert.Equal(lines.Select(l => l.Seq), off.Lines.Select(c => c.Line.Seq));
             Assert.All(off.Lines, c => Assert.Equal(0, c.At));
         }
+    }
+
+    // Animation suite, phase 2: in Full a move takes about twice as long as it did (the page plays Full at half speed: 6" in a
+    // little over a second), and a dash and a charge are quicker than a walk; Fast is as quick as ever; a spell is waited for.
+    [Fact]
+    public void FullGivesAMoveTheTimeItsLegsNeedAndFastDoesNot()
+    {
+        static double Full(double inches, StageAct act = StageAct.Move) => Choreography.TravelSeconds(inches, act, AnimationSpeed.Full);
+        static double Fast(double inches, StageAct act = StageAct.Move) => Choreography.TravelSeconds(inches, act, AnimationSpeed.Fast);
+        foreach (var inches in new[] { 3.0, 6, 8, 12 })
+        {
+            Assert.InRange(Full(inches) / Fast(inches), 1.4, 2.6);
+            Assert.True(Full(inches, StageAct.Charge) <= Full(inches, StageAct.Dash) && Full(inches, StageAct.Dash) < Full(inches) && Full(inches) <= Full(inches, StageAct.Climb), $"{inches}");
+        }
+        Assert.Equal(0.25, Fast(6), 9);
+        Assert.Equal(0.7, Fast(40), 9);
+        Assert.Equal(Choreography.GlideMaxSeconds, Full(40), 9);
+
+        var a = new ModelId("a1");
+        LogLine Go(StageAct act) => new(1, "", null, Motion: new Motion(a, [new TablePoint(8, 0)]), Models: [a]) { Stage = [new(a, act)] };
+        Choreography Plan(LogLine line, AnimationSpeed speed = AnimationSpeed.Full) => Choreography.Of([line, new LogLine(2, "", null)], _ => new TablePoint(0, 0), speed);
+        Assert.Equal(Full(8, StageAct.Dash), Plan(Go(StageAct.Dash)).Beats.Single(b => b.Kind == BeatKind.Glide).Seconds, 9);
+        Assert.Equal(Full(8), Plan(Go(StageAct.Move)).Beats.Single(b => b.Kind == BeatKind.Glide).Seconds, 9);
+        Assert.Equal(Fast(8) / 2, Plan(Go(StageAct.Move), AnimationSpeed.Fast).Beats.Single(b => b.Kind == BeatKind.Glide).Seconds, 9);
+
+        // What follows a cast waits while it is gathered; an act without a hold plays beside what follows.
+        var cast = Plan(new LogLine(1, "", null, Models: [a]) { Stage = [new(a, StageAct.Cast)] });
+        Assert.Equal((BeatKind.Act, a, StageCues.HoldOf(StageAct.Cast)), (cast.Beats.Single().Kind, cast.Beats.Single().Model, cast.Beats.Single().Seconds));
+        Assert.Equal([0, StageCues.HoldOf(StageAct.Cast)], cast.Lines.Select(l => l.At));
+        Assert.Empty(Plan(new LogLine(1, "", null, Models: [a]) { Stage = [new(a, StageAct.Shaken)] }).Beats);
     }
 
     [Fact]
@@ -257,7 +292,7 @@ public class ChoreographyTests
         Assert.Equal((0.0, a, (ModelId?)b, (TablePoint?)new TablePoint(0, 0)), (turn.Start, turn.Model, turn.Other, turn.From));
         var glide = plan.Beats.Single(x => x.Kind == BeatKind.Glide);
         Assert.Equal(Choreography.TurnSeconds, glide.Start, 9);
-        Assert.Equal(Choreography.ChargeMinSeconds, glide.Seconds, 9);
+        Assert.Equal(Choreography.SettleSeconds / 2 + 9 / Choreography.ChargeInchesPerSecond, glide.Seconds, 9);
         var impact = plan.Beats.Single(x => x.Kind == BeatKind.Impact);
         Assert.Equal(glide.End + Choreography.LungePeak, impact.Start, 9);
         var lunges = plan.Beats.Where(x => x.Kind == BeatKind.Lunge).ToList();

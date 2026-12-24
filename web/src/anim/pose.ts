@@ -25,6 +25,12 @@ export function mix(a: Pose, b: Pose, w: number, low = w): Pose {
   };
 }
 
+/** A pose with another's differences laid on top (small ones: a breath, a jolt). */
+export function add(a: Pose, b: Pose): Pose {
+  const hold = (i: Side): Hold => ({ p: a.hand[i].p.clone().add(b.hand[i].p), q: a.hand[i].q.clone().multiply(b.hand[i].q) });
+  return { hip: a.hip.clone().add(b.hip), hipQ: a.hipQ.clone().multiply(b.hipQ), chestQ: a.chestQ.clone().multiply(b.chestQ), headQ: a.headQ.clone().multiply(b.headQ), hand: [hold(0), hold(1)] };
+}
+
 /** Keyed poses. */
 export type Clip = { at: number; pose: Pose }[];
 export function play(clip: Clip, at: number): Pose {

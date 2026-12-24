@@ -25,6 +25,8 @@ const RULES: Record<string, Rule> = {
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
   Casualty: (b) => [b.hit ? 'fall' : 'lieStill'],
   Rise: ['rise'],
+  // A spell is gathered before its roll.
+  'Act:Cast': ['conjure'],
 };
 
 export function motionsFor(b: BeatIn): MotionName[] {
@@ -37,7 +39,7 @@ export function motionsFor(b: BeatIn): MotionName[] {
 export function direct(b: Live, planned: number, soonest: number): Playing[] {
   return motionsFor(b).map((name) => {
     const motion = MOTIONS[name] as Playing['motion'], w = motion.times;
-    if (!w) return { motion, beat: b, t0: b.t0, hit: b.t0, t1: b.t1 };
+    if (!w) return { motion, beat: b, t0: b.t0, hit: b.t0, t1: b.t1 + (motion.settle ?? 0) * Math.min(1, planned / 0.3) * (b.seconds / Math.max(planned, 1e-6)) };
     // How much shorter than its full length the beat came (Fast, a long update) is how much quicker the rest is.
     const pace = Math.min(1, Math.max(0.35, planned / w.full)) * (b.seconds / Math.max(planned, 1e-6)), hit = b.t0 + b.seconds * w.land;
     return { motion, beat: b, hit, t0: Math.max(soonest, hit - w.lead * pace), t1: hit + w.tail * pace };
