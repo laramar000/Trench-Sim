@@ -1,6 +1,6 @@
 # Browser version (web pivot)
 
-Plan (owner-approved 2026-12-17): the rules and client logic run as .NET WebAssembly, the 3D board and menus are rewritten in TypeScript with three.js, hot-seat runs fully in the page, online keeps the hosted server, the Godot client is replaced only once the web client reaches parity and the owner says so. Phases P0-P9 are in the plan; progress is logged in `CLAUDE.md` "Current step".
+Plan (owner-approved 2026-12-17): the rules and client logic run as .NET WebAssembly, the 3D board and menus are rewritten in TypeScript with three.js, hot-seat runs fully in the page, online keeps the hosted server, the Godot client is replaced only once the web client reaches parity and the owner says so. Phases P0-P9 are in the plan; the phase-by-phase log below is history (see also `docs/history.md`); current state is in `CLAUDE.md`.
 
 ## P0 feasibility spike (2026-12-17): passed
 
@@ -103,7 +103,7 @@ root or a sub-folder (the build uses a relative base). It runs a fresh `dotnet p
 text and wasm. Try it: `node scripts/serve.mjs release` then open http://localhost:8080/. Check it:
 `node tools/web/release-check.mjs` (serves the folder from a sub-folder, loads the page, checks for 4xx and errors).
 v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
-unsigned local records. Online play (P8) is not in the release. Nothing is published anywhere: that is the owner's call.
+unsigned local records. It is published to GitHub Pages by `.github/workflows/web-pages.yml` (see "Hosting"), online play included.
 
 ## Online play (P8)
 
@@ -153,8 +153,8 @@ built or run (no Docker daemon in the session). Matches in play are kept in the 
 restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or players use "Rejoin that match".
 
 - **The page** is static: `cd web && node scripts/release.mjs`, upload `web/release` anywhere. For GitHub Pages the
-  manual workflow `.github/workflows/web-pages.yml` builds and deploys it; turn Pages on first (Settings > Pages >
-  Source: GitHub Actions), then Actions > "Publish web page" > Run workflow. Nothing runs by itself.
+  workflow `.github/workflows/web-pages.yml` builds and deploys it on every push to the working branch that touches
+  `web/`, `src/` or `content/` (and by hand once it is on the default branch).
 - **The match server** is `src/Match.Server` (`dotnet publish -c Release`, then `trench-server --address 0.0.0.0 --port 5080
   --data <folder>`). A page served over https can only reach a `wss://` address, so put the server behind a reverse proxy
   with a TLS certificate (Caddy or nginx; forward WebSocket upgrades on `/match`). The server has no accounts: a match code is
