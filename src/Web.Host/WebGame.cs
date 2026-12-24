@@ -361,14 +361,15 @@ internal sealed class WebGame
     public string RagdollJson(string modelId, double[] joints, double ground, double pushX, double pushY, double pushZ, double height, double hit, bool down)
     {
         var scene = _hot.Controller.Snapshot().Board;
-        if (scene is null || joints.Length is not (Ragdoll.Joints * 3 or Ragdoll.Joints * 6))
+        if (scene is null || joints.Length is not (Ragdoll.Joints * 3 or Ragdoll.Joints * 9))
         {
             return "";
         }
-        // The joints, and after them (when it is caught on the move) how fast each goes.
+        // The joints, and after them (when it is caught on the move) how fast each goes and where each is when it stands at rest.
         Joint3[] Read(int from) => [.. Enumerable.Range(0, Ragdoll.Joints).Select(j => new Joint3(joints[from + j * 3], joints[from + j * 3 + 1], joints[from + j * 3 + 2]))];
         var standing = Read(0);
         var moving = joints.Length > Ragdoll.Joints * 3 ? Read(Ragdoll.Joints * 3) : null;
+        var upright = moving is null ? null : Read(Ragdoll.Joints * 6);
         var id = new ModelId(modelId);
         var hips = standing[(int)RagdollJoint.Hips];
         var obstacles = scene.Models.Where(m => m.Id != id && Math.Sqrt((m.X - hips.X) * (m.X - hips.X) + (m.Y - hips.Z) * (m.Y - hips.Z)) < 6)
@@ -377,8 +378,8 @@ internal sealed class WebGame
         var land = RagdollGround.Of(scene, hips.X, hips.Z, dressed: true);
         var thrown = new Joint3(pushX, pushY, pushZ);
         var frames = down
-            ? Ragdoll.Down(standing, ground, thrown, height, modelId, hit, obstacles, land, moving)
-            : Ragdoll.Fall(standing, ground, thrown, height, modelId, hit, obstacles, land, moving: moving);
+            ? Ragdoll.Down(standing, ground, thrown, height, modelId, hit, obstacles, land, moving, upright)
+            : Ragdoll.Fall(standing, ground, thrown, height, modelId, hit, obstacles, land, moving: moving, upright: upright);
         var text = new System.Text.StringBuilder("[");
         var first = true;
         foreach (var frame in frames)

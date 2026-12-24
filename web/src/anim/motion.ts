@@ -1,7 +1,7 @@
 import type { Point } from './maths';
 import type { Lay } from './body';
 import type { Walk } from './clips/walk';
-import type { Live, Unit } from './types';
+import type { Impact, Live, Unit } from './types';
 import type { Stretch, Way } from './motions/way';
 import type { Bout } from './motions/melee';
 
@@ -44,6 +44,8 @@ export interface Playing {
   frames?: number[] | null;
   /** How much quicker than life that fall is played. */
   rate?: number;
+  /** How that fall is thrown, by what caused it. */
+  impact?: Impact;
   /** What a blow or a guard is aimed at, worked out as it begins (motions/melee.ts). */
   bout?: Bout;
   /** The way a hit throws it. */

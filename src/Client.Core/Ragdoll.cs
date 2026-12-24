@@ -109,9 +109,11 @@ public static class Ragdoll
     // reach: how far from its place it may lie, in its heights (null: by how hard it was thrown, as above).
     //
     // moving (2026-12-24, "deaths by what killed it"): how fast each joint already goes (inches a second; null: none), so a
-    // figure caught as it staggers, sinks or doubles over falls on from there without a stop.
+    // figure caught as it staggers, sinks or doubles over falls on from there without a stop. upright: its joints standing at
+    // rest, when the first pose is another one: the stiff trunk goes back to that shape as it falls (a body bent double does
+    // not lie in a heap), and the limits on its limbs are taken from it.
     public static IReadOnlyList<Joint3[]> Fall(IReadOnlyList<Joint3> standing, double ground, Joint3 push, double height, string key, double hit = 0.6,
-        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, double? reach = null, IReadOnlyList<Joint3>? moving = null)
+        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, double? reach = null, IReadOnlyList<Joint3>? moving = null, IReadOnlyList<Joint3>? upright = null)
     {
         ArgumentNullException.ThrowIfNull(standing);
         ArgumentNullException.ThrowIfNull(key);
@@ -161,7 +163,7 @@ public static class Ragdoll
             own = own.Length > 4 * height ? own * (4 * height / own.Length) : own;
             previous[i] = p[i] - (kick + own) * dt;
         }
-        var shape = new Shape(rest);
+        var shape = new Shape(rest, upright);
         var lip = height * StepShare;
         // A joint that starts inside something (the sandbags or rubble the model stood among) is free of it until clear;
         // it keeps above the level the model stood on meanwhile.
@@ -197,9 +199,10 @@ public static class Ragdoll
                         p[(int)end] += over * (0.9 * gravity * high / length * dt * dt);
                     }
                 }
+                var unbent = Math.Min(1, (f * Substeps + s) * dt / Unbends);
                 for (var k = 0; k < Iterations; k++)
                 {
-                    shape.Hold(p);
+                    shape.Hold(p, unbent);
                     for (var i = 0; i < Joints; i++)
                     {
                         // The ground and the terrain: nothing goes into them.
@@ -245,6 +248,21 @@ public static class Ragdoll
                         previous[i] = previous[i] with { Y = p[i].Y - riseCap };
                     }
                 }
+                // A trunk that is nearly down but propped on its hands or knees: nothing holds them there, so they slide out from under it.
+                double Over(RagdollJoint j) => p[(int)j].Y - land.Under(p[(int)j].X, p[(int)j].Z, radius[(int)j]) - radius[(int)j];
+                var (hipsUp, neckUp) = (Over(RagdollJoint.Hips), Over(RagdollJoint.Neck));
+                var propped = Math.Max(hipsUp, neckUp) is var top && top > 0.05 * height && top < 0.36 * height;
+                foreach (var (root, middle, end) in propped ? Limbs : [])
+                {
+                    foreach (var j in new[] { middle, end })
+                    {
+                        var from = p[(int)j] - p[(int)root];
+                        if (Over(j) < 0.02 * height && Over(root) > 0.05 * height && from.Flat > 1e-6)
+                        {
+                            p[(int)j] += new Joint3(from.X / from.Flat, 0, from.Z / from.Flat) * (0.8 * gravity * dt * dt);
+                        }
+                    }
+                }
                 // What lies on the ground slides less (friction), and does not bounce.
                 for (var i = 0; i < Joints; i++)
                 {
@@ -252,7 +270,8 @@ public static class Ragdoll
                     {
                         // A body thrown along the ground skids; a slow one sticks (static friction), so it comes to rest.
                         var slide = p[i] - previous[i];
-                        var keep = slide.Flat < height * 0.0015 ? 0.0 : 0.82;
+                        var prop = propped && i is not ((int)RagdollJoint.Hips or (int)RagdollJoint.Neck or (int)RagdollJoint.HeadTop);
+                        var keep = prop ? 0.985 : slide.Flat < height * 0.0015 ? 0.0 : 0.82;
                         previous[i] = new Joint3(p[i].X - slide.X * keep, p[i].Y, p[i].Z - slide.Z * keep);
                     }
                 }
@@ -275,12 +294,12 @@ public static class Ragdoll
     // falls so its middle (between hips and neck) ends over the base it stood on, since a Down model keeps its base and
     // label there. Ends lying, as the battlefield then draws it until it stands up (Rise).
     public static IReadOnlyList<Joint3[]> Down(IReadOnlyList<Joint3> standing, double ground, Joint3 push, double height, string key, double hit = 0.6,
-        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, IReadOnlyList<Joint3>? moving = null)
+        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, IReadOnlyList<Joint3>? moving = null, IReadOnlyList<Joint3>? upright = null)
     {
         ArgumentNullException.ThrowIfNull(standing);
         var flat = push.Flat;
         var soft = flat > DownPush ? new Joint3(push.X * DownPush / flat, Math.Min(push.Y, 0.3), push.Z * DownPush / flat) : push with { Y = Math.Min(push.Y, 0.3) };
-        var frames = Fall(standing, ground, soft, height, key, hit, obstacles, land, DownReach, moving);
+        var frames = Fall(standing, ground, soft, height, key, hit, obstacles, land, DownReach, moving, upright);
         land ??= RagdollGround.Flat(ground);
         var home = standing[(int)RagdollJoint.Hips];
         var end = frames[^1];
@@ -363,6 +382,9 @@ public static class Ragdoll
         }
         return frames;
     }
+
+    // How long a body bent double takes to come out of it as it falls.
+    private const double Unbends = 0.45;
 
     // A step a joint is lifted over rather than stopped by, as a share of the figure's height (a duckboard, a lip of rubble).
     private const double StepShare = 0.1;
@@ -473,32 +495,35 @@ public static class Ragdoll
 
     private static readonly double[] Thirds = [1.0 / 3, 2.0 / 3];
 
-    // The body's shape from its standing joints: bone lengths, the stiff torso, the joint limits.
+    // The body's shape from its first joints: bone lengths, the stiff torso (on its way to its standing shape, if that is
+    // another), the joint limits.
     private sealed class Shape
     {
         private readonly double[] _lengths;
-        private readonly (int A, int B, double Length)[] _torso;
+        private readonly (int A, int B, double Length, double Upright)[] _torso;
         private readonly (int A, int B, double Least)[] _least;
 
-        public Shape(Joint3[] rest)
+        public Shape(Joint3[] rest, IReadOnlyList<Joint3>? upright = null)
         {
+            var straight = upright ?? rest;
             _lengths = [.. Bones.Select(b => (rest[(int)b.A] - rest[(int)b.B]).Length)];
-            var torso = new List<(int A, int B, double Length)>();
+            var torso = new List<(int A, int B, double Length, double Upright)>();
             for (var i = 0; i < Torso.Length; i++)
             {
                 for (var j = i + 1; j < Torso.Length; j++)
                 {
-                    torso.Add(((int)Torso[i], (int)Torso[j], (rest[(int)Torso[i]] - rest[(int)Torso[j]]).Length));
+                    torso.Add(((int)Torso[i], (int)Torso[j], (rest[(int)Torso[i]] - rest[(int)Torso[j]]).Length, (straight[(int)Torso[i]] - straight[(int)Torso[j]]).Length));
                 }
             }
             _torso = [.. torso];
-            _least = [.. Limits.Select(l => ((int)l.A, (int)l.B, (rest[(int)l.A] - rest[(int)l.B]).Length * l.Least))];
+            _least = [.. Limits.Select(l => ((int)l.A, (int)l.B, (straight[(int)l.A] - straight[(int)l.B]).Length * l.Least))];
         }
 
-        public void Hold(Joint3[] p)
+        public void Hold(Joint3[] p, double unbent = 1)
         {
-            foreach (var (a, b, length) in _torso)
+            foreach (var (a, b, first, last) in _torso)
             {
+                var length = first + (last - first) * unbent;
                 Ragdoll.Hold(p, a, b, length, length);
             }
             for (var n = 0; n < Bones.Length; n++)

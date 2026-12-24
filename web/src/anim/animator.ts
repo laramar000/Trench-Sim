@@ -4,6 +4,7 @@ import { Performer, type FallOf } from './performer';
 import { Effects, drawn } from './fx';
 import { joltOf } from './cues';
 import { wards } from './contact';
+import { causeOf } from './motions/states';
 import { Shake } from './shake';
 import type { AnimIn, Live, Unit } from './types';
 export type { AnimIn, BeatIn, Impact, Unit } from './types';
@@ -67,7 +68,7 @@ export class Animator {
     if (this.live.length === 0) this.end = now;
     const start = Math.max(now, this.end), k = this.timeScale;
     for (const b of anim.beats) {
-      const seconds = b.seconds * k, t0 = start + b.start * k, live: Live = { ...b, seconds, start: b.start * k, t0, t1: t0 + seconds, spawned: false, fx: null };
+      const seconds = b.seconds * k, t0 = start + b.start * k, live: Live = { ...b, cause: b.kind === 'Fall' || b.kind === 'Casualty' ? causeOf(b, anim.beats) : undefined, seconds, start: b.start * k, t0, t1: t0 + seconds, spawned: false, fx: null };
       this.live.push(live);
       const motions = direct(live, b.seconds, start);
       if (motions.length > 0) this.performer(b.model).start(motions);

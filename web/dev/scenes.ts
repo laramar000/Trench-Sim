@@ -129,5 +129,9 @@ export const SCENES: Record<string, () => Staged> = {
   down: () => ({ a: { lying: true }, b: { y: 60 }, beats: [], length: 8 }),
   downed: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(0.2, -0.95, 0.5) }], length: 5 }),
   downedface: () => ({ a: { lying: true }, b: { y: -5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(0, 1, 0.8, 0, 0.78) }], length: 5 }),
+  ...Object.fromEntries(Object.entries({ shot: 'Rifle', blade: 'Blade', crush: 'HeavyMelee', fire: 'Flamethrower', rite: 'Rite', gas: 'Gas', none: null }).flatMap(([name, weapon]) => ['Casualty', 'Fall'].map((kind) => [`${kind === 'Fall' ? 'fell' : 'dies'}${name}`, (): Staged => ({
+    a: { lying: true, fallen: kind === 'Casualty' }, b: { y: name === 'blade' || name === 'crush' ? 1.5 : 5 }, length: 1.7,
+    beats: [...(name === 'gas' || name === 'fire' ? [hurt(name === 'gas' ? 'Gas' : 'Fire', 0.05, 1.3, 0)] : name === 'none' ? [] : [hurt('HitPuff', 0.05, 0.7, 0)]), { ...hurt(kind, 0.05, kind === 'Fall' ? 0.45 : 0.95, 0), weapon: name === 'gas' ? 'Rifle' : weapon, ...(name === 'none' ? {} : { impact: push(0.1, -0.99, name === 'crush' ? 0.95 : 0.5) }) }],
+  })]))),
   downedhit: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [hurt('Flinch', 0.3, 0.2, 2)], length: 1 }),
 };

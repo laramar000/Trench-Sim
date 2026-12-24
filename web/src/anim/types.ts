@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import type { Rig } from '../rig';
 import type { Point } from './maths';
+import type { Cause } from './motions/states';
 
 // What the engine tells the page to play (Client.Core/Choreography.cs, StageCues.cs, through Web.Host), and what is drawn.
 export interface Impact { dx: number; dy: number; strength: number; lift: number; hit: number }
@@ -13,6 +14,8 @@ export interface BeatIn {
   /** What the model is really doing (StageAct: Dash, Climb, Cast, Aim...) and the class of weapon it does it with (WeaponClass);
    *  null when the event does not say. */
   act?: string | null; weapon?: string | null;
+  /** What laid it low (motions/states.ts), for a fall. */
+  cause?: Cause;
 }
 export interface AnimIn { skip: boolean; length: number; beats: BeatIn[] }
 

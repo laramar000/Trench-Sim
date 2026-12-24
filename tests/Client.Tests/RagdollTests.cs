@@ -87,6 +87,28 @@ public class RagdollTests
     // 2026-11-24 ("the impact influences how far they ragdoll"): a harder hit throws the body further; a blast's lift
     // throws it up before it lands.
     [Fact]
+    public void ABodyCaughtBentDoubleOnTheMoveFallsOnFromThereAndLiesFlat()
+    {
+        var upright = Standing();
+        // Doubled over: everything above the hips turned forward (Z) about them.
+        var hips = upright[(int)RagdollJoint.Hips];
+        var bent = upright.Select(j => j.Y <= hips.Y ? j : new Joint3(j.X, hips.Y + (j.Y - hips.Y) * 0.4, hips.Z + (j.Y - hips.Y) * 0.8)).ToArray();
+        var going = Enumerable.Repeat(new Joint3(0, 0, 2), Ragdoll.Joints).ToArray();
+        var push = new Joint3(0, 0, 0.1);
+        var still = Ragdoll.Fall(bent, 0, push, 1.2, "a1", upright: upright);
+        var moving = Ragdoll.Fall(bent, 0, push, 1.2, "a1", moving: going, upright: upright);
+        // It goes on the way it was going, from the first frame, and never leaves its pose in a jump.
+        Assert.True(moving[3][0].Z > still[3][0].Z + 0.04);
+        Assert.True(Enumerable.Range(0, Ragdoll.Joints).Max(i => Dist(moving[0][i], moving[1][i])) < 0.15);
+        // It lies with its trunk straight again and down on the ground.
+        foreach (var end in new[] { still[^1], moving[^1] })
+        {
+            Assert.Equal(Dist(upright[0], upright[1]), Dist(end[0], end[1]), 0.04 * Dist(upright[0], upright[1]) + 1e-3);
+            Assert.True(end[(int)RagdollJoint.Hips].Y < 0.25 && end[(int)RagdollJoint.Neck].Y < 0.25);
+        }
+    }
+
+    [Fact]
     public void AHarderHitThrowsItFurther()
     {
         double Thrown(double strength, double lift = 0)

@@ -106,7 +106,8 @@ export class Performer {
       caught = now.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 2 ? v + dy : v));
       if (this.shown === 'moving') this.grip = { turns: u.rig.turns(), body: f.body };
       const was = this.trail, gone = was ? this.at_ - was.t : 0;
-      if (was && gone > 1e-3 && gone < 0.1) caught.push(...now.map((v, i) => (v - was.joints[i]) / gone));
+      const known = was && gone > 1e-3 && gone < 0.1;
+      caught.push(...now.map((v, i) => (known ? (v - was.joints[i]) / gone : 0)));
     }
     this.at = { x: f.x, y: f.y };
     u.group.position.set(f.x + f.shift.x, u.standing + f.up, f.y + f.shift.y);
@@ -179,7 +180,8 @@ export class Performer {
     if (m && m.frames === undefined) {
       const dead = m.beat.kind === 'Casualty', was = this.lie && !m.beat.hit ? this.lie : null;
       u.group.updateWorldMatrix(true, true);
-      m.frames = fallOf(u, m.beat, caught, !dead);
+      caught?.push(...rig.standingWorld());
+      m.frames = fallOf(u, m.impact ? { ...m.beat, impact: m.impact } : m.beat, caught, !dead);
       this.lie = m.frames && this.laid(m.frames, f, dead, Infinity, m.rate ?? 1, was);
       this.trail = this.now = null;
     }

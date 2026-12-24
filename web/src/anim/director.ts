@@ -1,6 +1,7 @@
 import type { BeatIn, Live } from './types';
 import type { Playing } from './motion';
 import { MOTIONS, type MotionName } from './motions/index';
+import { FALLS } from './motions/states';
 
 // Which motions a beat of the engine starts. The engine says what happened (kind), what the model was really doing (act) and
 // with what (weapon); an "Act" is one that has no beat of its own (a spell, a reload). How a figure carries itself then decides how each looks (profile.ts). A rule is either a list of
@@ -29,9 +30,9 @@ const RULES: Record<string, Rule> = {
   DigIn: ['digIn'],
   Rally: ['rally'],
   Reach: ['reach'],
-  Fall: ['fall'],
+  Fall: (b) => [FALLS[b.cause ?? 'none']],
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
-  Casualty: (b) => [b.hit ? 'fall' : 'lieStill'],
+  Casualty: (b) => [b.hit ? FALLS[b.cause ?? 'none'] : 'lieStill'],
   Rise: ['rise'],
   // A spell is gathered before its roll.
   'Act:Cast': ['conjure'],
