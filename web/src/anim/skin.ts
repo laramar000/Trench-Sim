@@ -150,7 +150,7 @@ export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector
 }
 
 /** The number of the bone for what hangs from a weapon: after the skirt's. */
-const LOOSE = BONES + 18;
+export const LOOSE = BONES + 18;
 /** What hangs from the weapon in the right hand: the pieces (by their middle) and where they hang. */
 const HANGS: Record<string, { mesh: RegExp; piece: (c: THREE.Vector3) => boolean; hinge: [number, number, number] }> = {
   castigator: { mesh: /Weapon$|Weapon /, piece: (c) => c.x < -0.35, hinge: [-0.325, 1.115, 0.01] },

@@ -1,16 +1,21 @@
 #!/usr/bin/env python3
-"""Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file, one sheet of texture, one
-mesh node a weapon, in the figures' painted PSX look. Original designs.
+"""Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
+the guns, one for the blades, one for shields and grenades; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [out.glb] [--px 1024]      (default client/assets/weapons/armoury.glb)
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others ...] [--out folder] [--px 2048]
 
-Each weapon is drawn in metres in its own frame: the hand that holds it at the origin, +z the way it points, +y up, +x the
-left side of one who holds it. What the page needs to know is written on its node (glTF extras): `off` where the other hand
-goes, `muzzle` where a shot leaves, `slung` the point that sits on the body when it is carried.
+The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
 import math
 import os
 import sys
+
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields"}   # the group, its file
+asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
+if len(asked) > 1:   # one process each: they paint side by side
+    import subprocess
+    rest = [a for a in sys.argv[1:] if a not in GROUPS]
+    sys.exit(max(p.wait() for p in [subprocess.Popen([sys.executable, os.path.abspath(__file__), g, *rest]) for g in asked]))
 
 import bpy
 import numpy as np
@@ -18,178 +23,34 @@ from mathutils import Vector, noise
 from mathutils.kdtree import KDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-OUT = ARGS[0] if ARGS and ARGS[0].endswith(".glb") else os.path.join(HERE, "..", "..", "client", "assets", "weapons", "armoury.glb")
-PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else 1024
-BIG = 1.12   # a little over life size, so a weapon reads from the table's camera
+sys.path.insert(0, HERE)
+FOLDER = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "client", "assets", "weapons")
+OUT = os.path.join(FOLDER, GROUPS[asked[0]] + ".glb")
+PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else (1024 if asked[0] == "others" else 2048)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
-scn = bpy.context.scene
+import weapon_shapes as ws  # noqa: E402  (after the scene is empty: it draws into it)
+
+BIG = ws.BIG
 
 # The figures' colours (make_figures.py: WW1, KIT), lifted as there for the game's dim light.
 HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell="6b6e6d", steeld="232424", iron="4b4c4d", ironl="7a7c7c",
            irond="2c2d2e", rust="5e3a22", rustd="3e2617", brass="7a6533", brassl="b89d58", brassd="4a3b1c", leather="3e2d1f", leatherl="5e4632",
            leatherd="261b12", canvas="7e7250", canvasl="a09369", canvasd="4e4632", glass="1a2630", glassl="6f93a3", ink="14120e", mud="3a3125",
-           blood="4a1510")
+           blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", bone="b7a985", bonel="d8cca8", boned="7c6f52",
+           ember="d8641c", emberl="ffc05a", emberd="7a2210", plate="4d5238", platel="6f7552", plated="2f3322", bottle="33452e", bottlel="6e8a5c", bottled="1c2919", black="100e0c", sack="7e7250",
+           blade="6c6f6e", bladel="a9aba6", bladed="464948")
 C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 4))) for k, h in HEX.items()}
-MATS = {}
-
-
-def mat(name):
-    if name not in MATS:
-        MATS[name] = bpy.data.materials.new(name)
-    return MATS[name]
-
-
-def B(p):  # the weapon's frame to Blender's (exported y up: x, z, -y)
-    return Vector((p[0], -p[2], p[1]))
-
-
-PARTS = []
-
-
-def mesh(verts, faces, m, smooth=True):
-    me = bpy.data.meshes.new("part")
-    me.from_pydata([B(Vector(v) * BIG) for v in verts], [], faces)
-    me.materials.append(mat(m))
-    o = bpy.data.objects.new("part", me)
-    scn.collection.objects.link(o)
-    bpy.context.view_layer.objects.active = o
-    bpy.ops.object.select_all(action='DESELECT')
-    o.select_set(True)
-    bpy.ops.object.mode_set(mode='EDIT')
-    bpy.ops.mesh.select_all(action='SELECT')
-    bpy.ops.mesh.normals_make_consistent(inside=False)
-    bpy.ops.object.mode_set(mode='OBJECT')
-    for p in me.polygons:
-        p.use_smooth = smooth
-    PARTS.append(o)
-    return o
-
-
-def loft(rings, m, n=8, square=0.0, smooth=True):
-    """A shape drawn through rings (z, y, half width, half height[, x]) along the weapon; square: 0 round .. 1 a box with its corners cut."""
-    verts, faces = [], []
-    for r in rings:
-        z, y, hw, hh = r[:4]
-        x = r[4] if len(r) > 4 else 0.0
-        for i in range(n):
-            a = 2 * math.pi * (i + 0.5) / n
-            c, s = math.cos(a), math.sin(a)
-            k = 1.0 / max(abs(c), abs(s)) * 0.93 if square else 1.0
-            k = 1 + (k - 1) * square
-            verts.append((x + c * k * hw, y + s * k * hh, z))
-    for j in range(len(rings) - 1):
-        for i in range(n):
-            k = (i + 1) % n
-            faces.append((j * n + i, j * n + k, (j + 1) * n + k, (j + 1) * n + i))
-    faces += [tuple(range(n)), tuple((len(rings) - 1) * n + i for i in range(n))]
-    return mesh(verts, faces, m, smooth)
-
-
-def tube(a, b, r, m, n=8, r1=None):
-    a, b = Vector(a), Vector(b)
-    d = (b - a).normalized()
-    u = d.cross(Vector((0, 1, 0)) if abs(d.y) < 0.9 else Vector((1, 0, 0))).normalized()
-    v = d.cross(u)
-    verts = []
-    for p, q in ((a, r), (b, r if r1 is None else r1)):
-        for i in range(n):
-            t = 2 * math.pi * (i + 0.5) / n
-            verts.append(p + (u * math.cos(t) + v * math.sin(t)) * q)
-    return mesh(verts, [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)] + [tuple(range(n)), tuple(range(n, 2 * n))], m)
-
-
-def box(c, s, m):
-    c, s = Vector(c), Vector(s) / 2
-    verts = [c + Vector((x * s.x, y * s.y, z * s.z)) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
-    return mesh(verts, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], m, smooth=False)
-
-
-def profile(points, half, m):
-    """A flat plate cut to an outline of (z, y) points."""
-    n = len(points)
-    verts = [(x, y, z) for x in (-half, half) for z, y in points]
-    return mesh(verts, [tuple(range(n)), tuple(range(n, 2 * n))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], m, smooth=False)
-
-
-# ---- the weapons ----
-def sniper_rifle():
-    # A long bolt-action for one who shoots far: a walnut stock with a raised cheek rest, a brass telescope set high over an open
-    # receiver, a heavy barrel with a slotted brake, canvas bound round the fore-end, a bipod folded under it.
-    loft([(-0.43, -0.030, 0.021, 0.056), (-0.41, -0.028, 0.024, 0.062), (-0.20, -0.004, 0.022, 0.044), (-0.12, 0.010, 0.019, 0.030), (-0.05, 0.006, 0.018, 0.026),
-          (0.02, 0.020, 0.021, 0.027), (0.10, 0.026, 0.024, 0.030), (0.30, 0.030, 0.022, 0.026), (0.50, 0.034, 0.018, 0.021), (0.56, 0.037, 0.014, 0.016)], "wood", n=8, square=0.35)
-    loft([(-0.445, -0.030, 0.022, 0.060), (-0.425, -0.030, 0.0245, 0.064)], "iron", n=8, square=0.35)                    # the butt plate
-    loft([(-0.36, 0.026, 0.017, 0.012), (-0.34, 0.036, 0.020, 0.020), (-0.21, 0.040, 0.020, 0.018), (-0.19, 0.030, 0.015, 0.010)], "leather", n=6)   # the cheek rest
-    loft([(-0.03, 0.044, 0.016, 0.014), (-0.01, 0.050, 0.019, 0.021), (0.17, 0.052, 0.019, 0.021), (0.20, 0.052, 0.017, 0.017)], "steel", n=8)      # the receiver
-    loft([(0.19, 0.054, 0.0145, 0.0145), (0.34, 0.054, 0.012, 0.012), (0.92, 0.054, 0.0095, 0.0095)], "steel", n=8)     # the barrel
-    loft([(0.90, 0.054, 0.012, 0.012), (0.91, 0.054, 0.0175, 0.0175), (0.985, 0.054, 0.0175, 0.0175), (1.0, 0.054, 0.013, 0.013)], "iron", n=8)     # its brake
-    tube((0, 0.050, -0.045), (0, 0.050, -0.01), 0.011, "steel", n=6)                                                      # the bolt, its handle down the right side
-    tube((-0.012, 0.052, 0.012), (-0.052, 0.030, 0.004), 0.0065, "steel", n=5)
-    loft([(-0.008, 0.026, 0.005, 0.005, -0.056), (0.004, 0.026, 0.011, 0.011, -0.056), (0.016, 0.026, 0.005, 0.005, -0.056)], "steel", n=6)
-    box((0, -0.012, 0.115), (0.022, 0.044, 0.075), "steel")                                                              # the magazine
-    profile([(-0.012, -0.010), (-0.002, -0.034), (0.056, -0.036), (0.070, -0.010), (0.062, -0.010), (0.052, -0.030), (0.002, -0.029), (-0.004, -0.010)], 0.005, "steel")   # the trigger guard
-    # the telescope, on two rings
-    loft([(-0.075, 0.118, 0.017, 0.017), (-0.060, 0.118, 0.021, 0.021), (-0.020, 0.118, 0.021, 0.021), (0.000, 0.118, 0.0135, 0.0135), (0.185, 0.118, 0.0135, 0.0135),
-          (0.215, 0.118, 0.024, 0.024), (0.290, 0.118, 0.024, 0.024)], "brass", n=10)
-    loft([(0.286, 0.118, 0.0205, 0.0205), (0.2935, 0.118, 0.0205, 0.0205)], "glass", n=10)
-    loft([(-0.0790, 0.118, 0.0135, 0.0135), (-0.072, 0.118, 0.0135, 0.0135)], "glass", n=8)
-    tube((0, 0.128, 0.09), (0, 0.148, 0.09), 0.010, "brass", n=6)                                                         # its turret
-    for z in (0.02, 0.155):
-        box((0, 0.085, z), (0.016, 0.045, 0.018), "iron")
-        loft([(z - 0.009, 0.118, 0.0175, 0.0175), (z + 0.009, 0.118, 0.0175, 0.0175)], "iron", n=8)
-    loft([(0.33, 0.032, 0.0265, 0.0310), (0.345, 0.032, 0.0280, 0.0325), (0.455, 0.035, 0.0255, 0.0290), (0.47, 0.035, 0.0235, 0.0270)], "canvas", n=8, square=0.35)   # the binding
-    for z in (0.225, 0.535):
-        loft([(z - 0.009, 0.036 if z < 0.4 else 0.042, 0.0235 if z < 0.4 else 0.0185, 0.0305 if z < 0.4 else 0.0245), (z + 0.009, 0.036 if z < 0.4 else 0.042, 0.0235 if z < 0.4 else 0.0185, 0.0305 if z < 0.4 else 0.0245)], "iron", n=8, square=0.35)
-    for s in (-1, 1):   # the bipod's legs, folded forward under the barrel
-        tube((s * 0.010, 0.022, 0.545), (s * 0.013, 0.026, 0.80), 0.0055, "iron", n=5)
-        tube((s * 0.013, 0.026, 0.795), (s * 0.013, 0.026, 0.825), 0.009, "iron", n=5, r1=0.006)
-    return dict(off=(0, 0.022, 0.395), muzzle=(0, 0.054, 1.0), slung=(0, 0.02, 0.05))
-
-
-def pistol():
-    # A service pistol: a straight slab grip with wooden plates, a slim round barrel ahead of a square frame, a stud at the butt.
-    loft([(-0.030, 0.052, 0.0135, 0.016), (-0.022, 0.054, 0.016, 0.0205), (0.085, 0.054, 0.016, 0.0205), (0.093, 0.053, 0.014, 0.018)], "steel", n=8, square=0.9, smooth=False)
-    loft([(0.088, 0.060, 0.0115, 0.0115), (0.100, 0.060, 0.0090, 0.0090), (0.185, 0.060, 0.0080, 0.0080)], "steel", n=8)
-    loft([(0.176, 0.060, 0.0105, 0.0105), (0.192, 0.060, 0.0105, 0.0105)], "iron", n=8)
-    profile([(0.170, 0.066), (0.190, 0.066), (0.186, 0.079), (0.178, 0.079)], 0.0022, "steel")                            # the front sight
-    profile([(-0.034, 0.066), (-0.046, 0.084), (-0.036, 0.088), (-0.018, 0.072)], 0.0045, "steel")                        # the hammer
-    profile([(0.036, 0.040), (0.018, 0.042), (-0.026, 0.040), (-0.040, 0.020), (-0.052, -0.058), (-0.006, -0.066), (0.006, -0.010), (0.014, 0.022)], 0.0115, "steel")
-    for s in (-1, 1):
-        profile([(0.010, 0.028), (-0.026, 0.030), (-0.034, 0.012), (-0.044, -0.050), (-0.012, -0.056), (0.000, -0.008)], 0.0045, "wood").location.x = s * 0.0135 * BIG
-    profile([(0.004, 0.010), (0.014, 0.002), (0.052, 0.000), (0.066, 0.036), (0.060, 0.036), (0.048, 0.006), (0.020, 0.007), (0.008, 0.017)], 0.0035, "steel")
-    loft([(-0.040, -0.064, 0.006, 0.008), (-0.032, -0.064, 0.006, 0.008)], "iron", n=6)                                   # the lanyard stud
-    return dict(muzzle=(0, 0.060, 0.192), slung=(0, 0.03, 0.02))
-
-
-def trench_club():
-    # A raider's club: a turned ash haft bound in leather where it is held, a thong, and a cast iron head with rows of studs.
-    loft([(-0.145, 0, 0.010, 0.010), (-0.135, 0, 0.020, 0.020), (-0.112, 0, 0.021, 0.021), (-0.100, 0, 0.0145, 0.0145), (0.10, 0, 0.0150, 0.0150), (0.24, 0, 0.0170, 0.0170), (0.33, 0, 0.0195, 0.0195)], "wood", n=8)
-    loft([(-0.092, 0, 0.0175, 0.0175), (-0.080, 0, 0.0190, 0.0190), (0.070, 0, 0.0190, 0.0190), (0.082, 0, 0.0170, 0.0170)], "leather", n=8)
-    loft([(0.285, 0, 0.0230, 0.0230), (0.300, 0, 0.0270, 0.0270), (0.315, 0, 0.0230, 0.0230)], "iron", n=8)               # the collar
-    loft([(0.318, 0, 0.0240, 0.0240), (0.335, 0, 0.0370, 0.0370), (0.420, 0, 0.0400, 0.0400), (0.440, 0, 0.0330, 0.0330), (0.452, 0, 0.0180, 0.0180)], "iron", n=8)   # the head
-    for j, z in enumerate((0.348, 0.378, 0.408)):
-        for i in range(6):
-            a = 2 * math.pi * (i + 0.5 * (j % 2)) / 6
-            c, s = math.cos(a), math.sin(a)
-            tube((c * 0.034, s * 0.034, z), (c * 0.062, s * 0.062, z), 0.0095, "steel", n=4, r1=0.0012)
-    tube((0, 0, 0.445), (0, 0, 0.492), 0.0110, "steel", n=5, r1=0.0014)
-    for a, b in (((0, -0.018, -0.120), (0.012, -0.050, -0.135)), ((0.012, -0.050, -0.135), (0.004, -0.092, -0.128)), ((0.004, -0.092, -0.128), (-0.012, -0.056, -0.114)), ((-0.012, -0.056, -0.114), (0, -0.018, -0.120))):
-        tube(a, b, 0.0035, "leather", n=4)
-    return dict(muzzle=(0, 0, 0.492), slung=(0, 0, 0.27))
-
-
-WEAPONS = {"sniper-rifle": sniper_rifle, "pistol": pistol, "trench-club": trench_club}
 
 # ---- built, laid out on one sheet ----
 built = {}
-for i, (name, make) in enumerate(WEAPONS.items()):
-    PARTS = []
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS}[asked[0]].items():
+    ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
-    for o in PARTS:
+    for o in ws.PARTS:
         o.select_set(True)
-    bpy.context.view_layer.objects.active = PARTS[0]
+    bpy.context.view_layer.objects.active = ws.PARTS[0]
     bpy.ops.object.join()
     o = bpy.context.object
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
@@ -207,7 +68,7 @@ bpy.ops.mesh.quads_convert_to_tris()
 bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01)
 bpy.ops.uv.select_all(action='SELECT')
 bpy.ops.uv.average_islands_scale()
-bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=5 / PX, shape_method='CONCAVE')
+bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=3 / PX, shape_method='CONCAVE')
 bpy.ops.object.mode_set(mode='OBJECT')
 
 # ---- painted, texel by texel ----
@@ -230,12 +91,48 @@ def paint(m, p, n, ao, edge):
     """p: the point in Blender's frame, metres. edge: how far the nearest hard edge is."""
     s = n.dot(LIGHT)
     along = -p.y   # the weapon's z
-    if edge < 0.0011 and m not in ("glass", "canvas"):   # a worn edge catches the light on top, an ink line under
-        return lit(C[{"wood": "woodl", "leather": "leatherl"}.get(m, m + "l")], n, 1.0, True, p) if s > -0.1 else C["ink"]
-    if m == "wood":
+    if m == "ember":   # it lights itself: hot in the hollows, crusted on the outside
+        g = noise.noise(p * 70) + 0.5 * noise.noise(p * 180)
+        return C["emberl"] if g > 0.22 else (C["ember"] if g > -0.28 else C["emberd"])
+    if m == "black":
+        return C["black"]
+    if m == "blood":
+        return C["blood"]
+    if m == "blade":   # ground bright along the edge, dull and marked behind it
+        if edge < 0.0032:
+            return lit(C["bladel"], n, 1.0, True, p)
+        if noise.noise(Vector((p.x * 60, p.y * 60, p.z * 60))) > 0.52:
+            return lit(C["rust"].lerp(C["blade"], 0.45), n, ao, p=p)
+        if noise.noise(Vector((p.x * 90, p.y * 30, p.z * 400))) > 0.55:
+            return lit(C["bladel"].lerp(C["blade"], 0.5), n, ao, True, p)
+        return lit(C["blade"] if s > -0.35 else C["bladed"].lerp(C["blade"], 0.4), n, ao, True, p)
+    if m == "sack":
+        c = C["canvasl"] if s > 0.6 else (C["canvas"] if s > -0.4 else C["canvasd"])
+        return lit(c * (0.90 if (int(p.x * 700) + int(p.y * 700) + int(p.z * 700)) % 2 else 1.0), n, ao, p=p, grime=0.20)
+    if edge < 0.0011 and m not in ("glass", "canvas", "cloth"):   # a worn edge catches the light on top, an ink line under
+        return lit(C[{"woodd": "wood", "irond": "iron", "plate": "steell"}.get(m, m + "l")], n, 1.0, True, p) if s > -0.1 else C["ink"]
+    if m in ("wood", "woodd"):
         g = math.sin(noise.noise(Vector((p.x * 60, p.y * 7, p.z * 60))) * 8.0 + p.z * 90)
-        c = C["woodd"] if g > 0.82 else (C["woodl"] if g < -0.75 or s > 0.7 else C["wood"])
+        a, b, d = ("woodl", "wood", "woodd") if m == "wood" else ("wood", "woodd", "ink")
+        c = C[d] if g > 0.82 else (C[a] if g < -0.75 or s > 0.7 else C[b])
         return lit(c, n, ao, p=p, grime=0.08)
+    if m == "irond":   # blackened, scaled by the fire
+        g = noise.noise(p * 60)
+        return lit(C["steeld"] if g < 0.25 else C["irond"], n, ao, True, p)
+    if m == "plate":   # painted sheet, chipped to bare steel, streaked with rust from the top down
+        if noise.noise(Vector((p.x * 45, p.y * 45, p.z * 45))) > 0.44:
+            return lit(C["steel"] if noise.noise(p * 130) > -0.1 else C["rust"], n, ao, True, p)
+        if noise.noise(Vector((p.x * 80, p.y * 80, p.z * 5))) > 0.50:
+            return lit(C["rustd"].lerp(C["plate"], 0.45), n, ao, p=p)
+        return lit(C["platel"] if s > 0.6 else (C["plate"] if s > -0.35 else C["plated"]), n, ao, p=p, grime=0.14)
+    if m == "bone":
+        g = noise.noise(Vector((p.x * 50, p.y * 16, p.z * 50)))
+        return lit(C["boned"] if g > 0.34 or ao < 0.5 else (C["bonel"] if s > 0.5 else C["bone"]), n, ao, p=p)
+    if m == "cloth":   # paint or dyed cloth: flat colour, dulled and stained
+        g = noise.noise(p * 40)
+        return lit(C["clothd"] if g > 0.42 else (C["clothl"] if s > 0.6 and g < 0.1 else C["cloth"]), n, ao, p=p, grime=0.10)
+    if m == "bottle":
+        return C["bottlel"] if n.dot(Vector((-0.5, -0.2, 0.84))) > 0.86 else lit(C["bottle"] if s > -0.2 else C["bottled"], n, ao, p=p)
     if m in ("steel", "iron"):
         if m == "iron" and noise.noise(p * 70) > 0.46:
             return lit(C["rust"] if noise.noise(p * 190) > 0 else C["rustd"], n, ao, p=p)
@@ -256,7 +153,7 @@ def paint(m, p, n, ao, edge):
             c = c * 0.92
         return lit(c, n, ao, p=p, grime=0.16)
     if m == "glass":
-        return C["glassl"] if (p.x * 0.7 + p.z - 0.132 * BIG) > 0.004 else C["glass"]
+        return C["glassl"] if (n.z > 0.5 or noise.noise(Vector((p.x * 30 + p.z * 30, 0, 0))) > 0.18) else C["glass"]
     return C["ink"]
 
 
@@ -337,11 +234,11 @@ px = np.ones((PX * PX, 4), np.float32)
 for t, c in enumerate(sheet):
     dz = (BAYER[(t // PX % 4) * 4 + t % 4] / 16 - 0.47) / 31
     px[t, :3] = [0.1, 0.1, 0.1] if c is None else [round(max(0.0, min(1.0, c[k] + dz)) * 31) / 31 for k in range(3)]
-img = bpy.data.images.new("armoury", PX, PX, alpha=False)
+img = bpy.data.images.new("weapons", PX, PX, alpha=False)
 img.pixels.foreach_set(px.reshape(-1))
 img.update()
 img.pack()
-m = bpy.data.materials.new("armoury")
+m = bpy.data.materials.new("weapons")
 m.use_nodes = True
 bsdf = m.node_tree.nodes["Principled BSDF"]
 bsdf.inputs["Roughness"].default_value = 1.0

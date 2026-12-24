@@ -5,8 +5,8 @@ import { psxMaterial } from '../src/psx';
 import { Rig, J } from '../src/rig';
 import { Animator, type Unit } from '../src/anim/animator';
 import { loadHost } from '../src/host';
-import { loadOf } from '../src/anim/loadout';
-import { regrip } from '../src/anim/regrip';
+import { chestOf, loadOf, modelsOf, type Load } from '../src/anim/loadout';
+import { regrip, thrown } from '../src/anim/regrip';
 import { SCENES, type Staged } from './scenes';
 
 // The animation bench (tools/web/anim-bench.mjs drives it; not part of the built page): one figure and another, the staged
@@ -29,26 +29,20 @@ const animator = new Animator(scene, () => clock);
 const loader = new GLTFLoader();
 const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 200);
 let unit: Unit, target: Unit, shown: THREE.Object3D;
-interface Model { root: THREE.Group; box: THREE.Box3; file: string; height: number }
+interface Model { root: THREE.Group; box: THREE.Box3; file: string; height: number; load?: Load; roots?: THREE.Group[]; armoury?: Map<string, THREE.Mesh> }
 const models = new Map<string, Model>();
 let figure: Model, other: Model;
 let next: Staged['then'] | null = null, due = 0, watch: 'a' | 'b' = 'a';
 
-let armoury: Promise<Map<string, THREE.Mesh>> | null = null;
-/** The weapons by name (client/assets/weapons/armoury.glb). */
-const weapons = (): Promise<Map<string, THREE.Mesh>> => armoury ??= loader.loadAsync('/assets/weapons/armoury.glb').then((gltf) => {
-  const all = new Map<string, THREE.Mesh>();
-  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = psxMaterial({ texture: (o.material as THREE.MeshStandardMaterial).map, shaded: false }); all.set(o.name, o); } });
-  return all;
-});
-
 /** arms: the kit it carries (ids of the roster); its file's own weapon when that has no models yet. */
 async function model(file: string, height: number, arms: string[] = []): Promise<Model> {
-  const load = loadOf(file, arms);
+  const load = loadOf(file, height, arms);
   if (load) {
     const had = models.get(load.key);
     if (had) return had;
-    const own = await model(load.file, load.height), made = { root: regrip(own.root, load, await weapons()), box: own.box, file: load.file, height: load.height };
+    const own = await model(load.file, load.height), armoury = new Map<string, THREE.Mesh>();
+    for (const f of new Set(modelsOf(load).map(chestOf))) (await model(f, 1)).root.traverse((o) => { if (o instanceof THREE.Mesh) armoury.set(o.name, o); });
+    const roots = load.holds.map((_, i) => regrip(own.root, load, i, armoury)), made = { ...own, root: roots[0], file: load.file, height: load.height, load, roots, armoury };
     models.set(load.key, made);
     return made;
   }
@@ -66,17 +60,19 @@ async function model(file: string, height: number, arms: string[] = []): Promise
   root.updateMatrixWorld(true);
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.update(); });
   const made = { root, box: new THREE.Box3().setFromObject(root), file, height };
+  root.userData.box = { sizeY: made.box.max.y - made.box.min.y };
   models.set(file, made);
   return made;
 }
 
 /** A fresh copy of a figure on the table, as every redraw of the page makes one. */
-function make(id: string, { root, box, file, height }: Model, x: number, y: number, yaw: number): Unit {
+function make(id: string, { root, box, file, height, load, roots, armoury }: Model, x: number, y: number, yaw: number): Unit {
   const size = box.getSize(new THREE.Vector3()), tall = height * FIGURE_SCALE, k = tall / size.y;
   const group = new THREE.Group(), pivot = new THREE.Group(), copy = cloneSkinned(root);
   group.position.set(x, 0, y); pivot.position.y = 0.06; pivot.rotation.y = yaw; copy.scale.setScalar(k); copy.position.y = -box.min.y * k;
   group.add(pivot); pivot.add(copy); scene.add(group);
-  return { id, group, pivot, copy, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: Rig.of(copy, file), fallen: false };
+  const bodies = [{ copy, rig: Rig.of(copy, file) }], holds = load && { load, now: 0, thrown: thrown(load, armoury!, tall), body: (i: number) => bodies[i] ??= (() => { const other = cloneSkinned(roots![i]); other.scale.copy(copy.scale); other.visible = false; pivot.add(other); return { copy: other as THREE.Group, rig: Rig.of(other, file) }; })() };
+  return { id, group, pivot, copy, holds, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: bodies[0].rig, fallen: false };
 }
 
 async function load(file: string, height: number, arms: string[] = []): Promise<{ rigged: boolean; gun: boolean }> {

@@ -41,12 +41,14 @@ try {
   await page.evaluate(() => window.bench.host());
   const all = await page.evaluate(() => window.bench.scenes);
   const motions = !options.motions || options.motions === 'all' ? all : options.motions.split(',');
-  const load = (name) => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, options.arms?.split('+') ?? []]); };
+  // --pairs <file>: a line each, a figure and its kit; --views 0,90,180: each of them seen from every side.
+  const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => l.trim().split(/\s+/)) : figures.map((f) => [f, options.arms ?? '']);
+  const load = (name, arms = options.arms ?? '') => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, arms ? arms.split('+') : []]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
-    const o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no', props: options.props !== 'no' };
+    const views = options.views?.split(',').map(Number) ?? [Number(options.view ?? 60)], o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no', props: options.props !== 'no' };
     const rows = new Map(motions.map((m) => [m, []]));
-    for (const f of figures) { await load(f); for (const m of motions) rows.get(m).push([f, await page.evaluate(([m, o]) => { window.bench.sheet(m, o); return window.bench.png(); }, [m, o])]); }
+    for (const [f, arms] of pairs) { await load(f, arms); for (const m of motions) for (const view of views) rows.get(m).push([`${f} ${arms}`, await page.evaluate(([m, o]) => { window.bench.sheet(m, o); return window.bench.png(); }, [m, { ...o, view }])]); }
     for (const [m, list] of rows) {
       const png = await page.evaluate(async ([list, m]) => {
         const pictures = await Promise.all(list.map(async ([name, url]) => { const i = new Image(); i.src = url; await i.decode(); return [name, i]; }));

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Rig } from '../rig';
+import type { Load } from './loadout';
 import type { Point } from './maths';
 import type { Cause } from './motions/states';
 
@@ -30,6 +31,9 @@ export interface Live extends BeatIn {
   goal?: THREE.Vector3;
 }
 
+/** The holds of a model (Load.holds): which it is in, and its body in another, made when first asked for. */
+export interface Holds { load: Load; now: number; /** One of what it throws. */ thrown: (() => THREE.Object3D) | null; body(i: number): { copy: THREE.Object3D; rig: Rig | null } }
+
 /** One drawn model: its group sits at the model's place; the pivot carries its facing, the copy its lying pose. A redraw makes
  *  new ones; what must outlive a redraw is the Performer's. */
 export interface Unit {
@@ -37,6 +41,9 @@ export interface Unit {
   yaw: number; lying: boolean; standY: number; lyingY: number; lyingZ: number;
   /** The figure's height in inches and its skeleton (null: it tips over instead). */
   tall: number; rig: Rig | null;
+  /** One armed at run time (loadout.ts) that has another way to stand, with its other weapon drawn: copy and rig are always those of the
+   *  hold it is in now. */
+  holds?: Holds | null;
   /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
   fallen: boolean;
   /** Its BLOOD MARKERS, and whose it is (null: nobody's). */

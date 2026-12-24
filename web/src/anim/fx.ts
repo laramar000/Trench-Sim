@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { burst, flameJet, setAge, type RecipeName } from '../effects';
-import { fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from './arms';
+import { dart, fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from './arms';
 import { BOLT } from './clips/shoot';
 import { contact } from './contact';
 import { clamp01, V } from './maths';
@@ -159,7 +159,7 @@ export class Effects {
       const lead = Math.min(b.start, (lob ? 0.42 : 0.36) * k), from = fills ? b.t0 + 0.13 * k : b.t0 - lead * (lob ? 0.72 : 0.66);
       if (t < from) continue;
       this.held.add(b);
-      this.later(from, (lob ? b.t0 : b.t0 + (fills ? 0.85 : 0.64) * k) - from, () => (lob ? grenade() : sideGun(b.weapon !== 'Pistol')), (o) => {
+      this.later(from, (lob ? b.t0 : b.t0 + (fills ? 0.85 : 0.64) * k) - from, () => (lob ? this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade() : sideGun(b.weapon !== 'Pistol')), (o) => {
         const p = lob ? { at: mover.hand(), way: V(0, 1, 0) } : this.scene.unit(b.model)!.rig!.mover.pointing(hand!);
         o.position.copy(p.at); o.lookAt(p.at.clone().add(p.way).add(V(0.001, 0, 0.001)));
       });
@@ -270,7 +270,7 @@ export class Effects {
   }
 
   /** What a model without a gun sends in place of a bullet (null: it has one, or no skeleton to tell by). */
-  private fling(b: Live): Fling | null { const m = this.scene.unit(b.model)?.rig?.mover; return m && sidearm(m.build.b, b.weapon) === null ? (b.weapon === 'Rite' && (!m.fling || m.fling === 'hurl') ? 'light' : m.fling) : null; }
+  private fling(b: Live): Fling | null { const m = this.scene.unit(b.model)?.rig?.mover; return m && sidearm(m.build.b, b.weapon) === null ? (b.weapon === 'Rite' && (!m.fling || m.fling === 'hurl' || m.fling === 'chain') ? 'light' : m.fling) : null; }
 
   private chest(id: string | null): THREE.Vector3 | null {
     const u = this.scene.unit(id);
@@ -286,7 +286,7 @@ export class Effects {
         if (flame) return null;   // (the jet is its own light)
         if (!fling) { this.report(b); return null; }
         // No powder, no case: fire or light gathers at the hand (a hurled stone shows nothing).
-        const from = fling === 'hurl' ? null : this.muzzle(b);
+        const from = fling === 'hurl' || fling === 'chain' ? null : this.muzzle(b);
         if (from) { this.glow.position.copy(from); const name = fling === 'light' ? 'castLight' : 'castFire';
           // (A word sent from the hand: its light stays in the hand while the arm is still going out.)
           if (b.weapon === 'Rite') { const u = this.scene.unit(b.model)!; this.later(b.t0, 0.35 * this.scene.timeScale(), () => burst(name, palm(u, true)), (o, p) => { o.position.copy(palm(u, true)); setAge(o as ReturnType<typeof burst>, p); }); }
@@ -299,6 +299,7 @@ export class Effects {
         b.origin = from; b.goal = to.at;
         if (to.stray) this.strays.set(`${b.model}>${b.other}`, to.stray);
         if (fling === 'hurl') { const s = stone(); if (this.scene.unit(b.model)?.rig?.mover.build.b.gait === 'fours') s.scale.setScalar(BOULDER); return s; }
+        if (fling === 'chain') return dart();
         if (fling) {
           if (b.hit) this.linger(fling === 'fire' ? 'castFire' : 'castLight', to.at, 0.4, 1.2, b.seconds / this.scene.timeScale());
           return burst(fling === 'fire' ? 'boltFire' : 'boltLight', from);
@@ -330,8 +331,8 @@ export class Effects {
         this.linger('rolling', at, 1.1, size);
         return this.spatter('blastFlash', at, size);
       }
-      case 'Lob': return grenade();
-      case 'Scatter': return b.weapon === 'Grenade' ? grenade() : shell();
+      case 'Lob': return this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade();
+      case 'Scatter': return b.weapon === 'Grenade' ? this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade() : shell();
       case 'Dust': return b.act && CLEAN.has(b.act) ? null : this.spatter('dust', spot);
       case 'Shrapnel': return this.spatter('shrapnel', this.chest(b.model));
       case 'Gas': return this.spatter('gas', this.chest(b.model));

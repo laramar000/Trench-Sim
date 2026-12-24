@@ -62,6 +62,13 @@ export function grenade(): THREE.Group {
   head.position.z = 0.13; g.add(stick, head);
   return g;
 }
+/** A barbed dart with the chain it is thrown by running out behind it. */
+export function dart(): THREE.Group {
+  const g = new THREE.Group(), point = new THREE.Mesh(shape('dart', () => new THREE.ConeGeometry(0.05, 0.2, 4).rotateX(Math.PI / 2)), plain(0x55585a));
+  point.position.z = 0.1; g.add(point);
+  for (let i = 0; i < 14; i++) { const l = new THREE.Mesh(shape('link', () => new THREE.BoxGeometry(0.03, 0.012, 0.05)), plain(0x44474a)); l.position.z = -0.03 - i * 0.055; l.rotation.z = (i % 2) * Math.PI / 2; g.add(l); }
+  return g;
+}
 export const stone = (): THREE.Object3D => new THREE.Mesh(shape('stone', () => new THREE.DodecahedronGeometry(0.07)), plain(0x57504a));
 
 /** How long the plain guns are, from the hand to the muzzle. */

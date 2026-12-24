@@ -15,6 +15,9 @@ const plain = (name: string) => name.replace(/[.\[\]:/\\]/g, '').replace(/\s+/g,
 
 const v = () => new THREE.Vector3();
 
+/** How a body is held, whatever its hands hold (Rig.body). */
+export interface Bodily { turns: Map<string, THREE.Quaternion>; hips: THREE.Vector3 }
+
 export class Rig {
   /** Bone index of each ragdoll joint and of the chest; bones sorted parents first. */
   private readonly bones: THREE.Bone[];
@@ -47,6 +50,7 @@ export class Rig {
       this.restGlobal[i].q.copy(up ? up.q.clone().multiply(r.q) : r.q);
       this.restGlobal[i].p.copy(up ? r.p.clone().applyQuaternion(up.q).multiply(v().set(1, 1, 1)).add(up.p) : r.p);
     }
+    this.made = (figure.userData.armed as { turned?: Record<string, number[]> } | undefined)?.turned ?? null;
     this.mover = new Mover(this, figure, file, this.space);
   }
 
@@ -91,6 +95,28 @@ export class Rig {
   /** How every bone is turned now; and a pose just set eased back towards such turns (w 1: all the way). */
   turns(): THREE.Quaternion[] { return this.bones.map((b) => b.quaternion.clone()); }
   ease(turns: THREE.Quaternion[], w: number): void { this.bones.forEach((b, i) => { b.quaternion.slerp(turns[i], w); }); }
+
+  /** How far each bone is turned from rest, by its name (in the skeleton's space). */
+  turnedByName(): Record<string, number[]> { const all = this.globals(); return Object.fromEntries(this.bones.map((b, i) => [plain(b.name), all[i].clone().multiply(this.restGlobal[i].q.clone().invert()).toArray()])); }
+  private globals(): THREE.Quaternion[] { const all: THREE.Quaternion[] = []; for (const i of this.order) all[i] = this.parent[i] < 0 ? this.bones[i].quaternion.clone() : all[this.parent[i]].clone().multiply(this.bones[i].quaternion); return all; }
+
+  /** How the body is held now, in terms another hold of the same figure understands (regrip.ts: each rests differently): how every bone is
+   *  turned from how the figure's file has it, and where the hips are. */
+  body(): Bodily { const all = this.globals(), into = this.into4(); return { turns: new Map(this.bones.map((b, i) => [plain(b.name), all[i].multiply(this.restGlobal[i].q.clone().invert()).multiply(into[i])])), hips: this.bones[this.joint[J.Hips]].position.clone() }; }
+  private readonly made: Record<string, number[]> | null;
+  private into4(): THREE.Quaternion[] { return this.bones.map((b) => { const t = this.made?.[plain(b.name)]; return t ? new THREE.Quaternion().fromArray(t) : new THREE.Quaternion(); }); }
+  /** A pose just set, eased back towards how the body was held in another hold (w 1: all the way). The hands keep what they hold as it lies in them now. */
+  easeBody(from: Bodily, w: number): void {
+    if (w <= 0) return;
+    const now = this.globals(), into = this.into4(), all: THREE.Quaternion[] = [], hands = [this.joint[J.HandL], this.joint[J.HandR]];
+    for (const i of this.order) {
+      const parent = this.parent[i], was = from.turns.get(plain(this.bones[i].name));
+      if (hands.includes(i) || !was) { all[i] = parent < 0 ? now[i] : all[parent].clone().multiply(this.bones[i].quaternion); continue; }
+      all[i] = now[i].clone().slerp(was.clone().multiply(into[i].invert()).multiply(this.restGlobal[i].q), w);
+      this.bones[i].quaternion.copy(parent < 0 ? all[i] : all[parent].clone().invert().multiply(all[i]));
+    }
+    this.bones[this.joint[J.Hips]].position.lerp(from.hips, w);
+  }
 
   /** The joints (world) at moment t (0 standing .. 1 at rest) of a fall's frames (frames x 15 x 3 world numbers). */
   static at(frames: number[], t: number): number[] {
