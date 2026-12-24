@@ -18,17 +18,19 @@ public class OvalSoakTests(ITestOutputHelper output)
         var folder = Path.GetDirectoryName(Content.DefaultPath())!;
         var failures = new List<string>();
         var awkward = new List<string>();
+        var carried = new List<string>();   // pushed or carried along: where there is no room it lies as it did
         var did = new SortedDictionary<string, int>(StringComparer.Ordinal);
-        var seeds = int.Parse(Environment.GetEnvironmentVariable("OVAL_SEEDS") ?? "2", System.Globalization.CultureInfo.InvariantCulture);
-        var first = int.Parse(Environment.GetEnvironmentVariable("OVAL_FROM") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
-        foreach (var (name, setup) in ScenarioSetups.FromFolder(folder).Where(s => !ScenarioSetups.TestSizes.Any(n => s.Key.Contains($"-{n}v{n}", StringComparison.Ordinal))))
+        var seeds = int.Parse(Environment.GetEnvironmentVariable("OVAL_SEEDS") ?? "1", System.Globalization.CultureInfo.InvariantCulture);
+        var first = int.Parse(Environment.GetEnvironmentVariable("OVAL_FROM") ?? "2", System.Globalization.CultureInfo.InvariantCulture);
+        var only = Environment.GetEnvironmentVariable("OVAL_ONLY") ?? "";
+        foreach (var (name, setup) in ScenarioSetups.FromFolder(folder).Where(s => s.Key.Contains(only, StringComparison.Ordinal) && !ScenarioSetups.TestSizes.Any(n => s.Key.Contains($"-{n}v{n}", StringComparison.Ordinal))))
         {
             var warbands = Content.Load(name.StartsWith("melee", StringComparison.Ordinal) ? Content.MeleePath() : Content.DefaultPath());
             for (var seed = first; seed < first + seeds; seed++)
             {
                 var mixed = Ovals.In(setup, seed);
-                // Now and then the computer opponent plays seat One.
-                var smart = seed % 4 == 1 ? new SmartBot(Seat.One, seed) : null;
+                // The computer opponent (slow, as it weighs every charge) plays seat One on the plain tables.
+                var smart = seed % 4 == 2 && name is "ranged" or "melee" or "ranged-towers" or "melee-towers" ? new SmartBot(Seat.One, seed) : null;
                 var result = Runner.Run(seed, warbands, setupOf: _ => mixed, player: s => SmartBot.Turn(s) == Seat.One ? smart?.Propose(Duel.Seen(s, Seat.One)) : null);
                 if (!result.Terminal)
                 {
@@ -44,7 +46,7 @@ public class OvalSoakTests(ITestOutputHelper output)
                         var body = ModelBody.Of(state, model);
                         if (model.Facing is null || !body.IsOval || !Headings.Rests(state.Setup!.Scenario!.Battlefield, body, []))
                         {
-                            awkward.Add($"{name} seed {seed} {body} {model.Facing}: {e}");
+                            (e is DragonMoved or CannonPushed ? carried : awkward).Add($"{name} seed {seed} {body} {model.Facing}: {e}");
                         }
                         did[e.GetType().Name] = did.GetValueOrDefault(e.GetType().Name) + 1;
                     }
@@ -52,7 +54,8 @@ public class OvalSoakTests(ITestOutputHelper output)
             }
         }
         output.WriteLine(string.Join(", ", did.Select(d => $"{d.Key} {d.Value}")));
-        awkward.ForEach(output.WriteLine);
+        carried.ForEach(output.WriteLine);
+        Assert.True(awkward.Count == 0, string.Join("\n", awkward));
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         Assert.All(new[] { nameof(ModelDeployed), nameof(ModelMoved), nameof(ChargeMoved), nameof(ReinforcementPlaced) }, e => Assert.True(did.ContainsKey(e), e));
     }

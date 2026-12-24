@@ -165,7 +165,10 @@ internal static class Headings
     // wholly on a tower's platform or clear of every tower, and wholly on or off the Dragon?
     public static bool Rests(Battlefield field, ModelBody body, IEnumerable<ModelBody> others)
     {
-        if (others.Any(o => o.Id != body.Id && Measure.Overlap(body, o)) || !Fits(field, body))
+        // Under a bridge, or on the ground with an end of the base under it, what stands on the deck is in nobody's way (U197).
+        var fits = !body.Under && Fits(field, body)
+            || (body.Under || body.Rise == Length.Zero) && Bridges.Any(field) && Fits(Bridges.Below(field), body);
+        if (!fits || others.Any(o => o.Id != body.Id && Measure.Overlap(body, o)))
         {
             return false;
         }

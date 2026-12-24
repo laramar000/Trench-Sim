@@ -200,6 +200,22 @@ public class OvalBaseTests
         Assert.False(Measure.Overlap(ModelBody.Of(beside, beside.FindModel(A(1))!), ModelBody.Of(beside, beside.FindModel(A(2))!)));
     }
 
+    // U197: what stands on a bridge does not turn a base that has walked in under it.
+    [Fact]
+    public void UnderABridgeItPointsAsItWalked()
+    {
+        var field = Plain(Wall("wagon", "14.9", "16", "16", "20")).Battlefield with
+        {
+            Raised = [new("bank-1", F("12", "0", "24", "14"), L("5")), new("bank-2", F("12", "22", "24", "36"), L("5")), new("bridge", F("12", "14", "24", "22"), L("5"), bridge: true)],
+        };
+        var play = new BoardPlay(2, id => id == A(1) ? Hound : MeleePlay.Brawler, scenario: new Scenario(field, [])).ToActivation();
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        Lay(play, A(1), "10", "18", along: false);
+        play.Do(new MoveModel(Seat.One, A(1), [P("14.2", "18")]));
+        Assert.True(play.M(A(1)).Under);
+        Assert.Equal(new Point2(Half, Length.Zero), play.M(A(1)).Facing);
+    }
+
     // A round base has no way it points, on the table or in the hash.
     [Fact]
     public void ARoundBaseIsAsItWas()
