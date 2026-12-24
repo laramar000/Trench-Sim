@@ -36,6 +36,16 @@ public class DiceRollsTests
             Assert.Matches("^(✓✓|✓|✗|•) ", roll.Result);
             Assert.DoesNotContain("%", roll.Rule + roll.Result, StringComparison.Ordinal);
             Assert.Equal(ExpectedModel(e), roll.Model);
+            // The word over the model: an injury says what it did (its "pass" is harm), a success roll SUCCESS or FAIL.
+            Assert.Equal(e switch
+            {
+                InjuryRolled i => i.Result switch { InjuryOutcome.NoEffect => "NO EFFECT", InjuryOutcome.MinorHit => "MINOR HIT", InjuryOutcome.Down => "DOWN", _ => "OUT" },
+                ChargeRolled c => $"+{c.Die}\"",
+                RollOffResolved r => $"{Words.SeatLetter(r.Winner)} WINS",
+                ShootingTargetRolled s => s.HitsFriend ? "FRIEND" : "ENEMY",
+                _ => roll.Verdict switch { RollVerdict.Critical => "CRITICAL", RollVerdict.Pass => "SUCCESS", _ => "FAIL" },
+            }, roll.Word);
+            Assert.Contains(roll.Tone, new[] { "good", "bad", "warn", "plain" });
             var kind = e.GetType().Name;
             seen.TryAdd(kind, []);
             seen[kind].Add(roll.Verdict);

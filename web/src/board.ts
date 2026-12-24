@@ -18,6 +18,7 @@ import { mud, mudMaterial } from './ground';
 import { raisedGround } from './raised';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './anim/animator';
+import { addMarkers } from './markers';
 import { Weather } from './weather';
 import { weatherOn } from './store';
 import { Rig } from './rig';
@@ -449,6 +450,12 @@ export class Board {
     return hit ? { x: hit.x, y: hit.z, model: null } : null;
   }
 
+  /** Where on the page a model's head is now, as it is drawn (mid-walk too); null when it is not on screen. */
+  headOf(id: string): { x: number; y: number } | null {
+    const u = this.units.get(id);
+    return u ? this.project(u.group.position.x, u.group.position.y + (u.lying ? 1.1 : 2.4), u.group.position.z) : null;
+  }
+
   /** Called after every drawn frame (the page keeps its panels beside the models with it). */
   onFrame: () => void = () => {};
   /** The terrain piece under the pointer (null: none), with the pointer's place on the page. */
@@ -659,13 +666,14 @@ export class Board {
   /** A new match: nothing of the last one is remembered. */
   reset(): void { this.facing.clear(); this.lastAt.clear(); this.selected = null; this.animator.reset(); }
 
-  private label(group: THREE.Object3D, text: string, x: number, y: number, z: number, cls = 'tag'): void {
+  private label(group: THREE.Object3D, text: string, x: number, y: number, z: number, cls = 'tag'): HTMLElement {
     const div = document.createElement('div');
     div.className = cls;
     div.textContent = text;
     const tag = new CSS2DObject(div);
     tag.position.set(x, y, z);
     group.add(tag);
+    return div;
   }
 
   private links(group: THREE.Group, scene: Scene): void {
@@ -883,7 +891,7 @@ export class Board {
       if (m.active) { rim.userData.base = new THREE.Color(seat); this.pulses.push(rim); }
       this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, oval: m.oval, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
-      this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
+      addMarkers(this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`), m);
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;

@@ -10,12 +10,9 @@ const plainMove = (text: string): string => text.replace(/(?:\bto|→) \([\d.]+"
 // The engine's words carry rulebook page numbers and "preview; the server decides"; the player needs neither.
 export const clean = (s: string): string => s.replace(/\s*\((?:[^()]*\bpp?\. \d[^()]*|preview; the server decides|U\d+[^()]*)\)/g, '')
   .replace(/(\d+\.\d{2,})"/g, (_m, n: string) => `${Number(n).toFixed(1)}"`);
-const notSent = (s: string): string => clean(s).replace(/^Not sent: (the preview says the server would refuse\. )?/, '')
-  .replace(/ Choose another point;.*$/, '').replace('Confirm again to send it anyway; the server decides.', 'Confirm again to send it anyway.');
 // Said already: coordinates, the zone (the status line names it), the distance (drawn at the end of the path), what a Dash is.
 const SAID = /^(At \(|Your deployment zone:|Distance [\d.]+" of |A Dash is a Risky)/;
 const KIND_COLOUR: Record<string, string> = { Movement: '#8cbfff', Shooting: '#ffb359', Charge: '#ff8c4d', Fight: '#ff7373', Injury: '#ff5980', Status: '#d999ff', Activation: '#80f2f2', Scoring: '#8cff8c', MatchEnd: '#ffe64d' };
-const FEEDBACK: Record<string, string> = { Sending: 'SENT', Accepted: 'DONE', RulesRefused: 'REFUSED BY THE RULES', ProtocolRefused: 'NOT TAKEN', Stale: 'OUT OF DATE' };
 
 // Eight directions to choose from fit two short rows on a phone as "Land NE", not three as "Land north-east".
 const compass = (label: string): string => label.replace(/\b(?:(north|south)-?)?(north|south|east|west)\b/g, (w) => w.split('-').map((d) => d[0].toUpperCase()).join(''));
@@ -28,9 +25,6 @@ export class Ui {
   private readonly openSteps = new Set<number>();
   campaign = false; // the match belongs to a campaign: no rematch, back to the campaign
   private detailsOpen = false;
-  private lastFeedback = '';
-  private feedbackAt = 0;
-  private feedbackTimer = 0;
   private last: PlayView | null = null;
   onPoint: (ids: string[]) => void = () => {};
   onLocal: (what: 'hash' | 'events') => void = () => {};
@@ -82,7 +76,8 @@ export class Ui {
     this.put('topcentre', v.hud.centre && !v.result ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
-    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase(), i.key ?? '')).join('');
+    // Kept small so it is not in the way: the keys are in the buttons' tips and on the key sheet.
+    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.key ? `${i.tip} (key ${i.key})` : i.tip, i.kind.toLowerCase())).join('');
     this.put('bar', items ? `<div class="row">${items}</div>${v.bar.stats ? `<div class="stats">${esc(v.bar.stats)}</div>` : ''}` : '', 'block');
 
     // The Combat menu: the acting model's attacks, before any target.
@@ -101,25 +96,12 @@ export class Ui {
       Ui.btn('Fill at random', { a: 'mine', w: 'fill' }) + Ui.btn('Clear', { a: 'mine', w: 'clear' }) + Ui.btn('Undo', { a: 'undo' }) +
       Ui.btn('Send layout', { a: 'confirm' }, v.mines.ready, 'Send the layout; the server decides') : '');
 
-    // What the preview says that the table does not: why not, and the facts that change the roll.
+    // What the preview says that changes the roll. Why something is refused is said at the top (errors.ts).
     const info: string[] = [];
     const p = v.mode === 'None' ? null : v.preview;
-    const why = p && !p.legal ? clean(p.refusal ?? '') : '';
-    if (why) info.push(`<div class="bad">${esc(why)}</div>`);
-    else if (p) for (const f of p.facts) if (!SAID.test(f)) info.push(`<div>${esc(clean(f))}</div>`);
-    const notice = v.notice && !/^DONE/.test(v.notice) ? notSent(v.notice) : '';
-    const more = why && notice.startsWith(why) ? notice.slice(why.length).trim() : notice;
-    if (more) info.push(`<div class="bad">${esc(more)}</div>`);
+    if (p && p.legal) for (const f of p.facts) if (!SAID.test(f)) info.push(`<div>${esc(clean(f))}</div>`);
     if (v.autoEnd) info.push(`<div class="note">${esc(v.autoEnd)} <small>(Esc: stay)</small></div>`);
     this.put('info', info.length && v.mode !== 'None' ? `<b>${esc(v.modeWords)}</b>${info.join('')}` : info.join(''));
-
-    // Only what went wrong: a command that worked shows on the table.
-    const fb = v.feedback && v.feedbackKind !== 'Accepted' && v.feedbackKind !== 'Sending' && !(notice || why)
-      ? `<span class="bad">${FEEDBACK[v.feedbackKind ?? ''] ?? ''}</span> ${esc(clean(v.feedback))}` : '';
-    if (fb !== this.lastFeedback) { this.lastFeedback = fb; this.feedbackAt = performance.now(); }
-    const fresh = performance.now() - this.feedbackAt < 6000;
-    this.put('feedback', fb && fresh ? fb : '', 'block');
-    if (fb && fresh) { clearTimeout(this.feedbackTimer); this.feedbackTimer = window.setTimeout(() => this.put('feedback', '', 'block'), 6000 - (performance.now() - this.feedbackAt)); }
 
     // The combat log as the Godot client paints it: a compact row (actor, a bold verb in its kind's colour, the rest), a ✓ or ✕ after the number,
     // the newest row marked ▶, the turn headers lit, the dice under the row, and an ▸ toggle on the first row of an action. A click points out the row's models.

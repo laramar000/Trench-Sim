@@ -117,6 +117,20 @@ public class BoardSceneTests
         Assert.True(withMarkers > 100 && counts.Count > 1, $"{withMarkers} labels with markers; counts {string.Join(",", counts)}");
     }
 
+    // The icons over a model show the Blessing and Infection Markers too, the server's own counts, to both seats.
+    [Fact]
+    public void ShapesCarryEachModelsBlessingAndInfectionMarkers()
+    {
+        var state = States.Value.First(s => s.Setup?.Scenario is not null && s.Models.Any(m => m.Position is not null));
+        var id = state.Models.First(m => m.Position is not null).Id;
+        var marked = state with { Models = [.. state.Models.Select(m => m.Id == id ? m with { BlessingMarkers = 2, InfectionMarkers = 3 } : m)] };
+        foreach (var seat in new[] { Seat.One, Seat.Two })
+        {
+            var shape = BoardScene.Of(marked, seat, ContentNames.None)!.Find(id)!;
+            Assert.Equal((2, 3), (shape.BlessingMarkers, shape.InfectionMarkers));
+        }
+    }
+
     [Fact]
     public void TerrainUsesTheDisplayHeightsAndSaysWhatItIsInWords()
     {

@@ -3,6 +3,8 @@ import { Board } from './board';
 import { firstVisitGuide } from './guide';
 import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
+import { Errors } from './errors';
+import { Rolls } from './rolls';
 import { Ui } from './ui';
 import { Chrome } from './chrome';
 import { Sounds } from './sound';
@@ -36,6 +38,8 @@ async function main(): Promise<void> {
   status.textContent = 'Setting up the table…';
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
+  const errors = new Errors();
+  const rolls = new Rolls((id) => board.headOf(id));
   // A body's fall comes from Client.Core's own solver, in the engine.
   board.animator.simulate = (model, joints, ground, push, height, hit, down) => {
     const text = host.RagdollFall(model, joints, ground, push[0], push[1], push[2], height, hit, down);
@@ -53,13 +57,14 @@ async function main(): Promise<void> {
 
   // Every action goes to the rules engine one at a time; the view that comes back is what is drawn.
   let queue: Promise<unknown> = Promise.resolve();
-  const render = async (v: PlayView): Promise<PlayView> => {
+  const render = async (v: PlayView, action?: string): Promise<PlayView> => {
     view = v;
     window.trenches.view = v;
     // A campaign match that has just ended is counted at once, so closing the page loses nothing.
     ui.campaign = !!last.campaign && !online;
     if (v.ended && ui.campaign) menu.campaignEnded();
     ui.update(v);
+    errors.update(v, action);
     chrome?.update(v);
     // Sounds for the events that are new (not the ones a first view or a catch-up brings), and "your move" when the page is not in front.
     const newest = v.log.length ? v.log[v.log.length - 1].seq : -1;
@@ -85,6 +90,8 @@ async function main(): Promise<void> {
         await board.show(v.scene);
       }
     }
+    // After the redraw, so a roll stands over the model as it is now.
+    rolls.schedule(v.anim?.rolls, board.animator.timeScale);
     board.setSelected(v.selected);
     overlay.draw(v);
     aimSync(v);
@@ -122,8 +129,8 @@ async function main(): Promise<void> {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
-      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); }
-      return render(parseView(await host.PlayAct(JSON.stringify(a))));
+      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); }
+      return render(parseView(await host.PlayAct(JSON.stringify(a))), a.a as string);
     });
     queue = next.catch(() => undefined);
     return next;
@@ -146,6 +153,7 @@ async function main(): Promise<void> {
     const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus);
     if (started !== 'ok') return started;
     board.reset();
+    rolls.reset(); errors.reset();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.remove('online');
@@ -168,6 +176,7 @@ async function main(): Promise<void> {
   let waitToken = 0;
   const enterMatch = async (): Promise<void> => {
     board.reset();
+    rolls.reset(); errors.reset();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.add('online');
@@ -213,6 +222,7 @@ async function main(): Promise<void> {
     playing = false;
     sounds.inMatch = false;
     document.body.classList.remove('playing');
+    rolls.reset(); errors.reset();
     menu.show(back);
   };
   // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
@@ -228,17 +238,23 @@ async function main(): Promise<void> {
     setAnimationSpeed(speedChoice.value);
     applySpeed();
     board.animator.finish();
+    rolls.flush();
     sounds.stop();
   });
   // A soft click for every button (when sound is on).
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest?.('button')) sounds.play('Click'); });
 
   // The action bar stands above the head of the model it belongs to (and the attack menu above the bar), kept on the page.
+  // While a move or a target is being chosen it goes to the bottom edge, faint, so it never covers the ground aimed at.
   const barEl = document.getElementById('bar')!, combatEl = document.getElementById('combat')!;
   const clearAnchor = (): void => {
     for (const el of [barEl, combatEl]) { if (el.classList.contains('anchored')) { el.classList.remove('anchored'); el.style.left = el.style.top = el.style.bottom = ''; } }
   };
   board.onFrame = () => {
+    rolls.frame();
+    const docked = !!view && view.mode !== 'None' && view.mode !== 'Combat';
+    barEl.classList.toggle('docked', docked);
+    if (docked) { clearAnchor(); return; }
     const anchor = playing && view?.scene && view.bar.anchor ? view.scene.models.find((m) => m.id === view.bar.anchor) : undefined;
     if (!anchor || barEl.style.display === 'none') { clearAnchor(); return; }
     const head = board.project(anchor.x, anchor.standing + 2.1, anchor.y), feet = board.project(anchor.x, anchor.standing, anchor.y);
