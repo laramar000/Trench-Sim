@@ -65,7 +65,7 @@ public sealed record MatchView(
         var activation = state.ActiveModel is { } active
             ? $"{names.Of(active)} is activating. Done so far: {Words.Actions(state.Actions)}{(state.MovementHalved ? "; Movement halved" : "")}."
             : null;
-        var pending = state.Pending is { } p ? $"{(p.Seat == you ? "You" : Words.Seat(p.Seat))} must {Words.Decision(p.Kind)}." : null;
+        var pending = state.Pending is { } p ? $"{(p.Seat == you ? "You" : Words.Seat(p.Seat))} must {Words.Decision(state, p.Kind)}." : null;
         var roll = state.InProgress is { } r
             ? $"{names.Of(r.Actor)} {Words.Rolling(r.Stage)}{(r.Target is { } t ? $" → {names.Of(t)}" : "")}" +
               $"{(r.BonusDice > 0 ? $", +{r.BonusDice} dice" : "")}{(r.PenaltyDice > 0 ? $", -{r.PenaltyDice} dice" : "")}."

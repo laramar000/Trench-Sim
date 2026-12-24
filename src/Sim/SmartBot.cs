@@ -225,6 +225,11 @@ public sealed class SmartBot
                 tried.Add((place, _value.Of(With(state, model with { Position = at, Deployed = true }))));
             }
         }
+        // Flanking (U230): the battlefield's edges too.
+        foreach (var place in profile.Gear.HasFlag(Gear.Flanks) ? GearRules.EdgeSpots(state, model.Id).Select(p => new PlaceModel(_seat, model.Id, p)).Where(p => TurnSequence.Check(state, p) is null) : [])
+        {
+            tried.Add((place, _value.Of(With(state, model with { Position = place.At, Deployed = true }))));
+        }
         return Best(tried);
     }
 
@@ -329,6 +334,9 @@ public sealed class SmartBot
             // Once a match: kept for when it brings something into reach, until the match is half over.
             case UseRite { Rite: Rites.WindAmulet }:
                 return 2 * state.Turn > state.FinalTurn ? 0.04 : -0.06;
+            // Only a friend is told to go at once.
+            case TakeSelfAction { Action: SelfActionKind.VoiceOfGod, Target: { } told } when state.FindModel(told)!.Seat != model.Seat:
+                return -1;
             // Weighed with the Dash it is for (Engine).
             case UseRite { Rite: Rites.DieselEngine }:
                 return -1;
@@ -410,7 +418,7 @@ public sealed class SmartBot
         {
             for (var weapon = 0; weapon < Math.Max(1, profile.Weapons(AttackKind.Melee)); weapon++)
             {
-                if (going is null ? !state.Actions.HasFlag(ActionsTaken.Fight) : going.Weapon == weapon)
+                if (going is null ? !ActionLimits.FightTaken(state, model.Id, weapon) : going.Weapon == weapon)
                 {
                     yield return new FightModel(_seat, model.Id, target.Id) { Weapon = weapon };
                 }
@@ -481,6 +489,13 @@ public sealed class SmartBot
         if (profile.CallOfTheFlesh)
         {
             yield return new CastHex(_seat, model.Id, SpellKind.CallOfTheFlesh, model.Id, 2);
+        }
+        if (profile.Perks.HasFlag(Perks.Gluttonous))
+        {
+            foreach (var spell in state.Models.Where(m => m.Seat != _seat && m.Position is not null).SelectMany(m => state.Setup.ProfileOf(m.Id)!.KitPieces().Select(k => new CastHex(_seat, model.Id, SpellKind.UncaringGluttony, m.Id, 2) { Piece = k.Id })).Where(c => TurnSequence.Check(state, c) is null))
+            {
+                yield return spell;
+            }
         }
         if (!profile.LightOfSamael && !profile.CovetedPosition && !profile.StealsMarkers)
         {

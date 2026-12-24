@@ -45,7 +45,7 @@ internal static class Flight
         return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { Facing = landed.Spine };
     }
 
-    // Oval bases (U220): it lands pointing the way it flew, or the nearest way it fits there.
+    // Oval bases (U235): it lands pointing the way it flew, or the nearest way it fits there.
     internal static Point2? Facing(Battlefield field, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyCollection<ModelBody> others) =>
         Headings.Settle(field, Landed(field, mover, path[^1]), Headings.Along(path[^2], path[^1], mover.HalfSpine, mover.Spine!.Value), others).Spine;
 
@@ -113,7 +113,7 @@ internal static class Flight
     {
         if (mover.IsOval || target.IsOval)
         {
-            // Oval bases (U220): the places round the target where the bases just touch, nearest first.
+            // Oval bases (U235): the places round the target where the bases just touch, nearest first.
             foreach (var at in Enumerable.Range(0, Charging.Contacts)
                 .Select(j => Charging.RingPoint(target.Centre, Headings.FirstClear(mover, target, mover.Centre, d => Charging.RingPoint(target.Centre, d, j)), j))
                 .OrderBy(p => ExactMath.DistanceSquared(p, mover.Centre)))

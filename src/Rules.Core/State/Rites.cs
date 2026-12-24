@@ -31,6 +31,28 @@ public enum Rites
     HoldFire = 1 << 13,
     Overdrive = 1 << 14,
     SelfSacrifice = 1 << 15,
+
+    // Rolled too: a Torture Instrument (U210), a Sarcophagus Mine (U211).
+    Torture = 1 << 16,
+    TriggerMine = 1 << 17,
+
+    // Rolled: a Winged Barricade set up in the match (U216). Not rolled: a Golden Calf Altar set down (U217), Explosive Charges
+    // set off (U218), a Wall-Shard Kalkan's push (U219, with a Target).
+    SetBarricade = 1 << 18,
+    PlaceAltar = 1 << 19,
+    Detonate = 1 << 20,
+    Shove = 1 << 21,
+
+    // Rolled: Ammunition Sacrament (U223), Medicine (U224), Voice of God (U225), Goetic Portal (U226). Not rolled: Faithful Followers
+    // (U227): a friend within 1" activates straight after it, or it straight after the friend.
+    Sacrament = 1 << 22,
+    Medicine = 1 << 23,
+    VoiceOfGod = 1 << 24,
+    GoeticPortal = 1 << 25,
+    Together = 1 << 26,
+
+    // Mercy Dog: a Down friend within 1" comes along with its Move, at half Movement.
+    Drag = 1 << 27,
 }
 
 // Rules 1.1 (U204): what the active model's Movement has gained or lost for this activation, and an engine it has fired.

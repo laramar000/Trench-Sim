@@ -123,7 +123,7 @@ public class AllFactionsSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         }
         Assert.True(failures.Count == 0, string.Join("\n", failures));
         Assert.Equal(108, matches);
-        // Every unit of every faction plays (U220: the ones on oval bases too).
+        // Every unit of every faction plays (U235: the ones on oval bases too).
         Assert.Empty(unplayed);
     }
     // U171: the same rosters on the Great War map, one match per pair of factions: each ends, no Morale Check is taken,

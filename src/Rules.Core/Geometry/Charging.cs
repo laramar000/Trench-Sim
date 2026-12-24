@@ -153,7 +153,7 @@ public static class Charging
     // U124: a carry-on starts only from a charge that ended in contact: within this many thousandths of touching (U47
     // finishes about 0.002" away).
     private const long CarryOnContact = 4;
-    // An oval charger (U220) slides round in 128 straight steps with its side to the target: still in contact this near.
+    // An oval charger (U235) slides round in 128 straight steps with its side to the target: still in contact this near.
     private static readonly Length SlideContact = Length.FromThousandths(50);
 
     // 1 / cos(pi / 32) is 1.0048386; this is a little more, so the polygon's edges stay outside the circle.
@@ -253,7 +253,7 @@ public static class Charging
             _oval = mover.IsOval || target.IsOval;
         }
 
-        // Oval bases (U220): one of the two is oval. An oval charger points along each leg, so it meets its target nose first.
+        // Oval bases (U235): one of the two is oval. An oval charger points along each leg, so it meets its target nose first.
         private readonly bool _oval;
 
         private ModelBody Mover(Point2 a, Point2 b) =>
@@ -737,7 +737,7 @@ public static class Charging
             // A ring just far enough out that the chord between two neighbouring points (2.8125 degrees apart) stays clear
             // of the target's base, after rounding the points to the lattice.
             var radius = sum + (sum * 302 + 999_999) / 1_000_000 + 2;
-            // Round an oval target the ring follows its outline; an oval charger goes round side on (U220).
+            // Round an oval target the ring follows its outline; an oval charger goes round side on (U235).
             Point2 Ring(int j) => RingPoint(_target.Centre, !_target.IsOval ? radius
                 : Headings.FirstClear(new ModelBody(_mover.Id, _mover.Centre, Length.FromThousandths(radius + 4) - _target.Cap), _target, _target.Centre, d => RingPoint(_target.Centre, d, j)), j);
             var end = plan.Path[^1];
@@ -901,7 +901,7 @@ public static class Charging
             var reach = mover.Radius + target.Radius;
             if (mover.IsOval || target.IsOval)
             {
-                // Oval bases (U220): the same two distances with the charger's base pointing along the line, where the gap to
+                // Oval bases (U235): the same two distances with the charger's base pointing along the line, where the gap to
                 // the target only falls too.
                 var nose = mover.Spine is { } now ? mover with { Spine = Headings.Along(mover.Centre, target.Centre, mover.HalfSpine, now) } : mover;
                 long First(long to, Length gap, bool strict)

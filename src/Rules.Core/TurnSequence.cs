@@ -108,6 +108,11 @@ public static partial class TurnSequence
                         {
                             commands.AddRange(new[] { false, true }.Select(dash => new VanishModel(activeSeat, active2, dash)).Where(c => Validate(state, c) is null));
                         }
+                        // Rules 1.1 Court variant spells (U166 on): each hex at each model it can be cast at.
+                        if (state.Setup!.Scenario is not null)
+                        {
+                            commands.AddRange(state.Models.SelectMany(m => Activation.Hexes(state, active2, m)).Where(c => Validate(state, c) is null));
+                        }
                         commands.Add(new EndActivation(activeSeat));
                     }
                     else if (TurnRules.NextActivator(state) is { } next)
@@ -224,6 +229,9 @@ public static partial class TurnSequence
                 break;
             case DecisionKind.PlaceCrater:
                 commands.AddRange(Scenarios.HuntForHeroes.CraterPoints(state).Take(8).Select(at => new PlaceCrater(pending.Seat, at)));
+                break;
+            case DecisionKind.Gear:
+                commands.AddRange(GearRules.Commands(state, pending.Seat));
                 break;
             case DecisionKind.PlaceShrine:
                 if (Reducer.ShrineOwed(state) is { } shrineOwner)
@@ -346,7 +354,7 @@ public static partial class TurnSequence
         {
             return ValidateSpend(state, spend);
         }
-        if (command is FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend or NameSplitTarget or DeclineSplit or SplitThroughTime)
+        if (command is UseGear or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ScatterAttack or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or InvokeSerpentMoon or OrderFiend or NameSplitTarget or DeclineSplit or SplitThroughTime)
         {
             return ValidateChoice(state, command);
         }
@@ -563,7 +571,7 @@ public static partial class TurnSequence
         }
         return model.ActivatedThisTurn
             ? new(ReasonCode.ModelAlreadyActivated, "That model has already activated this turn.", RefActivation)
-            : TurnRules.MayActivate(state, model) ? null : new(ReasonCode.NotACandidate, $"Hold Your Fire!: {state.Called} must activate next.", RiteRules.Ref);
+            : TurnRules.MayActivate(state, model) ? null : new(ReasonCode.NotACandidate, $"{state.Called} must activate next.", RiteRules.Ref);
     }
 
     // Rules 1.1 (U153): what a commanded Chain Fiend's player may send: the commanded ACTION by the Fiend, or EndActivation
@@ -628,7 +636,7 @@ public static partial class TurnSequence
     // looked at, whatever the phase.
     private static bool IsKnown(Command command) => command is StartMatch or ChooseDeploymentZone or DeployModel or ChooseFirstActivation
         or ActivateModel or EndActivation or ResolveFailedMorale or ChooseMoraleOrder or PlaceModel or MoveModel or DashModel or Shoot
-        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or PlaceShrine or PlaceCrater or PlaceTerrain or FinishTerrain or AttackShrine or UseRite or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
+        or ShootPoint or SpendMarkers or ChargeModel or RetreatModel or FightModel or FreeFight or DeclineFreeFights or ChooseFriendlyTarget or ChooseAttacker or LayMines or GivePleasures or UseGear or PlaceShrine or PlaceCrater or PlaceTerrain or FinishTerrain or AttackShrine or UseRite or StandProud or FallDown or ScatterAttack or TreatModel or TriggerMartyrdom or TakeSelfAction or HandleSamples or HandleCrate or AttackDragon or VanishModel or SplitThroughTime or NameSplitTarget or DeclineSplit or UseTalisman or DeclineTalisman or CarryOnCharge or StopCharge or GuardHit or DeclineGuard or SlipAway or StayPut or ClawStep or HoldClaws or BurstGut or HoldGut or DiveCharge or JumpCharge or CloakInjury or KeepInjury or StandProud or FallDown or VanishTo or SpendBlessings or PullStrings or PervertLaw or CastSpell or DeclineSpell or RainBlood or CastHex or InvokeSerpentMoon or CommandFiend or OrderFiend or ChoosePriority or ChooseMark or ChooseAsset or PlaceCache or Reinforce or AttackCache or PlaceDemo or DetonateDemo or ShootCloud or HandleSamples or HandleCrate or AttackDragon;
 
     // A value outside its enum (a cast number, a damaged message) is never read as one of the real choices.
     private static bool HasUndefinedChoice(Command command) => command switch
@@ -750,7 +758,7 @@ public static partial class TurnSequence
                 ExecuteShootCloud(run, c, dice);
                 break;
             case UseRite c:
-                run.Emit(new RiteUsed(c.Model, c.Rite) { Target = c.Target });
+                run.Emit(GearRules.UseOf(run.State, c.Model, c.Rite, c.Target));
                 if (c.Rite == Rites.HoldFire)
                 {
                     run.Emit(new ActivationEnded(c.Model, ActivationEndReason.Spell));
@@ -777,6 +785,12 @@ public static partial class TurnSequence
             case PlaceCrater c:
                 run.Emit(new CraterPlaced(c.Seat, Scenarios.HuntForHeroes.CraterId(run.State.Craters.Length), c.At, 3 + D3(dice)));
                 break;
+            case UseGear c:
+            {
+                var asked = GearRules.Asked(run.State)!;
+                run.Emit(GearRules.Answered(run.State, asked, c.Use ? new(c.At, c.Target, c.Terrain) : null));
+                break;
+            }
             case PlaceShrine c:
             {
                 var owner = Reducer.ShrineOwed(run.State)!;
@@ -993,9 +1007,23 @@ public static partial class TurnSequence
             return true;
         }
 
+        // Rules 1.1 (U209): battlekit asks its player something.
+        if (GearRules.Asked(s) is { } gear && s.Phase != Phase.Ended)
+        {
+            run.Emit(new DecisionRequested(DecisionKind.Gear, s.FindModel(gear.Model)!.Seat));
+            return true;
+        }
+
         // Rules 1.1 (U164): an enemy ended a move within 3" of a Bursting Gut: its player chooses whether it bursts.
         if (!s.GutsOwed.IsDefaultOrEmpty)
         {
+            // Rules 1.1 (U211): a Sarcophagus Mine its bearer has just triggered.
+            if (s.ActiveModel == s.GutsOwed[0] && s.Actions.HasFlag(ActionsTaken.TriggerMine))
+            {
+                var (hit, close) = Board.MartyrdomHits(s, s.FindModel(s.GutsOwed[0])!);
+                run.Emit(new MartyrdomTriggered(s.GutsOwed[0], hit, close));
+                return true;
+            }
             run.Emit(new DecisionRequested(DecisionKind.Burst, s.FindModel(s.GutsOwed[0])!.Seat));
             return true;
         }
@@ -1074,6 +1102,12 @@ public static partial class TurnSequence
 
     private static bool AdvanceDeployment(Run run, MatchState s, IDiceSource dice)
     {
+        if (GearRules.Preparing(s) is { } preparing)
+        {
+            // Rules 1.1 (U209): what battlekit asks before or during deployment.
+            run.Emit(new DecisionRequested(DecisionKind.Gear, s.FindModel(preparing.Model)!.Seat));
+            return true;
+        }
         if (Reducer.ShrineOwed(s) is { } shrineOwner)
         {
             // Rules 1.1 Field Shrine (U189): after the model is deployed, its player may set up its shrine.

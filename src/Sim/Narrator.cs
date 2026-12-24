@@ -46,7 +46,7 @@ public static class Narrator
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
         RiteUsed r => $"  {r.Model} {Rite(r)}.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
-        CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
+        CannonPushed c => c.To is { } to ? $"  {c.Model} is driven {c.Die}\" back, to {to}." : $"  {c.Model} cannot be driven back.",
         TerrainBegun t => $"{t.First} places the first piece of terrain.",
         TerrainPlaced t => $"{t.Seat} places {t.Piece}.",
         TerrainFinished t => $"{t.Seat} places no more terrain.",
@@ -55,10 +55,13 @@ public static class Narrator
         ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
+        GearTested g => $"  {Rules.Core.GearWords.Text(g)}.",
+        GearUsed g => $"  {g.Model} {Rules.Core.GearWords.Did(g)}.",
         HatredRolled h => $"  {h.Model} Charge of Hatred roll {h.Check.Dice.Total}: {h.Check.Outcome}{(h.Check.Outcome == SuccessOutcome.Failure ? " (it does not move)" : "")}.",
         LedgeRolled l => $"  {l.Model} tries to hold on: roll {l.Check.Dice.Total}: {l.Check.Outcome}{(l.Check.Outcome != SuccessOutcome.Failure ? " (it stays)" : l.Landing is null ? " (nowhere to fall: it stays)" : " (it Falls)")}.",
         VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
         ModelVanished v => $"  {v.Model} reappears at {v.At} (from {v.From}).",
+        RollForeseen f => $"  {f.Model} rolls {f.Check.Dice.Total}: a Failure (Eye of God may roll it again).",
         InjuryForeseen f => $"  Injury Roll for {f.Target} rolled first: {f.Injury.Total}, {f.Injury.Outcome} (Oracle Beast Cloak may make it No Effect).",
         PuppetRolled p => $"  Puppet Master: {p.Priest} may move {p.Model} up to {p.Die}\" in a straight line.",
         PuppetMoved p => p.At == p.From ? $"  {p.Model} is left where it is." : $"  {p.Model} is moved from {p.From} to {p.At} by the Puppet Master.",
@@ -79,6 +82,7 @@ public static class Narrator
             SpellKind.ExquisitePain => $"  Exquisite Pain: BLOOD MARKERS on {h.Target}.",
             SpellKind.CharmOfAcedia => $"  Charm of Acedia: the first Success Roll of {h.Caster}'s next ACTION is an automatic Success.",
             SpellKind.CallOfTheFlesh => $"  Call of the Flesh: the next enemy model to activate must first Move, Charge or Retreat towards {h.Caster}.",
+            SpellKind.UncaringGluttony => $"  Uncaring Gluttony: {h.Target} plays on without its {h.Piece?.Replace('-', ' ')}.",
             _ => $"  Coveted Position: {h.Caster} and {h.Target} swap places.",
         },
         BloodRained r => $"  Raining Blood: 1 BLOOD MARKER on {string.Join(", ", r.Targets)}{(r.Warded.IsDefaultOrEmpty ? "" : $" (the Sacrificial Lamb keeps it off {string.Join(", ", r.Warded)})")}.",
@@ -189,7 +193,7 @@ public static class Narrator
         SelfActionKind.Arise => "Arise and be Healed!",
         SelfActionKind.AwaySerpents => "Away, Serpents!",
         SelfActionKind.GoeticGaze => "Goetic Gaze",
-        _ => "Laying on of Hands",
+        _ => Rules.Core.GearWords.Action(action)?.Name ?? "Laying on of Hands",
     };
 
     private static string Sampled(SamplesHandled h) => h.Kind switch
@@ -210,7 +214,7 @@ public static class Narrator
         Rites.HoldFire => $"calls Hold Your Fire!: {used.Target} must activate next",
         Rites.Overdrive => "makes ready to fire its weapon harder",
         Rites.SelfSacrifice => "takes 1 Blood Marker to infect the model it hit",
-        _ => "fires up its Holy Diesel Engine",
+        _ => Rules.Core.GearWords.Rite(used) ?? "fires up its Holy Diesel Engine",
     };
 
     private static string SelfActionResult(SelfActionRolled rolled) => rolled.Action switch
@@ -231,6 +235,7 @@ public static class Narrator
         SelfActionKind.Loudspeakers => "its friends within 8\" answer the call",
         SelfActionKind.Hide => "enemies cannot shoot at it or charge it until it moves, charges, retreats or shoots, or an enemy comes within 1.5\" (a BLAST still catches it)",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
+        _ when Rules.Core.GearWords.Done(rolled) is { } done => done,
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };
 

@@ -175,7 +175,7 @@ public static class Mines
         var points = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         points.AddRange(waypoints);
         var reach = (Int128)(mover.Radius + MarkerRadius + TriggerRange).Thousandths;
-        // Oval bases (U220): the way the base points along each leg, as CheckPath turns it (enemies are who it turns for).
+        // Oval bases (U235): the way the base points along each leg, as CheckPath turns it (enemies are who it turns for).
         var ways = Headings.ForLegs(battlefield, mover, points, enemies ?? []);
         ModelBody On(int leg, Point2 at) => mover.IsOval ? mover.At(at) with { Spine = ways[leg - 1] } : mover.At(at);
 

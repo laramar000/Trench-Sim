@@ -56,7 +56,7 @@ oppressive, gothic. Every figure must read first as a silhouette, then by its eq
 - **Catalog:** `client/assets/catalog.json` maps `unit:<model name>` to a file. A model with no entry is drawn as the
   plain cylinder. High-contrast mode always draws the plain shapes.
 - **Bases (rules data, `baseMm` in content/roster):** 25, 32, 40, 50 and 60 mm round, and 30 x 60 mm oval (it points
-  the way the model last moved, U220; a figure on one is modelled along its length). A figure's footprint, weapons included, must fit inside its base: a 25 mm base is
+  the way the model last moved, U235; a figure on one is modelled along its length). A figure's footprint, weapons included, must fit inside its base: a 25 mm base is
   0.984" across, so a 1.2" infantry figure may be at most about 0.95" wide.
 
 ## 3. Size classes and budgets

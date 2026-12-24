@@ -90,34 +90,7 @@ public static class Activation
             {
                 attacks.Add(new RainBlood(seat, active, [other.Id]));
             }
-            // Rules 1.1 Court variant spells (U166): each hex at the model, at its cheapest cost.
-            if (profile.StealsMarkers && other.Id != active)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id));
-                attacks.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id, Blessing: true));
-            }
-            if (profile.ExquisitePain && other.Id != active)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id));
-                attacks.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id, 2));
-            }
-            // Rules 1.1 (U184, U187): cast on the caster itself, once (not per target).
-            if (profile.CharmOfAcedia && other.Id == active)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.CharmOfAcedia, active));
-            }
-            if (profile.CallOfTheFlesh && other.Id == active)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.CallOfTheFlesh, active, 2));
-            }
-            if (profile.LightOfSamael && other.Seat != seat)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.LightOfSamael, other.Id, 2));
-            }
-            if (profile.CovetedPosition && other.Id != active)
-            {
-                attacks.Add(new CastHex(seat, active, SpellKind.CovetedPosition, other.Id, 2));
-            }
+            attacks.AddRange(Hexes(state, active, other));
             // Roster stage R5j (U115): the Trigger Martyrdom Device ACTION (once, not per target).
             if ((profile.Martyrdom || profile.BurstingGut) && other.Id == active)
             {
@@ -188,5 +161,46 @@ public static class Activation
         }
         // Rules 1.1 (U204, U205).
         return !RiteRules.Open(state, seat, active).Any();
+    }
+
+    // Every hex the caster has, at that model (at the caster itself for those with no target), whether or not the rules allow it now.
+    internal static IReadOnlyList<CastHex> Hexes(MatchState state, ModelId active, ModelState other)
+    {
+        var profile = state.Setup!.ProfileOf(active)!;
+        var seat = state.FindModel(active)!.Seat;
+        var hexes = new List<CastHex>();
+        // Rules 1.1 Court variant spells (U166): each hex at the model, at its cheapest cost.
+        if (profile.StealsMarkers && other.Id != active)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id));
+            hexes.Add(new CastHex(seat, active, SpellKind.WhatIsYours, other.Id, Blessing: true));
+        }
+        if (profile.ExquisitePain && other.Id != active)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id));
+            hexes.Add(new CastHex(seat, active, SpellKind.ExquisitePain, other.Id, 2));
+        }
+        // Rules 1.1 (U184, U187): cast on the caster itself, once (not per target).
+        if (profile.CharmOfAcedia && other.Id == active)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.CharmOfAcedia, active));
+        }
+        if (profile.CallOfTheFlesh && other.Id == active)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.CallOfTheFlesh, active, 2));
+        }
+        if (profile.Perks.HasFlag(Perks.Gluttonous) && other.Seat != seat)
+        {
+            hexes.AddRange(state.Setup!.ProfileOf(other.Id)!.KitPieces().Select(k => new CastHex(seat, active, SpellKind.UncaringGluttony, other.Id, 2) { Piece = k.Id }));
+        }
+        if (profile.LightOfSamael && other.Seat != seat)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.LightOfSamael, other.Id, 2));
+        }
+        if (profile.CovetedPosition && other.Id != active)
+        {
+            hexes.Add(new CastHex(seat, active, SpellKind.CovetedPosition, other.Id, 2));
+        }
+        return hexes;
     }
 }

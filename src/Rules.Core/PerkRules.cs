@@ -98,7 +98,7 @@ public static class PerkRules
             parts.Add(new("Tapeworm Throng", -1));
         }
         if (!ranged && shooter.Perks.HasFlag(Perks.Chewa) && Math.Min(MostChewa, state.Models.Count(m => m.Seat == attacker.Seat && m.Id != attacker.Id && m.Status != ModelStatus.OutOfAction
-                && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(friend, to, Touch))) is > 0 and var beside)
+                && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(friend, to, Touch) && !Shunned(state, m))) is > 0 and var beside)
         {
             parts.Add(new("Chewa", beside));
         }
@@ -219,11 +219,12 @@ public static class PerkRules
     internal static ModelProfile Situational(MatchState state, RollInProgress progress, ModelProfile armed)
     {
         var keywords = armed.AttackKeywords(progress.Kind);
-        if ((keywords & (ModelProfile.SituationalKeywords | WeaponKeywords.Pistol)) == 0 && !(progress.Kind == AttackKind.Melee && progress.Target is { } bird && Has(state, bird, Perks.BirdWarded)))
+        var geared = keywords.HasFlag(WeaponKeywords.Geared) ? GearRules.Keywords(state, progress) : WeaponKeywords.None;
+        if (geared == WeaponKeywords.None && (keywords & (ModelProfile.SituationalKeywords | WeaponKeywords.Pistol)) == 0 && !(progress.Kind == AttackKind.Melee && progress.Target is { } bird && Has(state, bird, Perks.BirdWarded)))
         {
             return armed;
         }
-        var more = WeaponKeywords.None;
+        var more = geared;
         if (progress.Critical && keywords.HasFlag(WeaponKeywords.CriticalPierces))
         {
             more |= WeaponKeywords.IgnoreArmour;
@@ -478,6 +479,11 @@ public static class PerkRules
         return null;
     }
 
+    // Aura of Sin: within 6" of an enemy with it the model is no friend to its side's abilities.
+    internal static bool Shunned(MatchState state, ModelState model) => Any(state, Perks.SinAura) && EnemyWithin(state, model, Perks.SinAura, SinReach);
+
+    private static readonly Length SinReach = Length.FromInches(6);
+
     // ---- Morale ----
 
     internal static int SteadyDice(MatchState state, Seat seat) =>
@@ -683,8 +689,8 @@ public static class PerkRules
             RollStage.FightRoll => HitParts(next, p.Actor, p.Target, AttackKind.Melee, p.Weapon).Concat(p.OffHand ? OffHandParts(next, p.Actor, p.Weapon) : []),
             RollStage.DashRoll => RollParts(next, p.Actor, plain: false).Concat(DashParts(next, p.Actor)),
             RollStage.SelfRoll when RiteRules.Penalty(next, p.SelfAction, p.Target) is > 0 and var harder => RollParts(next, p.Actor, plain: true).Append(new("a base of 40 mm or larger", -harder)),
-            RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => RollParts(next, p.Actor, plain: true),
-            RollStage.InjuryRoll when p.Target is { } target && !(p.Martyrdom && target == p.Actor) => InjuryParts(next, p.Actor, target, p.Kind, p.Martyrdom && !p.Gut ? null : Reducer.AttackProfile(next, p)),
+            RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll => RollParts(next, p.Actor, plain: true),
+            RollStage.InjuryRoll when p.Target is { } target && !p.Wears(target) => InjuryParts(next, p.Actor, target, p.Kind, p.Martyrdom && !p.Gut ? null : Reducer.AttackProfile(next, p)),
             _ => null,
         };
         var sum = dice?.Sum(d => d.Value) ?? 0;

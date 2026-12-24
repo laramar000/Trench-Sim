@@ -41,6 +41,7 @@ public enum DecisionKind
     SplitPlace,                // a Temporal Assassin's first Fight is over: where it reappears by its second target (rules 1.1, U149)
     TooProud,                  // a model with Too Proud to Fall is about to be taken Down: cast it to stay standing (rules 1.1, U181)
     ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
+    Gear,                      // battlekit or an ability asks its player whether, where or on whom it is used (rules 1.1, U209)
     PlaceShrine,               // a model with a Field Shrine has deployed: where its shrine goes, if anywhere (rules 1.1, U189)
     PlaceCrater,               // Hunt for Heroes Deep Craters: where this seat places the next Crater Marker (U191)
     PlaceTerrain,              // before the match: this seat places a piece of the terrain, or stops (U199)
@@ -77,7 +78,11 @@ public sealed record SeatState(
     bool HuntPicked = false,
     int MarkCount = 0,
     ImmutableArray<ModelId> Marks = default,
-    ModelId? Asset = null);
+    ModelId? Asset = null)
+{
+    // Whip of God (U233): +DICE to the next Morale Check.
+    public int MoraleDice { get; init; }
+}
 
 // The result of a roll-off, kept until the event it decides has used it: the zone choice, the deployment order or
 // the Initiative. The winner is worked out from the recorded dice, never taken from the event.
@@ -138,6 +143,17 @@ public enum ActionsTaken : long
     BlessedPsalm = 1L << 48,
     BreakVessel = 1L << 49,
     Word = 1L << 50,
+    TriggerMine = 1L << 51,  // U211
+    SetBarricade = 1L << 52, // U216
+    PlaceAltar = 1L << 53,   // U217
+    Gluttony = 1L << 55,     // U220
+    FoughtFirst = 1L << 56,  // U222: an Annihilator's Fight with its first Melee Weapon, with its second
+    FoughtSecond = 1L << 57,
+    Sacrament = 1L << 58,    // U223
+    Medicine = 1L << 59,     // U224
+    VoiceOfGod = 1L << 60,   // U225
+    GoeticPortal = 1L << 61, // U226
+    SetOff = 1L << 54,       // U218: no ACTION, but something the model has done
 }
 
 public enum RollStage
@@ -160,6 +176,7 @@ public enum RollStage
     Scatter,     // a SCATTER attack missed: the opponent picks where it lands, or it is a miss after all (roster stage R4c)
     ChargeCarryOn, // the charge stopped in contact and may carry on (p. 37, U124); DashPath holds the legs, its player chooses
     DiveRoll,    // the Risky Success Roll of a Diving Charge (U173); the charge move follows
+    GearRoll,    // rules 1.1 (U208): a Success Roll a piece of battlekit asks for (RollInProgress.Gear)
     HatredRoll,  // rules 1.1 Charge of Hatred (U183): the Risky Success Roll before a charge not at the nearest enemy in sight
 }
 
@@ -197,6 +214,17 @@ public enum SelfActionKind
     Arise,
     AwaySerpents,
     GoeticGaze,
+    Torture,           // rules 1.1 (U210): instead of a Fight, on a friend within 1"
+    TriggerMine,       // rules 1.1 (U211): the Sarcophagus Mine, with no Target
+    SetBarricade,      // rules 1.1 (U216): a Combat Deployment, with no Target
+    SacramentHit,      // rules 1.1 (U223): Ammunition Sacrament's three gifts to a Target within 1"
+    SacramentBurst,
+    SacramentWound,
+    Medicine,          // rules 1.1 (U224): Medicine's three uses: 2 BLOOD MARKERS off the Target, 1 INFECTION MARKER off it, or it stands up
+    Cure,
+    Revive,
+    VoiceOfGod,        // rules 1.1 (U225): the Target activates next, at once
+    GoeticPortal,      // rules 1.1 (U226), with no Target
 }
 
 public enum AttackKind
@@ -257,7 +285,12 @@ public sealed record RollInProgress(
     bool Diving = false,    // U173: it is one
     bool DiveFailed = false, // U173: its Risky Success Roll failed
     bool DiveAttack = false, // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
-    bool SplitAsked = false); // U149: the Temporal Assassin's player was asked whether it splits through time
+    bool SplitAsked = false, // U149: the Temporal Assassin's player was asked whether it splits through time
+    Gear Gear = Gear.None)  // U208: what a GearRoll is for; U218: what a Martyrdom roll of battlekit is about
+{
+    // The bearer of a device that goes off, whose own roll is 4D6 added together.
+    public bool Wears(ModelId model) => Martyrdom && Gear == Gear.None && model == Actor;
+}
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -304,6 +337,7 @@ public enum SpellKind
     LightOfSamael, // rules 1.1 Pride (U182)
     CharmOfAcedia, // rules 1.1 Sloth (U184)
     CallOfTheFlesh, // rules 1.1 Lust (U187)
+    UncaringGluttony, // rules 1.1 Gluttony (U220)
 }
 
 // Rules 1.1 (U153): the Slavemaster's commands to a Chain Fiend.
@@ -366,7 +400,7 @@ public sealed record MineStop(
 
 // The whole match at one moment. Immutable: only Reducer.Apply produces a new one, one event at a time.
 // ImmutableArray fields compare by reference, so compare states by StateHash, not by ==.
-public sealed record MatchState
+public sealed partial record MatchState
 {
     public static MatchState None { get; } = new();
 
@@ -494,6 +528,21 @@ public sealed record MatchState
     // Hold Your Fire! (U207): the model its player must activate next, while it can be activated.
     public ModelId? Called { get; init; }
 
+    // Voice of God (U225), Faithful Followers (U227): Called activates at once, whoever's turn it would be.
+    public bool CalledNow { get; init; }
+
+    // Broken on the Wheel (U231): the walkers changed by it, as they were.
+    public ImmutableArray<SetupModel> Wheeled { get; init; } = [];
+
+    // Mercy Dog (U234): the Down friend the active model drags.
+    public ModelId? Dragging { get; init; }
+
+    // Eye of God (U228): the failed roll being asked about, or already kept or to be made again.
+    public EyeRoll? EyeRoll { get; init; }
+
+    // Faithful Followers (U227): the friend that activates as soon as the active model's activation ends.
+    public ModelId? Together { get; init; }
+
     // Rules 1.1 (U204): the quarters of the battlefield swathed in smoke, bits 1 to 8 (west or east, south or north).
     public int SmokeQuarters { get; init; }
 
@@ -538,6 +587,16 @@ public sealed record MatchState
     // makes its ledge Success Roll next. LedgeFall: a model that failed it and dropped 3" or more, whose Fall's Injury
     // Roll comes next.
     public ImmutableArray<LedgeOwed> LedgesOwed { get; init; } = [];
+
+    // Rules 1.1 (U208): the rolls battlekit still asks for, in order.
+    public ImmutableArray<GearCheck> GearChecks { get; init; } = [];
+
+    // Rules 1.1 (U215): the shot that waits for its target's Plague Shield roll. Hashed when set.
+    public RollInProgress? HeldShot { get; init; }
+
+    // Rules 1.1 (U209): the questions it still asks, in order; and the ones asked once a match that have been.
+    public ImmutableArray<GearChoice> GearChoices { get; init; } = [];
+    public ImmutableArray<GearCheck> GearAsked { get; init; } = [];
 
     public LedgeFall? LedgeFall { get; init; }
 

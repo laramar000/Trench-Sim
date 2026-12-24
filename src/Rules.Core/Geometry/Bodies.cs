@@ -37,7 +37,7 @@ public sealed record ModelBody
     public Length Rise { get; init; }
     public bool Under { get; init; }
 
-    // Oval bases (U220): the offset from the centre to the front end of the base's spine; null for a round base. The base is
+    // Oval bases (U235): the offset from the centre to the front end of the base's spine; null for a round base. The base is
     // everything within Cap of the spine, so it is Longest from the centre at its two ends.
     public Point2? Spine
     {
@@ -187,7 +187,7 @@ public static class Measure
         }
         // Horizontal gap h = max(0, c - R) with c the centres' distance and R the two radii; within when h^2 + dz^2 <= d^2,
         // that is c <= R + s with s^2 = d^2 - dz^2. Squared without roots: c^2 - R^2 - s^2 <= 2Rs.
-        // With an oval base c is the distance between the spines, whose square is a fraction (U220).
+        // With an oval base c is the distance between the spines, whose square is a fraction (U235).
         var c2 = a.IsOval || b.IsOval ? Convex.DistanceSquared([a.Back, a.Front], [b.Back, b.Front]) : ExactMath.Ratio.Of(ExactMath.DistanceSquared(a.Centre, b.Centre), 1);
         return Slanted(c2, reach.Thousandths, d * d - dz * dz);
     }

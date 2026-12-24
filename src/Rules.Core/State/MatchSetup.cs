@@ -54,7 +54,9 @@ public sealed record MatchSetup
         {
             throw new ArgumentException("Each seat needs at least one model.", nameof(models));
         }
-        Models = list.OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToImmutableArray();
+        // Rules 1.1 (U220): what a model is without each piece of its Equipment is kept only when an enemy may take one away.
+        Models = list.Select(m => m.Profile is { Kit: not null } p && !list.Any(o => o.Seat != m.Seat && o.Profile?.Perks.HasFlag(Perks.Gluttonous) == true) ? m with { Profile = p with { Kit = null } } : m)
+            .OrderBy(m => m.Id.Value, StringComparer.Ordinal).ToImmutableArray();
 
         if (scenario is not null)
         {
@@ -75,7 +77,13 @@ public sealed record MatchSetup
     public int TurnLimit { get; }
     public RulesProfile Profile { get; }
     public ImmutableArray<string> ZoneIds { get; }
-    public ImmutableArray<SetupModel> Models { get; }
+
+    // Rules 1.1 (U209, U213): before deployment a model may be taken from a warband, or changed.
+    public ImmutableArray<SetupModel> Models { get; private init; }
+
+    internal MatchSetup Without(ModelId id) => this with { Models = [.. Models.Where(m => m.Id != id)] };
+
+    internal MatchSetup With(ModelId id, ModelProfile profile) => this with { Models = [.. Models.Select(m => m.Id == id ? m with { Profile = profile } : m)] };
 
     // Null for the geometry-free M2 setups, where positions do not exist and DeployModel only marks a model deployed.
     // The terrain the players place changes it (U199).

@@ -81,6 +81,22 @@ public static class StateHash
         {
             Line(sb, "called", called.Value);
         }
+        if (state.EyeRoll is { } eye)
+        {
+            Line(sb, "eyeRoll", $"{eye.Model.Value}:{string.Join(",", eye.Check.Dice.Rolled)}:{eye.Check.NetDice}:{Bool(eye.Check.Risky)}:{Bool(eye.Again)}");
+        }
+        if (state.CalledNow)
+        {
+            Line(sb, "calledNow", "1");
+        }
+        if (state.Dragging is { } dragged)
+        {
+            Line(sb, "dragging", dragged.Value);
+        }
+        if (state.Together is { } together)
+        {
+            Line(sb, "together", together.Value);
+        }
         if (state.Boost is { } boost)
         {
             Line(sb, "boost", $"{boost.Model.Value}:{boost.What}");
@@ -137,6 +153,40 @@ public static class StateHash
         if (!state.LedgesOwed.IsDefaultOrEmpty)
         {
             Line(sb, "ledgesOwed", string.Join(";", state.LedgesOwed.Select(o => $"{o.Model.Value}>{o.Cause?.Value}{(o.Thrown ? "!" : "")}")));
+        }
+        // Rules 1.1 (U208).
+        if (!state.GearChecks.IsEmpty)
+        {
+            Line(sb, "gearChecks", string.Join(";", state.GearChecks.Select(c => $"{c.Model.Value}:{c.What}:{c.By.Value}")));
+        }
+        if (state.HeldShot is { } held)
+        {
+            Line(sb, "heldShot", $"{held.Stage}:{held.Actor.Value}:{held.Target?.Value}:{held.Weapon}:{held.BonusDice}:{held.PenaltyDice}:{held.InjuryDiceLater}");
+        }
+        if (!state.GearChoices.IsEmpty)
+        {
+            Line(sb, "gearChoices", string.Join(";", state.GearChoices.Select(c => $"{c.Model.Value}:{c.What}:{c.Subject?.Value ?? "-"}:{c.Reach}")));
+        }
+        if (!state.GearAsked.IsEmpty)
+        {
+            Line(sb, "gearAsked", string.Join(";", state.GearAsked.Select(c => $"{c.Model.Value}:{c.What}")));
+        }
+        if (!state.SetPieces.IsEmpty)
+        {
+            Line(sb, "setPieces", string.Join(";", state.SetPieces.Select(p => $"{p.Id}:{p.Seat}:{Point(p.At)}")));
+        }
+        // Where the charges are is one player's secret until they go off: only whose they are is hashed.
+        if (!state.Planted.IsEmpty)
+        {
+            Line(sb, "planted", string.Join(";", state.Planted.Select(p => p.Owner.Value)));
+        }
+        if (!state.Razed.IsEmpty)
+        {
+            Line(sb, "razed", string.Join(";", state.Razed));
+        }
+        if (state.InProgress is { Gear: not Gear.None and var testing })
+        {
+            Line(sb, "gearRoll", testing);
         }
         if (state.LedgeFall is { } ledgeFall)
         {
@@ -382,7 +432,7 @@ public static class StateHash
                 $"checked={Bool(seat.MoraleChecked)}",
                 $"outcome={seat.MoraleOutcome?.ToString() ?? "-"}",
                 $"vp={seat.VictoryPoints}",
-                $"mustFlee={Bool(seat.MustFlee)}"));
+                $"mustFlee={Bool(seat.MustFlee)}") + (seat.MoraleDice == 0 ? "" : $",moraleDice={seat.MoraleDice}"));
         }
 
         foreach (var m in state.Models.OrderBy(m => m.Id.Value, StringComparer.Ordinal))
@@ -395,7 +445,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.Facing is { } facing ? $",facing={Point(facing)}" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.Facing is { } facing ? $",facing={Point(facing)}" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}") + (m.GearOn == Gear.None ? "" : $",gearOn={m.GearOn}"));
         }
         return sb.ToString();
     }
@@ -472,7 +522,7 @@ public static class StateHash
             + (p.MeleeWeaponKeywords == WeaponKeywords.None ? "" : $",meleeWeaponKeywords={p.MeleeWeaponKeywords}")
             // U195: the short side of an oval base, only when present.
             + (p.NarrowRadius is { } narrow ? $",narrow={narrow.Thousandths}" : "")
-            // U220: and its long side.
+            // U235: and its long side.
             + (p.LongRadius is { } length ? $",long={length.Thousandths}" : "")
             // Roster stage R3: second weapons, CLEAVE, BLOCK and IMPERVIOUS, only when present.
             + (p.MeleeWeaponCleave == 0 ? "" : $",meleeWeaponCleave={p.MeleeWeaponCleave}")
@@ -492,6 +542,8 @@ public static class StateHash
             // Rules 1.1 (U200), only when present.
             + (p.Perks == Perks.None ? "" : $",perks={p.Perks}")
             + (p.Rites == Rites.None ? "" : $",rites={p.Rites}")
+            + (p.Gear == Gear.None ? "" : $",gear={p.Gear}")
+            + (p.Kit is null ? "" : $",kit={string.Join("+", p.KitPieces().Select(k => k.Id))}")
             // Roster stage R5c: battlekit that changes Injury Rolls, only when present.
             + (p.InjuryDiceTaken == 0 ? "" : $",injuryDiceTaken={p.InjuryDiceTaken}")
             + (p.MeleeInjuryBonus == 0 ? "" : $",meleeInjuryBonus={p.MeleeInjuryBonus}")

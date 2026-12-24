@@ -19,7 +19,7 @@ internal static class TurnRules
     // neither Down nor Out of Action (U106).
     public static int LeaderDice(MatchState state, Seat seat) =>
         (ModelsOf(state, seat).Any(m => m.Deployed && m.Position is not null && m.Status == ModelStatus.Standing
-            && state.Setup?.ProfileOf(m.Id) is { } p && p.Traits.HasFlag(ModelTraits.Leader)) ? 1 : 0) + PerkRules.SteadyDice(state, seat);
+            && state.Setup?.ProfileOf(m.Id) is { } p && p.Traits.HasFlag(ModelTraits.Leader)) ? 1 : 0) + PerkRules.SteadyDice(state, seat) + state.SeatFor(seat).MoraleDice;
 
     // Models counted for Initiative. Provisional rule R1 chooses between the two chapters (p. 32 / Core p. 14).
     public static int InitiativeCount(MatchState state, Seat seat)
@@ -76,6 +76,10 @@ internal static class TurnRules
         if (state.Phase != Phase.Activation)
         {
             return null;
+        }
+        if (state is { CalledNow: true, Called: { } now } && state.FindModel(now) is { } named && CanActivate(named))
+        {
+            return named.Seat;
         }
         if (state.LastActivator is not { } last)
         {

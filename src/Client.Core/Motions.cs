@@ -25,6 +25,7 @@ public static class Motions
         ChargeMoved { Path.IsEmpty: false } c => new(c.Model, Cut(c.Model, c.Path, after), c.Target, c.Reached && !Halted(c.Model, c.Path, after)),
         ChargeCarriedOn c => new(c.Model, Cut(c.Model, c.Path, after), c.Target),
         RetreatResolved { Moved: true } r => new(r.Model, Cut(r.Model, r.Path, after)),
+        RiteUsed { At: { } at } r => new(r.Model, [TablePoint.Of(at)]),
         MoveResumed { Path.IsEmpty: false } g => new(g.Model, [.. g.Path.Select(TablePoint.Of)]),
         _ => null,
     };

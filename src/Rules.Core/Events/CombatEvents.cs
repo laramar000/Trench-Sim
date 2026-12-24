@@ -768,6 +768,9 @@ public sealed record ClawsHeld(ModelId Model) : GameEvent;
 // InjuryRolled that follows has these dice.
 public sealed record InjuryForeseen(ModelId Target, InjuryRollResult Injury) : GameEvent;
 
+// Rules 1.1 (U228): a failed Success Roll of a model with Eye of God, shown before its player keeps it or rolls again.
+public sealed record RollForeseen(ModelId Model, SuccessRollResult Check) : GameEvent;
+
 // Rules 1.1 (U161): Left-Hand Path is the model's Move ACTION (Dash false) or Dash ACTION; then it reappears From -> At.
 public sealed record VanishDeclared(ModelId Model, bool Dash) : GameEvent;
 public sealed record ModelVanished(ModelId Model, Point2 From, Point2 At) : GameEvent;
@@ -846,6 +849,14 @@ public sealed record ShrinePlaced(ModelId Owner, string Shrine, Point2? At) : Ga
 public sealed record RiteUsed(ModelId Model, Rites Rite) : GameEvent
 {
     public ModelId? Target { get; init; }
+
+    // Rules 1.1 (U218): the terrain piece Explosive Charges bring down.
+    public string? Terrain { get; init; }
+
+    // Rules 1.1 (U219): where a Wall-Shard Kalkan's bearer and the enemy it pushes end, and whether terrain stopped it.
+    public Point2? At { get; init; }
+    public Point2? Pushed { get; init; }
+    public bool Slammed { get; init; }
 }
 
 public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kind, int Weapon, SuccessRollResult Check) : GameEvent
@@ -981,7 +992,11 @@ public sealed record ChargeCompelled(ModelId Model, ModelId Target) : GameEvent;
 // Rules 1.1 Court variant spells (U166): the effect of a CastHex, after its SpellCast. What is Yours is Mine moves one
 // marker (a BLESSING MARKER when Blessing) from Target to Caster; Exquisite Pain puts as many BLOOD MARKERS on Target as
 // SIN MARKERS were paid; Coveted Position swaps the two models' places.
-public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent;
+public sealed record HexTaken(ModelId Caster, SpellKind Spell, ModelId Target, bool Blessing) : GameEvent
+{
+    // Uncaring Gluttony (U220): the piece of its Equipment that is no more use.
+    public string? Piece { get; init; }
+}
 
 // Rules 1.1 Light of Samael (U182): after its SpellCast, an Injury Roll for the enemy model (its armour counts); one
 // on a base of 32 mm or less that stays on the battlefield is driven back a D6" straight away from the caster, stopping

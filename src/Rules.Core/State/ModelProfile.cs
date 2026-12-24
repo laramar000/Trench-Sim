@@ -62,7 +62,7 @@ public sealed record ModelProfile
     public Length BaseRadius { get; }
     public Length RangedRange { get; }
     public int RangedInjuryModifier { get; }
-    public int Armour { get; }
+    public int Armour { get; internal init; }
     public bool HasMeleeWeapon { get; }
     public int MeleeInjuryModifier { get; }
 
@@ -95,7 +95,7 @@ public sealed record ModelProfile
 
     private readonly Length? _narrowRadius;
 
-    // U220: half the long side of an oval base, which is then played as a true oval (NarrowRadius is half its short side, and
+    // U235: half the long side of an oval base, which is then played as a true oval (NarrowRadius is half its short side, and
     // BaseRadius the round base of the same area, for the rules that go by the size of a base); null for a round base, left
     // off the wire and out of the state hash then.
     public Length? LongRadius
@@ -177,7 +177,7 @@ public sealed record ModelProfile
         | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice
         | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses
         | WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges | WeaponKeywords.Snaps | WeaponKeywords.Feeds | WeaponKeywords.Covers
-        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven;
+        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven | WeaponKeywords.Geared | WeaponKeywords.Tortures;
 
     public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
 
@@ -202,6 +202,21 @@ public sealed record ModelProfile
 
     // Rules 1.1 (U204, U205): the ACTIONs of their own they give.
     public Rites Rites { get; init; }
+
+    // Rules 1.1 (U208): what more its battlekit and abilities do.
+    public Gear Gear { get; init; }
+
+    // Rules 1.1 (U220): its Equipment that changes what it does, each with the model as it is without it. Only in a match against
+    // a model with Uncaring Gluttony (MatchSetup leaves it out of any other).
+    public KitPiece? Kit { get; init; }
+
+    public IEnumerable<KitPiece> KitPieces()
+    {
+        for (var piece = Kit; piece is not null; piece = piece.Next)
+        {
+            yield return piece;
+        }
+    }
 
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
@@ -1182,4 +1197,10 @@ public sealed record ModelProfile
     // The injury modifier of the weapon the model makes Melee Attacks with: its Melee Weapon's, else its dual-purpose
     // weapon's own (C19a).
     public int MeleeAttackInjuryModifier => HasMeleeWeapon ? MeleeInjuryModifier : RangedAlsoMelee ? RangedInjuryModifier : 0;
+}
+
+// A chain rather than an array, so two profiles with the same Equipment are equal.
+public sealed record KitPiece(string Id, string Name, ModelProfile Without, KitPiece? Next = null)
+{
+    public static KitPiece? Chain(IEnumerable<KitPiece> pieces) => pieces.Reverse().Aggregate((KitPiece?)null, (next, piece) => piece with { Next = next });
 }

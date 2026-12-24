@@ -149,7 +149,7 @@ public sealed record Footprint
         return true;
     }
 
-    // The same questions for a base of either shape, round or oval (U220).
+    // The same questions for a base of either shape, round or oval (U235).
     internal AreaDecision MoreThanHalfInside(ModelBody body) =>
         body.IsOval ? BaseArea.MoreThanHalfInside(body, Parts) : MoreThanHalfInside(body.Centre, body.Radius);
 

@@ -156,4 +156,13 @@ public enum Perks : long
 
     // Levitate: it climbs and jumps without a roll.
     Levitates = 1L << 57,
+
+    // Uncaring Gluttony (U220): a Cast Spell ACTION, 2 SIN MARKERS: one piece of Equipment of an enemy that has not activated is no more use.
+    Gluttonous = 1L << 58,
+
+    // Annihilator (U222): one Fight ACTION with each Melee Weapon in an activation.
+    Annihilates = 1L << 59,
+
+    // Aura of Sin: enemies within 6" are not friends to their side's abilities.
+    SinAura = 1L << 60,
 }

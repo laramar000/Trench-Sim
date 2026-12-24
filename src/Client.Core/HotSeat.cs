@@ -187,7 +187,7 @@ public sealed class HotSeat : IAsyncDisposable
         ArgumentNullException.ThrowIfNull(state);
         var letter = Words.SeatLetter(shown);
         return state.Pending is { } pending && pending.Seat == shown
-            ? $"SEAT {letter} DECIDES: {Words.Decision(pending.Kind)}"
+            ? $"SEAT {letter} DECIDES: {Words.Decision(state, pending.Kind)}"
             : $"SEAT {letter}: YOUR TURN";
     }
 

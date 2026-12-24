@@ -1,4 +1,4 @@
-// Oval bases on the web page (U220): node tools/web/oval-check.mjs <publish-dir> [screenshot.png]
+// Oval bases on the web page (U235): node tools/web/oval-check.mjs <publish-dir> [screenshot.png]
 // A match between a roster with Plague Hounds and one with a Pit Locust: the scene carries each oval base's outline, the
 // page draws it the way the rules say it points, a click on its nose picks the model, a move's preview shows the base as it
 // will lie, and the base lies so after the move.
@@ -14,7 +14,7 @@ const web = path.resolve(here, '../../web'), publish = path.resolve(process.argv
 execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
 let failures = 0;
 const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
-const port = 5199;
+const port = 5186;   // its own, so another check never answers for it
 const vite = spawn('node', ['node_modules/vite/bin/vite.js', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }

@@ -86,7 +86,7 @@ internal static class BaseArea
         return Decide(lower, upper, r);
     }
 
-    // An oval base (U220). It is the same from both ends, so as for a circle the centre decides when at most one edge line
+    // An oval base (U235). It is the same from both ends, so as for a circle the centre decides when at most one edge line
     // crosses it; at a corner its area is sliced into columns, evaluated in integers, and an area within a thousandth of
     // half the base is too close to call.
     public static AreaDecision MoreThanHalfInside(ModelBody body, IReadOnlyList<Rect> parts)

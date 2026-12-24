@@ -1,6 +1,6 @@
 namespace Rules.Core.Geometry;
 
-// Oval bases (U220). An oval base is played as a capsule of the same length and width: every point within half its short
+// Oval bases (U235). An oval base is played as a capsule of the same length and width: every point within half its short
 // side (Cap) of a straight spine. The spine is kept as the offset from the base's centre to its front end, so the base is
 // the points within Cap of the segment Centre - Spine to Centre + Spine. With that shape every distance is a distance
 // between straight-edged convex shapes, decided exactly in integers. A round base has no spine and never comes here.
@@ -110,7 +110,7 @@ internal static class Convex
     }
 }
 
-// Which way an oval base points (U220). It points along the way it last moved; where its base cannot lie that way (another
+// Which way an oval base points (U235). It points along the way it last moved; where its base cannot lie that way (another
 // base, terrain it cannot stand on, a tower's edge, the edge of the table) it keeps the way it pointed, or else takes the
 // nearest of 128 directions that fits. Turning is free and is only ever part of being moved or set up.
 internal static class Headings

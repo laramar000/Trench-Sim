@@ -378,7 +378,7 @@ public static partial class TurnSequence
         {
             return rejection;
         }
-        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.LightOfSamael or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh))
+        if (c.Spell is not (SpellKind.WhatIsYours or SpellKind.ExquisitePain or SpellKind.CovetedPosition or SpellKind.LightOfSamael or SpellKind.CharmOfAcedia or SpellKind.CallOfTheFlesh or SpellKind.UncaringGluttony))
         {
             return new(ReasonCode.NoSuchAction, "That spell is not cast at a model this way.", Spells.Ref);
         }
@@ -401,7 +401,7 @@ public static partial class TurnSequence
         }
         return c.Blessing && c.Spell != SpellKind.WhatIsYours
             ? new(ReasonCode.NotACandidate, "Only What is Yours is Mine takes a BLESSING MARKER.", Spells.Ref)
-            : Board.HexRefusal(state, caster, c.Spell, c.Target, c.Blessing) is { } why ? new(ReasonCode.NotACandidate, why, Spells.Ref) : null;
+            : Board.HexRefusal(state, caster, c.Spell, c.Target, c.Blessing, c.Piece) is { } why ? new(ReasonCode.NotACandidate, why, Spells.Ref) : null;
     }
 
     // Rules 1.1 (U153): a Slavemaster Cast Spell ACTION, once per activation, on a friendly Chain Fiend within 18".
@@ -445,6 +445,10 @@ public static partial class TurnSequence
     // would hit, for previews and the bot.
     public static (Point2 From, Point2 To)? FlameLineAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
         state.FindModel(attacker) is { } model ? Board.FlameLine(state, model, at, weapon) : null;
+
+    // Rules 1.1 (U213): what a Gas Censer's Cloud of Gas would hit now.
+    public static IReadOnlyList<ModelId> CloudHits(MatchState state, ModelId attacker, int weapon) =>
+        state.FindModel(attacker) is { } model ? GearRules.CloudHits(state, model, weapon) : [];
 
     public static IReadOnlyList<ModelId> FlameHitsAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
         state.FindModel(attacker) is { } model ? Board.FlameHits(state, model, at, weapon) : [];
@@ -507,7 +511,7 @@ public static partial class TurnSequence
     public static bool UnderAt(MatchState state, ModelState model, Point2 at) => Board.UnderAt(state, model, at);
 
     // The model's base there (as it stands, or as it would lie there), on its set-up place, and the way an oval base points
-    // after that move (U220; null for a round one).
+    // after that move (U235; null for a round one).
     public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) => Board.BodyAt(state, model, at);
 
     public static ModelBody SetUpBody(MatchState state, ModelState model, Point2 at) => Board.BodyFor(state, model, at);
@@ -516,6 +520,10 @@ public static partial class TurnSequence
         path.IsDefaultOrEmpty || model.Position is null ? model.Facing : Board.Placed(state, model, path, path[^1]).Facing;
 
     public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
+
+    // The scenario's own table without the pieces Explosive Charges have brought down (U218).
+    public static Battlefield? FieldLeft(MatchState state) => state.Setup?.Scenario is not { } scenario ? null
+        : state.Razed.IsEmpty ? scenario.Battlefield : Board.ScenarioOf(state with { Shrines = [], Craters = [], SetPieces = [], Dragon = null })!.Battlefield;
 
     public static Battlefield? MoveTable(MatchState state, ModelId model) =>
         state.Setup?.Scenario is not null && state.FindModel(model) is { } m ? Board.MoveField(state, m) : null;
@@ -533,6 +541,8 @@ public static partial class TurnSequence
     public static ModelId? PleasureGiver(MatchState state) => Reducer.PleasureGiver(state)?.Id;
 
     // Rules 1.1 Field Shrine (U189): the model whose shrine's place is asked for now, if any.
+    public static GearChoice? GearAsked(MatchState state) => GearRules.Asked(state);
+
     public static ModelId? ShrineOwner(MatchState state) => Reducer.ShrineOwed(state)?.Id;
 
     public static string? HandsRefusal(MatchState state, ModelId model, ModelId target) =>
@@ -609,6 +619,11 @@ public static partial class TurnSequence
         {
             return new(ReasonCode.UnknownModel, "There is no such target.", Board.RefCharge);
         }
+        // Rules 1.1 (U212).
+        if (GearRules.DrawnTo(state, charger!, c.Target) is { } drawn)
+        {
+            return new(ReasonCode.MustCharge, $"Tarnished Armour: it can reach {drawn} with its Movement alone, so it must charge it.", Board.RefCharge);
+        }
         // Rules 1.1 (U129): a charge only an interposing enemy prevents is turned on that enemy (Execute).
         var refusal = Board.AssessCharge(state, charger!, target);
         return refusal is not null && Board.Interposer(state, charger!, target) is not null ? null : refusal;
@@ -663,7 +678,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -696,7 +711,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -794,7 +809,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight))
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon))
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -951,6 +966,7 @@ public static partial class TurnSequence
     {
         var (kind, seat) = command switch
         {
+            UseGear c => (DecisionKind.Gear, c.Seat),
             FreeFight c => (DecisionKind.FreeFight, c.Seat),
             DeclineFreeFights c => (DecisionKind.FreeFight, c.Seat),
             ChooseFriendlyTarget c => (DecisionKind.ChooseFriendlyTarget, c.Seat),
@@ -1000,6 +1016,8 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case UseGear c:
+                return c.Use && GearRules.Refusal(state, GearRules.Asked(state)!, new(c.At, c.Target, c.Terrain)) is { } gearWhy ? new(ReasonCode.InvalidChoice, gearWhy, GearRules.Ref) : null;
             case VanishTo c:
                 return Board.VanishRefusal(state, state.FindModel(state.Vanishing!.Value)!, c.At) is { } vanishWhy
                     ? new(ReasonCode.MoveIllegal, vanishWhy, Spells.Ref) : null;
@@ -1115,7 +1133,7 @@ public static partial class TurnSequence
     internal static int? BloodbathCost(MatchState state)
     {
         if (state.Pending?.Kind != DecisionKind.SpendMarkersOnInjuryRoll || state.InProgress is not { Target: { } id } progress
-            || (progress.Martyrdom && id == progress.Actor) || state.FindModel(id) is not { } target)
+            || progress.Wears(id) || state.FindModel(id) is not { } target)
         {
             return null;
         }
@@ -1368,7 +1386,7 @@ public static partial class TurnSequence
                 break;
             case CastHex c:
                 run.Emit(new SpellCast(c.Caster, c.Spell, c.Cost, Reducer.SinsFor(state, c.Caster, c.Cost)!.Value));
-                run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing));
+                run.Emit(new HexTaken(c.Caster, c.Spell, c.Target, c.Blessing) { Piece = c.Spell == SpellKind.UncaringGluttony ? c.Piece : null });
                 if (c.Spell == SpellKind.CallOfTheFlesh)
                 {
                     // Rules 1.1 (U187): the caster's activation ends at once.
@@ -1443,6 +1461,10 @@ public static partial class TurnSequence
             {
                 // A Dash is always a Risky Success Roll (p. 34); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new DashRolled(progress.Actor, check));
                 // Roster stage R5d (U108): unless the model keeps going after a failed Risky roll.
                 if (run.State.MustEndActivation)
@@ -1456,6 +1478,10 @@ public static partial class TurnSequence
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
                 var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor) || PerkRules.Buzzed(s, actor.Id));
+                if (roll is null)
+                {
+                    return true;
+                }
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1465,6 +1491,10 @@ public static partial class TurnSequence
                 // Roster stage R6e (U121): Laying on of Hands never Risky (1.1, U127); Enforced Orthodoxy stands up the Down
                 // friends within 8", Laying on of Hands removes 1 BLOOD MARKER (3 on a Critical).
                 var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Reducer.SelfActionRisky(s, actor, progress.SelfAction));
+                if (roll is null)
+                {
+                    return true;
+                }
                 var helped = roll.Outcome != SuccessOutcome.Failure;
                 run.Emit(new SelfActionRolled(progress.Actor, progress.SelfAction, roll)
                 {
@@ -1474,6 +1504,11 @@ public static partial class TurnSequence
                         : progress.SelfAction == SelfActionKind.Mend ? Math.Min((dice.RollD6() + 1) / 2, s.FindModel(progress.Target!.Value)!.Markers)
                         : progress.SelfAction == SelfActionKind.Arise ? Math.Min((dice.RollD6() + 1) / 2, RiteRules.Removable(s, actor, s.FindModel(progress.Target!.Value)!)) : 0,
                 });
+                // Rules 1.1 (U225): a heard Voice of God ends the activation.
+                if (helped && progress.SelfAction == SelfActionKind.VoiceOfGod)
+                {
+                    run.Emit(new ActivationEnded(progress.Actor, ActivationEndReason.Spell));
+                }
                 if (run.State.MustEndActivation)
                 {
                     EndForRisky(run, progress.Actor);
@@ -1484,6 +1519,10 @@ public static partial class TurnSequence
             {
                 // Roster stage R5h (U113): a Treat is a Risky Success Roll (p. 84); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 var choice = progress.TreatStandUp ? TreatChoice.StandUp : TreatChoice.RemoveMarker;
                 var treated = check.Outcome != SuccessOutcome.Failure && Reducer.TreatRefusal(s, actor, progress.Target!.Value, choice) is null;
                 run.Emit(new TreatRolled(progress.Actor, progress.Target!.Value, choice, check, treated));
@@ -1510,6 +1549,10 @@ public static partial class TurnSequence
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
                 var check = PerkRules.Floats(s, progress) ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky: true) : Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new SideClimbRolled(progress.Actor, check) { Jump = Board.CheckMove(s, actor, progress.DashPath).Jump is not null });
                 if (run.State.MustEndActivation && run.State.InProgress is null && run.State.JumpFall is null)
                 {
@@ -1537,12 +1580,22 @@ public static partial class TurnSequence
             }
             case RollStage.ShotRoll:
             {
+                // Rules 1.1 (U215): a shot that waited for a Plague Shield.
+                if (Reducer.OfferOwed(s) is { } waiting)
+                {
+                    run.Emit(new DecisionRequested(waiting.Kind, waiting.Seat));
+                    return true;
+                }
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = Reducer.AttackProfile(s, progress);
                 var risky = Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged);
                 var check = PerkRules.Burning(s, progress)
                     ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky)
                     : Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice, risky);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1603,6 +1656,11 @@ public static partial class TurnSequence
             {
                 var check = Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice,
                     risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee));
+                if (check is null)
+                {
+                    return true;
+                }
+                check = check with { Lowered = GearRules.Lowers(s, progress) };
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1654,11 +1712,37 @@ public static partial class TurnSequence
             }
             case RollStage.DiveRoll:
                 // U173: a Diving Charge is a Risky Success Roll (p. 41); spent markers are penalty dice.
-                run.Emit(new DiveRolled(progress.Actor, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
+                if (Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true) is { } dived)
+                {
+                    run.Emit(new DiveRolled(progress.Actor, dived));
+                }
                 return true;
+            case RollStage.GearRoll:
+            {
+                // Rules 1.1 (U208): a roll a piece of battlekit asks for.
+                if (Reducer.OfferOwed(s) is { } asked)
+                {
+                    run.Emit(new DecisionRequested(asked.Kind, asked.Seat));
+                    return true;
+                }
+                if (Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: GearRules.IsRisky(progress.Gear) || PerkRules.Buzzed(s, actor.Id)) is not { } tested)
+                {
+                    return true;
+                }
+                run.Emit(new GearTested(progress.Actor, progress.Gear, tested));
+                if (run.State.MustEndActivation)
+                {
+                    EndForRisky(run, progress.Actor);
+                }
+                return true;
+            }
             case RollStage.HatredRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new HatredRolled(progress.Actor, check));
                 if (run.State.MustEndActivation)
                 {
@@ -1699,8 +1783,8 @@ public static partial class TurnSequence
                 // Roster stage R5j (U115): a Martyrdom Device's bearer rolls 4D6 added together.
                 // Rules 1.1 (U159): a roll already shown for Oracle Beast Cloak keeps its dice.
                 var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(PerkRules.SplitsArmour(s, progress) ? new FirstSix(dice) : dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
-                    deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
-                    bloodbath: progress.Bloodbath);
+                    deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Wears(target.Id),
+                    bloodbath: progress.Bloodbath, single: weapon.AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Tortures));
                 if (s.Foreseen is null && injury.Outcome != InjuryOutcome.NoEffect && Reducer.CloakReady(s, target.Id))
                 {
                     run.Emit(new InjuryForeseen(target.Id, injury));
@@ -1966,7 +2050,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -2105,14 +2189,26 @@ public static partial class TurnSequence
     }
 
     // A Success Roll for the model in progress; Charm of Acedia (U184) makes the first of its next ACTION automatic.
-    private static SuccessRollResult Rolled(Run run, ModelId actor, IDiceSource dice, int bonus, int penalty, bool risky)
+    // Rules 1.1 Eye of God (U228): null when a failed roll is first asked about; the stage then comes round again with the answer.
+    private static SuccessRollResult? Rolled(Run run, ModelId actor, IDiceSource dice, int bonus, int penalty, bool risky)
     {
         if (run.State.Charm is { } charm && charm.Model == actor && run.State.ActiveModel == actor)
         {
             run.Emit(new CharmUsed(actor));
             return SuccessRoll.Automatic(bonus, penalty, risky);
         }
-        return SuccessRoll.Roll(dice, bonus, penalty, risky);
+        if (run.State.EyeRoll is { } eye)
+        {
+            return eye.Again ? SuccessRoll.Roll(dice, bonus, penalty, risky) with { Rerolled = true } : eye.Check;
+        }
+        var check = SuccessRoll.Roll(dice, bonus, penalty, risky);
+        if (check.Outcome != SuccessOutcome.Failure || run.State.InProgress is null || !GearRules.Has(run.State, actor, Gear.EyeOfGod))
+        {
+            return check;
+        }
+        run.Emit(new RollForeseen(actor, check));
+        run.Emit(new DecisionRequested(DecisionKind.Gear, run.State.FindModel(actor)!.Seat));
+        return null;
     }
 
     // U191: the Fall of a model pushed into a pit: an Injury Roll with +1 INJURY DICE for every full 3" of the drop.

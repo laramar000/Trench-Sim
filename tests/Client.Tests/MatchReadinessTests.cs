@@ -727,7 +727,7 @@ public class MatchReadinessTests
         Assert.Equal((true, -2), (amalgam.Tramples, amalgam.InjuryDiceTaken));
         Assert.True(Loaded(Of("sultanate", "brazen-bull").MatchCheck()).Tramples);
 
-        // U220: oval bases are played as they are.
+        // U235: oval bases are played as they are.
         Assert.DoesNotContain(Of("cult", "plague-hound").MatchCheck().PlayedWithout, r => r.Contains("oval", StringComparison.Ordinal));
         Assert.DoesNotContain(Of("court", "pit-locust").MatchCheck().PlayedWithout, r => r.Contains("oval", StringComparison.Ordinal));
 
@@ -1034,7 +1034,7 @@ public class MatchReadinessTests
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Field Shrine", StringComparison.Ordinal));
     }
 
-    // Rules 1.1 Court variant powers (U180-U187) are played by name in a match; Uncaring Gluttony is still played without.
+    // Rules 1.1 Court variant powers (U180-U187, U220) are played by name in a match.
     [Fact]
     public void TheCourtsVariantPowersArePlayed()
     {
@@ -1067,7 +1067,21 @@ public class MatchReadinessTests
                 || w.Contains("Body of Gold", StringComparison.Ordinal) || w.Contains("Hatred", StringComparison.Ordinal) || w.Contains("Acedia", StringComparison.Ordinal)
                 || w.Contains("Daemonium", StringComparison.Ordinal) || w.Contains("Call of the Flesh", StringComparison.Ordinal) || w.Contains("Forbidden", StringComparison.Ordinal));
         }
-        Assert.Contains(Variant("dedicated-to-gluttony", "hell-knight", "uncaring-gluttony").PlayedWithout, w => w.Contains("Uncaring Gluttony", StringComparison.Ordinal));
+        var glutton = Variant("dedicated-to-gluttony", "hell-knight", "uncaring-gluttony");
+        Assert.True(Loaded(glutton).Perks.HasFlag(Perks.Gluttonous));
+        Assert.DoesNotContain(glutton.PlayedWithout, w => w.Contains("Uncaring Gluttony", StringComparison.Ordinal));
+    }
+
+    // Rules 1.1 (U220): what a model is without each piece of the Equipment it was given goes with it to the match.
+    [Fact]
+    public void AModelCarriesWhatItIsWithoutItsEquipment()
+    {
+        var medic = Loaded(Principality(("lieutenant", ["bolt-action-rifle", "medi-kit", "gas-mask", "standard-armour"])).MatchCheck());
+        Assert.Equal(["gas-mask", "medi-kit"], medic.KitPieces().Select(k => k.Id).Order());
+        var bare = medic.KitPieces().First(k => k.Id == "medi-kit").Without;
+        Assert.True(medic.Treats && !bare.Treats);
+        Assert.True(bare.Negates == medic.Negates && bare.Armour == medic.Armour && bare.RangedRange == medic.RangedRange && bare.CostDucats == medic.CostDucats);
+        Assert.Null(bare.Kit);
     }
 
     // HELD (p. 55): a Troop Flag takes a hand, so the model carries one 1-handed weapon or a shield.
@@ -1118,13 +1132,13 @@ public class MatchReadinessTests
         Assert.Empty(medic.Refused);
         Assert.True(Loaded(medic).Perks.HasFlag(Perks.Watchful));
         // A piece's own rule the engine does not play is named.
-        Assert.Contains(Of("pilgrims", "castigator", "gas-censer").MatchCheck().PlayedWithout, w => w.Contains("Gas Censer's own rule", StringComparison.Ordinal));
+        Assert.Contains(Of("sultanate", "yuzbasi", "masterwork-jezzail").MatchCheck().PlayedWithout, w => w.Contains("Masterwork Jezzail's own rule", StringComparison.Ordinal));
     }
 
     // Rules 1.1 (U204): battlekit that was refused is played, through a perk or an ACTION of its own.
     [Theory]
     [InlineData("heretics", "heretic-priest", "wind-amulet", Perks.None, Rites.WindAmulet)]
-    [InlineData("heretics", "heretic-priest", "golden-calf-altar", Perks.AltarBearer, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "golden-calf-altar", Perks.AltarBearer, Rites.PlaceAltar)]
     [InlineData("heretics", "heretic-priest", "smokescreen", Perks.Smokescreen, Rites.None)]
     [InlineData("heretics", "heretic-priest", "book-of-battle-prayers", Perks.NoDash, Rites.SpeakBlessing)]
     [InlineData("heretics", "heretic-priest", "homunculus-bird", Perks.BirdWarded, Rites.None)]
@@ -1142,6 +1156,18 @@ public class MatchReadinessTests
         Assert.Equal(rites, profile.Rites);
         var json = ready.ToContentJson("k", "K");
         Assert.Equal(profile, ContentNames.Parse(json).Single().Models[0].Profile);
+    }
+
+    // Rules 1.1 (U208 on): what plays as Gear is no longer named as played without, and travels with the warband.
+    [Theory]
+    [InlineData("heretics", "heretic-priest", "homunculus-bird", Gear.BirdHeld)]
+    [InlineData("heretics", "heretic-priest", "standard-of-greed", Gear.GreedFells)]
+    public void GearIsPlayedInAMatch(string faction, string entry, string kit, Gear gear)
+    {
+        var ready = Of(faction, entry, kit).MatchCheck();
+        Assert.Empty(ready.Refused);
+        Assert.Equal(gear, Loaded(ready).Gear & gear);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains(RosterBuilder.Shipped().Catalogue.Find(kit)!.Name, StringComparison.OrdinalIgnoreCase));
     }
 
     // Rules 1.1 (U207): weapons whose own rule was named as played without.

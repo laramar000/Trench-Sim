@@ -57,8 +57,8 @@ internal static class Board
     // The table as played: the scenario's, with any Field Shrine set up on it (rules 1.1, U189) as Impassable terrain.
     // Hunt for Heroes Deep Craters (U191): and with its pits.
     public static Scenario? ScenarioOf(MatchState state) =>
-        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty && state.Dragon is not { Slain: false } || state.Setup?.Scenario is not { } scenario
-            ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters, state.Dragon is { Slain: false } dragon ? dragon.At : null);
+        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty && state.SetPieces.IsEmpty && state.Razed.IsEmpty && state.Dragon is not { Slain: false } || state.Setup?.Scenario is not { } scenario
+            ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters, state.Dragon is { Slain: false } dragon ? dragon.At : null, state.SetPieces, state.Razed);
 
     private sealed class ShrineCache
     {
@@ -68,20 +68,22 @@ internal static class Board
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scenario, ShrineCache> ShrineTables = new();
 
-    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits, Point2? dragon)
+    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits, Point2? dragon, ImmutableArray<SetPiece> pieces, ImmutableArray<string> razed)
     {
         shrines = shrines.IsDefault ? [] : shrines;
         pits = pits.IsDefault ? [] : pits;
         var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}")) + "|"
             + string.Join(";", pits.Select(p => $"{p.Id}@{p.Centre.X.Thousandths},{p.Centre.Y.Thousandths}:{p.Depth.Thousandths}"))
-            + (dragon is { } d ? $"|{d.X.Thousandths},{d.Y.Thousandths}" : "");
+            + (dragon is { } d ? $"|{d.X.Thousandths},{d.Y.Thousandths}" : "")
+            + (pieces.IsEmpty ? "" : "|+" + string.Join(";", pieces.Select(p => $"{p.Id}@{p.At.X.Thousandths},{p.At.Y.Thousandths}"))) + (razed.IsEmpty ? "" : "|-" + string.Join(";", razed));
         var cache = ShrineTables.GetOrCreateValue(scenario);
         if (cache.Tables.TryGetValue(key, out var built))
         {
             return built;
         }
         var field = scenario.Battlefield;
-        var terrain = field.Terrain.Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
+        // Rules 1.1 (U216-U218): what battlekit has set up, and without what charges have brought down.
+        var terrain = field.Terrain.Where(t => !razed.Contains(t.Id)).Concat(pieces.Select(p => new TerrainBlock(p.Id, Disc(p.At, p.Radius), TerrainProfile.Cover, TerrainKind.Impassable))).Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
         if (dragon is { } at)
         {
             terrain = terrain.Concat(CircleBands(at, Scenarios.DragonHunt.Radius.Thousandths)
@@ -102,7 +104,9 @@ internal static class Board
 
     public const string RefShrine = "1.0.2 p. 82, Field Shrine";
 
-    public static Footprint ShrineFootprint(Point2 at) => CircleBands(at, ShrineRadius.Thousandths).Single();
+    public static Footprint ShrineFootprint(Point2 at) => Disc(at, ShrineRadius);
+
+    internal static Footprint Disc(Point2 at, Length radius) => CircleBands(at, radius.Thousandths).Single();
 
     public static string ShrineId(ModelId owner) => $"shrine-{owner.Value}";
 
@@ -229,7 +233,7 @@ internal static class Board
     internal static ModelBody BodyFor(MatchState state, ModelState model, Point2 at) =>
         SetDown(state, model, ModelBody.Standing(null, model.Id.Value, state.Setup!.ProfileOf(model.Id)!, at, facing: model.Facing));
 
-    // Oval bases (U220): how the base lies where it is set down without walking there. It keeps the way it points if it fits
+    // Oval bases (U235): how the base lies where it is set down without walking there. It keeps the way it points if it fits
     // so, else takes the nearest way that does; a model set up from off the table points at the enemy's deployment zone, or
     // the nearest way to that which keeps it in its own (a reinforcement: in from, or along, the table edge it touches). A
     // round base is returned as it is. Others are the bases in its way (every other one unless given).
@@ -246,7 +250,7 @@ internal static class Board
         }
         var own = state.SeatFor(model.Seat).ZoneId is { } mine ? field.Zone(mine)?.Area : null;
         var enemy = state.SeatFor(model.Seat.Opponent()).ZoneId is { } theirs ? field.Zone(theirs)?.Area.Bounds : null;
-        var wanted = Scenarios.Reinforcements.InwardFrom(field, body) is { } inward && state.Phase != Phase.Deployment ? inward
+        var wanted = Scenarios.Reinforcements.InwardFrom(field, body) is { } inward && (state.Phase != Phase.Deployment || GearRules.Has(state, model.Id, Gear.Flanks)) ? inward
             : Headings.Along(body.Centre, enemy is { } z ? new Point2(Within(body.Centre.X, z.Min.X, z.Max.X), Within(body.Centre.Y, z.Min.Y, z.Max.Y)) : new Point2(Half(field.Width), Half(field.Height)), body.HalfSpine, body.Spine!.Value);
         var inZone = own is null ? null : Headings.Settle(field, body, wanted, others, own.Inside);
         return inZone is not null && own!.Inside(inZone) ? inZone : Headings.Settle(field, body, wanted, others);
@@ -366,7 +370,7 @@ internal static class Board
             return field;
         }
         var slow = new List<Footprint>();
-        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer))))
+        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer) && !m.GearOn.HasFlag(Gear.Altar))))
         {
             var body = BodyOf(state, demon)!;
             foreach (var end in body.IsOval ? new[] { body.Back, body.Front } : [body.Centre])
@@ -374,6 +378,7 @@ internal static class Board
                 slow.AddRange(CircleBands(end, (setup.ProfileOf(demon.Id)!.Daemonium ? DaemoniumReach : AltarReach).Thousandths + body.Cap.Thousandths));
             }
         }
+        slow.AddRange(GearRules.Altars(state, mover.Seat).SelectMany(a => CircleBands(a.At, (AltarReach + a.Radius).Thousandths)));
         return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
     }
 
@@ -425,7 +430,8 @@ internal static class Board
     // Rules 1.1 (U146): and where it first touches a MINED terrain piece, unless it has NEGATE MINED.
     // U172: and where a jump down of 3" or more lands (a Fall).
     public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path, bool falls = true) =>
-        ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
+        falls && PerkRules.Has(state, mover.Id, Perks.Levitates) ? MineStops(state, mover, path, falls: false)
+            : ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
             ? []
             : PerkRules.Has(state, mover.Id, Perks.Flying) ? [.. Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls: false).Where(s => s.At == path[^1])]
             : Mines.Stops(Bridges.TableFor(scenario.Battlefield, body, path), body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));
@@ -445,6 +451,10 @@ internal static class Board
         var body = BodyFor(state, model, at);
         var placed = Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
             forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
+        if (placed.Reason == PlacementRefusal.OutsideZone && GearRules.Outflanks(state, model, at))
+        {
+            placed = PlacementResult.Legal;
+        }
         return placed.Reason is null && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
     }
 
@@ -493,7 +503,7 @@ internal static class Board
             return null;
         }
         var r = tower.Footprint.Bounds;
-        // An oval base (U220) falls to where it fits whichever way it points.
+        // An oval base (U235) falls to where it fits whichever way it points.
         var radius = profile.FarRadius;
         var stands = BodyOf(state, model)!;
         var (wide, tall) = stands.Spine is { } s ? (Abs(s.X) + stands.Cap, Abs(s.Y) + stands.Cap) : (stands.Radius, stands.Radius);
@@ -757,7 +767,8 @@ internal static class Board
 
     // What an attack at a point hits: the Flame Cannon's line (U160), or the blast around the point.
     public static List<ModelId> PointHits(MatchState state, ModelState attacker, Point2 at, int weapon) =>
-        state.Setup!.ProfileOf(attacker.Id)!.Flames(weapon) ? FlameHits(state, attacker, at, weapon) : BlastHitsAt(state, attacker, at, weapon);
+        state.Setup!.ProfileOf(attacker.Id)!.Flames(weapon) ? FlameHits(state, attacker, at, weapon)
+        : GearRules.Clouds(state, attacker.Id, weapon) ? GearRules.CloudHits(state, attacker, weapon) : BlastHitsAt(state, attacker, at, weapon);
 
     // Rules 1.1 (U160): the Flame Cannon's line, aimed at a point: a straight line from the firer's base centre towards
     // the point, reaching the weapon's range beyond the base edge (12"), stopped where it first meets a terrain piece
@@ -956,7 +967,9 @@ internal static class Board
         var profile = owned.Using(AttackKind.Ranged, weapon);
         // Rules 1.1 (U160): the Flame Cannon is aimed at a point too: the point gives the line's direction.
         var flame = owned.Flames(weapon);
-        if (profile.RangedWeaponBlast == 0 && !flame)
+        // Rules 1.1 (U213): a Cloud of Gas is around its own model.
+        var cloud = GearRules.Clouds(state, attacker.Id, weapon);
+        if (profile.RangedWeaponBlast == 0 && !flame && !cloud)
         {
             return Refuse(ReasonCode.NotACandidate, "Only a BLAST weapon (or the Flame Cannon) may be aimed at a point.", RefBlast);
         }
@@ -973,6 +986,12 @@ internal static class Board
         if (!OnBattlefield(battlefield, at))
         {
             return Refuse(ReasonCode.NotACandidate, "The point must be on the battlefield.", RefBlast);
+        }
+        if (cloud)
+        {
+            return at != from.Centre ? Refuse(ReasonCode.NotACandidate, "A Cloud of Gas is around its own model.", RefFlame)
+                : new AttackAssessment(null, "", RefFlame, LongRange: false, InCover: false, CoverTerrainId: null,
+                    AttackerLevel: Elevation.Of(battlefield, from).Level, TargetLevel: ModelLevel.Ground, IntoMelee: false, Elevated: false);
         }
         if (flame)
         {
@@ -1351,7 +1370,7 @@ internal static class Board
     // another model on the battlefield in the caster's sight, friend or foe. What is Yours is Mine needs a marker of the
     // kind taken on it; Coveted Position needs it within 12" and more than 1" from every other model, and both models
     // set up legally at each other's centre (Placement.Check, the other models where they stand).
-    public static string? HexRefusal(MatchState state, ModelState caster, SpellKind spell, ModelId targetId, bool blessing)
+    public static string? HexRefusal(MatchState state, ModelState caster, SpellKind spell, ModelId targetId, bool blessing, string? piece = null)
     {
         var name = Spells.Name(spell);
         if (targetId == caster.Id || state.FindModel(targetId) is not { } target || target.Status == ModelStatus.OutOfAction
@@ -1370,6 +1389,10 @@ internal static class Board
                     : !blessing && Reducer.MarkersLocked(state, target, caster.Seat) ? "A GOLEM's own player cannot remove its BLOOD MARKERS." : null;
             case SpellKind.ExquisitePain:
                 return null;
+            // Rules 1.1 (U220): an enemy that has not activated this Turn.
+            case SpellKind.UncaringGluttony:
+                return target.Seat == caster.Seat || target.ActivatedThisTurn ? "Uncaring Gluttony is aimed at an enemy model that has not activated this Turn."
+                    : !state.Setup!.ProfileOf(targetId)!.KitPieces().Any(k => k.Id == piece) ? $"{targetId} has no such piece of Equipment." : null;
             // Rules 1.1 (U182): an enemy model within 24".
             case SpellKind.LightOfSamael:
                 return target.Seat == caster.Seat ? "Light of Samael is aimed at an enemy model."
@@ -1624,7 +1647,7 @@ internal static class Board
         var distance = state.Setup.ProfileOf(target.Id)!.BaseRadius + profile.BaseRadius + SplitGap;
         for (var i = 0; i < 16; i++)
         {
-            // An oval base (U220): as far out as it fits nose on.
+            // An oval base (U235): as far out as it fits nose on.
             var gap = profile.HalfSpine == Length.Zero && state.Setup.ProfileOf(target.Id)!.HalfSpine == Length.Zero ? distance
                 : Length.FromThousandths(Headings.FirstClear(BodyOf(state, model)!, BodyOf(state, target)!, centre, d => Geometry.Blast.RayPoint(centre, Length.FromThousandths(d), i * 45 / 2))) + SplitGap;
             var at = Geometry.Blast.RayPoint(centre, gap, i * 45 / 2);
@@ -1696,7 +1719,7 @@ internal static class Board
         {
             return null;
         }
-        // An oval base (U220) points along each leg, and may leave the enemy's 1" by turning at the start of one.
+        // An oval base (U235) points along each leg, and may leave the enemy's 1" by turning at the start of one.
         var body = BodyOf(state, mover)!;
         var ways = body.IsOval ? Headings.ForLegs(ScenarioOf(state)!.Battlefield, body, path.Prepend(start).ToArray(), [.. OnTable(state).Where(m => m.Seat != mover.Seat).Select(m => BodyOf(state, m)!)]) : [];
         var near = !body.IsOval || Measure.IsWithin(body, other, EngagementRange);
@@ -1909,7 +1932,8 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoMeleeWeapon, "That model has no second Melee Weapon.");
         }
-        if (target.Seat == attacker.Seat)
+        // Rules 1.1 (U233): a Whip of God may be turned on a friend.
+        if (target.Seat == attacker.Seat && (grind || trample || target.Id == attacker.Id || !GearRules.Has(state, attacker.Id, Gear.Whip) || PerkRules.Shunned(state, target)))
         {
             return Refuse(ReasonCode.TargetNotEnemy, "The target must be an enemy model.");
         }
@@ -1966,6 +1990,8 @@ internal static class Board
         }
         var near = state.Models
             .Where(m => m.Id != bearer.Id && m.Status != ModelStatus.OutOfAction && BodyOf(state, m) is { } to && Measure.IsWithin(from, to, MartyrdomReach))
+            // Rules 1.1 (U211): a Sarcophagus Mine hits only what it can see.
+            .Where(m => !GearRules.Has(state, bearer.Id, Gear.Sarcophagus) || Cover.Of(ScenarioOf(state)!.Battlefield, from, BodyOf(state, m)!).Sight.Visibility != Visibility.None)
             .ToList();
         // Rules 1.1 (U156): a Bursting Gut gives no +1 INJURY DICE within 1".
         var close = state.Setup!.ProfileOf(bearer.Id)!.BurstingGut ? ImmutableArray<ModelId>.Empty

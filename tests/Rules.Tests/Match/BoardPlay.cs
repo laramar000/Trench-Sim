@@ -69,23 +69,50 @@ public sealed class BoardPlay
         return result.Rejection;
     }
 
+    // As ToActivation, with what battlekit asks before or during deployment (rules 1.1, U209) answered by gear (null: not used).
+    public BoardPlay ToActivationAsking(Func<GearChoice, UseGear?> gear, Seat first = Seat.One)
+    {
+        void Loose(Command command)
+        {
+            // The deployment order goes to seat Two, the Initiative to seat One.
+            var result = TurnSequence.Decide(State, command, new FixedDice(State.Phase is Phase.None or Phase.PreGame || State.Models.Any(m => m.Deployed) ? [6, 1] : [5, 2]));
+            Assert.True(result.IsAccepted, result.Rejection?.Text);
+            State = result.State!;
+            Log.AddRange(result.Events);
+            while (State.Pending is { Kind: DecisionKind.Gear } asked)
+            {
+                Loose(gear(TurnSequence.GearAsked(State)!) ?? new UseGear(asked.Seat, false));
+            }
+        }
+        Loose(new StartMatch());
+        Loose(new ChooseDeploymentZone(Seat.One, ClaimNoMansLand.West));
+        while (State.Phase == Phase.Deployment)
+        {
+            var seat = NextDeployer();
+            var next = State.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
+            Loose(new PlaceModel(seat, next.Id, P(seat == Seat.One ? "2" : "34", (3 + 8 * (int.Parse(next.Id.Value[1..]) - 1)).ToString())));
+        }
+        Do(new ChooseFirstActivation(State.Pending!.Seat, first));
+        return this;
+    }
+
     public BoardPlay ToActivation(Seat first = Seat.One)
     {
         Do(new StartMatch(), 6, 1);
         var perSide = State.Models.Count(m => m.Seat == Seat.One);
         Do(new ChooseDeploymentZone(Seat.One, ClaimNoMansLand.West), 5, 2);
         var placed = 0;
-        var total = State.Models.Length;
+        var total = State.Models.Count(m => Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
         while (State.Phase == Phase.Deployment)
         {
             var seat = NextDeployer();
-            var next = State.Models.First(m => m.Seat == seat && !m.Deployed);
+            var next = State.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
             var index = int.Parse(next.Id.Value[1..]);
             var x = seat == Seat.One ? "2" : "34";
             placed++;
             Do(new PlaceModel(seat, next.Id, P(x, (3 + 8 * (index - 1)).ToString())), placed == total ? [6, 1] : []);
         }
-        Do(new ChooseFirstActivation(Seat.One, first));
+        Do(new ChooseFirstActivation(State.Pending!.Seat, first));
         Assert.Equal(Phase.Activation, State.Phase);
         _ = perSide;
         return this;

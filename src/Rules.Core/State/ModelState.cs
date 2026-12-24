@@ -41,8 +41,11 @@ public sealed record ModelState(
     public KitUses KitSpent { get; init; }
     public int LuckSpent { get; init; }
 
-    // The way an oval base points (U220): from its centre to the front end of its spine. Null for a round base.
+    // The way an oval base points (U235): from its centre to the front end of its spine. Null for a round base.
     public Point2? Facing { get; init; }
+
+    // Rules 1.1 (U209): its Gear that is under way or spent in this match.
+    public Gear GearOn { get; init; }
 
     // Under a bridge, not on its deck (U197); false anywhere else.
     public bool Under { get; init; }

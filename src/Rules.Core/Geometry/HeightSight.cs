@@ -357,7 +357,7 @@ public static class HeightSight
         {
             return [target.Centre];
         }
-        // An oval base (U220): the farthest point of the base to that side is the end of the spine on that side and the short
+        // An oval base (U235): the farthest point of the base to that side is the end of the spine on that side and the short
         // half beyond it; as for a round base the point is that share of the way there.
         var k = (Int128)RoundedDiv(target.Cap.Thousandths * SightHeights.SideThousandths, 1000);
         var (sx, sy) = (0L, 0L);

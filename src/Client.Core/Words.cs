@@ -1,3 +1,4 @@
+using Rules.Core;
 using Rules.Core.Commands;
 using Rules.Core.State;
 
@@ -57,6 +58,7 @@ public static class Words
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
         DecisionKind.PlaceTerrain => "place a piece of terrain",
         DecisionKind.PlaceCrater => "place a Crater Marker (not in a deployment zone, 2\" from terrain and models)",
+        DecisionKind.Gear => "answer what the battlekit asks",
         DecisionKind.PlaceShrine => "set up the Field Shrine wholly within your deployment zone, or not at all",
         DecisionKind.ForbiddenPleasures => "pick a friend without DEMONIC to start with 3 Blood Markers (Forbidden Pleasures)",
         DecisionKind.TooProud => "cast Too Proud to Fall (2 Sin) to stay standing, or be taken Down",
@@ -67,11 +69,15 @@ public static class Words
         DecisionKind.SplitTarget => "split through time: name a second target for the charge, or charge as normal",
         DecisionKind.SplitPlace => "choose where the Temporal Assassin reappears, within 1\" of its second target",
         DecisionKind.DivingCharge => "make the charge a Diving Charge (a Risky roll instead of the Fall), or just jump down",
-        DecisionKind.Burst => "burst the Bursting Gut now that an enemy ended a move within 3\", or hold it",
+        DecisionKind.Burst => "detonate now that an enemy ended a move within 3\", or hold",
         DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),
     };
+
+    // The same, saying what battlekit asks (U209).
+    public static string Decision(MatchState state, DecisionKind kind) =>
+        kind == DecisionKind.Gear && TurnSequence.GearAsked(state) is { } asked ? GearWords.Question(asked.What) : Decision(kind);
 
     public static string Outcome(MatchOutcome outcome, Seat? mine)
     {
@@ -128,6 +134,15 @@ public static class Words
             ActionsTaken.BlessedPsalm => "Blessed Psalm",
             ActionsTaken.BreakVessel => "Sin Vessel",
             ActionsTaken.Word => "its own attack ACTION",
+            ActionsTaken.TriggerMine => "Trigger Mine",
+            ActionsTaken.SetBarricade => "Combat Deployment",
+            ActionsTaken.PlaceAltar => "Place Altar",
+            ActionsTaken.SetOff => "Explosive Charges",
+            ActionsTaken.Sacrament => "Ammunition Sacrament",
+            ActionsTaken.VoiceOfGod => "Voice of God",
+            ActionsTaken.GoeticPortal => "Goetic Portal",
+            ActionsTaken.FoughtFirst => "Fight (first weapon)",
+            ActionsTaken.FoughtSecond => "Fight (second weapon)",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
@@ -142,7 +157,7 @@ public static class Words
         Rites.HoldFire => $"calls Hold Your Fire!: {used.Target} must activate next",
         Rites.Overdrive => "makes ready to fire its weapon harder",
         Rites.SelfSacrifice => "takes 1 Blood Marker to infect the model it hit",
-        _ => "fires up its Holy Diesel Engine",
+        _ => Rules.Core.GearWords.Rite(used) ?? "fires up its Holy Diesel Engine",
     };
 
     // From Below (U192): the sample ACTIONS.
@@ -195,7 +210,7 @@ public static class Words
         SelfActionKind.Arise => "Arise and be Healed!",
         SelfActionKind.AwaySerpents => "Away, Serpents!",
         SelfActionKind.GoeticGaze => "Goetic Gaze",
-        _ => "Laying on of Hands",
+        _ => GearWords.Action(action)?.Name ?? "Laying on of Hands",
     };
 
     public static string SelfActionWithArticle(SelfActionKind action) => action switch
@@ -228,7 +243,7 @@ public static class Words
         SelfActionKind.Arise => "HEALS",
         SelfActionKind.AwaySerpents => "REBUKES",
         SelfActionKind.GoeticGaze => "GAZES",
-        _ => "LAYS ON HANDS",
+        _ => GearWords.Action(action)?.Verb ?? "LAYS ON HANDS",
     };
 
     public static (string Pass, string Fail) SelfActionVerdicts(SelfActionKind action) => action switch
@@ -253,7 +268,7 @@ public static class Words
         SelfActionKind.Arise => ("HEALED", "UNHEARD"),
         SelfActionKind.AwaySerpents => ("CAST DOWN", "STANDS FIRM"),
         SelfActionKind.GoeticGaze => ("BLEEDS", "LOOKS AWAY"),
-        _ => ("HANDS LAID", "HANDS FAILED"),
+        _ => GearWords.Action(action) is { } words ? (words.Pass, words.Fail) : ("HANDS LAID", "HANDS FAILED"),
     };
 
     // Hide ACTION (U126): what hiding does.
@@ -282,11 +297,12 @@ public static class Words
         SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved up to a D6\" in a straight line",
         SelfActionKind.Loudspeakers => "its friends within 8\" move up to 3\" at the nearest enemy each can see",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
+        _ when GearWords.Done(rolled) is { } done => done,
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };
 
     // Rules 1.1 Court variant spells (U166): the action bar's button and tip for a hex.
-    public static string Hex(CastHex hex, string target) => hex.Spell switch
+    public static string Hex(CastHex hex, string target, string? piece = null) => hex.Spell switch
     {
         SpellKind.WhatIsYours => $"Take {(hex.Blessing ? "Blessing" : "Blood")} from {target}",
         SpellKind.ExquisitePain => $"Exquisite Pain {target}, {hex.Cost} Sin",
@@ -294,16 +310,18 @@ public static class Words
         SpellKind.LightOfSamael => $"Light of Samael {target}",
         SpellKind.CharmOfAcedia => "Charm of Acedia",
         SpellKind.CallOfTheFlesh => "Call of the Flesh",
+        SpellKind.UncaringGluttony => $"Ruin {target}: {piece}",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };
 
-    public static string HexTip(CastHex hex, string target) => hex.Spell switch
+    public static string HexTip(CastHex hex, string target, string? piece = null) => hex.Spell switch
     {
         SpellKind.WhatIsYours => $"What is Yours is Mine, a spell (1 Sin Marker): move 1 {(hex.Blessing ? "Blessing" : "Blood")} Marker from {target} to the caster.",
         SpellKind.ExquisitePain => $"Exquisite Pain, a spell ({hex.Cost} Sin Marker{(hex.Cost == 1 ? "" : "s")}): {target} gets {hex.Cost} Blood Marker{(hex.Cost == 1 ? "" : "s")}.",
         SpellKind.CovetedPosition => $"Coveted Position, a spell (2 Sin Markers): the caster and {target} swap places.",
         SpellKind.LightOfSamael => $"Light of Samael, a spell (2 Sin Markers): an Injury Roll for {target}; a small model is driven back a D6\".",
         SpellKind.CharmOfAcedia => "Charm of Acedia, a spell (1 Sin Marker): the first Success Roll of this model's next ACTION is an automatic Success.",
+        SpellKind.UncaringGluttony => $"Uncaring Gluttony, a spell (2 Sin Markers): {target} plays on without its {piece}.",
         SpellKind.CallOfTheFlesh => "Call of the Flesh, a spell (2 Sin Markers): this activation ends; the next enemy to activate must first Move, Charge or Retreat towards this model.",
         _ => Rules.Core.Spells.Name(hex.Spell),
     };

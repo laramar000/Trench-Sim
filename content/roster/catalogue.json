@@ -4566,7 +4566,7 @@
     }
    ],
    "rule": {
-    "summary": "Mercenary weapon. Pain Amplifier: a Critical Success needs 1 less per BLOOD MARKER on the target. Inflict Pain: a Critical Success that does not take the target Out of Action drives a target on 40 mm or smaller (not ARTIFICIAL) D3\" away, with free attacks first. Neither rule is played in matches yet.",
+    "summary": "Mercenary weapon. Pain Amplifier: a Critical Success needs 1 less per BLOOD MARKER on the target. Inflict Pain: a Critical Success that does not take the target Out of Action drives a target on 40 mm or smaller (not ARTIFICIAL) D3\" away; the free attacks this gives first are not played.",
     "page": 174
    },
    "source": {

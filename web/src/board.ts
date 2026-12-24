@@ -395,7 +395,7 @@ export class Board {
     for (const c of scene.caches) this.crate(group, c.x, c.y, c.destroyed, `C${c.id.split('-').pop()}${c.destroyed ? ' x' : ''}`);
     for (const r of scene.relics) this.pillar(group, r.x, r.y, 0.7, 0xc9b27a, `R${r.id.split('-').pop()}`);
     for (const s of scene.samples) if (s.count) this.pillar(group, s.x + (s.carried ? 0.6 : 0), s.y, s.carried ? 0.5 : 0.3, s.crate ? 0x9a7a3a : 0x7fbf5a, `${s.crate ? 'Crate' : 'Ichor'}${s.count > 1 || !s.crate ? ` ${s.count}` : ''}`);
-    for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, 1.1, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, 'Shrine');
+    for (const sh of scene.shrines) this.pillar(group, sh.x, sh.y, sh.height, sh.seat === 'one' ? 0x3a4f7a : 0x7a3a34, sh.mark, sh.radius);
     this.links(group, scene);
     this.facings(scene);
     this.units = new Map();
@@ -682,8 +682,8 @@ export class Board {
     this.label(group, text, x, 1.0, z);
   }
 
-  private pillar(group: THREE.Group, x: number, z: number, height: number, colour: number, text: string): void {
-    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, height, 10), new THREE.MeshLambertMaterial({ color: colour }));
+  private pillar(group: THREE.Group, x: number, z: number, height: number, colour: number, text: string, radius = 0.45): void {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius - 0.1, radius, height, 10), new THREE.MeshLambertMaterial({ color: colour }));
     const rise = this.riseAt(x, z);
     mesh.position.set(x, rise + height / 2, z);
     group.add(mesh);

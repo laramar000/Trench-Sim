@@ -9,7 +9,7 @@ using static Rules.Tests.Match.BoardPlay;
 
 namespace Rules.Tests.Match;
 
-// U220: a model on a 30 x 60 mm oval base in play. Everything is measured to its edge, it points the way it last moved and
+// U235: a model on a 30 x 60 mm oval base in play. Everything is measured to its edge, it points the way it last moved and
 // toward the enemy's zone when it is set up, and it turns only as part of being moved.
 public class OvalBaseTests
 {
@@ -35,7 +35,7 @@ public class OvalBaseTests
     private static ModelBody Body(BoardPlay play, ModelId id) => ModelBody.Of(play.State, play.M(id));
 
     [Fact]
-    [Trait("Rule", "U220: at deployment it points toward the enemy's zone, turned to keep it wholly in its own")]
+    [Trait("Rule", "U235: at deployment it points toward the enemy's zone, turned to keep it wholly in its own")]
     public void ItIsSetUpPointingAtTheEnemy()
     {
         var play = Play(Hound, Hound);
@@ -53,7 +53,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: range is measured to the base's edge")]
+    [Trait("Rule", "U235: range is measured to the base's edge")]
     public void RangeRunsToTheNearestEdge()
     {
         // 18" from the round base's edge at 4.5: to 22.5, and the nose is 1.181" from the centre, the side 0.590".
@@ -67,7 +67,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: 1\" of an enemy is measured from the base's edge")]
+    [Trait("Rule", "U235: 1\" of an enemy is measured from the base's edge")]
     public void ItIsInMeleeByItsNose()
     {
         var play = Play(Shooter, Hound);
@@ -83,7 +83,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: a charge ends with the nose in contact")]
+    [Trait("Rule", "U235: a charge ends with the nose in contact")]
     public void AChargeEndsNoseFirst()
     {
         var play = Play(Hound, MeleePlay.Brawler);
@@ -98,7 +98,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: a charge against an oval base goes to its nearest side")]
+    [Trait("Rule", "U235: a charge against an oval base goes to its nearest side")]
     public void AChargeReachesTheSideOfAnOvalBase()
     {
         var play = Play(MeleePlay.Brawler, Hound);
@@ -111,7 +111,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: turning is free and happens with movement only; it is one more thing the state holds")]
+    [Trait("Rule", "U235: turning is free and happens with movement only; it is one more thing the state holds")]
     public void ItTurnsWithItsMoveAndNothingElse()
     {
         var play = Play(Hound, MeleePlay.Brawler);
@@ -128,7 +128,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: a retreat ends clear by the edge of the base as it then lies")]
+    [Trait("Rule", "U235: a retreat ends clear by the edge of the base as it then lies")]
     public void ARetreatEndsMoreThanAnInchFromTheEdge()
     {
         var play = Play(Hound, MeleePlay.Brawler with { MeleeDice = 0 });
@@ -141,7 +141,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "p. 26, U220: more than half the oval base inside holds an objective")]
+    [Trait("Rule", "p. 26, U235: more than half the oval base inside holds an objective")]
     public void AnObjectiveIsHeldByMoreThanHalfTheBase()
     {
         var play = Play(Hound, MeleePlay.Brawler, new TerrainBlock("objective-1", F("16", "16", "20", "20"), TerrainProfile.Low));
@@ -152,7 +152,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U200, U220: an aura reaches to the edge of the base")]
+    [Trait("Rule", "U200, U235: an aura reaches to the edge of the base")]
     public void AnAuraReachesTheNose()
     {
         var play = Play(Hound, MeleePlay.Brawler with { Perks = Perks.Buzzing });
@@ -164,7 +164,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U220: a Flame Cannon's line catches any part of the base")]
+    [Trait("Rule", "U235: a Flame Cannon's line catches any part of the base")]
     public void AFlameLineCatchesTheEndOfABaseAcrossIt()
     {
         var play = Play(Rifleman with { FlameWeapon = 1 }, Hound);
@@ -176,7 +176,7 @@ public class OvalBaseTests
     }
 
     [Fact]
-    [Trait("Rule", "U176, U220: a reinforcement comes in at the table's edge, pointing in, or along it")]
+    [Trait("Rule", "U176, U235: a reinforcement comes in at the table's edge, pointing in, or along it")]
     public void AReinforcementPointsInFromTheEdge()
     {
         var field = Plain().Battlefield;
@@ -184,6 +184,24 @@ public class OvalBaseTests
         Assert.Equal(new Point2(Half, Length.Zero), Reinforcements.InwardFrom(field, At(new Point2(Hound.FarRadius, L("9")))));
         Assert.Equal(new Point2(Length.Zero, Half), Reinforcements.InwardFrom(field, At(new Point2(Hound.SideRadius, L("9")))));
         Assert.Null(Reinforcements.InwardFrom(field, At(P("3", "9"))));
+    }
+
+    // U218, U230: battlekit measures to the edge of the base too.
+    [Fact]
+    public void ChargesAndFlankingGoByTheEdgeOfTheBase()
+    {
+        var play = Play(Hound, MeleePlay.Brawler, Wall("ruin", "16", "16", "18", "20"));
+        Lay(play, A(1), "14.8", "18", along: true);
+        Assert.Contains(A(1), GearRules.BlownUp(play.State, "ruin", A(2)));
+        Lay(play, A(1), "14.8", "18", along: false);
+        Assert.DoesNotContain(A(1), GearRules.BlownUp(play.State, "ruin", A(2)));
+
+        var flanking = new BoardPlay(1, _ => Hound with { Gear = Gear.Flanks }, scenario: Plain());
+        flanking.Do(new StartMatch(), 6, 1);
+        flanking.Do(new ChooseDeploymentZone(Seat.One, "west"), 5, 2);
+        flanking.Refused(new PlaceModel(Seat.One, A(1), P("18", "2")), ReasonCode.PlacementIllegal);
+        flanking.Do(new PlaceModel(Seat.One, A(1), new Point2(L("18"), Hound.FarRadius)));
+        Assert.Equal(new Point2(Length.Zero, Half), flanking.M(A(1)).Facing);
     }
 
     // Set down by another rule, not walked: it keeps the way it pointed, or the nearest way that fits.
@@ -222,7 +240,7 @@ public class OvalBaseTests
     {
         var play = Play(MeleePlay.Brawler, MeleePlay.Brawler);
         Assert.All(play.State.Models, m => Assert.Null(m.Facing));
-        // Rules before U220 knew an oval base only by its short side: such a profile still plays as a round one.
+        // Rules before U235 knew an oval base only by its short side: such a profile still plays as a round one.
         var old = MeleePlay.Brawler with { NarrowRadius = L("0.4") };
         play = Play(old, old);
         Assert.All(play.State.Models, m => Assert.Null(m.Facing));

@@ -198,7 +198,11 @@ public sealed record RainBlood(Seat Seat, ModelId Model, ImmutableArray<ModelId>
 
 // Rules 1.1 Court variant spells (U166): a Cast Spell ACTION aimed at one model: What is Yours is Mine (Blessing: take a
 // BLESSING MARKER, else a BLOOD MARKER), Exquisite Pain (Cost 1 or 2) or Coveted Position.
-public sealed record CastHex(Seat Seat, ModelId Caster, SpellKind Spell, ModelId Target, int Cost = 1, bool Blessing = false) : Command;
+public sealed record CastHex(Seat Seat, ModelId Caster, SpellKind Spell, ModelId Target, int Cost = 1, bool Blessing = false) : Command
+{
+    // Uncaring Gluttony (U220): the piece of the target's Equipment.
+    public string? Piece { get; init; }
+}
 
 // Rules 1.1 (U152): Blessing of the Serpent Moon, cast before the Injury Roll against the model at 2, 4 or 6 SIN MARKERS
 // (0: not cast).
@@ -288,3 +292,11 @@ public sealed record DetonateDemo(Seat Seat, ModelId Model) : Command;
 // Don't Breathe (U179): the active model's Shoot ACTION with a FIRE weapon (not BLAST) at a Gas Cloud; a Success sets
 // it off.
 public sealed record ShootCloud(Seat Seat, ModelId Model, string Cloud, int Weapon = 0) : Command;
+
+// Rules 1.1 (U209 on): answers DecisionKind.Gear: battlekit or an ability is used (on Target, at At, on the terrain Terrain) or not.
+public sealed record UseGear(Seat Seat, bool Use) : Command
+{
+    public Point2? At { get; init; }
+    public ModelId? Target { get; init; }
+    public string? Terrain { get; init; }
+}

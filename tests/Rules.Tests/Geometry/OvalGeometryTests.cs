@@ -4,9 +4,9 @@ using static Rules.Tests.Geometry.Geo;
 
 namespace Rules.Tests.Geometry;
 
-// U220: an oval base is a capsule, everything within half its short side of a straight spine. The exact answers are held
+// U235: an oval base is a capsule, everything within half its short side of a straight spine. The exact answers are held
 // against plain floating-point ones over many random scenes (scenes within a thousandth or two of the line are skipped).
-[Trait("Rule", "U220: every distance to and from an oval base is to its edge")]
+[Trait("Rule", "U235: every distance to and from an oval base is to its edge")]
 public class OvalGeometryTests
 {
     internal static readonly Length Cap = L("0.59"), Half = L("0.591"), Even = L("0.827");
@@ -172,7 +172,7 @@ public class OvalGeometryTests
 
     // Openings: the short side counts, so an oval base goes where the round base of the same area cannot.
     [Fact]
-    [Trait("Rule", "U136, U220: an opening is measured against the shorter side; the whole base is clear at the end")]
+    [Trait("Rule", "U136, U235: an opening is measured against the shorter side; the whole base is clear at the end")]
     public void AnOvalBaseGoesThroughANarrowOpening()
     {
         var field = Field("24", Wall("n", "10", "12.35", "10.5", "16"), Wall("s", "10", "8", "10.5", "11.65"));
@@ -222,7 +222,7 @@ public class OvalGeometryTests
 
     // Mines: 3" from the marker's edge to the base's edge.
     [Fact]
-    [Trait("Rule", "U220: a mine is set off by the base's nearest edge")]
+    [Trait("Rule", "U235: a mine is set off by the base's nearest edge")]
     public void ANoseSetsOffAMineBeforeASideDoes()
     {
         // The marker ahead: the nose is within 3" of it once the centre is 3 + 0.5 + 1.181" away.

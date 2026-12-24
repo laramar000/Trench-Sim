@@ -620,7 +620,7 @@ public sealed class Interaction
             // Rules 1.1 Court variant spells (U166): one button per model each hex can be cast at.
             foreach (var hex in legal.OfType<CastHex>())
             {
-                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, Tag(hex.Target)), Client.Core.Words.HexTip(hex, NameOf(hex.Target)), Command: hex));
+                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, Tag(hex.Target), KitName(hex)), Client.Core.Words.HexTip(hex, NameOf(hex.Target), KitName(hex)), Command: hex));
             }
             // Rules 1.1 (U161): Left-Hand Path, as the Move or as the Dash.
             foreach (var vanish in legal.OfType<VanishModel>())
@@ -761,6 +761,9 @@ public sealed class Interaction
 
     private static double Sq(long v) => (double)v * v;
 
+    // Uncaring Gluttony (U220): the piece's name.
+    private string? KitName(CastHex hex) => _state.Setup?.ProfileOf(hex.Target)?.KitPieces().FirstOrDefault(k => k.Id == hex.Piece)?.Name;
+
     private string RiteLabel(Command rite) => rite switch
     {
         TakeSelfAction s => Client.Core.Words.SelfAction(s.Action),
@@ -770,7 +773,8 @@ public sealed class Interaction
         UseRite { Rite: Rites.HoldFire } => "Hold Your Fire!",
         UseRite { Rite: Rites.SelfSacrifice } => "Feed the wound",
         UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", _ => "Overcharge" },
-        UseRite => "Holy Diesel Engine",
+        UseRite u => GearWords.RiteButton(u.Rite)?.Label ?? "Holy Diesel Engine",
+        ShootPoint => "Cloud of Gas",
         Shoot s => RiteRules.WordName(_state.Setup!.ProfileOf(s.Attacker)!.Rites),
         _ => "",
     };
@@ -781,6 +785,7 @@ public sealed class Interaction
         TakeSelfAction { Action: SelfActionKind.GodIsWithUs } => "Risky roll: 1 Blessing Marker on it.",
         TakeSelfAction { Action: SelfActionKind.Arise } => "Risky roll: it stands up and loses D3 Blood or Infection Markers.",
         TakeSelfAction { Action: SelfActionKind.AwaySerpents } => "Risky roll: it is taken Down. -1 DICE against a base of 40 mm or larger.",
+        TakeSelfAction s when GearWords.Action(s.Action) is { } words => words.Tip,
         TakeSelfAction => "Success Roll: 1 Blood Marker on it, 2 on a Critical.",
         UseRite { Rite: Rites.BlessedPsalm } => "No roll: 1 of this model's Blessing Markers goes to it.",
         UseRite { Rite: Rites.BreakVessel } => "No roll, once per game: 2 Sin Markers.",
@@ -793,6 +798,8 @@ public sealed class Interaction
             WeaponKeywords.Excruciates => "Its shot has 2 attacks and RELOAD.",
             _ => "Its shot has BLAST 3\" and RELOAD, and puts 1 Blood Marker on this model.",
         },
+        ShootPoint => "Its Shoot ACTION, no Success Roll: an Injury Roll for every other model within its Range, friend or foe, seen or not.",
+        UseRite u when GearWords.RiteButton(u.Rite) is { } words => words.Tip,
         UseRite => "+2 DICE on its Dash this activation, for 1 Blood Marker when it Dashes.",
         Shoot s => _state.Setup!.ProfileOf(s.Attacker)!.Rites switch
         {
@@ -877,6 +884,24 @@ public sealed class Interaction
         }
     }
 
+    private BarItem GearItem(GearChoice asked, UseGear answer)
+    {
+        if (!answer.Use)
+        {
+            return new BarItem(BarKind.Decide, GearWords.Decline(asked.What), "", Command: answer);
+        }
+        var from = _state.FindModel(asked.Subject ?? asked.Model)?.Position;
+        var where = answer.Target is { } on ? $" {Tag(on)}" : "";
+        if (answer.At is { } at)
+        {
+            where += from is { } start ? $" {ScatterWords.Slip(start, at)}" : $" {TablePoint.Of(at)}";
+        }
+        return new BarItem(BarKind.Decide, $"{GearWords.Button(asked.What)}{where}{(answer.Terrain is { } piece ? $" {piece}" : "")}", GearWords.Tip(asked.What, answer.Target is { } named ? NameOf(named) : ""), Command: answer);
+    }
+
+    // The bar sits at the model the question is about; before deployment at the seat's first model.
+    private ModelId? GearAnchor() => TurnSequence.GearAsked(_state) is { } asked ? _state.FindModel(asked.Subject ?? asked.Model) is { Position: not null } about ? about.Id : asked.Model : null;
+
     // A decision of yours about a model on the battlefield (spending Blood Markers, free attacks on a retreating model,
     // which own model a shot into melee hits): its answers, as the rules list them (TurnSequence.LegalCommands), on a bar
     // next to the model concerned. The server decides each answer, exactly as with the side panel's buttons.
@@ -905,6 +930,7 @@ public sealed class Interaction
             DecisionKind.OracleCloak => _state.Foreseen?.Target,
             DecisionKind.TooProud => _state.Foreseen?.Target,
             DecisionKind.ForbiddenPleasures => TurnSequence.PleasureGiver(_state),
+            DecisionKind.Gear => GearAnchor(),
             DecisionKind.PlaceShrine => TurnSequence.ShrineOwner(_state),
             DecisionKind.PlaceCrater => _state.Models.FirstOrDefault(m => m.Seat == seat && m.Position is not null)?.Id,
             DecisionKind.VanishTo => _state.Vanishing,
@@ -969,8 +995,9 @@ public sealed class Interaction
                 $"{NameOf(holder)} moves in a straight line to {TablePoint.Of(step.At)} with its Abyssal Claws (no free strikes){(TurnSequence.ClawFightsAgainAt(_state, _state.ClawsOwed!, step.At) ? "; it may fight again there" : "")}.", Command: step),
             HoldClaws hold => new BarItem(BarKind.Decide, "Stay", $"{NameOf(holder)} stays where it is.", Command: hold),
             // Rules 1.1 (U164).
-            BurstGut burst => new BarItem(BarKind.Decide, "Burst", $"{NameOf(holder)} bursts: an Injury Roll with -1 INJURY DICE and GAS for every other model within 3\", then it is taken Out of Action.", Command: burst),
-            HoldGut hold => new BarItem(BarKind.Decide, "Hold", $"{NameOf(holder)} keeps its Bursting Gut for now.", Command: hold),
+            BurstGut burst => GearRules.Has(_state, holder, Gear.Sarcophagus) ? new BarItem(BarKind.Decide, "Detonate", $"{NameOf(holder)}'s Sarcophagus Mine: a SHRAPNEL hit on every model within 3\" it can see (+1 INJURY DICE within 1\"), then it is taken Out of Action.", Command: burst)
+                : new BarItem(BarKind.Decide, "Burst", $"{NameOf(holder)} bursts: an Injury Roll with -1 INJURY DICE and GAS for every other model within 3\", then it is taken Out of Action.", Command: burst),
+            HoldGut hold => new BarItem(BarKind.Decide, "Hold", $"{NameOf(holder)} keeps it for now.", Command: hold),
             // U174.
             ChoosePriority pick => new BarItem(BarKind.Decide, $"Priority {pick.Objective}",
                 $"Secretly make {pick.Objective} your Top Priority Objective: control it at the end of the game for {Rules.Core.Scenarios.HighGround.PriorityBonus} VP (and your opponent scores {Rules.Core.Scenarios.HighGround.PriorityBonus} if they control it).", Command: pick),
@@ -983,6 +1010,7 @@ public sealed class Interaction
             // U191.
             PlaceCrater crater => new BarItem(BarKind.Decide, $"Crater at {TablePoint.Of(crater.At)}", $"Place a Crater Marker at {TablePoint.Of(crater.At)}: the open ground within 2\" becomes a pit D3+3\" deep.", Command: crater),
             // Rules 1.1 (U189).
+            UseGear gear when TurnSequence.GearAsked(_state) is { } asked => GearItem(asked, gear),
             PlaceShrine { At: { } shrineAt } shrine => new BarItem(BarKind.Decide, $"Shrine at {TablePoint.Of(shrineAt)}", $"Set up {NameOf(holder)}'s Field Shrine at {TablePoint.Of(shrineAt)}.", Command: shrine),
             PlaceShrine shrine => new BarItem(BarKind.Decide, "No shrine", $"{NameOf(holder)}'s Field Shrine is not set up.", Command: shrine),
             // U176.
@@ -1539,6 +1567,14 @@ public sealed class Interaction
         {
             var cache = new PlaceCache(seat, at);
             return TurnSequence.Check(_state, cache) is null ? cache : null;
+        }
+        if (pending.Kind == DecisionKind.Gear && TurnSequence.GearAsked(_state) is { What: Gear.SecretPaths } secret && _state.Setup is { Scenario.Battlefield: { } field } setup)
+        {
+            // It snaps to the nearest edge, within 3".
+            var radius = setup.ProfileOf(secret.Model)!.FarRadius;
+            Point2[] edges = [new(radius, at.Y), new(field.Width - radius, at.Y), new(at.X, radius), new(at.X, field.Height - radius)];
+            return edges.Where(p => Math.Abs((p.X - at.X).Thousandths) + Math.Abs((p.Y - at.Y).Thousandths) <= 3000).OrderBy(p => Math.Abs((p.X - at.X).Thousandths) + Math.Abs((p.Y - at.Y).Thousandths))
+                .Select(p => new UseGear(seat, true) { At = p }).FirstOrDefault(c => TurnSequence.Check(_state, c) is null);
         }
         if (pending.Kind != DecisionKind.Reinforce)
         {

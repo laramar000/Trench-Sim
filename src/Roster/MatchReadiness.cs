@@ -33,9 +33,12 @@ public sealed record ReadyModel(
     bool HasMeleeWeapon,
     int MeleeInjuryModifier)
 {
-    // U220: the short and long sides of an oval base, in whole millimetres (0: a round base).
+    // U235: the short and long sides of an oval base, in whole millimetres (0: a round base).
     public int BaseShortMm { get; init; }
     public int BaseLongMm { get; init; }
+
+    // Rules 1.1 (U220): its Equipment that changes what it does, with the model as it is without it.
+    public IReadOnlyList<(string Id, string Name, ReadyModel Without)> Equipment { get; init; } = [];
 
     // Roster stage R1: the model's Ranged and Melee Characteristics and its weapons' DICE and INJURY DICE.
     public int RangedDice { get; init; }
@@ -338,6 +341,112 @@ public sealed record MatchReady(
     public string ToContentJson(string id, string name) => ContentJson([(id, name, this)]);
 
     // Several warbands in one content file, in order: the first takes Seat One, the second Seat Two (Sim.ScenarioSetups).
+    private static void WriteModel(Utf8JsonWriter w, ReadyModel m)
+    {
+        w.WriteStartObject();
+        w.WriteString("name", m.Name);
+        w.WriteString("movementInches", m.MovementInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        w.WriteNumber("baseMm", m.BaseMm);
+        if (m.BaseShortMm > 0)
+        {
+            w.WriteNumber("baseShortMm", m.BaseShortMm);
+            w.WriteNumber("baseLongMm", m.BaseLongMm);
+        }
+        w.WriteString("rangeInches", m.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        w.WriteNumber("weaponInjuryModifier", m.RangedInjuryModifier);
+        w.WriteNumber("armour", m.Armour);
+        if (m.HasMeleeWeapon)
+        {
+            w.WriteNumber("meleeInjuryModifier", m.MeleeInjuryModifier);
+        }
+        if (m.RangedAlsoMelee)
+        {
+            w.WriteBoolean("rangedAlsoMelee", true);
+        }
+        foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("perks", m.Perks), ("rites", m.Rites), ("element", m.Element is { } element ? [element] : []) })
+        {
+            if (words.Count > 0)
+            {
+                w.WriteStartArray(field);
+                foreach (var word in words)
+                {
+                    w.WriteStringValue(word);
+                }
+                w.WriteEndArray();
+            }
+        }
+        foreach (var (field, dice) in new[]
+        {
+            ("rangedDice", m.RangedDice), ("meleeDice", m.MeleeDice), ("rangedWeaponDice", m.RangedWeaponDice),
+            ("rangedWeaponInjuryDice", m.RangedWeaponInjuryDice), ("meleeWeaponDice", m.MeleeWeaponDice),
+            ("meleeWeaponInjuryDice", m.MeleeWeaponInjuryDice), ("meleeWeaponCleave", m.MeleeWeaponCleave),
+            ("imperviousArmour", m.ImperviousArmour), ("rangedWeaponBlast", m.RangedWeaponBlast),
+            ("injuryDiceTaken", m.InjuryDiceTaken), ("meleeInjuryBonus", m.MeleeInjuryBonus),
+            ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("blessed", m.Blessed), ("costDucats", m.CostDucats), ("costGlory", m.CostGlory), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
+        })
+        {
+            if (dice != 0)
+            {
+                w.WriteNumber(field, dice);
+            }
+        }
+        foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("tooProud", m.TooProud), ("fieldShrine", m.FieldShrine), ("lightOfSamael", m.LightOfSamael), ("chargeOfHatred", m.ChargeOfHatred), ("charmOfAcedia", m.CharmOfAcedia), ("forbiddenPleasures", m.ForbiddenPleasures), ("daemonium", m.Daemonium), ("callOfTheFlesh", m.CallOfTheFlesh), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
+        {
+            if (on)
+            {
+                w.WriteBoolean(field, true);
+            }
+        }
+        foreach (var (field, weapon) in new[] { ("secondRangedWeapon", m.SecondRangedWeapon), ("secondMeleeWeapon", m.SecondMeleeWeapon), ("grenade", m.Grenade) })
+        {
+            if (weapon is null)
+            {
+                continue;
+            }
+            w.WriteStartObject(field);
+            if (weapon.RangeInches != 0)
+            {
+                w.WriteString("rangeInches", weapon.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+            foreach (var (part, value) in new[] { ("injuryModifier", weapon.InjuryModifier), ("dice", weapon.Dice), ("injuryDice", weapon.InjuryDice), ("cleave", weapon.Cleave), ("blast", weapon.Blast) })
+            {
+                if (value != 0)
+                {
+                    w.WriteNumber(part, value);
+                }
+            }
+            if (weapon.Keywords.Count > 0)
+            {
+                w.WriteStartArray("keywords");
+                foreach (var word in weapon.Keywords)
+                {
+                    w.WriteStringValue(word);
+                }
+                w.WriteEndArray();
+            }
+            if (weapon.AlsoMelee)
+            {
+                w.WriteBoolean("alsoMelee", true);
+            }
+            w.WriteEndObject();
+        }
+        if (m.Equipment.Count > 0)
+        {
+            w.WriteStartArray("kit");
+            foreach (var (id, name, without) in m.Equipment)
+            {
+                w.WriteStartObject();
+                w.WriteString("id", id);
+                w.WriteString("name", name);
+                w.WritePropertyName("without");
+                WriteModel(w, without);
+                w.WriteEndObject();
+            }
+            w.WriteEndArray();
+        }
+        w.WriteEndObject();
+    }
+
     public static string ContentJson(IReadOnlyList<(string Id, string Name, MatchReady Ready)> warbands)
     {
         using var stream = new MemoryStream();
@@ -354,94 +463,7 @@ public sealed record MatchReady(
                 w.WriteStartArray("models");
                 foreach (var m in ready.Models)
                 {
-                    w.WriteStartObject();
-                    w.WriteString("name", m.Name);
-                    w.WriteString("movementInches", m.MovementInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    w.WriteNumber("baseMm", m.BaseMm);
-                    if (m.BaseShortMm > 0)
-                    {
-                        w.WriteNumber("baseShortMm", m.BaseShortMm);
-                        w.WriteNumber("baseLongMm", m.BaseLongMm);
-                    }
-                    w.WriteString("rangeInches", m.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                    w.WriteNumber("weaponInjuryModifier", m.RangedInjuryModifier);
-                    w.WriteNumber("armour", m.Armour);
-                    if (m.HasMeleeWeapon)
-                    {
-                        w.WriteNumber("meleeInjuryModifier", m.MeleeInjuryModifier);
-                    }
-                    if (m.RangedAlsoMelee)
-                    {
-                        w.WriteBoolean("rangedAlsoMelee", true);
-                    }
-                    foreach (var (field, words) in new[] { ("rangedWeaponKeywords", m.RangedWeaponKeywords), ("meleeWeaponKeywords", m.MeleeWeaponKeywords), ("negates", m.Negates), ("traits", m.Traits), ("perks", m.Perks), ("rites", m.Rites), ("element", m.Element is { } element ? [element] : []) })
-                    {
-                        if (words.Count > 0)
-                        {
-                            w.WriteStartArray(field);
-                            foreach (var word in words)
-                            {
-                                w.WriteStringValue(word);
-                            }
-                            w.WriteEndArray();
-                        }
-                    }
-                    foreach (var (field, dice) in new[]
-                    {
-                        ("rangedDice", m.RangedDice), ("meleeDice", m.MeleeDice), ("rangedWeaponDice", m.RangedWeaponDice),
-                        ("rangedWeaponInjuryDice", m.RangedWeaponInjuryDice), ("meleeWeaponDice", m.MeleeWeaponDice),
-                        ("meleeWeaponInjuryDice", m.MeleeWeaponInjuryDice), ("meleeWeaponCleave", m.MeleeWeaponCleave),
-                        ("imperviousArmour", m.ImperviousArmour), ("rangedWeaponBlast", m.RangedWeaponBlast),
-                        ("injuryDiceTaken", m.InjuryDiceTaken), ("meleeInjuryBonus", m.MeleeInjuryBonus),
-                        ("climbDice", m.ClimbDice), ("talismans", m.Talismans), ("blessed", m.Blessed), ("costDucats", m.CostDucats), ("costGlory", m.CostGlory), ("elementSlots", m.ElementSlots), ("flameWeapon", m.FlameWeapon),
-                    })
-                    {
-                        if (dice != 0)
-                        {
-                            w.WriteNumber(field, dice);
-                        }
-                    }
-                    foreach (var (field, on) in new[] { ("keepsGoingAfterRisky", m.KeepsGoingAfterRisky), ("fanfare", m.Fanfare), ("blendsIn", m.BlendsIn), ("sinisterWhispers", m.SinisterWhispers), ("wardedByBlood", m.WardedByBlood), ("hasCover", m.HasCover), ("digsIn", m.DigsIn), ("burnsAtActivationEnd", m.BurnsAtActivationEnd), ("burnsWhenTakenOut", m.BurnsWhenTakenOut), ("treats", m.Treats), ("healingWaters", m.HealingWaters), ("grindsToDust", m.GrindsToDust), ("martyrdom", m.Martyrdom), ("shotsIgnoreMarkers", m.ShotsIgnoreMarkers), ("expertMedic", m.ExpertMedic), ("finishesTheFallen", m.FinishesTheFallen), ("extraChargeDie", m.ExtraChargeDie), ("inspiresFaithful", m.InspiresFaithful), ("aims", m.Aims), ("fortifies", m.Fortifies), ("agile", m.Agile), ("swiftDash", m.SwiftDash), ("quickToRise", m.QuickToRise), ("undeadFortitude", m.UndeadFortitude), ("abioticLife", m.AbioticLife), ("stealthy", m.Stealthy), ("huntsTheTough", m.HuntsTheTough), ("counterCharge", m.CounterCharge), ("mementoMori", m.MementoMori), ("tramples", m.Tramples), ("horde", m.Horde), ("enforcesOrthodoxy", m.EnforcesOrthodoxy), ("laysOnHands", m.LaysOnHands), ("hateful", m.Hateful), ("hides", m.Hides), ("mehteran", m.Mehteran), ("covetedPosition", m.CovetedPosition), ("tooProud", m.TooProud), ("fieldShrine", m.FieldShrine), ("lightOfSamael", m.LightOfSamael), ("chargeOfHatred", m.ChargeOfHatred), ("charmOfAcedia", m.CharmOfAcedia), ("forbiddenPleasures", m.ForbiddenPleasures), ("daemonium", m.Daemonium), ("callOfTheFlesh", m.CallOfTheFlesh), ("exquisitePain", m.ExquisitePain), ("stealsMarkers", m.StealsMarkers), ("eaterOfTheFlesh", m.EaterOfTheFlesh), ("bellyOfTheBeast", m.BellyOfTheBeast), ("morpheanMind", m.MorpheanMind), ("proudDefiance", m.ProudDefiance), ("mends", m.Mends), ("minehelm", m.Minehelm), ("leftHandPath", m.LeftHandPath), ("oracleCloak", m.OracleCloak), ("abyssalClaws", m.AbyssalClaws), ("elementalChange", m.ElementalChange), ("burstingGut", m.BurstingGut), ("shadowWalker", m.ShadowWalker), ("alchemicalFire", m.AlchemicalFire), ("chainFiend", m.ChainFiend), ("slavemaster", m.Slavemaster), ("serpentMoon", m.SerpentMoon), ("burningInferno", m.BurningInferno), ("rainingBlood", m.RainingBlood), ("bloodMagic", m.BloodMagic), ("blackHeart", m.BlackHeart), ("gloryLost", m.GloryLost), ("totemic", m.Totemic), ("beaconOfCorruption", m.BeaconOfCorruption), ("mortalSuffering", m.MortalSuffering), ("temporalAssassin", m.TemporalAssassin), ("loudspeakers", m.Loudspeakers), ("puppetMaster", m.PuppetMaster), ("defuses", m.Defuses), ("setsMines", m.SetsMines), ("greedyHearts", m.GreedyHearts), ("valuable", m.Valuable), ("proboscis", m.Proboscis), ("parasiteHost", m.ParasiteHost), ("flyLord", m.FlyLord), ("timeSlip", m.TimeSlip), ("guards", m.Guards), ("absorbs", m.Absorbs), ("batteringRam", m.BatteringRam), ("pathOfRighteousness", m.PathOfRighteousness), ("forwardPositions", m.ForwardPositions) })
-                    {
-                        if (on)
-                        {
-                            w.WriteBoolean(field, true);
-                        }
-                    }
-                    foreach (var (field, weapon) in new[] { ("secondRangedWeapon", m.SecondRangedWeapon), ("secondMeleeWeapon", m.SecondMeleeWeapon), ("grenade", m.Grenade) })
-                    {
-                        if (weapon is null)
-                        {
-                            continue;
-                        }
-                        w.WriteStartObject(field);
-                        if (weapon.RangeInches != 0)
-                        {
-                            w.WriteString("rangeInches", weapon.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                        }
-                        foreach (var (part, value) in new[] { ("injuryModifier", weapon.InjuryModifier), ("dice", weapon.Dice), ("injuryDice", weapon.InjuryDice), ("cleave", weapon.Cleave), ("blast", weapon.Blast) })
-                        {
-                            if (value != 0)
-                            {
-                                w.WriteNumber(part, value);
-                            }
-                        }
-                        if (weapon.Keywords.Count > 0)
-                        {
-                            w.WriteStartArray("keywords");
-                            foreach (var word in weapon.Keywords)
-                            {
-                                w.WriteStringValue(word);
-                            }
-                            w.WriteEndArray();
-                        }
-                        if (weapon.AlsoMelee)
-                        {
-                            w.WriteBoolean("alsoMelee", true);
-                        }
-                        w.WriteEndObject();
-                    }
-                    w.WriteEndObject();
+                    WriteModel(w, m);
                 }
                 w.WriteEndArray();
                 w.WriteEndObject();
@@ -473,7 +495,7 @@ public static class MatchReadiness
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
     private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null,
         // Rules 1.1 (U200): Rules.Core Perks, a Movement or base it sets, INFECTION on its Melee Attacks, or a part not played.
-        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null);
+        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null, string? Rite = null);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
@@ -529,6 +551,7 @@ public static class MatchReadiness
         ["forbidden-pleasures"] = new(),
         ["daemonium-meridianum"] = new(),
         ["call-of-the-flesh"] = new(),
+        ["uncaring-gluttony"] = new(Perks: ["Gluttonous"]),
         ["kavass"] = new(MeleeTo: 0),
         // Rules 1.1 (U200): the ranks, strains, secrets and Homunculus parts. The ones that only open the armoury or lift a
         // limit do nothing in a match.
@@ -552,6 +575,11 @@ public static class MatchReadiness
         ["mirage-of-time"] = new(Perks: ["Blurred"]),
         ["thunderbolt"] = new(MoreMovement: 2, Perks: ["Quickened"]),
         ["philosophy-poetry-and-theology"] = new(Perks: ["Steadies"]),
+        ["medicine"] = new(Rite: "Medicine"),
+        ["cartography-and-geometry"] = new(Perks: ["Maps"]),
+        ["secrets-of-the-homunculus"] = new(Perks: ["Homunculist"]),
+        ["secret-paths"] = new(Perks: ["SecretPaths"]),
+        ["flanking"] = new(Perks: ["Flanks"]),
         ["elemental-resistance"] = new(Perks: ["FireProofed", "GasProofed"]),
         ["regenerative-tissue"] = new(),
         ["terrifying-appearance"] = new(),
@@ -591,6 +619,23 @@ public static class MatchReadiness
         ["Dignified Conduct"] = ["NoDash"],
         ["Awaited"] = ["Awaited"],
         ["Levitate"] = ["Levitates"],
+        ["Annihilator"] = ["Annihilates"],
+        ["Eye of God"] = ["EyeOfGod"],
+        ["Whip of God"] = ["Whip"],
+        ["Broken on the Wheel"] = ["Wheel"],
+        ["Aura of Sin"] = ["SinAura"],
+    };
+
+    // What other models' battlekit and abilities may do with a unit (U209), by its entry's id.
+    // Rules 1.1 (U231): it may be Broken on the Wheel; not with Wrath of God, nor in a warband with Mortal Sin.
+    private const string Breakable = "Breakable";
+
+    private static readonly Dictionary<string, string[]> EntryPerks = new(StringComparer.Ordinal)
+    {
+        ["wretched"] = ["Fodder"],
+        ["trench-pilgrim"] = [Breakable],
+        ["ecclesiastic-prisoner"] = [Breakable],
+        ["homunculus"] = ["Homunculus"],
     };
 
     // Rules 1.1 (U204, U205): abilities that are an ACTION of their own, by the ability's name, as Rules.Core Rites.
@@ -606,6 +651,10 @@ public static class MatchReadiness
         ["Day of His Wrath ACTION"] = "DayOfHisWrath",
         ["Vengeful Scripture ACTION"] = "VengefulScripture",
         ["Hold Your Fire! ACTION"] = "HoldFire",
+        ["Ammunition Sacrament ACTION"] = "Sacrament",
+        ["Voice of God ACTION"] = "VoiceOfGod",
+        ["Goetic Portal ACTION"] = "GoeticPortal",
+        ["Faithful Followers"] = "Together",
     };
 
     // Abilities that matter only between games, or add only a Glorious Deed or a limit to the roster.
@@ -629,6 +678,14 @@ public static class MatchReadiness
     private const int GrenadeMastersInches = 4;
     private const string LightMachineArmour = "Celtic Machine Armour";
 
+    // An ACTION a weapon or a suit of armour gives, as Rules.Core Rites.
+    private static readonly Dictionary<string, string> KitRites = new(StringComparer.Ordinal)
+    {
+        ["torture-instrument"] = "Torture",
+        ["sarcophagus-mine"] = "TriggerMine",
+        ["wall-shard-kalkan"] = "Shove",
+    };
+
     private static readonly Dictionary<string, string[]> KitPerks = new(StringComparer.Ordinal)
     {
         ["machine-armour"] = ["Steadfast", "HeavyTread"],
@@ -641,6 +698,15 @@ public static class MatchReadiness
         ["iron-penitent-plate"] = ["Penitent", "Weighed"],
         ["damascus-armour"] = [],
         ["blasphemous-staff"] = ["StaffOfRites"],
+        ["iron-maiden-flail"] = ["IronMaiden"],
+        ["sarcophagus-mine"] = ["Sarcophagus"],
+        ["parasite-grenades"] = ["Parasites"],
+        ["bow-of-the-mountain"] = ["MountainBow"],
+        ["gas-censer"] = ["GasCloud"],
+        ["vivisector"] = ["Vivisects"],
+        ["plague-shield"] = ["PlagueShield"],
+        ["tarnished-armour"] = ["Tarnished"],
+        ["wall-shard-kalkan"] = ["Kalkan"],
     };
 
     // Armour that sets the model's Movement or base.
@@ -665,6 +731,12 @@ public static class MatchReadiness
         ["assassins-dagger"] = ["Covers"],
         ["demonic-aura-grenade"] = ["Doubles"],
         ["tenderiser-maul"] = ["Sweeps"],
+        ["iron-maiden-flail"] = ["Geared"],
+        ["torture-instrument"] = ["Tortures", "Doubles"],
+        ["parasite-grenades"] = ["Geared"],
+        ["bow-of-the-mountain"] = ["Geared"],
+        ["gas-censer"] = ["Geared"],
+        ["vivisector"] = ["Geared"],
         ["tormentor-chain"] = [],
         ["submachine-gun"] = ["Twice"],
         ["misericordia"] = ["PiercesDown"],
@@ -708,7 +780,7 @@ public static class MatchReadiness
         "battlefield-title", "field-hospital", "hallowed-reliquary", "knighthood", "resurrection-engine", "salvage-golem", "the-black-codex",
     };
 
-    // U170, U220: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm):
+    // U170, U235: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm):
     // how big the oval base counts for the rules that go by the size of a base.
     public static int OvalAsRoundMm(int width, int length) => (int)Math.Floor(Math.Sqrt((double)width * length));
     public const int MaxRangeInches = 60;
@@ -717,9 +789,35 @@ public static class MatchReadiness
     public const int MaxCleave = 6;
     public const int MaxBlast = 6;
 
-    public static MatchReady Check(WarbandRoster roster, Faction faction, Catalogue catalogue)
+    public static MatchReady Check(WarbandRoster roster, Faction faction, Catalogue catalogue) => Check(roster, faction, catalogue, whole: true);
+
+    // Rules 1.1 (U220): the model without each piece of the Equipment it was given, where that changes it.
+    private static IReadOnlyList<(string, string, ReadyModel)> Without(WarbandRoster roster, RosterModel model, ReadyModel ready, Faction faction, Catalogue catalogue)
     {
-        var check = RosterValidator.Check(roster, faction, catalogue);
+        var without = new List<(string, string, ReadyModel)>();
+        foreach (var kit in model.Kit.Distinct(StringComparer.Ordinal))
+        {
+            if (catalogue.Find(KitRef.Split(kit).Kit) is not { Category: KitCategory.Equipment } piece || CampaignKit.Contains(piece.Id) || without.Any(w => w.Item1 == piece.Id))
+            {
+                continue;
+            }
+            var left = model.Kit.ToList();
+            left.Remove(kit);
+            var bare = Check(roster with { Models = [model with { Kit = left }] }, faction, catalogue, whole: false).Models;
+            if (bare.Count > 0 && bare[0] with { Name = ready.Name, CostDucats = ready.CostDucats, CostGlory = ready.CostGlory, Valuable = ready.Valuable } is var changed
+                && changed.BaseMm == ready.BaseMm && Json(changed) != Json(ready))
+            {
+                without.Add((piece.Id, piece.Name, changed));
+            }
+        }
+        return without;
+
+        static string Json(ReadyModel m) => MatchReady.ContentJson([("w", "w", new MatchReady([m], [], [], []))]);
+    }
+
+    private static MatchReady Check(WarbandRoster roster, Faction faction, Catalogue catalogue, bool whole)
+    {
+        var check = whole ? RosterValidator.Check(roster, faction, catalogue) : null;
         var refused = new List<string>();
         var without = new List<string>();
         var models = new List<ReadyModel>();
@@ -780,13 +878,14 @@ public static class MatchReadiness
             }
             var perks = new HashSet<string>(StringComparer.Ordinal);
             perks.UnionWith(abilities.SelectMany(a => AbilityPerks.GetValueOrDefault(a) ?? []));
+            perks.UnionWith(EntryPerks.GetValueOrDefault(entry.Id) ?? []);
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
-            rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
-            if (abilities.Contains("Levitate"))
+            if (model.Upgrades.Contains("wrath-of-god") || rules.Contains("Mortal Sin"))
             {
-                without.Add($"{who}: Levitate's Falls without an Injury Roll");
+                perks.Remove(Breakable);
             }
+            rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
             if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
             {
                 perks.Add("Sightless");
@@ -821,6 +920,10 @@ public static class MatchReadiness
                     perks.UnionWith(played.Perks ?? []);
                     movement = (played.Movement ?? movement) + played.MoreMovement;
                     infects |= played.Infects;
+                    if (played.Rite is { } rite)
+                    {
+                        rites.Add(rite);
+                    }
                     baseMm = Math.Max(baseMm, played.BaseMm);
                     companion |= upgrade.Id == KnightCompanion;
                     extraArm |= upgrade.Id == AdditionalArm;
@@ -866,6 +969,10 @@ public static class MatchReadiness
             foreach (var piece in kit)
             {
                 perks.UnionWith(KitPerks.GetValueOrDefault(piece.Id) ?? []);
+                if (KitRites.TryGetValue(piece.Id, out var kitRite))
+                {
+                    rites.Add(kitRite);
+                }
                 if (KitFrames.TryGetValue(piece.Id, out var frame))
                 {
                     movement = frame.Movement ?? movement;
@@ -1277,13 +1384,14 @@ public static class MatchReadiness
                 ready = WithElement(ready, element);
             }
             // Campaign play (docs/campaign.md): the skills and injuries of earlier matches.
-            models.Add(CampaignMarks.Apply(Unburdened(ready, abilities, grenade), model.Marks, guns));
+            ready = CampaignMarks.Apply(Unburdened(ready, abilities, grenade), model.Marks, guns);
+            models.Add(whole ? ready with { Equipment = Without(roster, model, ready, faction, catalogue) } : ready);
             if (dog.Contains(TrenchDog))
             {
                 dogs.Add(Dog(name, ready, dog, faction.Id == "cult" || roster.Variant == "gilded-knights"));
-                if (dog.Contains("loyal-hound") || dog.Contains("mercy-dog"))
+                if (dog.Contains("loyal-hound"))
                 {
-                    without.Add($"{who}: its dog's {string.Join(" and ", new[] { dog.Contains("loyal-hound") ? "FIRETEAM" : null, dog.Contains("mercy-dog") ? "dragging a Down friend" : null }.OfType<string>())}");
+                    without.Add($"{who}: its dog's FIRETEAM");
                 }
             }
             else if (dog.Count > 0)
@@ -1302,7 +1410,7 @@ public static class MatchReadiness
         }
         // The dogs come last, so every other model keeps its number.
         models.AddRange(dogs);
-        return new MatchReady(models, refused, without.Distinct().ToList(), check.Problems);
+        return new MatchReady(models, refused, without.Distinct().ToList(), check?.Problems ?? []);
     }
 
     private const string SwarmMantle = "swarm-mantle";
@@ -1322,6 +1430,7 @@ public static class MatchReadiness
             Agile = true,
             Martyrdom = training.Contains("martyrdom-dog"),
             Treats = training.Contains("mercy-dog"),
+            Rites = training.Contains("mercy-dog") ? ["Drag"] : [],
             Perks = training.Contains("guard-dog") ? ["Companion", "Watchdog"] : ["Companion"],
         };
     }
@@ -1712,13 +1821,15 @@ public static class MatchReadiness
         // Rules 1.1 (U204).
         ["cruel-helmet"] = new(Perks: ["StartsDown"], Unplayed: "drawing out its wearer's suffering"),
         ["great-banner-of-the-principality"] = new(Perks: ["GreatBanner"]),
-        ["homunculus-bird"] = new(Perks: ["BirdWarded"], Unplayed: "roll for an enemy that retreats from it"),
-        ["standard-of-greed"] = new(Perks: ["HoldsDown"], Unplayed: "roll for an enemy that charges into its reach"),
+        ["homunculus-bird"] = new(Perks: ["BirdWarded", "BirdHeld"]),
+        ["standard-of-greed"] = new(Perks: ["HoldsDown", "GreedFells"]),
         ["holy-diesel-engine"] = new(Rite: "DieselEngine"),
         ["chalice-of-rot"] = new(),
         ["bestial-skin-cloak"] = new(Perks: ["BeastCloak"]),
         ["book-of-battle-prayers"] = new(Rite: "SpeakBlessing", Perks: ["NoDash"]),
-        ["golden-calf-altar"] = new(Perks: ["AltarBearer"], Unplayed: "set down on its own"),
+        ["golden-calf-altar"] = new(Rite: "PlaceAltar", Perks: ["AltarBearer", "Altar"]),
+        ["winged-barricade"] = new(Rite: "SetBarricade", Perks: ["Barricade"]),
+        ["explosive-charges"] = new(Rite: "Detonate", Perks: ["Charges"]),
         ["wind-amulet"] = new(Rite: "WindAmulet"),
         ["banner-of-desert-wind"] = new(Perks: ["DesertWind"]),
         ["smokescreen"] = new(Perks: ["Smokescreen"]),

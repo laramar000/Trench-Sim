@@ -345,6 +345,8 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Grenade)),
             (typeof(ModelProfile), nameof(ModelProfile.NarrowRadius)),
             (typeof(ModelProfile), nameof(ModelProfile.LongRadius)),
+            (typeof(ModelProfile), nameof(ModelProfile.Kit)),
+            (typeof(KitPiece), nameof(KitPiece.Next)),
             (typeof(TakeSelfAction), nameof(TakeSelfAction.Target)),
             (typeof(HandleSamples), nameof(HandleSamples.Target)),
             (typeof(SamplesHandled), nameof(SamplesHandled.Target)),
@@ -358,12 +360,19 @@ public static class Wire
             (typeof(ChargeDeclared), nameof(ChargeDeclared.RedirectedFrom)),
             (typeof(UseRite), nameof(UseRite.Target)),
             (typeof(RiteUsed), nameof(RiteUsed.Target)),
+            (typeof(RiteUsed), nameof(RiteUsed.Terrain)),
+            (typeof(CastHex), nameof(CastHex.Piece)),
+            (typeof(HexTaken), nameof(HexTaken.Piece)),
+            (typeof(RiteUsed), nameof(RiteUsed.At)),
+            (typeof(RiteUsed), nameof(RiteUsed.Pushed)),
+            (typeof(GearUsed), nameof(GearUsed.Only)),
         ];
 
         // Optional flags left out when false, for the same reason (every match before dual-purpose weapons).
         private static readonly HashSet<(Type, string)> OmitWhenFalse =
         [
             (typeof(TerrainBlock), nameof(TerrainBlock.Smoke)),
+            (typeof(RiteUsed), nameof(RiteUsed.Slammed)),
             (typeof(ClawMoved), nameof(ClawMoved.FightsAgain)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedAlsoMelee)),
             (typeof(RangedAttackDeclared), nameof(RangedAttackDeclared.Elevated)),
@@ -427,6 +436,8 @@ public static class Wire
             (typeof(InjuryRolled), nameof(InjuryRolled.Cloaked)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Proud)),
             (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Automatic)),
+            (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Rerolled)),
+            (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Lowered)),
             (typeof(MineExploded), nameof(MineExploded.Spared)),
             (typeof(ModelProfile), nameof(ModelProfile.EnforcesOrthodoxy)),
             (typeof(ModelProfile), nameof(ModelProfile.LaysOnHands)),
@@ -536,6 +547,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Traits)),
             (typeof(ModelProfile), nameof(ModelProfile.Perks)),
             (typeof(ModelProfile), nameof(ModelProfile.Rites)),
+            (typeof(ModelProfile), nameof(ModelProfile.Gear)),
             (typeof(ModelProfile), nameof(ModelProfile.InjuryDiceTaken)),
             (typeof(ModelProfile), nameof(ModelProfile.MeleeInjuryBonus)),
             (typeof(ModelProfile), nameof(ModelProfile.ClimbDice)),

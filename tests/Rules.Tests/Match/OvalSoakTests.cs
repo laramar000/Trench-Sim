@@ -7,7 +7,7 @@ using Xunit.Abstractions;
 
 namespace Rules.Tests.Match;
 
-// U220: bot matches with half the models on 30 x 60 mm oval bases, in every scenario. Each ends within the rules and the
+// U235: bot matches with half the models on 30 x 60 mm oval bases, in every scenario. Each ends within the rules and the
 // simulator's own invariants (no two bases overlap), replays to the same state, and after every event each oval base lies
 // in a way it can lie. Ovals are set up, move, charge, fight, shoot and are pushed about.
 public class OvalSoakTests(ITestOutputHelper output)

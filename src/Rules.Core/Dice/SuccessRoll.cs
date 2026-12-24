@@ -24,7 +24,14 @@ public sealed record SuccessRollResult
     public RollRecord Dice { get; }
     public int NetDice { get; }
     public bool Risky { get; }
-    public SuccessOutcome Outcome => SuccessRoll.Classify(Dice.Total);
+    public SuccessOutcome Outcome => Felled ? SuccessOutcome.Failure : SuccessRoll.Classify(Dice.Total, Lowered);
+
+    // Rules 1.1 Eye of God (U228): a failed roll made again, which fails if any of its dice shows a 1; left out when false.
+    public bool Rerolled { get; init; }
+    public bool Felled => Rerolled && Dice.Rolled.Contains(1);
+
+    // Rules 1.1 (U214): how much less than 12 a Critical Success needs (never less than a Success); left out when 0.
+    public int Lowered { get; init; }
 
     // Rules 1.1 Charm of Acedia (U184): an automatic Success, no dice rolled. Dice then holds a stand-in record (kept 4 and
     // 3, any extra dice the net dice need at the far end) so the result keeps its form; left out when false.
@@ -58,9 +65,10 @@ public static class SuccessRoll
         return new SuccessRollResult(new RollRecord(rolled, [4, 3]), net, risky) { Automatic = true };
     }
 
-    public static SuccessOutcome Classify(int total) => total switch
+    public static SuccessOutcome Classify(int total, int lowered = 0) => total switch
     {
         >= CriticalFrom => SuccessOutcome.CriticalSuccess,
+        >= SuccessFrom when total >= CriticalFrom - lowered => SuccessOutcome.CriticalSuccess,
         >= SuccessFrom => SuccessOutcome.Success,
         _ => SuccessOutcome.Failure,
     };

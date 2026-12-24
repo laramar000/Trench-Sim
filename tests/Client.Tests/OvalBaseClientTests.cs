@@ -10,7 +10,7 @@ using Sim;
 
 namespace Client.Tests;
 
-// U220: oval bases on the screen: what a preview shows (whether it is legal, and which way the base will lie) is what the
+// U235: oval bases on the screen: what a preview shows (whether it is legal, and which way the base will lie) is what the
 // server does; the scene carries the base's outline and picks by it; and the wire carries the shape only for oval bases.
 public class OvalBaseClientTests
 {

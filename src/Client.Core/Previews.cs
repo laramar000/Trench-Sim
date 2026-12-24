@@ -119,7 +119,7 @@ public sealed record Preview(
 
     public bool Legal => Refusal is null;
 
-    // Oval bases (U220): the base's spine where the model would end (Rules.Core ModelBody.Spine); null for a round base.
+    // Oval bases (U235): the base's spine where the model would end (Rules.Core ModelBody.Spine); null for a round base.
     public Point2? Facing { get; init; }
 
     // The terrain piece the rules say gives the target cover (stage L5 outlines it), read back from the cover fact
@@ -241,7 +241,8 @@ public static class Previews
         var body = TurnSequence.SetUpBody(state, model, at);
         var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.ScenarioDeployment.ClearOf(state, seat),
             forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup));
-        return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
+        // Rules 1.1 (U230): Flanking may set up at the battlefield's edge.
+        return result.IsLegal || profile.Gear.HasFlag(Gear.Flanks) && TurnSequence.Check(state, new PlaceModel(seat, id, at)) is null ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 
     // ---- Move, Dash and Retreat: a path of waypoints ----
@@ -760,7 +761,7 @@ public static class Previews
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Grind to Dust ACTION can be taken only once per activation.", RefActions);
         }
-        if (!action && next is null && state.Actions.HasFlag(ActionsTaken.Fight))
+        if (!action && next is null && ActionLimits.FightTaken(state, id, weapon))
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
         }
@@ -1515,7 +1516,7 @@ public static class Previews
     // The fact a preview states when the target is in cover (stage K5 colours the target line by it).
     public const string CoverFact = "Target in cover";
 
-    // Oval bases (U220): the way the base points at the end of that path; null for a round one.
+    // Oval bases (U235): the way the base points at the end of that path; null for a round one.
     private static Point2? FacingAfter(MatchState state, ModelId id, ImmutableArray<Point2> path) =>
         state.Setup?.Scenario is not null && state.FindModel(id) is { Facing: not null } model ? TurnSequence.FacingAfter(state, model, path) : null;
 

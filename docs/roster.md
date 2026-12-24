@@ -314,7 +314,7 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   `MatchReadinessTests.NumberAbilitiesArePlayed`, `ModelTraitDisplayTests.NumberAbilitiesAreExplained`.
 - Roster rules stage R6d, attacks without a weapon (done 2026-11-01): Teeth & Claws, Feeble Flailing, Crushing Blows,
   Poison Stingers and Overwhelming Horde give a weaponless model its attack, and the Trample ACTION is played (U120); oval
-  bases (Plague Hound, Pit Locust) are played as ovals since U220. Tests: `TrampleAndHordeTests`,
+  bases (Plague Hound, Pit Locust) are played as ovals since U235. Tests: `TrampleAndHordeTests`,
   `TraitWireTests.TrampleAndHordeRoundTripAndAreLeftOutWhenFalse`, `MatchReadinessTests.AttacksWithoutAWeaponArePlayed`,
   `ModelTraitDisplayTests.TrampleAndHordeAreExplained`.
 - Roster rules stage R6e, Enforced Orthodoxy and Laying on of Hands (done 2026-11-02): both ACTIONS are played (U121).
@@ -330,3 +330,6 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   Alchemist without an element, a gun on a model whose Ranged is "-" and a second type of grenade are refused now;
   everything else a match leaves out is named under "played without". Tests: `PerkTests`, `RiteTests`, `HarderKitTests`,
   `MatchReadinessTests`.
+- The rest of the battlekit and abilities the repo has the rules of (done 2026-12-24, U208-U234): `Rules.Core.State.Gear`,
+  played by `GearRules`; their names travel in the same `perks` list. What is left is in `docs/known-gaps.md`. Tests:
+  `GearTests`, `GearPieceTests`, `GluttonyTests`, `AbilityActionTests`, `GearSoakTests`.

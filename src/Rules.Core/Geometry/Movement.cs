@@ -44,7 +44,7 @@ public sealed record MoveResult(bool IsLegal, MoveRefusal? Reason, string Text, 
     // Rules 1.1 (U198): that leg jumps a gap instead, and where the model lands if the roll fails.
     public JumpFall? Jump { get; init; }
 
-    // Oval bases (U220): the way the base points where the move ends; null for a round base.
+    // Oval bases (U235): the way the base points where the move ends; null for a round base.
     public Point2? Facing { get; init; }
 }
 
@@ -122,7 +122,7 @@ public static class Movement
         var micro = PathMicro(battlefield, path, mover.Longest);
         var cost = ToLength(micro);
 
-        // Oval bases (U220): the way the base points along each leg, and where and how it comes to rest.
+        // Oval bases (U235): the way the base points along each leg, and where and how it comes to rest.
         var sorted = others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal).ToList();
         var enemies = sorted.Where(o => o.Relation == Relation.Enemy).Select(o => o.Body).ToList();
         var ways = Headings.ForLegs(battlefield, mover, path, enemies);
@@ -298,7 +298,7 @@ public static class Movement
     }
 
     // The way an oval base points once it has walked this path (path[0] is where it started), for the server's record of the
-    // move: the same answer CheckPath gives (U220). Null for a round base.
+    // move: the same answer CheckPath gives (U235). Null for a round base.
     internal static Point2? FacingAfter(Battlefield battlefield, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyList<Obstacle> others)
     {
         if (!mover.IsOval || path.Count < 2)
