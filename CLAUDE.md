@@ -170,6 +170,8 @@ expansions; a fan companion app is a cross-check only.
   be checked from a cloud session.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
+- `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a
+  step (bot thinking on the page seems the likely cause; not confirmed). Also seen before split movement.
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
 - Many units have no figure and draw as plain cylinders: most of the Court, the Cult and the Sultanate, and some
