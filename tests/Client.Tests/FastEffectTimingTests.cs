@@ -69,9 +69,9 @@ public class FastEffectTimingTests
             var full = Choreography.Of(lines, At(before), AnimationSpeed.Full);
             var fast = Choreography.Of(lines, At(before), AnimationSpeed.Fast);
             Assert.Equal(full.Beats.Select(b => (b.Kind, b.Seq, b.Model)), fast.Beats.Select(b => (b.Kind, b.Seq, b.Model)));
-            // (Full gives a travelling or rising model longer than twice Fast's time, so there only what each effect does is compared.)
+            // (Full gives a travelling, rising or striking model longer than twice Fast's time, so there only what each effect does is compared.)
             var squeezed = full.Length > Choreography.QuickMaxUpdateSeconds + 1e-9;
-            var travels = full.Beats.Any(b => b.Kind is BeatKind.Glide or BeatKind.Rise);
+            var travels = full.Beats.Any(b => b.Kind is BeatKind.Glide or BeatKind.Rise or BeatKind.Lunge);
             foreach (var (f, q) in full.Beats.Zip(fast.Beats).Where(p => SetLength.Contains(p.First.Kind)))
             {
                 seen.Add(f.Kind);
