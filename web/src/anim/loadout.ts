@@ -35,7 +35,7 @@ export const chestOf = (model: string): string => { const c = KIT.get(model); re
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
  *  stand as their file has them and only their arms and trunk are moved. Figures not here are drawn as their file has them. */
-export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** It wields a great weapon in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
+export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
 const READY: Record<string, Ready> = {
   // The Principality
   'units/mechanized-heavy-infantry.glb': { big: 1.25, strong: true, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true } } },
@@ -99,7 +99,7 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   const ready = READY[file];
   arms ??= ready?.usual;
   if (!ready || !arms || arms.length === 0 || arms.some((id) => !KIT.has(id))) return null;
-  const bayonet = arms.includes(BAYONET) && arms.some((id) => FIXES.has(id)), all = arms.filter((id) => !bayonet || id !== BAYONET), of = (set: Set<Class>) => all.filter((id) => set.has(KIT.get(id)!)), as = (id: string | undefined) => (id ? KIT.get(id)! : undefined);
+  const bayonet = arms.includes(BAYONET) && arms.some((id) => FIXES.has(id)), all = arms.filter((id) => !bayonet || id !== BAYONET), as = (id: string | undefined) => (!id ? undefined : ready.strong && id === 'submachine-gun' ? 'pistol' : KIT.get(id)!), of = (set: Set<Class>) => all.filter((id) => set.has(as(id)!));
   const [long] = of(GUN_TWO), small = of(GUN_ONE), great = ready.strong ? [] : of(TWO), one = of(ready.strong ? new Set([...TWO, ...ONE]) : ONE), [claws] = of(new Set(['claws'])), [shield] = of(new Set(['shield'])), [throws] = of(new Set(['grenade'])), [spade] = of(new Set(['spade']));
   const kneels = !!ready.bare;
   const stand = (way: Way, over: Partial<Stance> = {}): Stance => ({ ...(WAYS[way] as Stance), ...over, ...ready.stances?.[way] });
@@ -124,7 +124,7 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
 
   if (long) {
     const way = as(long) as 'sniper' | 'rifle' | 'hip' | 'tube', stabs: Carriage = { blow: 'stab', ...(way === 'hip' && { low: true }) };
-    const gun = shield ? hold(shield, long, hands('rifle', board), { ...guarded, ...stabs, shot: 'arm' })
+    const gun = shield ? hold(shield, long, { ...hands('rifle', board), sculpted: false }, { ...guarded, ...stabs, shot: 'arm' })
       : hold(null, long, stand(way === 'sniper' && !kneels ? 'rifle' : way), { two: true, ...stabs, shot: way === 'hip' ? 'hip' : 'shoulder' });
     const other = claws || great[0] ? melee() : one[0] ? close(one[0], shield ? null : long) : null;
     return load(other ? [gun, other] : [gun], 0, other ? 1 : 0);

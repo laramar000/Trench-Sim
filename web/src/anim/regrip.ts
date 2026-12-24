@@ -122,16 +122,18 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
   const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
+  /** A gun carried at the hip is made bigger still for a figure that grips it as sculpted: its fore grip comes to where that hand is. */
+  const sized = (model: string): number => (load.ready.stances?.hip?.sculpted && KIND(model) === 'hip' ? 1.3 : 1);
   for (const i of [1, 0] as Side[]) {
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
     const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
-    if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
+    if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
   if (stance.sculpted) {   // (the hand on the fore-end, not over the barrel or under it)
     const w = placed[0], off = armoury.get(w.model)?.userData.off as Three | undefined;
-    if (off) { const l = arms[0], to = byChest(l.fist), need = V(...off).multiplyScalar(metre), along = Math.max(need.z * 0.5, to.clone().sub(w.at).length()), turnTo = arc(V(need.x, need.y, along).applyQuaternion(w.q), to.clone().sub(w.at)); w.q = turnTo.multiply(w.q); fists[0] = V(need.x, need.y, along).applyQuaternion(w.q).add(w.at); }
+    if (off) { const l = arms[0], to = byChest(l.fist), need = V(...off).multiplyScalar(metre * sized(w.model)), along = Math.min(need.z, Math.max(need.z * 0.5, to.clone().sub(w.at).length())), turnTo = arc(V(need.x, need.y, along).applyQuaternion(w.q), to.clone().sub(w.at)); w.q = turnTo.multiply(w.q); fists[0] = V(need.x, need.y, along).applyQuaternion(w.q).add(w.at); }
   }
   // How much of an arm bent so would lie within the trunk: there is some of it both before and behind.
   const trunk = stance.sculpted ? [] : skins(from).flatMap((m) => {
@@ -236,7 +238,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) tris.push(t.map((v) => V().fromBufferAttribute(at, v))); }
     return tris;
   }).flat();
-  const local = (model: string) => { const at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(metre)); return all; };
+  const local = (model: string) => { const size = metre * sized(model), at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(size)); return all; };
   /** Laid against the body: turned so (q), its `slung` point out from a point within the body, just far enough to clear what is under it all along. */
   const lay = (model: string, bone: string, name: string, centre: THREE.Vector3, way: THREE.Vector3, q: THREE.Quaternion, slung: THREE.Vector3, reach: number, sink: number): void => {
     const points = local(model).map((v) => v.sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), up = way.clone().cross(side), flat = (v: THREE.Vector3) => [v.dot(side), v.dot(up)];
@@ -258,7 +260,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const turn = best.lean.multiply(q);
     placed.push({ model, bone, at: centre.clone().addScaledVector(way, best.push + 0.002 * metre).sub(slung.clone().applyQuaternion(turn)), q: turn, name });
   };
-  const slungOf = (model: string) => V(...(armoury.get(model)?.userData.slung as Three | undefined ?? [0, 0, 0])).multiplyScalar(metre), basis = (x: THREE.Vector3, z: THREE.Vector3) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
+  const slungOf = (model: string) => V(...(armoury.get(model)?.userData.slung as Three | undefined ?? [0, 0, 0])).multiplyScalar(metre * sized(model)), basis = (x: THREE.Vector3, z: THREE.Vector3) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
   // What is thrown hangs at the front of the left hip; a weapon for one hand at the right one, then the left, its flat to the body, a gun's muzzle down.
   let hips = 0;
   // What it keeps from its file hangs at the left hip.
@@ -285,9 +287,10 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   let hung: Armed['hung'] = null;
   const axis: Armed['axis'] = [null, null], hands = [J.HandL, J.HandR].map((j) => V().setFromMatrixPosition(ends.find((e) => same(e.name, j === J.HandL ? 'hand.L' : 'hand.R'))!.matrixWorld));
   for (const w of placed) {
+    const size = metre * sized(w.model);
     const source = armoury.get(w.model)!, g = source.geometry.clone(), count = g.getAttribute('position').count, bone = body.skeleton.bones.findIndex((b) => same(b.name, w.bone));
     g.userData = {};
-    g.applyMatrix4(new THREE.Matrix4().compose(w.at, w.q, V(metre, metre, metre)));
+    g.applyMatrix4(new THREE.Matrix4().compose(w.at, w.q, V(size, size, size)));
     g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4).map((_, i) => (i % 4 === 0 ? bone : 0)), 4));
     g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
     const mesh = new THREE.SkinnedMesh(g, source.material);
@@ -302,7 +305,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
       for (let i = 0; i < count; i++) if (at0.getY(i) < hinge[1] - 0.012 && (at0.getZ(i) > hinge[2] - 0.04 || at0.getY(i) < hinge[1] - 0.06)) { sum.add(p.fromBufferAttribute(g.getAttribute('position'), i)); index.setX(i, LOOSE); n++; }
       if (n > 0) hung = { hinge: h.toArray(), way: sum.divideScalar(n).sub(h).toArray() };
     }
-    const dir = V(0, 0, 1).applyQuaternion(w.q), muzzle = V(...(source.userData.muzzle as Three)).multiplyScalar(metre).applyQuaternion(w.q).add(w.at), at = g.getAttribute('position') as THREE.BufferAttribute;
+    const dir = V(0, 0, 1).applyQuaternion(w.q), muzzle = V(...(source.userData.muzzle as Three)).multiplyScalar(size).applyQuaternion(w.q).add(w.at), at = g.getAttribute('position') as THREE.BufferAttribute;
     let back = Infinity, front = -Infinity;
     for (let i = 0; i < count; i++) { const d = p.fromBufferAttribute(at, i).sub(hands[side]).dot(dir); back = Math.min(back, d); front = Math.max(front, d); }
     axis[side] = [dir.toArray(), back, front, muzzle.toArray()];
