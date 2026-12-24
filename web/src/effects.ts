@@ -175,18 +175,20 @@ const RECIPES = {
     { n: 2, cell: GLOW, colours: [0xffe9b8, 0xffffff], alpha: 0.85, size: [0.24, 0.4], grow: 1, life: [1.5, 1.5], speed: [0, 0] },
     { n: 30, cell: CHIP, colours: [0xfff4d0, 0xf0cf80], alpha: 0.9, size: [0.03, 0.06], grow: 0.4, birth: [0, 0.75], life: [0.2, 0.4], speed: [0, 0.3], up: [-0.1, 0.3], along: [0, 0, -3.6] },
   ] },
-  // A hit: small squares of blood, see-through, thrown apart and falling. Never a blob over the target.
-  blood: { additive: false, sprays: [
-    { n: 14, cell: CHIP, colours: [0xa81e1e, 0x6e1010, 0xc0302a], alpha: 0.75, size: [0.055, 0.11], grow: 0.7, life: [0.6, 1], speed: [0.3, 1.1], up: [0, 1.2], gravity: 4 },
-    { n: 3, cell: PUFF, colours: [0x8a1a1a], alpha: 0.3, size: [0.14, 0.2], grow: 1.8, life: [0.6, 0.8], speed: [0.1, 0.35], spread: [0.15, 0.15, 0.15] },
+  // A hit: fine dark drops thrown on along +z, the way the hit was going, that fall and lie a moment; a breath of mist where it
+  // went in and a few drops back towards where it came from. Never a blob over the target.
+  gore: { additive: false, sprays: [
+    { n: 20, cell: CHIP, colours: [0x7a1212, 0x4e0a0a, 0x8e1c18], alpha: 0.9, size: [0.018, 0.045], grow: 0.9, birth: [0, 0.05], life: [0.75, 0.95], speed: [0.05, 0.55], up: [-0.2, 1.9], along: [0, 0, 1.5], gravity: 9, drag: 1, floor: -0.82 },
+    { n: 8, cell: CHIP, colours: [0x6a1010, 0x8a1a16], alpha: 0.85, size: [0.015, 0.035], grow: 0.9, life: [0.6, 0.9], speed: [0.1, 0.4], up: [0.1, 1.2], along: [0, 0, -0.7], gravity: 9, floor: -0.82 },
+    { n: 3, cell: PUFF, colours: [0x6e1616], alpha: 0.3, size: [0.07, 0.11], grow: 2, life: [0.14, 0.22], speed: [0, 0.3], along: [0, 0, 0.8] },
   ] },
   dirt: { additive: false, sprays: [
     { n: 12, cell: CHIP, colours: DIRT, alpha: 0.9, size: [0.04, 0.09], grow: 0.8, life: [0.6, 1], speed: [0.2, 0.9], up: [0.6, 1.8], gravity: 5 },
     { n: 4, cell: PUFF, colours: DUST, alpha: 0.35, size: [0.15, 0.22], grow: 2, life: [0.7, 1], speed: [0.1, 0.4], up: [0.1, 0.4], drag: 1 },
   ] },
   clash: { additive: true, sprays: [
-    { n: 1, cell: GLOW, colours: [0xf2ead8], alpha: 0.45, size: [0.35, 0.35], grow: 1.3, life: [0.45, 0.45], speed: [0, 0] },
-    { n: 14, cell: CHIP, colours: [0xfff2c0, 0xffc860], alpha: 0.95, size: [0.03, 0.06], grow: 0.4, life: [0.4, 1], speed: [0.8, 2], up: [-0.4, 1.6], gravity: 4, drag: 1 },
+    { n: 1, cell: GLOW, colours: [0xf2ead8], alpha: 0.4, size: [0.24, 0.24], grow: 1.2, life: [0.3, 0.3], speed: [0, 0] },
+    { n: 14, cell: CHIP, colours: [0xfff2c0, 0xffc860], alpha: 0.95, size: [0.018, 0.04], grow: 0.4, life: [0.4, 1], speed: [0.8, 2], up: [-0.4, 1.6], gravity: 4, drag: 1 },
   ] },
   dust: { additive: false, sprays: [
     { n: 14, cell: PUFF, colours: DUST, alpha: 0.36, size: [0.18, 0.3], grow: 2.2, birth: [0, 0.15], life: [0.55, 0.85], speed: [0.6, 1.5], up: [0.05, 0.4], drag: 2.5, spread: [0.4, 0.1, 0.4] },

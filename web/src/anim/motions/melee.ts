@@ -1,22 +1,98 @@
-import { low, step, through, when, type Motion } from '../motion';
-import { swing } from '../clips/strike';
+import { J } from '../../rig';
+import { RAD, clamp01, smooth, turn } from '../maths';
+import { low, type Frame, type Motion, type Playing, type Stage, type Tread } from '../motion';
+import { add, mix, play, rest, type Clip } from '../pose';
+import { lands, strikeAt, type Aim } from '../clips/strike';
+import { wardOf } from '../clips/ward';
+import { between } from '../../gait';
+import type { Unit } from '../types';
 
-// Attacks by hand: the step in under a blow, and the blow.
+// Fighting hand to hand: the blow with the step that carries it, the shock at the end of a charge, and how a blow that fails is
+// met. Who strikes looks for where the other stands, how high and how it will be met, so the weapon stops where they are.
 
-export const lunge: Motion = {
-  layer: 'act',
+/** What a blow or a guard is aimed at. x, z: the way there; far: how deep it steps in (inches). */
+export interface Bout extends Aim { x: number; z: number; far: number; turn: number }
+
+/** Whether a model lies on the ground now (its state at the end of the update may be another). */
+function lies(u: Unit): boolean {
+  if (!u.rig) return u.lying;
+  return u.lying && u.rig.jointsNow()[J.Neck * 3 + 1] - u.standing < 0.4 * u.tall;
+}
+
+function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = false): Bout | null {
+  const other = stage.unit(m.beat.other);
+  if (!other) return null;
+  const dx = other.x - f.x, dy = other.y - f.y, far = Math.hypot(dx, dy) || 1, bout: Bout = { x: dx / far, z: dy / far, far: 0, most: 1, drop: 0, met: 'body', turn: between(f.yaw, Math.atan2(dx, dy)) };
+  const mover = f.unit.rig?.mover, down = lies(other);
+  bout.met = m.beat.hit ? 'body' : down || !other.rig ? 'air' : { block: 'block', stand: 'block', parry: 'parry', sway: 'air' }[wardOf(other.rig.mover.build.b)] as Aim['met'];
+  // Where they are to be met: at the chest, or before it on what they hold up.
+  const room = far - (bout.met === 'block' || bout.met === 'parry' ? 0.3 : 0.1) * other.tall;
+  if (!mover || !clip) { bout.far = Math.max(0.1, Math.min(0.6, room - 0.5 * f.unit.tall)); return bout; }
+  // A charger comes in behind the shoulder, or what it holds before it.
+  if (body) { const { b, chest } = mover.build, z = lands(mover.build, clip).z, hand = b.two || b.bare || b.blow === 'claw' ? z : 0; bout.far = Math.max(0.08, Math.min(0.42 * f.unit.tall, room - Math.max(chest.z + (b.guard ? 0.34 : 0.24), hand) * f.unit.copy.scale.x)); return bout; }
+  const k = f.unit.copy.scale.x, L = lands(mover.build, clip), hinge = mover.build.chest.y * k, high = L.y * k - hinge, reach = Math.hypot(L.z * k, high);
+  const aim = other.standing - f.unit.standing + (down ? 0.12 : 0.6) * other.tall - hinge, low = Math.max(-reach * 0.75, Math.min(reach * 0.6, aim));
+  // (The hinge is the middle of the back; the arms do some of it too.)
+  if (mover.build.b.gait !== 'fours') bout.drop = Math.max(-22, Math.min(46, (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9));
+  const ahead = Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
+  const least = mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
+  bout.far = Math.max(least, Math.min(most, room - ahead));
+  // No room for the whole of a thrust: it is a short one.
+  if (room - ahead < least) { const z0 = lands(mover.build, clip, 0).z * k; bout.most = Math.max(0.2, Math.min(1, (room - least - z0) / Math.max(L.z * k - z0, 1e-3))); }
+  return bout;
+}
+
+/** There and back in steps: how far a foot is on its way (0..1) and how high it is lifted. */
+const trip = (t: number, a: number, b: number, c: number, d: number) => { const go = clamp01((t - a) / (b - a)), back = clamp01((t - c) / (d - c)); return { w: smooth(go) - smooth(back), up: Math.sin(Math.PI * go) + Math.sin(Math.PI * back) }; };
+
+interface Kind { clip: 'strike' | 'heavy' | 'butt' | 'barge'; lead: number; tail: number }
+const attack = ({ clip, lead, tail }: Kind): Motion => ({
+  layer: 'act', times: { full: 0.25, land: 0.48, lead, tail },
   whole(f, m, stage) {
-    const way = when(m, f.t) === 0 ? step(f, stage, m.beat.other) : null;
-    if (!way) return;
-    const p = through(m, f.t), other = stage.unit(m.beat.other), room = other ? Math.hypot(other.x - f.x, other.y - f.y) - 0.4 * (f.unit.tall + other.tall) : 0.6;
-    // It steps in as far as there is room before the other's chest.
-    const far = Math.max(0.12, Math.min(0.6, room)), s = far * Math.sin(Math.PI * p);
-    f.shift.x += way.x * s; f.shift.y += way.y * s;
-    f.lunge = { dx: way.x * far, dz: way.y * far, p };
+    if (f.t < m.t0) return;
+    const mover = f.unit.rig?.mover;
+    // (A charger is still on its way as it draws back.)
+    if (!m.bout || f.t < m.beat.t0) m.bout = size(f, m, stage, mover ? mover.clip(clip) : null, clip === 'barge') ?? undefined;
+    const b = m.bout;
+    if (!b || f.t >= m.t1) return;
+    const ran = stage.playing.some((o) => o.beat.kind === 'Glide' && Math.abs(o.beat.t1 - m.beat.t0) < 0.05), from = ran ? m.beat.t0 : m.hit - (m.hit - m.t0) * 0.5, L = m.hit - from, T = m.t1 - m.hit, t = f.t;
+    if (t < from) return;
+    const body = trip(t, from, m.hit + 0.03 * T, m.hit + 0.46 * T, m.hit + 0.92 * T);
+    f.shift.x += b.x * b.far * body.w; f.shift.y += b.z * b.far * body.w;
+    if (!mover) { f.pitch += 0.3 * Math.sin(Math.PI * clamp01((t - m.t0) / (m.t1 - m.t0))); return; }
+    // The front foot comes down just before the blow; the other turns up on its ball behind it and gathers after.
+    const lift = Math.min(1.2, 0.55 + b.far * 1.4), front = trip(t, from, m.hit - 0.1 * L, m.hit + 0.6 * T, m.hit + 0.9 * T), rear = trip(t, m.hit, m.hit + 0.16 * T, m.hit + 0.5 * T, m.hit + 0.74 * T), heel = smooth((t - m.hit + 0.5 * L) / (0.5 * L)) * (1 - smooth((t - m.hit - 0.3 * T) / (0.25 * T)));
+    const tread: Tread = (leads) => { const s = leads ? front : rear, far = b.far * (leads ? 1.06 : 0.4); return { x: b.x * far * s.w, z: b.z * far * s.w, lift: s.up * lift, pitch: leads ? 0 : 24 * heel }; };
+    f.tread.push(tread);
+  },
+  lay: (m, f) => (under, body) => strikeAt(under, body.build, body.clip(clip), m, f.t, low(f), m.bout ?? { most: 1, drop: 0, met: 'body' }),
+});
+
+export const strike = attack({ clip: 'strike', lead: 0.34, tail: 0.66 });
+/** A great weapon: longer to raise, and it takes the body with it. */
+export const heavy = attack({ clip: 'heavy', lead: 0.48, tail: 0.86 });
+export const clout = attack({ clip: 'butt', lead: 0.3, tail: 0.56 });
+export const barge = attack({ clip: 'barge', lead: 0.2, tail: 0.5 });
+
+/** A blow that fails: met as the one it is aimed at can. Its beat begins as the blow lands. */
+export const ward: Motion = {
+  layer: 'react', times: { full: 0.15, land: 0, lead: 0.24, tail: 0.58 },
+  whole(f, m, stage) {
+    if (f.t < m.t0 || f.t >= m.t1) return;
+    if (!m.bout) m.bout = size(f, m, stage, null) ?? undefined;
+    if (!m.bout || !f.unit.rig) return;
+    const back = 0.045 * f.unit.tall * jar((f.t - m.hit) / (m.t1 - m.hit));
+    f.shift.x -= m.bout.x * back; f.shift.y -= m.bout.z * back;
+  },
+  lay: (m, f) => (under, body) => {
+    const s = (f.t - m.hit) / (m.t1 - m.hit), q = clamp01((f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6)), c = s < 0 ? 0 : s < 0.09 ? Math.sin(s / 0.09 * Math.PI / 2) : 1 + smooth((s - 0.12) / 0.3);
+    const w = smooth(q / 0.9) * (1 - smooth((s - 0.42) / 0.58)), p = mix(under, play(body.clip('ward'), c), w, w * low(f)), side = m.bout?.turn ?? 0;
+    // From the side it turns to it as far as a waist goes.
+    if (Math.abs(side) < 0.3) return p;
+    const most = Math.max(-1.1, Math.min(1.1, side)) / RAD * w, o = rest();
+    if (!body.build.b.wheels) { o.hipQ.copy(turn(0, most * 0.2)); o.chestQ.copy(turn(0, most * 0.42)); o.headQ.copy(turn(0, most * 0.35)); }
+    return add(p, o);
   },
 };
-
-export const strike: Motion = {
-  layer: 'act', times: { full: 0.25, land: 0.48, lead: 0.32, tail: 0.62 },
-  lay: (m, f) => (under, body) => swing(under, body.clip('strike'), m, f.t, low(f)),
-};
+/** The shock of something turned: all at once, and slowly out of it. */
+const jar = (s: number) => (s < 0 ? 0 : s < 0.07 ? s / 0.07 : 1 - smooth((s - 0.07) / 0.5));

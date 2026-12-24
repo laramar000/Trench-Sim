@@ -58,11 +58,11 @@ export class Sounds {
   }
 
   /** The battlefield's sounds for an update, laid after whatever is still sounding (as the animation queues its beats). */
-  schedule(anim: { skip: boolean; length: number; beats: BeatIn[] } | undefined, k: number): void {
+  schedule(anim: { skip: boolean; length: number; beats: BeatIn[] } | undefined, k: number, swayed?: (model: string) => boolean): void {
     if (!anim) return;
     if (anim.skip) { this.stop(); return; }
     if (!this.on) return;
-    const planned = soundsFor(anim.beats, k);
+    const planned = soundsFor(anim.beats, k, swayed);
     for (const p of planned) this.played.push(p.sound);
     const ctx = this.context;
     if (!ctx) return;

@@ -37,6 +37,8 @@ export interface Carriage {
   asIs?: boolean;
   /** Carries a shield or board in the left hand: held out clear of the legs. */
   guard?: boolean;
+  /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
+  stout?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
   bare?: boolean;
   /** The weapon's axis found from its shape points the wrong way, or is hidden by what hangs on it (then given). */
@@ -45,12 +47,12 @@ export interface Carriage {
 
 const BODIES = {
   soldier: {},
-  heavy: { stride: 0.8 },
+  heavy: { stride: 0.8, stout: true },
   robed: { stride: 0.7 },
   shuffling: { stride: 0.5 },
   beast: { gait: 'fours', bare: true },
   floating: { gait: 'float' },
-  engine: { gait: 'float', wheels: true, swing: 0.7 },
+  engine: { gait: 'float', wheels: true, stout: true, swing: 0.7 },
 } satisfies Record<string, Carriage>;
 
 const HOLDS = {
