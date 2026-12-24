@@ -182,7 +182,6 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const a = arms[i], { lower, at, mid } = limb(a.s, a.e, a.shoulder, reaches(i), a.l1, a.l2, bend[i].v, chestQ, a.fist);
     rig.put(a.h, lower, at.clone().addScaledVector(at.clone().sub(mid).normalize(), FIST * metre));
   }
-  if ((globalThis as { REGRIP?: string[] }).REGRIP) (globalThis as { REGRIP?: string[] }).REGRIP!.push(`${file} ${placed.map((w) => w.model)} ${bend.map((b) => b.cost.toFixed(1))} reach ${far(0).toFixed(2)} foot ${tail().toFixed(1)}`);
 
   // The legs: standing, a foot a little ahead and both flat; or the right knee and shin on the ground, the left foot planted ahead.
   if (!own) for (const i of [0, 1] as Side[]) {
