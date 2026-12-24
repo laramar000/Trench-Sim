@@ -92,19 +92,21 @@ export function round(under: Pose, build: Build, far: number, p: number): Pose {
  *  a knee follows. p: 0 at the foot, 1 on top (backwards for a way down); n: in how many pulls. One hand keeps a two-handed
  *  weapon or a shield. */
 export function climb(under: Pose, build: Build, p: number, n: number): Pose {
-  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / 0.12) * (1 - smooth((p - 0.9) / 0.1)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2));
+  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / 0.12) * (1 - smooth((p - 0.82) / 0.18)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2)) * (b.stout ? 0.6 : 1);
   const hipY = (R(J.HipL).y + R(J.HipR).y) / 2;
-  o.hip.set(0.05 * L * c, Math.min(0.1, 0.86 * L - hipY) - 0.05 * L * Math.abs(s) - 0.2 * L * over, -0.06 * L);
-  o.hipQ.copy(turn(4 + 26 * over, 5 * c, 5 * c)); o.chestQ.copy(turn(-3 + 30 * over, -7 * c, -6 * c)); o.headQ.copy(turn(-20 + 6 * over, 4 * c));
-  if (b.gait === 'fours') { o.hipQ.copy(turn(-48 * (1 - over))); o.hip.z -= 0.22 * L * (1 - over); o.chestQ.copy(turn(-8 * (1 - over), 6 * c)); return mix(under, o, w); }
+  // Each pull: it sinks on to the lower leg, then heaves itself up over the arm that holds.
+  const pull = Math.pow(Math.abs(s), 1.5);
+  o.hip.set(0.09 * L * c, Math.min(0.1, 0.86 * L - hipY) + 0.04 * L - 0.13 * L * (1 - pull) - 0.2 * L * over, -0.06 * L);
+  o.hipQ.copy(turn(4 + 26 * over + 5 * (1 - pull), 8 * c, 8 * c)); o.chestQ.copy(turn(-5 + 30 * over + 9 * pull, -12 * c, -12 * c)); o.headQ.copy(turn(-24 + 6 * over, 6 * c, 5 * c));
+  if (b.gait === 'fours') { const up = 1 - smooth((p - 0.6) / 0.24); o.hip.set(0.05 * L * c, -0.1 * L * (1 - pull) * up, -0.4 * L * up); o.hipQ.copy(turn(-26 * up + 8 * pull * up, 0, 5 * c * up)); o.chestQ.copy(turn(-6 * up, 7 * c * up)); o.headQ.copy(turn(14 * up)); return mix(under, o, w); }
   const keeps: Side | null = b.two ? aimSide(b) : b.guard ? 0 : null;
   for (const i of [0, 1] as Side[]) {
     if (i === keeps) { o.hand[i].p.set(0, 0.04 * L, 0.02 * L); continue; }
     const shoulder = R(i === 0 ? J.ShoulderL : J.ShoulderR), hand = R(i === 0 ? J.HandL : J.HandR), arm = build.arm[i];
     // It reaches up as the other holds, then holds while the body comes up past it.
     const v = ((u + (i === 0 ? 0 : 1)) % 2 + 2) % 2, hold = keeps === null ? v : (u * 2 % 2 + 2) % 2, h = hold < 0.7 ? smooth(hold / 0.7) : 1 - (hold - 0.7) / 1.3;
-    const to = shoulder.clone().add(V(-out(i) * 0.04 * arm, arm * (0.1 + 0.72 * h) * (1 - 0.9 * over) - 0.35 * arm * over, arm * (0.52 - 0.1 * h)));
-    o.hand[i].p.copy(to.sub(hand)); o.hand[i].q.copy(turn(-30 * h * (build.axis[i] ? 0.3 : 1)));
+    const to = shoulder.clone().add(V(-out(i) * 0.04 * arm, arm * (keeps === null ? 0.2 + 0.74 * h : 0.56 + 0.4 * h) * (1 - 0.9 * over) - 0.35 * arm * over, arm * (0.36 + 0.12 * over)));
+    o.hand[i].p.copy(to.sub(hand).multiplyScalar(b.bend ? 0.6 : 1)); o.hand[i].q.copy(turn(-30 * h * (build.axis[i] ? 0.3 : 1)));
   }
   return mix(under, o, w);
 }

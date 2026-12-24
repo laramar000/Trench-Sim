@@ -49,7 +49,10 @@ function placed(f: Frame): Foot[] | null {
     if (down && feat.q < EDGE) return g.rest.map((r, i) => ({ ...stepTo(stand(w, top.d, top.h, w.heading(s.d0), r), stand(w, top.d, top.h, feat.yaw, r), feat.q / EDGE, pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: top.h }));
     if (down && feat.q > FOOT) return g.rest.map((r, i) => ({ ...stepTo(stand(w, foot.d, foot.h, feat.yaw, r), stand(w, foot.d, foot.h, w.heading(s.d1), r), (feat.q - FOOT) / (1 - FOOT), pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: foot.h }));
     return g.rest.map((r, i) => {
-      const wall = (n: number): Spot => { const at = spot(face.x, face.y, feat.yaw, g.under[i]), out = g.under[i].z * k + toe; return { x: at.x - Math.sin(feat.yaw) * out, z: at.z - Math.cos(feat.yaw) * out, yaw: feat.yaw, h: foot.h + Math.min(rise * 0.97 - (i < 2 ? u.tall * 0.1 : 0), rise * n / s.n + u.tall * (i < 2 ? 0.02 : 0.5)) }; };
+      const wall = (n: number): Spot => {
+        // A paw goes for the edge as soon as that is in reach.
+        if (i > 1 && rise * n / s.n + u.tall * 0.62 > rise) { const o = spot(face.x, face.y, feat.yaw, g.under[i]), on = u.tall * 0.36 - g.under[i].z * k; return { x: o.x + Math.sin(feat.yaw) * on, z: o.z + Math.cos(feat.yaw) * on, yaw: feat.yaw, h: top.h }; }
+        const at = spot(face.x, face.y, feat.yaw, g.under[i]), out = g.under[i].z * k + toe; return { x: at.x - Math.sin(feat.yaw) * out, z: at.z - Math.cos(feat.yaw) * out, yaw: feat.yaw, h: foot.h + Math.min(rise * 0.97 - (i < 2 ? u.tall * 0.1 : 0), rise * n / s.n + u.tall * (i < 2 ? 0.02 : 0.6)) }; };
       const made = footAt(step, Math.min(s.n, q * 1.04 * s.n), pair(i) === front ? 0 : 1, wall, stand(w, foot.d, foot.h, feat.yaw, r), stand(w, top.d, top.h, feat.yaw, r), { lift: u.tall * 0.03, heel: 20, toe: 0 });
       return i < 2 ? made : { ...made, pitch: 0 };
     });
