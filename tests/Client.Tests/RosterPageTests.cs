@@ -27,6 +27,16 @@ public sealed class RosterPageTests
     }
 
     [Fact]
+    public void AModelsPictureIsToldItsWeaponsAndNothingElse()
+    {
+        // Its weapons, grenades and shield, not its other gear; none for one that carries none. The same ids the match gives the table.
+        var page = Build("Iron Line", ("lieutenant", ["pistol", "gas-mask", "trench-club", "trench-shield"]), ("yeoman", []));
+        var models = page.View().Models;
+        Assert.Equal(["pistol", "trench-club", "trench-shield"], models[0].Arms);
+        Assert.Empty(models[1].Arms);
+    }
+
+    [Fact]
     public void TheViewListsTheFactionsEntriesAndWhatTheChosenModelMayCarry()
     {
         var page = new RosterPage();

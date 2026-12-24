@@ -785,6 +785,12 @@ public static class MatchReadiness
     };
 
     private const string RocketGrenade = "rocket-propelled-grenade";
+
+    // The weapons, grenades and shields in a model's battlekit (its own and bought), by id: what its picture shows.
+    public static IReadOnlyList<string> ArmsIn(Catalogue catalogue, IEnumerable<string> kit) =>
+        [.. kit.Select(k => catalogue.Find(KitRef.Split(k).Kit)).OfType<CatalogueEntry>()
+            .Where(p => p.Id == RocketGrenade || (p.Id != "natural-weapon" && p.Category is KitCategory.Ranged or KitCategory.Melee or KitCategory.Grenade or KitCategory.Shield))
+            .Select(p => p.Id)];
     private const string SniperScope = "sniper-scope";
 
     // Pieces that matter only between games.

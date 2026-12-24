@@ -31,7 +31,7 @@ public sealed class CampaignPage
         IReadOnlyList<OfferView> Shop, IReadOnlyList<UpgradeView> Upgrades, string Retire);
 
     public sealed record ModelView(int Id, string Title, string Unit, string Cost, bool Elite, int Xp, int NextXp, int Scars, int MostScars,
-        IReadOnlyList<MarkView> Skills, IReadOnlyList<MarkView> Injuries, string Kit, bool Fights, bool Benched, int Ransom, bool Misses,
+        IReadOnlyList<MarkView> Skills, IReadOnlyList<MarkView> Injuries, string Kit, IReadOnlyList<string> Arms, bool Fights, bool Benched, int Ransom, bool Misses,
         bool MayPromote, IReadOnlyList<ChoiceView> Tables, IReadOnlyList<MarkView> Offers, IReadOnlyList<string> OfferIds, OpenView? Open);
 
     public sealed record DiceView(IReadOnlyList<int> Dice, IReadOnlyList<int> Used, int Rerolls, int Loot, string Place);
@@ -229,6 +229,7 @@ public sealed class CampaignPage
             elite, m.Xp, elite && !CampaignTables.IsMercenary(entry) ? CampaignTables.SkillAt.FirstOrDefault(x => x > m.Xp && x <= CampaignTables.MostXp(entry)) : 0, m.Scars, Campaign.ScarLimit(m),
             [.. m.Skills.Select(Mark)], [.. m.Injuries.Select(Mark), .. m.Shaken ? new[] { new MarkView("Shaken", "Shell Shock: -1 DICE this match.") } : []],
             string.Join(" · ", entry.StartsWith.Concat(m.Kit.Select(k => k.Id)).Select(c.KitName).Concat(m.Upgrades.Select(u => entry.Upgrades.First(x => x.Id == u).Name))),
+            MatchReadiness.ArmsIn(c.Catalogue, entry.StartsWith.Concat(m.Kit.Select(k => k.Id))),
             c.MayFight(m) && !m.Benched, m.Benched, m.Ransom, m.Misses > 0, c.MayPromote(side, m),
             owed && m.Offers.Count == 0 ? [.. c.OpenTables(m).Select(t => new ChoiceView(t, CampaignTables.Skills.First(k => k.Id == t).Name))] : [],
             [.. m.Offers.Select(Mark)], m.Offers,

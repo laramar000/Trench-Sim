@@ -272,7 +272,7 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
    them and the scene hands them to the page. Display only: the engine, the records and the hashes never see them.
 2. `web/src/anim/loadout.ts` says which model each id is, its class, which hand it goes in, what rides the belt or the back, and the stance
    of the class. A model that needs both hands for each of two weapons has two holds; `director.ts` and the performer change to the one a
-   beat needs as the hand reaches it. With no weapon its hands are empty. A figure not in `READY`, or a weapon not in `KIT`, is drawn as its file has it.
+   beat needs as the hand reaches it. With no weapon its hands are empty. The roster builder's cards (`portraits.ts`) are drawn the same way. A figure not in `READY`, or a weapon not in `KIT`, is drawn as its file has it.
 3. `web/src/anim/regrip.ts` takes the weapon out of the figure's hands, bends arms and trunk into the stance and puts the new one in. An
    arm or a haft that would pass through the body goes round it, and the second hand must reach the weapon.
 4. The weapons are three files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown), built by

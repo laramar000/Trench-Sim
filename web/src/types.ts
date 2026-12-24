@@ -81,7 +81,7 @@ export interface RosterView {
   variants: { id: string; name: string }[];
   rules: string[];
   entries: { id: string; name: string; cost: string; limit: string }[];
-  models: { index: number; title: string; cost: string; selected: boolean; unit: string; kit: string[]; abilities: { name: string; summary: string }[] }[];
+  models: { index: number; title: string; cost: string; selected: boolean; unit: string; kit: string[]; arms: string[]; abilities: { name: string; summary: string }[] }[];
   selected: number; selectedTitle: string | null;
   carried: { position: number; name: string; cost: string }[];
   upgrades: { id: string; name: string; cost: string; bought: boolean; rules: string }[];

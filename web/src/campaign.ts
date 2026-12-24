@@ -14,7 +14,7 @@ interface Upgrade { id: string; name: string; cost: string; rules: string; bough
 interface Open { name: string; kit: Piece[]; included: string[]; arsenal: Piece[]; shop: Offer[]; upgrades: Upgrade[]; retire: string }
 interface Model {
   id: number; title: string; unit: string; cost: string; elite: boolean; xp: number; nextXp: number; scars: number; mostScars: number;
-  skills: Mark[]; injuries: Mark[]; kit: string; fights: boolean; benched: boolean; ransom: number; misses: boolean; mayPromote: boolean;
+  skills: Mark[]; injuries: Mark[]; kit: string; arms: string[]; fights: boolean; benched: boolean; ransom: number; misses: boolean; mayPromote: boolean;
   tables: Choice[]; offers: Mark[]; offerIds: string[]; open: Open | null;
 }
 interface Side {
@@ -175,7 +175,7 @@ export class CampaignScreen {
       ? `<div class="learn">${m.offers.map((o, k) => `<button ${data({ c: 'act', does: 'skill', side: i, model: m.id, id: m.offerIds[k] })}><b>${esc(o.name)}</b> ${esc(o.rule)}</button>`).join('')}</div>`
       : m.tables.length ? `<div class="learn"><small>New skill: pick two tables</small>${m.tables.map((t) => button(t.name, 'act', { does: 'table', side: i, model: m.id, id: t.id })).join('')}</div>` : '';
     return `<div class="man ${m.fights ? '' : 'out'} ${m.open ? 'on' : ''}" data-model="${m.id}"><button class="who" ${data({ c: 'act', does: 'open', side: i, model: m.id })} ${camp ? '' : 'disabled'}>
-      <img data-unit="${esc(m.unit)}" alt=""><span><b>${m.elite ? '★ ' : ''}${esc(m.title)}</b><small>${esc(facts)}</small><small>${esc(m.kit)}</small></span><em>${esc(m.cost)}</em></button>
+      <img data-unit="${esc(m.unit)}" data-arms="${esc(m.arms.join(' '))}" alt=""><span><b>${m.elite ? '★ ' : ''}${esc(m.title)}</b><small>${esc(facts)}</small><small>${esc(m.kit)}</small></span><em>${esc(m.cost)}</em></button>
       ${m.skills.length || m.injuries.length ? `<div class="marks">${m.skills.map(mark('skill')).join('')}${m.injuries.map(mark('hurt')).join('')}</div>` : ''}
       ${m.ransom && camp ? button(`Pay ${m.ransom} ducats, or lose it`, 'act', { does: 'ransom', side: i, model: m.id }) : ''}${learn}${m.open ? this.opened(m, m.open, i) : ''}</div>`;
   }
