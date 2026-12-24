@@ -40,7 +40,7 @@ async function model(file: string, height: number, arms?: string[]): Promise<Mod
   if (load) {
     const had = models.get(load.key);
     if (had) return had;
-    const own = await model(load.file, load.height, []), armoury = new Map<string, THREE.Mesh>();
+    const own = await model(load.file, load.height, ['file']), armoury = new Map<string, THREE.Mesh>();
     for (const f of new Set(modelsOf(load).map(chestOf))) (await model(f, 1)).root.traverse((o) => { if (o instanceof THREE.Mesh) armoury.set(o.name, o); });
     const roots = load.holds.map((_, i) => regrip(own.root, load, i, armoury)), made = { ...own, root: roots[0], file: load.file, height: load.height, load, roots, armoury };
     models.set(load.key, made);

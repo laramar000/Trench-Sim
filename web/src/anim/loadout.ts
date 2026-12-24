@@ -94,11 +94,11 @@ const TWO = new Set<Class>(['greatsword', 'maul', 'greataxe', 'polearm', 'greatf
 const BLOW: Partial<Record<Class, Carriage['blow']>> = { sword: 'slash', club: 'chop', knife: 'stab', flail: 'lash', staff: 'chop', greatsword: 'slash', maul: 'heave', greataxe: 'chop', polearm: 'stab', greatflail: 'lash', claws: 'claw' };
 const HANGING = new Set<Class>(['flail', 'greatflail', 'chain']);
 
-/** What a figure is given for its kit; null: it is drawn as its file has it (not gone over yet, no weapon, or one with no model yet). */
+/** What a figure is given for its kit; null: it is drawn as its file has it (not gone over, or a weapon with no model). With no weapon its hands are empty. */
 export function loadOf(file: string, height: number, arms: readonly string[] | null | undefined): Load | null {
   const ready = READY[file];
   arms ??= ready?.usual;
-  if (!ready || !arms || arms.length === 0 || arms.some((id) => !KIT.has(id))) return null;
+  if (!ready || !arms || arms.some((id) => !KIT.has(id))) return null;
   const bayonet = arms.includes(BAYONET) && arms.some((id) => FIXES.has(id)), all = arms.filter((id) => !bayonet || id !== BAYONET), as = (id: string | undefined) => (!id ? undefined : ready.strong && id === 'submachine-gun' ? 'pistol' : KIT.get(id)!), of = (set: Set<Class>) => all.filter((id) => set.has(as(id)!));
   const [long] = of(GUN_TWO), small = of(GUN_ONE), great = ready.strong ? [] : of(TWO), one = of(ready.strong ? new Set([...TWO, ...ONE]) : ONE), [claws] = of(new Set(['claws'])), [shield] = of(new Set(['shield'])), [throws] = of(new Set(['grenade'])), [spade] = of(new Set(['spade']));
   const kneels = !!ready.bare;
@@ -138,8 +138,8 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
     if (one[0] && !shield) return load([gun(one[0], 0)], 0, 0);
     return load([gun(shield ? null : small[1] ?? null)], 0, 0);
   }
-  const only = melee() ?? (shield ? hold(shield, null, hands('oneHand', board, free), { ...guarded, shot: 'cast' }) : throws || spade ? hold(null, null, hands('oneHand', free, free), { shot: 'cast' }) : null);
-  return only && load([only], 0, 0);
+  const only = melee() ?? (shield ? hold(shield, null, hands('oneHand', board, free), { ...guarded, shot: 'cast' }) : hold(null, null, hands('oneHand', free, free), { shot: 'cast', bare: true }));
+  return load([only], 0, 0);
 }
 
 const SMALL = new Set<Class>(['chain', 'knife', 'grenade']);

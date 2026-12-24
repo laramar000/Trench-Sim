@@ -41,9 +41,9 @@ try {
   await page.evaluate(() => window.bench.host());
   const all = await page.evaluate(() => window.bench.scenes);
   const motions = !options.motions || options.motions === 'all' ? all : options.motions.split(',');
-  // --pairs <file>: a line each, a figure and its kit (none: its usual one; 'file': what its own file has it hold); --views 0,90,180: each of them seen from every side.
+  // --pairs <file>: a line each, a figure and its kit (none: its usual one; 'none': nothing; 'file': what its own file has it hold); --views 0,90,180: each of them seen from every side.
   const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => l.trim().split(/\s+/)) : figures.map((f) => [f, options.arms ?? '']);
-  const load = (name, arms = options.arms ?? '') => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, arms === 'file' ? [] : arms ? arms.split('+') : undefined]); };
+  const load = (name, arms = options.arms ?? '') => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, arms === 'none' ? [] : arms ? arms.split('+') : undefined]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
     const views = options.views?.split(',').map(Number) ?? [Number(options.view ?? 60)], o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no', props: options.props !== 'no' };

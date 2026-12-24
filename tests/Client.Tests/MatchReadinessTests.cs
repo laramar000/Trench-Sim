@@ -177,7 +177,7 @@ public class MatchReadinessTests
         var models = ContentNames.Parse(json).Single().Models;
         Assert.Equal(["sniper-rifle", "trench-club"], models[0].Arms!);
         Assert.Equal(["pistol", "trench-club", "frag-grenades", "trench-shield"], models[1].Arms!);
-        Assert.Null(models[2].Arms);
+        Assert.Empty(models[2].Arms!);
         Assert.Equal(models.Select(m => m.Profile), Sim.Content.Parse(json).Single().Models.Select(m => m.Profile));
     }
 

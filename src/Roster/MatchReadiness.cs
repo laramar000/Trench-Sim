@@ -349,7 +349,7 @@ public sealed record MatchReady(
     {
         w.WriteStartObject();
         w.WriteString("name", m.Name);
-        if (arms && m.Arms.Count > 0)
+        if (arms)
         {
             w.WriteStartArray("arms");
             foreach (var id in m.Arms)
