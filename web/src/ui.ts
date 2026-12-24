@@ -17,6 +17,9 @@ const SAID = /^(At \(|Your deployment zone:|Distance [\d.]+" of |A Dash is a Ris
 const KIND_COLOUR: Record<string, string> = { Movement: '#8cbfff', Shooting: '#ffb359', Charge: '#ff8c4d', Fight: '#ff7373', Injury: '#ff5980', Status: '#d999ff', Activation: '#80f2f2', Scoring: '#8cff8c', MatchEnd: '#ffe64d' };
 const FEEDBACK: Record<string, string> = { Sending: 'SENT', Accepted: 'DONE', RulesRefused: 'REFUSED BY THE RULES', ProtocolRefused: 'NOT TAKEN', Stale: 'OUT OF DATE' };
 
+// Eight directions to choose from fit two short rows on a phone as "Land NE", not three as "Land north-east".
+const compass = (label: string): string => label.replace(/\b(?:(north|south)-?)?(north|south|east|west)\b/g, (w) => w.split('-').map((d) => d[0].toUpperCase()).join(''));
+
 export class Ui {
   private readonly shown = new Map<string, string>();
   private bannerSeq = 0;
@@ -79,7 +82,7 @@ export class Ui {
     this.put('topcentre', v.hud.centre && !v.result ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
-    const items = v.bar.items.map((i) => Ui.btn(i.key ? `${i.label} · ${i.key}` : i.label, { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase())).join('');
+    const items = v.bar.items.map((i) => Ui.btn(i.key ? `${i.label} · ${i.key}` : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase())).join('');
     this.put('bar', items ? `<div class="row">${items}</div>${v.bar.stats ? `<div class="stats">${esc(v.bar.stats)}</div>` : ''}` : '', 'block');
 
     // The Combat menu: the acting model's attacks, before any target.

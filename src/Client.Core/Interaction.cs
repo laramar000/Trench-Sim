@@ -614,13 +614,13 @@ public sealed class Interaction
             // Rules 1.1 (U153): Slavemaster, one button per Chain Fiend the caster can command.
             foreach (var slave in legal.OfType<CommandFiend>())
             {
-                items.Add(new(BarKind.Decide, $"Command {NameOf(slave.Fiend)}",
+                items.Add(new(BarKind.Decide, $"Command {Tag(slave.Fiend)}",
                     $"Slavemaster, a spell (1 Sin Marker): {NameOf(slave.Fiend)} is ordered to Fight, Move, Shoot or be sacrificed.", Command: slave));
             }
             // Rules 1.1 Court variant spells (U166): one button per model each hex can be cast at.
             foreach (var hex in legal.OfType<CastHex>())
             {
-                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, NameOf(hex.Target)), Client.Core.Words.HexTip(hex, NameOf(hex.Target)), Command: hex));
+                items.Add(new(BarKind.Decide, Client.Core.Words.Hex(hex, Tag(hex.Target)), Client.Core.Words.HexTip(hex, NameOf(hex.Target)), Command: hex));
             }
             // Rules 1.1 (U161): Left-Hand Path, as the Move or as the Dash.
             foreach (var vanish in legal.OfType<VanishModel>())
@@ -674,7 +674,7 @@ public sealed class Interaction
                         var count = Rules.Core.Scenarios.FromBelow.Available(_state, handler, kind, other);
                         if (count > 0 && new HandleSamples(seat, active, kind, count) { Target = other?.Id } is var sample && TurnSequence.Check(_state, sample) is null)
                         {
-                            items.Add(new(BarKind.Decide, Client.Core.Words.Sample(kind, other is null ? null : NameOf(other.Id), count), Client.Core.Words.SampleTip(kind), Command: sample));
+                            items.Add(new(BarKind.Decide, Client.Core.Words.Sample(kind, other is null ? null : Tag(other.Id), count), Client.Core.Words.SampleTip(kind), Command: sample));
                         }
                     }
                 }
@@ -707,7 +707,7 @@ public sealed class Interaction
             foreach (var works in WorksShots(seat, active))
             {
                 var gun = works.Weapon == ModelProfile.BatteryWeapon ? "Gun Battery" : "Machine Gun";
-                items.Add(new(BarKind.Decide, $"{gun} at {NameOf(works.Target)}",
+                items.Add(new(BarKind.Decide, $"{gun} at {Tag(works.Target)}",
                     works.Weapon == ModelProfile.BatteryWeapon
                         ? $"Fire the Gun Battery (48\", +2 Injury Dice, IGNORE ARMOUR; measured from the battery) at {NameOf(works.Target)}. Its Shoot ACTION; it cannot move this activation."
                         : $"Fire the Machine Gun Emplacement (36\", HEAVY, RELOAD) at {NameOf(works.Target)}. Its Shoot ACTION.", Command: works));
@@ -720,7 +720,7 @@ public sealed class Interaction
                     foreach (var rite in kind.Take(3))
                     {
                         var on = rite switch { TakeSelfAction s => s.Target, UseRite u => u.Target, Shoot s => s.Target, _ => null };
-                        items.Add(new(BarKind.Decide, on is { } target ? $"{kind.Key}: {NameOf(target)}" : kind.Key, RiteTip(rite), Command: rite));
+                        items.Add(new(BarKind.Decide, on is { } target ? $"{kind.Key} → {Tag(target)}" : kind.Key, on is { } who ? $"{NameOf(who)}. {RiteTip(rite)}" : RiteTip(rite), Command: rite));
                     }
                 }
             }
@@ -934,14 +934,14 @@ public sealed class Interaction
             SpendMarkers m => new BarItem(BarKind.Decide, $"Spend {m.Count} Blood", pending.Kind == DecisionKind.SpendMarkersOnSuccessRoll
                 ? $"Spend {m.Count} of {NameOf(holder)}'s Blood Markers: -1 DICE each on its Success Roll."
                 : $"Spend {m.Count} of {NameOf(holder)}'s Blood Markers: +1 INJURY DICE each on the Injury Roll against it.", Command: m),
-            FreeFight f => new BarItem(BarKind.Decide, $"Free attack: {NameOf(f.Attacker)}", $"{NameOf(f.Attacker)} attacks the retreating model first.", Command: f),
+            FreeFight f => new BarItem(BarKind.Decide, $"Free attack: {Tag(f.Attacker)}", $"{NameOf(f.Attacker)} attacks the retreating model first.", Command: f),
             DeclineFreeFights d => new BarItem(BarKind.Decide, "No more free attacks", "Let the model retreat without further free attacks.", Command: d),
-            ChooseFriendlyTarget t => new BarItem(BarKind.Decide, $"Hit {NameOf(t.Victim)}", $"The shot into melee hits your own {NameOf(t.Victim)}.", Command: t),
+            ChooseFriendlyTarget t => new BarItem(BarKind.Decide, $"Hit {Tag(t.Victim)}", $"The shot into melee hits your own {NameOf(t.Victim)}.", Command: t),
             UseTalisman u => new BarItem(BarKind.Decide, "Use Talisman", $"{NameOf(holder)} uses a Talisman (once per game): the failed Risky roll does not end its activation.", Command: u),
             DeclineTalisman d => new BarItem(BarKind.Decide, "Keep Talisman", $"Keep the Talisman for later: {NameOf(holder)}'s activation ends.", Command: d),
             CarryOnCharge carry => new BarItem(BarKind.Decide, "Carry on", $"{NameOf(holder)} carries on round the target it reached, staying in contact, to finish within 1\" of another enemy model (p. 37).", Command: carry),
             StopCharge stop => new BarItem(BarKind.Decide, "Stop here", $"{NameOf(holder)} stops where it made contact with its target.", Command: stop),
-            GuardHit g => new BarItem(BarKind.Decide, $"{NameOf(g.Guard)} takes it", $"{NameOf(g.Guard)} (Bodyguard) takes the hit meant for {NameOf(holder)}: the Injury Roll is made against it.", Command: g),
+            GuardHit g => new BarItem(BarKind.Decide, $"{Tag(g.Guard)} takes it", $"{NameOf(g.Guard)} (Bodyguard) takes the hit meant for {NameOf(holder)}: the Injury Roll is made against it.", Command: g),
             DeclineGuard d => new BarItem(BarKind.Decide, "No Bodyguard", $"The hit stays on {NameOf(holder)}.", Command: d),
             SlipAway slip when _state.FindModel(holder)?.Position is { } from => new BarItem(BarKind.Decide, $"Slip {ScatterWords.Slip(from, slip.At)}",
                 $"{NameOf(holder)} slips through time to {TablePoint.Of(slip.At)}, more than 1\" from every enemy.", Command: slip),
@@ -993,7 +993,7 @@ public sealed class Interaction
             // U173.
             DiveCharge dive => new BarItem(BarKind.Decide, "Diving Charge", $"{NameOf(holder)} dives: a Risky Success Roll. Pass: no Fall and +1 DICE on its next Melee Attack. Fail: Down, then the Fall.", Command: dive),
             // Rules 1.1 (U149).
-            NameSplitTarget split => new BarItem(BarKind.Decide, $"Split to {NameOf(split.Target)}",
+            NameSplitTarget split => new BarItem(BarKind.Decide, $"Split to {Tag(split.Target)}",
                 $"{NameOf(holder)} splits through time: it charges and fights its target, then is redeployed within 1\" of {NameOf(split.Target)} and fights it with the same weapon. {Previews.SplitFact}", Command: split),
             DeclineSplit decline => new BarItem(BarKind.Decide, "No split", $"{NameOf(holder)} charges as normal.", Command: decline),
             SplitThroughTime appear when _state.FindModel(holder)?.Position is { } splitFrom => new BarItem(BarKind.Decide, $"Appear {ScatterWords.Slip(splitFrom, appear.At)}",
@@ -1284,6 +1284,9 @@ public sealed class Interaction
 
     // How the bar names a model ("Runner (b2)"); the battlefield sets it from its scene.
     public Func<ModelId, string> NameOf { get; set; } = id => id.Value;
+
+    // A model on a button as the table labels it ("B3"): short; the tip gives its name.
+    private static string Tag(ModelId id) => id.Value.ToUpperInvariant();
 
     private static string ConfirmLabel(InteractionMode mode) => mode switch
     {

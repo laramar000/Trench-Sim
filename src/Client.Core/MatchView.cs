@@ -67,7 +67,7 @@ public sealed record MatchView(
             : null;
         var pending = state.Pending is { } p ? $"{(p.Seat == you ? "You" : Words.Seat(p.Seat))} must {Words.Decision(p.Kind)}." : null;
         var roll = state.InProgress is { } r
-            ? $"Roll in progress: {r.Stage} by {names.Of(r.Actor)}{(r.Target is { } t ? $" against {names.Of(t)}" : "")}" +
+            ? $"{names.Of(r.Actor)} {Words.Rolling(r.Stage)}{(r.Target is { } t ? $" → {names.Of(t)}" : "")}" +
               $"{(r.BonusDice > 0 ? $", +{r.BonusDice} dice" : "")}{(r.PenaltyDice > 0 ? $", -{r.PenaltyDice} dice" : "")}."
             : null;
         var outcome = state.Outcome is { } o ? Words.Outcome(o, you) : null;

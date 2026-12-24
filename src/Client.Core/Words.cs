@@ -91,6 +91,20 @@ public static class Words
         _ => reason.ToString(),
     };
 
+    // What a model is rolling for, after its name: "Runner (b2) shoots → Rifleman (a1), -1 dice".
+    public static string Rolling(RollStage stage) => stage switch
+    {
+        RollStage.DashRoll or RollStage.DashMove => "dashes",
+        RollStage.ShotRoll or RollStage.TargetRoll or RollStage.TargetChoice or RollStage.Blast or RollStage.Scatter => "shoots",
+        RollStage.InjuryRoll => "rolls the Injury",
+        RollStage.ChargeRoll or RollStage.ChargeMove or RollStage.ChargeCarryOn or RollStage.HatredRoll => "charges",
+        RollStage.DiveRoll => "dives",
+        RollStage.FightRoll => "fights",
+        RollStage.ClimbRoll or RollStage.ClimbMove or RollStage.ClimbStop => "climbs",
+        RollStage.TreatRoll => "treats",
+        _ => "rolls",
+    };
+
     public static string MoraleChoice(MoraleFailureChoice choice) => choice switch
     {
         MoraleFailureChoice.BecomeShaken => "Become Shaken",

@@ -84,7 +84,7 @@
   body.menu #view, body.menu .panel, body.menu #icons, body.menu #signal, body.menu .dialog { display: none !important; }
   #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: calc(12px * var(--ts, 1)); line-height: 1.4; }
   #tip b { display: block; color: #f0d89a; font-size: calc(13px * var(--ts, 1)); margin-bottom: 3px; } #tip div { margin-top: 3px; }
-  #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
+  #bar.anchored, #combat.anchored { transform: none; max-width: 480px; }
   #aimbtn { position: fixed; right: 8px; top: 52px; z-index: 4; display: none; }
   body.logopen #aimbtn, body.menuopen #aimbtn { right: 336px; }
   body:not(.menu).playing.canaim #aimbtn { display: block; }
@@ -120,6 +120,11 @@
     #end { top: 84px; }
     #menu h1 { font-size: calc(36px * var(--ts, 1)); margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
+  }
+  /* A phone held upright: the icons fill the top row, so whose move it is goes under them and the strip under that. */
+  @media (max-width: 600px) {
+    #topcentre { top: 46px; padding: 4px 10px; white-space: nowrap; } body:has(#topcentre:not(:empty)) #strip { top: 82px; }
+    #link, #feedback { top: 160px; }
   }
   @media (max-width: 900px), (pointer: coarse) { button:not(#icons button):not(#signal), select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
   /* Roster builder: flat, quiet, the warband in the middle three fifths (compact: one centred column). */
