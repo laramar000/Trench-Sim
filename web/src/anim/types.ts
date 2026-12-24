@@ -37,6 +37,8 @@ export interface Unit {
   tall: number; rig: Rig | null;
   /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
   fallen: boolean;
+  /** Its BLOOD MARKERS, and whose it is (null: nobody's). */
+  hurt?: number; side?: string | null;
   /** Darkens a body as it dies (0: as it was, 1: a corpse). */
   shade?: (dead: number) => void;
   /** An oval base's own holder, which points along the model's last move. */

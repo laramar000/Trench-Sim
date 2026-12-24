@@ -3,6 +3,7 @@ import { Q, V, clamp01, smooth } from './maths';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
 import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
+import { easy, type Mood } from './clips/stand';
 import { Body, between, downed, lies, rising, stir, type Fallen, type Lying } from './clips/lying';
 import { Rig, J, JOINTS } from '../rig';
 import type { Live, Unit } from './types';
@@ -126,6 +127,7 @@ export class Performer {
     const busy = this.playing.some((m) => (m.motion.lay && t > m.t0 && t < m.t1) || (m.motion.layer !== 'state' && t >= m.beat.t0 && t < m.beat.t1));
     if (busy) {
       const feet = feetOf(f), body = u.rig.mover;
+      this.carry(t, breath, true);
       const lays = LAYERS.flatMap((layer) => this.playing.filter((m) => m.motion.layer === layer && m.motion.lay && t > m.t0 && t < m.t1).map((m) => m.motion.lay!(m, f)));
       body.pose(t, breath, lays, feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x }, f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
       this.shown = 'moving';
@@ -138,6 +140,28 @@ export class Performer {
 
   private at_ = 0;
   private now: number[] | null = null;
+
+  /** What it stands with from one redraw to the next, and since when it is busy (null: at rest). */
+  private bearing = easy();
+  private broken: number | null = null;
+  private seen = 0;
+  /** Its spirits change (null: as ever). */
+  feel(mood: Mood | null): void { if (mood && mood !== this.bearing.mood) { this.bearing.mood = mood; this.bearing.deep = 0; } this.wants = mood ? 1 : 0; }
+  private wants = 0;
+  /** Its bearing at moment t: wounds and spirits show little by little. */
+  private carry(t: number, breath: number, busy: boolean): void {
+    const b = this.bearing, u = this.unit, gone = this.seen === 0 ? Infinity : Math.max(0, t - this.seen), to = (a: number, z: number, s: number) => (a < z ? Math.min(z, a + gone / s) : Math.max(z, a - gone / s));
+    this.seen = t;
+    if (busy && this.broken === null) { this.broken = t; b.until = breath; }
+    else if (!busy && this.broken !== null) { this.broken = null; b.since = breath; b.until = Infinity; }
+    b.quiet = this.broken === null ? to(b.quiet, 0, 0.6) : smooth((t - this.broken) / 0.25);
+    // (A wound is felt once what gave it is over.)
+    const hurt = [0, 0.5, 0.75, 1][Math.min(3, u.hurt ?? 0)];
+    if (!busy || hurt < b.hurt) b.hurt = to(b.hurt, hurt, 1.4);
+    b.deep = to(b.deep, this.wants, 0.9);
+    if (b.deep === 0 && this.wants === 0) b.mood = null;
+    u.rig!.mover.bearing = b;
+  }
   /** Remembers the last two pictures' joints. */
   private track(t: number): void {
     if (t <= this.at_ && this.now) return;
@@ -149,7 +173,7 @@ export class Performer {
   rest(t: number, breath: number): void {
     const rig = this.unit.rig;
     if (this.lie && this.unit.lying) { this.lies(t, breath !== 0, 0); return; }
-    if (breath !== 0) rig?.mover.pose(t, breath, []); else rig?.reset();
+    if (breath !== 0) { if (rig) this.carry(t, breath, false); rig?.mover.pose(t, breath, []); } else rig?.reset();
     this.shown = breath !== 0 ? 'breath' : 'rest';
   }
 

@@ -3,54 +3,12 @@ import { V, clamp01, smooth, turn } from '../maths';
 import { add, mix, out, rest, type Pose, type Side } from '../pose';
 import { aimSide, type Build } from './build';
 
-// Standing and going: the body over its feet (the feet themselves: gait.ts, feet.ts).
+// Going: the body over its feet (the feet themselves: gait.ts, feet.ts). Standing is in stand.ts.
 
 /** A walk under way: phase in steps times pi (0 as the left foot comes down, pi the right), weight fading it in and out, run 0
  *  (a walk) to 1 (flat out), how much of the time both feet are off the ground (0..1), how hard it gathers speed (1) or pulls up
  *  (-1), how it leans into a bend, how far ahead of the body it looks (both radians, to its left). */
 export interface Walk { phase: number; weight: number; run: number; flight: number; push: number; bank: number; look: number }
-
-/** Something that wanders between -1 and 1 and rests between: a new mark every so many seconds, reached in a share of them. */
-function wander(t: number, every: number, seed: number, share: number): number {
-  const mark = (i: number) => { const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
-  const i = Math.floor(t / every), p = t / every - i;
-  return mark(i) + (mark(i + 1) - mark(i)) * smooth((p - 1 + share) / share);
-}
-
-// Standing: the chest swells and settles, the weight goes from one leg to the other and back, now and then it looks round, and
-// what it holds follows a little late. Nothing keeps time with anything else.
-export function breathe(build: Build, phase: number): Pose {
-  const { b, style, leg } = build, p = rest();
-  if (phase === 0) return p;
-  const t = phase / 1.5, float = b.gait === 'float', fours = b.gait === 'fours';
-  // In: quicker; out: slower, with a rest at the bottom.
-  const breath = Math.sin(phase + 0.35 * Math.cos(phase)), side = wander(t, 6.3, 1, 0.3), look = wander(t, 4.7, 2, 0.17), nod = wander(t, 7.9, 3, 0.2);
-  if (b.wheels) { p.chestQ.copy(turn(-0.6 * breath, 0.8 * look, 0)); return p; }   // (iron: it only throbs)
-  if (float) {
-    p.hip.set(0.02 * leg * Math.sin(t * 0.7), 0.045 * leg * Math.sin(t * 1.15), 0.02 * leg * Math.sin(t * 0.53 + 1));
-    p.hipQ.copy(turn(1.2 * Math.sin(t * 0.8 + 1), 2.5 * side, 1.6 * Math.sin(t * 0.7 + 0.6)));
-    p.chestQ.copy(turn(-1.8 * breath * style.breath + 1.5, 4 * look, -1.4 * Math.sin(t * 0.7)));
-    p.headQ.copy(turn(2 * nod, 13 * look, 2.5 * side));
-    return p;
-  }
-  if (fours) {
-    p.hip.set(0.02 * leg * side, -0.012 * leg * breath, 0);
-    p.hipQ.copy(turn(0, 1.5 * side, 1.5 * side)); p.chestQ.copy(turn(-1.6 * breath, 3 * look)); p.headQ.copy(turn(5 * nod, 15 * look, 4 * side));
-    return p;
-  }
-  // The weight over one leg: that hip out and up, the shoulders level against it.
-  p.hip.set(0.07 * leg * side, -0.02 * leg * Math.abs(side) + 0.004 * leg * breath, 0.008 * leg * nod);
-  p.hipQ.copy(turn(0, 3.5 * side, 3.6 * side));
-  p.chestQ.copy(turn(-2.8 * breath * style.breath + 1.5 * nod, 7 * look - 2 * side, -4.2 * side));
-  p.headQ.copy(turn(2.1 * breath * style.breath + 5 * nod, 26 * look, 1.2 * side));
-  const heavy = b.two ? 0.5 : 1;
-  for (const i of [0, 1] as Side[]) {
-    if (b.guard && i === 0) { p.hand[0].p.set(0, 0.006 * breath, 0.004 * nod); continue; }
-    p.hand[i].p.set(0, 0.012 * leg * breath * heavy, 0.012 * leg * nod * heavy);
-    p.hand[i].q.copy(turn(1.8 * nod * heavy - 0.8 * breath, 0, 1.2 * side * out(i) * heavy));
-  }
-  return p;
-}
 
 // Going: the trunk leans into it and the head stays level and looks where it is going; the hips rise and fall with the steps,
 // come over the leg that carries and turn with the one that leads; the shoulders turn against them; free arms pump, bent at

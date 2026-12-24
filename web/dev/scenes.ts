@@ -5,7 +5,7 @@ import type { BeatIn } from '../src/anim/animator';
 // the contact sheets and the golden poses all look at the same list. See docs/animation-suite.md.
 export interface Staged {
   /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
-  a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean };
+  a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean; hurt?: number };
   b?: { x?: number; y?: number; lying?: boolean };
   beats: BeatIn[]; length: number;
   /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
@@ -133,5 +133,7 @@ export const SCENES: Record<string, () => Staged> = {
     a: { lying: true, fallen: kind === 'Casualty' }, b: { y: name === 'blade' || name === 'crush' ? 1.5 : 5 }, length: 1.7,
     beats: [...(name === 'gas' || name === 'fire' ? [hurt(name === 'gas' ? 'Gas' : 'Fire', 0.05, 1.3, 0)] : name === 'none' ? [] : [hurt('HitPuff', 0.05, 0.7, 0)]), { ...hurt(kind, 0.05, kind === 'Fall' ? 0.45 : 0.95, 0), weapon: name === 'gas' ? 'Rifle' : weapon, ...(name === 'none' ? {} : { impact: push(0.1, -0.99, name === 'crush' ? 0.95 : 0.5) }) }],
   })]))),
+  idlelong: () => ({ b: { y: 60 }, beats: [], length: 60 }),
+  idlehurt: () => ({ a: { hurt: 3 }, b: { y: 60 }, beats: [], length: 8 }),
   downedhit: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [hurt('Flinch', 0.3, 0.2, 2)], length: 1 }),
 };

@@ -80,7 +80,7 @@ function begin(what: string, scale: number): number {
   unit.rig?.reset(); target.rig?.reset();
   const { a, b } = staged;
   unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = b?.x ? Math.atan2(-b.x, -(b.y ?? 0)) : (b?.y ?? 5) < 0 ? 0 : Math.PI; target.lying = !!b?.lying;
-  unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
+  unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? 0; unit.side = 'one';
   // What it goes over: blocks as high as the ground along the way, and the floor as low as it gets.
   props.clear();
   for (const b of staged.beats) if (b.heights) {
@@ -115,7 +115,7 @@ function tick(t: number): void {
     scene.remove(unit.group);
     const was = unit;
     unit = make('a', figure, a?.x ?? was.x, a?.y ?? was.y, was.pivot.rotation.y);
-    unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
+    unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? was.hurt; unit.side = 'one';
     if (watch === 'a') shown = unit.group;
     animator.bind(new Map([['a', unit], ['b', target]]));
   }

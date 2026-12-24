@@ -10,7 +10,7 @@ import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
 import { barge, blow, butt } from './clips/strike';
 import { ward } from './clips/ward';
-import { breathe } from './clips/walk';
+import { easy, stand } from './clips/stand';
 
 // A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
 // IK), so a two-handed weapon stays in both hands whatever pose the figure was sculpted in. It knows nothing of beats or
@@ -36,6 +36,8 @@ export class Mover {
   readonly skirt: Skirt | null;
   /** What hangs from the weapon on a chain or a cord. */
   readonly dangle: Dangle | null;
+  /** What it stands with: its wounds and its spirits (clips/stand.ts). */
+  bearing = easy();
   private clock = 0;
 
   constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string, space: THREE.Object3D) {
@@ -88,7 +90,7 @@ export class Mover {
    *  into the wind (0..1), for what it wears. */
   pose(t: number, breath: number, lays: Lay[], ground: Ground | null = null, air = 0): void {
     this.clock = t;
-    this.solve(lays.reduce((p, lay) => lay(p, this), breathe(this.build, breath)), ground, air);
+    this.solve(lays.reduce((p, lay) => lay(p, this), stand(this.build, breath, this.bearing)), ground, air);
   }
 
   /** Where the aimed gun's muzzle is now, in the world (null: no gun held to aim). */
