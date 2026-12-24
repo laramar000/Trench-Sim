@@ -5,7 +5,7 @@ import { psxMaterial } from '../src/psx';
 import { Rig, J } from '../src/rig';
 import { Animator, type Unit } from '../src/anim/animator';
 import { loadHost } from '../src/host';
-import { SCENES } from './scenes';
+import { SCENES, type Staged } from './scenes';
 
 // The animation bench (tools/web/anim-bench.mjs drives it; not part of the built page): one figure and another, the staged
 // motions of scenes.ts, a made-up clock. sheet() draws the frames side by side; measure() puts numbers on them: how far a
@@ -26,8 +26,14 @@ const animator = new Animator(scene, () => clock);
 const loader = new GLTFLoader();
 const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 200);
 let unit: Unit, target: Unit, shown: THREE.Object3D;
+interface Model { root: THREE.Group; box: THREE.Box3; file: string; height: number }
+const models = new Map<string, Model>();
+let figure: Model, other: Model;
+let next: Staged['then'] | null = null, due = 0, watch: 'a' | 'b' = 'a';
 
-async function make(id: string, file: string, height: number, x: number, y: number, yaw: number): Promise<Unit> {
+async function model(file: string, height: number): Promise<Model> {
+  const known = models.get(file);
+  if (known) return known;
   const root = (await loader.loadAsync(`/assets/${file}`)).scene;
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
@@ -39,7 +45,14 @@ async function make(id: string, file: string, height: number, x: number, y: numb
   });
   root.updateMatrixWorld(true);
   root.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.update(); });
-  const box = new THREE.Box3().setFromObject(root), size = box.getSize(new THREE.Vector3()), tall = height * FIGURE_SCALE, k = tall / size.y;
+  const made = { root, box: new THREE.Box3().setFromObject(root), file, height };
+  models.set(file, made);
+  return made;
+}
+
+/** A fresh copy of a figure on the table, as every redraw of the page makes one. */
+function make(id: string, { root, box, file, height }: Model, x: number, y: number, yaw: number): Unit {
+  const size = box.getSize(new THREE.Vector3()), tall = height * FIGURE_SCALE, k = tall / size.y;
   const group = new THREE.Group(), pivot = new THREE.Group(), copy = cloneSkinned(root);
   group.position.set(x, 0, y); pivot.position.y = 0.06; pivot.rotation.y = yaw; copy.scale.setScalar(k); copy.position.y = -box.min.y * k;
   group.add(pivot); pivot.add(copy); scene.add(group);
@@ -49,8 +62,9 @@ async function make(id: string, file: string, height: number, x: number, y: numb
 async function load(file: string, height: number): Promise<{ rigged: boolean; gun: boolean }> {
   if (unit) { scene.remove(unit.group, target.group); }
   animator.reset();
-  unit = await make('a', file, height, 0, 0, 0);
-  target = await make('b', 'units/rifleman.glb', 1.19, 0, 6, Math.PI);
+  figure = await model(file, height); other = await model('units/rifleman.glb', 1.19);
+  unit = make('a', figure, 0, 0, 0);
+  target = make('b', other, 0, 6, Math.PI);
   shown = unit.group;
   animator.bind(new Map([['a', unit], ['b', target]]));
   return { rigged: !!unit.rig, gun: !!unit.rig?.mover.gun };
@@ -66,11 +80,30 @@ function begin(what: string, scale: number): number {
   const { a, b } = staged;
   unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = Math.PI;
   unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
-  shown = (staged.who === 'b' ? target : unit).group;
+  watch = staged.who ?? 'a'; shown = (watch === 'b' ? target : unit).group;
+  next = staged.then ?? null; due = clock + (next?.at ?? 0) * scale;
   animator.timeScale = scale; animator.idle = true;
   animator.schedule({ skip: false, length: staged.length, beats: staged.beats.map((x) => ({ ...x })) });
   animator.bind(new Map([['a', unit], ['b', target]]));
   return staged.length * scale;
+}
+
+/** One frame of the page at a moment; when the staged motion has a second update, it comes as the page takes it: what still
+ *  plays is cut if a command brought it, its beats are planned and the whole table is drawn anew. */
+function tick(t: number): void {
+  clock = t;
+  if (next && t >= due) {
+    const { a, beats, length, cut } = next; next = null;
+    if (cut) animator.finish();
+    animator.schedule({ skip: false, length, beats: beats.map((x) => ({ ...x })) });
+    scene.remove(unit.group);
+    const was = unit;
+    unit = make('a', figure, a?.x ?? was.x, a?.y ?? was.y, was.pivot.rotation.y);
+    unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
+    if (watch === 'a') shown = unit.group;
+    animator.bind(new Map([['a', unit], ['b', target]]));
+  }
+  animator.frame();
 }
 
 /** Frames of a motion side by side; view: degrees round the figure (0 from its front, 90 from its left). */
@@ -82,8 +115,8 @@ function sheet(what: string, o: { scale?: number; frames?: number; view?: number
   let t = 0;
   for (let i = 0; i < n; i++) {
     const until = from + (to - from) * (n === 1 ? 0 : i / (n - 1));
-    for (; t < until; t += 1 / 60) { clock = t0 + t; animator.frame(); }
-    clock = t0 + until; animator.frame();
+    for (; t < until; t += 1 / 60) tick(t0 + t);
+    tick(t0 + until);
     const p = shown.position, r = unit.tall * (o.wide ?? 1.7), d = r / 2 / Math.tan(12 * Math.PI / 180);
     const look = new THREE.Vector3(o.follow === false ? 0 : p.x, unit.tall * 0.52, o.follow === false ? 1 : p.z);
     camera.position.set(look.x + Math.sin(turn) * Math.cos(pitch) * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(turn) * Math.cos(pitch) * d);
@@ -127,7 +160,7 @@ function measure(what: string, o: { scale?: number } = {}): { pull: number; wher
   const r = { pull: 0, where: '', torn: 0, slide: 0, sink: 0, worst: 0 };
   let slid = 0, moved = 0; const last: (THREE.Vector3 | null)[] = [null, null]; let was: THREE.Vector3 | null = null;
   for (let t = 0; t <= length; t += 1 / 60) {
-    clock = t0 + t; animator.frame(); unit.group.updateMatrixWorld(true);
+    tick(t0 + t); unit.group.updateMatrixWorld(true);
     let torn = 0;
     for (const s of list) {
       s.mesh.skeleton.update(); place(s.mesh, s.at);
@@ -152,7 +185,7 @@ function measure(what: string, o: { scale?: number } = {}): { pull: number; wher
 /** The most pulled edges at one moment (0..1): where their ends are at rest and what they hang on. */
 function worst(what: string, at: number, o: { scale?: number; n?: number } = {}): string[] {
   const list = skins(), length = begin(what, o.scale ?? 2), t0 = clock, found: [number, string][] = [];
-  for (let t = 0; t <= at * length; t += 1 / 60) { clock = t0 + t; animator.frame(); }
+  for (let t = 0; t <= at * length; t += 1 / 60) tick(t0 + t);
   unit.group.updateMatrixWorld(true);
   for (const s of list) {
     s.mesh.skeleton.update(); place(s.mesh, s.at);
@@ -178,9 +211,25 @@ function clear(what: string): { rest: number; least: number; at: number } | null
   const least = () => { let d = Infinity; for (const [s, i] of head) for (const [w, j] of held) d = Math.min(d, s.at[i].distanceToSquared(w.at[j])); return Math.sqrt(d); };
   const r = { rest: least(), least: Infinity, at: 0 }, length = begin(what, 2), t0 = clock;
   for (let t = 0; t <= length; t += 1 / 30) {
-    clock = t0 + t; animator.frame(); unit.group.updateMatrixWorld(true);
+    tick(t0 + t); unit.group.updateMatrixWorld(true);
     for (const s of list) { s.mesh.skeleton.update(); place(s.mesh, s.at); }
     const d = least(); if (d < r.least) { r.least = d; r.at = t / length; }
+  }
+  return r;
+}
+
+const bonesOf = (u: Unit): THREE.Object3D[] => { const all: THREE.Object3D[] = []; u.copy.traverse((o) => { if ((o as THREE.Bone).isBone) all.push(o); }); return all; };
+
+/** The worst jump of a motion: how far (inches) a bone is from where the frames on either side of it would have it, at 60 a
+ *  second, and when. A quick blow stays under a tenth of the figure's height; a pose that pops does not. */
+function snap(what: string, scale = 2): { by: number; bone: string; at: number } {
+  const length = begin(what, scale), t0 = clock, r = { by: 0, bone: '', at: 0 };
+  let one: THREE.Vector3[] = [], two: THREE.Vector3[] = [];
+  for (let t = 0; t <= length + 0.3; t += 1 / 60) {
+    tick(t0 + t); unit.group.updateMatrixWorld(true);
+    const bones = bonesOf(unit).filter((b) => !/^(skirt|loose)/.test(b.name)), now = bones.map((b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld));
+    if (two.length > 0) now.forEach((p, i) => { const by = p.clone().add(two[i]).multiplyScalar(0.5).distanceTo(one[i]); if (by > r.by) { r.by = by; r.bone = bones[i].name; r.at = t / length; } });
+    two = one; one = now;
   }
   return r;
 }
@@ -188,12 +237,10 @@ function clear(what: string): { rest: number; least: number; at: number } | null
 /** Every bone of the figure at 30 moments a second: place and turn in the world, rounded; and the group's own place. */
 function record(what: string, scale = 2): number[] {
   const length = begin(what, scale), t0 = clock, out: number[] = [], p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  const bones: THREE.Object3D[] = [];
-  unit.copy.traverse((o) => { if ((o as THREE.Bone).isBone) bones.push(o); });
   const n = Math.ceil(length * 30);
   for (let i = 0; i <= n + 8; i++) {   // (a little past the end: it has to come to rest)
-    clock = t0 + i / 30; animator.frame(); unit.group.updateMatrixWorld(true);
-    for (const b of bones) { b.matrixWorld.decompose(p, q, s); out.push(...[p.x, p.y, p.z, q.x, q.y, q.z, q.w].map((v) => Math.round(v * 1e4) / 1e4)); }
+    tick(t0 + i / 30); unit.group.updateMatrixWorld(true);
+    for (const b of bonesOf(unit)) { b.matrixWorld.decompose(p, q, s); out.push(...[p.x, p.y, p.z, q.x, q.y, q.z, q.w].map((v) => Math.round(v * 1e4) / 1e4)); }
   }
   return out;
 }
@@ -210,8 +257,8 @@ async function host(): Promise<void> {
 function cost(what: string): number {
   const length = begin(what, 2), t0 = clock; let n = 0;
   const start = performance.now();
-  for (let r = 0; r < 4; r++) { for (let t = 0; t < length; t += 1 / 60, n++) { clock = t0 + t; animator.frame(); } begin(what, 2); }
+  for (let r = 0; r < 4; r++) { for (let t = 0; t < length; t += 1 / 60, n++) tick(t0 + t); begin(what, 2); }
   return (performance.now() - start) / n;
 }
 
-Object.assign(window, { bench: { clear, worst, load, sheet, measure, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });
+Object.assign(window, { bench: { clear, worst, load, sheet, measure, snap, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });

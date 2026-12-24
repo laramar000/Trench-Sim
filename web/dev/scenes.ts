@@ -5,10 +5,12 @@ import type { BeatIn } from '../src/anim/animator';
 // the contact sheets and the golden poses all look at the same list. See docs/animation-suite.md.
 export interface Staged {
   /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
-  a?: { x?: number; y?: number; lying?: boolean; fallen?: boolean; wasLying?: boolean };
+  a?: { x?: number; y?: number; lying?: boolean; fallen?: boolean };
   b?: { x?: number; y?: number };
   beats: BeatIn[]; length: number;
-  /** Watch this much of the length (0..1); the figure to look at. */
+  /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
+  then?: { at: number; a?: Staged['a']; beats: BeatIn[]; length: number; cut?: boolean };
+  /** The figure to look at (a unless said). */
   who?: 'a' | 'b';
 }
 
@@ -73,11 +75,18 @@ export const SCENES: Record<string, () => Staged> = {
   casualty: () => ({ a: { lying: true, fallen: true }, b: { y: 5 }, beats: [hurt('HitPuff', 0, 0.7, 0), { ...hurt('Casualty', 0.05, 0.95, 0), impact: push(0, -1, 0.7) }], length: 1.05 }),
   casualtyback: () => ({ a: { lying: true, fallen: true }, b: { y: -5 }, beats: [{ ...hurt('Casualty', 0.05, 0.95, 0), impact: push(0, 1, 0.7) }], length: 1.05 }),
   casualtyblast: () => ({ a: { lying: true, fallen: true }, b: { y: 5 }, beats: [{ ...base, kind: 'Explosion', start: 0, seconds: 0.9, at: at(1, 0.6), size: 2, model: 'b' }, { ...hurt('Casualty', 0.05, 0.95, 0), impact: push(-0.5, -0.86, 2.2, 0.7, 0.22) }], length: 1.05 }),
-  downdies: () => ({ a: { lying: true, fallen: true, wasLying: true }, b: { y: 1.5 }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.6 }),
-  rise: () => ({ a: { wasLying: true }, b: { y: 60 }, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.45, other: null }], length: 0.55 }),
+  downdies: () => ({ a: { lying: true, fallen: true }, b: { y: 1.5 }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.6 }),
+  rise: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.45, other: null }], length: 0.55 }),
   burn: () => ({ b: { y: 5 }, beats: [hurt('Fire', 0.05, 1.4, 0), hurt('Wound', 0.05, 0.8, 4)], length: 1.5 }),
   // Whole exchanges, as an update brings them.
   shotkill: () => ({ who: 'b', b: { y: 5 }, beats: [turn(0), ...shot(0.15), { ...base, kind: 'HitPuff', start: 0.31, seconds: 0.7, model: 'b', other: 'a' }, { ...base, kind: 'Flinch', start: 0.31, seconds: 0.2, model: 'b', other: 'a' }, { ...base, kind: 'Wound', start: 0.61, seconds: 0.5, model: 'b', other: 'a' }], length: 1.2 }),
   walkshoot: () => { const w = walk([at(4)]), s = w.length; return { ...w, b: { x: 3, y: 9 }, beats: [...w.beats, turn(s), ...shot(s + 0.15)], length: s + 1 }; },
   walkhurt: () => { const w = walk([at(4)]), s = w.length; return { ...w, b: { x: 3, y: 9 }, beats: [...w.beats, hurt('Wound', s - 0.05, 0.5, 3)], length: s + 0.6 }; },
+  // From one state to another, and a table redrawn under a figure: none may pop.
+  strikefall: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [...blow(0.32), { ...hurt('Fall', 0.5, 0.45, 0), impact: push(0, -1, 0.8) }], length: 1 }),
+  walkfall: () => { const w = walk([at(4)]), s = w.length; return { ...w, a: { y: 4, lying: true }, beats: [...w.beats, { ...hurt('Fall', s - 0.06, 0.45, 0), impact: push(0.7, -0.7, 0.8) }], length: s + 0.45 }; },
+  fallredraw: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1, then: { at: 0.7, a: { lying: true }, beats: [], length: 0, cut: true } }),
+  fallrise: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.3, then: { at: 0.7, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.45, other: null }], length: 0.5 } }),
+  falldies: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.4, then: { at: 0.7, a: { lying: true, fallen: true }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.55 } }),
+  walkcut: () => ({ ...walk([at(6)]), then: { at: 0.12, a: { y: 6 }, beats: [], length: 0, cut: true } }),
 };
