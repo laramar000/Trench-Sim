@@ -117,6 +117,9 @@ public enum BarKind
     // Removes the last waypoint.
     Undo,
 
+    // Splits the move: while it is on, each click fixes one leg and Confirm sends them all (U236).
+    Legs,
+
     // Stops choosing (Esc, right-click).
     Cancel,
 
@@ -129,7 +132,7 @@ public enum BarKind
 
 // One button of the action bar: a short label, a tooltip that says what it does (and its optional key), and the command
 // it sends for Activate and End activation (the rules' own legal command, which the server still decides).
-public sealed record BarItem(BarKind Kind, string Label, string Tip, bool Enabled = true, InteractionMode Mode = InteractionMode.None, Command? Command = null, ModelId? Model = null)
+public sealed record BarItem(BarKind Kind, string Label, string Tip, bool Enabled = true, InteractionMode Mode = InteractionMode.None, Command? Command = null, ModelId? Model = null, bool On = false)
 {
     // QoL H5: the key that does the same, shown on the button ("Move · M"); null when there is none. No key is new.
     public string? Key => Kind switch
@@ -260,6 +263,56 @@ public sealed class Interaction
     public TablePoint Cursor { get; private set; }
 
     public IReadOnlyList<TablePoint> Waypoints => _waypoints;
+
+    // Splitting the move into legs (U236): a click fixes a leg instead of sending the move, and Confirm (or a click on the
+    // last corner) sends the legs fixed, never where the pointer happens to be. Off for every new action, so one plain
+    // click still moves. Shift+click fixes a leg without it.
+    public bool InLegs { get; private set; }
+
+    public bool ToggleLegs()
+    {
+        if (Pending is not null || !IsPath)
+        {
+            return false;
+        }
+        InLegs = !InLegs;
+        _armed = false;
+        Changed();
+        return true;
+    }
+
+    // Where the legs fixed so far end, and what is left of the movement there; null before the first one.
+    public (PathMark At, double Left)? LegsEnd() => FixedLegs() is { Path.Count: > 0 } fixedLegs ? (fixedLegs.Path[^1], fixedLegs.Left ?? 0) : null;
+
+    private Preview? FixedLegs()
+    {
+        if (!IsPath || _waypoints.Count == 0 || _seat is not { } seat || Actor is not { } actor)
+        {
+            return null;
+        }
+        var key = (_state, Mode, actor, string.Join(";", _waypoints), Sides);
+        if (_fixed is null || !_fixedKey.Equals(key))
+        {
+            _fixed = Previews.Path(_state, seat, Kind(Mode), actor, Previews.Route(_state, actor, [.. _waypoints.Select(p => Previews.PointAt(p.X, p.Y))], Sides));
+            _fixedKey = key;
+        }
+        return _fixed;
+    }
+
+    private Preview? _fixed;
+    private (MatchState, InteractionMode, ModelId, string, bool) _fixedKey;
+
+    // The cursor on the end of the legs fixed (or on the model, before any), so nothing beyond them is previewed or sent.
+    private void BackToLegs()
+    {
+        var at = _waypoints.Count > 0 ? _waypoints[^1] : Actor is { } a && _state.FindModel(a)?.Position is { } p ? TablePoint.Of(p) : Cursor;
+        if (Cursor != at)
+        {
+            Cursor = at;
+            _armed = false;
+            Changed();
+        }
+    }
 
     public ModelId? Target { get; private set; }
 
@@ -580,14 +633,18 @@ public sealed class Interaction
         {
             var items = new List<BarItem>
             {
-                new(BarKind.Confirm, ConfirmLabel(Mode), Preview is { Legal: false }
+                new(BarKind.Confirm, ConfirmLabel(Mode), (InLegs ? FixedLegs() : Preview) is { Legal: false }
                     ? "The preview says the server would refuse this (see the battlefield). Click twice to send it anyway; the server decides."
                     : $"Send it. The server decides. ({(IsTarget ? "Or the Confirm button beside the target" : "Or just click the destination")}; key Space.)",
-                    Enabled: Preview is not null, Mode: Mode),
+                    Enabled: InLegs ? _waypoints.Count > 0 : Preview is not null, Mode: Mode),
             };
+            if (IsPath)
+            {
+                items.Add(new(BarKind.Legs, "Split move", $"Go in several legs: each click fixes one, then {ConfirmLabel(Mode)} sends them all (Shift+click fixes one without this).", Mode: Mode, On: InLegs));
+            }
             if (IsPath && _waypoints.Count > 0)
             {
-                items.Add(new(BarKind.Undo, "Undo point", "Remove the last waypoint (key Backspace). Shift+click adds one.", Mode: Mode));
+                items.Add(new(BarKind.Undo, "Undo leg", "Take back the last leg (key Backspace).", Mode: Mode));
             }
             items.Add(new(BarKind.Cancel, "Cancel", "Stop choosing this action; nothing is sent (Esc or right-click).", Mode: Mode));
             if (Mode == InteractionMode.Place)
@@ -1230,7 +1287,8 @@ public sealed class Interaction
 
     // A left click on the table while placing or choosing a path. A plain click is the destination: when the preview
     // says the server would accept it, the caller sends it at once (Send); when the preview refuses, nothing is sent
-    // (Refused, with RefusedNote saying why). Shift+click adds a waypoint instead, for a path around something.
+    // (Refused, with RefusedNote saying why). Shift+click, or any click while splitting the move (InLegs), fixes a leg
+    // instead, for a path around something.
     public ClickResult ClickAt(double x, double y, bool waypoint = false)
     {
         if (Pending is not null || !UsesCursor)
@@ -1238,9 +1296,9 @@ public sealed class Interaction
             return ClickResult.None;
         }
         SetCursor(x, y);
-        if (waypoint && IsPath)
+        if (IsPath && (waypoint || InLegs))
         {
-            return AddPoint() ? ClickResult.Waypoint : ClickResult.None;
+            return FixLeg();
         }
         if (Preview is not { } preview)
         {
@@ -1251,6 +1309,32 @@ public sealed class Interaction
             return ClickResult.Send;
         }
         Notice = $"Not sent: {preview.Refusal!.Text} ({preview.Refusal.RuleRef}) Choose another point; the keys can still send it (Space twice) for the server to decide.";
+        Changed();
+        return ClickResult.Refused;
+    }
+
+    // Fixes a leg to the cursor, if the model can go that way; it need not be able to stop there. While splitting the
+    // move, a click on the last corner again sends it.
+    private ClickResult FixLeg()
+    {
+        if (_waypoints.Count > 0 && Math.Sqrt(Math.Pow(Cursor.X - _waypoints[^1].X, 2) + Math.Pow(Cursor.Y - _waypoints[^1].Y, 2)) <= SameCorner)
+        {
+            BackToLegs();
+            return !InLegs ? ClickResult.None : Preview is { Legal: true } ? ClickResult.Send : NotFixed();
+        }
+        return Preview is not { } preview ? ClickResult.None : !preview.Passes ? NotFixed() : AddPoint() ? ClickResult.Waypoint : ClickResult.None;
+    }
+
+    // A click this close to the last corner (inches) means that corner.
+    private const double SameCorner = 0.2;
+
+    private ClickResult NotFixed()
+    {
+        if (Preview is not { Refusal: { } refusal })
+        {
+            return ClickResult.None;
+        }
+        Notice = $"Not sent: {refusal.Text} ({refusal.RuleRef}) Choose another point; the legs already fixed stay.";
         Changed();
         return ClickResult.Refused;
     }
@@ -1350,7 +1434,7 @@ public sealed class Interaction
     public static string Tip(InteractionMode mode) => mode switch
     {
         InteractionMode.Place => "Place your next model in your deployment zone: click a spot (key L).",
-        InteractionMode.Move => "Move up to the model's Movement: click a spot in the shaded area to move there; Shift+click adds a waypoint (key M).",
+        InteractionMode.Move => "Move up to the model's Movement: click a spot in the shaded area to move there; Split move goes in several legs, round a wall (key M).",
         InteractionMode.Dash => "Move again up to the model's Movement, with a Risky roll that decides whether it works: click a spot in the shaded area (key D).",
         InteractionMode.Retreat => "Leave melee: click a spot in the shaded area, more than 1\" from every enemy; enemies within 1\" may attack first (key R).",
         InteractionMode.Shoot => "Shoot an enemy in range and in sight: click a target, then Confirm shoot beside it (key S).",
@@ -1663,6 +1747,10 @@ public sealed class Interaction
         }
         _waypoints.RemoveAt(_waypoints.Count - 1);
         _armed = false;
+        if (InLegs)
+        {
+            BackToLegs();
+        }
         Changed();
         return true;
     }
@@ -1926,6 +2014,10 @@ public sealed class Interaction
             Notice = WaitingNotice;
             Changed();
             return null;
+        }
+        if (InLegs)
+        {
+            BackToLegs();
         }
         if (Preview is not { } preview)
         {
@@ -2199,7 +2291,7 @@ public sealed class Interaction
     private string Help() => Mode switch
     {
         InteractionMode.Place => "Click a spot in your zone to place the model. Right-click or Esc cancels. Keys: arrows move the cursor (2\" with Shift), N and P choose the model, Space sends.",
-        _ when IsPath => "Click a spot in the shaded area to go there (Shift+click adds a waypoint for a path around something). Right-click or Esc cancels. Keys: arrows move the cursor (2\" with Shift), Enter fixes a point, Backspace removes one, Space sends."
+        _ when IsPath => "Click a spot in the shaded area to go there (Split move, or Shift+click, fixes a leg of a path around something). Right-click or Esc cancels. Keys: arrows move the cursor (2\" with Shift), Enter fixes a point, Backspace removes one, Space sends."
             + (CanClimbSides ? (ClimbSides ? " K: back to ladders (now climbing a tower's side, a Risky roll)." : " K: climb a tower's side instead of a ladder (a Risky roll).") : ""),
         InteractionMode.Combat => "Choose Shoot, Charge or Fight; then click an enemy the rules accept (ringed) and Confirm beside it (or Space). An attack the rules refuse is greyed out with the reason. Right-click or Esc cancels. Keys: 1 Shoot, 2 Charge, 3 Fight; 7, 8 and 9 aim a BLAST weapon at a point.",
         InteractionMode.Blast => "Click the point to aim at (the ring is the blast); a click the preview accepts sends it. Right-click or Esc goes back to the Combat menu. Keys: arrows move the point (2\" with Shift), Space sends.",
@@ -2302,6 +2394,7 @@ public sealed class Interaction
         Notice = null;
         Answer = null;
         ClimbSides = false;
+        InLegs = false;
         _waypoints.Clear();
     }
 

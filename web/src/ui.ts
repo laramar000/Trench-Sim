@@ -82,7 +82,7 @@ export class Ui {
     this.put('topcentre', v.hud.centre && !v.result ? esc(v.hud.centre) : '', 'block');
 
     // The action bar: only the choices that make sense now.
-    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase(), i.key ?? '')).join('');
+    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.tip, i.kind.toLowerCase() + (i.on ? ' on' : ''), i.key ?? '')).join('');
     this.put('bar', items ? `<div class="row">${items}</div>${v.bar.stats ? `<div class="stats">${esc(v.bar.stats)}</div>` : ''}` : '', 'block');
 
     // The Combat menu: the acting model's attacks, before any target.

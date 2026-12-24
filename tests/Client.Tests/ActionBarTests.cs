@@ -137,14 +137,14 @@ public class ActionBarTests
         Assert.True(interaction.Start(InteractionMode.Move));
 
         var bar = interaction.Bar(null);
-        Assert.Equal([BarKind.Confirm, BarKind.Cancel], bar.Items.Select(i => i.Kind));
+        Assert.Equal([BarKind.Confirm, BarKind.Legs, BarKind.Cancel], bar.Items.Select(i => i.Kind));
         Assert.Equal("Move here", bar.Items[0].Label);
 
         // Shift+click adds a waypoint (the bar then offers Undo); a plain click on a spot the preview accepts sends.
         var at = TablePoint.Of(state.FindModel(state.ActiveModel!.Value)!.Position!.Value);
         var step = LegalStep(state, seat, PreviewKind.Move);
         Assert.Equal(ClickResult.Waypoint, interaction.ClickAt(step.X, step.Y, waypoint: true));
-        Assert.Equal([BarKind.Confirm, BarKind.Undo, BarKind.Cancel], interaction.Bar(null).Items.Select(i => i.Kind));
+        Assert.Equal([BarKind.Confirm, BarKind.Legs, BarKind.Undo, BarKind.Cancel], interaction.Bar(null).Items.Select(i => i.Kind));
         Assert.True(interaction.RemovePoint());
         Assert.Equal(ClickResult.Send, interaction.ClickAt(step.X, step.Y));
         Assert.True(interaction.Preview!.Legal);

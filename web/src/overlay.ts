@@ -64,7 +64,10 @@ export class Overlay {
       line([new THREE.Vector3(c.x - 0.4, 0.2, c.y), new THREE.Vector3(c.x + 0.4, 0.2, c.y)], WHITE);
       line([new THREE.Vector3(c.x, 0.2, c.y - 0.4), new THREE.Vector3(c.x, 0.2, c.y + 0.4)], WHITE);
     }
-    if (view.reach && actor) round(actor.x, actor.y, actor, view.reach, actor.standing, 0x8aa0ff, 0.05);
+    // How far it can still go: from where it stands, or from the last corner fixed.
+    const corner = view.legsEnd;
+    if (corner && actor) { if (corner.left > 0.05) round(corner.x, corner.y, actor, corner.left, corner.height, 0x8aa0ff, 0.05); }
+    else if (view.reach && actor) round(actor.x, actor.y, actor, view.reach, actor.standing, 0x8aa0ff, 0.05);
     // Targets: green where the rules accept it, red where they refuse (a click on a red one says why).
     for (const t of view.targets) {
       const m = at(t.model);
@@ -73,9 +76,13 @@ export class Overlay {
     const p = view.preview;
     if (!p) return;
     const pts = p.path.map((q) => new THREE.Vector3(q.x, q.height + 0.15, q.y));
-    if (pts.length > 1) line(pts, colour);
+    // While a move is split, the legs fixed are solid and the one the pointer offers is dashed: it is not sent until fixed.
+    let fixed = pts.length - 1;
+    if (view.inLegs) { fixed = 0; if (corner) for (let i = 1; i < p.path.length; i++) if (Math.hypot(p.path[i].x - corner.x, p.path[i].y - corner.y) < 0.01) fixed = i; }
+    if (fixed > 0) line(pts.slice(0, fixed + 1), view.inLegs ? GOOD : colour);
+    if (fixed < pts.length - 1) line(pts.slice(fixed), colour, true);
     if (p.chargePath.length > 1) line(p.chargePath.map((q) => new THREE.Vector3(q.x, q.height + 0.15, q.y)), WARM, true);
-    for (const w of view.waypoints) ring(w.x, w.y, 0.2, 0, WHITE, 0.2);
+    for (const w of view.waypoints.slice(0, view.legs)) ring(w.x, w.y, 0.2, p.path.find((q) => Math.hypot(q.x - w.x, q.y - w.y) < 0.01)?.height ?? 0, WHITE, 0.2);
     if (pts.length > 0 && p.radius > 0) {
       const end = p.path[p.path.length - 1];
       round(end.x, end.y, p, 0, end.height, colour);

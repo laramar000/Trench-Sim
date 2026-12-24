@@ -16,7 +16,8 @@ internal static class Flight
             landed = landed with { Spine = Facing(field, mover, path, [.. others.Select(o => o.Body)]) };
         }
         var cost = Cost(mover, path, landed);
-        MoveResult No(MoveRefusal reason, string text, string rule, string? subject = null) => new(false, reason, text, rule, cost, subject);
+        // Past the table's edge and the distance, only where it lands is refused.
+        MoveResult No(MoveRefusal reason, string text, string rule, string? subject = null) => new(false, reason, text, rule, cost, subject) { OnlyTheEnd = reason is not (MoveRefusal.OffBattlefield or MoveRefusal.PathTooLong) };
         if (path.Skip(1).Any(p => field.Area.MoreThanHalfInside(mover.At(p)) != AreaDecision.MoreThanHalf))
         {
             return No(MoveRefusal.OffBattlefield, "A model cannot move off the battlefield; more than half its base must stay on it.", "1.0.2 pp. 31, 35");
