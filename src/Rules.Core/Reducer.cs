@@ -57,6 +57,12 @@ public static class Reducer
         Require(!state.CharmUsed || CheckOf(e) is { Automatic: true }, "A Charm of Acedia that is used makes the next Success Roll automatic.");
         Require(CheckOf(e) is not { Lowered: not 0 } eager || e is MeleeSuccessRolled && state.InProgress is { } blow && eager.Lowered == GearRules.Lowers(state, blow), "A Critical Success needs less than 12 only with a Vivisector, by the target's BLOOD MARKERS.");
         state = state.CharmUsed ? state with { CharmUsed = false } : state;
+        if (CheckOf(e) is { } counted)
+        {
+            Require(state.EyeRoll is not { } eye ? !counted.Rerolled : eye.Again ? counted.Rerolled && counted.NetDice == eye.Check.NetDice : !counted.Rerolled && counted.Dice.Rolled.SequenceEqual(eye.Check.Dice.Rolled),
+                "With Eye of God a failed roll is kept as it was, or made again once.");
+            state = state.EyeRoll is null ? state : state with { EyeRoll = null };
+        }
 
         var next = e switch
         {
@@ -178,6 +184,7 @@ public static class Reducer
             ClawMoved x => OnClawMoved(state, x),
             ClawsHeld x => OnClawsHeld(state, x),
             InjuryForeseen x => OnInjuryForeseen(state, x),
+            RollForeseen x => OnRollForeseen(state, x),
             VanishDeclared x => OnVanishDeclared(state, x),
             ModelVanished x => OnModelVanished(state, x),
             BlessingsSpent x => OnBlessingsSpent(state, x),
@@ -902,7 +909,8 @@ public static class Reducer
     // are part of the attack and keep them.
     private static MatchState ForgoAttacks(MatchState state, GameEvent e) =>
         state.AttacksLeft is not null && e is not (MeleeAttackDeclared or MeleeSuccessRolled or InjuryRolled or MarkersSpent or DecisionRequested or GloriousDeedCompleted or BloodMarkersPlaced or MatchEnded
-            or BlessingsSpent or SpellDeclined or HitTakenByGuard or GuardDeclined or LawPerverted or TimeSlipDeclined or ClawsHeld or InjuryForeseen)
+            or BlessingsSpent or SpellDeclined or HitTakenByGuard or GuardDeclined or LawPerverted or TimeSlipDeclined or ClawsHeld or InjuryForeseen
+            or RollForeseen or GearUsed { What: Gear.EyeOfGod })
             && !(e is SpellCast && state.InProgress is not null)
             ? state with { AttacksLeft = null }
             : state;
@@ -3061,6 +3069,14 @@ public static class Reducer
         Require(model.Position == e.From && Board.VanishRefusal(state, model, e.At) is null,
             "Left-Hand Path ends within 24\" of where the model stood, set up as any model is and more than 1\" from every enemy.");
         return TurnRules.WithModel(state, model with { Position = e.At, Under = false, DugInAt = null }) with { Pending = null, Vanishing = null };
+    }
+
+    // Rules 1.1 (U228): Eye of God.
+    private static MatchState OnRollForeseen(MatchState state, RollForeseen e)
+    {
+        Require(state.InProgress is { } progress && progress.Actor == e.Model && state is { Pending: null, EyeRoll: null } && GearRules.Has(state, e.Model, Gear.EyeOfGod) && e.Check is { Outcome: SuccessOutcome.Failure, Rerolled: false, Automatic: false },
+            "Only a failed Success Roll of a model with Eye of God is shown before it counts.");
+        return state with { EyeRoll = new(e.Model, e.Check), GearChoices = state.GearChoices.Insert(0, new(e.Model, Gear.EyeOfGod)) };
     }
 
     private static MatchState OnInjuryForeseen(MatchState state, InjuryForeseen e)

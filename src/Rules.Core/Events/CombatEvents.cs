@@ -768,6 +768,9 @@ public sealed record ClawsHeld(ModelId Model) : GameEvent;
 // InjuryRolled that follows has these dice.
 public sealed record InjuryForeseen(ModelId Target, InjuryRollResult Injury) : GameEvent;
 
+// Rules 1.1 (U228): a failed Success Roll of a model with Eye of God, shown before its player keeps it or rolls again.
+public sealed record RollForeseen(ModelId Model, SuccessRollResult Check) : GameEvent;
+
 // Rules 1.1 (U161): Left-Hand Path is the model's Move ACTION (Dash false) or Dash ACTION; then it reappears From -> At.
 public sealed record VanishDeclared(ModelId Model, bool Dash) : GameEvent;
 public sealed record ModelVanished(ModelId Model, Point2 From, Point2 At) : GameEvent;

@@ -1452,6 +1452,10 @@ public static partial class TurnSequence
             {
                 // A Dash is always a Risky Success Roll (p. 34); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new DashRolled(progress.Actor, check));
                 // Roster stage R5d (U108): unless the model keeps going after a failed Risky roll.
                 if (run.State.MustEndActivation)
@@ -1465,6 +1469,10 @@ public static partial class TurnSequence
                 // Rules 1.1 (U139): the next model within 1"; -1 DICE against a base of 40 mm or larger.
                 var target = progress.BlastQueue[0];
                 var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice + Reducer.RamPenalty(s, target), risky: Scenarios.DragonHunt.Rides(s, actor) || PerkRules.Buzzed(s, actor.Id));
+                if (roll is null)
+                {
+                    return true;
+                }
                 run.Emit(new SelfActionRolled(progress.Actor, SelfActionKind.Ram, roll) { Target = target });
                 return true;
             }
@@ -1474,6 +1482,10 @@ public static partial class TurnSequence
                 // Roster stage R6e (U121): Laying on of Hands never Risky (1.1, U127); Enforced Orthodoxy stands up the Down
                 // friends within 8", Laying on of Hands removes 1 BLOOD MARKER (3 on a Critical).
                 var roll = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: Reducer.SelfActionRisky(s, actor, progress.SelfAction));
+                if (roll is null)
+                {
+                    return true;
+                }
                 var helped = roll.Outcome != SuccessOutcome.Failure;
                 run.Emit(new SelfActionRolled(progress.Actor, progress.SelfAction, roll)
                 {
@@ -1498,6 +1510,10 @@ public static partial class TurnSequence
             {
                 // Roster stage R5h (U113): a Treat is a Risky Success Roll (p. 84); spent markers are penalty dice.
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 var choice = progress.TreatStandUp ? TreatChoice.StandUp : TreatChoice.RemoveMarker;
                 var treated = check.Outcome != SuccessOutcome.Failure && Reducer.TreatRefusal(s, actor, progress.Target!.Value, choice) is null;
                 run.Emit(new TreatRolled(progress.Actor, progress.Target!.Value, choice, check, treated));
@@ -1524,6 +1540,10 @@ public static partial class TurnSequence
             {
                 // Climbing a sheer surface is always a Risky Success Roll (p. 39); spent markers are penalty dice.
                 var check = PerkRules.Floats(s, progress) ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky: true) : Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new SideClimbRolled(progress.Actor, check) { Jump = Board.CheckMove(s, actor, progress.DashPath).Jump is not null });
                 if (run.State.MustEndActivation && run.State.InProgress is null && run.State.JumpFall is null)
                 {
@@ -1563,6 +1583,10 @@ public static partial class TurnSequence
                 var check = PerkRules.Burning(s, progress)
                     ? SuccessRoll.Automatic(progress.BonusDice, progress.PenaltyDice, risky)
                     : Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice, risky);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(progress.Target is { } shotAt
                     ? new RangedSuccessRolled(progress.Actor, shotAt, check) { Fumbled = AttackDice.Fumbles(gun, check) }
                     : new PointSuccessRolled(progress.Actor, progress.BlastAt!.Value, check));
@@ -1622,7 +1646,12 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice,
-                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee)) with { Lowered = GearRules.Lowers(s, progress) };
+                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee));
+                if (check is null)
+                {
+                    return true;
+                }
+                check = check with { Lowered = GearRules.Lowers(s, progress) };
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1674,7 +1703,10 @@ public static partial class TurnSequence
             }
             case RollStage.DiveRoll:
                 // U173: a Diving Charge is a Risky Success Roll (p. 41); spent markers are penalty dice.
-                run.Emit(new DiveRolled(progress.Actor, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
+                if (Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true) is { } dived)
+                {
+                    run.Emit(new DiveRolled(progress.Actor, dived));
+                }
                 return true;
             case RollStage.GearRoll:
             {
@@ -1684,7 +1716,11 @@ public static partial class TurnSequence
                     run.Emit(new DecisionRequested(asked.Kind, asked.Seat));
                     return true;
                 }
-                run.Emit(new GearTested(progress.Actor, progress.Gear, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: GearRules.IsRisky(progress.Gear) || PerkRules.Buzzed(s, actor.Id))));
+                if (Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: GearRules.IsRisky(progress.Gear) || PerkRules.Buzzed(s, actor.Id)) is not { } tested)
+                {
+                    return true;
+                }
+                run.Emit(new GearTested(progress.Actor, progress.Gear, tested));
                 if (run.State.MustEndActivation)
                 {
                     EndForRisky(run, progress.Actor);
@@ -1694,6 +1730,10 @@ public static partial class TurnSequence
             case RollStage.HatredRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);
+                if (check is null)
+                {
+                    return true;
+                }
                 run.Emit(new HatredRolled(progress.Actor, check));
                 if (run.State.MustEndActivation)
                 {
@@ -2140,14 +2180,26 @@ public static partial class TurnSequence
     }
 
     // A Success Roll for the model in progress; Charm of Acedia (U184) makes the first of its next ACTION automatic.
-    private static SuccessRollResult Rolled(Run run, ModelId actor, IDiceSource dice, int bonus, int penalty, bool risky)
+    // Rules 1.1 Eye of God (U228): null when a failed roll is first asked about; the stage then comes round again with the answer.
+    private static SuccessRollResult? Rolled(Run run, ModelId actor, IDiceSource dice, int bonus, int penalty, bool risky)
     {
         if (run.State.Charm is { } charm && charm.Model == actor && run.State.ActiveModel == actor)
         {
             run.Emit(new CharmUsed(actor));
             return SuccessRoll.Automatic(bonus, penalty, risky);
         }
-        return SuccessRoll.Roll(dice, bonus, penalty, risky);
+        if (run.State.EyeRoll is { } eye)
+        {
+            return eye.Again ? SuccessRoll.Roll(dice, bonus, penalty, risky) with { Rerolled = true } : eye.Check;
+        }
+        var check = SuccessRoll.Roll(dice, bonus, penalty, risky);
+        if (check.Outcome != SuccessOutcome.Failure || run.State.InProgress is null || !GearRules.Has(run.State, actor, Gear.EyeOfGod))
+        {
+            return check;
+        }
+        run.Emit(new RollForeseen(actor, check));
+        run.Emit(new DecisionRequested(DecisionKind.Gear, run.State.FindModel(actor)!.Seat));
+        return null;
     }
 
     // U191: the Fall of a model pushed into a pit: an Injury Roll with +1 INJURY DICE for every full 3" of the drop.

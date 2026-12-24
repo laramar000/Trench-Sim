@@ -24,7 +24,11 @@ public sealed record SuccessRollResult
     public RollRecord Dice { get; }
     public int NetDice { get; }
     public bool Risky { get; }
-    public SuccessOutcome Outcome => SuccessRoll.Classify(Dice.Total, Lowered);
+    public SuccessOutcome Outcome => Felled ? SuccessOutcome.Failure : SuccessRoll.Classify(Dice.Total, Lowered);
+
+    // Rules 1.1 Eye of God (U228): a failed roll made again, which fails if any of its dice shows a 1; left out when false.
+    public bool Rerolled { get; init; }
+    public bool Felled => Rerolled && Dice.Rolled.Contains(1);
 
     // Rules 1.1 (U214): how much less than 12 a Critical Success needs (never less than a Success); left out when 0.
     public int Lowered { get; init; }

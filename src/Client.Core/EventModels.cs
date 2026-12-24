@@ -71,6 +71,7 @@ public static class EventModels
             ReinforcementPlaced r => [r.Model],
             ModelFell f => [f.Model],
             InjuryForeseen f => [f.Target],
+            RollForeseen f => [f.Model],
             VanishDeclared v => [v.Model],
             ModelVanished v => [v.Model],
             PuppetRolled p => [p.Priest, p.Model],

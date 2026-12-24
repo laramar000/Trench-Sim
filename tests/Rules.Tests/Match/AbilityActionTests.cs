@@ -163,4 +163,43 @@ public class AbilityActionTests
         play.Do(new EndActivation(Seat.One));
         Assert.Equal(Seat.Two, TurnSequence.NextActivator(play.State));
     }
+
+    [Fact]
+    [Trait("Rule", "U228: Eye of God: a failed roll may be made again; a 1 on any die then fails and takes it Down")]
+    public void TheEyeOfGodRollsAgain()
+    {
+        BoardPlay Miss()
+        {
+            var play = Table(Blade with { Gear = Gear.EyeOfGod }, Blade, bx: "5.4");
+            Assert.Empty(play.Do(new FightModel(Seat.One, A(1), B(1)), 2, 3).Events.OfType<MeleeSuccessRolled>());
+            Assert.Equal(DecisionKind.Gear, play.State.Pending!.Kind);
+            return play;
+        }
+        var play = Miss();
+        Assert.Equal(SuccessOutcome.Success, play.Do(new UseGear(Seat.One, true), 3, 4, 1, 1).Events.OfType<MeleeSuccessRolled>().Single().Check.Outcome);
+        play = Miss();
+        Assert.Equal(5, play.Do(new UseGear(Seat.One, false)).Events.OfType<MeleeSuccessRolled>().Single().Check.Dice.Total);
+        Assert.Equal(ModelStatus.Standing, play.M(A(1)).Status);
+        play = Miss();
+        var cursed = play.Do(new UseGear(Seat.One, true), 1, 6).Events.OfType<MeleeSuccessRolled>().Single().Check;
+        Assert.Equal(SuccessOutcome.Failure, cursed.Outcome);
+        Assert.Equal(ModelStatus.Down, play.M(A(1)).Status);
+        Assert.Null(play.State.ActiveModel);
+        Assert.Null(play.State.EyeRoll);
+    }
+
+    [Fact]
+    [Trait("Rule", "U228: Eye of God on a Risky roll: a failure kept ends the activation, a second one that passes does not")]
+    public void TheEyeOfGodSavesARiskyRoll()
+    {
+        var play = Table(Blade with { Gear = Gear.EyeOfGod }, Blade);
+        play.Do(new DashModel(Seat.One, A(1), Path(("6", "2"))), 2, 3);
+        play.Do(new UseGear(Seat.One, true), 4, 4);
+        Assert.Equal(P("6", "2"), play.M(A(1)).Position);
+        Assert.Equal(A(1), play.State.ActiveModel);
+        play = Table(Blade with { Gear = Gear.EyeOfGod }, Blade);
+        play.Do(new DashModel(Seat.One, A(1), Path(("6", "2"))), 2, 3);
+        play.Do(new UseGear(Seat.One, false));
+        Assert.Null(play.State.ActiveModel);
+    }
 }

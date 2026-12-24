@@ -18,6 +18,7 @@ public static class GearWords
         Gear.Barricade => "Winged Barricade",
         Gear.Altar => "Golden Calf Altar",
         Gear.Charges => "Explosive Charges",
+        Gear.EyeOfGod => "Eye of God",
         Gear.Portal or Gear.PortalPull => "Goetic Portal",
         _ => what.ToString(),
     };
@@ -49,6 +50,7 @@ public static class GearWords
         Gear.Parasites => $"moves {e.Moved} from {e.From} to {e.At} (Parasite Grenades)",
         Gear.Barricade or Gear.Altar => $"sets up its {Name(e.What)} at {e.At}",
         Gear.Charges => e.Terrain is { } piece ? $"plants its Explosive Charges in {piece}" : "secretly plants its Explosive Charges",
+        Gear.EyeOfGod => "rolls again (Eye of God)",
         Gear.Portal => $"steps through its Goetic Portal to {e.At}",
         Gear.PortalPull => $"drags {e.Moved} through the portal to {e.At}",
         Gear.MountainBow => $"appears at {e.At} beside its target (Bow of the Mountain)",
@@ -62,6 +64,7 @@ public static class GearWords
         Gear.Parasites => "move the model it hit up to 3\" in a straight line, or leave it",
         Gear.Barricade or Gear.Altar => $"set up the {Name(what)}, or not",
         Gear.Charges => "plant the Explosive Charges in a terrain piece, or not",
+        Gear.EyeOfGod => "roll the failed roll again, or keep it",
         Gear.Portal => "reappear within 6\", or stay",
         Gear.PortalPull => "take that enemy with it, or leave it",
         Gear.MountainBow => "redeploy the archer within 1\" of the model it hit, or stay",
@@ -74,6 +77,7 @@ public static class GearWords
         Gear.IronMaiden => "Crush",
         Gear.Parasites => "Move it",
         Gear.MountainBow => "Leap",
+        Gear.EyeOfGod => "Roll again",
         Gear.Portal => "Reappear",
         Gear.PortalPull => "Take it",
         Gear.Barricade => "Barricade",
@@ -86,12 +90,14 @@ public static class GearWords
     {
         Gear.Parasites or Gear.PortalPull => "Leave it",
         Gear.MountainBow or Gear.Portal => "Stay",
+        Gear.EyeOfGod => "Keep the roll",
         _ => $"No {Name(what)}",
     };
 
     // What an answer does, for the button's tip.
     public static string Tip(Gear what, string target) => what switch
     {
+        Gear.EyeOfGod => "A 1 on any die fails and takes it Down.",
         Gear.IronMaiden => $"{target} is removed from the warband; the flail gains IGNORE ARMOUR and gives 1 SIN MARKER for each Success with it.",
         Gear.Charges => "Only you know which. Set off in this model's activation: SHRAPNEL on every model on or touching the piece, which is removed.",
         _ => "",

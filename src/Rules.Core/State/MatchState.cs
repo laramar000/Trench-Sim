@@ -527,6 +527,9 @@ public sealed partial record MatchState
     // Voice of God (U225), Faithful Followers (U227): Called activates at once, whoever's turn it would be.
     public bool CalledNow { get; init; }
 
+    // Eye of God (U228): the failed roll being asked about, or already kept or to be made again.
+    public EyeRoll? EyeRoll { get; init; }
+
     // Faithful Followers (U227): the friend that activates as soon as the active model's activation ends.
     public ModelId? Together { get; init; }
 

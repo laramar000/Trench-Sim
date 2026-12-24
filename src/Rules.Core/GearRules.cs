@@ -37,6 +37,10 @@ public static partial class GearRules
         {
             return next;
         }
+        if (Reducer.CheckOf(e) is { Felled: true } && before.InProgress is { } cursed && next.FindModel(cursed.Actor) is { Status: ModelStatus.Standing } struck)
+        {
+            next = TurnRules.WithModel(next, struck with { Status = ModelStatus.Down });
+        }
         switch (e)
         {
             case RetreatDeclared r when Any(next, Gear.BirdHeld) && EnemyNear(before, before.FindModel(r.Model)!, Gear.BirdHeld, Touch) is { } bird:
@@ -169,6 +173,7 @@ public static partial class GearRules
             Gear.MountainBow => Around(state, choice.Model, choice.Subject!.Value),
             Gear.Barricade or Gear.Altar => Beside(state, choice.Model, choice.What),
             Gear.Charges => ToPlant(state),
+            Gear.EyeOfGod => [new()],
             Gear.Portal => state.FindModel(choice.Model) is { Position: { } gate }
                 ? new[] { 6, 3 }.SelectMany(r => Ways.Select(d => new GearAnswer(Blast.RayPoint(gate, Length.FromInches(r), d)))) : [],
             Gear.PortalPull => Around(state, choice.Subject!.Value, choice.Model),
@@ -192,6 +197,8 @@ public static partial class GearRules
             case Gear.MountainBow:
                 return a is { At: { } lands, Target: null, Terrain: null } ? PlaceRefusal(state, own, lands) ?? (Board.BodyOf(state, state.FindModel(choice.Subject!.Value)!) is { } prey
                     && Measure.IsWithin(BodyAt(state, own, lands), prey, Length.FromInches(choice.Reach)) ? null : "It must end within 1\" of the model it hit.") : "Pick where it is redeployed.";
+            case Gear.EyeOfGod:
+                return state.EyeRoll is not null && a == default ? null : "There is no failed roll to make again.";
             case Gear.Portal:
                 return a is { At: { } through, Target: null, Terrain: null } && own.Position is { } left && through != left
                     ? !ExactMath.Near(left, through, Length.FromInches(choice.Reach), strict: false) ? "It reappears within 6\"." : PlaceRefusal(state, own, through) : "Pick where it reappears.";
@@ -245,6 +252,8 @@ public static partial class GearRules
                 return On(state with { Setup = state.Setup!.Without(e.Target!.Value), Models = state.Models.RemoveAll(m => m.Id == e.Target) }, e.Model, Gear.IronMaiden);
             case Gear.Barricade or Gear.Altar:
                 return On(state with { SetPieces = state.SetPieces.Add(new(PieceId(choice.What, e.Model), choice.What, e.Model, state.FindModel(e.Model)!.Seat, e.At!.Value)) }, e.Model, choice.What);
+            case Gear.EyeOfGod:
+                return state with { EyeRoll = state.EyeRoll! with { Again = true } };
             case Gear.Portal:
                 // It may take one enemy on a 32 mm base or smaller that was within 1" of it.
                 var gate = before.FindModel(e.Model)!;

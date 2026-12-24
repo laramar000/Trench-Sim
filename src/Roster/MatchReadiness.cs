@@ -614,6 +614,7 @@ public static class MatchReadiness
         ["Awaited"] = ["Awaited"],
         ["Levitate"] = ["Levitates"],
         ["Annihilator"] = ["Annihilates"],
+        ["Eye of God"] = ["EyeOfGod"],
     };
 
     // What other models' battlekit and abilities may do with a unit (U209), by its entry's id.

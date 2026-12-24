@@ -59,6 +59,9 @@ public enum Gear : long
     // A Goetic Portal's questions: where the model reappears, then where an enemy it takes with it does.
     Portal = 1L << 18,
     PortalPull = 1L << 19,
+
+    // Eye of God: a failed Success Roll may be made again; a 1 on any die then fails and takes it Down.
+    EyeOfGod = 1L << 20,
 }
 
 // A Success Roll a piece of battlekit makes Model take: By, the model with the piece.
@@ -67,6 +70,9 @@ public sealed record GearCheck(ModelId Model, Gear What, ModelId By);
 // A question battlekit or an ability asks Model's player: whether it is used, and where or on whom. Subject: the other model it
 // is about; Reach: how far, in inches.
 public sealed record GearChoice(ModelId Model, Gear What, ModelId? Subject = null, int Reach = 0);
+
+// Rules 1.1 (U228): a failed Success Roll of a model with Eye of God, before it counts.
+public sealed record EyeRoll(ModelId Model, Dice.SuccessRollResult Check, bool Again = false);
 
 // One answer that uses it.
 public readonly record struct GearAnswer(Point2? At = null, ModelId? Target = null, string? Terrain = null);

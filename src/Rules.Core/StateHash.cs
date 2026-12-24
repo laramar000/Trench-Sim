@@ -81,6 +81,10 @@ public static class StateHash
         {
             Line(sb, "called", called.Value);
         }
+        if (state.EyeRoll is { } eye)
+        {
+            Line(sb, "eyeRoll", $"{eye.Model.Value}:{string.Join(",", eye.Check.Dice.Rolled)}:{eye.Check.NetDice}:{Bool(eye.Check.Risky)}:{Bool(eye.Again)}");
+        }
         if (state.CalledNow)
         {
             Line(sb, "calledNow", "1");
