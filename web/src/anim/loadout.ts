@@ -44,7 +44,7 @@ const READY: Record<string, Ready> = {
   // Pilgrims
   'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2 },
   // Heretics
-  'units/heretic-trooper.glb': {}, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
+  'units/heretic-trooper.glb': { drops: (part, c) => /Hip/.test(part) && Math.hypot(c.x - 0.092, c.y - 0.724, c.z - 0.153) < 0.01 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { drops: (part) => /Accent/.test(part) },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
@@ -76,7 +76,7 @@ const WAYS = {
   /** A long gun at the ready: the butt under the arm, the muzzle ahead and a little down. */
   rifle: { chest: [5, -24, 0], head: [1, 22, 0], hand: [null, { at: [-0.14, -0.52, 0.42], way: [-0.24, -0.2, 1] }] },
   /** A heavy gun carried and fired from the hip. */
-  hip: { chest: [2, -14, 0], head: [0, 13, 0], hand: [null, { at: [0.0, -0.78, 0.2], way: [-0.16, -0.05, 1] }] },
+  hip: { chest: [2, -14, 0], head: [0, 13, 0], hand: [null, { at: [0.02, -0.72, 0.3], way: [-0.16, -0.05, 1] }] },
   tube: { chest: [2, -14, 0], head: [2, 12, 0], hand: [null, { at: [-0.05, -0.22, 0.42], way: [-0.04, 0.12, 1] }] },
   pistol: { chest: [3, -8, 0], head: [2, 8, 0], hand: [free, level] },
   pair: { chest: [3, -8, 0], head: [2, 8, 0], hand: [second, level] },
