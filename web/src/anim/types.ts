@@ -1,0 +1,35 @@
+import type * as THREE from 'three';
+import type { Rig } from '../rig';
+import type { Point } from './maths';
+
+// What the engine tells the page to play (Client.Core/Choreography.cs, StageCues.cs, through Web.Host), and what is drawn.
+export interface Impact { dx: number; dy: number; strength: number; lift: number; hit: number }
+export interface BeatIn {
+  kind: string; start: number; seconds: number; model: string; other: string | null; hit: boolean;
+  path: Point[] | null; charging: string | null; from: Point | null; at: Point | null; size: number;
+  impact?: Impact | null;
+  /** What the model is really doing (StageAct: Dash, Climb, Cast, Aim...) and the class of weapon it does it with (WeaponClass);
+   *  null when the event does not say. */
+  act?: string | null; weapon?: string | null;
+}
+export interface AnimIn { skip: boolean; length: number; beats: BeatIn[] }
+
+/** A beat on the page's clock. */
+export interface Live extends BeatIn {
+  t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
+  /** Where something flung or thrown left the hand. */
+  origin?: THREE.Vector3;
+}
+
+/** One drawn model: its group sits at the model's place; the pivot carries its facing, the copy its lying pose. A redraw makes
+ *  new ones; what must outlive a redraw is the Performer's. */
+export interface Unit {
+  id: string; group: THREE.Group; pivot: THREE.Group; copy: THREE.Object3D; x: number; y: number; standing: number;
+  yaw: number; lying: boolean; standY: number; lyingY: number; lyingZ: number;
+  /** The figure's height in inches and its skeleton (null: it tips over instead). */
+  tall: number; rig: Rig | null;
+  /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
+  fallen: boolean;
+  /** An oval base's own holder, which points along the model's last move. */
+  base?: THREE.Group | null;
+}

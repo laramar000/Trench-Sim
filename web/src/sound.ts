@@ -2,47 +2,8 @@
 // engine's events (Client.Core SoundCues, a turn horn, your move, button clicks), battlefield effects laid on the same
 // beats the animation plays (gunshots by weight, blades and clubs, blasts, flame, footsteps, falls), and a quiet war far
 // off while a match is on. Presentation only; the small random variation never touches the rules.
-
-/** A beat as the page receives it (animation.ts BeatIn); only what a sound needs. */
-export interface SoundBeat { kind: string; start: number; model: string; hit: boolean; size: number; seconds: number }
-
-/** What one battlefield beat sounds like, and when (seconds from the update). */
-export interface Planned { at: number; sound: string; seconds: number }
-
-/** The sounds of an update's beats, in order. The weight of a shot or a blow is the engine's hit power (size - 1; 0 unknown). */
-export function soundsFor(beats: SoundBeat[], k: number): Planned[] {
-  const flames = new Set(beats.filter((b) => b.kind === 'Flame').map((b) => `${b.model}@${b.start}`));
-  const blows = new Set(beats.filter((b) => b.kind === 'Strike').map((b) => b.start.toFixed(3)));
-  const out: Planned[] = [];
-  const weight = (b: SoundBeat) => (b.size >= 1 ? b.size - 1 : 1);
-  for (const b of beats) {
-    let sound: string | null = null;
-    switch (b.kind) {
-      case 'MuzzleFlash': if (!flames.has(`${b.model}@${b.start}`)) sound = ['pistol', 'rifle', 'heavy', 'cannon'][Math.min(3, weight(b))]; break;
-      case 'Flame': sound = 'flame'; break;
-      case 'Lunge': sound = 'swing'; break;
-      case 'Strike': sound = !b.hit ? 'parry' : weight(b) >= 2 ? 'club' : 'blade'; break;
-      case 'Impact': sound = 'club'; break;
-      case 'HitPuff': if (!blows.has(b.start.toFixed(3))) sound = 'flesh'; break;
-      case 'DirtPuff': if (!blows.has(b.start.toFixed(3))) sound = 'ricochet'; break;
-      case 'Explosion': case 'MineBlast': case 'MartyrBlast': sound = 'blast'; break;
-      case 'Lob': sound = 'swing'; break;
-      case 'Glide': sound = 'steps'; break;
-      case 'Fall': sound = 'fall'; break;
-      case 'Casualty': sound = 'death'; break;
-      case 'Gas': sound = 'gas'; break;
-      case 'Fire': sound = 'fire'; break;
-      case 'Shrapnel': sound = 'parry'; break;
-      default: break;
-    }
-    if (!sound) continue;
-    const at = b.start * k, seconds = b.seconds * k;
-    // Several of the same at once (a volley's blasts) is one louder sound, not a stack.
-    if (sound !== 'steps' && out.some((p) => p.sound === sound && Math.abs(p.at - at) < 0.06)) continue;
-    out.push({ at, sound, seconds });
-  }
-  return out;
-}
+import { soundsFor } from './anim/cues';
+import type { BeatIn } from './anim/types';
 
 interface Tone { hz: number; to?: number; type?: OscillatorType; gain: number; at?: number; attack?: number; decay: number; reverb?: number; cut?: number }
 interface Noise { filter: BiquadFilterType; hz: number; to?: number; q?: number; gain: number; at?: number; attack?: number; decay: number; reverb?: number; deep?: boolean }
@@ -97,7 +58,7 @@ export class Sounds {
   }
 
   /** The battlefield's sounds for an update, laid after whatever is still sounding (as the animation queues its beats). */
-  schedule(anim: { skip: boolean; length: number; beats: SoundBeat[] } | undefined, k: number): void {
+  schedule(anim: { skip: boolean; length: number; beats: BeatIn[] } | undefined, k: number): void {
     if (!anim) return;
     if (anim.skip) { this.stop(); return; }
     if (!this.on) return;

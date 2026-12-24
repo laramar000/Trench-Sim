@@ -1,0 +1,211 @@
+using Rules.Core.Events;
+using Rules.Core.State;
+
+namespace Client.Core;
+
+// Animation suite (docs/animation-suite.md): what each model an event names is really doing, and with what kind of weapon, so
+// the battlefield can pick the right motion for a beat of the Choreography (a dash is not a walk, a spell not a shot, a hammer
+// not a knife). Read only from the server's events and setup. Display only: nothing here decides or times anything.
+public enum StageAct
+{
+    // Getting about.
+    Move,
+    Dash,
+    Climb,
+    Jump,
+    Retreat,
+    Charge,
+    Dive,
+    Vanish,
+    Driven,     // moved by another's power: a puppet, a lure
+    StandUp,
+
+    // ACTIONS and attacks.
+    Aim,
+    Hide,
+    Fortify,
+    Ram,
+    SetMine,
+    Defuse,
+    Treat,
+    LayHands,
+    Command,    // calls its friends, or drives another on
+    Pray,
+    Work,       // at a relic, a wagon's door, supplies
+    Reload,
+    Cast,
+    Falter,     // a RISKY roll failed: the activation is over
+
+    // What is done to it, and how the day goes.
+    Guard,      // takes a hit meant for another
+    Hexed,
+    Blessed,
+    Shaken,
+    Steadied,
+    Flee,
+    Victory,
+    Defeat,
+}
+
+public enum WeaponClass
+{
+    Unarmed,
+    Blade,
+    HeavyMelee,
+    Pistol,
+    Rifle,
+    Automatic,
+    Shotgun,
+    Heavy,
+    Launcher,
+    Flamethrower,
+    Grenade,
+    Rite,       // an attack spoken, not fired
+}
+
+// Other: the model it is done to or with, when the event names one.
+public sealed record StageCue(ModelId Model, StageAct Act, ModelId? Other = null);
+
+public sealed class StageCues
+{
+    // A climb or a jump is declared, then rolled, and only then travelled: what each move under way began as.
+    private readonly Dictionary<ModelId, StageAct> _under = [];
+
+    // What the last to travel did, for a move a mine halted and that goes on; and the last weapon fired, for its reload.
+    private StageAct _going;
+    private WeaponClass? _fired;
+
+    public void Clear()
+    {
+        _under.Clear();
+        _going = StageAct.Move;
+        _fired = null;
+    }
+
+    // The cues of one event; every event must come, in the server's order. after: the state just after it.
+    public IReadOnlyList<StageCue> Next(GameEvent e, MatchState after)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        ArgumentNullException.ThrowIfNull(after);
+        switch (e)
+        {
+            case SideClimbDeclared c:
+                _under[c.Model] = c.Jump ? StageAct.Jump : StageAct.Climb;
+                return [];
+            case DiveDeclared d:
+                _under[d.Model] = StageAct.Dive;
+                return [];
+            case ModelMoved m:
+                return [new(m.Model, _going = _under.Remove(m.Model, out var how) ? how : m.Kind == MoveKind.Dash ? StageAct.Dash : StageAct.Move)];
+            case ChargeMoved c:
+                return [new(c.Model, _going = _under.Remove(c.Model, out var way) ? way : StageAct.Charge, c.Target)];
+            case ChargeCarriedOn c:
+                return [new(c.Model, _going = StageAct.Charge, c.Target)];
+            case MoveResumed m:
+                return [new(m.Model, _going)];
+            case ActivationEnded a:
+                _under.Remove(a.Model);
+                return a.Reason switch
+                {
+                    ActivationEndReason.Reload => [new(a.Model, StageAct.Reload)],
+                    ActivationEndReason.RiskyFailure => [new(a.Model, StageAct.Falter)],
+                    _ => [],
+                };
+            case RetreatResolved { Moved: true } r:
+                return [new(r.Model, _going = StageAct.Retreat)];
+            case ModelVanished v:
+                return [new(v.Model, StageAct.Vanish)];
+            case TimeSlipped t:
+                return [new(t.Model, StageAct.Vanish)];
+            case PuppetMoved p:
+                return [new(p.Model, StageAct.Driven)];
+            case LureMoved l:
+                return [new(l.Model, StageAct.Driven, l.Caster)];
+            case HitTakenByGuard g:
+                return [new(g.Guard, StageAct.Guard, g.Target)];
+            case ModelStoodUp s:
+                return [new(s.Model, StageAct.StandUp)];
+            case SelfActionDeclared s when Of(s.Action) is { } act:
+                return [new(s.Model, act, s.Target == s.Model ? null : s.Target)];
+            case TreatDeclared t:
+                return [new(t.Model, StageAct.Treat, t.Target == t.Model ? null : t.Target)];
+            case SpellCast s:
+                return [new(s.Caster, StageAct.Cast)];
+            case HexTaken h:
+                return [new(h.Target, h.Blessing ? StageAct.Blessed : StageAct.Hexed, h.Caster)];
+            case WarbandShaken w:
+                return All(after, w.Seat, StageAct.Shaken);
+            case WarbandRecovered w:
+                return All(after, w.Seat, StageAct.Steadied);
+            case WarbandFled w:
+                return All(after, w.Seat, StageAct.Flee);
+            case MatchEnded { Winner: { } winner }:
+                return [.. All(after, winner, StageAct.Victory), .. All(after, winner == Seat.One ? Seat.Two : Seat.One, StageAct.Defeat)];
+            default:
+                return [];
+        }
+    }
+
+    private static List<StageCue> All(MatchState state, Seat seat, StageAct act) =>
+        [.. state.Models.Where(m => m.Seat == seat && m.Status == ModelStatus.Standing && m.Position is not null).Select(m => new StageCue(m.Id, act))];
+
+    // Every ACTION a model takes on its own; one this does not know has no cue of its own (it plays as its beat says).
+    private static StageAct? Of(SelfActionKind action) => action switch
+    {
+        SelfActionKind.Aim => StageAct.Aim,
+        SelfActionKind.Hide => StageAct.Hide,
+        SelfActionKind.Fortify => StageAct.Fortify,
+        SelfActionKind.Ram => StageAct.Ram,
+        SelfActionKind.SetMine => StageAct.SetMine,
+        SelfActionKind.Defuse => StageAct.Defuse,
+        SelfActionKind.Mend => StageAct.Treat,
+        SelfActionKind.LayingOnHands => StageAct.LayHands,
+        SelfActionKind.EnforcedOrthodoxy or SelfActionKind.PuppetMaster or SelfActionKind.Loudspeakers => StageAct.Command,
+        SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents => StageAct.Pray,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel or SelfActionKind.GoeticGaze => StageAct.Cast,
+        SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies => StageAct.Work,
+        _ => null,
+    };
+
+    // The class of the weapon an event is about, by what the setup says it does (no names are kept): an attack's own events
+    // have the attack's, a RELOAD that of the last shot; null for everything else (a move after a shot, a mine). attacker, kind
+    // and weapon: the attack's (ResolutionLog). Every event must come, in the server's order.
+    public WeaponClass? WeaponOf(GameEvent e, MatchSetup? setup, ModelId? attacker, AttackKind? kind, int weapon)
+    {
+        if (e is ActivationEnded { Reason: ActivationEndReason.Reload })
+        {
+            return _fired;
+        }
+        if (e is not (RangedAttackDeclared or RangedSuccessRolled or PointAttackDeclared or PointSuccessRolled or AttackScattered or ScatterMissed or BlastHit or PointBlastHit
+                or MeleeAttackDeclared or MeleeSuccessRolled or InjuryRolled)
+            || kind is not { } attack || attacker is not { } by || setup?.ProfileOf(by) is not { } profile)
+        {
+            return null;
+        }
+        var made = OfWeapon(weapon > 0 && profile.Has(attack, weapon) ? profile.Using(attack, weapon) : profile, attack, weapon);
+        _fired = attack == AttackKind.Ranged ? made : _fired;
+        return made;
+    }
+
+    public static WeaponClass OfWeapon(ModelProfile armed, AttackKind kind, int weapon = 0)
+    {
+        ArgumentNullException.ThrowIfNull(armed);
+        var keywords = armed.AttackKeywords(kind);
+        bool Has(WeaponKeywords any) => (keywords & any) != 0;
+        if (kind == AttackKind.Melee)
+        {
+            return Has(WeaponKeywords.Heavy) || armed.MeleeWeaponInjuryDice + armed.MeleeInjuryModifier >= 2 ? WeaponClass.HeavyMelee
+                : armed.HasMeleeWeapon || armed.RangedAlsoMelee ? WeaponClass.Blade
+                : WeaponClass.Unarmed;
+        }
+        return weapon == ModelProfile.GrenadeWeapon ? WeaponClass.Grenade
+            : Has(WeaponKeywords.Spoken) ? WeaponClass.Rite
+            : Has(WeaponKeywords.Fire | WeaponKeywords.Flamethrower) && armed.RangedWeaponBlast == 0 ? WeaponClass.Flamethrower
+            : armed.RangedWeaponBlast > 0 ? WeaponClass.Launcher
+            : Has(WeaponKeywords.Shotgun) ? WeaponClass.Shotgun
+            : Has(WeaponKeywords.Pistol) ? WeaponClass.Pistol
+            : Has(WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.Twice | WeaponKeywords.FullAuto) ? WeaponClass.Automatic
+            : Has(WeaponKeywords.Heavy) ? WeaponClass.Heavy
+            : WeaponClass.Rifle;
+    }
+}

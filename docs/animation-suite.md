@@ -1,0 +1,214 @@
+# The animation suite
+
+How the battlefield's figures move, how good each motion is today, and how to make it better. The owner's aim: a grim,
+grounded suite, quality over quantity, where **only motions graded 9 or more out of 10 stay**. Phase 1 (2026-12-24) looked
+at everything, graded it, and built the system the rest is made on. It did not try to raise the grades: **no motion is at
+9 yet.**
+
+Only the web page is animated (`web/src/anim`). Animation is decorative: it never changes a rule, a path, a die, a hash or
+when a result is known. Everything it plays comes from the server's events.
+
+## 1. The bench: looking at motions
+
+`node tools/web/anim-bench.mjs <mode>` stages any motion on any figure in headless Chromium, through the page's own code.
+The scenes are in `web/dev/scenes.ts`. It needs `web/public` filled (`node web/scripts/prepare.mjs <published host>`).
+
+| Mode | Gives |
+|---|---|
+| `sheet <folder>` | a contact sheet a motion: a row a figure, frames left to right |
+| `measure` | how far planted feet slide, how far soles sink, how far the mesh is pulled apart |
+| `snap` | the worst jump of a joint between two frames (a pose that pops) |
+| `record <file>`, `compare <file>` | every bone at 30 frames a second, and the same again after a change |
+| `cost` | milliseconds a figure costs a frame |
+
+Useful options: `--figures a,b` or `all`, `--motions walk,strike` or `all`, `--frames 12`, `--from 0.2 --to 0.6`, `--view 0..180`
+(the side it is seen from), `--tag`. **Record before changing shared code, compare after**: what you did not mean to change
+must be the same. Look at the sheets too; numbers do not see a dull pose.
+
+## 2. The audit
+
+Graded from sheets of ten figures of every kind (rifle, pistol, shield, great hammer, heavy armour, robe, floating caster,
+four legs, claws, the walking shrine), from two angles, and the measurements. 9 is a motion one would keep in a good
+commercial tactics game.
+
+| Motion | Grade | What is wrong |
+|---|---|---|
+| Standing (breathing) | 4 | One pose for ever; the breath can hardly be seen; no shift of weight, no look round |
+| Walk, dash | 4 | Feet hold the ground well (slide under 0.06"), but it is a bounding squat at about 14 m/s; stiff torso; coats balloon; a walk and a dash are the same |
+| Round a corner | 4 | The body does not turn to the new leg |
+| Turning on the spot | 5 | Steps round, but quick and even, like a machine |
+| Charge | 4 | Good lean; the attacker ends inside the victim |
+| Charge that falls short | 3 | Stops dead |
+| Blow | 5 to 6 | Bayonet and hammer read; the hips do little; the return is abrupt |
+| Blow that misses | 3 | The weapon passes through; the defender does nothing |
+| Shot from the shoulder | 6 | Clear aim and kick; no settling in, no breath held |
+| Pistol, hip gun | 5 to 6, 5 | As above; the free hand idles |
+| Cast, stone thrown for a shot | 3 to 4 | A shooter without a gun modelled throws a pebble; casts are one arm wave |
+| Flame jet | 5 | Holds steady; no sweep, no brace against it |
+| Throw | 5 | Fair wind-up; no step through; the grenade is a large floating octagon |
+| Flinch and wound, every strength | 2 to 3 | The figure tips a few degrees as one stiff piece, whatever hit it |
+| Aim, treat itself (brace) | 1 to 2 | The figure is squashed and stretched |
+| Fortify (dig in) | 1 to 2 | The same squash, with dust |
+| Rally | 1 | The figure is stretched taller |
+| Treat a friend (reach) | 2 | The whole figure tips; the arms do not move |
+| Fall, casualty | 6 | A believable collapse, but the same for every cause; plays slow, fast, slow; weapons stay in dead hands |
+| Casualty by a blast | 6 to 7 | Thrown well |
+| Out of Action while Down | was 1 | It sprang upright and fell again. Now it only lies still, which is true but no motion: a jolt is wanted |
+| Getting up | 2 | The fall, backwards |
+| Burning | 3 | Flames beside a statue |
+| Walking shrine | 2 to 3 | Wheels do not turn, they slide; tips as one piece |
+| Floating figures on the move | 3 | Glide like a chess piece |
+| Muzzle flash and smoke | 6 | Fits the look |
+| Tracer, spent case | 4 | A thick white bar; a yellow box |
+| Blood | 5 | Coarse |
+| Explosion | 7 | The best of the effects |
+
+Nothing at all today: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
+or broken morale, victory and defeat, wounded standing.
+
+Faults found besides the looks, and what became of them:
+
+| Fault | Now |
+|---|---|
+| A model Down and then Out of Action got up to fall again | fixed |
+| A Fall followed by a Casualty (or a Rise by a Fall) in one update hid the first | fixed |
+| A body changed its pose at the next redraw of the table | fixed: it keeps the fall it has |
+| Getting up began from another pose than it lay in | fixed, once it has lain in this session |
+| A fall began from the standing pose, whatever the figure was doing | fixed: from the pose it is in |
+| An aim or a wind-up stopped the legs of a walk | fixed: the legs go on |
+| Several hits at once knocked a figure far off its place | fixed: little more than the hardest |
+| A climb or jump snaps to its final height as it starts | **open** (phase 2, movement) |
+| Falls play with ease in and out over real physics | **open** (phase 2, states) |
+| A command sent in the middle of a play cuts it (up to 1.8" of leg jump) | by design: the page never makes a player wait. A short ease could hide it (phase 3) |
+
+Cost: standing 0.01 to 0.05 ms a figure a frame, walking up to 0.14, a fall about 1 with its solving. Resting figures are
+posed a third at a time. There is a lot of room.
+
+## 3. What the game really has
+
+A motion may only show what the server says. "Cue" is the `StageAct` (section 4) the page now gets.
+
+| Goal | In the game? | From |
+|---|---|---|
+| Idle, variations | yes | a model at rest; wounded idle from its BLOOD MARKERS |
+| Walk; run | yes | `Move`, `Dash`; `Charge` |
+| Retreat | yes | `Retreat` (away from the enemy; may be backwards for the first steps) |
+| Climb, jump, dive | yes | `Climb`, `Jump`, `Dive` |
+| Fall from a height | yes | the Fall that follows a missed jump, a ledge or a lost climb |
+| Get up | yes | `StandUp` |
+| Turn, start, stop | yes | the engine's Turn; the ends of any path |
+| Crouch | yes, as a stance | `Hide`, `Aim`, `Fortify` |
+| Sneak, strafe | **no** | nothing in the rules. A sidestep only in the feet of a short move |
+| Aim, shoot, recoil | yes | flash, recoil and `WeaponClass`; `Aim` is an ACTION of its own |
+| Reload | yes | `Reload`: the activation that a RELOAD weapon ends |
+| Melee, heavy melee | yes | Lunge with `Blade` or `HeavyMelee` |
+| Block | yes | a missed blow at one with a shield or a BLOCK weapon; `Guard` when another takes the hit |
+| Parry, dodge | **not as moves** | a missed blow is a fact, so the defender may turn it or sway from it *in place*. Never a step or a roll: that would look like a move |
+| Hit, stagger, wound | yes | Flinch and Wound, with direction and power |
+| Knockback | only in the figure's place | it must be back on its base at the end; rules that really push a model have events |
+| Suppression | **no** | leave out. Friends near a blast may duck (decorative, phase 3) |
+| Finishing move | yes, modest | a blow whose Injury Roll puts the target Out of Action, or a Bloodbath: a heavier blow, not a scene |
+| Downed; recovering | yes | status Down; `StandUp`, `Treat` |
+| Crawling while Down | **no** | a model Down cannot move. A slow stir in place is truthful |
+| Deaths by damage | yes | Casualty with `WeaponClass`: bullet, blade, crush, fire, blast, fall, gas |
+| Exhaustion | **no** | a failed RISKY roll (`Falter`) is a slip, not tiredness |
+| Fear, courage | yes | `Shaken`, `Steadied`, `Flee`, for the whole warband |
+| Victory, defeat | yes | `Victory`, `Defeat` |
+| Spells: prepare, cast, fail | yes | `Cast`, `Rite` attacks; `Falter`. The roll and the effect come after the cast, so preparation is honest |
+| Buff, heal, curse | yes | `Blessed`, `LayHands`, `Pray`, `Treat`; `Hexed` |
+| Summoning | in part | nothing appears from nowhere; commanding a creature (`Command`, `Driven`) and `Vanish` do happen |
+| Area effects, defence | yes | explosions, gas, fire; wards named on the Injury Roll |
+
+## 4. The architecture
+
+```
+ server's events
+   Client.Core/Choreography.cs   which beats, when (seconds), how hard        <- timing lives here
+   Client.Core/StageCues.cs      what the model is really doing, weapon class
+   Client.Core/Ragdoll.cs        falls
+      v   view.anim (Web.Host)
+ web/src/anim
+   director.ts     beat + act + weapon  ->  names of motions
+   motions/*.ts    the motions, each on one layer
+   performer.ts    one a model: runs its motions, layer over layer, into one pose
+   body.ts, skin.ts, clips.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
+   profile.ts      who moves how: body, hold, faction style, weapon class
+   fx.ts           flashes, smoke, blood, flying things (../effects.ts makes them)
+   cues.ts         which sound, how hard a jolt, on which beat (../sound.ts, shake.ts)
+   animator.ts     the clock: schedule, bind, frame, finish
+```
+
+**Layers.** Every motion is on one layer, lowest first: `move` (place, facing, legs), `act` (arms and body), `react` (what is
+done to it), `state` (falling, lying, rising). A higher layer blends over the lower ones; `state` takes the whole figure and
+ends the rest. A motion returns a pose or changes the shared `Frame`; it never touches a bone, so two can never fight.
+
+**Upper and lower body.** `mix(a, b, w, low)` blends the hips and legs by `low` and the rest by `w`. An act over a walk passes
+the walk's leftover weight, so a figure aims while its last step lands.
+
+**Timing.** A beat has its engine time. A motion with `times` starts its wind-up before the beat and settles after it, around
+`land`, the share of the beat at which it strikes. Sounds, jolts and effects are on the beat, so they fall on the impact
+frame. In Fast everything shortens together. Off plays nothing.
+
+**Interruption.** Falls start from the joints as they are. `finish()` (a command, a skip) puts everything at the server's
+picture at once. A performer outlives redraws, so a body, a facing or a blow under way survives a new table.
+
+**Profiles, not units.** A figure is one line in `FIGURES`: a body, a hold and a style. Weapon feel (`WEAPONS`) goes by the
+class the rules give. Never write a unit's name in a motion.
+
+**Camera.** `shake.ts` turns the camera for the picture only and puts it back after, so clicks and measuring never move. Only
+blasts do it, at most half a degree. Off with the breathing (Fast, or a system set to less motion).
+
+### Adding things
+
+- *A figure*: a line in `FIGURES` (`profile.ts`), then `sheet` and `measure` for it.
+- *A motion*: a clip in `clips.ts` or its own file, a `Motion` in `motions/`, its name in `motions/index.ts`, a rule in
+  `director.ts`, a scene in `web/dev/scenes.ts`. Rules go from the most exact key: `Casualty::Flamethrower`,
+  `Glide:Dash`, `Act:Reload:Shotgun`, `Glide`.
+- *An event the page does not hear of*: a case in `StageCues.Next` and a line in `StageCueTests`. When it has no beat, it
+  comes as a beat `Act` of no length. If the game must wait for it, it needs a hold in `Choreography.cs`.
+- *A sound or a jolt*: `cues.ts`.
+- *A weapon class or a faction's bearing*: `WEAPONS`, `STYLES` in `profile.ts`. Every faction style is still neutral.
+
+## 5. The plan
+
+The quality bar for each motion: a sheet from two sides on the ten sample figures; feet slide under 0.06"; no `snap` over
+0.15" but in a blow; nothing through the body; read from the page's usual camera height; a grade written in section 2.
+**Under 9: improve it or take it out.** Taking out means the figure simply stands.
+
+First, by one owner and before the rest, because every motion leans on it:
+
+**A. Pace** (`Choreography.cs`, its tests). A walk at 24" a second cannot look like walking. Give movement a believable pace
+(about 5 to 7" a second for a move, 9 to 11 for a dash or charge, capped for long paths), a hold for `Act` beats (reload,
+cast) and a longer rise. This makes a turn longer to watch, so the owner should choose how much (section 6). Without it
+the walk will not pass 7.
+
+Then in parallel, each with its own files:
+
+| Work | Owns | Makes |
+|---|---|---|
+| B. Movement | `motions/travel.ts`, `feet.ts`, `gait.ts`, new `clips/walk.ts` (out of `clips.ts`), `STYLES` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
+| C. Ranged | `motions/attacks.ts` (shots, throws), `clips/shoot.ts`, `WEAPONS`, `fx.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
+| D. Melee and reactions | new `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
+| E. States | `motions/states.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
+| F. Actions, spells, morale | `motions/actions.ts`, new `motions/casting.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
+
+Shared, change only by a small commit of its own, with `compare` run: `motion.ts`, `pose.ts`, `skin.ts`, `body.ts`, `profile.ts`'
+types, `director.ts` and `motions/index.ts` (one line each), `scenes.ts` (add at the end). **Split `clips.ts` into
+`clips/*.ts` before B, C and D begin.**
+
+Last, by one owner:
+
+**G. Together**: `cues.ts`, `sound.ts`, `shake.ts`, squad reactions near a blast, easing a cut, many units at once, every
+transition, then a last grading and the taking out of what is under 9.
+
+## 6. Limits and choices
+
+- **Rig.** Sixteen bones: no fingers, no shoulder blades, one spine joint, a foot without a toe joint. Enough for this look
+  at table distance. It costs: hands cannot open to drop or work a bolt (hide it with the pose), and a deep twist shears the
+  coat. The walking shrine needs bones for its wheels; that needs its `.glb` rebuilt.
+- **Weapons are part of the figure's mesh.** A dropped weapon, a magazine or a bolt needs them as their own part. Until then a
+  falling figure keeps what it holds.
+- **Cloth** follows the legs (`cloth.ts`); it is pulled up to 0.26" apart on the longest strides. A slower pace helps most.
+- **Choice for the owner:** how much longer a move may take on screen. Recommended: about twice today's, with Fast for those
+  who mind.
+- Not looked at on a real graphics card or a phone.

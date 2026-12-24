@@ -1,0 +1,92 @@
+import type { BeatIn } from '../src/anim/animator';
+
+// The staged motions of the animation bench: for each, where the figure (a) and the other one (b) stand and the beats
+// Client.Core/Choreography.cs would plan for that event (its own lengths, in Fast seconds). One entry a motion, so the audit,
+// the contact sheets and the golden poses all look at the same list. See docs/animation-suite.md.
+export interface Staged {
+  /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
+  a?: { x?: number; y?: number; lying?: boolean; fallen?: boolean };
+  b?: { x?: number; y?: number };
+  beats: BeatIn[]; length: number;
+  /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
+  then?: { at: number; a?: Staged['a']; beats: BeatIn[]; length: number; cut?: boolean };
+  /** The figure to look at (a unless said). */
+  who?: 'a' | 'b';
+}
+
+const base: BeatIn = { kind: '', start: 0, seconds: 0, model: 'a', other: 'b', hit: true, path: null, charging: null, from: null, at: null, size: 2 };
+const at = (y: number, x = 0) => ({ x, y });
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const seconds = (inches: number) => clamp(inches / 24, 0.25, 0.7), rush = (inches: number) => clamp(inches / 36, 0.25, 0.6);
+const turn = (start: number, to: { x: number; y: number } | null = null): BeatIn => ({ ...base, kind: 'Turn', start, seconds: 0.15, other: to ? null : 'b', at: to });
+const shot = (start: number, hit = true, size = 2): BeatIn[] => [
+  { ...base, kind: 'MuzzleFlash', start, seconds: 0.08, hit, size }, { ...base, kind: 'Recoil', start, seconds: 0.18, hit, size: 0 },
+  { ...base, kind: 'Tracer', start: start + 0.04, seconds: 0.12, hit },
+];
+// What b does to a: the attack is b's, the reaction a's.
+const hurt = (kind: string, start: number, length: number, size: number): BeatIn => ({ ...base, kind, start, seconds: length, size });
+const blow = (start: number, hit = true, size = 2): BeatIn[] => [
+  { ...base, kind: 'Lunge', start, seconds: 0.25, hit }, { ...base, kind: 'Strike', start: start + 0.12, seconds: 0.15, model: 'b', other: 'a', hit, size },
+  { ...base, kind: hit ? 'HitPuff' : 'DirtPuff', start: start + 0.12, seconds: hit ? 0.7 : 0.9, model: 'b', other: 'a', hit },
+  ...(hit ? [{ ...base, kind: 'Flinch', start: start + 0.12, seconds: 0.2, model: 'b', other: 'a', size }] : []),
+];
+const push = (dx: number, dy: number, strength: number, lift = 0, hit = 0.65) => ({ dx, dy, strength, lift, hit });
+
+const walk = (path: { x: number; y: number }[]): Staged => {
+  const end = path[path.length - 1];
+  let far = 0, p = at(0);
+  for (const q of path) { far += Math.hypot(q.x - p.x, q.y - p.y); p = q; }
+  return { a: end, b: { x: 0, y: 60 }, beats: [turn(0, path[0]), { ...base, kind: 'Glide', seconds: seconds(far), other: null, from: at(0), path }], length: seconds(far) };
+};
+const charge = (inches: number, reached = true): Staged => {
+  const s = rush(inches);
+  return { a: { y: inches }, b: { y: inches + 1.4 }, beats: [turn(0), { ...base, kind: 'Glide', start: 0.15, seconds: s, from: at(0), path: [at(inches)], charging: 'b' },
+    { ...base, kind: 'Lean', start: 0.15, seconds: s + (reached ? 0.25 : 0) },
+    ...(reached ? [{ ...base, kind: 'Lunge', start: 0.15 + s, seconds: 0.25 }, { ...base, kind: 'Impact', start: 0.27 + s, seconds: 0.5, model: 'b', other: 'a' }, { ...base, kind: 'Flinch', start: 0.27 + s, seconds: 0.2, model: 'b', other: 'a' }] : [])], length: s + 0.7 };
+};
+
+export const SCENES: Record<string, () => Staged> = {
+  idle: () => ({ b: { y: 60 }, beats: [], length: 2.4 }),
+  turn90: () => ({ b: { x: 6, y: 0 }, beats: [turn(0.05)], length: 0.3 }),
+  turn180: () => ({ b: { x: 0.01, y: -6 }, beats: [turn(0.05)], length: 0.3 }),
+  walk2: () => walk([at(2)]),
+  walk: () => walk([at(6)]),
+  walk12: () => walk([at(12)]),
+  corner: () => walk([at(3), at(3, 3)]),
+  charge: () => charge(6),
+  chargeshort: () => charge(6, false),
+  strike: () => ({ b: { y: 1.5 }, beats: blow(0.32), length: 0.9 }),
+  parried: () => ({ b: { y: 1.5 }, beats: blow(0.32, false), length: 0.9 }),
+  shoot: () => ({ b: { y: 5 }, beats: [...shot(0.32), { ...base, kind: 'HitPuff', start: 0.48, seconds: 0.7, model: 'b', other: 'a' }], length: 0.95 }),
+  miss: () => ({ b: { y: 5 }, beats: [...shot(0.32, false), { ...base, kind: 'DirtPuff', start: 0.48, seconds: 0.9, model: 'b', other: 'a', hit: false }], length: 0.95 }),
+  flame: () => ({ b: { y: 5 }, beats: [{ ...base, kind: 'MuzzleFlash', start: 0.32, seconds: 0.08 }, { ...base, kind: 'Flame', start: 0.32, seconds: 0.35 }], length: 1.1 }),
+  throw: () => ({ b: { y: 5 }, beats: [{ ...base, kind: 'Lob', start: 0.34, seconds: 0.45 }, { ...base, kind: 'Explosion', start: 0.84, seconds: 0.9, at: at(5), size: 2 }], length: 1.3 }),
+  flinch: () => ({ b: { y: 5 }, beats: [hurt('Flinch', 0.05, 0.2, 2)], length: 0.32 }),
+  woundlight: () => ({ b: { y: 5 }, beats: [hurt('Wound', 0.05, 0.4, 1)], length: 0.55 }),
+  wound: () => ({ b: { y: 5 }, beats: [hurt('Wound', 0.05, 0.5, 2)], length: 0.65 }),
+  woundheavy: () => ({ b: { y: 5 }, beats: [hurt('Wound', 0.05, 0.65, 3)], length: 0.8 }),
+  woundblast: () => ({ b: { y: 5 }, beats: [hurt('Wound', 0.05, 0.8, 4)], length: 0.95 }),
+  woundback: () => ({ b: { y: -5 }, beats: [hurt('Wound', 0.05, 0.5, 2)], length: 0.65 }),
+  brace: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Brace', start: 0.05, seconds: 0.5, other: null }], length: 0.6 }),
+  digin: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'DigIn', start: 0.05, seconds: 0.7, other: null }, { ...base, kind: 'Dust', start: 0.26, seconds: 0.6, at: at(0) }], length: 0.85 }),
+  rally: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Rally', start: 0.05, seconds: 0.6, other: null }], length: 0.7 }),
+  reach: () => ({ b: { y: 1.5 }, beats: [{ ...base, kind: 'Reach', start: 0.05, seconds: 0.55 }], length: 0.65 }),
+  fall: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(0, -1, 0.5) }], length: 0.55 }),
+  casualty: () => ({ a: { lying: true, fallen: true }, b: { y: 5 }, beats: [hurt('HitPuff', 0, 0.7, 0), { ...hurt('Casualty', 0.05, 0.95, 0), impact: push(0, -1, 0.7) }], length: 1.05 }),
+  casualtyback: () => ({ a: { lying: true, fallen: true }, b: { y: -5 }, beats: [{ ...hurt('Casualty', 0.05, 0.95, 0), impact: push(0, 1, 0.7) }], length: 1.05 }),
+  casualtyblast: () => ({ a: { lying: true, fallen: true }, b: { y: 5 }, beats: [{ ...base, kind: 'Explosion', start: 0, seconds: 0.9, at: at(1, 0.6), size: 2, model: 'b' }, { ...hurt('Casualty', 0.05, 0.95, 0), impact: push(-0.5, -0.86, 2.2, 0.7, 0.22) }], length: 1.05 }),
+  downdies: () => ({ a: { lying: true, fallen: true }, b: { y: 1.5 }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.6 }),
+  rise: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.45, other: null }], length: 0.55 }),
+  burn: () => ({ b: { y: 5 }, beats: [hurt('Fire', 0.05, 1.4, 0), hurt('Wound', 0.05, 0.8, 4)], length: 1.5 }),
+  // Whole exchanges, as an update brings them.
+  shotkill: () => ({ who: 'b', b: { y: 5 }, beats: [turn(0), ...shot(0.15), { ...base, kind: 'HitPuff', start: 0.31, seconds: 0.7, model: 'b', other: 'a' }, { ...base, kind: 'Flinch', start: 0.31, seconds: 0.2, model: 'b', other: 'a' }, { ...base, kind: 'Wound', start: 0.61, seconds: 0.5, model: 'b', other: 'a' }], length: 1.2 }),
+  walkshoot: () => { const w = walk([at(4)]), s = w.length; return { ...w, b: { x: 3, y: 9 }, beats: [...w.beats, turn(s), ...shot(s + 0.15)], length: s + 1 }; },
+  walkhurt: () => { const w = walk([at(4)]), s = w.length; return { ...w, b: { x: 3, y: 9 }, beats: [...w.beats, hurt('Wound', s - 0.05, 0.5, 3)], length: s + 0.6 }; },
+  // From one state to another, and a table redrawn under a figure: none may pop.
+  strikefall: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [...blow(0.32), { ...hurt('Fall', 0.5, 0.45, 0), impact: push(0, -1, 0.8) }], length: 1 }),
+  walkfall: () => { const w = walk([at(4)]), s = w.length; return { ...w, a: { y: 4, lying: true }, beats: [...w.beats, { ...hurt('Fall', s - 0.06, 0.45, 0), impact: push(0.7, -0.7, 0.8) }], length: s + 0.45 }; },
+  fallredraw: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1, then: { at: 0.7, a: { lying: true }, beats: [], length: 0, cut: true } }),
+  fallrise: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.3, then: { at: 0.7, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.45, other: null }], length: 0.5 } }),
+  falldies: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.4, then: { at: 0.7, a: { lying: true, fallen: true }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.55 } }),
+  walkcut: () => ({ ...walk([at(6)]), then: { at: 0.12, a: { y: 6 }, beats: [], length: 0, cut: true } }),
+};

@@ -17,7 +17,7 @@ import { photographedSky, type Sky } from './sky';
 import { mud, mudMaterial } from './ground';
 import { raisedGround } from './raised';
 import type { Model, Rect, Scene, Terrain } from './types';
-import { Animator, type Unit } from './animation';
+import { Animator, type Unit } from './anim/animator';
 import { Weather } from './weather';
 import { weatherOn } from './store';
 import { Rig } from './rig';
@@ -153,10 +153,12 @@ export class Board {
   }
 
   private draw(): void {
+    const steady = this.animator.shake.apply(this.camera, performance.now() / 1000);
     this.weather.frame(this.camera, this.renderer.getPixelRatio(), document.body.classList.contains('contrast'));
     if (this.high) { this.pipeline.focus = this.focusAt(); this.pipeline.render(this.stage, this.camera, this.animator.moving); }
     else { this.renderer.setRenderTarget(null); this.renderer.render(this.stage, this.camera); }
     this.weather.draw(this.renderer);
+    steady();
   }
 
   /** Lights, sky, shadows and tone mapping for the chosen graphics. */
@@ -930,7 +932,7 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, frames: null, fallen: !onTable, base: turned });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, fallen: !onTable, base: turned });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

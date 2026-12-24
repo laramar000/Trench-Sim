@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { Mover } from './motions';
+import { Mover } from './anim/body';
 
 // A figure's 16-bone skeleton, posed from a ragdoll fall (a port of client/scripts/BoardView.Ragdoll.cs: PoseRig) or by the
-// hand-made motions in motions.ts. Display only: the fall's joint frames come from the same Client.Core solver the desktop uses.
+// hand-made motions in anim/. Display only: the fall's joint frames come from the same Client.Core solver the desktop uses.
 
 // The skeleton's bone for each ragdoll joint (Client.Core.RagdollJoint's order).
 const JOINT_BONES = ['pelvis', 'head', 'headtip', 'upperarm.L', 'upperarm.R', 'lowerarm.L', 'lowerarm.R', 'hand.L', 'hand.R',
@@ -79,6 +79,16 @@ export class Rig {
     }
     return out;
   }
+
+  /** The joints as they are posed and placed now, in the world. */
+  jointsNow(): number[] {
+    this.space.updateWorldMatrix(true, true);
+    return this.joint.flatMap((b) => v().setFromMatrixPosition(this.bones[b].matrixWorld).toArray());
+  }
+
+  /** How every bone is turned now; and a pose just set eased back towards such turns (w 1: all the way). */
+  turns(): THREE.Quaternion[] { return this.bones.map((b) => b.quaternion.clone()); }
+  ease(turns: THREE.Quaternion[], w: number): void { this.bones.forEach((b, i) => { b.quaternion.slerp(turns[i], w); }); }
 
   /** Poses the skeleton at moment t (0 standing .. 1 at rest) of a fall's frames (frames x 15 x 3 world numbers). */
   poseFrames(frames: number[], t: number): void {

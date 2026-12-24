@@ -24,6 +24,7 @@ const data = fs.mkdtempSync(path.join(os.tmpdir(), 'trench-server-'));
 const serverPort = 5187, pagePort = 5188;
 const server = spawn('dotnet', [dll, '--port', String(serverPort), '--data', data], { stdio: 'ignore' });
 const vite = spawn(path.join(web, 'node_modules/.bin/vite'), ['--port', String(pagePort), '--strictPort'], { cwd: web, stdio: 'ignore' });
+vite.on('exit', (code) => { if (code && !vite.killed) { console.error(`Vite did not start: is port ${pagePort} taken?`); process.exit(1); } });
 let failures = 0;
 const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
 try {

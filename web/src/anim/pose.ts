@@ -1,0 +1,33 @@
+import * as THREE from 'three';
+import { Q, V } from './maths';
+
+// A pose is a small set of handles, all as differences from the figure's own rest: hips, chest, head and the two hands (with
+// what they hold, in the chest's frame). body.ts turns it into bones, so one motion fits every rig and build. The feet are
+// not here: they are set down in the world (gait.ts).
+export type Side = 0 | 1;   // 0 the figure's left hand, 1 its right
+/** Which way is outward for a side (the figure faces +z, so its left is +x). */
+export const out = (side: Side) => (side === 0 ? 1 : -1);
+export const across = (side: Side): Side => (side === 0 ? 1 : 0);
+
+export interface Hold { p: THREE.Vector3; q: THREE.Quaternion }
+export interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold] }
+
+export const rest = (): Pose => ({ hip: V(), hipQ: Q(), chestQ: Q(), headQ: Q(), hand: [{ p: V(), q: Q() }, { p: V(), q: Q() }] });
+
+/** One pose passing into another. `low`: the share for the hips where that differs (an aim laid over legs that still walk). */
+export function mix(a: Pose, b: Pose, w: number, low = w): Pose {
+  if (w <= 0 && low <= 0) return a;
+  if (w >= 1 && low >= 1) return b;
+  const hold = (i: Side): Hold => ({ p: a.hand[i].p.clone().lerp(b.hand[i].p, w), q: a.hand[i].q.clone().slerp(b.hand[i].q, w) });
+  return {
+    hip: a.hip.clone().lerp(b.hip, low), hipQ: a.hipQ.clone().slerp(b.hipQ, low), chestQ: a.chestQ.clone().slerp(b.chestQ, w), headQ: a.headQ.clone().slerp(b.headQ, w),
+    hand: [hold(0), hold(1)],
+  };
+}
+
+/** Keyed poses. */
+export type Clip = { at: number; pose: Pose }[];
+export function play(clip: Clip, at: number): Pose {
+  for (let i = 1; i < clip.length; i++) if (at < clip[i].at) return mix(clip[i - 1].pose, clip[i].pose, (at - clip[i - 1].at) / (clip[i].at - clip[i - 1].at));
+  return clip[clip.length - 1].pose;
+}

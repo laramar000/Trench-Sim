@@ -1,0 +1,75 @@
+import type { Point } from './maths';
+import type { Lay } from './body';
+import type { Walk } from './clips';
+import type { Live, Unit } from './types';
+
+// The contract of a motion: one thing a model does for a while. Motions are registered by name (motions/index.ts), started by
+// the director for the engine's beats and put together by the performer, layer over layer, into one Frame a model. A motion
+// never sets a bone or a node itself, so no two can fight over one.
+//
+// Layers, lowest first. Within a layer motions run in the order the engine planned them.
+//   move   where the model is and faces, and its legs
+//   act    what it does with its arms and body; over legs that still walk only the upper body follows
+//   react  what is done to it; added to whatever it is doing, never more than the hardest knock
+//   state  falling, lying, rising: takes the whole figure, and what it was doing ends
+export type Layer = 'move' | 'act' | 'react' | 'state';
+export const LAYERS: Layer[] = ['move', 'act', 'react', 'state'];
+
+export interface Motion {
+  layer: Layer;
+  /** Seconds round the moment it lands, for a beat of the engine's own full length: when the wind-up begins before it, and when
+   *  the figure is back at rest after it. `land`: the share of the beat at which it lands. Not given: just the beat's own time. */
+  times?: { full: number; land: number; lead: number; tail: number };
+  /** Moves, turns, leans or lays down the model as one piece. Called every frame from the update's arrival on (before, during
+   *  and after the beat: see `when`). */
+  whole?(f: Frame, m: Playing, stage: Stage): void;
+  /** The figure's own pose, laid over the layers under it. Only while it runs. */
+  lay?(m: Playing, f: Frame): Lay;
+}
+
+/** A motion under way or to come. */
+export interface Playing {
+  motion: Motion; beat: Live; t0: number; hit: number; t1: number;
+  /** The way the model faced when a turn began (the feet step round from there). */
+  yaw0?: number;
+  /** The way it faces once it has turned. */
+  yaw1?: number;
+  /** The fall it plays or lies in (frames x 15 joints x 3). */
+  frames?: number[] | null;
+}
+
+/** One model, one moment. */
+export interface Frame {
+  t: number; unit: Unit; x: number; y: number; yaw: number;
+  /** Off its place for a moment (a lunge, a reach), and the whole figure's lean (radians, forward) and crouch (share of its height). */
+  shift: Point; pitch: number; crouch: number;
+  /** Knocks added up, and the hardest one. */
+  knock: { x: number; y: number; pitch: number; most: number; steepest: number };
+  walk: Walk | null; going: Going | null; turning: { from: number; to: number; p: number } | null; lunge: { dx: number; dz: number; p: number } | null;
+  /** 0 upright, 1 lying; and the motion that laid it down or raises it (null: it already lay so). */
+  limp: number; body: Playing | null;
+}
+export interface Going { way: Point[]; gone: number; length: number; rate: number; run: number; yaw0: number }
+
+export interface Stage {
+  unit(id: string | null): Unit | undefined;
+  /** What this model has under way and to come. */
+  playing: readonly Playing[];
+}
+
+/** -1 before the beat, 0 during it, 1 after; and how far through it is. */
+export const when = (m: Playing, t: number): -1 | 0 | 1 => (t < m.beat.t0 ? -1 : t < m.beat.t1 ? 0 : 1);
+export const through = (m: Playing, t: number): number => Math.min(1, Math.max(0, (t - m.beat.t0) / Math.max(m.beat.seconds, 1e-6)));
+
+/** The way from where the model is to another model or a point; null when neither is there. */
+export function toward(f: Frame, stage: Stage, other: string | null, at: Point | null): (Point & { far: number }) | null {
+  const o = stage.unit(other), x = o ? o.x : at?.x, y = o ? o.y : at?.y;
+  if (x === undefined || y === undefined) return null;
+  const dx = x - f.x, dy = y - f.y;
+  return { x: dx, y: dy, far: Math.hypot(dx, dy) };
+}
+/** The same as a step of one inch. */
+export function step(f: Frame, stage: Stage, other: string | null): Point | null {
+  const d = toward(f, stage, other, null);
+  return d && { x: d.x / (d.far || 1), y: d.y / (d.far || 1) };
+}
