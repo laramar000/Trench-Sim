@@ -64,6 +64,8 @@ try {
     for (let i = 0; i < 40 && !move; i++) {
       move = t.view.bar.items.find((b) => b.enabled && b.kind === 'Start' && /^(Move|Dash)/.test(b.label));
       if (move) break;
+      const begin = t.view.bar.items.find((b) => b.enabled && b.kind === 'Activate');
+      if (begin) { await t.act({ a: 'bar', i: begin.index }); continue; }
       await t.act({ a: 'cancel' });
       const mine = t.view.scene.models.find((m) => m.eligible && m.yours && m.id !== t.view.selected);
       if (mine) await t.act({ a: 'select', m: mine.id }); else await t.host.GameBot(1), await t.act({ a: 'hover', x: 1, y: 1 });
