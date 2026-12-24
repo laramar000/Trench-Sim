@@ -1568,6 +1568,14 @@ public sealed class Interaction
             var cache = new PlaceCache(seat, at);
             return TurnSequence.Check(_state, cache) is null ? cache : null;
         }
+        if (pending.Kind == DecisionKind.Gear && TurnSequence.GearAsked(_state) is { What: Gear.SecretPaths } secret && _state.Setup is { Scenario.Battlefield: { } field } setup)
+        {
+            // It snaps to the nearest edge, within 3".
+            var radius = setup.ProfileOf(secret.Model)!.BaseRadius;
+            Point2[] edges = [new(radius, at.Y), new(field.Width - radius, at.Y), new(at.X, radius), new(at.X, field.Height - radius)];
+            return edges.Where(p => Math.Abs((p.X - at.X).Thousandths) + Math.Abs((p.Y - at.Y).Thousandths) <= 3000).OrderBy(p => Math.Abs((p.X - at.X).Thousandths) + Math.Abs((p.Y - at.Y).Thousandths))
+                .Select(p => new UseGear(seat, true) { At = p }).FirstOrDefault(c => TurnSequence.Check(_state, c) is null);
+        }
         if (pending.Kind != DecisionKind.Reinforce)
         {
             return null;

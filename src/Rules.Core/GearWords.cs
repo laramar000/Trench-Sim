@@ -19,6 +19,10 @@ public static class GearWords
         Gear.Altar => "Golden Calf Altar",
         Gear.Charges => "Explosive Charges",
         Gear.EyeOfGod => "Eye of God",
+        Gear.SecretPaths => "Secret Paths",
+        Gear.Maps => "Cartography",
+        Gear.Wheel => "Broken on the Wheel",
+        Gear.Drags => "Mercy Dog",
         Gear.Portal or Gear.PortalPull => "Goetic Portal",
         _ => what.ToString(),
     };
@@ -51,6 +55,10 @@ public static class GearWords
         Gear.Barricade or Gear.Altar => $"sets up its {Name(e.What)} at {e.At}",
         Gear.Charges => e.Terrain is { } piece ? $"plants its Explosive Charges in {piece}" : "secretly plants its Explosive Charges",
         Gear.EyeOfGod => "rolls again (Eye of God)",
+        Gear.SecretPaths => $"enters by its Secret Paths at {e.At}",
+        Gear.Maps => $"gives {e.Target} INFILTRATOR (Cartography)",
+        Gear.Wheel => $"has {e.Target} Broken on its Wheel",
+        Gear.Drags => $"drags {e.Moved} along to {e.At}",
         Gear.Portal => $"steps through its Goetic Portal to {e.At}",
         Gear.PortalPull => $"drags {e.Moved} through the portal to {e.At}",
         Gear.MountainBow => $"appears at {e.At} beside its target (Bow of the Mountain)",
@@ -65,6 +73,10 @@ public static class GearWords
         Gear.Barricade or Gear.Altar => $"set up the {Name(what)}, or not",
         Gear.Charges => "plant the Explosive Charges in a terrain piece, or not",
         Gear.EyeOfGod => "roll the failed roll again, or keep it",
+        Gear.SecretPaths => "enter at any battlefield edge more than 8\" from enemies, or wait",
+        Gear.Maps => "give a model INFILTRATOR (Cartography), or not",
+        Gear.Wheel => "break a model on the Wheel (it leaves the warband), or keep it",
+        Gear.Drags => "set down the friend it drags, or leave it behind",
         Gear.Portal => "reappear within 6\", or stay",
         Gear.PortalPull => "take that enemy with it, or leave it",
         Gear.MountainBow => "redeploy the archer within 1\" of the model it hit, or stay",
@@ -78,6 +90,10 @@ public static class GearWords
         Gear.Parasites => "Move it",
         Gear.MountainBow => "Leap",
         Gear.EyeOfGod => "Roll again",
+        Gear.SecretPaths => "Enter",
+        Gear.Maps => "INFILTRATOR",
+        Gear.Wheel => "Break",
+        Gear.Drags => "Set down",
         Gear.Portal => "Reappear",
         Gear.PortalPull => "Take it",
         Gear.Barricade => "Barricade",
@@ -91,6 +107,10 @@ public static class GearWords
         Gear.Parasites or Gear.PortalPull => "Leave it",
         Gear.MountainBow or Gear.Portal => "Stay",
         Gear.EyeOfGod => "Keep the roll",
+        Gear.SecretPaths => "Wait",
+        Gear.Maps => "No more",
+        Gear.Wheel => "Nobody",
+        Gear.Drags => "Leave it",
         _ => $"No {Name(what)}",
     };
 
@@ -98,6 +118,7 @@ public static class GearWords
     public static string Tip(Gear what, string target) => what switch
     {
         Gear.EyeOfGod => "A 1 on any die fails and takes it Down.",
+        Gear.Wheel => $"{target} is removed from the warband. Until it first goes Out of Action the walker has Armour 0 and no TOUGH, Down is a Minor Hit, and that Out of Action is No Effect.",
         Gear.IronMaiden => $"{target} is removed from the warband; the flail gains IGNORE ARMOUR and gives 1 SIN MARKER for each Success with it.",
         Gear.Charges => "Only you know which. Set off in this model's activation: SHRAPNEL on every model on or touching the piece, which is removed.",
         _ => "",
@@ -108,6 +129,7 @@ public static class GearWords
     {
         Rites.PlaceAltar => "sets down its Golden Calf Altar",
         Rites.Detonate => $"sets off its Explosive Charges: {e.Terrain} is brought down",
+        Rites.Drag => $"takes hold of {e.Target}",
         Rites.Together => $"goes together with {e.Target}",
         Rites.Shove => $"pushes {e.Target} to {e.Pushed}{(e.Slammed ? ", into the terrain behind it" : "")}",
         _ => null,
@@ -117,6 +139,7 @@ public static class GearWords
     {
         Rites.PlaceAltar => ("Place Altar", "It stands on its own within 1\"; the ground within 3\" of it stays Difficult for enemies."),
         Rites.Detonate => ("Set off charges", "SHRAPNEL on every model on or touching the piece, which is removed."),
+        Rites.Drag => ("Drag", "It Moves at half Movement and brings that Down friend along."),
         Rites.Together => ("Together", "It activates straight after this activation, before the opponent."),
         Rites.Shove => ("Push", "Its Move: straight into that enemy, which is driven on as far as its Movement goes; an Injury Roll if terrain stops it."),
         _ => null,

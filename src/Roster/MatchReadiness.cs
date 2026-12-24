@@ -574,6 +574,10 @@ public static class MatchReadiness
         ["thunderbolt"] = new(MoreMovement: 2, Perks: ["Quickened"]),
         ["philosophy-poetry-and-theology"] = new(Perks: ["Steadies"]),
         ["medicine"] = new(Rite: "Medicine"),
+        ["cartography-and-geometry"] = new(Perks: ["Maps"]),
+        ["secrets-of-the-homunculus"] = new(Perks: ["Homunculist"]),
+        ["secret-paths"] = new(Perks: ["SecretPaths"]),
+        ["flanking"] = new(Perks: ["Flanks"]),
         ["elemental-resistance"] = new(Perks: ["FireProofed", "GasProofed"]),
         ["regenerative-tissue"] = new(),
         ["terrifying-appearance"] = new(),
@@ -615,12 +619,21 @@ public static class MatchReadiness
         ["Levitate"] = ["Levitates"],
         ["Annihilator"] = ["Annihilates"],
         ["Eye of God"] = ["EyeOfGod"],
+        ["Whip of God"] = ["Whip"],
+        ["Broken on the Wheel"] = ["Wheel"],
+        ["Aura of Sin"] = ["SinAura"],
     };
 
     // What other models' battlekit and abilities may do with a unit (U209), by its entry's id.
+    // Rules 1.1 (U231): it may be Broken on the Wheel; not with Wrath of God, nor in a warband with Mortal Sin.
+    private const string Breakable = "Breakable";
+
     private static readonly Dictionary<string, string[]> EntryPerks = new(StringComparer.Ordinal)
     {
         ["wretched"] = ["Fodder"],
+        ["trench-pilgrim"] = [Breakable],
+        ["ecclesiastic-prisoner"] = [Breakable],
+        ["homunculus"] = ["Homunculus"],
     };
 
     // Rules 1.1 (U204, U205): abilities that are an ACTION of their own, by the ability's name, as Rules.Core Rites.
@@ -870,6 +883,10 @@ public static class MatchReadiness
             perks.UnionWith(EntryPerks.GetValueOrDefault(entry.Id) ?? []);
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
+            if (model.Upgrades.Contains("wrath-of-god") || rules.Contains("Mortal Sin"))
+            {
+                perks.Remove(Breakable);
+            }
             rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
             if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
             {
@@ -1373,9 +1390,9 @@ public static class MatchReadiness
             if (dog.Contains(TrenchDog))
             {
                 dogs.Add(Dog(name, ready, dog, faction.Id == "cult" || roster.Variant == "gilded-knights"));
-                if (dog.Contains("loyal-hound") || dog.Contains("mercy-dog"))
+                if (dog.Contains("loyal-hound"))
                 {
-                    without.Add($"{who}: its dog's {string.Join(" and ", new[] { dog.Contains("loyal-hound") ? "FIRETEAM" : null, dog.Contains("mercy-dog") ? "dragging a Down friend" : null }.OfType<string>())}");
+                    without.Add($"{who}: its dog's FIRETEAM");
                 }
             }
             else if (dog.Count > 0)
@@ -1414,6 +1431,7 @@ public static class MatchReadiness
             Agile = true,
             Martyrdom = training.Contains("martyrdom-dog"),
             Treats = training.Contains("mercy-dog"),
+            Rites = training.Contains("mercy-dog") ? ["Drag"] : [],
             Perks = training.Contains("guard-dog") ? ["Companion", "Watchdog"] : ["Companion"],
         };
     }

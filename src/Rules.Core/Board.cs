@@ -351,6 +351,10 @@ internal static class Board
         var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
         var placed = Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
             forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
+        if (placed.Reason == PlacementRefusal.OutsideZone && GearRules.Outflanks(state, model, at))
+        {
+            placed = PlacementResult.Legal;
+        }
         return placed.Reason is null && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
     }
 
@@ -1811,7 +1815,8 @@ internal static class Board
         {
             return Refuse(ReasonCode.NoMeleeWeapon, "That model has no second Melee Weapon.");
         }
-        if (target.Seat == attacker.Seat)
+        // Rules 1.1 (U233): a Whip of God may be turned on a friend.
+        if (target.Seat == attacker.Seat && (grind || trample || target.Id == attacker.Id || !GearRules.Has(state, attacker.Id, Gear.Whip) || PerkRules.Shunned(state, target)))
         {
             return Refuse(ReasonCode.TargetNotEnemy, "The target must be an enemy model.");
         }

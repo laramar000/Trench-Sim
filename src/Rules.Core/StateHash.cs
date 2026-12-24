@@ -89,6 +89,10 @@ public static class StateHash
         {
             Line(sb, "calledNow", "1");
         }
+        if (state.Dragging is { } dragged)
+        {
+            Line(sb, "dragging", dragged.Value);
+        }
         if (state.Together is { } together)
         {
             Line(sb, "together", together.Value);
@@ -428,7 +432,7 @@ public static class StateHash
                 $"checked={Bool(seat.MoraleChecked)}",
                 $"outcome={seat.MoraleOutcome?.ToString() ?? "-"}",
                 $"vp={seat.VictoryPoints}",
-                $"mustFlee={Bool(seat.MustFlee)}"));
+                $"mustFlee={Bool(seat.MustFlee)}") + (seat.MoraleDice == 0 ? "" : $",moraleDice={seat.MoraleDice}"));
         }
 
         foreach (var m in state.Models.OrderBy(m => m.Id.Value, StringComparer.Ordinal))

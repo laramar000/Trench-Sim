@@ -40,9 +40,28 @@ public static partial class GearRules
         if (Reducer.CheckOf(e) is { Felled: true } && before.InProgress is { } cursed && next.FindModel(cursed.Actor) is { Status: ModelStatus.Standing } struck)
         {
             next = TurnRules.WithModel(next, struck with { Status = ModelStatus.Down });
+            // Its attacks still to come are lost.
+            next = next.AttacksLeft?.Attacker == struck.Id ? next with { AttacksLeft = null } : next;
+        }
+        if (!next.Wheeled.IsEmpty)
+        {
+            next = Unbroken(next);
         }
         switch (e)
         {
+            // Rules 1.1 (U229): from Turn 2 a model with Secret Paths may enter.
+            case TurnStarted { Turn: > 1 } when Any(next, Gear.SecretPaths):
+                next = next with { GearChoices = next.GearChoices.AddRange(next.Models.Where(m => Waiting(next, m)).Select(m => new GearChoice(m.Id, Gear.SecretPaths))) };
+                break;
+            // Rules 1.1 (U233): a friend taken Out of Action by a Whip of God.
+            case InjuryRolled w when before.InProgress is { Kind: AttackKind.Melee, FriendlyFire: true, Martyrdom: false } && Has(next, w.Attacker, Gear.Whip) && next.FindModel(w.Target) is { Status: ModelStatus.OutOfAction } whipped
+                && before.FindModel(w.Target)!.Status != ModelStatus.OutOfAction && next.FindModel(w.Attacker)!.Seat == whipped.Seat:
+                next = TurnRules.WithSeat(next, whipped.Seat, next.SeatFor(whipped.Seat) with { MoraleDice = next.SeatFor(whipped.Seat).MoraleDice + 1 });
+                break;
+            // Rules 1.1 (U234): the friend a Mercy Dog drags comes along with its Move.
+            case ModelMoved { Kind: MoveKind.Move } dragged when next.Dragging is { } friend && next.ActiveModel == dragged.Model:
+                next = next with { Dragging = null, GearChoices = next.GearChoices.Add(new(dragged.Model, Gear.Drags, friend, 1)) };
+                break;
             case RetreatDeclared r when Any(next, Gear.BirdHeld) && EnemyNear(before, before.FindModel(r.Model)!, Gear.BirdHeld, Touch) is { } bird:
                 next = next with { GearChecks = next.GearChecks.Add(new(r.Model, Gear.BirdHeld, bird.Id)) };
                 break;
@@ -149,7 +168,7 @@ public static partial class GearRules
         return null;
     }
 
-    private static readonly Gear[] Early = [Gear.IronMaiden];
+    private static readonly Gear[] Early = [Gear.IronMaiden, Gear.Maps, Gear.Wheel];
     private static readonly Gear[] Late = [Gear.Barricade];
     private static readonly Gear[] Last = [Gear.Charges];
 
@@ -174,9 +193,11 @@ public static partial class GearRules
             Gear.Barricade or Gear.Altar => Beside(state, choice.Model, choice.What),
             Gear.Charges => ToPlant(state),
             Gear.EyeOfGod => [new()],
+            Gear.Maps or Gear.Wheel => state.Models.Select(m => new GearAnswer(Target: m.Id)),
+            Gear.SecretPaths => EdgeSpots(state, choice.Model).Select(at => new GearAnswer(at)),
             Gear.Portal => state.FindModel(choice.Model) is { Position: { } gate }
                 ? new[] { 6, 3 }.SelectMany(r => Ways.Select(d => new GearAnswer(Blast.RayPoint(gate, Length.FromInches(r), d)))) : [],
-            Gear.PortalPull => Around(state, choice.Subject!.Value, choice.Model),
+            Gear.PortalPull or Gear.Drags => Around(state, choice.Subject!.Value, choice.Model),
             _ => [],
         };
         return all.Where(a => Refusal(state, choice, a) is null);
@@ -197,14 +218,21 @@ public static partial class GearRules
             case Gear.MountainBow:
                 return a is { At: { } lands, Target: null, Terrain: null } ? PlaceRefusal(state, own, lands) ?? (Board.BodyOf(state, state.FindModel(choice.Subject!.Value)!) is { } prey
                     && Measure.IsWithin(BodyAt(state, own, lands), prey, Length.FromInches(choice.Reach)) ? null : "It must end within 1\" of the model it hit.") : "Pick where it is redeployed.";
+            case Gear.SecretPaths:
+                return a is { At: { } entry, Target: null, Terrain: null } && Waiting(state, own) ? EdgeRefusal(state, own, entry, strict: false) : "Pick a point at the battlefield's edge.";
+            case Gear.Maps:
+                return a is { Target: { } guided, At: null, Terrain: null } && state.FindModel(guided)?.Seat == own.Seat && state.Setup!.ProfileOf(guided) is { } plain && plain.BaseRadius <= PullRadius
+                    && !plain.Traits.HasFlag(ModelTraits.Infiltrator) ? null : "Pick a model of your warband on a base of 32 mm or less without INFILTRATOR.";
+            case Gear.Wheel:
+                return a is { Target: { } broken, At: null, Terrain: null } && Has(state, broken, Gear.Breakable) && state.FindModel(broken)!.Seat == own.Seat ? null : "Pick a model of your warband that can be Broken on the Wheel.";
             case Gear.EyeOfGod:
                 return state.EyeRoll is not null && a == default ? null : "There is no failed roll to make again.";
             case Gear.Portal:
                 return a is { At: { } through, Target: null, Terrain: null } && own.Position is { } left && through != left
                     ? !ExactMath.Near(left, through, Length.FromInches(choice.Reach), strict: false) ? "It reappears within 6\"." : PlaceRefusal(state, own, through) : "Pick where it reappears.";
-            case Gear.PortalPull:
+            case Gear.PortalPull or Gear.Drags:
                 return a is { At: { } drawn, Target: null, Terrain: null } && state.FindModel(choice.Subject!.Value) is { Position: not null } taken
-                    ? PlaceRefusal(state, taken, drawn) ?? (Board.BodyOf(state, own) is { } by && Measure.IsWithin(BodyAt(state, taken, drawn), by, Touch) ? null : "It must end within 1\" of the model that opened the portal.")
+                    ? PlaceRefusal(state, taken, drawn) ?? (Board.BodyOf(state, own) is { } by && Measure.IsWithin(BodyAt(state, taken, drawn), by, Touch) ? null : "It must end within 1\" of the model that takes it along.")
                     : "Pick where it is set down.";
             case Gear.Barricade or Gear.Altar:
                 return a is { At: { } stood, Target: null, Terrain: null } && Carried(state, own, choice.What) ? PieceRefusal(state, choice.What, own, stood) : "Pick where it stands.";
@@ -229,8 +257,8 @@ public static partial class GearRules
     // The model an answer puts at its point, or null.
     private static ModelId? Moves(GearChoice choice, GearAnswer a) => a.At is null ? null : choice.What switch
     {
-        Gear.Parasites or Gear.PortalPull => choice.Subject,
-        Gear.Portal => choice.Model,
+        Gear.Parasites or Gear.PortalPull or Gear.Drags => choice.Subject,
+        Gear.Portal or Gear.SecretPaths => choice.Model,
         Gear.MountainBow => choice.Model,
         _ => null,
     };
@@ -252,6 +280,22 @@ public static partial class GearRules
                 return On(state with { Setup = state.Setup!.Without(e.Target!.Value), Models = state.Models.RemoveAll(m => m.Id == e.Target) }, e.Model, Gear.IronMaiden);
             case Gear.Barricade or Gear.Altar:
                 return On(state with { SetPieces = state.SetPieces.Add(new(PieceId(choice.What, e.Model), choice.What, e.Model, state.FindModel(e.Model)!.Seat, e.At!.Value)) }, e.Model, choice.What);
+            case Gear.SecretPaths:
+                var entered = state.FindModel(e.Model)!;
+                return TurnRules.WithModel(state, entered with { Deployed = true, BlessingMarkers = Math.Max(entered.BlessingMarkers, state.Setup!.ProfileOf(e.Model)!.Blessed) });
+            case Gear.Maps:
+                var mapped = state.Setup!.ProfileOf(e.Target!.Value)!;
+                state = state with { Setup = state.Setup.With(e.Target.Value, mapped with { Traits = mapped.Traits | ModelTraits.Infiltrator }) };
+                // A second model, once.
+                return choice.Reach > 0 ? state : state with { GearChoices = state.GearChoices.Insert(0, new(e.Model, Gear.Maps, Reach: 1)) };
+            case Gear.Wheel:
+                var walker = state.Setup!.ProfileOf(e.Model)!;
+                return On(state with
+                {
+                    Setup = state.Setup.Without(e.Target!.Value).With(e.Model, walker with { ImperviousArmour = 0, Armour = 0, Traits = walker.Traits & ~ModelTraits.Tough, Negates = walker.Negates & ~WeaponKeywords.Shrapnel, MementoMori = true, Perks = walker.Perks | Perks.Steadfast }),
+                    Models = state.Models.RemoveAll(m => m.Id == e.Target),
+                    Wheeled = state.Wheeled.Add(new(e.Model, state.FindModel(e.Model)!.Seat, walker)),
+                }, e.Model, Gear.Wheel);
             case Gear.EyeOfGod:
                 return state with { EyeRoll = state.EyeRoll! with { Again = true } };
             case Gear.Portal:
@@ -270,6 +314,54 @@ public static partial class GearRules
 
     private static MatchState On(MatchState state, ModelId model, Gear what) =>
         TurnRules.WithModel(state, state.FindModel(model)! with { GearOn = state.FindModel(model)!.GearOn | what });
+
+    // ---- The battlefield's edge: Secret Paths (U229), Flanking (U230) ----
+
+    internal const string ShunnedText = "Aura of Sin: that model is no friend to this ability.";
+
+    private static readonly Length EdgeGap = Length.FromInches(8);
+
+    // Still off the battlefield, to enter by its Secret Paths.
+    internal static bool Waiting(MatchState state, ModelState model) => !model.Deployed && model.Status != ModelStatus.OutOfAction && state.Setup?.Scenario is not null && Has(state, model.Id, Gear.SecretPaths);
+
+    // Why the model cannot be set up there, touching the edge and 8" (strict: at least, else more than) from every enemy, or null.
+    private static string? EdgeRefusal(MatchState state, ModelState model, Point2 at, bool strict)
+    {
+        var field = Board.ScenarioOf(state)!.Battlefield;
+        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
+        return at.X != radius && at.Y != radius && at.X != field.Width - radius && at.Y != field.Height - radius ? "It must touch the edge of the battlefield."
+            : PlaceRefusal(state, model, at) ?? (state.Models.Any(m => m.Seat != model.Seat && Board.BodyOf(state, m) is { } enemy && ExactMath.Near(enemy.Centre, at, enemy.Radius + radius + EdgeGap, strict))
+                ? "It must be 8\" from every enemy model." : null);
+    }
+
+    internal static bool Outflanks(MatchState state, ModelState model, Point2 at) =>
+        Has(state, model.Id, Gear.Flanks) && !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup) && EdgeRefusal(state, model, at, strict: true) is null;
+
+    // Three points along each edge of the battlefield.
+    public static IEnumerable<Point2> EdgeSpots(MatchState state, ModelId model)
+    {
+        var field = state.Setup!.Scenario!.Battlefield;
+        var radius = state.Setup.ProfileOf(model)!.BaseRadius;
+        static Length Part(Length of, int quarters) => Length.FromThousandths(of.Thousandths * quarters / 4);
+        foreach (var q in new[] { 1, 2, 3 })
+        {
+            yield return new(Part(field.Width, q), radius);
+            yield return new(Part(field.Width, q), field.Height - radius);
+            yield return new(radius, Part(field.Height, q));
+            yield return new(field.Width - radius, Part(field.Height, q));
+        }
+    }
+
+    // A walker Broken on the Wheel that has gone Out of Action once is itself again.
+    private static MatchState Unbroken(MatchState state)
+    {
+        foreach (var was in state.Wheeled.Where(w => state.FindModel(w.Id)?.ToughSpent == true))
+        {
+            var walker = state.FindModel(was.Id)!;
+            state = TurnRules.WithModel(state, walker with { ToughSpent = false, GearOn = walker.GearOn & ~Gear.Wheel }) with { Setup = state.Setup!.With(was.Id, was.Profile!), Wheeled = state.Wheeled.Remove(was) };
+        }
+        return state;
+    }
 
     // ---- Weapons ----
 

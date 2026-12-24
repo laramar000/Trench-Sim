@@ -1875,7 +1875,7 @@ public static class Reducer
             state = state with { Together = null };
             state = state.FindModel(together) is { } friend && TurnRules.CanActivate(friend) ? state with { Called = together, CalledNow = true } : state;
         }
-        return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, Struck = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
+        return state with { Dragging = null, ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, Struck = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
     }
 
     private static MatchState OnMoraleOrderSet(MatchState state, MoraleOrderSet e)
@@ -1910,6 +1910,7 @@ public static class Reducer
             MoraleChecked = true,
             MoraleOutcome = failed ? Dice.SuccessOutcome.Failure : Dice.SuccessOutcome.Success,
             MustFlee = failed && e.WasShaken,
+            MoraleDice = 0,
         };
         return TurnRules.WithSeat(state, e.Seat, seat);
     }
@@ -1994,7 +1995,8 @@ public static class Reducer
 
     // Supply Raid (U176): a warband with reinforcements still to come is not beaten while they wait.
     internal static bool HasModelOnBattlefield(MatchState state, Seat seat) =>
-        OnBattlefieldNow(state, seat) || (Reinforcements.Uses(state.Setup) && Reinforcements.Reserves(state, seat).Any());
+        OnBattlefieldNow(state, seat) || (Reinforcements.Uses(state.Setup) && Reinforcements.Reserves(state, seat).Any())
+        || GearRules.Any(state, Gear.SecretPaths) && state.Models.Any(m => m.Seat == seat && GearRules.Waiting(state, m));
 
     internal static bool OnBattlefieldNow(MatchState state, Seat seat) =>
         state.Models.Any(m => m.Seat == seat && m.Deployed && m.Status != ModelStatus.OutOfAction);
@@ -2337,7 +2339,7 @@ public static class Reducer
     // Roster stage R6e (U121): the Down friendly models on the battlefield within 8" of an Enforced Orthodoxy, in order.
     internal static ImmutableArray<ModelId> OrthodoxyStands(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is { } body
-            ? [.. state.Models.Where(m => m.Seat == model.Seat && m.Id != model.Id && m.Status == ModelStatus.Down && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(body, friend, OrthodoxyReach)).Select(m => m.Id)]
+            ? [.. state.Models.Where(m => m.Seat == model.Seat && m.Id != model.Id && m.Status == ModelStatus.Down && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(body, friend, OrthodoxyReach) && !PerkRules.Shunned(state, m)).Select(m => m.Id)]
             : [];
 
     private static readonly Length OrthodoxyReach = Length.FromInches(8);
@@ -2585,12 +2587,14 @@ public static class Reducer
             return [];
         }
         var keywords = state.Setup!.ProfileOf(hit)!.Traits & GuardKeywords;
-        if (keywords == ModelTraits.None)
+        // Rules 1.1 (U232): and a Homunculus for an Alchemist with its secrets.
+        var maker = GearRules.Has(state, hit, Gear.Homunculist);
+        if (keywords == ModelTraits.None && !maker)
         {
             return [];
         }
         return Board.FriendsNear(state, target, body)
-            .Where(f => f.Status == ModelStatus.Standing && state.Setup.ProfileOf(f.Id) is { Guards: true } p && (p.Traits & keywords) != 0)
+            .Where(f => f.Status == ModelStatus.Standing && (state.Setup.ProfileOf(f.Id) is { Guards: true } p && (p.Traits & keywords) != 0 || maker && GearRules.Has(state, f.Id, Gear.Homunculus)) && !PerkRules.Shunned(state, f))
             .Select(f => f.Id)
             .ToImmutableArray();
     }
@@ -4386,7 +4390,7 @@ public static class Reducer
                 Split = left is null && state.Split is { Fought: false } first && first.Model == e.Attacker ? first with { Fought = true, Weapon = e.Weapon } : state.Split,
                 Actions = state.Actions | ActionsTaken.Fight | (owned.Perks.HasFlag(Perks.Annihilates) ? ActionLimits.FightWith(e.Weapon) : ActionsTaken.None),
                 AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest) { Swung = PerkRules.Sweeps(state, e.Attacker, e.Weapon) ? [.. left?.Swung ?? [], e.Target] : left?.Swung ?? [] },
-                InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand),
+                InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand, FriendlyFire: target!.Seat == fighter.Seat),
             };
         }
 
@@ -4435,7 +4439,7 @@ public static class Reducer
     // friendly model on the battlefield within 3" (Down ones too, as for the other auras).
     internal static int HordeDice(MatchState state, ModelId attacker, int weapon) =>
         weapon == 0 && state.Setup!.ProfileOf(attacker)!.Horde && state.FindModel(attacker) is { } model && Board.BodyOf(state, model) is { } body
-            ? state.Models.Count(m => m.Seat == model.Seat && m.Id != model.Id && m.Position is not null && m.Status != ModelStatus.OutOfAction && Board.BodyOf(state, m) is { } other && Measure.IsWithin(body, other, HordeReach))
+            ? state.Models.Count(m => m.Seat == model.Seat && m.Id != model.Id && m.Position is not null && m.Status != ModelStatus.OutOfAction && Board.BodyOf(state, m) is { } other && Measure.IsWithin(body, other, HordeReach) && !PerkRules.Shunned(state, m))
             : 0;
 
     private static readonly Length HordeReach = Length.FromInches(3);

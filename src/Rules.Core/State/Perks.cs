@@ -162,4 +162,7 @@ public enum Perks : long
 
     // Annihilator (U222): one Fight ACTION with each Melee Weapon in an activation.
     Annihilates = 1L << 59,
+
+    // Aura of Sin: enemies within 6" are not friends to their side's abilities.
+    SinAura = 1L << 60,
 }

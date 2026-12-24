@@ -62,6 +62,27 @@ public enum Gear : long
 
     // Eye of God: a failed Success Roll may be made again; a 1 on any die then fails and takes it Down.
     EyeOfGod = 1L << 20,
+
+    // Secret Paths: not deployed; from Turn 2 it enters at a battlefield edge. Flanking: it may be deployed at one.
+    SecretPaths = 1L << 21,
+    Flanks = 1L << 22,
+
+    // Cartography & Geometry: before deployment up to two models gain INFILTRATOR.
+    Maps = 1L << 23,
+
+    // Broken on the Wheel: before deployment a Breakable model may be removed; the walker is then changed until it first goes Out of Action.
+    Wheel = 1L << 24,
+    Breakable = 1L << 25,
+
+    // Secrets of the Homunculus: a Homunculus within 1" may take its hits.
+    Homunculist = 1L << 26,
+    Homunculus = 1L << 27,
+
+    // Whip of God: it may Fight a friend within 1"; one it takes Out of Action gives +1 DICE to the next Morale Check.
+    Whip = 1L << 28,
+
+    // Where a Down friend it drags is left (Rites.Drag).
+    Drags = 1L << 29,
 }
 
 // A Success Roll a piece of battlekit makes Model take: By, the model with the piece.

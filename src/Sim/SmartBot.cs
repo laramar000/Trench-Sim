@@ -225,6 +225,11 @@ public sealed class SmartBot
                 tried.Add((place, _value.Of(With(state, model with { Position = at, Deployed = true }))));
             }
         }
+        // Flanking (U230): the battlefield's edges too.
+        foreach (var place in profile.Gear.HasFlag(Gear.Flanks) ? GearRules.EdgeSpots(state, model.Id).Select(p => new PlaceModel(_seat, model.Id, p)).Where(p => TurnSequence.Check(state, p) is null) : [])
+        {
+            tried.Add((place, _value.Of(With(state, model with { Position = place.At, Deployed = true }))));
+        }
         return Best(tried);
     }
 

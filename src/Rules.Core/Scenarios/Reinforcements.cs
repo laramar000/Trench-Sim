@@ -31,10 +31,10 @@ public static class Reinforcements
 
     // The model may still be set up during Deployment (within its seat's cap).
     public static bool MayDeploy(MatchState state, ModelState model) =>
-        DeployCap(state, model.Seat) is not { } cap || Used(state, model.Seat) + Weight(state, model.Id) <= cap;
+        !GearRules.Waiting(state, model) && (DeployCap(state, model.Seat) is not { } cap || Used(state, model.Seat) + Weight(state, model.Id) <= cap);
 
     public static IEnumerable<ModelState> Reserves(MatchState state, Seat seat) =>
-        state.Models.Where(m => m.Seat == seat && !m.Deployed && m.Status != ModelStatus.OutOfAction);
+        state.Models.Where(m => m.Seat == seat && !m.Deployed && m.Status != ModelStatus.OutOfAction && !GearRules.Waiting(state, m));
 
     // Why a reinforcement may not be set up at that point; null when it may.
     public static string? Refusal(MatchState state, Seat seat, ModelState model, Point2 at)
@@ -42,6 +42,10 @@ public static class Reinforcements
         if (Board.ScenarioOf(state) is not { } scenario || state.SeatFor(seat).ZoneId is not { } zoneId || scenario.Battlefield.Zone(zoneId) is not { } zone)
         {
             return "There is no deployment zone to bring reinforcements into.";
+        }
+        if (GearRules.Waiting(state, model))
+        {
+            return "That model comes by its Secret Paths.";
         }
         var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
         var field = scenario.Battlefield;

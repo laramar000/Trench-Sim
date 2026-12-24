@@ -50,6 +50,9 @@ public enum Rites
     VoiceOfGod = 1 << 24,
     GoeticPortal = 1 << 25,
     Together = 1 << 26,
+
+    // Mercy Dog: a Down friend within 1" comes along with its Move, at half Movement.
+    Drag = 1 << 27,
 }
 
 // Rules 1.1 (U204): what the active model's Movement has gained or lost for this activation, and an engine it has fired.

@@ -98,7 +98,7 @@ public static class PerkRules
             parts.Add(new("Tapeworm Throng", -1));
         }
         if (!ranged && shooter.Perks.HasFlag(Perks.Chewa) && Math.Min(MostChewa, state.Models.Count(m => m.Seat == attacker.Seat && m.Id != attacker.Id && m.Status != ModelStatus.OutOfAction
-                && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(friend, to, Touch))) is > 0 and var beside)
+                && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(friend, to, Touch) && !Shunned(state, m))) is > 0 and var beside)
         {
             parts.Add(new("Chewa", beside));
         }
@@ -475,6 +475,11 @@ public static class PerkRules
         }
         return null;
     }
+
+    // Aura of Sin: within 6" of an enemy with it the model is no friend to its side's abilities.
+    internal static bool Shunned(MatchState state, ModelState model) => Any(state, Perks.SinAura) && EnemyWithin(state, model, Perks.SinAura, SinReach);
+
+    private static readonly Length SinReach = Length.FromInches(6);
 
     // ---- Morale ----
 

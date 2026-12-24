@@ -191,6 +191,11 @@ public sealed class Bot(Random rng)
         var highX = zone.Max.X.Thousandths - radius;
         var lowY = zone.Min.Y.Thousandths + radius;
         var highY = zone.Max.Y.Thousandths - radius;
+        // Flanking (U230): now and then at the battlefield's edge.
+        foreach (var at in state.Setup.ProfileOf(model.Id)!.Gear.HasFlag(Gear.Flanks) && rng.Next(2) == 0 ? Rules.Core.GearRules.EdgeSpots(state, model.Id).OrderBy(_ => rng.Next()).ToList() : [])
+        {
+            yield return new PlaceModel(seat, model.Id, at);
+        }
         for (var i = 0; i < 60; i++)
         {
             yield return new PlaceModel(seat, model.Id, At(rng.NextInt64(lowX, highX + 1), rng.NextInt64(lowY, highY + 1)));
@@ -238,6 +243,7 @@ public sealed class Bot(Random rng)
             .Where(c => c is not (UseRite { Rite: Rites.HoldFire } or TakeSelfAction { Action: SelfActionKind.VoiceOfGod }) || state.Actions != ActionsTaken.None)
             // Rules 1.1 (U210, U211): a friend is tortured only now and then, a mine triggered when it hits more enemies than friends.
             .Where(c => c is not TakeSelfAction s || s.Action != SelfActionKind.Torture || rng.Next(100) < 5)
+            .Where(c => c is not UseRite { Rite: Rites.Drag } || rng.Next(100) < 10)
             .Where(c => c is not ShootPoint cloud || Pays(state, model, Rules.Core.TurnSequence.CloudHits(state, model.Id, cloud.Weapon)))
             .Where(c => c is not TakeSelfAction { Action: SelfActionKind.TriggerMine } || BlastPays(state, model))
             .Where(c => c is not UseRite { Rite: Rites.Detonate } || Rules.Core.GearRules.ChargesOf(state, model.Id)?.Terrain is { } mined && Pays(state, model, Rules.Core.GearRules.BlownUp(state, mined, model.Id))))

@@ -89,10 +89,10 @@ public sealed class BoardPlay
         while (State.Phase == Phase.Deployment)
         {
             var seat = NextDeployer();
-            var next = State.Models.First(m => m.Seat == seat && !m.Deployed);
+            var next = State.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
             Loose(new PlaceModel(seat, next.Id, P(seat == Seat.One ? "2" : "34", (3 + 8 * (int.Parse(next.Id.Value[1..]) - 1)).ToString())));
         }
-        Do(new ChooseFirstActivation(Seat.One, first));
+        Do(new ChooseFirstActivation(State.Pending!.Seat, first));
         return this;
     }
 
@@ -102,17 +102,17 @@ public sealed class BoardPlay
         var perSide = State.Models.Count(m => m.Seat == Seat.One);
         Do(new ChooseDeploymentZone(Seat.One, ClaimNoMansLand.West), 5, 2);
         var placed = 0;
-        var total = State.Models.Length;
+        var total = State.Models.Count(m => Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
         while (State.Phase == Phase.Deployment)
         {
             var seat = NextDeployer();
-            var next = State.Models.First(m => m.Seat == seat && !m.Deployed);
+            var next = State.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(State, m));
             var index = int.Parse(next.Id.Value[1..]);
             var x = seat == Seat.One ? "2" : "34";
             placed++;
             Do(new PlaceModel(seat, next.Id, P(x, (3 + 8 * (index - 1)).ToString())), placed == total ? [6, 1] : []);
         }
-        Do(new ChooseFirstActivation(Seat.One, first));
+        Do(new ChooseFirstActivation(State.Pending!.Seat, first));
         Assert.Equal(Phase.Activation, State.Phase);
         _ = perSide;
         return this;

@@ -62,7 +62,7 @@ public sealed record ModelProfile
     public Length BaseRadius { get; }
     public Length RangedRange { get; }
     public int RangedInjuryModifier { get; }
-    public int Armour { get; }
+    public int Armour { get; internal init; }
     public bool HasMeleeWeapon { get; }
     public int MeleeInjuryModifier { get; }
 

@@ -202,4 +202,128 @@ public class AbilityActionTests
         play.Do(new UseGear(Seat.One, false));
         Assert.Null(play.State.ActiveModel);
     }
+
+    [Fact]
+    [Trait("Rule", "U229: Secret Paths: not deployed; from Turn 2 it enters at a battlefield edge more than 8\" from enemies")]
+    public void SecretPathsBringItInFromTurnTwo()
+    {
+        var play = new BoardPlay(2, id => id == A(1) ? Blade with { Gear = Gear.SecretPaths } : Blade).ToActivationAsking(_ => null);
+        Assert.False(play.M(A(1)).Deployed);
+        // The others activate, then Turn 2 starts.
+        play.Put(B(1), "1", "1").Put(B(2), "40", "46");
+        for (var i = 0; i < 12 && play.State.Turn == 1; i++)
+        {
+            var next = TurnSequence.LegalCommands(play.State).First(c => c is ActivateModel or EndActivation);
+            play.Do(next);
+        }
+        Assert.Equal(2, play.State.Turn);
+        Assert.Equal(DecisionKind.Gear, play.State.Pending!.Kind);
+        Assert.NotNull(TurnSequence.Check(play.State, new UseGear(Seat.One, true) { At = P("18", "6") }));
+        Assert.NotNull(TurnSequence.Check(play.State, new UseGear(Seat.One, true) { At = P("9", "0.5") }));
+        play.Do(new UseGear(Seat.One, true) { At = P("18", "0.5") }, 1, 2);
+        Assert.True(play.M(A(1)).Deployed);
+        Assert.Equal(P("18", "0.5"), play.M(A(1)).Position);
+    }
+
+    [Fact]
+    [Trait("Rule", "U230: Flanking: deployed at a battlefield edge at least 8\" from enemies")]
+    public void FlankingDeploysAtAnEdge()
+    {
+        var play = new BoardPlay(1, id => id == A(1) ? Blade with { Gear = Gear.Flanks } : Blade);
+        var tried = false;
+        for (var i = 0; i < 12 && play.State.Phase != Phase.Activation && !tried; i++)
+        {
+            if (play.State.Phase == Phase.Deployment && TurnSequence.NextDeployer(play.State) == Seat.One && play.State.Pending is null)
+            {
+                Assert.Null(TurnSequence.Check(play.State, new PlaceModel(Seat.One, A(1), P("18", "0.5"))));
+                Assert.NotNull(TurnSequence.Check(play.State, new PlaceModel(Seat.One, A(1), P("18", "3"))));
+                tried = true;
+                break;
+            }
+            play.Do(TurnSequence.LegalCommands(play.State)[0], 6, 1);
+        }
+        Assert.True(tried);
+    }
+
+    [Fact]
+    [Trait("Rule", "U230: Cartography & Geometry: up to two models gain INFILTRATOR before deployment")]
+    public void CartographyMakesTwoInfiltrators()
+    {
+        var picks = new Queue<ModelId>([A(2), A(3)]);
+        var play = new BoardPlay(3, id => id == A(1) ? Blade with { Gear = Gear.Maps } : Blade).ToActivationAsking(c => new UseGear(Seat.One, true) { Target = picks.Dequeue() });
+        Assert.Empty(picks);
+        Assert.Equal([A(2), A(3)], play.State.Models.Where(m => play.State.Setup!.ProfileOf(m.Id)!.Traits.HasFlag(ModelTraits.Infiltrator)).Select(m => m.Id));
+    }
+
+    [Fact]
+    [Trait("Rule", "U231: Broken on the Wheel: Armour 0 and no TOUGH until the first Out of Action, which is No Effect")]
+    public void AWalkerBrokenOnTheWheel()
+    {
+        var walker = new ModelProfile(L("6"), L("0.5"), Length.Zero, armour: -2, hasMeleeWeapon: true) { Gear = Gear.Wheel, Traits = ModelTraits.Tough };
+        var play = new BoardPlay(3, id => id == B(1) ? walker : id == B(2) || id == A(2) ? Blade with { Gear = Gear.Breakable } : Blade).ToActivationAsking(c =>
+        {
+            return new UseGear(Seat.Two, true) { Target = B(2) };
+        });
+        Assert.Null(play.State.FindModel(B(2)));
+        Assert.Equal(0, play.State.Setup!.ProfileOf(B(1))!.Armour);
+        play.Put(A(1), "4", "2").Put(B(1), "5.4", "2").Put(A(2), "4", "46").Put(A(3), "24", "46").Put(B(3), "44", "46");
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        Assert.True(play.Do(new FightModel(Seat.One, A(1), B(1)), 4, 4, 5, 5).Events.OfType<InjuryRolled>().Single().Spared);
+        Assert.Equal(ModelStatus.Standing, play.M(B(1)).Status);
+        Assert.Equal(walker, play.State.Setup!.ProfileOf(B(1)));
+        Assert.False(play.M(B(1)).ToughSpent);
+        Assert.Empty(play.State.Wheeled);
+    }
+
+    [Fact]
+    [Trait("Rule", "U232: Secrets of the Homunculus: a Homunculus within 1\" may take its hit")]
+    public void TheHomunculusTakesTheHit()
+    {
+        var play = Table(Blade, Blade with { Gear = Gear.Homunculist }, bx: "5.4", before: p => p.Put(B(2), "6.6", "2"), rest: Blade with { Gear = Gear.Homunculus });
+        play.Do(new FightModel(Seat.One, A(1), B(1)), 4, 4);
+        Assert.Equal(DecisionKind.Bodyguard, play.State.Pending!.Kind);
+        Assert.Equal(B(2), play.Do(new GuardHit(Seat.Two, B(2)), 4, 4).Events.OfType<InjuryRolled>().Single().Target);
+    }
+
+    [Fact]
+    [Trait("Rule", "U233: Whip of God: a friend may be struck; one taken Out of Action gives +1 DICE to the next Morale Check")]
+    public void TheWhipOfGod()
+    {
+        var play = Table(Blade with { Gear = Gear.Whip }, Blade, before: p => p.Put(A(2), "5.4", "2"));
+        play.Do(new FightModel(Seat.One, A(1), A(2)), 4, 4, 6, 6);
+        Assert.Equal(ModelStatus.OutOfAction, play.M(A(2)).Status);
+        Assert.Equal(1, play.State.One.MoraleDice);
+        Assert.Equal(1, TurnRules.LeaderDice(play.State, Seat.One));
+
+        play = Table(Blade, Blade, before: p => p.Put(A(2), "5.4", "2"));
+        play.Refused(new FightModel(Seat.One, A(1), A(2)), ReasonCode.TargetNotEnemy);
+    }
+
+    [Fact]
+    [Trait("Rule", "U233: Aura of Sin: within 6\" of it a model is no friend to its side's abilities")]
+    public void AnAuraOfSinPartsFriends()
+    {
+        var healer = Blade with { Rites = Rites.Medicine };
+        Action<BoardPlay> near = p => p.Put(A(2), "4", "3.5").Mark(A(2), 3);
+        var play = Table(healer, Blade, bx: "9", before: near);
+        Assert.Null(TurnSequence.Check(play.State, Act(SelfActionKind.Medicine, A(2))));
+        play = Table(healer, Blade with { Perks = Perks.SinAura }, bx: "9", before: near);
+        Assert.NotNull(TurnSequence.Check(play.State, Act(SelfActionKind.Medicine, A(2))));
+        play = Table(healer, Blade with { Perks = Perks.SinAura }, bx: "14", before: near);
+        Assert.Null(TurnSequence.Check(play.State, Act(SelfActionKind.Medicine, A(2))));
+    }
+
+    [Fact]
+    [Trait("Rule", "U234: Mercy Dog: a Down friend comes along with its Move, at half Movement")]
+    public void AMercyDogDragsAFriend()
+    {
+        var play = Table(Blade with { Rites = Rites.Drag }, Blade, bx: "20", before: p => p.Put(A(2), "4", "3.5").SetStatus(A(2), ModelStatus.Down));
+        play.Do(new UseRite(Seat.One, A(1), Rites.Drag) { Target = A(2) });
+        Assert.NotNull(TurnSequence.Check(play.State, new MoveModel(Seat.One, A(1), Path(("8", "2")))));
+        play.Do(new MoveModel(Seat.One, A(1), Path(("7", "2"))));
+        play.Do(new UseGear(Seat.One, true) { At = P("7", "3.5") });
+        Assert.Equal(P("7", "3.5"), play.M(A(2)).Position);
+        Assert.Equal(ModelStatus.Down, play.M(A(2)).Status);
+        Assert.Null(play.State.Dragging);
+    }
 }

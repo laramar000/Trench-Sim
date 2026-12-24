@@ -10,7 +10,7 @@ namespace Client.Tests;
 public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     // Set on a model or asked about in play, never a unit's own.
-    private const Gear NotOwned = Gear.SacramentHit | Gear.SacramentBurst | Gear.SacramentWound | Gear.Portal | Gear.PortalPull;
+    private const Gear NotOwned = Gear.SacramentHit | Gear.SacramentBurst | Gear.SacramentWound | Gear.Portal | Gear.PortalPull | Gear.Drags;
 
     // One profile for each Gear flag, by the first unit that can have it.
     internal static Dictionary<string, ModelProfile> Bearers()
@@ -91,7 +91,7 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         {
             Assert.True(bearers.ContainsKey(gear.ToString()), $"no unit has {gear}");
         }
-        foreach (var rite in Enum.GetValues<Rites>().Where(r => r >= Rites.Torture))
+        foreach (var rite in Enum.GetValues<Rites>().Where(r => r >= Rites.Torture && r != Rites.Drag))
         {
             Assert.True(bearers.ContainsKey(rite.ToString()), $"no unit has {rite}");
         }

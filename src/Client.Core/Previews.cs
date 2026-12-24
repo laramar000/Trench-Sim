@@ -237,7 +237,8 @@ public static class Previews
         var body = new ModelBody(id.Value, at, profile.BaseRadius);
         var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.ScenarioDeployment.ClearOf(state, seat),
             forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup));
-        return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
+        // Rules 1.1 (U230): Flanking may set up at the battlefield's edge.
+        return result.IsLegal || profile.Gear.HasFlag(Gear.Flanks) && TurnSequence.Check(state, new PlaceModel(seat, id, at)) is null ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
 
     // ---- Move, Dash and Retreat: a path of waypoints ----

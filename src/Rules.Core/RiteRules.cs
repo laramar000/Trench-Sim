@@ -70,6 +70,10 @@ public static class RiteRules
             return "That ACTION needs a target on the battlefield.";
         }
         var self = target.Id == model.Id;
+        if (!self && target.Seat == model.Seat && action != SelfActionKind.VoiceOfGod && PerkRules.Shunned(state, target))
+        {
+            return GearRules.ShunnedText;
+        }
         switch (action)
         {
             case SelfActionKind.Torture or SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound
@@ -186,14 +190,14 @@ public static class RiteRules
         SelfActionKind.Torture, SelfActionKind.TriggerMine, SelfActionKind.SetBarricade, SelfActionKind.SacramentHit, SelfActionKind.SacramentWound, SelfActionKind.SacramentBurst,
         SelfActionKind.Revive, SelfActionKind.Medicine, SelfActionKind.Cure, SelfActionKind.VoiceOfGod, SelfActionKind.GoeticPortal];
     private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire,
-        Rites.PlaceAltar, Rites.Detonate, Rites.Shove, Rites.Together];
+        Rites.PlaceAltar, Rites.Detonate, Rites.Shove, Rites.Together, Rites.Drag];
 
     private static double Away(Point2 a, Point2 b) => Math.Pow(a.X.Thousandths - b.X.Thousandths, 2) + Math.Pow(a.Y.Thousandths - b.Y.Thousandths, 2);
 
     // ---- Not rolled (UseRite) ----
 
     // Whether that use has a target.
-    private static bool Aimed(Rites rite) => rite is Rites.BlessedPsalm or Rites.HoldFire or Rites.Shove or Rites.Together;
+    private static bool Aimed(Rites rite) => rite is Rites.BlessedPsalm or Rites.HoldFire or Rites.Shove or Rites.Together or Rites.Drag;
 
     // Why that use is not possible now, or null.
     public static string? UseRefusal(MatchState state, ModelState model, Rites rite, ModelId? targetId)
@@ -201,6 +205,10 @@ public static class RiteRules
         if (!Aimed(rite) && targetId is not null)
         {
             return "That has no target.";
+        }
+        if (targetId is { } friendly && state.FindModel(friendly) is { } shunned && shunned.Seat == model.Seat && PerkRules.Shunned(state, shunned))
+        {
+            return GearRules.ShunnedText;
         }
         switch (rite)
         {
@@ -233,7 +241,7 @@ public static class RiteRules
                 return targetId is not { } aimed || state.FindModel(aimed) is not { Position: not null } called || called.Seat == model.Seat ? "The target must be an enemy model on the battlefield."
                     : !TurnRules.CanActivate(called) ? "That model has activated this Turn."
                     : Sees(state, model, called) ? null : "The target is not in the model's Line of Sight.";
-            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together:
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together or Rites.Drag:
                 return GearRules.UseRefusal(state, model, rite, targetId is { } on ? state.FindModel(on) : null);
             default:
                 return "That is not one of the choices on offer.";
@@ -259,7 +267,7 @@ public static class RiteRules
                 return Reducer.BleedFrom(TurnRules.WithModel(state, victim with { InfectionMarkers = victim.InfectionMarkers + 1 }), model, 1) with { Struck = fed with { Fed = fed.Fed + 1 } };
             case Rites.HoldFire:
                 return state with { Called = e.Target };
-            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together:
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together or Rites.Drag:
                 return GearRules.Use(state, e);
             default:
                 return state with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Fired) };

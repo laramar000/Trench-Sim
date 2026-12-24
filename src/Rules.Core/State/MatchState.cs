@@ -78,7 +78,11 @@ public sealed record SeatState(
     bool HuntPicked = false,
     int MarkCount = 0,
     ImmutableArray<ModelId> Marks = default,
-    ModelId? Asset = null);
+    ModelId? Asset = null)
+{
+    // Whip of God (U233): +DICE to the next Morale Check.
+    public int MoraleDice { get; init; }
+}
 
 // The result of a roll-off, kept until the event it decides has used it: the zone choice, the deployment order or
 // the Initiative. The winner is worked out from the recorded dice, never taken from the event.
@@ -526,6 +530,12 @@ public sealed partial record MatchState
 
     // Voice of God (U225), Faithful Followers (U227): Called activates at once, whoever's turn it would be.
     public bool CalledNow { get; init; }
+
+    // Broken on the Wheel (U231): the walkers changed by it, as they were.
+    public ImmutableArray<SetupModel> Wheeled { get; init; } = [];
+
+    // Mercy Dog (U234): the Down friend the active model drags.
+    public ModelId? Dragging { get; init; }
 
     // Eye of God (U228): the failed roll being asked about, or already kept or to be made again.
     public EyeRoll? EyeRoll { get; init; }
