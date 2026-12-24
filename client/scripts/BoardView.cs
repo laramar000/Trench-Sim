@@ -1684,6 +1684,10 @@ public partial class BoardView : SubViewportContainer
                 Interaction.RemovePoint();
                 Sync();
                 break;
+            case BarKind.Legs:
+                Interaction.ToggleLegs();
+                Sync();
+                break;
             case BarKind.Cancel:
                 CancelPreview();
                 break;
@@ -1724,7 +1728,7 @@ public partial class BoardView : SubViewportContainer
         // Proposal P1: while the unit card is closed (only its tab shows), they are on the bar instead.
         if (!_commandsOnBar)
         {
-            bar = bar with { Items = [.. bar.Items.Where(i => i.Kind is not (BarKind.Confirm or BarKind.Undo or BarKind.Cancel or BarKind.Waiting))] };
+            bar = bar with { Items = [.. bar.Items.Where(i => i.Kind is not (BarKind.Confirm or BarKind.Undo or BarKind.Legs or BarKind.Cancel or BarKind.Waiting))] };
         }
         if (_barDismissed && Interaction.Mode == InteractionMode.None && Interaction.Pending is null && !bar.Items.Any(i => i.Kind == BarKind.Decide))
         {

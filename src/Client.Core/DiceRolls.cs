@@ -37,6 +37,11 @@ public sealed record DiceRoll(ModelId? Model, string Title, IReadOnlyList<DieFac
     public ModelId? Other { get; init; }
 
     public IReadOnlyList<int> Faces => Dice.Select(d => d.Value).ToList();
+
+    // The word that floats over the model on the table, and its colour ("good", "bad", "warn" or "plain").
+    public string Word { get; init; } = "";
+
+    public string Tone { get; init; } = "plain";
 }
 
 // Reads a roll only from the server's event: the faces are the event's own dice (kept and dropped as recorded), and
@@ -55,8 +60,34 @@ public static class DiceRolls
             ShootingTargetRolled t => t.Target,
             _ => null,
         };
-        return Roll(e, setup) is { } roll ? roll with { Other = other } : null;
+        if (Roll(e, setup) is not { } roll)
+        {
+            return null;
+        }
+        var (word, tone) = Short(e, roll);
+        return roll with { Other = other, Word = word, Tone = tone };
     }
+
+    // An injury's "pass" is the harm done, so it has its own words; a charge bonus is only a number.
+    private static (string Word, string Tone) Short(GameEvent e, DiceRoll roll) => e switch
+    {
+        InjuryRolled i => i.Result switch
+        {
+            InjuryOutcome.NoEffect => ("NO EFFECT", "plain"),
+            InjuryOutcome.MinorHit => ("MINOR HIT", "warn"),
+            InjuryOutcome.Down => ("DOWN", "bad"),
+            _ => ("OUT", "bad"),
+        },
+        ChargeRolled c => ($"+{c.Die}\"", "plain"),
+        ShootingTargetRolled t => t.HitsFriend ? ("FRIEND", "bad") : ("ENEMY", "good"),
+        RollOffResolved r => ($"{Words.SeatLetter(r.Winner)} WINS", "plain"),
+        _ => roll.Verdict switch
+        {
+            RollVerdict.Critical => ("CRITICAL", "good"),
+            RollVerdict.Pass => ("SUCCESS", "good"),
+            _ => ("FAIL", "bad"),
+        },
+    };
 
     private static DiceRoll? Roll(GameEvent e, MatchSetup? setup)
     {

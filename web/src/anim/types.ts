@@ -17,7 +17,9 @@ export interface BeatIn {
   /** What laid it low (motions/states.ts), for a fall. */
   cause?: Cause;
 }
-export interface AnimIn { skip: boolean; length: number; beats: BeatIn[] }
+/** A roll to show over its model (Client.Core/DiceRolls): a die below zero was rolled but not kept. */
+export interface RollPop { model: string | null; at: number; word: string; tone: string; faces: number[] }
+export interface AnimIn { skip: boolean; length: number; beats: BeatIn[]; rolls?: RollPop[] }
 
 /** A beat on the page's clock. */
 export interface Live extends BeatIn {

@@ -12,7 +12,7 @@ export interface Terrain {
 export interface Model {
   id: string; name: string; seat: 'one' | 'two'; seatLetter: string; x: number; y: number; radius: number; highGround: boolean;
   standing: number; status: 'standing' | 'down' | 'outOfAction'; active: boolean; yours: boolean; activated: boolean; eligible: boolean;
-  bloodMarkers: number; type: string | null; arms?: string[] | null; towerId: string | null; look: string; text: string; under?: boolean; hidden?: boolean; oval?: Oval | null;
+  bloodMarkers: number; blessingMarkers: number; infectionMarkers: number; type: string | null; arms?: string[] | null; towerId: string | null; look: string; text: string; under?: boolean; hidden?: boolean; oval?: Oval | null;
 }
 export interface Point { id: string; x: number; y: number }
 export interface Scene {
@@ -24,7 +24,7 @@ export interface Scene {
 }
 
 // The match screen (Client.Core PlayScreen, serialised by Web.Host): everything a screen shows, and nothing decided here.
-export interface BarItem { index: number; kind: string; label: string; tip: string; enabled: boolean; key: string | null }
+export interface BarItem { index: number; kind: string; label: string; tip: string; enabled: boolean; key: string | null; on: boolean }
 export interface CombatItem { index: number; label: string; key: string; enabled: boolean; why: string | null; targets: number }
 export interface Hint { index: number; label: string; decision: boolean }
 export interface PathPoint { x: number; y: number; inches: number; height: number }
@@ -43,7 +43,9 @@ export interface PlayView {
   banner: string | null; bannerSeq: number; scene: Scene | null; selected: string | null; selectedText: string | null;
   bar: { anchor: string | null; stats: string | null; items: BarItem[] };
   combat: CombatItem[]; mode: string; modeWords: string; lines: string[]; usesCursor: boolean; isTarget: boolean; isPath: boolean;
-  cursor: { x: number; y: number } | null; reach: number | null; waypoints: { x: number; y: number }[]; notice: string | null;
+  cursor: { x: number; y: number } | null; reach: number | null; waypoints: { x: number; y: number }[];
+  /** A move split into legs: whether clicks fix legs, how many of the waypoints are fixed, and where they end with the inches left. */
+  inLegs: boolean; legs: number; legsEnd: { x: number; y: number; height: number; left: number } | null; notice: string | null;
   targets: { model: string; refusal: string | null }[]; preview: Preview | null;
   mines: { status: string; ready: boolean; note: string; area: { x0: number; y0: number; x1: number; y1: number }; shapes: { id: string; x: number; y: number; dud: boolean }[] } | null;
   placing: { note: string; pieces: { id: string; name: string; held: boolean }[]; ghost: { x0: number; y0: number; x1: number; y1: number } | null; ghostRefusal: string | null } | null;

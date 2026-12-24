@@ -143,6 +143,11 @@ public sealed record ModelShape(
     // Under a bridge (U197).
     public bool Under { get; init; }
 
+    // The other markers drawn over the model beside its Blood Markers (display only).
+    public int BlessingMarkers { get; init; }
+
+    public int InfectionMarkers { get; init; }
+
     // Hidden by the Hide ACTION (U126), for the figure to keep down. Both players know it, as the unit panel tells both.
     public bool Hidden { get; init; }
 
@@ -393,7 +398,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, Hidden = model.Hidden, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Arms = names.ArmsOf(model.Id), Oval = OvalShape.Of(body) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { BlessingMarkers = model.BlessingMarkers, InfectionMarkers = model.InfectionMarkers, Under = model.Under, Hidden = model.Hidden, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Arms = names.ArmsOf(model.Id), Oval = OvalShape.Of(body) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {

@@ -54,6 +54,84 @@ try {
     check('the bar is centred on the model', Math.abs(cx - bar.head.x) < 40 || bar.rect.x <= 9 || bar.rect.x + bar.rect.w >= 1000 - 9, `bar ${cx.toFixed(0)}, model ${bar.head.x.toFixed(0)}`);
   }
 
+  // 1b. The bar is small; while a move is chosen it leaves the model and goes faint to the bottom edge; a point the rules
+  // refuse is said in red at the top centre (and nowhere else), and nothing floating there takes a click.
+  const small = await page.evaluate(async () => {
+    const t = window.trenches, q = (id) => document.getElementById(id), pause = (ms) => new Promise((r) => setTimeout(r, ms));
+    const at = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
+    const height = q('bar').querySelector('.row')?.getBoundingClientRect().height ?? 0;
+    let move;
+    for (let i = 0; i < 40 && !move; i++) {
+      move = t.view.bar.items.find((b) => b.enabled && b.kind === 'Start' && /^(Move|Dash)/.test(b.label));
+      if (move) break;
+      await t.act({ a: 'cancel' });
+      const mine = t.view.scene.models.find((m) => m.eligible && m.yours && m.id !== t.view.selected);
+      if (mine) await t.act({ a: 'select', m: mine.id }); else await t.host.GameBot(1), await t.act({ a: 'hover', x: 1, y: 1 });
+    }
+    if (!move) return { height, mode: null };
+    await t.act({ a: 'bar', i: move.index });
+    await t.act({ a: 'hover', x: 0.5, y: 0.5 }); await pause(200);
+    const err = q('errline'), r = err.getBoundingClientRect();
+    const out = { height, mode: t.view.mode, docked: q('bar').classList.contains('docked'), bar: at(q('bar')), hovered: err.textContent, shown: err.classList.contains('on'), top: r.y, centre: r.x + r.width / 2, through: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.id !== 'errline', elsewhere: !!q('info').querySelector('.bad') };
+    await pause(4200); out.faded = !err.classList.contains('on');
+    await t.act({ a: 'click', x: 0.5, y: 0.5, shift: false }); out.clicked = err.classList.contains('on') ? err.textContent : '';
+    await t.act({ a: 'cancel' });
+    return out;
+  });
+  check('the action bar is small', small.height > 0 && small.height <= 56, `${small.height} px`);
+  if (small.mode) {
+    check('choosing a move takes the bar to the bottom edge', small.docked && small.bar.y + small.bar.h > 700 - 40, JSON.stringify(small.bar));
+    check('a refused point is said at the top centre, fades, and is said again on a click', small.shown && small.hovered.length > 5 && !/p\. \d|Not sent/.test(small.hovered) && small.top < 90 && Math.abs(small.centre - 500) < 3 && small.through && !small.elsewhere && small.faded && small.clicked.length > 5, JSON.stringify(small));
+  } else check('a model could choose a move', false);
+
+  // 1c. Each new roll is said over its model with its dice, in every animation speed, and fades away.
+  const rolls = await page.evaluate(async () => {
+    const t = window.trenches, sel = document.getElementById('anim'), pause = (ms) => new Promise((r) => setTimeout(r, ms)), out = {};
+    for (const speed of ['off', 'fast', 'full']) {
+      sel.value = speed; sel.dispatchEvent(new Event('change'));
+      await t.act({ a: 'new' });
+      let seen = null, moved = false;
+      for (let i = 0; i < 150 && !seen; i++) {
+        await t.host.GameBot(1);
+        await t.act({ a: 'hover', x: 1, y: 1 });
+        const made = t.view.anim?.rolls?.filter((r) => r.model) ?? [];
+        if (!made.length) continue;
+        await pause(made[0].at * t.board.animator.timeScale * 1000 + 250);
+        // An earlier roll of the same model may still be fading: look for this one by its dice.
+        const faces = made[0].faces.map(Math.abs).join();
+        const el = [...document.querySelectorAll('.roll')].find((e) => e.dataset.model === made[0].model && [...e.querySelectorAll('.pip')].map((d) => d.dataset.face).join() === faces);
+        if (!el) { seen = { missing: made[0] }; break; }
+        const b = el.getBoundingClientRect(), head = t.board.headOf(made[0].model);
+        seen = { word: el.querySelector('span').textContent, dice: [...el.querySelectorAll('.pip')].map((d) => Number(d.dataset.face)), want: made[0].faces.map(Math.abs), tone: el.className, through: getComputedStyle(el.parentElement).pointerEvents === 'none', over: !head || b.y < head.y + 1 };
+      }
+      out[speed] = seen;
+    }
+    await pause(4200);
+    out.left = document.querySelectorAll('.roll').length;
+    return out;
+  });
+  for (const speed of ['off', 'fast', 'full']) {
+    const r = rolls[speed];
+    check(`a roll shows over its model with its dice (${speed})`, !!r && !r.missing && r.word.length > 1 && r.dice.join() === r.want.join() && /good|bad|warn|plain/.test(r.tone) && r.through && r.over, JSON.stringify(r));
+  }
+  check('the rolls fade away', rolls.left === 0, `${rolls.left} left`);
+
+  // 1d. Markers beside the name of every model that has them, and nothing on the rest.
+  const marks = await page.evaluate(async () => {
+    const t = window.trenches; document.getElementById('anim').value = 'off'; document.getElementById('anim').dispatchEvent(new Event('change'));
+    await t.act({ a: 'new' });
+    // Until somebody is bleeding (a match that ends first is followed by another).
+    for (let i = 0; i < 900 && !t.view.scene.models.some((m) => m.bloodMarkers); i++) {
+      if (t.view.ended) await t.act({ a: 'new' }); else { await t.host.GameBot(1); await t.act({ a: 'hover', x: 1, y: 1 }); }
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    const want = t.view.scene.models.map((m) => `${m.id.toUpperCase()}:${m.bloodMarkers || ''}/${m.blessingMarkers || ''}`).sort();
+    const got = [...document.querySelectorAll('.tag.unit')].map((e) => `${e.firstChild.textContent.split(' ')[0]}:${e.querySelector('.mk.blood')?.textContent ?? ''}/${e.querySelector('.mk.blessing')?.textContent ?? ''}`).sort();
+    return { some: t.view.scene.models.some((m) => m.bloodMarkers), want, got };
+  });
+  check('each model shows its own markers', marks.some && JSON.stringify(marks.want) === JSON.stringify(marks.got), JSON.stringify(marks).slice(0, 300));
+  await page.evaluate(async () => { const sel = document.getElementById('anim'); sel.value = 'full'; sel.dispatchEvent(new Event('change')); await window.trenches.act({ a: 'new' }); });
+
   // 2. Hover over each kind of terrain the table has: the words name it and say what it does.
   const tips = await page.evaluate(async () => {
     const t = window.trenches, out = [];
@@ -162,9 +240,10 @@ try {
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
   const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
+  const under = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.id || e?.className || e?.tagName; }, again);
   await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(1200);
   const zoomed = await cam();
-  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore]));
+  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore, under]));
   const rules = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);

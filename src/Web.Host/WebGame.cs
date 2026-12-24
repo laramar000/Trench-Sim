@@ -192,7 +192,8 @@ internal sealed class WebGame
         _drawnBefore = snap.Board;
         if (first || jump || newest == from)
         {
-            return first || jump ? new AnimView { Skip = true } : null;
+            // A long update (a blast with many injuries) plays no beats, but its rolls still show over the models.
+            return first || jump ? new AnimView { Skip = true, Rolls = first ? [] : RollsOf(log.Where(l => l.Seq > from && !l.Replayed).TakeLast(12).Select(l => new LineCue(l, 0))) } : null;
         }
         var fresh = log.Where(l => l.Seq > from).ToList();
         if (fresh.Count == 0)
@@ -229,8 +230,18 @@ internal sealed class WebGame
         {
             Kind = "Act", Start = l.At, Model = c.Model.Value, Other = c.Other?.Value, Hit = true, Act = c.Act.ToString(), Weapon = l.Line.Weapon?.ToString(),
         })));
-        return new AnimView { Length = plan.Length, Beats = beats };
+        return new AnimView { Length = plan.Length, Beats = beats, Rolls = RollsOf(plan.Lines) };
     }
+
+    // The new events' rolls, each at the moment its line plays, for the words and dice over the models. Display only.
+    private static List<RollView> RollsOf(IEnumerable<LineCue> lines) =>
+    [
+        .. lines.Where(l => !l.Line.Replayed && l.Line.Step?.Roll is not null).Select(l =>
+        {
+            var roll = l.Line.Step!.Roll!;
+            return new RollView(roll.Model?.Value, l.At, roll.Word, roll.Tone, [.. roll.Dice.Select(d => d.Kept ? d.Value : -d.Value)]);
+        }),
+    ];
 
     // One action from the page, as JSON {"a": "...", ...}. Returns the view after the server's answer has come back.
     public async Task<string> ActAsync(string json)
@@ -454,7 +465,11 @@ internal sealed class AnimView
     public bool Skip { get; set; }
     public double Length { get; set; }
     public List<BeatView> Beats { get; set; } = [];
+    public List<RollView> Rolls { get; set; } = [];
 }
+
+// One roll to show over its model (null: a warband's), at a time on the plan; a die below zero was rolled but not kept.
+internal sealed record RollView(string? Model, double At, string Word, string Tone, IReadOnlyList<int> Faces);
 
 internal sealed class BeatView
 {

@@ -36,7 +36,7 @@ public class ControlKeysTests
         Assert.Equal("Activate · A", new BarItem(BarKind.Activate, "Activate", "").ButtonText);
         Assert.Equal("Confirm · Space", new BarItem(BarKind.Confirm, "Confirm", "").ButtonText);
         Assert.Equal("Cancel · Esc", new BarItem(BarKind.Cancel, "Cancel", "").ButtonText);
-        Assert.Equal("Undo point · Backspace", new BarItem(BarKind.Undo, "Undo point", "").ButtonText);
+        Assert.Equal("Undo leg · Backspace", new BarItem(BarKind.Undo, "Undo leg", "").ButtonText);
         // Without a key the label stands alone.
         Assert.Equal("End activation", new BarItem(BarKind.EndActivation, "End activation", "").ButtonText);
         Assert.Equal("No Blood", new BarItem(BarKind.Decide, "No Blood", "").ButtonText);

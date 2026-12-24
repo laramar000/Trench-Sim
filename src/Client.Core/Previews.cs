@@ -119,6 +119,10 @@ public sealed record Preview(
 
     public bool Legal => Refusal is null;
 
+    // For a path: a longer one may go on through its end. True when it is legal, or refused only because the model cannot
+    // stop there (on a friend's base, in an opening, still within 1" in a Retreat).
+    public bool Passes { get; init; }
+
     // Oval bases (U235): the base's spine where the model would end (Rules.Core ModelBody.Spine); null for a round base.
     public Point2? Facing { get; init; }
 
@@ -260,7 +264,8 @@ public static class Previews
             _ => throw new ArgumentOutOfRangeException(nameof(kind), "Move, Dash or Retreat."),
         };
         var facts = new List<string>();
-        var refusal = Opening(state) ?? (kind == PreviewKind.Retreat ? CheckRetreat(state, seat, model, path, facts) : CheckMove(state, seat, model, path, kind, facts));
+        var onlyTheEnd = false;
+        var refusal = Opening(state) ?? (kind == PreviewKind.Retreat ? CheckRetreat(state, seat, model, path, facts, out onlyTheEnd) : CheckMove(state, seat, model, path, kind, facts, out onlyTheEnd));
         double? allowance = state.FindModel(model) is { } mover && state.Setup?.ProfileOf(model) is not null ? TableRect.Inches(Allowance(state, mover)) : null;
         var marks = Marks(state, model, path);
         // Towers proposal, stage T4: a path that goes up or down a ladder says so, and what the climb costs (U66).
@@ -277,7 +282,7 @@ public static class Previews
         {
             facts.Add(mined);
         }
-        return new Preview(kind, model, command, refusal, facts, marks, RadiusOf(state, model), null, [], [], null, allowance) { Facing = FacingAfter(state, model, path) };
+        return new Preview(kind, model, command, refusal, facts, marks, RadiusOf(state, model), null, [], [], null, allowance) { Facing = FacingAfter(state, model, path), Passes = refusal is null || onlyTheEnd };
     }
 
     // Trench Warfare (p. 162): the Mine Markers a path would halt at, in order, by the rules' own test (Mines.Stops).
@@ -311,8 +316,9 @@ public static class Previews
 
     public const string MineFactStart = "MINES: halts at";
 
-    private static Rejection? CheckMove(MatchState state, Seat seat, ModelId id, ImmutableArray<Point2> path, PreviewKind kind, List<string> facts)
+    private static Rejection? CheckMove(MatchState state, Seat seat, ModelId id, ImmutableArray<Point2> path, PreviewKind kind, List<string> facts, out bool onlyTheEnd)
     {
+        onlyTheEnd = false;
         if (Acting(state, seat, id, out var model) is { } rejection)
         {
             return rejection;
@@ -348,6 +354,7 @@ public static class Previews
             // Rules 1.1 (U138).
             if (result.IsLegal && TurnSequence.PilgrimDashRefusal(state, id, path) is { } pilgrim)
             {
+                onlyTheEnd = true;
                 return new(ReasonCode.MoveIllegal, pilgrim, "1.1, PILGRIM");
             }
             // Roster stage R5d (U108).
@@ -386,6 +393,7 @@ public static class Previews
         {
             facts.Add(TalismanFact);
         }
+        onlyTheEnd = result.OnlyTheEnd;
         return result.IsLegal ? null : new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
     }
 
@@ -406,8 +414,9 @@ public static class Previews
         ? "No enemy can make a free attack now."
         : $"Free attacks possible from: {string.Join(", ", attackers.Select(a => a.Value.ToUpperInvariant()))} (each may attack before the model moves; the server decides).";
 
-    private static Rejection? CheckRetreat(MatchState state, Seat seat, ModelId id, ImmutableArray<Point2> path, List<string> facts)
+    private static Rejection? CheckRetreat(MatchState state, Seat seat, ModelId id, ImmutableArray<Point2> path, List<string> facts, out bool onlyTheEnd)
     {
+        onlyTheEnd = false;
         if (Acting(state, seat, id, out var model) is { } rejection)
         {
             return rejection;
@@ -439,6 +448,7 @@ public static class Previews
         var result = Movement.CheckPath(TurnSequence.MoveTable(state, id)!, BodyOf(state, model!)!, path, Allowance(state, model!), Obstacles(state, model!), retreat: true);
         facts.Add($"Distance {Inch(result.Cost)} of {Inch(Allowance(state, model!))} allowed.");
         facts.Add(FreeAttackFact(Rules.Core.Engagement.FreeAttackersIfRetreating(state, id)));
+        onlyTheEnd = result.IsLegal || result.OnlyTheEnd;
         if (!result.IsLegal)
         {
             return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);

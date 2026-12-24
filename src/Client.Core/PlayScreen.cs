@@ -109,6 +109,9 @@ public sealed class PlayScreen
             case BarKind.Undo:
                 Interaction.RemovePoint();
                 break;
+            case BarKind.Legs:
+                Interaction.ToggleLegs();
+                break;
             case BarKind.Cancel:
                 Interaction.Cancel();
                 break;
@@ -430,7 +433,10 @@ public sealed class PlayScreen
             case "Enter":
                 if (Interaction.IsPath)
                 {
-                    Interaction.AddPoint();
+                    if (Interaction.ClickAt(Interaction.Cursor.X, Interaction.Cursor.Y, waypoint: true) == ClickResult.Send)
+                    {
+                        await Interaction.ConfirmAsync();
+                    }
                 }
                 else
                 {
@@ -577,7 +583,7 @@ public sealed class PlayScreen
             {
                 Anchor = bar.Anchor?.Value,
                 Stats = bar.Items.Count > 0 ? Interaction.Stats : null,
-                Items = [.. bar.Items.Select((i, n) => new BarItemView { Index = n, Kind = i.Kind.ToString(), Label = i.Label, Tip = i.Tip, Enabled = i.Enabled, Key = i.Key })],
+                Items = [.. bar.Items.Select((i, n) => new BarItemView { Index = n, Kind = i.Kind.ToString(), Label = i.Label, Tip = i.Tip, Enabled = i.Enabled, Key = i.Key, On = i.On })],
             },
             Combat = [.. combat.Select((c, n) => new CombatView { Index = n, Label = c.Label, Key = c.Key, Enabled = c.Enabled, Why = c.Why, Targets = c.Targets })],
             Mode = Interaction.Mode.ToString(),
@@ -589,6 +595,9 @@ public sealed class PlayScreen
             Cursor = Interaction.UsesCursor ? new PointView(Interaction.Cursor.X, Interaction.Cursor.Y) : null,
             Reach = Interaction.Mode == InteractionMode.None ? null : Interaction.Reach(),
             Waypoints = [.. Interaction.PathPoints().Select(p => new PointView(p.X, p.Y))],
+            InLegs = Interaction.InLegs,
+            Legs = Interaction.Waypoints.Count,
+            LegsEnd = Interaction.LegsEnd() is { } corner ? new LegsEndView(corner.At.At.X, corner.At.At.Y, corner.At.Height, corner.Left) : null,
             Notice = Interaction.Notice,
             Targets = [.. verdicts.Select(v => new TargetView { Model = v.Model.Value, Refusal = v.Refusal?.Text })],
             Preview = preview is null ? null : new PreviewView
@@ -692,7 +701,13 @@ public sealed class PlayView
     public bool IsPath { get; init; }
     public PointView? Cursor { get; init; }
     public double? Reach { get; init; }
+    // The legs fixed (the first Legs of these), then the cursor if it is somewhere new.
     public IReadOnlyList<PointView> Waypoints { get; init; } = [];
+    public int Legs { get; init; }
+
+    // Splitting the move (U236); and where the legs fixed so far end, with the inches left there.
+    public bool InLegs { get; init; }
+    public LegsEndView? LegsEnd { get; init; }
     public string? Notice { get; init; }
     public IReadOnlyList<TargetView> Targets { get; init; } = [];
     public PreviewView? Preview { get; init; }
@@ -743,7 +758,12 @@ public sealed class BarItemView
     public string Tip { get; init; } = "";
     public bool Enabled { get; init; }
     public string? Key { get; init; }
+
+    // A switch that is on (Split move).
+    public bool On { get; init; }
 }
+
+public sealed record LegsEndView(double X, double Y, double Height, double Left);
 
 public sealed class HintView
 {

@@ -43,8 +43,8 @@ public static class KeySheet
         ]),
         ("Moving", [
             E("move the cursor (with Shift: 2\")", "Arrows"),
-            E("fix a waypoint", "Enter", "Shift+click"),
-            E("undo the last waypoint", "Backspace"),
+            E("fix a leg of a split move", "Enter", "Shift+click"),
+            E("undo the last leg", "Backspace"),
             E("towers: climb a side, not a ladder (a Risky roll); again: ladders", "K"),
         ]),
         ("Targets (combat, shoot, fight)", [
