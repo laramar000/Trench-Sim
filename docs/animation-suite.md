@@ -1,9 +1,10 @@
 # The animation suite
 
 How the battlefield's figures move, how good each motion is today, and how to make it better. The owner's aim: a grim,
-grounded suite, quality over quantity, where **only motions graded 9 or more out of 10 stay**. Phase 1 (2026-12-24) looked
-at everything, graded it, and built the system the rest is made on. It did not try to raise the grades: **no motion is at
-9 yet.**
+grounded suite, quality over quantity, where **only motions graded 8 or more out of 10 stay** (the owner
+lowered the bar from 9 on 2026-12-24; the grading stays just as strict). Phase 1 (2026-12-24) looked
+at everything, graded it, and built the system the rest is made on. It did not try to raise the grades: **no motion was at
+8 then** (section 2 has the grades now).
 
 Only the web page is animated (`web/src/anim`). Animation is decorative: it never changes a rule, a path, a die, a hash or
 when a result is known. Everything it plays comes from the server's events.
@@ -173,7 +174,7 @@ blasts do it, at most half a degree. Off with the breathing (Fast, or a system s
 
 The quality bar for each motion: a sheet from two sides on the ten sample figures; feet slide under 0.06"; no `snap` over
 0.15" but in a blow; nothing through the body; read from the page's usual camera height; a grade written in section 2.
-**Under 9: improve it or take it out.** Taking out means the figure simply stands.
+**Under 8: improve it, redesign it or take it out.** Taking out means the figure simply stands.
 
 First, by one owner and before the rest, because every motion leans on it:
 
@@ -199,7 +200,7 @@ types, `director.ts` and `motions/index.ts` (one line each), `scenes.ts` (add at
 Last, by one owner:
 
 **G. Together**: `cues.ts`, `sound.ts`, `shake.ts`, squad reactions near a blast, easing a cut, many units at once, every
-transition, then a last grading and the taking out of what is under 9.
+transition, then a last grading and the taking out of what is under 8.
 
 ## 6. Limits and choices
 

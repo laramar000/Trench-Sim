@@ -59,7 +59,7 @@ try {
   } else if (mode === 'snap') {
     for (const m of motions) for (const f of figures) { await load(f); const r = await page.evaluate((m) => window.bench.snap(m), m); console.log(`${m.padEnd(13)} ${f.padEnd(26)} ${r.by.toFixed(2)}" ${r.bone} at ${r.at.toFixed(2)}`); }
   } else if (mode === 'measure') {
-    for (const f of figures) { await load(f); for (const m of motions) { const r = await page.evaluate((m) => window.bench.measure(m), m); console.log(`${f.padEnd(26)} ${m.padEnd(13)} slide ${r.slide.toFixed(3)} worst ${r.worst.toFixed(3)}" sink ${r.sink.toFixed(3)}" torn ${String(r.torn).padStart(3)} pull ${r.pull.toFixed(2)}" ${r.where}`); } }
+    for (const f of figures) { await load(f); for (const m of motions) { const r = await page.evaluate((m) => window.bench.measure(m), m); console.log(`${f.padEnd(26)} ${m.padEnd(13)} ${r.down ? `slide ${r.slide.toFixed(3)} worst ${r.worst.toFixed(3)}"` : 'slide: no sole down '} sink ${r.sink.toFixed(3)}" torn ${String(r.torn).padStart(3)} pull ${r.pull.toFixed(2)}" ${r.where}`); } }
   } else if (mode === 'record') {
     const all = {};
     for (const f of figures) { await load(f); all[f] = {}; for (const m of motions) all[f][m] = await page.evaluate((m) => window.bench.record(m), m); console.log(f); }

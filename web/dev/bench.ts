@@ -171,9 +171,17 @@ function place(mesh: THREE.SkinnedMesh, into: THREE.Vector3[]): THREE.Vector3[] 
 
 /** Over the whole motion at 60 pictures a second: the furthest an edge is pulled out (inches), how many by more than a
  *  sixteenth of the figure's height, the slide of a sole that is down (its speed as a share of the body's), and how deep a sole goes under. */
-function measure(what: string, o: { scale?: number } = {}): { pull: number; where: string; torn: number; slide: number; sink: number; worst: number } {
-  const list = skins(), length = begin(what, o.scale ?? 2), t0 = clock, ground = unit.standing + 0.06;
-  const r = { pull: 0, where: '', torn: 0, slide: 0, sink: 0, worst: 0 };
+function measure(what: string, o: { scale?: number } = {}): { pull: number; where: string; torn: number; slide: number; sink: number; worst: number; down: number } {
+  const list = skins(), length = begin(what, o.scale ?? 2), t0 = clock, beat = SCENES[what]().beats.find((b) => b.heights), flat = unit.standing + 0.06;
+  // The ground under a sole (the scenes with heights go straight up the table); null by a wall or an edge.
+  const under = (z: number): number | null => {
+    if (!beat) return flat;
+    const h = beat.heights!, d = z - beat.from!.y;
+    for (let i = 1; i < h.length; i++) { const steep = Math.abs(h[i].y - h[i - 1].y) > (h[i].x - h[i - 1].x) * 1.5; if (steep && d > h[i - 1].x - 0.5 && d < h[i].x + 0.5) return null; }
+    for (let i = 1; i < h.length; i++) if (d <= h[i].x) return 0.06 + h[i - 1].y + (h[i].y - h[i - 1].y) * Math.max(0, (d - h[i - 1].x) / (h[i].x - h[i - 1].x));
+    return 0.06 + h[h.length - 1].y;
+  };
+  const r = { pull: 0, where: '', torn: 0, slide: 0, sink: 0, worst: 0, down: 0 };
   let slid = 0, moved = 0; const last: (THREE.Vector3 | null)[] = [null, null]; let was: THREE.Vector3 | null = null;
   for (let t = 0; t <= length; t += 1 / 60) {
     tick(t0 + t); unit.group.updateMatrixWorld(true);
@@ -185,8 +193,11 @@ function measure(what: string, o: { scale?: number } = {}): { pull: number; wher
         let low = Infinity; const mid = new THREE.Vector3();
         for (const i of s.feet[side]) { low = Math.min(low, s.at[i].y); mid.add(s.at[i]); }
         mid.divideScalar(s.feet[side].length);
+        const ground = under(mid.z);
+        if (ground === null) { last[side] = null; continue; }
         r.sink = Math.max(r.sink, ground - low);
         const down = low < ground + 0.012 * unit.tall;
+        if (down) r.down++;
         if (down && last[side] && was) { const d = Math.hypot(mid.x - last[side]!.x, mid.z - last[side]!.z); slid += d; r.worst = Math.max(r.worst, d); moved += Math.hypot(unit.group.position.x - was.x, unit.group.position.z - was.z); }
         last[side] = down ? mid : null;
       }
