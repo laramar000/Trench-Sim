@@ -63,6 +63,8 @@ export class Rolls {
 
   /** Every drawn frame: each stands over its model, the newest lowest; a warband's roll (no model) stands at the top. */
   frame(): void {
+    // Not over the action bar where it stands beside a model: such a roll goes just above it.
+    const bar = document.getElementById('bar'), b = bar && !bar.classList.contains('docked') && this.shown.length ? bar.getBoundingClientRect() : null;
     const above = new Map<string | null, number>();
     for (let i = this.shown.length - 1; i >= 0; i--) {
       const s = this.shown[i]!;
@@ -72,8 +74,11 @@ export class Rolls {
       const n = above.get(s.model) ?? 0;
       above.set(s.model, n + 1);
       const half = s.el.offsetWidth / 2;
-      s.el.style.left = `${Math.max(half + 4, Math.min(window.innerWidth - half - 4, at.x))}px`;
-      s.el.style.top = `${Math.max(24, at.y - n * 22)}px`;
+      const x = Math.max(half + 4, Math.min(window.innerWidth - half - 4, at.x));
+      let y = at.y - n * 22;
+      if (b && b.height && x + half > b.left && x - half < b.right && y > b.top && y - s.el.offsetHeight < b.bottom) y = b.top - 2 - n * 22;
+      s.el.style.left = `${x}px`;
+      s.el.style.top = `${Math.max(24, y)}px`;
     }
   }
 }
