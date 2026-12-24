@@ -4,6 +4,7 @@ import { fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from 
 import { BOLT } from './clips/shoot';
 import { contact } from './contact';
 import { clamp01, V } from './maths';
+import { BOULDER, CLEAN, palm, pawed, rites, staged } from './rites';
 import { sidearm, weaponOf } from './weapons';
 import type { Fling } from './profile';
 import type { Live, Unit } from './types';
@@ -26,7 +27,7 @@ export interface Scene {
 const SHOT = { fly: 0.07 };
 export const BLASTS = new Set(['Explosion', 'MineBlast', 'MartyrBlast']);
 /** The beats that draw something. */
-const DRAWN = new Set([...BLASTS, 'MuzzleFlash', 'Tracer', 'Flame', 'HitPuff', 'DirtPuff', 'Strike', 'Impact', 'Lob', 'Scatter', 'Dust', 'Shrapnel', 'Gas', 'Fire']);
+const DRAWN = new Set([...BLASTS, 'MuzzleFlash', 'Tracer', 'Flame', 'HitPuff', 'DirtPuff', 'Strike', 'Impact', 'Lob', 'Scatter', 'Dust', 'Shrapnel', 'Gas', 'Fire', 'Act', 'Brace', 'DigIn', 'Rally', 'Reach', 'Wound', 'Fall', 'Casualty']);
 export const drawn = (kind: string): boolean => DRAWN.has(kind);
 
 interface Extra { obj?: THREE.Object3D | null; make?: () => THREE.Object3D | null; t0: number; t1: number; step: (o: THREE.Object3D, p: number, seconds: number) => void; done?: () => void }
@@ -57,7 +58,7 @@ export class Effects {
   /** Draws a beat at moment t; returns true on its first frame. */
   play(b: Live, t: number): boolean {
     const first = !b.spawned;
-    if (first) { b.spawned = true; b.fx = this.make(b); if (b.fx) this.group.add(b.fx); }
+    if (first) { b.spawned = true; if (staged(b)) { this.kit.scale = this.scene.timeScale(); rites(b, this.kit); } b.fx = this.make(b); if (b.fx) this.group.add(b.fx); }
     if (b.fx) this.update(b, b.fx, clamp01((t - b.t0) / Math.max(b.seconds, 1e-6)));
     return first;
   }
@@ -145,11 +146,15 @@ export class Effects {
     });
   }
 
+  /** What rites.ts may use. */
+  private readonly kit = { unit: (id: string | null) => this.scene.unit(id), scale: 1, later: (t0: number, seconds: number, make: () => THREE.Object3D | null, step: Extra['step']) => this.later(t0, seconds, make, step) };
+
   /** What is in the hand before it flies or fires: a grenade taken from the belt, a small gun drawn. */
   private inHand(t: number): void {
     for (const b of this.scene.live()) {
       if (this.held.has(b) || (b.kind !== 'Lob' && b.kind !== 'MuzzleFlash' && b.act !== 'Reload')) continue;
       const mover = this.scene.unit(b.model)?.rig?.mover, lob = b.kind === 'Lob', fills = b.act === 'Reload', k = rate(b, lob ? 0.45 : fills ? 0.7 : 0.08), hand = mover && !lob ? sidearm(mover.build.b, b.weapon) : null;
+      if (mover && b.kind === 'MuzzleFlash' && mover.fling === 'hurl' && mover.build.b.gait === 'fours' && b.weapon !== 'Rite') { this.held.add(b); pawed(b, this.scene.unit(b.model)!, this.kit); continue; }
       if (!mover || (!lob && hand === null)) { this.held.add(b); continue; }
       const lead = Math.min(b.start, (lob ? 0.42 : 0.36) * k), from = fills ? b.t0 + 0.13 * k : b.t0 - lead * (lob ? 0.72 : 0.66);
       if (t < from) continue;
@@ -199,6 +204,7 @@ export class Effects {
     if (!u) return null;
     const mover = u.rig?.mover, hand = mover ? sidearm(mover.build.b, b.weapon) : null;
     if (mover && hand !== null) { const p = mover.pointing(hand); return p.at.addScaledVector(p.way, b.weapon === 'Pistol' ? GUN.short : GUN.long).add(V(0, 0.035, 0)); }
+    if (mover && b.weapon === 'Rite') return palm(this.scene.unit(b.model)!, true);
     if (mover && !mover.gun) return mover.source();   // what it casts leaves its hand, not a barrel
     const aimed = mover && this.scene.aimed(b.model) ? mover.muzzle() : null;
     if (aimed) return aimed;
@@ -264,7 +270,7 @@ export class Effects {
   }
 
   /** What a model without a gun sends in place of a bullet (null: it has one, or no skeleton to tell by). */
-  private fling(b: Live): Fling | null { const m = this.scene.unit(b.model)?.rig?.mover; return m && sidearm(m.build.b, b.weapon) === null ? m.fling : null; }
+  private fling(b: Live): Fling | null { const m = this.scene.unit(b.model)?.rig?.mover; return m && sidearm(m.build.b, b.weapon) === null ? (b.weapon === 'Rite' && (!m.fling || m.fling === 'hurl') ? 'light' : m.fling) : null; }
 
   private chest(id: string | null): THREE.Vector3 | null {
     const u = this.scene.unit(id);
@@ -281,7 +287,10 @@ export class Effects {
         if (!fling) { this.report(b); return null; }
         // No powder, no case: fire or light gathers at the hand (a hurled stone shows nothing).
         const from = fling === 'hurl' ? null : this.muzzle(b);
-        if (from) { this.glow.position.copy(from); this.linger(fling === 'light' ? 'castLight' : 'castFire', from, 0.35); }
+        if (from) { this.glow.position.copy(from); const name = fling === 'light' ? 'castLight' : 'castFire';
+          // (A word sent from the hand: its light stays in the hand while the arm is still going out.)
+          if (b.weapon === 'Rite') { const u = this.scene.unit(b.model)!; this.later(b.t0, 0.35 * this.scene.timeScale(), () => burst(name, palm(u, true)), (o, p) => { o.position.copy(palm(u, true)); setAge(o as ReturnType<typeof burst>, p); }); }
+          else this.linger(name, from, 0.35); }
         return null;
       }
       case 'Tracer': {
@@ -289,7 +298,7 @@ export class Effects {
         if (!from || !to) return null;
         b.origin = from; b.goal = to.at;
         if (to.stray) this.strays.set(`${b.model}>${b.other}`, to.stray);
-        if (fling === 'hurl') return stone();
+        if (fling === 'hurl') { const s = stone(); if (this.scene.unit(b.model)?.rig?.mover.build.b.gait === 'fours') s.scale.setScalar(BOULDER); return s; }
         if (fling) {
           if (b.hit) this.linger(fling === 'fire' ? 'castFire' : 'castLight', to.at, 0.4, 1.2, b.seconds / this.scene.timeScale());
           return burst(fling === 'fire' ? 'boltFire' : 'boltLight', from);
@@ -323,7 +332,7 @@ export class Effects {
       }
       case 'Lob': return grenade();
       case 'Scatter': return b.weapon === 'Grenade' ? grenade() : shell();
-      case 'Dust': return this.spatter('dust', spot);
+      case 'Dust': return b.act && CLEAN.has(b.act) ? null : this.spatter('dust', spot);
       case 'Shrapnel': return this.spatter('shrapnel', this.chest(b.model));
       case 'Gas': return this.spatter('gas', this.chest(b.model));
       case 'Fire': {

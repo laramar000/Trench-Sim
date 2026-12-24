@@ -155,7 +155,7 @@ export class Mover {
       do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.1; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
       // A throw lets go of it with the off hand (its handle is moved on its own).
       const loose = clamp01(p.hand[off].p.length() / 0.12);
-      at[off].lerpVectors(grip, at[off], this.throwing(p, off) ? loose : 0);
+      at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
       held[off].copy(held[lead]);
     }
     within(off);

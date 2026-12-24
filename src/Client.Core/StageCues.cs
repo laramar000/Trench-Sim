@@ -36,11 +36,20 @@ public enum StageAct
     Reload,
     Cast,
     Falter,     // a RISKY roll failed: the activation is over
+    Sanctify,   // over a friend's weapon
+    Torture,    // on a friend
+    Barricade,  // sets one up
+    Detonate,   // sets off what it carries
+    Broken,     // a prayer or a rite that failed
 
     // What is done to it, and how the day goes.
     Guard,      // takes a hit meant for another
     Hexed,
     Blessed,
+    Mended,     // a wound tended, with success
+    Warded,     // saved by a charm
+    Bled,       // rained on with blood
+    Scorched,   // struck by a burning light
     Shaken,
     Steadied,
     Flee,
@@ -65,7 +74,8 @@ public enum WeaponClass
 }
 
 // Other: the model it is done to or with, when the event names one.
-public sealed record StageCue(ModelId Model, StageAct Act, ModelId? Other = null);
+// From and To: the places of a model that is suddenly elsewhere (it did not travel a path), else null.
+public sealed record StageCue(ModelId Model, StageAct Act, ModelId? Other = null, TablePoint? From = null, TablePoint? To = null);
 
 public sealed class StageCues
 {
@@ -76,11 +86,15 @@ public sealed class StageCues
     private StageAct _going;
     private WeaponClass? _fired;
 
+    // Whose prayer or rite has just failed: the end of its activation that follows says nothing new.
+    private ModelId? _broken;
+
     public void Clear()
     {
         _under.Clear();
         _going = StageAct.Move;
         _fired = null;
+        _broken = null;
     }
 
     // The cues of one event; every event must come, in the server's order. after: the state just after it.
@@ -109,7 +123,7 @@ public sealed class StageCues
                 return a.Reason switch
                 {
                     ActivationEndReason.Reload => [new(a.Model, StageAct.Reload)],
-                    ActivationEndReason.RiskyFailure => [new(a.Model, StageAct.Falter)],
+                    ActivationEndReason.RiskyFailure when !Silent(a.Model) => [new(a.Model, StageAct.Falter)],
                     _ => [],
                 };
             case RetreatResolved { Moved: true } r:
@@ -120,13 +134,15 @@ public sealed class StageCues
             case LedgeRolled { Landing: not null } l:
                 return [new(l.Model, StageAct.Plunge)];
             case ModelVanished v:
-                return [new(v.Model, StageAct.Vanish)];
+                return [new(v.Model, StageAct.Vanish, From: TablePoint.Of(v.From), To: TablePoint.Of(v.At))];
             case TimeSlipped t:
-                return [new(t.Model, StageAct.Vanish)];
-            case PuppetMoved p:
-                return [new(p.Model, StageAct.Driven)];
-            case LureMoved l:
-                return [new(l.Model, StageAct.Driven, l.Caster)];
+                return [new(t.Model, StageAct.Vanish, From: TablePoint.Of(t.From), To: TablePoint.Of(t.At))];
+            case TimeSplit t:
+                return [new(t.Model, StageAct.Vanish, From: TablePoint.Of(t.From), To: TablePoint.Of(t.At))];
+            case PuppetMoved p when p.At != p.From:
+                return [new(p.Model, StageAct.Driven, From: TablePoint.Of(p.From), To: TablePoint.Of(p.At))];
+            case LureMoved l when l.At != l.From:
+                return [new(l.Model, StageAct.Driven, l.Caster, TablePoint.Of(l.From), TablePoint.Of(l.At))];
             case HitTakenByGuard g:
                 return [new(g.Guard, StageAct.Guard, g.Target)];
             case ModelStoodUp s:
@@ -135,6 +151,22 @@ public sealed class StageCues
                 return [new(s.Model, act, s.Target == s.Model ? null : s.Target)];
             case TreatDeclared t:
                 return [new(t.Model, StageAct.Treat, t.Target == t.Model ? null : t.Target)];
+            case TreatRolled { Treated: true } t:
+                return [new(t.Target, StageAct.Mended, t.Model == t.Target ? null : t.Model)];
+            case SelfActionRolled r:
+                return Outcome(r);
+            case TalismanUsed t:
+                return [new(t.Model, StageAct.Warded)];
+            case CharmUsed c:
+                return [new(c.Model, StageAct.Warded)];
+            case FiendChosen f:
+                return [new(f.Caster, StageAct.Command, f.Fiend)];
+            case RiteUsed { At: null } r:
+                return [new(r.Model, r.Rite == Rites.BlessedPsalm ? StageAct.Pray : StageAct.Work)];
+            case BloodRained b:
+                return [.. b.Targets.Except(b.Warded).Distinct().Select(t => new StageCue(t, StageAct.Bled, b.Caster))];
+            case SamaelBurned s:
+                return [new(s.Target, StageAct.Scorched, s.Caster)];
             case SpellCast s:
                 return [new(s.Caster, StageAct.Cast)];
             case HexTaken h:
@@ -156,10 +188,47 @@ public sealed class StageCues
     // Give an act a hold only together with a motion worth watching: Choreography lays it before the next line.
     public static double HoldOf(StageAct act) => act switch
     {
-        StageAct.Cast => 0.4,
+        StageAct.Cast => 0.55,
         StageAct.Plunge => 0.35,
+        StageAct.Pray or StageAct.Command or StageAct.Sanctify or StageAct.Torture or StageAct.Work => 0.6,
+        StageAct.Treat or StageAct.LayHands => 0.55,
+        StageAct.Barricade => 0.7,
+        StageAct.Detonate or StageAct.Vanish or StageAct.Driven => 0.5,
+        StageAct.Guard or StageAct.Hexed => 0.3,
         _ => 0,
     };
+
+    // Whether a model turns to the other one before it does this (it does something to them, not they to it).
+    public static bool Faces(StageAct act) => act is StageAct.Cast or StageAct.Pray or StageAct.Command or StageAct.Sanctify or StageAct.Torture or StageAct.Treat or StageAct.LayHands;
+
+    // What an ACTION's roll shows: on the one it was for when it worked, on the one who tried when a prayer or a rite did not.
+    private List<StageCue> Outcome(SelfActionRolled r)
+    {
+        var act = Of(r.Action);
+        if (!r.Succeeded)
+        {
+            if (act is not (StageAct.Cast or StageAct.Pray or StageAct.LayHands or StageAct.Sanctify or StageAct.Command))
+            {
+                return [];
+            }
+            _broken = r.Model;
+            return [new(r.Model, StageAct.Broken)];
+        }
+        return r.Target is not { } target ? [] : r.Action switch
+        {
+            SelfActionKind.LayingOnHands or SelfActionKind.Mend or SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive or SelfActionKind.Arise => [new(target, StageAct.Mended, target == r.Model ? null : r.Model)],
+            SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs or SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound => [new(target, StageAct.Blessed, r.Model)],
+            SelfActionKind.GoeticGaze or SelfActionKind.AwaySerpents => [new(target, StageAct.Hexed, r.Model)],
+            _ => [],
+        };
+    }
+
+    private bool Silent(ModelId model)
+    {
+        var said = _broken == model;
+        _broken = null;
+        return said;
+    }
 
     private static List<StageCue> All(MatchState state, Seat seat, StageAct act) =>
         [.. state.Models.Where(m => m.Seat == seat && m.Status == ModelStatus.Standing && m.Position is not null).Select(m => new StageCue(m.Id, act))];
@@ -173,12 +242,16 @@ public sealed class StageCues
         SelfActionKind.Ram => StageAct.Ram,
         SelfActionKind.SetMine => StageAct.SetMine,
         SelfActionKind.Defuse => StageAct.Defuse,
-        SelfActionKind.Mend => StageAct.Treat,
+        SelfActionKind.Mend or SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive => StageAct.Treat,
         SelfActionKind.LayingOnHands => StageAct.LayHands,
-        SelfActionKind.EnforcedOrthodoxy or SelfActionKind.PuppetMaster or SelfActionKind.Loudspeakers => StageAct.Command,
+        SelfActionKind.EnforcedOrthodoxy or SelfActionKind.PuppetMaster or SelfActionKind.Loudspeakers or SelfActionKind.VoiceOfGod => StageAct.Command,
         SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents => StageAct.Pray,
-        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel or SelfActionKind.GoeticGaze => StageAct.Cast,
+        SelfActionKind.ElementFire or SelfActionKind.ElementGas or SelfActionKind.ElementShrapnel or SelfActionKind.GoeticGaze or SelfActionKind.GoeticPortal => StageAct.Cast,
         SelfActionKind.ClaimRelic or SelfActionKind.UnlockWagon or SelfActionKind.DrawSupplies => StageAct.Work,
+        SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound => StageAct.Sanctify,
+        SelfActionKind.Torture => StageAct.Torture,
+        SelfActionKind.SetBarricade => StageAct.Barricade,
+        SelfActionKind.TriggerMine => StageAct.Detonate,
         _ => null,
     };
 

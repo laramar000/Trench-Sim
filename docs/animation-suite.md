@@ -98,7 +98,7 @@ listened to).
 | Burst, shotgun, heavy gun | none of their own | **8** | the figure shows the gun it was made with, whatever class it fires |
 | Shot by one whose figure shows no gun | 3 to 4 | 7 | it draws a plain gun; its own weapon stays in the other hand |
 | The same behind a shield | 3 to 4 | 6 | gun and mace share a hand |
-| Cast for a shot; the beast's stone | 3 to 4 | 4 | not made here: casts are work F |
+| Cast for a shot; the beast's stone | 3 to 4 | see spells below | made with work F |
 | Flame jet | 5 | **8** | the figures shown with it carry rifles |
 | Throw | 5 | **8** foot soldiers | heavy armour 7, shield 6 (the mace is in the throwing hand), beast 4 |
 | Loading | none | **8** long guns | pistol 7, hip gun 7, drawn gun 6: no magazine or round is seen |
@@ -154,6 +154,35 @@ real screen).
 
 What is under 8 stays: without it the same figures would stand like statues, or the shrine would vanish from its own fall.
 Spirits are what the page has heard since it was opened: after a reload a shaken warband stands as if it were calm.
+
+**Spells, prayers and actions after phase 2** (2026-12-24, still sheets of the ten sample figures from two sides, and numbers; never
+watched moving on a real screen, the sounds never listened to). The grade is for foot soldiers. Unless said otherwise heavy armour
+and floating figures are 7, the beast 6 (its paw does what a hand would, and it overlaps one it stands beside) and the walking shrine
+4 to 5: it has no arms, so the effects carry it.
+
+| Motion | Was | Now | What still holds it back |
+|---|---|---|---|
+| Cast: gathering, sending, what flies, where it breaks | 3 to 4 | **8** | |
+| A rite as an attack | 3 to 4 | **8** | |
+| The beast's thrown stone | 3 to 4 | 7 | taken up, swung, let go; the paw jumps 0.20" at the release |
+| Cast that fails, a RISKY ACTION that fails | none | **8** | |
+| Prayer, sacraments, hands laid on | none | **8** | the three sacraments look alike |
+| Command, the voice, rallying | 1 | **8** | |
+| Hexed; scorched; a ward that holds; vanishing | none | **8** | |
+| Blessed, mended | none | 7 | quiet: a breath and a few motes, easily missed |
+| Rained on with blood | none | 7 | a shudder under thin drops |
+| Driven against its will | none | 7 | the legs scrabble more than they drag |
+| Hide | 1 to 2 | **8** | goes down and comes up again; it does not stay down while hidden |
+| Fortify (dig in) | 1 to 2 | **8** | a shield bearer 6: no free hand, so no spade is shown |
+| Lay a mine; a barricade | none | **8** | |
+| Make a mine safe; ram; other work | none | 7 | small, or a mime of nothing in particular |
+| Treat a friend, standing or Down (medicine, cure, revive) | 2 | **8** | great hammer 7: its haft is in the way on one knee |
+| Treat itself | 1 to 2 | 7 | the dressing can hardly be seen |
+| Torture | none | 7 | two figures close together hide the hand |
+| Set off what it carries | none | 7 | a small gesture before a large blast |
+| Guard a friend | none | 7 | steps across and braces, but does not cover the other; the beast braces where it stands |
+
+What is under 8 stays, because without it the ACTION would show nothing; the old squash and stretch (brace, rally, reach) is taken out.
 
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
@@ -229,6 +258,8 @@ A motion may only show what the server says. "Cue" is the `StageAct` (section 4)
   performer.ts    one a model: runs its motions, layer over layer, into one pose
    body.ts, skin.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
    profile.ts      who moves how: body and hold; styles.ts a faction's bearing; weapons.ts a weapon class's feel
+   clips/act.ts    a score: a few stances on a clock, for all that hands do besides fighting; motions/gesture.ts makes a motion of it
+   rites.ts        what is seen of a spell, prayer or ACTION, and what the hands hold, at moments of the same score
    fx.ts           flashes, smoke, blood, flying things (../effects.ts makes them)
    contact.ts      blood, sparks and dust of a blow: at the point it lands, going its way
    cues.ts         which sound, how hard a jolt, on which beat (../sound.ts, shake.ts)
@@ -278,6 +309,8 @@ blasts, heavy blows and charges arriving do it, at most half a degree. Off with 
 - *A motion*: a clip in its group's file in `clips/`, a `Motion` in `motions/`, its name in `motions/index.ts`, a rule in
   `director.ts`, a scene in `web/dev/scenes.ts`. Rules go from the most exact key: `Casualty::Flamethrower`,
   `Glide:Dash`, `Act:Reload:Shotgun`, `Glide`.
+- *A spell or an ACTION*: a `gesture({...})` with its stances, a line in `ACTS` (`director.ts` for the motion, `cues.ts` for the sound), its
+  effect in `rites.ts`. A stance is in shares of the leg and arm, so it fits every figure.
 - *An event the page does not hear of*: a case in `StageCues.Next` and a line in `StageCueTests`. When it has no beat, it
   comes as a beat `Act` of no length. If the game must wait for it, it needs a hold in `Choreography.cs`.
 - *A sound or a jolt*: `cues.ts`.
@@ -306,7 +339,7 @@ Then in parallel, each with its own files:
 | C. Ranged (done: grades in section 2) | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts`, `arms.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
 | D. Melee and reactions (done: grades in section 2) | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts`, `clips/ward.ts`, `clips/react.ts`, `contact.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
 | E. States (done: grades in section 2) | `motions/states.ts`, `motions/moods.ts`, `clips/lying.ts`, `clips/dying.ts`, `clips/mood.ts`, `clips/stand.ts`, `drop.ts`, `notice.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
-| F. Actions, spells, morale | `motions/actions.ts`, `motions/casting.ts` (now one plain cast as a stand-in), `clips/cast.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
+| F. Actions, spells (done: grades in section 2; morale is with E) | `motions/actions.ts`, `motions/casting.ts`, `motions/gesture.ts`, `clips/act.ts`, `clips/cast.ts`, `rites.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
 
 Shared, change only by a small commit of its own, with `compare` run: `motion.ts`, `pose.ts`, `skin.ts`, `body.ts`, `profile.ts`'
 types, `director.ts` and `motions/index.ts` (one line each), `scenes.ts` (add at the end).

@@ -208,7 +208,41 @@ const clack = (s: Sounds, at: number, out: AudioNode, hz: number, gain: number):
   s.noise(out, at, { filter: 'bandpass', hz: vary(hz * 0.6), q: 4, gain: gain * 0.6, at: 0.03, decay: 0.03 });
 };
 
+/** Breath and murmur, no words: a few dark formants under a slow swell. */
+const murmur = (s: Sounds, at: number, out: AudioNode, hz: number, length: number, gain: number): void => {
+  s.tone(out, at, { type: 'sawtooth', hz: vary(hz), to: hz * 0.94, cut: 420, gain, attack: length * 0.4, decay: length * 0.7, reverb: 0.6 });
+  s.noise(out, at, { filter: 'bandpass', hz: hz * 9, to: hz * 6, q: 6, gain: gain * 0.5, attack: length * 0.4, decay: length * 0.6, reverb: 0.5 });
+};
+
 const EFFECTS: Record<string, Voice> = {
+  // Spells and prayers: drawn in as it is gathered, let go on the frame it is sent (anim/motions/casting.ts: land 0.82).
+  cast: (s, at, out, seconds) => {
+    const go = 0.82 * Math.max(0.3, seconds);
+    s.noise(out, at, { filter: 'bandpass', hz: 260, to: 900, q: 3, gain: 0.2, attack: go * 0.9, decay: go * 0.15, reverb: 0.4 });
+    murmur(s, at, out, 92, go, 0.12);
+    s.noise(out, at, { filter: 'lowpass', hz: 900, to: 160, gain: 0.4, at: go, decay: 0.3, reverb: 0.6 });
+    s.tone(out, at, { hz: 120, to: 48, gain: 0.4, at: go, decay: 0.28 });
+  },
+  utter: (s, at, out) => { s.noise(out, at, { filter: 'bandpass', hz: 700, to: 220, q: 1.5, gain: 0.4, attack: 0.01, decay: 0.35, reverb: 0.6 }); s.tone(out, at, { type: 'sawtooth', hz: 130, to: 88, cut: 500, gain: 0.2, attack: 0.02, decay: 0.3, reverb: 0.6 }); },
+  prayer: (s, at, out, seconds) => { const n = Math.max(0.7, seconds); murmur(s, at, out, 110, n * 0.5, 0.1); murmur(s, at + n * 0.45, out, 98, n * 0.7, 0.12); },
+  whisper: (s, at, out) => { for (let i = 0; i < 4; i++) s.noise(out, at, { filter: 'bandpass', hz: vary(1800 + 500 * (i % 2)), to: 900, q: 4, gain: 0.09, at: i * 0.1, attack: 0.04, decay: 0.12, reverb: 0.8 }); s.tone(out, at, { hz: 74, to: 52, gain: 0.26, attack: 0.08, decay: 0.7, reverb: 0.4 }); },
+  bell: (s, at, out) => { for (const [hz, gain] of [[523, 0.07], [1245, 0.03], [2093, 0.012]]) s.tone(out, at, { hz, gain, decay: 1, reverb: 0.6 }); },
+  ward: (s, at, out) => { for (const hz of [1480, 2230]) s.tone(out, at, { hz: vary(hz), gain: 0.06, decay: 0.35, reverb: 0.7 }); s.noise(out, at, { filter: 'highpass', hz: 3000, gain: 0.1, decay: 0.05 }); },
+  gutter: (s, at, out) => { s.noise(out, at, { filter: 'highpass', hz: 3200, to: 900, gain: 0.18, attack: 0.01, decay: 0.4, reverb: 0.3 }); s.tone(out, at, { hz: 150, to: 60, gain: 0.3, decay: 0.3 }); },
+  rain: (s, at, out) => { for (let i = 0; i < 16; i++) s.noise(out, at, { filter: 'lowpass', hz: 900 + Math.random() * 900, gain: 0.12, at: 0.2 + Math.random() * 0.8, decay: 0.03 }); },
+  scorch: (s, at, out) => { s.noise(out, at, { filter: 'bandpass', hz: 1500, to: 400, q: 0.8, gain: 0.4, attack: 0.02, decay: 0.5, reverb: 0.4 }); EFFECTS.fire(s, at + 0.1, out, 0); },
+  // Work: earth, iron, cloth.
+  spade: (s, at, out, seconds) => { for (const q of [0.1, 0.61, 0.95]) { const t = q * Math.max(0.7, seconds) * 1.15; s.noise(out, at, { filter: 'bandpass', hz: vary(1500), to: 500, q: 1.2, gain: 0.26, at: t, decay: 0.08 }); s.noise(out, at, { filter: 'lowpass', hz: 480, gain: 0.3, at: t + 0.12, attack: 0.02, decay: 0.12 }); } },
+  setdown: (s, at, out, seconds) => { clack(s, at + 0.5 * seconds, out, 950, 0.2); s.noise(out, at, { filter: 'lowpass', hz: 420, gain: 0.26, at: 0.8 * seconds, attack: 0.03, decay: 0.16 }); },
+  click: (s, at, out, seconds) => { clack(s, at + 0.55 * seconds, out, 2600, 0.12); clack(s, at + seconds, out, 1500, 0.2); },
+  cloth: (s, at, out) => { for (const t of [0, 0.16]) s.noise(out, at, { filter: 'bandpass', hz: vary(2300), to: 1100, q: 1, gain: 0.07, at: t, attack: 0.03, decay: 0.1 }); },
+  drag: (s, at, out, seconds) => s.noise(out, at, { filter: 'lowpass', hz: 620, to: 300, gain: 0.3, attack: 0.08, decay: Math.max(0.4, seconds) }),
+  heave: (s, at, out, seconds) => { const t = 0.8 * seconds; s.noise(out, at, { filter: 'lowpass', hz: 500, gain: 0.18, attack: 0.1, decay: t * 0.6 }); s.tone(out, at, { hz: 95, to: 42, gain: 0.6, at: t, decay: 0.18 }); s.noise(out, at, { filter: 'lowpass', hz: 700, gain: 0.55, at: t, decay: 0.14, reverb: 0.2 }); },
+  fuse: (s, at, out, seconds) => { clack(s, at + 0.4 * seconds, out, 2200, 0.2); s.noise(out, at, { filter: 'highpass', hz: 3800, gain: 0.14, at: 0.6 * seconds, attack: 0.03, decay: 0.5 }); },
+  grip: (s, at, out, seconds) => { s.noise(out, at, { filter: 'lowpass', hz: 600, gain: 0.35, at: 0.6 * seconds, decay: 0.08 }); s.tone(out, at, { type: 'sawtooth', hz: vary(180), to: 130, cut: 520, gain: 0.14, at: 0.75 * seconds, attack: 0.06, decay: 0.45, reverb: 0.4 }); },
+  // A shout with no word in it.
+  call: (s, at, out, seconds) => { for (const [t, hz] of [[0.3, 190], [0.62, 230]]) s.tone(out, at, { type: 'sawtooth', hz: vary(hz), to: hz * 0.75, cut: 900, gain: 0.16, at: t * Math.max(0.4, seconds), attack: 0.03, decay: 0.2, reverb: 0.6 }); },
+  stumble: (s, at, out) => { s.noise(out, at, { filter: 'lowpass', hz: 480, gain: 0.32, at: 0.1, attack: 0.01, decay: 0.12 }); },
   pistol: shot(2600, 3200, 210, 0.11, 0.55),
   rifle: shot(1800, 2600, 160, 0.28, 0.75),
   heavy: shot(1100, 1700, 110, 0.45, 1),

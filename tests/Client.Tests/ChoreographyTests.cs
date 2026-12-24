@@ -258,6 +258,15 @@ public class ChoreographyTests
         Assert.Equal((BeatKind.Act, a, StageCues.HoldOf(StageAct.Cast)), (cast.Beats.Single().Kind, cast.Beats.Single().Model, cast.Beats.Single().Seconds));
         Assert.Equal([0, StageCues.HoldOf(StageAct.Cast)], cast.Lines.Select(l => l.At));
         Assert.Empty(Plan(new LogLine(1, "", null, Models: [a]) { Stage = [new(a, StageAct.Shaken)] }).Beats);
+
+        // It turns to the one it is done to first; the one a curse is laid on does not turn.
+        var b = new ModelId("b1");
+        Assert.Equal([BeatKind.Turn, BeatKind.Act], Plan(new LogLine(1, "", null, Models: [a, b]) { Stage = [new(a, StageAct.Sanctify, b)] }).Beats.Select(x => x.Kind));
+        Assert.Equal([BeatKind.Act], Plan(new LogLine(1, "", null, Models: [a, b]) { Stage = [new(b, StageAct.Hexed, a)] }).Beats.Select(x => x.Kind));
+        // One that is suddenly elsewhere: from where, to where; a move after it starts there.
+        var gone = Choreography.Of([new LogLine(1, "", null, Models: [a]) { Stage = [new(a, StageAct.Vanish, From: new(0, 0), To: new(6, 0))] }, Go(StageAct.Move) with { Seq = 2 }], _ => new TablePoint(0, 0));
+        Assert.Equal((new TablePoint(0, 0), new TablePoint(6, 0)), (gone.Beats[0].From, gone.Beats[0].At));
+        Assert.Equal(Full(2), gone.Beats.Single(x => x.Kind == BeatKind.Glide).Seconds, 9);
     }
 
     [Fact]

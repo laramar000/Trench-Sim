@@ -24,12 +24,13 @@ const RULES: Record<string, Rule> = {
   // (Without a power it is the shock of a charge.)
   Flinch: (b) => [b.size < 1 ? 'shoved' : 'flinch'],
   Wound: (b) => [b.size >= 4 ? 'blasted' : b.size >= 3 ? 'reel' : b.size === 1 ? 'wince' : 'wound'],
-  Brace: ['brace'],
+  // What it does with its hands and body goes by the act, whichever beat carries it.
+  Brace: ['hide'],
   'Brace:Aim': ['aim'],
   'Brace:Reload': ['reload'],
   DigIn: ['digIn'],
-  Rally: ['rally'],
-  Reach: ['reach'],
+  Rally: ['command'],
+  Reach: (b) => [helping(b) ? 'tend' : 'bandage'],
   Fall: (b) => [FALLS[b.cause ?? 'none']],
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
   Casualty: (b) => [b.hit ? FALLS[b.cause ?? 'none'] : 'lieStill'],
@@ -43,12 +44,22 @@ const RULES: Record<string, Rule> = {
   // The page's own (notice.ts).
   Duck: ['ducks'],
   Glance: ['glances'],
-  // A spell is gathered before its roll.
-  'Act:Cast': ['conjure'],
+  // An attack that is spoken: no powder, no kick.
+  'MuzzleFlash::Rite': ['invoke'],
+  'Recoil::Rite': [],
 };
+/** The motions of the acts (StageCues.cs: StageAct) a beat of its own, or a Brace, DigIn, Rally or Reach, stands for. */
+const ACTS: Record<string, Rule> = {
+  Hide: ['hide'], Fortify: ['digIn'], SetMine: ['setMine'], Defuse: ['defuse'], Ram: ['ram'], Work: ['work'], Barricade: ['barricade'], Detonate: ['detonate'], Guard: ['guard'],
+  Treat: (b) => [helping(b) ? 'tend' : 'bandage'], LayHands: (b) => [helping(b) ? 'layHands' : 'pray'], Torture: ['torture'], Sanctify: ['sanctify'],
+  Cast: ['conjure'], Pray: ['pray'], Command: ['command'], Broken: ['broken'], Falter: ['falter'],
+  Hexed: ['hexed'], Bled: ['drenched'], Blessed: ['blessed'], Mended: ['mended'], Warded: ['warded'], Vanish: ['vanish'], Driven: ['driven'],
+};
+const helping = (b: BeatIn): boolean => !!b.other && b.other !== b.model;
+const OWN = new Set(['Act', 'Brace', 'DigIn', 'Rally', 'Reach']);
 
 export function motionsFor(b: BeatIn): MotionName[] {
-  const rule = RULES[`${b.kind}:${b.act ?? ''}:${b.weapon ?? ''}`] ?? RULES[`${b.kind}:${b.act ?? ''}`] ?? RULES[`${b.kind}::${b.weapon ?? ''}`] ?? RULES[b.kind];
+  const rule = RULES[`${b.kind}:${b.act ?? ''}:${b.weapon ?? ''}`] ?? RULES[`${b.kind}:${b.act ?? ''}`] ?? (OWN.has(b.kind) ? ACTS[b.act ?? ''] : undefined) ?? RULES[`${b.kind}::${b.weapon ?? ''}`] ?? RULES[b.kind];
   return typeof rule === 'function' ? rule(b) : rule ?? [];
 }
 

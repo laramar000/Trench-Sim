@@ -11,8 +11,9 @@ export const across = (side: Side): Side => (side === 0 ? 1 : 0);
 
 export interface Hold { p: THREE.Vector3; q: THREE.Quaternion }
 /** A hand off its hold while the weapon stays where it is: moved by p (skeleton space), a share of the way to the pouch at its own
- *  hip, and a share of the way to the other hand; and how far its elbow is held out and down from the body (0: as sculpted). */
-export interface Loose { p: THREE.Vector3; belt: number; to: number; out: number }
+ *  hip, and a share of the way to the other hand; and how far its elbow is held out and down from the body (0: as sculpted). free:
+ *  how far the off hand has let go of a weapon held in both and goes by its own handle. */
+export interface Loose { p: THREE.Vector3; belt: number; to: number; out: number; free?: number }
 export interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold]; loose?: [Loose, Loose] }
 
 export const rest = (): Pose => ({ hip: V(), hipQ: Q(), chestQ: Q(), headQ: Q(), hand: [{ p: V(), q: Q() }, { p: V(), q: Q() }] });
@@ -27,8 +28,8 @@ export function mix(a: Pose, b: Pose, w: number, low = w): Pose {
     hand: [hold(0), hold(1)], ...((a.loose || b.loose) && { loose: [loosed(a, b, 0, w), loosed(a, b, 1, w)] as [Loose, Loose] }),
   };
 }
-const held = { p: V(), belt: 0, to: 0, out: 0 };
-const loosed = (a: Pose, b: Pose, i: Side, w: number): Loose => { const x = a.loose?.[i] ?? held, y = b.loose?.[i] ?? held; return { p: x.p.clone().lerp(y.p, w), belt: x.belt + (y.belt - x.belt) * w, to: x.to + (y.to - x.to) * w, out: x.out + (y.out - x.out) * w }; };
+const held: Loose = { p: V(), belt: 0, to: 0, out: 0 };
+const loosed = (a: Pose, b: Pose, i: Side, w: number): Loose => { const x = a.loose?.[i] ?? held, y = b.loose?.[i] ?? held; return { p: x.p.clone().lerp(y.p, w), belt: x.belt + (y.belt - x.belt) * w, to: x.to + (y.to - x.to) * w, out: x.out + (y.out - x.out) * w, free: (x.free ?? 0) + ((y.free ?? 0) - (x.free ?? 0)) * w }; };
 
 /** A pose with another's differences laid on top (small ones: a breath, a jolt). */
 export function add(a: Pose, b: Pose): Pose {

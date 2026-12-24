@@ -8,6 +8,12 @@ import { weaponOf } from './weapons';
 export interface Planned { at: number; sound: string; seconds: number }
 
 const weight = (b: Pick<BeatIn, 'size'>) => (b.size >= 1 ? b.size - 1 : 1);
+/** What an act sounds like (rites and work are quiet; null: only what it wears moves). */
+const ACTS: Record<string, string> = {
+  Cast: 'cast', Pray: 'prayer', LayHands: 'prayer', Sanctify: 'bell', Broken: 'gutter', Hexed: 'whisper', Blessed: 'bell', Mended: 'cloth', Warded: 'ward', Bled: 'rain', Scorched: 'scorch', Vanish: 'whisper',
+  Driven: 'drag', Fortify: 'spade', SetMine: 'setdown', Defuse: 'click', Ram: 'club', Work: 'drag', Barricade: 'heave', Detonate: 'fuse', Treat: 'cloth', Torture: 'grip', Command: 'call', Guard: 'cloth', Hide: 'cloth', Falter: 'stumble',
+};
+const STAGED = new Set(['Act', 'DigIn', 'Rally', 'Reach']);
 const SHOTS = ['pistol', 'rifle', 'heavy', 'cannon'];
 
 /** The sounds of an update's beats, in order. A shot sounds like the class of its weapon; else the weight of a shot or a blow is the
@@ -17,10 +23,12 @@ export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) =>
   const blows = new Set(beats.filter((b) => b.kind === 'Strike').map((b) => b.start.toFixed(3)));
   const out: Planned[] = [];
   const noise = (b: BeatIn): string | null => {
+    if (STAGED.has(b.kind)) return ACTS[b.act ?? ''] ?? null;
+    if (['Wound', 'Fall', 'Casualty'].includes(b.kind) && (b.act === 'Hexed' || b.act === 'Bled' || b.act === 'Scorched')) return ACTS[b.act];
     switch (b.kind) {
-      case 'MuzzleFlash': return flames.has(`${b.model}@${b.start}`) ? null : b.weapon ? weaponOf(b.weapon).sound : SHOTS[Math.min(3, weight(b))];
+      case 'MuzzleFlash': if (b.weapon === 'Rite') return 'utter'; return flames.has(`${b.model}@${b.start}`) ? null : b.weapon ? weaponOf(b.weapon).sound : SHOTS[Math.min(3, weight(b))];
       case 'Flame': return 'flame';
-      case 'Brace': return b.act === 'Reload' ? 'load' : b.act === 'Aim' ? 'ready' : null;
+      case 'Brace': return b.act === 'Reload' ? 'load' : b.act === 'Aim' ? 'ready' : ACTS[b.act ?? ''] ?? null;
       case 'Lunge': case 'Lob': return 'swing';
       case 'Strike': return !b.hit ? (swayed(b.model) ? null : 'parry') : b.weapon === 'Unarmed' ? 'flesh' : b.weapon === 'HeavyMelee' || weight(b) >= 2 ? 'club' : 'blade';
       case 'Impact': return 'club';

@@ -59,6 +59,31 @@ public class StageCueTests
         Assert.Equal(StageAct.Plunge, Act(new LedgeRolled(A, roll) { Landing = new Point2(Length.Parse("1"), Length.Parse("1")) }));
     }
 
+    // Every ACTION a model takes on its own shows something, and one that asks for a target is turned to it.
+    [Fact]
+    public void EveryOwnActionHasACueAndItsRollShowsWhatCameOfIt()
+    {
+        foreach (var action in Enum.GetValues<SelfActionKind>())
+        {
+            Assert.NotNull(Act(new SelfActionDeclared(A, action)));
+        }
+        static SelfActionRolled Rolled(SelfActionKind action, int die) => new(A, action, SuccessRoll.Roll(new Always(die), 0, 0, risky: true)) { Target = B };
+        Assert.Equal(new StageCue(B, StageAct.Mended, A), Assert.Single(new StageCues().Next(Rolled(SelfActionKind.Medicine, 6), MatchState.None)));
+        Assert.Equal(new StageCue(B, StageAct.Blessed, A), Assert.Single(new StageCues().Next(Rolled(SelfActionKind.SpeakBlessing, 6), MatchState.None)));
+        Assert.Equal(new StageCue(B, StageAct.Hexed, A), Assert.Single(new StageCues().Next(Rolled(SelfActionKind.GoeticGaze, 6), MatchState.None)));
+        Assert.Null(Act(Rolled(SelfActionKind.Aim, 1)));
+        // A rite that fails breaks once: the end of the activation it brings adds nothing, the next one does again.
+        var cues = new StageCues();
+        Assert.Equal(new StageCue(A, StageAct.Broken), Assert.Single(cues.Next(Rolled(SelfActionKind.GodIsWithUs, 1), MatchState.None)));
+        Assert.Empty(cues.Next(new ActivationEnded(A, ActivationEndReason.RiskyFailure), MatchState.None));
+        Assert.Equal(StageAct.Falter, Assert.Single(cues.Next(new ActivationEnded(A, ActivationEndReason.RiskyFailure), MatchState.None)).Act);
+    }
+
+    private sealed class Always(int die) : IDiceSource
+    {
+        public int RollD6() => die;
+    }
+
     private static ModelProfile Gun(WeaponKeywords keywords = WeaponKeywords.None) =>
         new(Length.Parse("6"), Length.Parse("0.5"), Length.Parse("24")) { RangedWeaponKeywords = keywords };
 
