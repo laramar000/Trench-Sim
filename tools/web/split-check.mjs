@@ -23,27 +23,40 @@ const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${
 // A model that may act, a spot the terrain keeps it from walking straight to, and a corner that takes it round; every point
 // on bare canvas, so a real press lands on it. Tried through the page's own actions; nothing is sent.
 const find = async () => {
-  const t = window.trenches, bare = (x, y) => { const p = t.board.project(x, 0, y); return !!p && document.elementFromPoint(p.x, p.y)?.id === 'view' && !t.board.pointAt(p.x, p.y)?.model; };
-  const round = (x, y, r, n) => Array.from({ length: n }, (_, i) => ({ x: Math.round((x + r * Math.cos(2 * Math.PI * i / n)) * 10) / 10, y: Math.round((y + r * Math.sin(2 * Math.PI * i / n)) * 10) / 10 }));
-  for (let turn = 0; turn < 40; turn++) {
-    for (const m of t.view.scene.models.filter((q) => q.yours && (q.eligible || q.active))) {
+  const t = window.trenches;
+  // (Not behind something from where the camera stands: the press must land on that very spot.)
+  const bare = (q) => { const p = t.board.project(q.x, 0, q.y); if (!p || document.elementFromPoint(p.x, p.y)?.id !== 'view') return false; const at = t.board.pointAt(p.x, p.y); return !!at && !at.model && Math.hypot(at.x - q.x, at.y - q.y) < 0.12; };
+  const round = (at, r, n) => Array.from({ length: n }, (_, i) => ({ x: Math.round((at.x + r * Math.cos(2 * Math.PI * i / n)) * 10) / 10, y: Math.round((at.y + r * Math.sin(2 * Math.PI * i / n)) * 10) / 10 }));
+  const far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  for (let step = 0; step < 90 && !t.view.ended; step++) {
+    const walls = t.view.scene.terrain.filter((p) => p.profile === 'wall' && !p.platform);
+    const met = (a, b, by) => walls.some((w) => Array.from({ length: 41 }, (_, i) => i / 40).some((k) => { const x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; return x > w.area.x0 - by && x < w.area.x1 + by && y > w.area.y0 - by && y < w.area.y1 + by; }));
+    for (const m of t.view.scene.models.filter((q) => q.yours && (q.eligible || q.active) && q.status === 'standing')) {
+      // Worked out roughly here (the engine is asked only about the likely ones: a call redraws the page).
+      const ways = [];
+      for (const end of [3, 4, 5].flatMap((r) => round(m, r, 24))) for (const corner of [1.5, 2.5, 3.5].flatMap((r) => round(m, r, 24)))
+        if (met(m, end, 0.1) && !met(m, corner, 0.7) && !met(corner, end, 0.7) && !met(end, end, 0.7) && far(m, corner) + far(corner, end) < 5.7 && far(corner, end) > 1 && bare(end) && bare(corner)) ways.push({ corner, end });
+      if (!ways.length) continue;
       await t.act({ a: 'right' }); await t.act({ a: 'right' });
       await t.act({ a: 'click', x: m.x, y: m.y }); await t.act({ a: 'key', k: 'm' });
-      if (t.view.mode !== 'Move' || !t.view.reach || t.view.reach < 5) continue;
-      const near = t.view.scene.terrain.some((p) => p.profile === 'wall' && !p.platform && m.x > p.area.x0 - 5 && m.x < p.area.x1 + 5 && m.y > p.area.y0 - 5 && m.y < p.area.y1 + 5);
-      if (!near) continue;
-      for (const end of round(m.x, m.y, 4, 16)) {
+      for (let i = 0; t.view.mode === 'Move' && i < ways.length; i += Math.ceil(ways.length / 20)) {
+        const { corner, end } = ways[i];
         await t.act({ a: 'hover', ...end });
-        if (!/through terrain/.test(t.view.preview?.refusal ?? '') || !bare(end.x, end.y)) continue;
-        for (const corner of [...round(m.x, m.y, 2.6, 16), ...round(m.x, m.y, 3.4, 16)]) {
-          await t.act({ a: 'hover', ...corner });
-          if (!t.view.preview?.legal || !bare(corner.x, corner.y)) continue;
-          await t.act({ a: 'click', ...corner, shift: true });
-          await t.act({ a: 'hover', ...end });
-          const ok = t.view.preview?.legal;
-          await t.act({ a: 'undo' });
-          if (ok) { await t.act({ a: 'cancel' }); return { id: m.id, from: { x: m.x, y: m.y }, corner, end }; }
-        }
+        if (!/through terrain/.test(t.view.preview?.refusal ?? '')) continue;
+        await t.act({ a: 'click', ...corner, shift: true });
+        await t.act({ a: 'hover', ...end });
+        const ok = t.view.preview?.legal;
+        await t.act({ a: 'undo' });
+        if (!ok) continue;
+        // The action bar stands over the model: neither spot may be under it when it is pressed.
+        const clear = async (at) => { await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return bare(at); };
+        await t.act({ a: 'bar', i: t.view.bar.items.find((b) => b.kind === 'Legs').index });
+        let free = await clear(corner);
+        await t.act({ a: 'click', ...corner });
+        free = await clear(end) && free;
+        await t.act({ a: 'undo' });
+        await t.act({ a: 'bar', i: t.view.bar.items.find((b) => b.kind === 'Legs').index });
+        if (free) { await t.act({ a: 'cancel' }); return { id: m.id, from: { x: m.x, y: m.y }, corner, end }; }
       }
       await t.act({ a: 'cancel' });
     }
@@ -63,10 +76,13 @@ try {
     const problems = [];
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error' && !/GPU stall|ReadPixels|vite/i.test(m.text())) problems.push(m.text()); });
-    await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=7&bot=40`);
-    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'));
-    await page.waitForTimeout(800);
-    const way = await page.evaluate(find);
+    let way = null;
+    for (let match = 0; match < 6 && !way; match++) {   // another match when nobody comes to stand by a wall
+      await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=${7 + match}&bot=20`);
+      await page.waitForFunction(() => document.getElementById('status').classList.contains('done'));
+      await page.waitForTimeout(800);
+      way = await page.evaluate(find);
+    }
     check(`${how.name}: a wall in the way and a corner round it`, !!way, JSON.stringify(way));
     if (!way) { await ctx.close(); continue; }
     const view = () => page.evaluate(() => { const v = window.trenches.view; return { mode: v.mode, legs: v.legs, inLegs: v.inLegs, end: v.legsEnd, notice: v.notice, activation: v.activation, legal: v.preview?.legal, bar: v.bar.items.map((i) => ({ kind: i.kind, enabled: i.enabled, on: i.on })) }; });
