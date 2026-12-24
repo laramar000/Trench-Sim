@@ -43,6 +43,9 @@ public sealed record MoveResult(bool IsLegal, MoveRefusal? Reason, string Text, 
 
     // Rules 1.1 (U198): that leg jumps a gap instead, and where the model lands if the roll fails.
     public JumpFall? Jump { get; init; }
+
+    // Oval bases (U220): the way the base points where the move ends; null for a round base.
+    public Point2? Facing { get; init; }
 }
 
 // Checking an ordinary Move (Movement p. 35) along a path of straight legs through the given waypoints.
@@ -110,18 +113,28 @@ public static class Movement
             var under = Bridges.PassesUnder(battlefield, mover.Under, path);
             if (!under && Bridges.LeavesDeckBySide(battlefield, path))
             {
-                return Refuse(MoveRefusal.OffPlatformEdge, Bridges.SideText, Bridges.Ref, PathCost(battlefield, path, mover.Radius));
+                return Refuse(MoveRefusal.OffPlatformEdge, Bridges.SideText, Bridges.Ref, PathCost(battlefield, path, mover.Longest));
             }
             return CheckAtLevel(battlefield, under, mover, waypoints, path, allowance, [.. others], chargeTargetId, retreat, sideClimb);
         }
 
         // Cost of the whole path, so a refusal can report it.
-        var micro = PathMicro(battlefield, path, mover.Radius);
+        var micro = PathMicro(battlefield, path, mover.Longest);
         var cost = ToLength(micro);
 
-        foreach (var waypoint in waypoints)
+        // Oval bases (U220): the way the base points along each leg, and where and how it comes to rest.
+        var sorted = others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal).ToList();
+        var enemies = sorted.Where(o => o.Relation == Relation.Enemy).Select(o => o.Body).ToList();
+        var ways = Headings.ForLegs(battlefield, mover, path, enemies);
+        ModelBody Turned(int leg) => mover.IsOval ? mover with { Spine = ways[leg - 1] } : mover;
+        ModelBody On(int leg, Point2 at) => mover.IsOval ? mover.At(at) with { Spine = ways[leg - 1] } : mover.At(at);
+        ModelBody RestAt(int point) => !mover.IsOval ? mover.At(path[point])
+            : Resting(battlefield, mover, path.GetRange(0, point + 1), ways, sorted.Select(o => o.Body).ToList());
+        var rest = RestAt(path.Count - 1);
+
+        for (var i = 1; i < path.Count; i++)
         {
-            if (battlefield.Area.MoreThanHalfInside(waypoint, mover.Radius) != AreaDecision.MoreThanHalf)
+            if (battlefield.Area.MoreThanHalfInside(i == path.Count - 1 ? rest : On(i, path[i])) != AreaDecision.MoreThanHalf)
             {
                 return Refuse(MoveRefusal.OffBattlefield, "A model cannot move off the battlefield; more than half its base must stay on it.", "1.0.2 pp. 31, 35", cost);
             }
@@ -146,12 +159,12 @@ public static class Movement
                 }
             }
         }
-        if (battlefield.Terrain.FirstOrDefault(t => !t.IsWalkable && t.Footprint.CircleOverlaps(path[^1], mover.Radius)) is { } stuck)
+        if (battlefield.Terrain.FirstOrDefault(t => !t.IsWalkable && t.Footprint.Overlaps(rest)) is { } stuck)
         {
             return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, stuck.Id);
         }
 
-        if (TowerRefusal(battlefield, mover.Radius, pass, path, sideClimb, out var climbLeg) is { } tower)
+        if (TowerRefusal(battlefield, mover.Longest, On, pass, path, sideClimb, out var climbLeg) is { } tower)
         {
             return tower with { Cost = cost };
         }
@@ -160,31 +173,31 @@ public static class Movement
             return pit with { Cost = cost };
         }
         if (Towers.TowerAt(battlefield, path[^1]) is null
-            && battlefield.Terrain.FirstOrDefault(t => t.IsTower && t.Footprint.CircleOverlaps(path[^1], mover.Radius)) is { } leaning)
+            && battlefield.Terrain.FirstOrDefault(t => t.IsTower && t.Footprint.Overlaps(rest)) is { } leaning)
         {
             return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, leaning.Id);
         }
-        if (Mounts.Straddled(battlefield, path[^1], mover.Radius) is { } half)
+        if (Mounts.Straddled(battlefield, rest) is { } half)
         {
             return Refuse(MoveRefusal.OffPlatformEdge, MountEdgeText, "1.1", cost, half.Id);
         }
         JumpFall? jumpFall = null;
         if (climbLeg is { } jumped && Jumps.Is(battlefield, path[jumped - 1], path[jumped]))
         {
-            var jump = Jumps.Across(battlefield, mover.Radius, path[jumped - 1], path[jumped]);
+            var jump = Jumps.Across(battlefield, mover.Longest, path[jumped - 1], path[jumped]);
             if (jump is not null && 2 * (jump.Width + jump.Rise).Thousandths > allowance.Thousandths)
             {
                 return Refuse(MoveRefusal.SideClimbNotAllowed, Jumps.TooFarText, Jumps.Ref, cost);
             }
             var around = others.Where(o => o.Body.Id != mover.Id).Select(o => o.Body).ToList();
-            jumpFall = jump?.Falls.FirstOrDefault(f => Placement.Check(battlefield, new ModelBody(mover.Id, f.At, mover.Radius), around).IsLegal);
+            jumpFall = jump?.Falls.FirstOrDefault(f => Placement.Check(battlefield, Headings.Settle(battlefield, new ModelBody(mover.Id, f.At, mover.Radius) { Narrow = mover.Narrow, HalfSpine = mover.HalfSpine, Spine = mover.Spine }, null, around), around).IsLegal);
             if (jumpFall is null)
             {
                 return Refuse(MoveRefusal.SideClimbNotAllowed, Jumps.BlockedText, Jumps.Ref, cost);
             }
         }
         if (climbLeg is { } climbFrom && path[climbFrom - 1] is var climbStart
-            && battlefield.Terrain.FirstOrDefault(t => (!t.IsWalkable || t.IsTower && Towers.TowerAt(battlefield, climbStart) is null) && t.Footprint.CircleOverlaps(climbStart, mover.Radius)) is { } inGap)
+            && battlefield.Terrain.FirstOrDefault(t => (!t.IsWalkable || t.IsTower && Towers.TowerAt(battlefield, climbStart) is null) && t.Footprint.Overlaps(RestAt(climbFrom - 1))) is { } inGap)
         {
             // A failed climb stops the model where the climb starts, so its whole base must fit there.
             return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbStopText, RefSideClimb, cost, inGap.Id);
@@ -194,18 +207,14 @@ public static class Movement
         var segments = Segments(battlefield, path);
         Length ElevationOf(Point2 p) => Towers.ElevationAt(battlefield, p);
 
-        var sorted = others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal).ToList();
-        var enemies = sorted.Where(o => o.Relation == Relation.Enemy).Select(o => o.Body).ToList();
-
         // 1" is measured between bases and "within" includes exactly 1" (pp. 30, 36).
         bool StartedWithin(ModelBody enemy) => Measure.IsWithin(mover, enemy, Length.Inch);
 
         foreach (var enemy in enemies)
         {
-            var hit = mover.Radius + enemy.Radius;
             foreach (var segment in segments.Where(g => g.Meets(enemy)))
             {
-                if (Shapes.PointNearSegment(enemy.Centre, segment.A, segment.B, hit, strict: true))
+                if (Measure.Sweeps(Turned(segment.Leg), segment.A, segment.B, enemy, Length.Zero, strict: true))
                 {
                     return Refuse(MoveRefusal.CrossesEnemyBase, "A model cannot move through an enemy model's base.", "1.0.2 pp. 31, 35", cost, enemy.Id);
                 }
@@ -214,7 +223,6 @@ public static class Movement
 
         foreach (var enemy in enemies)
         {
-            var zone = mover.Radius + enemy.Radius + Length.Inch;
             if (StartedWithin(enemy))
             {
                 if (retreat)
@@ -224,7 +232,10 @@ public static class Movement
                 }
                 // The zone is a disc, which is convex, so staying within at every waypoint keeps the whole path within.
                 // A waypoint at another elevation is out of it (U70).
-                if (waypoints.Any(w => !ExactMath.Near(w, enemy.Centre, zone, strict: false) || ElevationOf(w) != enemy.Elevation))
+                // An oval base may turn at a waypoint, so both ends of each leg count, and how it rests.
+                bool Leaves(int i) => ElevationOf(path[i]) != enemy.Elevation || !Measure.PlanNear(On(i, path[i]), enemy, Length.Inch, strict: false)
+                    || mover.IsOval && !Measure.PlanNear(On(i, path[i - 1]), enemy, Length.Inch, strict: false);
+                if (Enumerable.Range(1, path.Count - 1).Any(Leaves) || mover.IsOval && !Measure.PlanNear(rest, enemy, Length.Inch, strict: false))
                 {
                     return Refuse(MoveRefusal.LeavesEnemyZone, "A model that starts within 1\" of an enemy must stay within 1\" of it throughout (or retreat).", "1.0.2 p. 35", cost, enemy.Id);
                 }
@@ -241,14 +252,18 @@ public static class Movement
                 {
                     // Once a charging model is within 1" of its target, other enemy models no longer interpose (p. 36);
                     // a leg that starts there is the tail of the charge. Their bases still cannot be crossed.
-                    if (target is not null && ExactMath.Near(segment.A, target.Centre, mover.Radius + target.Radius + Length.Inch, strict: false))
+                    if (target is not null && Measure.PlanNear(On(segment.Leg, segment.A), target, Length.Inch, strict: false))
                     {
                         continue;
                     }
-                    if (Shapes.PointNearSegment(enemy.Centre, segment.A, segment.B, zone, strict: false))
+                    if (Measure.Sweeps(Turned(segment.Leg), segment.A, segment.B, enemy, Length.Inch, strict: false))
                     {
                         return Refuse(MoveRefusal.EntersEnemyZone, "A model can only move within 1\" of an enemy by charging.", "1.0.2 pp. 35, 36", cost, enemy.Id);
                     }
+                }
+                if (mover.IsOval && target is null && enemy.Elevation == ElevationOf(path[^1]) && Measure.PlanNear(rest, enemy, Length.Inch, strict: false))
+                {
+                    return Refuse(MoveRefusal.EntersEnemyZone, "A model can only move within 1\" of an enemy by charging.", "1.0.2 pp. 35, 36", cost, enemy.Id);
                 }
             }
         }
@@ -258,7 +273,7 @@ public static class Movement
         var friends = sorted.Where(o => o.Relation == Relation.Friendly).Select(o => o.Body).ToList();
         foreach (var friend in friends)
         {
-            if (friend.Elevation == ElevationOf(end) && ExactMath.Near(end, friend.Centre, mover.Radius + friend.Radius, strict: true))
+            if (friend.Elevation == ElevationOf(end) && Measure.PlanOverlap(rest, friend))
             {
                 return Refuse(MoveRefusal.EndsOnBase, "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", cost, friend.Id);
             }
@@ -268,17 +283,63 @@ public static class Movement
         {
             // A failed climb stops the model where the climb starts (p. 39), so it must be a place it could stop at (U76).
             var stop = path[leg - 1];
+            var stopped = RestAt(leg - 1);
             foreach (var friend in friends)
             {
-                if (friend.Elevation == ElevationOf(stop) && ExactMath.Near(stop, friend.Centre, mover.Radius + friend.Radius, strict: true))
+                if (friend.Elevation == ElevationOf(stop) && Measure.PlanOverlap(stopped, friend))
                 {
                     return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbStopText, RefSideClimb, cost, friend.Id);
                 }
             }
-            return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { SideClimb = leg - 1, Jump = jumpFall };
+            return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { SideClimb = leg - 1, Jump = jumpFall, Facing = rest.Spine };
         }
 
-        return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null);
+        return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { Facing = rest.Spine };
+    }
+
+    // The way an oval base points once it has walked this path (path[0] is where it started), for the server's record of the
+    // move: the same answer CheckPath gives (U220). Null for a round base.
+    internal static Point2? FacingAfter(Battlefield battlefield, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyList<Obstacle> others)
+    {
+        if (!mover.IsOval || path.Count < 2)
+        {
+            return mover.Spine;
+        }
+        if (battlefield.Airborne)
+        {
+            return Flight.Facing(battlefield, mover, path, [.. others.Select(o => o.Body)]);
+        }
+        if (Bridges.Any(battlefield))
+        {
+            var under = Bridges.PassesUnder(battlefield, mover.Under, path);
+            others = Met(battlefield, under, mover, path, others);
+            battlefield = Level(battlefield, under);
+            mover = mover with { Under = false, Rise = Length.Zero };
+        }
+        return Resting(battlefield, mover, path, Headings.ForLegs(battlefield, mover, path, [.. others.Where(o => o.Relation == Relation.Enemy).Select(o => o.Body)]), [.. others.Select(o => o.Body)]).Spine;
+    }
+
+    // The table a move over a bridge, or under it, sees.
+    private static Battlefield Level(Battlefield field, bool under) => under ? Bridges.Below(field)
+        : new Battlefield(field.Width, field.Height, field.Terrain, field.Zones) { SureFooted = field.SureFooted, SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
+
+    // Bodies on the deck are out of the way of a model that passes below, and the other way round.
+    private static List<Obstacle> Met(Battlefield field, bool under, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyList<Obstacle> others)
+    {
+        var rise = Bridges.EndsUnder(field, mover.Under, path, path[^1]) ? Length.Zero : RaisedGrounds.HeightAt(field, path[^1]);
+        return others.Where(o => under ? o.Body.Rise == Length.Zero || !mover.Under && !field.Raised.Any(r => r.Bridge && r.Holds(o.Body.Centre)) : !o.Body.Under || mover.Rise == Length.Zero && rise == Length.Zero)
+            .Select(o => o with { Body = o.Body with { Under = false, Rise = Length.Zero } }).ToList();
+    }
+
+    // How it comes to rest: an oval base along the last leg if it can lie so, else as it lay before that leg, else the
+    // nearest way it fits. Others are every other base on the table.
+    private static ModelBody Resting(Battlefield battlefield, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyList<Point2> ways, IReadOnlyCollection<ModelBody> others)
+    {
+        var at = path[^1];
+        var before = path.Count > 2 ? ways[path.Count - 3] : mover.Spine!.Value;
+        var there = mover.At(at).AtElevation(Towers.ElevationAt(battlefield, at)) with { Spine = before };
+        var from = path.Count > 1 ? path[^2] : at;
+        return Headings.Settle(battlefield, there, Headings.Along(from, at, mover.HalfSpine, before), others);
     }
 
     // A move on a battlefield with a bridge (U197): over it with the models on the raised ground, or under it with those on
@@ -289,15 +350,14 @@ public static class Movement
         var end = path[^1];
         var endsUnder = Bridges.EndsUnder(field, mover.Under, path, end);
         var landed = mover.At(end) with { Under = endsUnder, Rise = endsUnder ? Length.Zero : RaisedGrounds.HeightAt(field, end) };
-        // Bodies on the deck are out of the way of a model that passes below, and the other way round.
-        var met = others.Where(o => under ? o.Body.Rise == Length.Zero || !mover.Under && !field.Raised.Any(r => r.Bridge && r.Holds(o.Body.Centre)) : !o.Body.Under || mover.Rise == Length.Zero && landed.Rise == Length.Zero)
-            .Select(o => o with { Body = o.Body with { Under = false, Rise = Length.Zero } }).ToList();
-        var level = under ? Bridges.Below(field) : new Battlefield(field.Width, field.Height, field.Terrain, field.Zones) { SureFooted = field.SureFooted, SlowGround = field.SlowGround, Pits = field.Pits, Mounts = field.Mounts };
+        var met = Met(field, under, mover, path, others);
+        var level = Level(field, under);
         var result = CheckPath(level, mover with { Under = false, Rise = Length.Zero }, waypoints, allowance, met, chargeTargetId, retreat, sideClimb);
         if (!result.IsLegal)
         {
             return result;
         }
+        landed = landed with { Spine = result.Facing };
         foreach (var other in others.Where(o => o.Body.Id != mover.Id).OrderBy(o => o.Body.Id, StringComparer.Ordinal))
         {
             var target = other.Body.Id == chargeTargetId;
@@ -393,7 +453,7 @@ public static class Movement
     public const string PitSameMoveText = "A model that jumps down into a pit climbs out with a later move.";
     public const string PitClimbText = "A model leaves a pit only by climbing out, with a Move or Dash.";
 
-    private static MoveResult? TowerRefusal(Battlefield battlefield, Length radius, Length pass, IReadOnlyList<Point2> path, bool sideClimb, out int? climbLeg)
+    private static MoveResult? TowerRefusal(Battlefield battlefield, Length radius, Func<int, Point2, ModelBody> on, Length pass, IReadOnlyList<Point2> path, bool sideClimb, out int? climbLeg)
     {
         climbLeg = null;
         var towers = battlefield.Terrain.Where(t => t.IsTower).ToList();
@@ -418,7 +478,7 @@ public static class Movement
             {
                 // On the platform: the base wholly on it at both ends, so along the whole leg (the set of such centres is
                 // a rectangle, which is convex).
-                if (!from.Footprint.CircleInside(a, radius) || !from.Footprint.CircleInside(b, radius))
+                if (!from.Footprint.Inside(on(i, a)) || !from.Footprint.Inside(on(i, b)))
                 {
                     return Refuse(MoveRefusal.OffPlatformEdge, OffPlatformEdgeText, RefTowers, Length.Zero, from.Id);
                 }
@@ -462,7 +522,7 @@ public static class Movement
                 {
                     return Refuse(MoveRefusal.SideClimbNotAllowed, SideClimbOnceText, RefSideClimb, Length.Zero, to!.Id);
                 }
-                if ((from!.Footprint.CircleInside(a, radius) ? to!.Footprint.CircleInside(b, radius) ? null : to : from) is { } edge)
+                if ((from!.Footprint.Inside(on(i, a)) ? to!.Footprint.Inside(on(i, b)) ? null : to : from) is { } edge)
                 {
                     return Refuse(MoveRefusal.OffPlatformEdge, OffPlatformEdgeText, RefTowers, Length.Zero, edge.Id);
                 }
@@ -473,7 +533,7 @@ public static class Movement
     }
 
     // A stretch of the move at one elevation (Low == High), or the climb at a ladder's foot (A == B, Low below High).
-    private readonly record struct Segment(Point2 A, Point2 B, Length Low, Length High)
+    private readonly record struct Segment(int Leg, Point2 A, Point2 B, Length Low, Length High)
     {
         // Does a base at this elevation share a height with this stretch?
         public bool Meets(ModelBody other) => other.Elevation >= Low && other.Elevation <= High;
@@ -489,19 +549,19 @@ public static class Movement
             var zb = Towers.ElevationAt(battlefield, b);
             if (za == zb)
             {
-                segments.Add(new Segment(a, b, za, za));
+                segments.Add(new Segment(i, a, b, za, za));
             }
             else if (za < zb)
             {
                 // Up a ladder: climb at the foot, then step over the edge at the top's height.
-                segments.Add(new Segment(a, a, za, zb));
-                segments.Add(new Segment(a, b, zb, zb));
+                segments.Add(new Segment(i, a, a, za, zb));
+                segments.Add(new Segment(i, a, b, zb, zb));
             }
             else
             {
                 // Down: step back over the edge at the top's height, then climb down at the foot.
-                segments.Add(new Segment(a, b, za, za));
-                segments.Add(new Segment(b, b, zb, za));
+                segments.Add(new Segment(i, a, b, za, za));
+                segments.Add(new Segment(i, b, b, zb, za));
             }
         }
         return segments;
@@ -515,7 +575,7 @@ public static class Movement
     {
         var path = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         path.AddRange(waypoints);
-        return PathCost(battlefield, path, mover.Radius);
+        return PathCost(battlefield, path, mover.Longest);
     }
 
     private static Length PathCost(Battlefield battlefield, IReadOnlyList<Point2> path, Length radius) => ToLength(PathMicro(battlefield, path, radius));

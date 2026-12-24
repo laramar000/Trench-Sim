@@ -41,12 +41,12 @@ public static class FromBelow
 
     // The first pit the body touches or overlaps, holding samples or not.
     public static string? PitTouched(MatchState state, ModelBody body) =>
-        Pits(state).FirstOrDefault(t => t.Footprint.CircleWithin(body.Centre, body.Radius, Contact))?.Id;
+        Pits(state).FirstOrDefault(t => t.Footprint.Within(body, Contact))?.Id;
 
     // The model is in contact with a pit that still has its Volatile Reaction.
     public static bool InLivePit(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is { } body
-        && Pits(state).Any(t => SamplesIn(state, t.Id) > 0 && t.Footprint.CircleWithin(body.Centre, body.Radius, Contact));
+        && Pits(state).Any(t => SamplesIn(state, t.Id) > 0 && t.Footprint.Within(body, Contact));
 
     public static int Carried(MatchState state, ModelId model) => state.Below?.Carried.Where(c => c.Model == model).Sum(c => c.Count) ?? 0;
 
@@ -55,7 +55,7 @@ public static class FromBelow
 
     private static bool AtEdge(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is { } body && Board.ScenarioOf(state) is { } scenario
-        && (body.Centre.X - body.Radius <= Contact || body.Centre.X + body.Radius >= scenario.Battlefield.Width - Contact);
+        && (body.Box.MinX <= Contact || body.Box.MaxX >= scenario.Battlefield.Width - Contact);
 
     // The loose markers the body touches, as indexes into BelowState.Loose.
     public static IEnumerable<int> LooseTouched(MatchState state, ModelState model)
@@ -66,7 +66,7 @@ public static class FromBelow
         }
         for (var i = 0; i < below.Loose.Length; i++)
         {
-            if (ExactMath.Near(body.Centre, below.Loose[i].At, body.Radius + Contact, strict: false))
+            if (Measure.PlanNear(body, below.Loose[i].At, Contact, strict: false))
             {
                 yield return i;
             }
@@ -90,7 +90,7 @@ public static class FromBelow
 
     public static string? PitWithSamples(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is not { } body ? null
-        : Pits(state).FirstOrDefault(t => SamplesIn(state, t.Id) > 0 && t.Footprint.CircleWithin(body.Centre, body.Radius, Contact))?.Id;
+        : Pits(state).FirstOrDefault(t => SamplesIn(state, t.Id) > 0 && t.Footprint.Within(body, Contact))?.Id;
 
     public static bool NeedsTarget(SampleKind kind) => kind is SampleKind.Give or SampleKind.Collect or SampleKind.Steal;
 

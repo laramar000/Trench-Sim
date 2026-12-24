@@ -11,9 +11,13 @@ internal static class Flight
     internal static MoveResult Check(Battlefield field, ModelBody mover, IReadOnlyList<Point2> path, Length allowance, IEnumerable<Obstacle> others, string? chargeTargetId, bool retreat)
     {
         var landed = Landed(field, mover, path[^1]);
+        if (mover.IsOval)
+        {
+            landed = landed with { Spine = Facing(field, mover, path, [.. others.Select(o => o.Body)]) };
+        }
         var cost = Cost(mover, path, landed);
         MoveResult No(MoveRefusal reason, string text, string rule, string? subject = null) => new(false, reason, text, rule, cost, subject);
-        if (path.Skip(1).Any(p => field.Area.MoreThanHalfInside(p, mover.Radius) != AreaDecision.MoreThanHalf))
+        if (path.Skip(1).Any(p => field.Area.MoreThanHalfInside(mover.At(p)) != AreaDecision.MoreThanHalf))
         {
             return No(MoveRefusal.OffBattlefield, "A model cannot move off the battlefield; more than half its base must stay on it.", "1.0.2 pp. 31, 35");
         }
@@ -38,14 +42,18 @@ internal static class Flight
                 return No(MoveRefusal.EntersEnemyZone, "A model can only move within 1\" of an enemy by charging.", "1.0.2 pp. 35, 36", enemy.Id);
             }
         }
-        return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null);
+        return new MoveResult(true, null, "The move is legal.", "1.0.2 p. 35", cost, null) { Facing = landed.Spine };
     }
+
+    // Oval bases (U220): it lands pointing the way it flew, or the nearest way it fits there.
+    internal static Point2? Facing(Battlefield field, ModelBody mover, IReadOnlyList<Point2> path, IReadOnlyCollection<ModelBody> others) =>
+        Headings.Settle(field, Landed(field, mover, path[^1]), Headings.Along(path[^2], path[^1], mover.HalfSpine, mover.Spine!.Value), others).Spine;
 
     // A charge that reaches its target may end near other enemies too.
     private static bool Near(ModelBody landed, List<Obstacle> met, string id) => met.FirstOrDefault(o => o.Body.Id == id)?.Body is { } target && Measure.IsWithin(landed, target, Length.Inch);
 
     private static ModelBody Landed(Battlefield field, ModelBody mover, Point2 at) =>
-        new(mover.Id, at, mover.Radius, Towers.ElevationAt(field, at)) { Narrow = mover.Narrow, Rise = RaisedGrounds.HeightAt(field, at) };
+        new(mover.Id, at, mover.Radius, Towers.ElevationAt(field, at)) { Narrow = mover.Narrow, HalfSpine = mover.HalfSpine, Spine = mover.Spine, Rise = RaisedGrounds.HeightAt(field, at) };
 
     private static Length Cost(ModelBody mover, IReadOnlyList<Point2> path, ModelBody landed)
     {
@@ -70,7 +78,7 @@ internal static class Flight
     {
         foreach (var at in Contacts(field, mover, target))
         {
-            if (Check(field, mover, [mover.Centre, at], reach, others, target.Id, retreat: true) is { IsLegal: true } whole && Measure.IsWithin(Landed(field, mover, at), target, Length.Inch))
+            if (Check(field, mover, [mover.Centre, at], reach, others, target.Id, retreat: true) is { IsLegal: true } whole && Measure.IsWithin(Landed(field, mover, at) with { Spine = whole.Facing }, target, Length.Inch))
             {
                 return new ChargePlan([at], whole.Cost, true);
             }
@@ -103,6 +111,17 @@ internal static class Flight
 
     private static IEnumerable<Point2> Contacts(Battlefield field, ModelBody mover, ModelBody target)
     {
+        if (mover.IsOval || target.IsOval)
+        {
+            // Oval bases (U220): the places round the target where the bases just touch, nearest first.
+            foreach (var at in Enumerable.Range(0, Charging.Contacts)
+                .Select(j => Charging.RingPoint(target.Centre, Headings.FirstClear(mover, target, mover.Centre, d => Charging.RingPoint(target.Centre, d, j)), j))
+                .OrderBy(p => ExactMath.DistanceSquared(p, mover.Centre)))
+            {
+                yield return at;
+            }
+            yield break;
+        }
         var ring = (mover.Radius + target.Radius).Thousandths + 2;
         var whole = (long)ExactMath.FloorSqrt(ExactMath.DistanceSquared(target.Centre, mover.Centre));
         if (whole > 0)

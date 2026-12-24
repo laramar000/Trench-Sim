@@ -67,7 +67,7 @@ public static class HuntForHeroes
     {
         var piece = Board.ScenarioOf(state)!.Battlefield.Terrain.First(t => t.Id == objectiveId);
         var body = Board.BodyOf(state, model);
-        return body is not null && piece.Footprint.Parts.Any(p => Deeds.Near(body.Centre, p, body.Radius + Length.Inch, strict: false));
+        return body is not null && piece.Footprint.Within(body, Length.Inch);
     }
 
     // Who controls the Objective piece (p. 154): more friendly models on, in or within 1" of it than enemy models. Down
@@ -158,7 +158,7 @@ public static class HuntForHeroes
         {
             return "A Crater Marker cannot be placed within 2\" of a terrain piece.";
         }
-        return Board.AllBodies(state).Any(b => ExactMath.Near(b.Centre, at, b.Radius + CraterGap, strict: false))
+        return Board.AllBodies(state).Any(b => Measure.PlanNear(b, at, CraterGap, strict: false))
             ? "A Crater Marker cannot be placed within 2\" of a model." : null;
     }
 

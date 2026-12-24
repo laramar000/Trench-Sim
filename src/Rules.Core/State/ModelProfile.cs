@@ -95,6 +95,25 @@ public sealed record ModelProfile
 
     private readonly Length? _narrowRadius;
 
+    // U220: half the long side of an oval base, which is then played as a true oval (NarrowRadius is half its short side, and
+    // BaseRadius the round base of the same area, for the rules that go by the size of a base); null for a round base, left
+    // off the wire and out of the state hash then.
+    public Length? LongRadius
+    {
+        get => _longRadius;
+        init => _longRadius = value is { } half && half < BaseRadius
+            ? throw new ArgumentOutOfRangeException(nameof(LongRadius), "The long side of an oval base is at least the round base of the same area.")
+            : value;
+    }
+
+    private readonly Length? _longRadius;
+
+    // Half the length of the spine of an oval base (Geometry/OvalBase.cs); zero for a round one.
+    public Length HalfSpine => _longRadius is { } half && _narrowRadius is { } narrow && half > narrow ? half - narrow : Length.Zero;
+
+    // How far the base reaches from its centre at its ends: where it stands at the foot of a ladder, nose to the wall.
+    public Length FarRadius => HalfSpine > Length.Zero ? _longRadius!.Value : BaseRadius;
+
     // Roster stage R1: the dice a model's own profile adds to its attacks, as +DICE and -DICE (p. 15). RangedDice and
     // MeleeDice are the model's Ranged and Melee Characteristics; the weapon fields are the DICE and INJURY DICE of
     // its ranged weapon and its Melee Weapon. All are init properties, zero unless set, and left off the wire and out

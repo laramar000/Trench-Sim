@@ -41,6 +41,9 @@ public sealed record ModelState(
     public KitUses KitSpent { get; init; }
     public int LuckSpent { get; init; }
 
+    // The way an oval base points (U220): from its centre to the front end of its spine. Null for a round base.
+    public Point2? Facing { get; init; }
+
     // Under a bridge, not on its deck (U197); false anywhere else.
     public bool Under { get; init; }
 }

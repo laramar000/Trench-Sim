@@ -123,7 +123,7 @@ internal static class Board
         {
             return "A Field Shrine is set up clear of terrain.";
         }
-        return AllBodies(state).Any(b => b.Elevation == Length.Zero && ExactMath.Near(b.Centre, at, b.Radius + ShrineRadius, strict: true))
+        return AllBodies(state).Any(b => b.Elevation == Length.Zero && Measure.PlanNear(b, at, ShrineRadius, strict: true))
             ? "A Field Shrine cannot be set up on a model's base." : null;
     }
 
@@ -165,7 +165,7 @@ internal static class Board
         }
         if (kind == AttackKind.Melee)
         {
-            return ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + EngagementRange, strict: false) ? null : "A Melee Attack needs the Field Shrine within 1\".";
+            return Measure.PlanNear(from, shrine.At, ShrineRadius + EngagementRange, strict: false) ? null : "A Melee Attack needs the Field Shrine within 1\".";
         }
         if (owned.Flames(weapon))
         {
@@ -181,7 +181,7 @@ internal static class Board
             return "The Field Shrine is not in the attacker's Line of Sight.";
         }
         var profile = owned.Using(kind, weapon);
-        return ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + RangeOf(state, profile), strict: false) ? null : "The Field Shrine is beyond the weapon's range.";
+        return Measure.PlanNear(from, shrine.At, ShrineRadius + RangeOf(state, profile), strict: false) ? null : "The Field Shrine is beyond the weapon's range.";
     }
 
     // The net DICE of that attack's Success Roll: the model's and weapon's own DICE, -1 at Long Range for a shot.
@@ -196,7 +196,7 @@ internal static class Board
         var shrine = state.Shrines.First(s => s.Id == shrineId);
         var from = BodyOf(state, attacker)!;
         var half = Length.FromThousandths(RangeOf(state, profile).Thousandths / 2);
-        return own - (ExactMath.Near(from.Centre, shrine.At, from.Radius + ShrineRadius + half, strict: false) ? 0 : 1);
+        return own - (Measure.PlanNear(from, shrine.At, ShrineRadius + half, strict: false) ? 0 : 1);
     }
 
     // Rules 1.1 (U189): the shrines a BLAST attack centred there catches: any whose base is within the blast's radius.
@@ -215,14 +215,83 @@ internal static class Board
         model.Position is { } at ? BodyAt(state, model, at) : null;
 
     // The model's base if it stood at this point, at the elevation the battlefield gives that point.
-    public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
-        state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(ScenarioOf(state)?.Battlefield, model.Id.Value, profile, at, UnderAt(state, model, at))
-            : null;
+    public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at)
+    {
+        if (state.Setup!.ProfileOf(model.Id) is not { } profile)
+        {
+            return null;
+        }
+        var body = ModelBody.Standing(ScenarioOf(state)?.Battlefield, model.Id.Value, profile, at, UnderAt(state, model, at), model.Facing);
+        return at == model.Position ? body : SetDown(state, model, body);
+    }
+
+    // The same on the ground, for setting a model up (Placement.Check).
+    internal static ModelBody BodyFor(MatchState state, ModelState model, Point2 at) =>
+        SetDown(state, model, ModelBody.Standing(null, model.Id.Value, state.Setup!.ProfileOf(model.Id)!, at, facing: model.Facing));
+
+    // Oval bases (U220): how the base lies where it is set down without walking there. It keeps the way it points if it fits
+    // so, else takes the nearest way that does; a model set up from off the table points at the enemy's deployment zone, or
+    // the nearest way to that which keeps it in its own (a reinforcement: in from, or along, the table edge it touches). A
+    // round base is returned as it is. Others are the bases in its way (every other one unless given).
+    internal static ModelBody SetDown(MatchState state, ModelState model, ModelBody body, IReadOnlyCollection<ModelBody>? others = null)
+    {
+        if (!body.IsOval || ScenarioOf(state)?.Battlefield is not { } field)
+        {
+            return body;
+        }
+        others ??= AllBodies(state, model.Id);
+        if (model.Position is not null || model.Deployed)
+        {
+            return Headings.Settle(field, body, null, others);
+        }
+        var own = state.SeatFor(model.Seat).ZoneId is { } mine ? field.Zone(mine)?.Area : null;
+        var enemy = state.SeatFor(model.Seat.Opponent()).ZoneId is { } theirs ? field.Zone(theirs)?.Area.Bounds : null;
+        var wanted = Scenarios.Reinforcements.InwardFrom(field, body) is { } inward && state.Phase != Phase.Deployment ? inward
+            : Headings.Along(body.Centre, enemy is { } z ? new Point2(Within(body.Centre.X, z.Min.X, z.Max.X), Within(body.Centre.Y, z.Min.Y, z.Max.Y)) : new Point2(Half(field.Width), Half(field.Height)), body.HalfSpine, body.Spine!.Value);
+        var inZone = own is null ? null : Headings.Settle(field, body, wanted, others, own.Inside);
+        return inZone is not null && own!.Inside(inZone) ? inZone : Headings.Settle(field, body, wanted, others);
+
+        static Length Within(Length v, Length lo, Length hi) => v < lo ? lo : v > hi ? hi : v;
+        static Length Half(Length v) => Length.FromThousandths(v.Thousandths / 2);
+    }
+
+    // After any event (Reducer.Apply): an oval base that is somewhere new lies in a way it can lie. Moves have already turned
+    // it along the way they went (Placed); this covers everything that sets a model down.
+    internal static MatchState Turned(MatchState before, MatchState after)
+    {
+        if (after.Setup is not { } setup || ReferenceEquals(before.Models.IsDefault ? null : before, after))
+        {
+            return after;
+        }
+        foreach (var now in after.Models)
+        {
+            if (setup.ProfileOf(now.Id) is not { } profile || profile.HalfSpine <= Length.Zero)
+            {
+                continue;
+            }
+            var then = before.FindModel(now.Id);
+            if (now.Position == then?.Position)
+            {
+                continue;
+            }
+            if (now.Position is not { } at)
+            {
+                after = TurnRules.WithModel(after, now with { Facing = null });
+                continue;
+            }
+            var field = ScenarioOf(after)?.Battlefield;
+            var body = ModelBody.Standing(field, now.Id.Value, profile, at, now.Under, now.Facing);
+            var lies = then?.Position is null
+                ? SetDown(before, then ?? now with { Position = null, Deployed = false }, body)
+                : Headings.Settle(field, then.Facing is { } old ? body with { Spine = old } : body, now.Facing, AllBodies(after, now.Id));
+            after = TurnRules.WithModel(after, now with { Facing = lies.Spine });
+        }
+        return after;
+    }
 
     // U197: whether the model is under a bridge where it stands, or would be after a straight move to the point.
     internal static bool UnderAt(MatchState state, ModelState model, Point2 at) =>
-        at == model.Position ? model.Under : Placed(state, model, at).Under;
+        at == model.Position ? model.Under : UnderAfter(state, model, [at], at);
 
     // The model moved there in a straight line or along the path (or to a point on it), under a bridge or on it.
     public static ModelState Placed(MatchState state, ModelState model, Point2 at) => Placed(state, model, [at], at);
@@ -231,9 +300,36 @@ internal static class Board
 
     internal static ModelState Placed(MatchState state, ModelState model, ImmutableArray<Point2> path, Point2 at)
     {
-        var under = state.Setup?.Scenario?.Battlefield is { } field && Bridges.Any(field)
+        var moved = model with { Position = at, Under = UnderAfter(state, model, path, at) };
+        return model.Facing is null || BodyOf(state, model) is not { } body || ScenarioOf(state) is not { } scenario ? moved
+            : moved with { Facing = Movement.FacingAfter(Footing(state, model, scenario.Battlefield), body, [body.Centre, .. Walked(body.Centre, path, at)], ObstaclesFor(state, model)) };
+    }
+
+    private static bool UnderAfter(MatchState state, ModelState model, ImmutableArray<Point2> path, Point2 at) =>
+        state.Setup?.Scenario?.Battlefield is { } field && Bridges.Any(field)
             && Bridges.EndsUnder(field, model.Under, model.Position is { } from ? [from, .. path] : path, at);
-        return model with { Position = at, Under = under };
+
+    // The part of the path up to a point on it: the last leg that passes within a thousandth or two of it.
+    private static List<Point2> Walked(Point2 from, ImmutableArray<Point2> path, Point2 at)
+    {
+        var walked = new List<Point2>();
+        for (var i = 0; i < path.Length && at != path[^1]; i++)
+        {
+            if (Shapes.PointNearSegment(at, i == 0 ? from : path[i - 1], path[i], Length.FromThousandths(2), strict: false))
+            {
+                walked.AddRange(path.Take(i));
+                break;
+            }
+        }
+        if (walked.Count == 0 && at == path[^1])
+        {
+            walked.AddRange(path);
+        }
+        if (walked.Count == 0 || walked[^1] != at)
+        {
+            walked.Add(at);
+        }
+        return walked;
     }
 
     // Every model that is on the table, Down ones included (a Down model still has a base, p. 36).
@@ -272,7 +368,10 @@ internal static class Board
         foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer))))
         {
             var body = BodyOf(state, demon)!;
-            slow.AddRange(CircleBands(body.Centre, (setup.ProfileOf(demon.Id)!.Daemonium ? DaemoniumReach : AltarReach).Thousandths + body.Radius.Thousandths));
+            foreach (var end in body.IsOval ? new[] { body.Back, body.Front } : [body.Centre])
+            {
+                slow.AddRange(CircleBands(end, (setup.ProfileOf(demon.Id)!.Daemonium ? DaemoniumReach : AltarReach).Thousandths + body.Cap.Thousandths));
+            }
         }
         return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
     }
@@ -342,7 +441,7 @@ internal static class Board
     {
         var scenario = ScenarioOf(state)!;
         var profile = state.Setup!.ProfileOf(model.Id)!;
-        var body = new ModelBody(model.Id.Value, at, profile.BaseRadius);
+        var body = BodyFor(state, model, at);
         var placed = Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
             forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
         return placed.Reason is null && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
@@ -362,7 +461,7 @@ internal static class Board
         {
             return "Time Slip redeploys the model within 6\" of where it stands.";
         }
-        var body = new ModelBody(model.Id.Value, at, state.Setup!.ProfileOf(model.Id)!.BaseRadius);
+        var body = BodyFor(state, model, at);
         var placed = Placement.Check(scenario.Battlefield, body, AllBodies(state, model.Id));
         if (!placed.IsLegal)
         {
@@ -393,13 +492,17 @@ internal static class Board
             return null;
         }
         var r = tower.Footprint.Bounds;
-        var radius = profile.BaseRadius;
+        // An oval base (U220) falls to where it fits whichever way it points.
+        var radius = profile.FarRadius;
+        var stands = BodyOf(state, model)!;
+        var (wide, tall) = stands.Spine is { } s ? (Abs(s.X) + stands.Cap, Abs(s.Y) + stands.Cap) : (stands.Radius, stands.Radius);
+        static Length Abs(Length v) => v < Length.Zero ? Length.Zero - v : v;
         var sides = new (Length Gap, Point2 Landing)[]
         {
-            (at.X - r.Min.X - radius, new Point2(r.Min.X - radius, at.Y)),
-            (r.Max.X - at.X - radius, new Point2(r.Max.X + radius, at.Y)),
-            (at.Y - r.Min.Y - radius, new Point2(at.X, r.Min.Y - radius)),
-            (r.Max.Y - at.Y - radius, new Point2(at.X, r.Max.Y + radius)),
+            (at.X - r.Min.X - wide, new Point2(r.Min.X - radius, at.Y)),
+            (r.Max.X - at.X - wide, new Point2(r.Max.X + radius, at.Y)),
+            (at.Y - r.Min.Y - tall, new Point2(at.X, r.Min.Y - radius)),
+            (r.Max.Y - at.Y - tall, new Point2(at.X, r.Max.Y + radius)),
         };
         if (sides.Min(s => s.Gap) > LedgeReach)
         {
@@ -408,7 +511,7 @@ internal static class Board
         var others = AllBodies(state, model.Id);
         foreach (var side in sides.OrderBy(s => s.Gap.Thousandths))
         {
-            var body = new ModelBody(model.Id.Value, side.Landing, radius);
+            var body = BodyFor(state, model, side.Landing);
             if (Placement.Check(scenario.Battlefield, body, others).IsLegal)
             {
                 return (tower.Id, tower.Climb!.Height, side.Landing);
@@ -422,10 +525,10 @@ internal static class Board
         var field = ScenarioOf(state)!.Battlefield;
         var others = AllBodies(state, model.Id);
         var profile = state.Setup!.ProfileOf(model.Id)!;
-        var ring = (mount.Radius + profile.BaseRadius).Thousandths + 3;
+        var ring = (mount.Radius + profile.FarRadius).Thousandths + 3;
         return Enumerable.Range(0, Charging.Contacts).Select(j => Charging.RingPoint(mount.Centre, ring, j))
             .OrderBy(p => ExactMath.DistanceSquared(p, model.Position!.Value))
-            .Where(p => Placement.Check(field, new ModelBody(model.Id.Value, p, profile.BaseRadius), others).IsLegal)
+            .Where(p => Placement.Check(field, BodyFor(state, model, p), others).IsLegal)
             .Select(p => (Point2?)p).FirstOrDefault();
     }
 
@@ -443,7 +546,7 @@ internal static class Board
         {
             return "Left-Hand Path ends within 24\" of where the model stands.";
         }
-        var body = new ModelBody(model.Id.Value, at, state.Setup!.ProfileOf(model.Id)!.BaseRadius);
+        var body = BodyFor(state, model, at);
         var placed = Placement.Check(scenario.Battlefield, body, AllBodies(state, model.Id));
         if (!placed.IsLegal)
         {
@@ -473,13 +576,13 @@ internal static class Board
                 }
             }
         }
-        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
+        var radius = state.Setup!.ProfileOf(model.Id)!.FarRadius;
         foreach (var enemy in OnTable(state).Where(o => o.Seat != model.Seat).OrderBy(o => o.Id.Value, StringComparer.Ordinal))
         {
             var to = enemy.Position!.Value;
             double dx = to.X.Thousandths - from.X.Thousandths, dy = to.Y.Thousandths - from.Y.Thousandths;
             var length = Math.Sqrt(dx * dx + dy * dy);
-            var gap = (state.Setup.ProfileOf(enemy.Id)!.BaseRadius + radius).Thousandths + 1500;
+            var gap = (state.Setup.ProfileOf(enemy.Id)!.FarRadius + radius).Thousandths + 1500;
             if (length <= gap)
             {
                 continue;
@@ -597,7 +700,7 @@ internal static class Board
         {
             return Refuse(ReasonCode.NotACandidate, spread, PerkRules.Ref);
         }
-        if (PerkRules.TooClose(profile, from, to.Centre, to.Radius))
+        if (PerkRules.TooClose(profile, from, to))
         {
             return Refuse(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText);
         }
@@ -666,12 +769,21 @@ internal static class Board
             return null;
         }
         var battlefield = scenario.Battlefield;
-        var reach = (double)(from.Radius + RangeOf(state, state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon))).Thousandths;
+        var reach = (double)RangeOf(state, state.Setup!.ProfileOf(attacker.Id)!.Using(AttackKind.Ranged, weapon)).Thousandths;
         double x0 = from.Centre.X.Thousandths, y0 = from.Centre.Y.Thousandths;
         double dx = at.X.Thousandths - x0, dy = at.Y.Thousandths - y0;
         var length = Math.Sqrt(dx * dx + dy * dy);
         dx /= length;
         dy /= length;
+        // From the edge of the base that way: an oval's (U220) is found to the thousandth.
+        long edge = 0, past = from.Longest.Thousandths + 1;
+        while (from.IsOval && past - edge > 1)
+        {
+            var mid = (edge + past) / 2;
+            var p = new Point2(Length.FromThousandths((long)Math.Round(x0 + dx * mid)), Length.FromThousandths((long)Math.Round(y0 + dy * mid)));
+            (edge, past) = Measure.PlanNear(from, p, Length.Zero, strict: false) ? (mid, past) : (edge, mid);
+        }
+        reach += from.IsOval ? edge : from.Radius.Thousandths;
         var t = Math.Min(reach, Exit(x0, y0, dx, dy, 0, 0, battlefield.Width.Thousandths, battlefield.Height.Thousandths));
         var head = SightHeights.StandingHeight(battlefield, from, Elevation.Of(battlefield, from)) + SightHeights.Eye;
         var platform = Elevation.Of(battlefield, from).PlatformId;
@@ -733,7 +845,7 @@ internal static class Board
             return [];
         }
         var others = OnTable(state).Where(m => m.Id != attacker.Id).ToList();
-        var hit = others.Where(o => BodyOf(state, o) is { } body && Shapes.PointNearSegment(body.Centre, line.From, line.To, body.Radius, strict: false)).ToList();
+        var hit = others.Where(o => BodyOf(state, o) is { } body && Measure.LineMeets(body, line.From, line.To)).ToList();
         var enemies = hit.Where(h => h.Seat != attacker.Seat).Select(h => BodyOf(state, h)!).ToList();
         var near = others.Where(o => o.Seat == attacker.Seat && !hit.Contains(o)
             && enemies.Any(e => Measure.IsWithin(e, BodyOf(state, o)!, EngagementRange))).ToList();
@@ -884,7 +996,7 @@ internal static class Board
         {
             return Refuse(ReasonCode.TargetOutOfRange, "The point is beyond the weapon's range.");
         }
-        if (PerkRules.TooClose(profile, from, at, Length.Zero))
+        if (PerkRules.TooClose(profile, from, at))
         {
             return Refuse(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText);
         }
@@ -895,14 +1007,8 @@ internal static class Board
     // A ranged weapon's Range: halved while Hunt for Heroes' Rising Fog lasts (U178; Long Range is then half of that).
     public static Length RangeOf(MatchState state, ModelProfile profile) => Scenarios.HuntForHeroes.RangeOf(state, profile);
 
-    // Whether a point is within that distance of a base: its centre within the distance plus the radius. Exact.
-    private static bool Reaches(ModelBody from, Point2 at, Length distance)
-    {
-        var dx = (Int128)(at.X.Thousandths - from.Centre.X.Thousandths);
-        var dy = (Int128)(at.Y.Thousandths - from.Centre.Y.Thousandths);
-        var reach = (Int128)(distance.Thousandths + from.Radius.Thousandths);
-        return dx * dx + dy * dy <= reach * reach;
-    }
+    // Whether a point is within that distance of a base's edge. Exact.
+    private static bool Reaches(ModelBody from, Point2 at, Length distance) => Measure.PlanNear(from, at, distance, strict: false);
 
     // The attacker's own models (on the table, Down ones included) within 1" of a target: the models a shot at that
     // target might hit instead (p. 42), in id order.
@@ -1138,7 +1244,7 @@ internal static class Board
         }
         var field = scenario.Battlefield;
         var rect = tower.Footprint.Bounds;
-        var r = from.Radius;
+        var r = from.Longest;
         long Clamp(long v, long lo, long hi) => Math.Max(lo, Math.Min(hi, v));
         // The side facing the target: the one it is furthest beyond.
         var beyond = new[]
@@ -1168,7 +1274,9 @@ internal static class Board
                 : (new Point2(x, rect.Max.Y - r), new Point2(x, rect.Max.Y + r));
         }
         var whole = (long)ExactMath.FloorSqrt(ExactMath.DistanceSquared(to.Centre, ground));
-        var d = (to.Radius + r).Thousandths + 2;
+        var d = from.IsOval || to.IsOval
+            ? Headings.FirstClear(from, to, ground, s => whole == 0 ? ground : Lerp(to.Centre, ground, s, whole)) + 2
+            : (to.Radius + r).Thousandths + 2;
         if (whole < d)
         {
             return null;
@@ -1183,7 +1291,7 @@ internal static class Board
             }
         }
         var drop = Towers.JumpDrop(field, r, top, ground);
-        var landed = BodyAt(state, charger, landing)!;
+        var landed = from.IsOval ? BodyOf(state, Placed(state, charger, [.. path]))! : BodyAt(state, charger, landing)!;
         if (drop < Towers.FallHeight || Measure.Overlap(landed, to) || !Measure.IsWithin(landed, to, Length.Inch))
         {
             return null;
@@ -1284,8 +1392,8 @@ internal static class Board
                     return "Coveted Position picks a model more than 1\" from every other model.";
                 }
                 var others = AllBodies(state).Where(b => b.Id != caster.Id.Value && b.Id != target.Id.Value).ToList();
-                var casterThere = BodyAt(state, caster, to.Centre)!;
-                var targetThere = BodyAt(state, target, from.Centre)!;
+                var casterThere = SetDown(state, caster, BodyAt(state, caster, to.Centre)!, others);
+                var targetThere = SetDown(state, target, BodyAt(state, target, from.Centre)!, others);
                 var placedCaster = Placement.Check(scenario.Battlefield, casterThere, others.Append(targetThere));
                 var placedTarget = Placement.Check(scenario.Battlefield, targetThere, others.Append(casterThere));
                 return !placedCaster.IsLegal ? placedCaster.Text : !placedTarget.IsLegal ? placedTarget.Text : null;
@@ -1410,7 +1518,7 @@ internal static class Board
         for (var d = Math.Min(reach.Thousandths, whole); d > 0; d -= StraightStep / 10)
         {
             var at = Lerp(from, target, d, whole);
-            if (StraightRefusal(state, model, at, reach) is null && !Measure.Overlap(BodyAt(state, model, at)!, BodyOf(state, caster)!))
+            if (StraightRefusal(state, model, at, reach) is null && !Measure.Overlap(BodyOf(state, Placed(state, model, at))!, BodyOf(state, caster)!))
             {
                 return at;
             }
@@ -1459,7 +1567,7 @@ internal static class Board
         for (var d = reach.Thousandths; d > 0; d -= StraightStep / 10)
         {
             var at = Lerp(from.Centre, target, d, whole);
-            if (StraightRefusal(state, model, at, RallyMove) is null && !Measure.Overlap(BodyAt(state, model, at)!, BodyOf(state, nearest)!))
+            if (StraightRefusal(state, model, at, RallyMove) is null && !Measure.Overlap(BodyOf(state, Placed(state, model, at))!, BodyOf(state, nearest)!))
             {
                 return (at, nearest.Id);
             }
@@ -1523,7 +1631,10 @@ internal static class Board
         var distance = state.Setup.ProfileOf(target.Id)!.BaseRadius + profile.BaseRadius + SplitGap;
         for (var i = 0; i < 16; i++)
         {
-            var at = Geometry.Blast.RayPoint(centre, distance, i * 45 / 2);
+            // An oval base (U220): as far out as it fits nose on.
+            var gap = profile.HalfSpine == Length.Zero && state.Setup.ProfileOf(target.Id)!.HalfSpine == Length.Zero ? distance
+                : Length.FromThousandths(Headings.FirstClear(BodyOf(state, model)!, BodyOf(state, target)!, centre, d => Geometry.Blast.RayPoint(centre, Length.FromThousandths(d), i * 45 / 2))) + SplitGap;
+            var at = Geometry.Blast.RayPoint(centre, gap, i * 45 / 2);
             if (SplitRefusal(state, model, targetId, at) is null)
             {
                 found.Add(at);
@@ -1551,7 +1662,7 @@ internal static class Board
         {
             return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
         }
-        var end = BodyAt(state, model, path[^1])!;
+        var end = BodyAt(state, model, path[^1])! with { Spine = result.Facing };
         return OnTable(state).Any(o => o.Seat != model.Seat && Measure.IsWithin(end, BodyOf(state, o)!, EngagementRange))
             ? new(ReasonCode.RetreatEndsEngaged, "A retreating model must end its move more than 1\" from all enemy models.", "1.0.2 p. 37")
             : null;
@@ -1592,11 +1703,25 @@ internal static class Board
         {
             return null;
         }
-        bool Within(Point2 p) => Measure.IsWithin(BodyAt(state, mover, p)!, other, EngagementRange);
+        // An oval base (U220) points along each leg, and may leave the enemy's 1" by turning at the start of one.
+        var body = BodyOf(state, mover)!;
+        var ways = body.IsOval ? Headings.ForLegs(ScenarioOf(state)!.Battlefield, body, [start, .. path], [.. OnTable(state).Where(m => m.Seat != mover.Seat).Select(m => BodyOf(state, m)!)]) : [];
+        var near = !body.IsOval || Measure.IsWithin(body, other, EngagementRange);
+        bool WithinOn(int leg, Point2 p) => Measure.IsWithin(BodyAt(state, mover, p)! with { Spine = body.IsOval ? ways[leg] : null }, other, EngagementRange);
         var previous = start;
         for (var leg = 0; leg < path.Length; leg++)
         {
             var next = path[leg];
+            var walking = leg;
+            bool Within(Point2 p) => WithinOn(walking, p);
+            if (body.IsOval)
+            {
+                if (near && !Within(previous))
+                {
+                    return (leg, 0, previous);
+                }
+                near = Within(next);
+            }
             if (Within(previous) && !Within(next))
             {
                 var dx = next.X.Thousandths - previous.X.Thousandths;
@@ -1637,10 +1762,9 @@ internal static class Board
         }
         // A model cannot lie on another base: where it would leave the striker's 1" over a model it was passing, it falls
         // at the first clear place further along its path (the path's end was clear when the Retreat was declared).
-        var radius = state.Setup!.ProfileOf(retreater.Id)!.BaseRadius;
         var others = AllBodies(state, retreater.Id);
         var battlefield = ScenarioOf(state)?.Battlefield;
-        bool Clear(Point2 at) => battlefield is null || Placement.Check(battlefield, new ModelBody(retreater.Id.Value, at, radius), others).IsLegal;
+        bool Clear(Point2 at) => battlefield is null || Placement.Check(battlefield, BodyFor(state, retreater, at), others).IsLegal;
         if (Clear(leaves.At))
         {
             return [.. retreat.Path.Take(leaves.Leg), leaves.At];
@@ -1718,7 +1842,7 @@ internal static class Board
             return null;
         }
         var battery = weapon == ModelProfile.BatteryWeapon;
-        var near = Scenarios.HuntForHeroes.Works(state).Concat(Scenarios.ArmouredTrain.Gun(state)).Where(w => w.Battery == battery && ExactMath.Near(from.Centre, w.At, from.Radius + EngagementRange, strict: false))
+        var near = Scenarios.HuntForHeroes.Works(state).Concat(Scenarios.ArmouredTrain.Gun(state)).Where(w => w.Battery == battery && Measure.PlanNear(from, w.At, EngagementRange, strict: false))
             .OrderBy(w => ExactMath.DistanceSquared(from.Centre, w.At)).ToList();
         return near.Count == 0 ? null : near[0];
     }
@@ -1745,7 +1869,7 @@ internal static class Board
             return $"That {name} has already been used this Turn.";
         }
         if (OnTable(state).Any(m => m.Seat != attacker.Seat && m.Status != ModelStatus.OutOfAction && BodyOf(state, m) is { } enemy
-            && ExactMath.Near(enemy.Centre, works.At, enemy.Radius + EngagementRange, strict: false)))
+            && Measure.PlanNear(enemy, works.At, EngagementRange, strict: false)))
         {
             return $"A {name} cannot be used while an enemy model is within 1\" of it.";
         }
@@ -1919,7 +2043,7 @@ internal static class Board
             {
                 continue;
             }
-            if (piece.Footprint.MoreThanHalfInside(body.Centre, body.Radius) == AreaDecision.MoreThanHalf)
+            if (piece.Footprint.MoreThanHalfInside(body) == AreaDecision.MoreThanHalf)
             {
                 on[(int)model.Seat]++;
             }

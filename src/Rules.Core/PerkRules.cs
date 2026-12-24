@@ -120,7 +120,7 @@ public static class PerkRules
     // The shooter touches a terrain piece at least 1/2" high that the straight line between the two bases crosses.
     private static bool FromBehind(MatchState state, ModelBody from, ModelBody to) =>
         Board.ScenarioOf(state)!.Battlefield.Terrain.Any(t => !t.IsTrench && SightHeights.TopOf(t) >= Cover.MinimumHeight
-            && t.Footprint.CircleTouches(from.Centre, from.Radius) && t.Footprint.SegmentCrossesInside(from.Centre, to.Centre));
+            && t.Footprint.Touches(from) && t.Footprint.SegmentCrossesInside(from.Centre, to.Centre));
 
     // ---- Risky ----
 
@@ -256,7 +256,7 @@ public static class PerkRules
     // The model a BLAST hit itself: the one aimed at, or the one whose base a shot at a point (or a scattered one) landed on.
     internal static bool Direct(MatchState state, RollInProgress progress) => progress.Target is { } hit
         && (progress.BlastAt is { } at
-            ? state.FindModel(hit)?.Position is { } centre && ExactMath.Near(centre, at, state.Setup!.ProfileOf(hit)!.BaseRadius, strict: false)
+            ? state.FindModel(hit) is { } struck && Board.BodyOf(state, struck) is { } body && Measure.PlanNear(body, at, Length.Zero, strict: false)
             : progress.Aimed == hit);
 
     // Thunder Bombard: a model its blast catches without a direct hit is taken Down; its Injury Roll does not count.
@@ -328,8 +328,11 @@ public static class PerkRules
         : EnemiesWithin(state, attacker, body, Touch).Where(e => e.Id != target.Id).Select(_ => new MeleeAttackSlot(weapon, false));
 
     // Trench Mortar: nothing within 6".
-    public static bool TooClose(ModelProfile armed, ModelBody from, Point2 at, Length radius) =>
-        armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Minimum) && ExactMath.Near(from.Centre, at, from.Radius + radius + MinimumReach, strict: false);
+    public static bool TooClose(ModelProfile armed, ModelBody from, Point2 at) =>
+        armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Minimum) && Measure.PlanNear(from, at, MinimumReach, strict: false);
+
+    public static bool TooClose(ModelProfile armed, ModelBody from, ModelBody to) =>
+        armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Minimum) && Measure.PlanNear(from, to, MinimumReach, strict: false);
 
     public const string TooCloseText = "That weapon cannot be aimed within 6\" of the model.";
 
@@ -460,7 +463,7 @@ public static class PerkRules
     // Binoculars and Guard Dog: an enemy set up outside its zone must be more than 16" or 12" away.
     internal static PlacementResult? Watched(MatchState state, Seat seat, Battlefield field, ModelBody body)
     {
-        if (!Any(state, Perks.Watchful | Perks.Watchdog) || state.SeatFor(seat).ZoneId is not { } zone || field.Zone(zone)?.Area.CircleInside(body.Centre, body.Radius) != false)
+        if (!Any(state, Perks.Watchful | Perks.Watchdog) || state.SeatFor(seat).ZoneId is not { } zone || field.Zone(zone)?.Area.Inside(body) != false)
         {
             return null;
         }

@@ -357,10 +357,19 @@ public static class HeightSight
         {
             return [target.Centre];
         }
-        var k = (Int128)RoundedDiv(target.Radius.Thousandths * SightHeights.SideThousandths, 1000);
+        // An oval base (U220): the farthest point of the base to that side is the end of the spine on that side and the short
+        // half beyond it; as for a round base the point is that share of the way there.
+        var k = (Int128)RoundedDiv(target.Cap.Thousandths * SightHeights.SideThousandths, 1000);
+        var (sx, sy) = (0L, 0L);
+        if (target.Spine is { } spine)
+        {
+            var left = (Int128)spine.Y.Thousandths * dx - (Int128)spine.X.Thousandths * dy >= 0 ? 1 : -1;
+            sx = (long)RoundedDiv(left * spine.X.Thousandths * SightHeights.SideThousandths, 1000);
+            sy = (long)RoundedDiv(left * spine.Y.Thousandths * SightHeights.SideThousandths, 1000);
+        }
         // Left of the direction (dx, dy) is (-dy, dx).
-        var ox = (long)RoundedDiv(-dy * k, length);
-        var oy = (long)RoundedDiv(dx * k, length);
+        var ox = sx + (long)RoundedDiv(-dy * k, length);
+        var oy = sy + (long)RoundedDiv(dx * k, length);
         var c = target.Centre;
         return
         [

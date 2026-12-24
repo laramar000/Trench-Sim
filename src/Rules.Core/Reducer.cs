@@ -211,6 +211,8 @@ public static class Reducer
             LedgeRolled x => OnLedgeRolled(state, x),
             _ => throw new InvalidEventException($"Unknown event type {e.GetType().Name}."),
         };
+        // U220: which way an oval base lies where this event put it.
+        next = Board.Turned(state, next);
         // Rules 1.1 (U200): the dice of abilities and battlekit on a roll this event set up; what they do afterwards.
         next = PerkRules.Enter(state, next);
         next = PerkRules.Aftermath(state, e, next);
@@ -975,7 +977,7 @@ public static class Reducer
         {
             return victim == progress.Aimed;
         }
-        return state.FindModel(victim) is { } model && Board.BodyOf(state, model) is { } body && ExactMath.Near(body.Centre, at, body.Radius, strict: false);
+        return state.FindModel(victim) is { } model && Board.BodyOf(state, model) is { } body && Measure.PlanNear(body, at, Length.Zero, strict: false);
     }
 
     // Roster stage R5j (U115): a Trigger Martyrdom Device ACTION, once per game: the models within 3" (itself last) and
@@ -2344,7 +2346,7 @@ public static class Reducer
         {
             return "The model is not on the battlefield.";
         }
-        return scenario.Battlefield.Terrain.Any(t => SightHeights.TopOf(t) >= HideHeight && t.Footprint.CircleWithin(body.Centre, body.Radius, HideContact))
+        return scenario.Battlefield.Terrain.Any(t => SightHeights.TopOf(t) >= HideHeight && t.Footprint.Within(body, HideContact))
             ? null
             : "A Hide ACTION needs the model in contact with a terrain piece at least 1/2\" high.";
     }
@@ -2357,7 +2359,7 @@ public static class Reducer
         {
             return null;
         }
-        return scenario.Battlefield.Terrain.FirstOrDefault(t => t.Footprint.CircleWithin(body.Centre, body.Radius, HideContact)
+        return scenario.Battlefield.Terrain.FirstOrDefault(t => t.Footprint.Within(body, HideContact)
             && (action == SelfActionKind.Defuse
                 ? state.Mined.Contains(t.Id)
                 : !state.Mined.Contains(t.Id) && !t.Smoke && t.Footprint.Bounds.Width <= MineablePiece && t.Footprint.Bounds.Height <= MineablePiece))?.Id;
@@ -2421,8 +2423,15 @@ public static class Reducer
             {
                 return false;
             }
-            var reach = body.Radius + profile.BaseRadius + HideBreak;
             var points = new[] { start }.Concat(walked.Item2).ToList();
+            if (body.IsOval || profile.HalfSpine > Length.Zero)
+            {
+                var walker = Board.BodyOf(before, mover)!;
+                var ways = Board.ScenarioOf(before) is { } scenario ? Headings.ForLegs(scenario.Battlefield, walker, points, []) : [];
+                return Measure.PlanNear(body, walker, HideBreak, strict: false)
+                    || Enumerable.Range(1, points.Count - 1).Any(i => Measure.Sweeps(ways.Count == 0 ? walker : walker with { Spine = ways[i - 1] }, points[i - 1], points[i], body, HideBreak, strict: false));
+            }
+            var reach = body.Radius + profile.BaseRadius + HideBreak;
             return points.Zip(points.Skip(1)).Any(s => Shapes.PointNearSegment(body.Centre, s.First, s.Second, reach, strict: false))
                 || Shapes.PointNearSegment(body.Centre, start, start, reach, strict: false);
         }

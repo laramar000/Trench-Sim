@@ -149,6 +149,26 @@ public sealed record Footprint
         return true;
     }
 
+    // The same questions for a base of either shape, round or oval (U220).
+    internal AreaDecision MoreThanHalfInside(ModelBody body) =>
+        body.IsOval ? BaseArea.MoreThanHalfInside(body, Parts) : MoreThanHalfInside(body.Centre, body.Radius);
+
+    internal bool Overlaps(ModelBody body) => body.IsOval ? Parts.Any(p => Near(body, p, Length.Zero, strict: true)) : CircleOverlaps(body.Centre, body.Radius);
+
+    internal bool Touches(ModelBody body) => Within(body, Length.Zero);
+
+    internal bool Within(ModelBody body, Length distance) =>
+        body.IsOval ? Parts.Any(p => Near(body, p, distance, strict: false)) : CircleWithin(body.Centre, body.Radius, distance);
+
+    // Both ends of an oval inside the box keep the whole of it inside.
+    internal bool Inside(ModelBody body) =>
+        !body.IsOval ? CircleInside(body.Centre, body.Radius)
+        : Shapes.CircleInsideRect(body.Front, body.Cap, Bounds) && Shapes.CircleInsideRect(body.Back, body.Cap, Bounds)
+            && !_uncovered.Any(cell => Near(body, cell, Length.Zero, strict: true));
+
+    private static bool Near(ModelBody body, Rect rect, Length distance, bool strict) =>
+        Convex.Near([body.Back, body.Front], [rect.Min, new Point2(rect.Max.X, rect.Min.Y), rect.Max, new Point2(rect.Min.X, rect.Max.Y)], body.Cap + distance, strict);
+
     // A base swept along the straight path a-b overlaps the footprint's inside.
     internal bool SweptCircleOverlaps(Point2 a, Point2 b, Length radius)
     {
@@ -212,7 +232,10 @@ public sealed record Footprint
     }
 
     // Is the footprint's extent across the line from -> to at least this wide? (U4.) Exact, without dividing.
-    internal bool IsAtLeastAsWideAcross(Point2 from, Point2 to, Length width)
+    internal bool IsAtLeastAsWideAcross(Point2 from, ModelBody target) => IsAtLeastAsWideAcross(from, target.Centre, target.Cap * 2, target.Spine);
+
+    // An oval base (its spine given) is wider by the spine's own extent across the line.
+    internal bool IsAtLeastAsWideAcross(Point2 from, Point2 to, Length width, Point2? spine = null)
     {
         Int128 dx = to.X.Thousandths - from.X.Thousandths;
         Int128 dy = to.Y.Thousandths - from.Y.Thousandths;
@@ -229,6 +252,14 @@ public sealed record Footprint
             highest = Int128.Max(highest, across);
         }
         var extent = highest - lowest;
+        if (spine is { } s)
+        {
+            extent -= 2 * Int128.Abs((Int128)s.Y.Thousandths * dx - (Int128)s.X.Thousandths * dy);
+            if (extent < 0)
+            {
+                return false;
+            }
+        }
         var needed = (Int128)width.Thousandths;
         return extent * extent >= needed * needed * lineSquared;
     }

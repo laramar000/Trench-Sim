@@ -209,8 +209,8 @@ public static class Deeds
     private static bool WhollyInEnemyZone(MatchState state, ModelState model) =>
         Board.ScenarioOf(state) is { } scenario && state.SeatFor(model.Seat.Opponent()).ZoneId is { } zoneId
         && scenario.Battlefield.Zone(zoneId) is { } zone && Board.BodyOf(state, model) is { } body
-        && body.Centre.X - body.Radius >= zone.Area.Bounds.Min.X && body.Centre.X + body.Radius <= zone.Area.Bounds.Max.X
-        && body.Centre.Y - body.Radius >= zone.Area.Bounds.Min.Y && body.Centre.Y + body.Radius <= zone.Area.Bounds.Max.Y;
+        && body.Box is var box && box.MinX >= zone.Area.Bounds.Min.X && box.MaxX <= zone.Area.Bounds.Max.X
+        && box.MinY >= zone.Area.Bounds.Min.Y && box.MaxY <= zone.Area.Bounds.Max.Y;
 
     // The deeds state after an event (applied to before, giving after), with any deed it completed owed.
     internal static MatchState Track(MatchState before, GameEvent e, MatchState after)
@@ -253,7 +253,7 @@ public static class Deeds
                 foreach (var fallen in before.Models.Where(m => m.Seat == raid.Attacker && m.Status != ModelStatus.OutOfAction))
                 {
                     if (after.FindModel(fallen.Id) is { Status: ModelStatus.OutOfAction } && Board.BodyOf(before, fallen) is { } body
-                        && zone.Area.CircleTouches(body.Centre, body.Radius) && by is { } killer && before.FindModel(killer) is { } k && k.Seat == raid.Defender)
+                        && zone.Area.Touches(body) && by is { } killer && before.FindModel(killer) is { } k && k.Seat == raid.Defender)
                     {
                         Complete(GloriousDeed.StopThem, raid.Defender, killer);
                     }
@@ -670,7 +670,7 @@ public static class Deeds
             return false;
         }
         return scenario.Battlefield.Terrain.Any(t => (t.Kind & (TerrainKind.Difficult | TerrainKind.Dangerous)) != 0
-            && t.Footprint.Parts.Any(p => Near(body.Centre, p, body.Radius, strict: true)));
+            && t.Footprint.Overlaps(body));
     }
 
     // U169 Trench Raider: the seat that has captured a raidable trench section, or null (Seat One checked first).
@@ -693,7 +693,7 @@ public static class Deeds
             foreach (var trench in field.Terrain.Where(t => t.IsTrench && TrenchWarfare.LengthOf(t) >= RaidLength && t.Footprint.Parts.All(p => TrenchWarfare.Within(p, reach))))
             {
                 var held = Board.OnTable(state).Any(m => m.Seat == seat && Trenches.Of(field, Board.BodyOf(state, m)!) is { } t && t.Id == trench.Id);
-                var threatened = Board.OnTable(state).Any(m => m.Seat != seat && trench.Footprint.Parts.Any(p => Near(Board.BodyOf(state, m)!.Centre, p, Board.BodyOf(state, m)!.Radius + Length.Inch, strict: false)));
+                var threatened = Board.OnTable(state).Any(m => m.Seat != seat && trench.Footprint.Within(Board.BodyOf(state, m)!, Length.Inch));
                 if (held && !threatened)
                 {
                     return seat;

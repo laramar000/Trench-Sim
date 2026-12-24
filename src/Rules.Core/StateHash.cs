@@ -395,7 +395,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.Facing is { } facing ? $",facing={Point(facing)}" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}"));
         }
         return sb.ToString();
     }
@@ -472,6 +472,8 @@ public static class StateHash
             + (p.MeleeWeaponKeywords == WeaponKeywords.None ? "" : $",meleeWeaponKeywords={p.MeleeWeaponKeywords}")
             // U195: the short side of an oval base, only when present.
             + (p.NarrowRadius is { } narrow ? $",narrow={narrow.Thousandths}" : "")
+            // U220: and its long side.
+            + (p.LongRadius is { } length ? $",long={length.Thousandths}" : "")
             // Roster stage R3: second weapons, CLEAVE, BLOCK and IMPERVIOUS, only when present.
             + (p.MeleeWeaponCleave == 0 ? "" : $",meleeWeaponCleave={p.MeleeWeaponCleave}")
             + (p.Block ? ",block=yes" : "")

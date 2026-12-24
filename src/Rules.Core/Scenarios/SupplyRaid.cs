@@ -145,7 +145,7 @@ public static class SupplyRaid
         var profile = owned.Using(kind, weapon);
         if (kind == AttackKind.Melee)
         {
-            return ExactMath.Near(from.Centre, cache.At, from.Radius + MeleeReach, strict: false) ? null : "A Melee Attack needs the Supply Cache within 1\".";
+            return Measure.PlanNear(from, cache.At, MeleeReach, strict: false) ? null : "A Melee Attack needs the Supply Cache within 1\".";
         }
         if (!profile.AttackKeywords(AttackKind.Ranged).HasFlag(WeaponKeywords.Heavy))
         {
@@ -160,7 +160,7 @@ public static class SupplyRaid
         {
             return "The Supply Cache is not in the attacker's Line of Sight.";
         }
-        return ExactMath.Near(from.Centre, cache.At, from.Radius + profile.RangedRange, strict: false) ? null : "The Supply Cache is beyond the weapon's range.";
+        return Measure.PlanNear(from, cache.At, profile.RangedRange, strict: false) ? null : "The Supply Cache is beyond the weapon's range.";
     }
 
     // The net DICE of the attack's Success Roll: the model's and weapon's own DICE, -1 at Long Range for a shot.
@@ -174,7 +174,7 @@ public static class SupplyRaid
         }
         var cache = state.Raid!.Caches.First(c => c.Id == cacheId);
         var from = Board.BodyOf(state, attacker)!;
-        var longRange = !ExactMath.Near(from.Centre, cache.At, from.Radius + Length.FromThousandths(profile.RangedRange.Thousandths / 2), strict: false);
+        var longRange = !Measure.PlanNear(from, cache.At, Length.FromThousandths(profile.RangedRange.Thousandths / 2), strict: false);
         return own - (longRange ? 1 : 0);
     }
 

@@ -153,6 +153,8 @@ public static class Charging
     // U124: a carry-on starts only from a charge that ended in contact: within this many thousandths of touching (U47
     // finishes about 0.002" away).
     private const long CarryOnContact = 4;
+    // An oval charger (U220) slides round in 128 straight steps with its side to the target: still in contact this near.
+    private static readonly Length SlideContact = Length.FromThousandths(50);
 
     // 1 / cos(pi / 32) is 1.0048386; this is a little more, so the polygon's edges stay outside the circle.
     private const long SecantNum = 1_004_900;
@@ -248,13 +250,30 @@ public static class Charging
             _friends = sorted.Where(o => o.Relation == Relation.Friendly).Select(o => o.Body).ToList();
             _zone = mover.Radius + target.Radius + Length.Inch;
             _pass = mover.PassRadius;
+            _oval = mover.IsOval || target.IsOval;
+        }
+
+        // Oval bases (U220): one of the two is oval. An oval charger points along each leg, so it meets its target nose first.
+        private readonly bool _oval;
+
+        private ModelBody Mover(Point2 a, Point2 b) =>
+            _mover.Spine is { } now ? _mover with { Spine = Headings.Along(a, b, _mover.HalfSpine, now) } : _mover;
+
+        private bool Near(ModelBody mover, Point2 at, ModelBody other, Length distance, bool strict) =>
+            Measure.PlanNear(mover.At(at), other, distance, strict);
+
+        // An oval charger comes to rest there after a leg from `from`: some way round must fit the terrain.
+        private bool RestClear(Point2 from, Point2 at)
+        {
+            var there = Mover(from, at).At(at).AtElevation(_mover.Elevation);
+            return Headings.Rests(_field, Headings.Settle(_field, there, null, [_target]), [_target]);
         }
 
         // Rules 1.1 (U136): between legs and along them only half the base's radius keeps clear of blocking terrain
         // (openings half the base wide); where the charge ends the whole base must be clear.
         private readonly Length _pass;
 
-        private bool EndClear(Point2 p) => !_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius)) && Mounts.Straddled(_field, p, _mover.Radius) is null;
+        private bool EndClear(Point2 from, Point2 p) => _mover.IsOval ? RestClear(from, p) : !_blocking.Any(t => t.Footprint.CircleOverlaps(p, _mover.Radius)) && Mounts.Straddled(_field, p, _mover.Radius) is null;
 
         public bool HasFriends => _friends.Count > 0;
 
@@ -264,7 +283,7 @@ public static class Charging
         {
             var line = Line.Of(_mover, _target);
             var direct = line.FullPath;
-            if (GoalLegal(_mover.Centre, direct, friendsBlock) && EndClear(direct[^1]))
+            if (GoalLegal(_mover.Centre, direct, friendsBlock) && EndClear(direct.Length > 1 ? direct[^2] : _mover.Centre, direct[^1]))
             {
                 return new Route(direct, line);
             }
@@ -295,21 +314,22 @@ public static class Charging
             var previous = from;
             for (var i = 0; i < legs.Length; i++)
             {
-                var tail = ExactMath.Near(previous, _target.Centre, _zone, strict: false);
+                var tail = _oval ? Near(Mover(previous, legs[i]), previous, _target, Length.Inch, strict: false) : ExactMath.Near(previous, _target.Centre, _zone, strict: false);
                 if (!LegFree(previous, legs[i], friendsBlock) || tail && !TailFree(previous, legs[i], friendsBlock))
                 {
                     return false;
                 }
                 previous = legs[i];
             }
-            return _field.Area.MoreThanHalfInside(legs[^1], _mover.Radius) == AreaDecision.MoreThanHalf;
+            return _field.Area.MoreThanHalfInside(Mover(legs.Length > 1 ? legs[^2] : from, legs[^1]).At(legs[^1])) == AreaDecision.MoreThanHalf;
         }
 
         // Terrain that cannot be crossed (and, when asked, the bases of friendly models) along one leg.
         private bool LegFree(Point2 a, Point2 b, bool friendsBlock)
         {
             // On a platform both ends wholly on it keep the whole leg on it (a rectangle is convex).
-            if (_platform is not null && (!_platform.Footprint.CircleInside(a, _mover.Radius) || !_platform.Footprint.CircleInside(b, _mover.Radius)))
+            var mover = Mover(a, b);
+            if (_platform is not null && (!_platform.Footprint.Inside(mover.At(a)) || !_platform.Footprint.Inside(mover.At(b))))
             {
                 return false;
             }
@@ -324,7 +344,7 @@ public static class Charging
             {
                 foreach (var friend in _friends)
                 {
-                    if (Shapes.PointNearSegment(friend.Centre, a, b, _mover.Radius + friend.Radius, strict: true))
+                    if (Measure.Sweeps(mover, a, b, friend, Length.Zero, strict: true))
                     {
                         return false;
                     }
@@ -336,14 +356,15 @@ public static class Charging
         // Inside the target's 1" the other enemies' bases (and the target's own) cannot be crossed.
         private bool TailFree(Point2 a, Point2 b, bool friendsBlock)
         {
+            var mover = Mover(a, b);
             foreach (var enemy in _otherEnemies)
             {
-                if (Shapes.PointNearSegment(enemy.Centre, a, b, _mover.Radius + enemy.Radius, strict: true))
+                if (Measure.Sweeps(mover, a, b, enemy, Length.Zero, strict: true))
                 {
                     return false;
                 }
             }
-            return !Shapes.PointNearSegment(_target.Centre, a, b, _mover.Radius + _target.Radius, strict: true);
+            return !Measure.Sweeps(mover, a, b, _target, Length.Zero, strict: true);
         }
 
         // ---- the visibility graph ----
@@ -399,7 +420,7 @@ public static class Charging
             var bestNode = -1;
             var bestKey = -1;
             ImmutableArray<Point2> bestTail = default;
-            var contactRadius = (_mover.Radius + _target.Radius).Thousandths + 2;
+            var contactRadius = (_mover.Longest + _target.Longest).Thousandths + 2;
             var order = Enumerable.Range(0, count).Where(a => settled[a])
                 .Select(a => (Node: a, Bound: dist[a] + Int128.Max(0, ExactMath.FloorSqrt(ExactMath.DistanceSquared(nodes[a], _target.Centre) * (Int128)1_000_000) - (Int128)contactRadius * 1000)))
                 .OrderBy(x => x.Bound).ThenBy(x => x.Node).ToList();
@@ -457,15 +478,16 @@ public static class Charging
             {
                 return false;
             }
-            var from = InZone(a);
-            var to = InZone(b);
+            var mover = Mover(a, b);
+            var from = InZone(mover, a);
+            var to = InZone(mover, b);
             if (from && !to)
             {
                 return false;
             }
             if (!from && !to)
             {
-                if (!LegFree(a, b, friendsBlock) || Shapes.PointNearSegment(_target.Centre, a, b, _zone, strict: false))
+                if (!LegFree(a, b, friendsBlock) || Measure.Sweeps(mover, a, b, _target, Length.Inch, strict: false))
                 {
                     return false;
                 }
@@ -481,7 +503,7 @@ public static class Charging
             return true;
         }
 
-        private bool InZone(Point2 p) => ExactMath.Near(p, _target.Centre, _zone, strict: false);
+        private bool InZone(ModelBody mover, Point2 p) => _oval ? Near(mover, p, _target, Length.Inch, strict: false) : ExactMath.Near(p, _target.Centre, _zone, strict: false);
 
         // Contact legs from a node: straight at the target if that is free (key -1), otherwise to each of the
         // contact points around it (key = the point's number).
@@ -489,7 +511,7 @@ public static class Charging
         {
             var line = Line.Of(_mover.At(from), _target);
             var radial = line.FullPath;
-            if (line.Contact > 0 && GoalLegal(from, radial, friendsBlock) && EndClear(radial[^1]))
+            if (line.Contact > 0 && GoalLegal(from, radial, friendsBlock) && EndClear(from, radial[^1]))
             {
                 yield return (-1, radial);
                 yield break;
@@ -497,8 +519,8 @@ public static class Charging
             var radius = (_mover.Radius + _target.Radius).Thousandths + 1;
             for (var j = 0; j < Contacts; j++)
             {
-                var legs = LegsTo(from, RingPoint(_target.Centre, radius, j));
-                if (GoalLegal(from, legs, friendsBlock) && EndClear(legs[^1]))
+                var legs = LegsTo(from, RingPoint(_target.Centre, _oval ? Headings.FirstClear(_mover, _target, from, d => RingPoint(_target.Centre, d, j)) : radius, j));
+                if (GoalLegal(from, legs, friendsBlock) && EndClear(from, legs[^1]))
                 {
                     yield return (j, legs);
                 }
@@ -508,7 +530,8 @@ public static class Charging
         // The legs from a node to a contact point, split where the model first comes within 1" of the target.
         private ImmutableArray<Point2> LegsTo(Point2 from, Point2 contact)
         {
-            if (ExactMath.Near(from, _target.Centre, _zone, strict: false))
+            var mover = Mover(from, contact);
+            if (InZone(mover, from))
             {
                 return [contact];
             }
@@ -518,7 +541,7 @@ public static class Charging
             while (low < high)
             {
                 var mid = (low + high) / 2;
-                if (ExactMath.Near(leg.At(mid), _target.Centre, _zone, strict: false))
+                if (InZone(mover, leg.At(mid)))
                 {
                     high = mid;
                 }
@@ -562,10 +585,14 @@ public static class Charging
             {
                 foreach (var friend in _friends)
                 {
-                    var around = CornerRadius((_mover.Radius + friend.Radius).Thousandths);
+                    var around = CornerRadius((_mover.Cap + friend.Cap).Thousandths);
                     for (var j = 0; j < Around; j++)
                     {
-                        Offer(Corner(friend.Centre, around, j));
+                        Offer(Corner(friend.Front, around, j));
+                        if (friend.IsOval)
+                        {
+                            Offer(Corner(friend.Back, around, j));
+                        }
                     }
                 }
             }
@@ -587,21 +614,24 @@ public static class Charging
         // friends block) clear of friendly bases?
         private bool ValidWaypoint(Point2 p, bool friendsBlock)
         {
-            if (_field.Area.MoreThanHalfInside(p, _mover.Radius) != AreaDecision.MoreThanHalf
-                || ExactMath.Near(p, _target.Centre, _mover.Radius + _target.Radius, strict: true))
+            // Which way an oval base will point here depends on the leg, so only the disc about its centre counts yet; each leg
+            // and the finished route are judged with the whole base.
+            var core = _mover.IsOval ? new ModelBody(_mover.Id, p, _mover.Cap, _mover.Elevation) : _mover.At(p);
+            if (_field.Area.MoreThanHalfInside(p, core.Radius) != AreaDecision.MoreThanHalf
+                || Measure.PlanOverlap(core, _target))
             {
                 return false;
             }
             if (_blocking.Any(t => t.Footprint.CircleOverlaps(p, _pass))
-                || _platform is not null && !_platform.Footprint.CircleInside(p, _mover.Radius))
+                || _platform is not null && !_platform.Footprint.CircleInside(p, core.Radius))
             {
                 return false;
             }
-            if (InZone(p) && _otherEnemies.Any(e => ExactMath.Near(p, e.Centre, _mover.Radius + e.Radius, strict: true)))
+            if (InZone(core, p) && _otherEnemies.Any(e => Measure.PlanOverlap(core, e)))
             {
                 return false;
             }
-            return !friendsBlock || _friends.All(f => !ExactMath.Near(p, f.Centre, _mover.Radius + f.Radius, strict: true));
+            return !friendsBlock || _friends.All(f => !Measure.PlanOverlap(core, f));
         }
 
         // ---- following a route ----
@@ -680,9 +710,12 @@ public static class Charging
             {
                 return null;
             }
-            var reached = ExactMath.Near(path[^1], _target.Centre, _zone, strict: false);
+            var reached = _oval ? Near(Resting(result), path[^1], _target, Length.Inch, strict: false) : ExactMath.Near(path[^1], _target.Centre, _zone, strict: false);
             return new ChargePlan(path, result.Cost, reached);
         }
+
+        // The charger as a checked move leaves it, pointing the way it came to rest.
+        private ModelBody Resting(MoveResult result) => _mover.IsOval ? _mover with { Spine = result.Facing } : _mover;
 
         // p. 37 (U124): "must stop as soon as it moves into contact with the target, unless carrying on with its move
         // allows it to stay in contact with the target and finish within 1" of any other enemy models". From the contact
@@ -691,25 +724,31 @@ public static class Charging
         // charge did not end in contact, if it already ends within 1" of another enemy, or if no legal way gets there.
         public ChargePlan WithCarryOn(ChargePlan plan, Length reach)
         {
-            var sum = (_mover.Radius + _target.Radius).Thousandths;
-            if (!plan.Reached || plan.Path.IsEmpty || _otherEnemies.Count == 0
-                || !ExactMath.Near(plan.Path[^1], _target.Centre, Length.FromThousandths(sum + CarryOnContact), strict: false)
-                || NearOtherEnemy(plan.Path[^1]))
+            var sum = (_mover.Cap + _target.Cap).Thousandths;
+            if (!plan.Reached || plan.Path.IsEmpty || _otherEnemies.Count == 0)
+            {
+                return plan;
+            }
+            var stopped = _mover.IsOval ? Resting(Movement.CheckPath(_field, _mover, plan.Path, reach, _others, _target.Id)) : _mover;
+            if (!Near(stopped, plan.Path[^1], _target, Length.FromThousandths(CarryOnContact), strict: false) || NearOtherEnemy(stopped, plan.Path[^1]))
             {
                 return plan;
             }
             // A ring just far enough out that the chord between two neighbouring points (2.8125 degrees apart) stays clear
             // of the target's base, after rounding the points to the lattice.
             var radius = sum + (sum * 302 + 999_999) / 1_000_000 + 2;
+            // Round an oval target the ring follows its outline; an oval charger goes round side on (U220).
+            Point2 Ring(int j) => RingPoint(_target.Centre, !_target.IsOval ? radius
+                : Headings.FirstClear(new ModelBody(_mover.Id, _mover.Centre, Length.FromThousandths(radius + 4) - _target.Cap), _target, _target.Centre, d => RingPoint(_target.Centre, d, j)), j);
             var end = plan.Path[^1];
-            var start = Enumerable.Range(0, Contacts).MinBy(j => ExactMath.DistanceSquared(RingPoint(_target.Centre, radius, j), end));
+            var start = Enumerable.Range(0, Contacts).MinBy(j => ExactMath.DistanceSquared(Ring(j), end));
             (ImmutableArray<Point2> Legs, Length Cost)? best = null;
             foreach (var step in new[] { 1, -1 })
             {
                 var legs = new List<Point2>();
                 for (var i = 0; i <= Contacts / 2; i++)
                 {
-                    var point = RingPoint(_target.Centre, radius, ((start + step * i) % Contacts + Contacts) % Contacts);
+                    var point = Ring(((start + step * i) % Contacts + Contacts) % Contacts);
                     if (point == end)
                     {
                         continue;
@@ -720,7 +759,7 @@ public static class Charging
                     {
                         break;
                     }
-                    if (NearOtherEnemy(point))
+                    if (NearOtherEnemy(Resting(result), point) && (!_mover.IsOval || Near(Resting(result), point, _target, SlideContact, strict: false)))
                     {
                         var extra = result.Cost - plan.Cost;
                         if (best is not { } b || extra < b.Cost
@@ -736,8 +775,8 @@ public static class Charging
         }
 
         // Within 1" of an enemy model other than the target, edge to edge (p. 30: "within" includes exactly 1").
-        private bool NearOtherEnemy(Point2 at) =>
-            _otherEnemies.Any(e => ExactMath.Near(at, e.Centre, _mover.Radius + e.Radius + Length.Inch, strict: false));
+        private bool NearOtherEnemy(ModelBody mover, Point2 at) =>
+            _otherEnemies.Any(e => Near(mover, at, e, Length.Inch, strict: false));
 
         // Stops short of whatever stops the full move from being legal, as far along the route as it can.
         public ChargePlan? BackOff(Route route, Length reach)
@@ -860,6 +899,31 @@ public static class Charging
             var scaled = ExactMath.FloorSqrt(squared * 1_000_000);
             var probe = new Line(mover.Centre, dx, dy, scaled, 0, 0);
             var reach = mover.Radius + target.Radius;
+            if (mover.IsOval || target.IsOval)
+            {
+                // Oval bases (U220): the same two distances with the charger's base pointing along the line, where the gap to
+                // the target only falls too.
+                var nose = mover.Spine is { } now ? mover with { Spine = Headings.Along(mover.Centre, target.Centre, mover.HalfSpine, now) } : mover;
+                long First(long to, Length gap, bool strict)
+                {
+                    long from = 0;
+                    while (from < to)
+                    {
+                        var mid = (from + to) / 2;
+                        if (Measure.PlanNear(nose.At(probe.At(mid)), target, gap, strict))
+                        {
+                            to = mid;
+                        }
+                        else
+                        {
+                            from = mid + 1;
+                        }
+                    }
+                    return from;
+                }
+                var touch = Math.Max(0, First((long)(scaled / 1000), Length.Zero, strict: true) - 1);
+                return new Line(mover.Centre, dx, dy, scaled, First(touch, Length.Inch, strict: false), touch);
+            }
 
             // Contact: step back from the nominal distance until the base no longer overlaps the target.
             var contact = (long)(scaled / 1000) - reach.Thousandths;

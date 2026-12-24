@@ -51,7 +51,7 @@ public static class RelicHunt
     // The Reliquary within 1" of the model that is on the table and not yet claimed this Turn, or null.
     public static string? ClaimableBy(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is not { } body ? null
-        : Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id) && ExactMath.Near(body.Centre, r.At, body.Radius + Reach, strict: false))
+        : Active(state.Turn).Where(r => !state.RelicClaims.Any(c => c.Relic == r.Id) && Measure.PlanNear(body, r.At, Reach, strict: false))
             .Select(r => r.Id).FirstOrDefault();
 
     // Why the model may not take a Claim Reliquary ACTION now; null when it may.
@@ -63,7 +63,7 @@ public static class RelicHunt
 
     // The model's base is within 1" of a Reliquary still on the table (Protect the Relic).
     public static bool NearRelic(MatchState state, ModelState model) =>
-        Board.BodyOf(state, model) is { } body && Active(state.Turn).Any(r => ExactMath.Near(body.Centre, r.At, body.Radius + Reach, strict: false));
+        Board.BodyOf(state, model) is { } body && Active(state.Turn).Any(r => Measure.PlanNear(body, r.At, Reach, strict: false));
 
     // The Victory Points the seat's claims of this Turn score.
     public static int PointsFor(MatchState state, Seat seat)

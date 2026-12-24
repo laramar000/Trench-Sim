@@ -9,6 +9,10 @@ public sealed record Mount(string Id, Point2 Centre, Length Radius, Length Heigh
 
     public bool Overlaps(Point2 centre, Length radius) => ExactMath.Near(centre, Centre, Radius + radius, strict: true);
 
+    public bool Overlaps(ModelBody body) => Measure.PlanNear(body, Centre, Radius, strict: true);
+
+    public bool Carries(ModelBody body) => Carries(body.Front, body.Cap) && Carries(body.Back, body.Cap);
+
     // The whole base is on it.
     public bool Carries(Point2 centre, Length radius) => radius <= Radius && ExactMath.Near(centre, Centre, Radius - radius, strict: false);
 }
@@ -16,6 +20,9 @@ public sealed record Mount(string Id, Point2 Centre, Length Radius, Length Heigh
 public static class Mounts
 {
     public static Mount? At(Battlefield battlefield, Point2 centre) => battlefield.Mounts.FirstOrDefault(m => m.Holds(centre));
+
+    public static Mount? Straddled(Battlefield battlefield, ModelBody body) =>
+        battlefield.Mounts.FirstOrDefault(m => m.Overlaps(body) && !m.Carries(body));
 
     // One the base would hang over the edge of.
     public static Mount? Straddled(Battlefield battlefield, Point2 centre, Length radius) =>

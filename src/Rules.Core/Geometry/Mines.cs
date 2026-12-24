@@ -149,6 +149,8 @@ public static class Mines
         return [.. points];
     }
 
+    internal static bool IsWithin(ModelBody body, Point2 marker) => Measure.PlanNear(body, marker, MarkerRadius + TriggerRange, strict: false);
+
     // Is the base within TriggerRange of the marker (edge to edge, from above)?
     public static bool IsWithin(Point2 centre, Length radius, Point2 marker) =>
         ExactMath.Near(centre, marker, radius + MarkerRadius + TriggerRange, strict: false);
@@ -162,7 +164,8 @@ public static class Mines
         IEnumerable<MineMarker> markers,
         IEnumerable<ModelBody> others,
         IEnumerable<TerrainBlock>? mined = null,
-        bool falls = false)
+        bool falls = false,
+        IReadOnlyCollection<ModelBody>? enemies = null)
     {
         ArgumentNullException.ThrowIfNull(battlefield);
         ArgumentNullException.ThrowIfNull(mover);
@@ -172,34 +175,39 @@ public static class Mines
         var points = new List<Point2>(waypoints.Count + 1) { mover.Centre };
         points.AddRange(waypoints);
         var reach = (Int128)(mover.Radius + MarkerRadius + TriggerRange).Thousandths;
+        // Oval bases (U220): the way the base points along each leg, as CheckPath turns it (enemies are who it turns for).
+        var ways = Headings.ForLegs(battlefield, mover, points, enemies ?? []);
+        ModelBody On(int leg, Point2 at) => mover.IsOval ? mover.At(at) with { Spine = ways[leg - 1] } : mover.At(at);
 
         // Each marker's first entry: the leg (1-based, ending at points[leg]) and a fraction no later than the exact one.
         var entries = new List<(int Leg, ExactMath.Ratio T, string Id, bool Terrain, Length Fall)>();
         foreach (var marker in markers)
         {
-            var inside = IsWithin(points[0], mover.Radius, marker.At);
+            var inside = IsWithin(mover, marker.At);
             for (var leg = 1; leg < points.Count; leg++)
             {
-                if (!inside && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && Entry(points[leg - 1], points[leg], marker.At, reach) is { } t)
+                if (!inside && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && (mover.IsOval
+                    ? FirstEntry(points[leg - 1], points[leg], p => IsWithin(On(leg, p), marker.At))
+                    : Entry(points[leg - 1], points[leg], marker.At, reach)) is { } t)
                 {
                     entries.Add((leg, t, marker.Id, false, Length.Zero));
                     break;
                 }
-                inside = IsWithin(points[leg], mover.Radius, marker.At);
+                inside = IsWithin(On(leg, points[leg]), marker.At);
             }
         }
         // Rules 1.1 (U146): a MINED terrain piece sets off where the base first touches it, unless it touched it already.
         foreach (var piece in mined ?? [])
         {
-            var touching = Touches(piece, points[0], mover.Radius);
+            var touching = piece.Footprint.Touches(mover);
             for (var leg = 1; leg < points.Count; leg++)
             {
-                if (!touching && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && TouchEntry(points[leg - 1], points[leg], piece, mover.Radius) is { } t)
+                if (!touching && !Jumps.Is(battlefield, points[leg - 1], points[leg]) && FirstEntry(points[leg - 1], points[leg], p => piece.Footprint.Touches(On(leg, p))) is { } t)
                 {
                     entries.Add((leg, t, piece.Id, true, Length.Zero));
                     break;
                 }
-                touching = Touches(piece, points[leg], mover.Radius);
+                touching = piece.Footprint.Touches(On(leg, points[leg]));
             }
         }
         // U172: a jump down of 3" or more halts where it lands (the end of its leg) for the Fall.
@@ -207,7 +215,7 @@ public static class Mines
         {
             for (var leg = 1; leg < points.Count; leg++)
             {
-                if (Towers.JumpDrop(battlefield, mover.Radius, points[leg - 1], points[leg]) is var drop && drop >= Towers.FallHeight)
+                if (Towers.JumpDrop(battlefield, mover.Longest, points[leg - 1], points[leg]) is var drop && drop >= Towers.FallHeight)
                 {
                     entries.Add((leg, ExactMath.Ratio.Of(1, 1), Towers.TowerAt(battlefield, points[leg - 1])!.Id, false, drop));
                 }
@@ -248,7 +256,7 @@ public static class Mines
         var lastNext = 0;
         foreach (var (leg, t, id, terrain, fall) in entries)
         {
-            var (at, key, next) = StopFor(battlefield, mover.Radius, points, bodies, leg, t);
+            var (at, key, next) = StopFor(battlefield, mover, points, ways, bodies, leg, t);
             if (Compare(key, last) < 0)
             {
                 (at, key, next) = (lastAt, last, lastNext);
@@ -300,25 +308,26 @@ public static class Mines
 
     // Where the halt for an entry on this leg is, as a point, its place on the path, and the next waypoint index.
     private static (Point2 At, (int Leg, ExactMath.Ratio T) Key, int Next) StopFor(
-        Battlefield battlefield, Length radius, List<Point2> points, List<ModelBody> others, int leg, ExactMath.Ratio t)
+        Battlefield battlefield, ModelBody mover, List<Point2> points, IReadOnlyList<Point2> ways, List<ModelBody> others, int leg, ExactMath.Ratio t)
     {
+        Point2? WayOn(int i) => mover.IsOval ? ways[i - 1] : null;
         var a = points[leg - 1];
         var b = points[leg];
         var level = Towers.ElevationAt(battlefield, a) == Towers.ElevationAt(battlefield, b);
         var at = PointAt(a, b, t);
-        if (!level && t == ExactMath.Ratio.Of(1, 1) && CanStand(battlefield, radius, b, others))
+        if (!level && t == ExactMath.Ratio.Of(1, 1) && CanStand(battlefield, mover, b, WayOn(leg), others))
         {
             // U172: a Fall halts where the jump down lands, the end of its leg.
             return (b, (leg, t), leg);
         }
-        if (level && CanStand(battlefield, radius, at, others))
+        if (level && CanStand(battlefield, mover, at, WayOn(leg), others))
         {
             // At the leg's start the remaining waypoints are the same as part-way along it.
             return (at, (leg, t), leg - 1);
         }
         for (var j = leg - 1; j > 0; j--)
         {
-            if (CanStand(battlefield, radius, points[j], others))
+            if (CanStand(battlefield, mover, points[j], WayOn(j), others))
             {
                 return (points[j], (j, ExactMath.Ratio.Of(1, 1)), j);
             }
@@ -328,8 +337,14 @@ public static class Mines
 
     // Could the model's base rest here: more than half on the table, on no other base, clear of terrain it cannot cross,
     // and either wholly on a tower's platform or clear of every tower?
-    private static bool CanStand(Battlefield battlefield, Length radius, Point2 at, List<ModelBody> others)
+    private static bool CanStand(Battlefield battlefield, ModelBody mover, Point2 at, Point2? way, List<ModelBody> others)
     {
+        if (mover.IsOval)
+        {
+            var there = mover.At(at).AtElevation(Towers.ElevationAt(battlefield, at)) with { Under = false, Rise = Length.Zero };
+            return Headings.Rests(battlefield, Headings.Settle(battlefield, there, way, others), others);
+        }
+        var radius = mover.Radius;
         if (battlefield.Area.MoreThanHalfInside(at, radius) != AreaDecision.MoreThanHalf)
         {
             return false;
@@ -404,12 +419,14 @@ public static class Mines
     }
 
     // Rules 1.1 (U146): does the base touch (or overlap) the terrain piece, seen from above?
+    public static bool Touches(TerrainBlock piece, ModelBody body) => piece.Footprint.Touches(body);
+
     public static bool Touches(TerrainBlock piece, Point2 centre, Length radius) =>
         piece.Footprint.CircleWithin(centre, radius, Length.Zero);
 
     // The first fraction of the leg a-b at which a base that did not touch the piece at a touches it: found on steps of
     // TouchStep, then narrowed to 1/1024 of a step. Null when the leg never touches it.
-    private static ExactMath.Ratio? TouchEntry(Point2 a, Point2 b, TerrainBlock piece, Length radius)
+    private static ExactMath.Ratio? FirstEntry(Point2 a, Point2 b, Func<Point2, bool> touches)
     {
         var length = (long)ExactMath.CeilSqrt(ExactMath.DistanceSquared(a, b));
         if (length == 0)
@@ -419,7 +436,12 @@ public static class Mines
         var steps = Math.Max(1, (length + TouchStep - 1) / TouchStep);
         const int Fine = 1024;
         var den = (Int128)steps * Fine;
-        bool At(Int128 k) => Touches(piece, PointAt(a, b, new ExactMath.Ratio(k, den)), radius);
+        bool At(Int128 k) => touches(PointAt(a, b, new ExactMath.Ratio(k, den)));
+        // Turning an oval base at the start of the leg can already bring it there.
+        if (At(0))
+        {
+            return ExactMath.Ratio.Of(0, 1);
+        }
         for (long k = 1; k <= steps; k++)
         {
             if (!At(k * Fine))

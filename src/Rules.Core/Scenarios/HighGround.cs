@@ -64,7 +64,7 @@ public static class HighGround
                 }
                 continue;
             }
-            if (piece.Footprint.Parts.Any(p => Deeds.Near(body.Centre, p, body.Radius + Length.Inch, strict: false)))
+            if (piece.Footprint.Within(body, Length.Inch))
             {
                 near[(int)model.Seat]++;
             }

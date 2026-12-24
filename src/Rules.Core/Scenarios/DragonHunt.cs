@@ -66,11 +66,9 @@ public static class DragonHunt
     public static bool RiskyAttack(MatchState state, ModelId attacker, ModelProfile owned, AttackKind kind) =>
         AttackDice.Risky(owned, kind) || PerkRules.Buzzed(state, attacker) || state.FindModel(attacker) is { } model && Rides(state, model);
 
-    private static Length RadiusOf(MatchState state, ModelState model) => state.Setup!.ProfileOf(model.Id)!.BaseRadius;
-
     // The model's base is within that distance of the Dragon's.
     public static bool Within(MatchState state, ModelState model, Length distance) =>
-        Present(state) && ExactMath.Near(model.Position!.Value, state.Dragon!.At, RadiusOf(state, model) + Radius + distance, strict: false);
+        Present(state) && Measure.PlanNear(Board.BodyOf(state, model)!, state.Dragon!.At, Radius + distance, strict: false);
 
     public static ModelId? Prey(MatchState state, ModelId? not = null)
     {
@@ -95,14 +93,14 @@ public static class DragonHunt
         var field = state.Setup!.Scenario!.Battlefield;
         double dx = goal.X.Thousandths - from.X.Thousandths, dy = goal.Y.Thousandths - from.Y.Thousandths;
         var distance = Math.Sqrt(dx * dx + dy * dy);
-        var wanted = Math.Min(Move.Thousandths, distance - RadiusOf(state, state.FindModel(id)!).Thousandths - Radius.Thousandths - Gap.Thousandths);
+        var wanted = Math.Min(Move.Thousandths, distance - Board.BodyOf(state, state.FindModel(id)!)!.Cap.Thousandths - Radius.Thousandths - Gap.Thousandths);
         var to = from;
         for (var length = wanted; length > 0; length -= 250)
         {
             var at = new Point2(Length.FromThousandths(from.X.Thousandths + (long)Math.Round(dx * length / distance)),
                 Length.FromThousandths(from.Y.Thousandths + (long)Math.Round(dy * length / distance)));
             if (at.X >= Radius && at.Y >= Radius && at.X <= field.Width - Radius && at.Y <= field.Height - Radius
-                && Reachable(state).All(m => !ExactMath.Near(m.Position!.Value, at, RadiusOf(state, m) + Radius + Gap, strict: false)))
+                && Reachable(state).All(m => !Measure.PlanNear(Board.BodyOf(state, m)!, at, Radius + Gap, strict: false)))
             {
                 to = at;
                 break;
@@ -116,10 +114,11 @@ public static class DragonHunt
         var crushed = Reachable(state).Where(m =>
         {
             var p = m.Position!.Value;
+            var body = Board.BodyOf(state, m)!;
             double px = p.X.Thousandths - from.X.Thousandths, py = p.Y.Thousandths - from.Y.Thousandths;
             var t = Math.Clamp((px * ex + py * ey) / (ex * ex + ey * ey), 0, 1);
-            double cx = px - t * ex, cy = py - t * ey, r = Radius.Thousandths + RadiusOf(state, m).Thousandths;
-            return t > 0 && cx * cx + cy * cy < r * r;
+            double cx = px - t * ex, cy = py - t * ey, r = Radius.Thousandths + body.Radius.Thousandths;
+            return t > 0 && (body.IsOval ? Measure.Sweeps(new ModelBody("dragon", from, Radius), from, to, body, Length.Zero, strict: true) : cx * cx + cy * cy < r * r);
         }).Select(m => m.Id);
         return (to, crushed.ToImmutableArray());
     }
@@ -238,7 +237,7 @@ public static class DragonHunt
             foreach (var x in new[] { middle - off, middle + off })
             {
                 var at = new Point2(Length.FromThousandths(x), y);
-                if (Targets(state).All(m => !ExactMath.Near(m.Position!.Value, at, RadiusOf(state, m) + Radius, strict: true)))
+                if (Targets(state).All(m => !Measure.PlanNear(Board.BodyOf(state, m)!, at, Radius, strict: true)))
                 {
                     return at;
                 }

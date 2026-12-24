@@ -578,7 +578,7 @@ public static class Previews
         {
             return new(ReasonCode.TargetOutOfRange, "The target is beyond the weapon's range.", RefAttack);
         }
-        if (PerkRules.TooClose(profile, from, to.Centre, to.Radius))
+        if (PerkRules.TooClose(profile, from, to))
         {
             return new(ReasonCode.TargetOutOfRange, PerkRules.TooCloseText, RefAttack);
         }

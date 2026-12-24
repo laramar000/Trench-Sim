@@ -86,6 +86,80 @@ internal static class BaseArea
         return Decide(lower, upper, r);
     }
 
+    // An oval base (U220). It is the same from both ends, so as for a circle the centre decides when at most one edge line
+    // crosses it; at a corner its area is sliced into columns, evaluated in integers, and an area within a thousandth of
+    // half the base is too close to call.
+    public static AreaDecision MoreThanHalfInside(ModelBody body, IReadOnlyList<Rect> parts)
+    {
+        long cx = body.Centre.X.Thousandths, cy = body.Centre.Y.Thousandths, r = body.Cap.Thousandths;
+        long sx = body.Front.X.Thousandths - cx, sy = body.Front.Y.Thousandths - cy;
+        long wide = Math.Abs(sx) + r, tall = Math.Abs(sy) + r;
+        Point2[] spine = [body.Back, body.Front];
+        var touched = new List<Rect>();
+        foreach (var p in parts)
+        {
+            if (!Convex.Near(spine, [p.Min, new Point2(p.Max.X, p.Min.Y), p.Max, new Point2(p.Min.X, p.Max.Y)], body.Cap, strict: true))
+            {
+                continue;
+            }
+            touched.Add(p);
+            bool left = cx - wide < p.Min.X.Thousandths, right = cx + wide > p.Max.X.Thousandths, bottom = cy - tall < p.Min.Y.Thousandths, top = cy + tall > p.Max.Y.Thousandths;
+            var crossed = (left ? 1 : 0) + (right ? 1 : 0) + (bottom ? 1 : 0) + (top ? 1 : 0);
+            var strictlyInside = body.Centre.X > p.Min.X && body.Centre.X < p.Max.X && body.Centre.Y > p.Min.Y && body.Centre.Y < p.Max.Y;
+            if (crossed == 0 || crossed == 1 && strictlyInside)
+            {
+                return AreaDecision.MoreThanHalf;
+            }
+            if (crossed == 1 && parts.Count == 1)
+            {
+                return AreaDecision.HalfOrLess;
+            }
+        }
+        if (touched.Count == 0)
+        {
+            return AreaDecision.HalfOrLess;
+        }
+
+        // Columns in tenths of a thousandth, from the base's left end to its right.
+        const int Fine = 10;
+        if (sx < 0)
+        {
+            (sx, sy) = (-sx, -sy);
+        }
+        long fx = sx * Fine, fy = sy * Fine, fr = r * Fine, reach = fx + fr;
+        var length = (long)ExactMath.FloorSqrt((Int128)fx * fx + (Int128)fy * fy);
+        // How high the base's outline stands above its centre at this column; its foot is the same column's from the other end.
+        long Top(long x)
+        {
+            long Arc(long end, long height) => height + (long)ExactMath.FloorSqrt(Int128.Max(0, (Int128)fr * fr - (Int128)(x - end) * (x - end)));
+            if (fx == 0)
+            {
+                return Arc(0, Math.Abs(fy));
+            }
+            // Where the straight side meets each round end.
+            var lean = (long)((Int128)(-fy) * fr / length);
+            return x > fx + lean ? Arc(fx, fy) : x < -fx + lean ? Arc(-fx, -fy) : (long)(((Int128)fy * x + (Int128)fr * length) / fx);
+        }
+        Int128 inside = 0, whole = 0;
+        for (var i = 0; i < SliceCount; i++)
+        {
+            long from = -reach + 2 * reach * i / SliceCount, to = -reach + 2 * reach * (i + 1) / SliceCount;
+            var x = (from + to) / 2;
+            long high = Top(x), low = -Top(-x);
+            whole += (Int128)(high - low) * (to - from);
+            var column = cx * Fine + x;
+            foreach (var p in touched)
+            {
+                if (column > p.Min.X.Thousandths * Fine && column < p.Max.X.Thousandths * Fine)
+                {
+                    inside += (Int128)Math.Max(0, Math.Min(cy * Fine + high, p.Max.Y.Thousandths * Fine) - Math.Max(cy * Fine + low, p.Min.Y.Thousandths * Fine)) * (to - from);
+                }
+            }
+        }
+        var over = 2 * inside - whole;
+        return over * 500 > whole ? AreaDecision.MoreThanHalf : -over * 500 > whole ? AreaDecision.HalfOrLess : AreaDecision.TooCloseToCall;
+    }
+
     private static AreaDecision Numeric(long cx, long cy, long r, long minX, long maxX, long minY, long maxY)
     {
         var (lower, upper) = Bracket(cx, cy, r, minX, maxX, minY, maxY);

@@ -53,7 +53,7 @@ public static class ArmouredTrain
         });
 
     private static bool Near(MatchState state, ModelState model, Point2 at) =>
-        Board.BodyOf(state, model) is { Under: false } body && ExactMath.Near(body.Centre, at, body.Radius + Reach, strict: false);
+        Board.BodyOf(state, model) is { Under: false } body && Measure.PlanNear(body, at, Reach, strict: false);
 
     // The locked wagon whose door the model is within 1" of, and that door.
     public static (string Wagon, Point2 Door)? DoorFor(MatchState state, ModelState model)
@@ -81,12 +81,12 @@ public static class ArmouredTrain
 
     private static bool AtEdge(MatchState state, ModelState model) =>
         Board.BodyOf(state, model) is { } body && Board.ScenarioOf(state) is { } scenario
-        && (body.Centre.X - body.Radius <= Contact || body.Centre.X + body.Radius >= scenario.Battlefield.Width - Contact);
+        && (body.Box.MinX <= Contact || body.Box.MaxX >= scenario.Battlefield.Width - Contact);
 
     // King of the Hill: on the railway strip and within 3" of a wagon.
     public static bool Holding(MatchState state, ModelState model) =>
-        Board.BodyOf(state, model) is { Under: false } body && body.Centre.X + body.Radius > StripMin && body.Centre.X - body.Radius < StripMax
-        && Wagons(state).Any(w => w.Footprint.CircleWithin(body.Centre, body.Radius, HoldReach));
+        Board.BodyOf(state, model) is { Under: false } body && body.Box.MaxX > StripMin && body.Box.MinX < StripMax
+        && Wagons(state).Any(w => w.Footprint.Within(body, HoldReach));
 
     public static string? ActionRefusal(MatchState state, ModelState model, SelfActionKind action) =>
         !Is(state.Setup) ? "Wagons are only in the Armoured Train scenario."

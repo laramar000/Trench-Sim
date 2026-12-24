@@ -344,6 +344,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.SecondMeleeWeapon)),
             (typeof(ModelProfile), nameof(ModelProfile.Grenade)),
             (typeof(ModelProfile), nameof(ModelProfile.NarrowRadius)),
+            (typeof(ModelProfile), nameof(ModelProfile.LongRadius)),
             (typeof(TakeSelfAction), nameof(TakeSelfAction.Target)),
             (typeof(HandleSamples), nameof(HandleSamples.Target)),
             (typeof(SamplesHandled), nameof(SamplesHandled.Target)),

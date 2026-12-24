@@ -20,12 +20,8 @@ public static class Blast
         // The base is reached when the centre-to-centre distance d is at most r + s, with s the horizontal reach left
         // once the height is used up: s * s = R * R - v * v. Squared twice so no square root is taken.
         var s2 = big * big - (Int128)v * v;
-        var dx = (Int128)(other.Centre.X.Thousandths - centre.X.Thousandths);
-        var dy = (Int128)(other.Centre.Y.Thousandths - centre.Y.Thousandths);
-        var d2 = dx * dx + dy * dy;
-        var r = (Int128)other.Radius.Thousandths;
-        var left = d2 - r * r - s2; // d * d - r * r - s * s <= 2 * r * s
-        return left <= 0 || left * left <= 4 * r * r * s2;
+        var d2 = other.IsOval ? Convex.DistanceSquared([centre], [other.Back, other.Front]) : ExactMath.Ratio.Of(ExactMath.DistanceSquared(centre, other.Centre), 1);
+        return Measure.Slanted(d2, other.Cap.Thousandths, s2); // d * d - r * r - s * s <= 2 * r * s
     }
 
     // Roster stage R4c (U103): SCATTER (p. 57). The opponent moves a missed attack exactly (7 - the Success Roll) inches

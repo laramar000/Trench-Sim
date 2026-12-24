@@ -43,25 +43,52 @@ public static class Reinforcements
         {
             return "There is no deployment zone to bring reinforcements into.";
         }
-        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        var radius = profile.BaseRadius;
         var field = scenario.Battlefield;
-        if (at.X != radius && at.Y != radius && at.X != field.Width - radius && at.Y != field.Height - radius)
+        var body = Board.BodyFor(state, model, at);
+        if (body.IsOval ? !AtEdge(field, body) : at.X != radius && at.Y != radius && at.X != field.Width - radius && at.Y != field.Height - radius)
         {
             return "A reinforcement must be set up touching the edge of the battlefield.";
         }
-        var body = new ModelBody(model.Id.Value, at, radius);
         var placed = Placement.Check(field, body, Board.AllBodies(state, model.Id), zoneId);
         if (!placed.IsLegal)
         {
             return placed.Text;
         }
-        if (!zone.Area.CircleInside(at, radius))
+        if (!zone.Area.Inside(body))
         {
             return "A reinforcement must be set up wholly within its deployment zone.";
         }
         return Board.OnTable(state).Any(o => o.Seat != seat && Measure.IsWithin(body, Board.BodyOf(state, o)!, EnemyGap))
             ? "A reinforcement must be set up more than 8\" from every enemy model."
             : null;
+    }
+
+    private static bool AtEdge(Battlefield field, ModelBody body) =>
+        body.Box is var box && (box.MinX == Length.Zero || box.MinY == Length.Zero || box.MaxX == field.Width || box.MaxY == field.Height);
+
+    // Oval bases (U220): the way a base that comes in touching the table's edge there points: straight in from it with its
+    // back end on the edge, or along it with its side on it. Null where neither touches (and for a round base).
+    internal static Point2? InwardFrom(Battlefield field, ModelBody body)
+    {
+        if (!body.IsOval)
+        {
+            return null;
+        }
+        var (at, zero, half) = (body.Centre, Length.Zero, body.HalfSpine);
+        foreach (var (reach, end) in new[] { (body.Longest, true), (body.Cap, false) })
+        {
+            if (at.X == reach || at.X == field.Width - reach)
+            {
+                return !end ? new Point2(zero, half) : new Point2(at.X == reach ? half : zero - half, zero);
+            }
+            if (at.Y == reach || at.Y == field.Height - reach)
+            {
+                return !end ? new Point2(half, zero) : new Point2(zero, at.Y == reach ? half : zero - half);
+            }
+        }
+        return null;
     }
 
     // Legal reinforcement points for the model along the table edge in its zone, every 1/4".
@@ -71,7 +98,7 @@ public static class Reinforcements
         {
             yield break;
         }
-        var radius = state.Setup!.ProfileOf(model.Id)!.BaseRadius;
+        var radius = state.Setup!.ProfileOf(model.Id)!.FarRadius;
         var field = scenario.Battlefield;
         var box = zone.Area.Bounds;
         var step = 250L;
@@ -96,7 +123,7 @@ public static class Reinforcements
     }
 
     public static bool CanReinforce(MatchState state, Seat seat) =>
-        Reserves(state, seat).GroupBy(m => state.Setup!.ProfileOf(m.Id)!.BaseRadius).Any(g => Points(state, seat, g.First()).Any());
+        Reserves(state, seat).GroupBy(m => state.Setup!.ProfileOf(m.Id)! is var p ? (p.BaseRadius, p.FarRadius) : default).Any(g => Points(state, seat, g.First()).Any());
 
     // Who sets up the next reinforcement of this Turn's wave; null when the wave is over.
     public static Seat? NextReinforcer(MatchState state)

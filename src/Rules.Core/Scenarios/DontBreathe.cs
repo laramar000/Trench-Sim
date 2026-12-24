@@ -71,7 +71,7 @@ public static class DontBreathe
 
     // The model's base is within reach of the piece (from the base edge to the piece).
     public static bool Near(MatchState state, ModelState model, TerrainBlock piece, Length reach) =>
-        Board.BodyOf(state, model) is { } body && piece.Footprint.CircleTouches(body.Centre, body.Radius + reach);
+        Board.BodyOf(state, model) is { } body && piece.Footprint.Within(body, reach);
 
     // Who controls the Bunker: more friendly models within 1" of it than enemy models; null on a tie.
     public static Seat? Controller(MatchState state, TerrainBlock bunker)
@@ -96,12 +96,12 @@ public static class DontBreathe
 
     // The models on the table within 6" of the cloud's centre (from the base edge), in id order.
     public static ImmutableArray<ModelId> InGas(MatchState state, Point2 cloud) =>
-        [.. Board.OnTable(state).Where(m => Board.BodyOf(state, m) is { } body && ExactMath.Near(body.Centre, cloud, body.Radius + GasReach, strict: false))
+        [.. Board.OnTable(state).Where(m => Board.BodyOf(state, m) is { } body && Measure.PlanNear(body, cloud, GasReach, strict: false))
             .Select(m => m.Id).OrderBy(id => id.Value, StringComparer.Ordinal)];
 
     // The model's base is within 6" of some Gas Cloud's centre.
     public static bool Breathes(MatchState state, ModelState model) =>
-        Board.BodyOf(state, model) is { } body && state.GasClouds.Any(c => ExactMath.Near(body.Centre, c.At, body.Radius + GasReach, strict: false));
+        Board.BodyOf(state, model) is { } body && state.GasClouds.Any(c => Measure.PlanNear(body, c.At, GasReach, strict: false));
 
     // The Gas Mine Placement Area and the defender's zone, or null before the roles are set.
     public static (Rect Area, Rect Zone)? MineAreas(MatchState state)
@@ -154,7 +154,7 @@ public static class DontBreathe
 
     // The models on the table within 3" of the point (from the base edge), in id order.
     public static ImmutableArray<ModelId> InBlast(MatchState state, Point2 at) =>
-        [.. Board.OnTable(state).Where(m => Board.BodyOf(state, m) is { } body && ExactMath.Near(body.Centre, at, body.Radius + ExplosionReach, strict: false))
+        [.. Board.OnTable(state).Where(m => Board.BodyOf(state, m) is { } body && Measure.PlanNear(body, at, ExplosionReach, strict: false))
             .Select(m => m.Id).OrderBy(id => id.Value, StringComparer.Ordinal)];
 
     // The models on the table within 3" of the Bunker piece (from the base edge), in id order.
@@ -182,23 +182,23 @@ public static class DontBreathe
         double dx = body.Centre.X.Thousandths - from.X.Thousandths, dy = body.Centre.Y.Thousandths - from.Y.Thousandths;
         var length = Math.Sqrt(dx * dx + dy * dy);
         (dx, dy) = length < 1 ? (1d, 0d) : (dx / length, dy / length);
-        var r = body.Radius;
         // U197: a model under a bridge or beside one is pushed below it, one on the deck stops at its long sides.
         var below = Bridges.Any(field) && body.Rise == Length.Zero;
         var decked = Bridges.Any(field) && !below;
         var whole = field;
         field = below ? Bridges.Below(field) : field;
         var others = Board.AllBodies(state, model.Id).Where(o => Measure.SameLevel(o, body)).ToList();
-        var start = field.Terrain.Where(t => t.Footprint.CircleOverlaps(body.Centre, r)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+        var start = field.Terrain.Where(t => t.Footprint.Overlaps(body)).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
         Point2? last = null;
         var total = (long)inches * Length.Inch.Thousandths;
         for (var d = Step; d <= total; d += Step)
         {
             var at = new Point2(Length.FromThousandths(body.Centre.X.Thousandths + (long)Math.Round(dx * d)), Length.FromThousandths(body.Centre.Y.Thousandths + (long)Math.Round(dy * d)));
-            var onTable = at.X.Thousandths - r.Thousandths >= 0 && at.Y.Thousandths - r.Thousandths >= 0
-                && at.X.Thousandths + r.Thousandths <= field.Width.Thousandths && at.Y.Thousandths + r.Thousandths <= field.Height.Thousandths;
-            if (!onTable || decked && Bridges.LeavesDeckBySide(whole, [body.Centre, at]) || others.Any(o => ExactMath.Near(o.Centre, at, o.Radius + r, strict: true))
-                || field.Terrain.Any(t => !start.Contains(t.Id) && (!t.IsWalkable || t.IsTower || t.IsPlatform || t.IsTrench) && t.Footprint.CircleOverlaps(at, r)))
+            var there = body.At(at);
+            var box = there.Box;
+            var onTable = box.MinX >= Length.Zero && box.MinY >= Length.Zero && box.MaxX <= field.Width && box.MaxY <= field.Height;
+            if (!onTable || decked && Bridges.LeavesDeckBySide(whole, [body.Centre, at]) || others.Any(o => Measure.PlanOverlap(o, there))
+                || field.Terrain.Any(t => !start.Contains(t.Id) && (!t.IsWalkable || t.IsTower || t.IsPlatform || t.IsTrench) && t.Footprint.Overlaps(there)))
             {
                 break;
             }
@@ -265,7 +265,7 @@ public static class DontBreathe
         {
             return "The Gas Cloud is not in the attacker's Line of Sight.";
         }
-        return ExactMath.Near(from.Centre, cloud.At, from.Radius + Board.RangeOf(state, profile), strict: false) ? null : "The Gas Cloud is beyond the weapon's range.";
+        return Measure.PlanNear(from, cloud.At, Board.RangeOf(state, profile), strict: false) ? null : "The Gas Cloud is beyond the weapon's range.";
     }
 
     // The net DICE of a shot at a Gas Cloud: the model's and weapon's own DICE, -1 at Long Range (a marker has no cover).
@@ -274,7 +274,7 @@ public static class DontBreathe
         var profile = Reducer.Elemental(state, attacker.Id, AttackKind.Ranged, weapon);
         var cloud = state.GasClouds.First(c => c.Id == cloudId);
         var from = Board.BodyOf(state, attacker)!;
-        var longRange = !ExactMath.Near(from.Centre, cloud.At, from.Radius + Length.FromThousandths(Board.RangeOf(state, profile).Thousandths / 2), strict: false);
+        var longRange = !Measure.PlanNear(from, cloud.At, Length.FromThousandths(Board.RangeOf(state, profile).Thousandths / 2), strict: false);
         return Dice.AttackDice.OwnDice(profile, AttackKind.Ranged) - (longRange ? 1 : 0);
     }
 
