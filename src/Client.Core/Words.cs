@@ -37,7 +37,7 @@ public static class Words
         DecisionKind.ChooseAttacker => "choose who attacks",
         DecisionKind.ChooseFirstActivation => "choose who activates first",
         DecisionKind.ChooseMoraleOrder => "choose which warband takes its Morale Check first",
-        DecisionKind.FailedMorale => "choose what a failed Morale Check means (become Shaken, or Sound Retreat)",
+        DecisionKind.FailedMorale => "answer your failed Morale Check",
         DecisionKind.SpendMarkersOnSuccessRoll => "spend Blood Markers against the Success Roll, or none",
         DecisionKind.SpendMarkersOnInjuryRoll => "spend Blood Markers for the Injury Roll, or none",
         DecisionKind.FreeFight => "attack the retreating model with each engaged model, or decline",
@@ -93,7 +93,7 @@ public static class Words
 
     public static string MoraleChoice(MoraleFailureChoice choice) => choice switch
     {
-        MoraleFailureChoice.BecomeShaken => "become Shaken",
+        MoraleFailureChoice.BecomeShaken => "Become Shaken",
         MoraleFailureChoice.SoundRetreat => "Sound Retreat (the warband flees)",
         _ => choice.ToString(),
     };

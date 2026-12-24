@@ -345,7 +345,6 @@ public sealed class Interaction
             else
             {
                 Clear();
-                Notice = "The match moved on, so the preview was cleared.";
             }
         }
         if (seat is { } placer && state.Pending is { Kind: DecisionKind.PlaceTerrain } place && place.Seat == placer)

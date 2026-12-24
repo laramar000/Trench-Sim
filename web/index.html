@@ -37,7 +37,7 @@
   #card { max-height: 46vh; overflow-y: auto; } #card div { margin: 1px 0; } #card .head { color: #f0d89a; font-weight: 600; }
   #unittab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: rgba(20, 17, 13, 0.82); } #unittab .red { color: #ff8a80; }
   /* The connection icon (top left) and its details card. */
-  #signal { position: fixed; left: 8px; top: 8px; width: 36px; height: 36px; padding: 0; display: none; place-items: center; z-index: 4; } body:not(.menu).playing #signal { display: grid; }
+  #signal { position: fixed; left: 8px; top: 8px; width: 36px; height: 36px; padding: 0; display: none; place-items: center; z-index: 4; } body:not(.menu).playing.online #signal { display: grid; }
   #signal svg { width: 22px; height: 22px; } #signal .bar { fill: #7dff8f; } #signal .bar.off { fill: #4a4234; } #signal.warn .bar { fill: #f0d060; } #signal.warn .bar.off { fill: #4a4234; } #signal .cross { stroke: #ff8a80; stroke-width: 2.4; fill: none; stroke-linecap: round; }
   #signalcard { left: 8px; top: 50px; max-width: 340px; border: 1px solid #5a4d38; z-index: 4; } #signalcard div { margin: 3px 0; } #signalcard .word { font-weight: 600; color: #f0d89a; }
   /* The Menu: a drawer in the log's place (only one of the Menu, the log, the key sheet and the scenario card is open at a time). */

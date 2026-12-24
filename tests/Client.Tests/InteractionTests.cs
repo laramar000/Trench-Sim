@@ -477,7 +477,7 @@ public class InteractionTests
         Assert.True(interaction.Start(InteractionMode.Shoot));
         interaction.Update(later, seat);
         Assert.Equal(InteractionMode.None, interaction.Mode);
-        Assert.Equal("The match moved on, so the preview was cleared.", interaction.Notice);
+        Assert.Null(interaction.Notice);
     }
 
     [Fact]

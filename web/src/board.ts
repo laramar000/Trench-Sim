@@ -279,6 +279,8 @@ export class Board {
     // Stand just far enough back that the whole table is in the picture, clear of the top bar, at any window shape.
     const lean = this.topDown ? 0.01 / (reach * 1.5) : 0.9;
     const corners = [0, scene.width].flatMap((x) => [0, scene.depth].map((z) => new THREE.Vector3(x, 0, z)));
+    // Towers, banks and wagons stand above the table: their tops belong in the picture too.
+    for (const { area, height } of scene.terrain) if (height > 3) for (const x of [area.x0, area.x1]) corners.push(new THREE.Vector3(x, height, area.y0), new THREE.Vector3(x, height, area.y1));
     const target = new THREE.Vector3(cx, 0, cz), away = new THREE.Vector3(dx * lean, 1, dz * lean).normalize();
     const look = (dist: number): { min: number; max: number; wide: number } => {
       this.camera.position.copy(target).addScaledVector(away, dist);
