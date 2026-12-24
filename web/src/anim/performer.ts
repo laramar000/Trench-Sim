@@ -63,7 +63,7 @@ export class Performer {
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0 }, walk: null, going: null, feat: null, turning: null, lunge: null,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0 }, walk: null, going: null, feat: null, turning: null, lunge: null, stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null,
     };

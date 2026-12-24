@@ -7,7 +7,7 @@ import { across, type Clip, type Pose, type Side } from './pose';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
-import { aimed, lob } from './clips/shoot';
+import { aimed, drawn, load, lob } from './clips/shoot';
 import { blow } from './clips/strike';
 import { breathe } from './clips/walk';
 
@@ -21,7 +21,7 @@ export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn
 export type Lay = (under: Pose, body: Mover) => Pose;
 
 interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null }
-const CLIPS = { shoot: aimed, strike: blow, throw: lob } satisfies Record<string, (build: Build) => Clip>;
+const CLIPS = { shoot: aimed, strike: blow, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
 
 export class Mover {
   readonly profile: Profile;
@@ -63,11 +63,11 @@ export class Mover {
 
   /** How it steps, in its own units: whether it does at all, where each foot is set under the body (the hands too, on all
    *  fours), how far the body passes over a foot that is down, how high a foot is picked up and how far its heel comes up. */
-  gait(run: number): { floats: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; lift: number; heel: number } {
+  gait(run: number): { floats: boolean; kneels: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; lift: number; heel: number } {
     const b = this.b, k = b.stride ?? 1, fours = b.gait === 'fours', L = this.build.leg, rest = [this.soles[0].ankle.clone(), this.soles[1].ankle.clone()];
     const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.02 * L); });
     if (fours) { const mid = (rest[0].z + rest[1].z) / 2; under.forEach((u) => { u.z = mid; }); for (const j of [J.HandL, J.HandR]) { const h = this.R(j); rest.push(h); under.push(V(h.x, 0, (this.R(J.HandL).z + this.R(J.HandR).z) / 2)); } }
-    return { floats: this.floats, rest, under, hold: L * (0.74 + 0.08 * run) * (fours ? 0.7 : Math.pow(k, 0.5)), lift: L * (0.16 + 0.26 * run) * Math.pow(k, 1.3), heel: (48 + 28 * run) * Math.sqrt(k) };
+    return { floats: this.floats, kneels: Math.min(this.R(J.KneeL).y, this.R(J.KneeR).y) < L * 0.3, rest, under, hold: L * (0.74 + 0.08 * run) * (fours ? 0.7 : Math.pow(k, 0.5)), lift: L * (0.16 + 0.26 * run) * Math.pow(k, 1.3), heel: (48 + 28 * run) * Math.sqrt(k) };
   }
   get floats(): boolean { return this.b.gait === 'float'; }
 
@@ -94,7 +94,20 @@ export class Mover {
   muzzle(): THREE.Vector3 | null {
     const side = aimSide(this.b), axis = this.build.axis[side];
     if (!axis || !this.gun) return null;
-    return this.rig.carried(side === 0 ? J.HandL : J.HandR, this.R(side === 0 ? J.HandL : J.HandR).add(axis.dir.clone().multiplyScalar(axis.front)));
+    return this.rig.carried(side === 0 ? J.HandL : J.HandR, axis.tip.clone());
+  }
+  /** Which way the aimed gun points now, in the world, and where its breech is (null: no gun held). */
+  barrel(): { way: THREE.Vector3; breech: THREE.Vector3 } | null {
+    const side = aimSide(this.b), axis = this.build.axis[side], j = side === 0 ? J.HandL : J.HandR;
+    if (!axis || !this.gun) return null;
+    const breech = this.rig.carried(j, this.R(j));
+    return { way: this.rig.carried(j, this.R(j).add(axis.dir)).sub(breech).normalize(), breech };
+  }
+
+  /** A hand and the way its forearm points, now, in the world. */
+  pointing(side: Side): { at: THREE.Vector3; way: THREE.Vector3 } {
+    const [e, h] = side === 0 ? [J.ElbowL, J.HandL] : [J.ElbowR, J.HandR], at = this.rig.carried(e, this.R(h)), elbow = this.rig.carried(e, this.R(e));
+    return { at, way: at.clone().sub(elbow).normalize() };
   }
 
   /** The hand that throws, now, in the world. */
@@ -158,11 +171,18 @@ export class Mover {
       const lower = arc(rh.clone().sub(re).applyQuaternion(upper), end.clone().sub(elbow)).multiply(upper);
       rig.put(a, upper, from); rig.put(e, lower, elbow); rig.put(h, item ?? lower, itemAt ?? end);
     };
+    // A hand let go of its hold for a moment (to a bolt, a pouch, the breech): the weapon stays where it is.
+    const from = [at[0].clone(), at[1].clone()];
+    if (p.loose) for (const i of [0, 1] as Side[]) {
+      const l = p.loose[i], hip = R(i === 0 ? J.HipL : J.HipR), pouch = byHip(V(hip.x * 1.25, hip.y + this.build.leg * 0.14, hip.z + this.build.leg * 0.2));
+      at[i].lerp(from[across(i)], l.to).lerp(pouch, l.belt).add(l.p);
+    }
+    const kept = (i: Side) => (p.loose && !b.bare ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
-    const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(at[lead]) : null;
+    const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;
     const item = (i: Side) => (b.bare ? null : held[i]);
-    limb(J.ShoulderL, J.ElbowL, J.HandL, shoulders[0], at[0], chestQ, item(0), off === 0 ? other : null);
-    limb(J.ShoulderR, J.ElbowR, J.HandR, shoulders[1], at[1], chestQ, item(1), off === 1 ? other : null);
+    limb(J.ShoulderL, J.ElbowL, J.HandL, shoulders[0], at[0], chestQ, item(0), off === 0 ? other ?? kept(0) : kept(0));
+    limb(J.ShoulderR, J.ElbowR, J.HandR, shoulders[1], at[1], chestQ, item(1), off === 1 ? other ?? kept(1) : kept(1));
     const knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
     for (const i of [0, 1] as Side[]) {
       const [h, n, f] = i === 0 ? [J.HipL, J.KneeL, J.FootL] : [J.HipR, J.KneeR, J.FootR], sole = this.soles[i], from = byHip(R(h));

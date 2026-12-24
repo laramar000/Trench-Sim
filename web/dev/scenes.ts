@@ -47,6 +47,8 @@ const charge = (inches: number, reached = true): Staged => {
     ...(reached ? [{ ...base, kind: 'Lunge', start: 0.15 + s, seconds: 0.25 }, { ...base, kind: 'Impact', start: 0.27 + s, seconds: 0.5, model: 'b', other: 'a' }, { ...base, kind: 'Flinch', start: 0.27 + s, seconds: 0.2, model: 'b', other: 'a' }] : [])], length: s + 0.7 };
 };
 
+const fired = (weapon: string, hit: boolean): Staged => ({ b: { y: 5 }, length: 1.3, beats: [turn(0), ...shot(0.35, hit), { ...base, kind: hit ? 'HitPuff' : 'DirtPuff', start: 0.51, seconds: hit ? 0.7 : 0.9, model: 'b', other: 'a', hit }].map((x) => ({ ...x, weapon })) });
+
 export const SCENES: Record<string, () => Staged> = {
   idle: () => ({ b: { y: 60 }, beats: [], length: 16 }),
   turn90: () => ({ b: { x: 6, y: 0 }, beats: [turn(0.05)], length: 0.3 }),
@@ -101,4 +103,10 @@ export const SCENES: Record<string, () => Staged> = {
   fallrise: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.6, then: { at: 0.7, beats: [{ ...base, kind: 'Rise', start: 0.05, seconds: 0.75, other: null }], length: 0.8 } }),
   falldies: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(1, 0, 0.9) }], length: 1.4, then: { at: 0.7, a: { lying: true, fallen: true }, beats: [{ ...hurt('Casualty', 0.05, 0.5, 0), hit: false, impact: push(0, -1, 0.5) }], length: 0.55 } }),
   walkcut: () => ({ ...walk([at(6)]), then: { at: 0.3, a: { y: 6 }, beats: [], length: 0, cut: true } }),
+  // The ranged group: every class of weapon as the page plays it (a turn, a moment to steady, the shot), aiming and loading.
+  ...Object.fromEntries(['Pistol', 'Rifle', 'Automatic', 'Shotgun', 'Heavy', 'Launcher'].flatMap((weapon) => [true, false].map((hit) => [`${hit ? 'fire' : 'miss'}${weapon.toLowerCase()}`, () => fired(weapon, hit)]))),
+  jet: () => ({ b: { y: 5 }, beats: [turn(0), { ...base, kind: 'MuzzleFlash', start: 0.35, seconds: 0.08, weapon: 'Flamethrower' }, { ...base, kind: 'Flame', start: 0.35, seconds: 0.35, weapon: 'Flamethrower' }, { ...base, kind: 'HitPuff', start: 0.7, seconds: 0.7, model: 'b', other: 'a', weapon: 'Flamethrower' }], length: 1.5 }),
+  aim: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Brace', start: 0.05, seconds: 0.5, other: null, act: 'Aim' }], length: 1.3 }),
+  reload: () => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Brace', start: 0.05, seconds: 0.7, other: null, act: 'Reload', weapon: 'Rifle' }], length: 1.15 }),
+  lob: () => ({ b: { y: 5 }, beats: [turn(0), { ...base, kind: 'Lob', start: 0.35, seconds: 0.45, weapon: 'Grenade' }, { ...base, kind: 'Explosion', start: 0.85, seconds: 0.9, at: at(5), size: 2 }], length: 1.5 }),
 };

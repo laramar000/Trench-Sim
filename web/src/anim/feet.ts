@@ -66,6 +66,6 @@ export function feetOf(f: Frame): Foot[] | null {
       const share = leads ? 1 : 0.5, out = { x: own.x + lunge.dx * share, z: own.z + lunge.dz * share, yaw: own.yaw };
       return { ...(lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.5) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.45)), h: f.up };
     }
-    return { ...own, lift: 0, pitch: 0, flat: 0 };
+    return { ...own, lift: 0, pitch: 0, flat: g.kneels || i > 1 ? 0 : f.stance };
   });
 }

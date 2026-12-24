@@ -10,7 +10,10 @@ export const out = (side: Side) => (side === 0 ? 1 : -1);
 export const across = (side: Side): Side => (side === 0 ? 1 : 0);
 
 export interface Hold { p: THREE.Vector3; q: THREE.Quaternion }
-export interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold] }
+/** A hand off its hold while the weapon stays where it is: moved by p (skeleton space), a share of the way to the pouch at its own
+ *  hip, and a share of the way to the other hand. */
+export interface Loose { p: THREE.Vector3; belt: number; to: number }
+export interface Pose { hip: THREE.Vector3; hipQ: THREE.Quaternion; chestQ: THREE.Quaternion; headQ: THREE.Quaternion; hand: [Hold, Hold]; loose?: [Loose, Loose] }
 
 export const rest = (): Pose => ({ hip: V(), hipQ: Q(), chestQ: Q(), headQ: Q(), hand: [{ p: V(), q: Q() }, { p: V(), q: Q() }] });
 
@@ -21,14 +24,16 @@ export function mix(a: Pose, b: Pose, w: number, low = w): Pose {
   const hold = (i: Side): Hold => ({ p: a.hand[i].p.clone().lerp(b.hand[i].p, w), q: a.hand[i].q.clone().slerp(b.hand[i].q, w) });
   return {
     hip: a.hip.clone().lerp(b.hip, low), hipQ: a.hipQ.clone().slerp(b.hipQ, low), chestQ: a.chestQ.clone().slerp(b.chestQ, w), headQ: a.headQ.clone().slerp(b.headQ, w),
-    hand: [hold(0), hold(1)],
+    hand: [hold(0), hold(1)], ...((a.loose || b.loose) && { loose: [loosed(a, b, 0, w), loosed(a, b, 1, w)] as [Loose, Loose] }),
   };
 }
+const held = { p: V(), belt: 0, to: 0 };
+const loosed = (a: Pose, b: Pose, i: Side, w: number): Loose => { const x = a.loose?.[i] ?? held, y = b.loose?.[i] ?? held; return { p: x.p.clone().lerp(y.p, w), belt: x.belt + (y.belt - x.belt) * w, to: x.to + (y.to - x.to) * w }; };
 
 /** A pose with another's differences laid on top (small ones: a breath, a jolt). */
 export function add(a: Pose, b: Pose): Pose {
   const hold = (i: Side): Hold => ({ p: a.hand[i].p.clone().add(b.hand[i].p), q: a.hand[i].q.clone().multiply(b.hand[i].q) });
-  return { hip: a.hip.clone().add(b.hip), hipQ: a.hipQ.clone().multiply(b.hipQ), chestQ: a.chestQ.clone().multiply(b.chestQ), headQ: a.headQ.clone().multiply(b.headQ), hand: [hold(0), hold(1)] };
+  return { hip: a.hip.clone().add(b.hip), hipQ: a.hipQ.clone().multiply(b.hipQ), chestQ: a.chestQ.clone().multiply(b.chestQ), headQ: a.headQ.clone().multiply(b.headQ), hand: [hold(0), hold(1)], loose: a.loose };
 }
 
 /** Keyed poses. */

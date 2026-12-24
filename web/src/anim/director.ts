@@ -18,6 +18,8 @@ const RULES: Record<string, Rule> = {
   Flinch: ['flinch'],
   Wound: ['flinch'],
   Brace: ['brace'],
+  'Brace:Aim': ['aim'],
+  'Brace:Reload': ['reload'],
   DigIn: ['digIn'],
   Rally: ['rally'],
   Reach: ['reach'],

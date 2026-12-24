@@ -11,7 +11,7 @@ import type { Carriage } from './profile';
 /** A foot as sculpted: the ankle, the turn that sets it flat on its sole, the way its toes point, and the ball's distance. */
 export interface Sole { ankle: THREE.Vector3; flat: THREE.Quaternion; toe: THREE.Vector3; ball: number; high: number }
 /** Where a held weapon points at rest, and how far it runs behind and ahead of the hand. */
-export interface Axis { dir: THREE.Vector3; back: number; front: number }
+export interface Axis { dir: THREE.Vector3; back: number; front: number; /** The muzzle, at rest (short of a bayonet). */ tip: THREE.Vector3 }
 
 /** The files bind each point to its nearest bones, so where a hand rests by the body a patch of tunic or skirt is bound to that
  *  forearm and would be dragged along when the arm moves. Such patches (they lie to one side of the forearm; a sleeve goes
@@ -218,6 +218,14 @@ export function holdWeapons(figure: THREE.Object3D, name: string, hands: [THREE.
     const lead = s === (b.strike ?? 1);   // the notes on the axis are about the weapon a blow is struck with
     if (lead && b.dir) { dir.set(...b.dir).normalize(); }
     else if ((-back > front) !== (lead && !!b.flip)) { dir.negate(); [back, front] = [-front, -back]; }
-    return { dir, back, front };
+    // The muzzle: the middle of the far end; a thin point far out before anything else is a bayonet, and the barrel ends behind it.
+    const reach = (x: THREE.Vector3) => x.clone().sub(hands[s]).dot(dir), long = front - back;
+    const end = (from: number) => { const slab = all.filter((x) => reach(x) <= from + 1e-6 && reach(x) > from - long * 0.055); return { slab, mid: slab.reduce((a, x) => a.add(x), V()).divideScalar(Math.max(1, slab.length)) }; };
+    let tip = end(front);
+    if (long > 0.4 && Math.max(...tip.slab.map((x) => x.clone().sub(tip.mid).projectOnPlane(dir).length())) < 0.007) {
+      const rest = all.map(reach).filter((d) => d < front - long * 0.06);
+      if (rest.length > 0) tip = end(Math.max(...rest));
+    }
+    return { dir, back, front, tip: tip.mid };
   });
 }

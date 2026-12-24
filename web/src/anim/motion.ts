@@ -37,6 +37,8 @@ export interface Playing {
   yaw0?: number;
   /** The way it faces once it has turned. */
   yaw1?: number;
+  /** How far up its target is from it (radians), once it takes aim. */
+  rise?: number;
   /** The fall it plays or lies in (frames x 15 joints x 3). */
   frames?: number[] | null;
 }
@@ -51,6 +53,8 @@ export interface Frame {
   /** Knocks added up, and the hardest one. */
   knock: { x: number; y: number; pitch: number; most: number; steepest: number };
   walk: Walk | null; going: Going | null; feat: Feat | null; turning: { from: number; to: number; p: number } | null; lunge: { dx: number; dz: number; p: number } | null;
+  /** How firmly its feet are set to fire or throw (0..1). */
+  stance: number;
   /** 0 upright, 1 lying; and the motion that laid it down or raises it (null: it already lay so). */
   limp: number; body: Playing | null;
 }
