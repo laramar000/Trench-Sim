@@ -180,7 +180,7 @@ export class Mover {
       const wide = p.loose?.[a === J.ShoulderL ? 0 : 1].out ?? 0;
       if (wide > 0) bend.normalize().lerp(V(a === J.ShoulderL ? 0.8 : -0.8, -0.6, -0.1).applyQuaternion(base), wide);
       // (A foreleg that is drawn up folds out and down, never over the back.)
-      const folded = fours && (a === J.ShoulderL || a === J.ShoulderR) ? smooth((0.82 - d / (l1 + l2)) / 0.25) : 0;
+      const folded = fours && (a === J.ShoulderL || a === J.ShoulderR) ? smooth((0.8 - d / (l1 + l2)) / 0.45) : 0;
       if (folded > 0) bend.normalize().lerp(V(a === J.ShoulderL ? 0.7 : -0.7, -0.6, -0.5), folded);
       bend.addScaledVector(dir, -bend.dot(dir));
       if (bend.lengthSq() < 1e-6) { bend.set(0, 0, h === J.FootL || h === J.FootR ? 1 : -1).addScaledVector(dir, h === J.FootL || h === J.FootR ? -dir.z : dir.z); }

@@ -179,7 +179,7 @@ function skins(): Skin[] {
     const at = place(mesh, Array.from({ length: n }, () => new THREE.Vector3())), rest = new Float32Array(ends.length / 2);
     for (let i = 0; i < rest.length; i++) rest[i] = at[ends[i * 2]].distanceTo(at[ends[i * 2 + 1]]);
     const feet: [number[], number[]] = [[], []], name = mesh.name + '/' + (mesh.parent?.name ?? '');
-    if (/Body/.test(name)) for (const s of [0, 1]) at.forEach((p, i) => { const j = (J.FootL + s) * 3; if (p.y < unit.standing + 0.06 + 0.035 * unit.tall && Math.hypot(p.x - joints[j], p.z - joints[j + 2]) < 0.16 * unit.tall) feet[s].push(i); });
+    if (/Body/.test(name)) for (const s of [0, 1]) at.forEach((p, i) => { const j = (J.FootL + s) * 3; if (p.y < unit.standing + 0.06 + 0.035 * unit.tall && Math.hypot(p.x - joints[j], p.z - joints[j + 2]) < Math.min(0.16 * unit.tall, Math.hypot(p.x - joints[(J.FootR - s) * 3], p.z - joints[(J.FootR - s) * 3 + 2]))) feet[s].push(i); });
     list.push({ mesh, name, ends: Uint32Array.from(ends), rest, at, feet });
   });
   return list;
