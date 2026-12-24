@@ -25,6 +25,7 @@ export function breathe(build: Build, phase: number): Pose {
   const t = phase / 1.5, float = b.gait === 'float', fours = b.gait === 'fours';
   // In: quicker; out: slower, with a rest at the bottom.
   const breath = Math.sin(phase + 0.35 * Math.cos(phase)), side = wander(t, 6.3, 1, 0.3), look = wander(t, 4.7, 2, 0.17), nod = wander(t, 7.9, 3, 0.2);
+  if (b.wheels) { p.chestQ.copy(turn(-0.6 * breath, 0.8 * look, 0)); return p; }   // (iron: it only throbs)
   if (float) {
     p.hip.set(0.02 * leg * Math.sin(t * 0.7), 0.045 * leg * Math.sin(t * 1.15), 0.02 * leg * Math.sin(t * 0.53 + 1));
     p.hipQ.copy(turn(1.2 * Math.sin(t * 0.8 + 1), 2.5 * side, 1.6 * Math.sin(t * 0.7 + 0.6)));
@@ -57,6 +58,12 @@ export function breathe(build: Build, phase: number): Pose {
 export function stride(build: Build, { phase, run, flight, push, bank, look }: Walk): Pose {
   const { R, axis, arm, style, b } = build, p = rest(), k = b.stride ?? 1, s = Math.sin(phase), c = Math.cos(phase), DEG = 180 / Math.PI, L = build.leg;
   const roll = bank * DEG;
+  if (b.wheels) {
+    // It rocks back as it sets off and forward as it stops, and jolts over the ground.
+    p.hipQ.copy(turn(-2.5 * push + 0.5 * Math.sin(phase * 2.3), 0, 0.7 * Math.sin(phase * 1.7) - roll * 0.15)); p.chestQ.copy(turn(-1.2 * push, 0, 0.5 * Math.sin(phase * 1.7 - 0.8)));
+    p.hip.y = 0.008 * L * Math.abs(Math.sin(phase * 1.7));
+    return p;
+  }
   if (b.gait === 'float') {
     // It is drawn along: the skirts trail, the head comes last out of a stop.
     const tilt = 5 + 6 * run + 9 * push;

@@ -15,6 +15,8 @@ export type Shot = 'shoulder' | 'hip' | 'arm' | 'cast' | 'none';
 export interface Carriage {
   /** Goes on all fours, or glides without steps. */
   gait?: 'fours' | 'float';
+  /** Rolls: it goes like one that glides, but heavy and level. */
+  wheels?: boolean;
   /** Share of the ordinary stride (long robes, short legs) and of a blow's reach. */
   stride?: number; swing?: number;
   /** The hand that leads a blow and the one that aims (the right unless said). */
@@ -48,7 +50,7 @@ const BODIES = {
   shuffling: { stride: 0.5 },
   beast: { gait: 'fours', bare: true },
   floating: { gait: 'float' },
-  engine: { swing: 0.7 },
+  engine: { gait: 'float', wheels: true, swing: 0.7 },
 } satisfies Record<string, Carriage>;
 
 const HOLDS = {
