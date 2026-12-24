@@ -143,6 +143,8 @@ public enum ActionsTaken : long
     SetBarricade = 1L << 52, // U216
     PlaceAltar = 1L << 53,   // U217
     Gluttony = 1L << 55,     // U220
+    FoughtFirst = 1L << 56,  // U222: an Annihilator's Fight with its first Melee Weapon, with its second
+    FoughtSecond = 1L << 57,
     SetOff = 1L << 54,       // U218: no ACTION, but something the model has done
 }
 

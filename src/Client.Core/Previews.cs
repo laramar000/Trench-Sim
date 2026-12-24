@@ -755,7 +755,7 @@ public static class Previews
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Grind to Dust ACTION can be taken only once per activation.", RefActions);
         }
-        if (!action && next is null && state.Actions.HasFlag(ActionsTaken.Fight))
+        if (!action && next is null && ActionLimits.FightTaken(state, id, weapon))
         {
             return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
         }

@@ -159,4 +159,7 @@ public enum Perks : long
 
     // Uncaring Gluttony (U220): a Cast Spell ACTION, 2 SIN MARKERS: one piece of Equipment of an enemy that has not activated is no more use.
     Gluttonous = 1L << 58,
+
+    // Annihilator (U222): one Fight ACTION with each Melee Weapon in an activation.
+    Annihilates = 1L << 59,
 }

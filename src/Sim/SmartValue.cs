@@ -241,7 +241,7 @@ internal sealed class SmartValue(Seat me)
                 return 0;
             }
         }
-        else if (now && (state.Actions.HasFlag(ActionsTaken.Fight) || (state.Actions.HasFlag(ActionsTaken.Shoot) && !profile.RangedWeaponKeywords.HasFlag(WeaponKeywords.Assault))))
+        else if (now && (ActionLimits.FightTaken(state, model.Id, 0) && (profile.Weapons(AttackKind.Melee) < 2 || ActionLimits.FightTaken(state, model.Id, 1)) || (state.Actions.HasFlag(ActionsTaken.Shoot) && !profile.RangedWeaponKeywords.HasFlag(WeaponKeywords.Assault))))
         {
             return 0;
         }

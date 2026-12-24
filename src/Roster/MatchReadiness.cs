@@ -612,6 +612,7 @@ public static class MatchReadiness
         ["Dignified Conduct"] = ["NoDash"],
         ["Awaited"] = ["Awaited"],
         ["Levitate"] = ["Levitates"],
+        ["Annihilator"] = ["Annihilates"],
     };
 
     // What other models' battlekit and abilities may do with a unit (U209), by its entry's id.
@@ -864,10 +865,6 @@ public static class MatchReadiness
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
             rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
-            if (abilities.Contains("Levitate"))
-            {
-                without.Add($"{who}: Levitate's Falls without an Injury Roll");
-            }
             if (entry.Id.Contains("blind-marksman", StringComparison.Ordinal))
             {
                 perks.Add("Sightless");

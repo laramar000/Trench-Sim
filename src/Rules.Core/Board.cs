@@ -330,7 +330,8 @@ internal static class Board
     // Rules 1.1 (U146): and where it first touches a MINED terrain piece, unless it has NEGATE MINED.
     // U172: and where a jump down of 3" or more lands (a Fall).
     public static System.Collections.Immutable.ImmutableArray<MineStopPoint> MineStops(MatchState state, ModelState mover, IReadOnlyList<Point2> path, bool falls = true) =>
-        ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
+        falls && PerkRules.Has(state, mover.Id, Perks.Levitates) ? MineStops(state, mover, path, falls: false)
+            : ScenarioOf(state) is not { } scenario || (state.Mines.IsEmpty && state.Mined.IsEmpty && !(falls && HasFallHeights(scenario.Battlefield))) || BodyOf(state, mover) is not { } body
             ? []
             : PerkRules.Has(state, mover.Id, Perks.Flying) ? [.. Mines.Stops(scenario.Battlefield, body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls: false).Where(s => s.At == path[^1])]
             : Mines.Stops(Bridges.TableFor(scenario.Battlefield, body, path), body, path, state.Mines, AllBodies(state, mover.Id), MinedPieces(state, scenario, mover), falls && HasFallHeights(scenario.Battlefield));

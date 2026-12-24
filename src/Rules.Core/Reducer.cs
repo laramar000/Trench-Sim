@@ -432,7 +432,7 @@ public static class Reducer
             return after;
         }
         var field = scenario.Battlefield;
-        return Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
+        return !PerkRules.Has(after, moved, Perks.Levitates) && Pits.At(field, to) is { } pit && !pit.Holds(from) ? after with { PitFall = new PitFall(moved, pit.Id, pit.Depth, cause) } : after;
     }
 
     internal static bool HuntLengthOwed(MatchState state) =>
@@ -924,7 +924,7 @@ public static class Reducer
         {
             next.Add(new MeleeAttackSlot(weapon, false));
         }
-        if (!free && profile.Weapons(AttackKind.Melee) == 2)
+        if (!free && profile.Weapons(AttackKind.Melee) == 2 && !profile.Perks.HasFlag(Perks.Annihilates))
         {
             var other = 1 - weapon;
             for (var i = 0; i < profile.MeleeAttacksWith(other); i++)
@@ -3272,7 +3272,8 @@ public static class Reducer
         }
         var moved = TurnRules.WithModel(rest, model with { Position = landing, Under = false });
         var (from, drop) = (ledge.Value.Id, ledge.Value.Height);
-        return drop >= Towers.FallHeight
+        // Rules 1.1 (U221): no Injury Roll for a levitating model's Fall.
+        return drop >= Towers.FallHeight && !PerkRules.Has(state, model.Id, Perks.Levitates)
             ? moved with { LedgeFall = new LedgeFall(model.Id, from, drop, owed.Cause, Board.ScenarioOf(state)!.ObjectiveIds.Contains(from)) }
             : moved;
     }
@@ -4338,7 +4339,7 @@ public static class Reducer
             }
             if (left is null)
             {
-                Require(!state.Actions.HasFlag(ActionsTaken.Fight) && ActionLimits.MeleeExcluded(state, e.Attacker, ActionsTaken.Fight) is null,
+                Require(!ActionLimits.FightTaken(state, e.Attacker, e.Weapon) && ActionLimits.MeleeExcluded(state, e.Attacker, ActionsTaken.Fight) is null,
                     "A Fight ACTION is taken once per activation and not after a Shoot ACTION (unless ASSAULT).");
                 Require(!e.OffHand, "A Fight's first attack is not made with the Off-Hand weapon.");
                 Require(SplitFightRefusal(state, e.Attacker, e.Target, e.Weapon) is null, "After splitting through time the Temporal Assassin fights its second target with the same weapon.");
@@ -4355,7 +4356,7 @@ public static class Reducer
             return state with
             {
                 Split = left is null && state.Split is { Fought: false } first && first.Model == e.Attacker ? first with { Fought = true, Weapon = e.Weapon } : state.Split,
-                Actions = state.Actions | ActionsTaken.Fight,
+                Actions = state.Actions | ActionsTaken.Fight | (owned.Perks.HasFlag(Perks.Annihilates) ? ActionLimits.FightWith(e.Weapon) : ActionsTaken.None),
                 AttacksLeft = rest.IsEmpty ? null : new MeleeAttacksLeft(e.Attacker, false, rest) { Swung = PerkRules.Sweeps(state, e.Attacker, e.Weapon) ? [.. left?.Swung ?? [], e.Target] : left?.Swung ?? [] },
                 InProgress = new RollInProgress(RollStage.FightRoll, e.Attacker, e.Target, bonus, penalty, Kind: AttackKind.Melee, Weapon: e.Weapon, OffHand: e.OffHand),
             };

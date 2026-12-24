@@ -410,7 +410,7 @@ public sealed class SmartBot
         {
             for (var weapon = 0; weapon < Math.Max(1, profile.Weapons(AttackKind.Melee)); weapon++)
             {
-                if (going is null ? !state.Actions.HasFlag(ActionsTaken.Fight) : going.Weapon == weapon)
+                if (going is null ? !ActionLimits.FightTaken(state, model.Id, weapon) : going.Weapon == weapon)
                 {
                     yield return new FightModel(_seat, model.Id, target.Id) { Weapon = weapon };
                 }

@@ -45,6 +45,13 @@ public static class ActionLimits
         : HeavyGun(gun) && (done & HeavyMoves) != 0 ? HeavyText
         : null;
 
+    // Whether the model's Fight ACTION with that Melee Weapon is taken: one Fight in an activation, one with each weapon for an
+    // Annihilator (U222).
+    public static bool FightTaken(MatchState state, ModelId id, int weapon) =>
+        state.Actions.HasFlag(PerkRules.Has(state, id, Perks.Annihilates) ? FightWith(weapon) : ActionsTaken.Fight);
+
+    internal static ActionsTaken FightWith(int weapon) => weapon == 0 ? ActionsTaken.FoughtFirst : ActionsTaken.FoughtSecond;
+
     // Why a Charge or Fight ACTION is excluded by a Shoot ACTION already taken, or null.
     public static string? MeleeExcluded(MatchState state, ModelId id, ActionsTaken action) => MeleeExcluded(state.Actions, Gun(state, id), action);
 

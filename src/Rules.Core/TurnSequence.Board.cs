@@ -669,7 +669,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -702,7 +702,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -800,7 +800,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight))
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon))
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
@@ -1996,7 +1996,7 @@ public static partial class TurnSequence
         }
         else
         {
-            if (state.Actions.HasFlag(ActionsTaken.Fight) || NextFightAttack(state, c.Model) is not null)
+            if (ActionLimits.FightTaken(state, c.Model, c.Weapon) || NextFightAttack(state, c.Model) is not null)
             {
                 return new(ReasonCode.ActionAlreadyTaken, "A Fight ACTION can be taken only once per activation.", RefActions);
             }
