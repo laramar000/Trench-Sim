@@ -21,6 +21,8 @@ import { Animator, type Unit } from './anim/animator';
 import { Weather } from './weather';
 import { weatherOn } from './store';
 import { Rig } from './rig';
+import { loadOf, type Load } from './anim/loadout';
+import { regrip } from './anim/regrip';
 import { Dragon } from './dragon';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
@@ -209,7 +211,7 @@ export class Board {
     if (high === this.high) return;
     this.high = high;
     this.weather.enabled = weatherOn(high);
-    this.figures.clear();
+    this.figures.clear(); this.armoury = null;
     this.look();
     if (this.scene) await this.show(this.scene);
   }
@@ -887,8 +889,9 @@ export class Board {
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;
-    const figure = entry ? await this.figure(entry.file) : null;
-    const tall = (entry?.height ?? 1.1) * FIGURE_SCALE;   // drawn a third larger than true scale so they read from the camera (decoration only; bases and rules are unchanged)
+    const load = entry ? loadOf(entry.file, m.arms) : null, armed = load && await this.armed(load), file = armed ? load!.file : entry?.file;
+    const figure = armed ?? (entry ? await this.figure(entry.file) : null);
+    const tall = ((armed ? load!.height : entry?.height) ?? 1.1) * FIGURE_SCALE;   // drawn a third larger than true scale so they read from the camera (decoration only; bases and rules are unchanged)
     const yaw = this.facing.get(m.id) ?? Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
     // A pivot at the feet, turned to face: tipping the figure backwards inside it lays it on its back where it stood.
     const pivot = new THREE.Group();
@@ -935,7 +938,19 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, fallen: !onTable, hurt: m.bloodMarkers, hidden: !!m.hidden, side: m.seat, shade, base: turned });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, file) : null, fallen: !onTable, hurt: m.bloodMarkers, hidden: !!m.hidden, side: m.seat, shade, base: turned });
+  }
+
+  private armoury: Promise<Map<string, THREE.Mesh> | null> | null = null;
+  /** A figure with the weapons it carries (loadout.ts), made once for each load; null when a file for it does not come. */
+  private armed(load: Load): Promise<THREE.Group | null> {
+    let made = this.figures.get(load.key);
+    if (!made) {
+      this.armoury ??= this.figure('weapons/armoury.glb').then((root) => { const all = new Map<string, THREE.Mesh>(); root?.traverse((o) => { if (o instanceof THREE.Mesh) all.set(o.name, o); }); return root && all; });
+      made = Promise.all([this.figure(load.file), this.armoury]).then(([root, armoury]) => root && armoury && regrip(root, load, armoury));
+      this.figures.set(load.key, made);
+    }
+    return made;
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

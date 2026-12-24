@@ -6,6 +6,7 @@
 //   node tools/web/anim-bench.mjs record  <file.json> [--figures ..] [--motions ..]   every bone of every frame
 //   node tools/web/anim-bench.mjs compare <file.json> [--within 0.002]            the same again, against that recording
 //   node tools/web/anim-bench.mjs cost    [--figures ..] [--motions ..]           milliseconds a posed figure costs a frame
+// --arms sniper-rifle+trench-club gives the figure that kit instead of its file's weapon (web/src/anim/loadout.ts).
 // sheet writes one contact sheet a motion (a row a figure). web/public must be filled (web/scripts/prepare.mjs); the falls need its host.
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -40,7 +41,7 @@ try {
   await page.evaluate(() => window.bench.host());
   const all = await page.evaluate(() => window.bench.scenes);
   const motions = !options.motions || options.motions === 'all' ? all : options.motions.split(',');
-  const load = (name) => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h]) => window.bench.load(f, h), [e.file, e.height]); };
+  const load = (name) => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, options.arms?.split('+') ?? []]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
     const o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no', props: options.props !== 'no' };

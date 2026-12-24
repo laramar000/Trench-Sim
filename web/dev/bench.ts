@@ -5,6 +5,8 @@ import { psxMaterial } from '../src/psx';
 import { Rig, J } from '../src/rig';
 import { Animator, type Unit } from '../src/anim/animator';
 import { loadHost } from '../src/host';
+import { loadOf } from '../src/anim/loadout';
+import { regrip } from '../src/anim/regrip';
 import { SCENES, type Staged } from './scenes';
 
 // The animation bench (tools/web/anim-bench.mjs drives it; not part of the built page): one figure and another, the staged
@@ -32,7 +34,24 @@ const models = new Map<string, Model>();
 let figure: Model, other: Model;
 let next: Staged['then'] | null = null, due = 0, watch: 'a' | 'b' = 'a';
 
-async function model(file: string, height: number): Promise<Model> {
+let armoury: Promise<Map<string, THREE.Mesh>> | null = null;
+/** The weapons by name (client/assets/weapons/armoury.glb). */
+const weapons = (): Promise<Map<string, THREE.Mesh>> => armoury ??= loader.loadAsync('/assets/weapons/armoury.glb').then((gltf) => {
+  const all = new Map<string, THREE.Mesh>();
+  gltf.scene.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = psxMaterial({ texture: (o.material as THREE.MeshStandardMaterial).map, shaded: false }); all.set(o.name, o); } });
+  return all;
+});
+
+/** arms: the kit it carries (ids of the roster); its file's own weapon when that has no models yet. */
+async function model(file: string, height: number, arms: string[] = []): Promise<Model> {
+  const load = loadOf(file, arms);
+  if (load) {
+    const had = models.get(load.key);
+    if (had) return had;
+    const own = await model(load.file, load.height), made = { root: regrip(own.root, load, await weapons()), box: own.box, file: load.file, height: load.height };
+    models.set(load.key, made);
+    return made;
+  }
   const known = models.get(file);
   if (known) return known;
   const root = (await loader.loadAsync(`/assets/${file}`)).scene;
@@ -60,10 +79,10 @@ function make(id: string, { root, box, file, height }: Model, x: number, y: numb
   return { id, group, pivot, copy, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: Rig.of(copy, file), fallen: false };
 }
 
-async function load(file: string, height: number): Promise<{ rigged: boolean; gun: boolean }> {
+async function load(file: string, height: number, arms: string[] = []): Promise<{ rigged: boolean; gun: boolean }> {
   if (unit) { scene.remove(unit.group, target.group); }
   animator.reset();
-  figure = await model(file, height); other = await model('units/rifleman.glb', 1.19);
+  figure = await model(file, height, arms); other = await model('units/rifleman.glb', 1.19);
   unit = make('a', figure, 0, 0, 0);
   target = make('b', other, 0, 6, Math.PI);
   shown = unit.group;

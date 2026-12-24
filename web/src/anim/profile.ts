@@ -121,8 +121,10 @@ const FIGURES: Record<string, Entry> = {
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 
-/** The profile of a figure by its file ("units/rifleman.glb"); one with no line stands and swings like anyone. */
-export function profileOf(file: string): Profile {
-  const name = file.replace(/^.*\//, '').replace(/\.glb$/, ''), e = FIGURES[name];
+/** The profile of a figure by its file ("units/rifleman.glb"); one with no line stands and swings like anyone. held: how it moves with
+ *  the weapons it has been given, in place of what its file holds (loadout.ts). */
+export function profileOf(file: string, held?: Carriage): Profile {
+  const name = file.replace(/^.*\//, '').replace(/(-bare)?\.glb$/, ''), e = FIGURES[name];
+  if (e && held) return { name, known: true, carriage: { ...BODIES[e.body], ...held }, style: STYLES[e.style] };
   return e ? { name, known: true, carriage: { ...BODIES[e.body], ...HOLDS[e.hold], ...e.also }, style: STYLES[e.style] } : { name, known: false, carriage: {}, style: usual };
 }

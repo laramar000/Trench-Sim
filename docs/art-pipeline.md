@@ -262,3 +262,21 @@ when its figure is made.
 about 2 minutes, `FAST=1` for a quick look) and drawn by `web/src/dragon.ts`. It is not a unit: no seat colour, no
 16-bone ragdoll skeleton, its own skeleton with the motions `idle` and `down`. Its iron platform stands 3" up as drawn,
 over the middle of its 120 mm base; a model on the Dragon elsewhere stands on whatever part of it is under its base.
+
+## Weapons: what a model carries is what is drawn
+
+First of its kind, shown for approval: the Blind Marksman with a sniper rifle and club, or a pistol and club.
+
+1. `MatchReadiness` writes each model's weapons and shields into the content as `arms` (catalogue ids), `ContentNames.ArmsOf` reads
+   them and the scene hands them to the page. Display only: the engine, the records and the hashes never see them.
+2. `web/src/anim/loadout.ts` says which model of the armoury each id is, its class, which hand it goes in, what rides the belt, and
+   the stance of the class. A figure not in `READY`, or a weapon not in `KIT`, is drawn as its file has it.
+3. `web/src/anim/regrip.ts` bends the bare figure once into that stance and puts the weapons in its hands; every motion then works
+   from it as from any other figure.
+4. The weapons are one file, `client/assets/weapons/armoury.glb`, built by `tools/art/make_weapons.py` (a minute). Metres; the grip
+   at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
+5. The figure is built with empty hands: `make_figures.py --figure <name>-bare`. Standing upright, arms a little out, the skirt cut
+   for standing, cloaks behind the arms, nothing cut away under a cloak: the arms and legs will move and the back will show.
+
+*A weapon*: a function in `make_weapons.py` and a line in `KIT`. *A figure*: a `BARE` branch in its builder, a line in `READY`, a row in
+`ASSETS.md`. Look at it: `anim-bench.mjs sheet <out> --figures <name> --arms sniper-rifle+trench-club --motions idle,walk,shoot`.

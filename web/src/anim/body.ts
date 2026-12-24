@@ -5,6 +5,7 @@ import type { Foot } from '../gait';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
+import { armedOf, axesOf } from './regrip';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
@@ -32,7 +33,7 @@ export class Mover {
   private readonly chest: THREE.Vector3;
   private readonly arm: [number, number];
   private readonly clips: Map<string, Clip>;
-  private readonly soles: [Sole, Sole];
+  readonly soles: [Sole, Sole];
   readonly skirt: Skirt | null;
   /** What hangs from the weapon on a chain or a cord. */
   readonly dangle: Dangle | null;
@@ -41,7 +42,8 @@ export class Mover {
   private clock = 0;
 
   constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string, space: THREE.Object3D) {
-    this.profile = profileOf(file);
+    const armed = armedOf(figure);   // given other weapons than its file's (regrip.ts)
+    this.profile = profileOf(file, armed?.carriage);
     const { name } = this.profile, b = this.b = this.profile.carriage;
     this.R = (j) => rig.jointRest(j);
     this.chest = rig.chestRest();
@@ -51,10 +53,10 @@ export class Mover {
     let shape: Shape | undefined, first: THREE.BufferGeometry | null = null;
     figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
     if (!shape) {
-      if (name !== 'mechanized-heavy-infantry') freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
+      if (name !== 'mechanized-heavy-infantry' && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
-      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: hangLoose(figure, name) };
+      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? null : hangLoose(figure, name) };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
     this.clips = shape.clips; this.soles = shape.soles;
