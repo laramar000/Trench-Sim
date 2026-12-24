@@ -44,6 +44,8 @@ function drop(m: Playing, t: number, after = 0): number {
 interface Death {
   /** Seconds it is still on its feet: when it dies of it, and when it is only taken Down. */
   lead: number; short: number;
+  /** The same for one in heavy plate, that does not go down at once. */
+  stout?: [number, number];
   pose?: (s: number, t: number, side: 1 | -1, m: Playing, f: Frame) => Lay;
   whole?: (f: Frame, s: number, side: 1 | -1) => void;
   /** How it is thrown when it goes limp. ahead: the way it faces. */
@@ -56,8 +58,9 @@ const SHOT = { knock: 24, pain: 0, clutch: false, flail: 1.1, step: 0, steps: 0 
 const DEATHS: Record<Cause, Death> = {
   // Shot: the part that is hit goes first, and everything after it.
   shot: {
-    lead: 0.11, short: 0.11, shove: (h) => ({ ...h, strength: h.strength * 0.7 }),
-    pose: (s, _, side, m, f) => (under, body) => { const h = m.beat.impact, c = Math.cos(f.yaw), n = Math.sin(f.yaw); return hurt(under, body.build, SHOT, h ? { x: h.dx * c - h.dy * n, z: h.dx * n + h.dy * c } : { x: 0, z: -1 }, side, s * 0.075); },
+    lead: 0.11, short: 0.11, stout: [0.62, 0.42], shove: (h) => ({ ...h, strength: h.strength * 0.7 }),
+    // (Plate rocks with it, stands a moment, and the knees go.)
+    pose: (s0, _, side, m, f) => (under0, body) => { const plate = body.build.b.stout, s = plate ? Math.min(1, s0 / 0.22) * (1 - 0.7 * smooth((s0 - 0.3) / 0.4)) : s0, under = plate ? crumple(under0, body.build, clamp01((s0 - 0.24) / 0.76), side) : under0, h = m.beat.impact, c = Math.cos(f.yaw), n = Math.sin(f.yaw); return hurt(under, body.build, SHOT, h ? { x: h.dx * c - h.dy * n, z: h.dx * n + h.dy * c } : { x: 0, z: -1 }, side, s * 0.075); },
   },
   blade: { lead: 0.62, short: 0.4, pose: (s, _, side) => (under, body) => runThrough(under, body.build, s, side), shove: forward(0.18) },
   // A great weapon does not leave time for anything.
@@ -79,20 +82,20 @@ const DEATHS: Record<Cause, Death> = {
 };
 
 const falling = (d: Death): Motion => {
-  const lead = (m: Playing) => (m.beat.kind === 'Fall' ? d.short : d.lead) * (m.beat.seconds < 0.5 ? 0.5 : 1);
+  const lead = (m: Playing, f: Frame) => { const [long, short] = d.stout && f.unit.rig?.mover.build.b.stout ? d.stout : [d.lead, d.short]; return (m.beat.kind === 'Fall' ? short : long) * (m.beat.seconds < 0.5 ? 0.5 : 1); };
   return {
     layer: 'state', settle: 1.75,
     whole(f, m) {
       if (when(m, f.t) < 0) return;
-      const limp = drop(m, f.t, f.unit.rig ? lead(m) : 0);
+      const limp = drop(m, f.t, f.unit.rig ? lead(m, f) : 0);
       if (limp > 0) {
         const ahead = { dx: Math.sin(f.yaw), dy: Math.cos(f.yaw) };
         m.impact ??= d.shove(m.beat.impact ?? { dx: -ahead.dx, dy: -ahead.dy, strength: 0.5, lift: 0, hit: 0.65 }, ahead);
         f.limp = limp; f.body = m;
-      } else d.whole?.(f, clamp01((f.t - m.beat.t0) * quick(m) / lead(m)), sideOf(m));
+      } else d.whole?.(f, clamp01((f.t - m.beat.t0) * quick(m) / lead(m, f)), sideOf(m));
       if (limp > 0 && d.whole) { f.yaw += sideOf(m) * 1.1; }
     },
-    lay: d.pose && ((m, f) => (under, body) => (f.t < m.beat.t0 ? under : d.pose!(clamp01((f.t - m.beat.t0) * quick(m) / lead(m)), f.t - m.beat.t0, sideOf(m), m, f)(under, body))),
+    lay: d.pose && ((m, f) => (under, body) => (f.t < m.beat.t0 ? under : d.pose!(clamp01((f.t - m.beat.t0) * quick(m) / lead(m, f)), f.t - m.beat.t0, sideOf(m), m, f)(under, body))),
   };
 };
 
