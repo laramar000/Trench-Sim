@@ -132,6 +132,29 @@ blow and the ward on all 32; never watched moving on a real screen, the sounds n
 None is taken out: the ones under 8 are the same motions on figures whose rig or shape does less with them, and without them
 those figures would stand like statues again. Finishing blows are not made.
 
+**States after phase 2** (2026-12-24, graded the same way: ten sample figures, some from a second side; never watched moving on a
+real screen).
+
+| Motion | Was | Now | What still holds it back |
+|---|---|---|---|
+| Standing: breath, weight, looks, by weapon and faction | 7 | 7 | the feet never shift, and it stays quiet at table distance. The Sultanate's bearing has no figure to show it |
+| Standing wounded | none | **8** | bent, weapon low, breathing hard; by BLOOD MARKERS. Floating 7 (its bomb stays raised) |
+| Fall | 6 | **8** | true speed, from the pose and pace it was in; what it holds falls from its hands |
+| Down, waiting | none (lay as dead) | **8** | props itself up, sinks back, works a leg. Beast 7 |
+| Struck, or dying, while Down | was 1 | **8** struck, 7 dying | dying is only a sinking back and a jolt |
+| Getting up | 2 | **8** | on a hand, a knee, a foot; takes up its weapon. Floating 7, beast 7 |
+| Casualty by shot, blade, crush, fire, gas, rite, nothing named, blast | 6 to 7 | **8** | each its own way down. Heavy armour 7 (a heap from most sides), floating 7 |
+| Drop from a height, landed, Down or dead | none | **8** | |
+| Shaken; flight | none | **8** | flight is a cringe turned away: the match ends in that same update, so nobody can be seen to leave |
+| Steadied | none | 7 | a breath drawn and let go; small at table distance |
+| Victory; defeat | none | **8** | the shield's cheer is modest (7) |
+| Ducking from a blast near by | none | **8** | whoever stands within 7" |
+| Looking round at a friend who falls | none | 7 | a turn of head and chest only |
+| Any of these on the walking shrine | none | 5 to 6 | it has nothing to act with: it falls as a wreck and otherwise rocks |
+
+What is under 8 stays: without it the same figures would stand like statues, or the shrine would vanish from its own fall.
+Spirits are what the page has heard since it was opened: after a reload a shaken warband stands as if it were calm.
+
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 
@@ -149,7 +172,7 @@ Faults found besides the looks, and what became of them:
 | A climb or jump snaps to its final height as it starts | fixed: the page gets the ground's height along the path (`PathHeights.cs`) |
 | After a redraw a model faced the way of its whole move, so it never turned before going | fixed: the performer keeps its facing |
 | A charge ended inside the victim | fixed: it steps in only as far as there is room |
-| Falls play with ease in and out over real physics | **open** (phase 2, states) |
+| Falls play with ease in and out over real physics | fixed: true speed |
 | A command sent in the middle of a play cuts it (up to 1.8" of leg jump) | by design: the page never makes a player wait. A short ease could hide it (phase 3) |
 
 Cost: standing 0.01 to 0.05 ms a figure a frame, walking up to 0.14, a fall about 1 with its solving. Resting figures are
@@ -202,7 +225,8 @@ A motion may only show what the server says. "Cue" is the `StageAct` (section 4)
    director.ts     beat + act + weapon  ->  names of motions
    motions/*.ts    the motions, each on one layer (way.ts plans a move: stretches of going, climbing and leaping)
    clips/*.ts      the poses: walk, shoot, strike, ward, react, cast (build.ts measures the figure)
-   performer.ts    one a model: runs its motions, layer over layer, into one pose
+   notice.ts       those near by: who ducks from a blast, who looks round at the fallen; what mood a cue brings
+  performer.ts    one a model: runs its motions, layer over layer, into one pose
    body.ts, skin.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
    profile.ts      who moves how: body and hold; styles.ts a faction's bearing; weapons.ts a weapon class's feel
    fx.ts           flashes, smoke, blood, flying things (../effects.ts makes them)
@@ -228,6 +252,11 @@ Steps are asked for as `tread` on the `Frame`; `feet.ts` plants them, and everyo
 gets `WindUpSeconds` (a great weapon `HeavyWindUpSeconds`) before its lunge (`Choreography.cs`); Fast does not wait. Hits go by
 `Hurt` in `reactions.ts`: knock, pain, clutch, flail and steps for each strength, scaled by the figure's mass (`give`).
 
+**States.** The engine solves the fall (`Ragdoll.cs`) from the joints and speeds it is given; `causeOf` in `motions/states.ts` picks the
+pose that leads into it (`clips/dying.ts`). `clips/lying.ts` makes a few handles of the lying joints, so one who is Down can prop
+himself up, be struck or rise from however he fell. `clips/stand.ts` stands by `Bearing`: wounds, mood and habits.
+`StageAct.Plunge` tells the page of a drop, and holds the game 0.35 s for it.
+
 **Interruption.** Falls start from the joints as they are. `finish()` (a command, a skip) puts everything at the server's
 picture at once. A performer outlives redraws, so a body, a facing or a blow under way survives a new table.
 
@@ -252,7 +281,7 @@ blasts, heavy blows and charges arriving do it, at most half a degree. Off with 
 - *An event the page does not hear of*: a case in `StageCues.Next` and a line in `StageCueTests`. When it has no beat, it
   comes as a beat `Act` of no length. If the game must wait for it, it needs a hold in `Choreography.cs`.
 - *A sound or a jolt*: `cues.ts`.
-- *A weapon class or a faction's bearing*: `WEAPONS` in `weapons.ts`, `STYLES` in `styles.ts`. Every faction style is still neutral.
+- *A weapon class or a faction's bearing*: `WEAPONS` in `weapons.ts`, `STYLES` in `styles.ts`.
 
 ## 5. The plan
 
@@ -276,7 +305,7 @@ Then in parallel, each with its own files:
 | B. Movement (begun: grades in section 2) | `motions/travel.ts`, `motions/way.ts`, `feet.ts`, `gait.ts`, `clips/walk.ts`, `styles.ts` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
 | C. Ranged (done: grades in section 2) | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts`, `arms.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
 | D. Melee and reactions (done: grades in section 2) | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts`, `clips/ward.ts`, `clips/react.ts`, `contact.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
-| E. States | `motions/states.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
+| E. States (done: grades in section 2) | `motions/states.ts`, `motions/moods.ts`, `clips/lying.ts`, `clips/dying.ts`, `clips/mood.ts`, `clips/stand.ts`, `drop.ts`, `notice.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
 | F. Actions, spells, morale | `motions/actions.ts`, `motions/casting.ts` (now one plain cast as a stand-in), `clips/cast.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
 
 Shared, change only by a small commit of its own, with `compare` run: `motion.ts`, `pose.ts`, `skin.ts`, `body.ts`, `profile.ts`'
@@ -292,7 +321,7 @@ transition, then a last grading and the taking out of what is under 8.
 - **Rig.** Sixteen bones: no fingers, no shoulder blades, one spine joint, a foot without a toe joint. Enough for this look
   at table distance. It costs: hands cannot open to drop or grip a bolt (the arm mimes it), and a deep twist shears the
   coat. The walking shrine needs bones for its wheels; that needs its `.glb` rebuilt.
-- **Weapons are part of the figure's mesh.** A dropped weapon, a magazine or a bolt needs them as their own part. Until then a
-  falling figure keeps what it holds.
+- **Weapons hang on the hand bones.** `drop.ts` lets the whole hand bone go with the weapon, so a dropped weapon falls and lies by
+  itself. A magazine or a bolt would need to be its own part.
 - **Cloth** follows the legs (`cloth.ts`); it is pulled up to 0.26" apart on the longest strides. A slower pace helps most.
 - Not looked at on a real graphics card or a phone.
