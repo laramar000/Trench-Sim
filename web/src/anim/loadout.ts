@@ -35,17 +35,17 @@ export const chestOf = (model: string): string => { const c = KIT.get(model); re
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
  *  stand as their file has them and only their arms and trunk are moved. Figures not here are drawn as their file has them. */
-export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
+export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** A pistol is made this much bigger again, to be seen in its fist, and what else is small (a knife, a grenade) half as much more. */ small?: number; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
 const READY: Record<string, Ready> = {
   // The Principality
-  'units/mechanized-heavy-infantry.glb': { big: 1.25, strong: true, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true } } },
+  'units/mechanized-heavy-infantry.glb': { big: 1.25, small: 2, strong: true, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true } } },
   'units/shock-trooper.glb': {}, 'units/yeoman.glb': {}, 'units/combat-engineer.glb': {}, 'units/combat-medic.glb': {}, 'units/trench-cleric.glb': {},
   'units/lieutenant.glb': { drops: (part, c) => /Back|Accent/.test(part) && c.z < -0.05 && c.y < 0.93 },
   // Pilgrims
-  'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2 },
+  'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2, small: 1.4 },
   // Heretics
-  'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
-  'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { drops: (part) => /Accent/.test(part) },
+  'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
+  'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { small: 1.4, drops: (part) => /Accent/.test(part) },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
@@ -141,6 +141,14 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   const only = melee() ?? (shield ? hold(shield, null, hands('oneHand', board, free), { ...guarded, shot: 'cast' }) : throws || spade ? hold(null, null, hands('oneHand', free, free), { shot: 'cast' }) : null);
   return only && load([only], 0, 0);
 }
+
+const SMALL = new Set<Class>(['chain', 'knife', 'grenade']);
+/** How much bigger than a man's a weapon is made for a figure. */
+export const sizeOf = (load: Load, model: string): number => {
+  const c = KIT.get(model)!, r = load.ready, small = r.small ?? 1;
+  // (A gun at the hip, for one that grips it as sculpted: its fore grip comes to where that hand is.)
+  return (r.big ?? 1) * (c === 'pistol' ? small : SMALL.has(c) || (r.strong && model === 'submachine-gun') ? (1 + small) / 2 : c === 'hip' && r.stances?.hip?.sculpted ? 1.3 : 1);
+};
 
 /** Which of its holds a beat is done from, 'throw' for what it throws; null: whichever it is in. */
 export function drawnFor(load: Load, b: BeatIn): number | 'throw' | null {

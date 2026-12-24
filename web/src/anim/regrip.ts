@@ -4,7 +4,7 @@ import { J, Rig } from '../rig';
 import { Q, V, arc, smooth, turn } from './maths';
 import { out, type Side } from './pose';
 import { LOOSE, freeArms, type Axis } from './skin';
-import { KIND, type Load, type Ready } from './loadout';
+import { KIND, sizeOf, type Load, type Ready } from './loadout';
 import { weld, type Hung } from '../cloth';
 import type { Carriage } from './profile';
 
@@ -122,8 +122,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
   const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
-  /** A gun carried at the hip is made bigger still for a figure that grips it as sculpted: its fore grip comes to where that hand is. */
-  const sized = (model: string): number => (load.ready.stances?.hip?.sculpted && KIND(model) === 'hip' ? 1.3 : 1);
+  const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
   for (const i of [1, 0] as Side[]) {
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
@@ -318,7 +317,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
 /** One of what it throws, by itself, as big as a figure drawn `tall` has it. */
 export function thrown(load: Load, model: string | null, armoury: Map<string, THREE.Mesh>, tall: number): (() => THREE.Object3D) | null {
   const source = model ? armoury.get(model) : undefined;
-  return source ? () => { const m = new THREE.Mesh(source.geometry, source.material); m.scale.setScalar(0.7 * (load.ready.big ?? 1) * tall / load.height); m.userData.shared = true; return m; } : null;
+  return source ? () => { const m = new THREE.Mesh(source.geometry, source.material); m.scale.setScalar(0.7 * sizeOf(load, model!) * tall / load.height); m.userData.shared = true; return m; } : null;
 }
 
 const depth = (b: THREE.Object3D): number => ((b.parent as THREE.Bone | null)?.isBone ? 1 + depth(b.parent!) : 0);
