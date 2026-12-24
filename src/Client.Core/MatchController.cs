@@ -136,6 +136,9 @@ public sealed class MatchController : IAsyncDisposable
     private ClientSession? _session;
     private Welcome? _welcome;
     private ContentNames _names = ContentNames.None;
+
+    // A model's name, also before it stands on the table: "Yeoman (a3)".
+    public string NameOf(ModelId id) => _names.Of(id);
     private ConnectionState _connection = ConnectionState.NotConnected;
     private string _connectionText = "Not connected.";
     private ProtocolError? _refusedCode;

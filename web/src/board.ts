@@ -279,6 +279,9 @@ export class Board {
     // Stand just far enough back that the whole table is in the picture, clear of the top bar, at any window shape.
     const lean = this.topDown ? 0.01 / (reach * 1.5) : 0.9;
     const corners = [0, scene.width].flatMap((x) => [0, scene.depth].map((z) => new THREE.Vector3(x, 0, z)));
+    // Towers, banks and wagons stand above the table: their tops belong in the picture too.
+    for (const { area, height } of scene.terrain) if (height > 3) for (const x of [area.x0, area.x1]) corners.push(new THREE.Vector3(x, height, area.y0), new THREE.Vector3(x, height, area.y1));
+    if (scene.dragon) corners.push(new THREE.Vector3(scene.dragon.x, 6, scene.dragon.y));
     const target = new THREE.Vector3(cx, 0, cz), away = new THREE.Vector3(dx * lean, 1, dz * lean).normalize();
     const look = (dist: number): { min: number; max: number; wide: number } => {
       this.camera.position.copy(target).addScaledVector(away, dist);
@@ -749,7 +752,7 @@ export class Board {
   /** Raised ground and bridges (rules U197). */
   private mound(group: THREE.Group, t: Terrain, scene: Scene): void {
     const under = scene.models.some((m) => m.under && m.x > t.area.x0 && m.x < t.area.x1 && m.y > t.area.y0 && m.y < t.area.y1);
-    const earth = this.high ? mudMaterial(mud(32, 32, true, this.theme), 0.95) : new THREE.MeshLambertMaterial({ color: 0x5c4f3a, side: THREE.DoubleSide });
+    const earth = this.high ? mudMaterial(mud(32, 32, true, this.theme), 0.95) : new THREE.MeshLambertMaterial({ color: 0xffffff, map: mud(32, 32, true, this.theme).map, side: THREE.DoubleSide });
     earth.side = THREE.DoubleSide;
     const drawn = raisedGround(t, scene, earth, under);
     group.add(drawn.group);

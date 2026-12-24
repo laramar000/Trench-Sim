@@ -37,6 +37,10 @@ public class DeploymentTests
         Assert.Equal($"Place {interaction.Actor!.Value.Value} in ZONE {Words.SeatLetter(seat)}: click a spot", interaction.Prompt);
         interaction.NameOf = id => "Sharpshooter";
         Assert.Equal($"Place Sharpshooter ({interaction.Actor!.Value.Value}) in ZONE {Words.SeatLetter(seat)}: click a spot", interaction.Prompt);
+        // The match screen's names carry the id already: it is said once.
+        interaction.NameOf = id => $"Sharpshooter ({id.Value})";
+        Assert.Equal($"Place Sharpshooter ({interaction.Actor!.Value.Value}) in ZONE {Words.SeatLetter(seat)}: click a spot", interaction.Prompt);
+        Assert.Contains(interaction.Bar(null).Items, i => i.Label == $"▶ {interaction.Actor!.Value.Value} Sharpshooter");
         // The other seat is not placing: nothing starts, no prompt.
         var other = new Interaction();
         other.Update(state, seat.Opponent());

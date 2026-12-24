@@ -37,7 +37,7 @@
   #card { max-height: 46vh; overflow-y: auto; } #card div { margin: 1px 0; } #card .head { color: #f0d89a; font-weight: 600; }
   #unittab { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; background: rgba(20, 17, 13, 0.82); } #unittab .red { color: #ff8a80; }
   /* The connection icon (top left) and its details card. */
-  #signal { position: fixed; left: 8px; top: 8px; width: 36px; height: 36px; padding: 0; display: none; place-items: center; z-index: 4; } body:not(.menu).playing #signal { display: grid; }
+  #signal { position: fixed; left: 8px; top: 8px; width: 36px; height: 36px; padding: 0; display: none; place-items: center; z-index: 4; } body:not(.menu).playing.online #signal { display: grid; }
   #signal svg { width: 22px; height: 22px; } #signal .bar { fill: #7dff8f; } #signal .bar.off { fill: #4a4234; } #signal.warn .bar { fill: #f0d060; } #signal.warn .bar.off { fill: #4a4234; } #signal .cross { stroke: #ff8a80; stroke-width: 2.4; fill: none; stroke-linecap: round; }
   #signalcard { left: 8px; top: 50px; max-width: 340px; border: 1px solid #5a4d38; z-index: 4; } #signalcard div { margin: 3px 0; } #signalcard .word { font-weight: 600; color: #f0d89a; }
   /* The Menu: a drawer in the log's place (only one of the Menu, the log, the key sheet and the scenario card is open at a time). */
@@ -84,7 +84,7 @@
   body.menu #view, body.menu .panel, body.menu #icons, body.menu #signal, body.menu .dialog { display: none !important; }
   #tip { position: fixed; z-index: 4; display: none; max-width: 300px; pointer-events: none; background: rgba(20, 17, 13, 0.94); border: 1px solid #8a7544; border-radius: 4px; padding: 7px 10px; font-size: calc(12px * var(--ts, 1)); line-height: 1.4; }
   #tip b { display: block; color: #f0d89a; font-size: calc(13px * var(--ts, 1)); margin-bottom: 3px; } #tip div { margin-top: 3px; }
-  #bar.anchored, #combat.anchored { transform: none; max-width: 420px; }
+  #bar.anchored, #combat.anchored { transform: none; max-width: 480px; }
   #aimbtn { position: fixed; right: 8px; top: 52px; z-index: 4; display: none; }
   body.logopen #aimbtn, body.menuopen #aimbtn { right: 336px; }
   body:not(.menu).playing.canaim #aimbtn { display: block; }
@@ -120,6 +120,13 @@
     #end { top: 84px; }
     #menu h1 { font-size: calc(36px * var(--ts, 1)); margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
+  }
+  @media (hover: none) and (pointer: coarse) { #bar .key, #combat .key { display: none; } }   /* no keyboard: no key names */
+  /* A phone held upright: the icons fill the top row, so whose move it is goes under them and the strip under that. */
+  @media (max-width: 600px) {
+    #bar:not(.anchored) { width: max-content; }
+    #topcentre { top: 46px; padding: 4px 10px; white-space: nowrap; } body:has(#topcentre:not(:empty)) #strip { top: 82px; }
+    #link, #feedback { top: 160px; }
   }
   @media (max-width: 900px), (pointer: coarse) { button:not(#icons button):not(#signal), select, #auto { min-height: 36px; } #menu select, #menu input { min-height: 36px; } }
   /* Roster builder: flat, quiet, the warband in the middle three fifths (compact: one centred column). */

@@ -113,7 +113,7 @@ try {
     out.tabClosedAtFirst = !shown('card') && /▸/.test(q('unittab').textContent);
     q('unittab').click(); await pause(100); out.tabOpens = shown('card') && /▾/.test(q('unittab').textContent);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' })); await pause(100); out.uCloses = !shown('card');
-    out.bars = !!q('signal').querySelector('.bar'); out.signalTitle = q('signal').title;
+    out.noSignal = !shown('signal'); out.bars = !!q('signal').querySelector('.bar'); out.signalTitle = q('signal').title;
     q('signal').click(); await pause(100); out.signalCard = shown('signalcard') && /Server:/.test(q('signalcard').textContent);
     q('signal').click(); await pause(100);
     return out;
@@ -124,6 +124,7 @@ try {
   check('G opens the scenario card and ? the key sheet', furniture.gOpensScenario && furniture.questionOpensKeys);
   check('the Menu holds All choices and Leave the match; Esc closes it', furniture.menuHasChoices && furniture.escClosesMenu);
   check('the unit card is a tab: closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
+  check('the connection icon stays away in an offline match', furniture.noSignal);
   check('the connection icon has bars and a details card', furniture.bars && /Connected/.test(furniture.signalTitle) && furniture.signalCard, furniture.signalTitle.slice(0, 80));
 
   const rows = await page.evaluate(async () => {

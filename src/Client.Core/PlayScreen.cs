@@ -20,7 +20,7 @@ public sealed class PlayScreen
     {
         _hot = hot ?? throw new ArgumentNullException(nameof(hot));
         Interaction.Send = (command, label) => _hot.Controller.SendAsync(command, label);
-        Interaction.NameOf = id => Scene?.Find(id)?.Name ?? id.Value;
+        Interaction.NameOf = _hot.Controller.NameOf;
         Sync();
     }
 

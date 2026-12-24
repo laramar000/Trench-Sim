@@ -210,9 +210,15 @@ public sealed class SmartBot
         var zone = state.Setup!.Scenario!.Battlefield.Zone(state.SeatFor(_seat).ZoneId!)!.Area.Bounds;
         var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius.Thousandths;
         var tried = new List<(Command, double?)>();
+        // One that may set up ahead of its zone looks there too; the rules refuse what is too far.
+        var profile = state.Setup.ProfileOf(model.Id)!;
+        var ahead = profile.ForwardPositions || profile.Traits.HasFlag(ModelTraits.Infiltrator) ? 6000 : 0;
+        var field = state.Setup.Scenario.Battlefield;
+        long Low(Length edge) => Math.Max(0, edge.Thousandths - ahead) + radius;
+        long High(Length edge, Length table) => Math.Min(table.Thousandths, edge.Thousandths + ahead) - radius;
         for (var i = 0; i < 200 && tried.Count < 36; i++)
         {
-            var at = At(_random.NextInt64(zone.Min.X.Thousandths + radius, zone.Max.X.Thousandths - radius + 1), _random.NextInt64(zone.Min.Y.Thousandths + radius, zone.Max.Y.Thousandths - radius + 1));
+            var at = At(_random.NextInt64(Low(zone.Min.X), High(zone.Max.X, field.Width) + 1), _random.NextInt64(Low(zone.Min.Y), High(zone.Max.Y, field.Height) + 1));
             var place = new PlaceModel(_seat, model.Id, at);
             if (TurnSequence.Check(state, place) is null)
             {
@@ -254,8 +260,13 @@ public sealed class SmartBot
         }
         return Best(state.Models.Where(m => m.Seat == _seat && m.Deployed && m.Status != ModelStatus.OutOfAction && !m.ActivatedThisTurn).Select(m =>
         {
+            // Hold Your Fire! named who must be next.
+            if (TurnSequence.Check(state, new ActivateModel(_seat, m.Id)) is not null)
+            {
+                return ((Command)new ActivateModel(_seat, m.Id), (double?)null);
+            }
             var gain = m.Position is null ? 0 : _value.Threat(With(state, m) with { ActiveModel = m.Id }, m);
-            return ((Command)new ActivateModel(_seat, m.Id), (double?)(gain + 0.6 * danger.GetValueOrDefault(m.Id) + 0.05 * m.Markers + Claims(state, m)));
+            return (new ActivateModel(_seat, m.Id), gain + 0.6 * danger.GetValueOrDefault(m.Id) + 0.05 * m.Markers + Claims(state, m));
         }));
     }
 
@@ -286,13 +297,62 @@ public sealed class SmartBot
         {
             tried.Add((command, Try(state, command) + 0.02));
         }
-        foreach (var command in Special(state, model, going is not null).Take(24))
+        // An AUTOMATIC weapon with RELOAD shoots on or stops: the rules allow nothing else.
+        if (state.Volley is { Reload: true })
         {
-            tried.Add((command, Try(state, command, 8) + 0.04));
+            return Best(tried);
+        }
+        // At most a few of each kind, so one with many targets leaves the others their chance.
+        var kinds = new Dictionary<(Type, int), int>();
+        foreach (var command in Special(state, model, going is not null))
+        {
+            var kind = (command.GetType(), command switch { TakeSelfAction a => (int)a.Action, UseRite u => (int)u.Rite, CastHex h => (int)h.Spell, Shoot shot => shot.Weapon, _ => 0 });
+            if ((kinds[kind] = kinds.GetValueOrDefault(kind) + 1) <= 4)
+            {
+                tried.Add((command, Try(state, command, 8) + Leaning(state, model, command)));
+            }
         }
         Charges(state, model, profile, tried);
         Moves(state, model, profile, tried);
+        Engine(state, model, tried);
         return Best(tried);
+    }
+
+    // What the state after a command does not show: most things are worth doing when nothing is lost by them.
+    private double Leaning(MatchState state, ModelState model, Command command)
+    {
+        switch (command)
+        {
+            // Passing a marker on, or trading one for one, only when it is worth something by itself.
+            case UseRite { Rite: Rites.BlessedPsalm or Rites.SelfSacrifice }:
+                return -0.005;
+            // Once a match: kept for when it brings something into reach, until the match is half over.
+            case UseRite { Rite: Rites.WindAmulet }:
+                return 2 * state.Turn > state.FinalTurn ? 0.04 : -0.06;
+            // Weighed with the Dash it is for (Engine).
+            case UseRite { Rite: Rites.DieselEngine }:
+                return -1;
+            // Hold Your Fire!: the enemy with least to do goes next, not the one with most.
+            case UseRite { Rite: Rites.HoldFire, Target: { } called }:
+                var waiting = state.Models.Where(m => m.Seat != model.Seat && m.Position is not null && m.Status != ModelStatus.OutOfAction && !m.ActivatedThisTurn).Select(m => (m.Id, Threat: _value.Threat(state, m))).ToList();
+                return waiting.Count < 2 ? -0.05 : 0.5 * (waiting.Max(w => w.Threat) - waiting.Where(w => w.Id == called).Select(w => w.Threat).FirstOrDefault()) - 0.05;
+            default:
+                return 0.04;
+        }
+    }
+
+    // The Holy Diesel Engine: +2 DICE for the best Dash found, for a BLOOD MARKER when it Dashes.
+    private void Engine(MatchState state, ModelState model, List<(Command Command, double? Value)> tried)
+    {
+        var engine = new UseRite(_seat, model.Id, Rites.DieselEngine);
+        if (TurnSequence.Check(state, engine) is not null || tried.Where(t => t.Command is DashModel).Max(t => t.Value) is not { } dash)
+        {
+            return;
+        }
+        var stay = _value.Of(state with { ActiveModel = null });
+        double Chance(int more) => Odds.AtLeast(SuccessRoll.SuccessFrom, TurnSequence.DashDice(state, model.Id) + more - Math.Min(1, model.Markers));
+        var end = stay + (dash - stay) / Chance(0);
+        tried.Add((engine, stay + Chance(2) * (end - stay) - Odds.MarkerWorth));
     }
 
     // Charges are weighed without the rules' route planner (it is by far the slowest question to ask): how far it is on
@@ -321,7 +381,7 @@ public sealed class SmartBot
             var at = target.Position!.Value;
             var line = Leg(from, at);
             var round = Math.Max(0, _value.Field(Around(at)).From(from) - line / 1000 * 1.08);
-            var need = gap + round - (profile.ChargeOfHatred ? 12 : profile.Movement.Thousandths / 1000.0) / (state.MovementHalved ? 2 : 1);
+            var need = gap + round - (profile.ChargeOfHatred ? 12 : RiteRules.MovementOf(state, model.Id).Thousandths / 1000.0) / (state.MovementHalved ? 2 : 1);
             var reached = need <= 0 ? 1 : profile.NoChargeBonus || need > 6 ? 0 : (7 - Math.Ceiling(need)) / 6;
             if (reached <= 0)
             {
@@ -356,7 +416,8 @@ public sealed class SmartBot
                 }
             }
         }
-        if (state.Actions.HasFlag(ActionsTaken.Shoot))
+        // An AUTOMATIC weapon's attacks still to come are the same ACTION (the rules say with which weapon, at whom).
+        if (state.Actions.HasFlag(ActionsTaken.Shoot) && state.Volley is null)
         {
             yield break;
         }
@@ -390,17 +451,49 @@ public sealed class SmartBot
         {
             yield return new TakeSelfAction(_seat, model.Id, SelfActionKind.DrawSupplies);
         }
+        foreach (var spell in Hexes(state, model))
+        {
+            yield return spell;
+        }
         foreach (var command in _plain.Propose(state))
         {
             switch (command)
             {
                 case FightModel { Weapon: <= 1 } when fighting:
                     continue;
-                case MoveModel or DashModel or RetreatModel or ChargeModel or EndActivation or FightModel { Weapon: <= 1 } or Shoot { Weapon: < ModelProfile.InfernoWeapon or > ModelProfile.InfernoWeapon + 2 } or ShootPoint:
+                case MoveModel or DashModel or RetreatModel or ChargeModel or EndActivation or FightModel { Weapon: <= 1 } or Shoot { Weapon: < ModelProfile.InfernoWeapon or > ModelProfile.InfernoWeapon + 2 and not ModelProfile.WordWeapon } or ShootPoint:
                     yield break;
                 default:
                     yield return command;
                     break;
+            }
+        }
+    }
+
+    // The Court's spells the plain bot leaves alone, nearest models first (the rules refuse what is out of reach or unpaid).
+    private IEnumerable<Command> Hexes(MatchState state, ModelState model)
+    {
+        var profile = state.Setup!.ProfileOf(model.Id)!;
+        if (profile.CharmOfAcedia)
+        {
+            yield return new CastHex(_seat, model.Id, SpellKind.CharmOfAcedia, model.Id);
+        }
+        if (profile.CallOfTheFlesh)
+        {
+            yield return new CastHex(_seat, model.Id, SpellKind.CallOfTheFlesh, model.Id, 2);
+        }
+        if (!profile.LightOfSamael && !profile.CovetedPosition && !profile.StealsMarkers)
+        {
+            yield break;
+        }
+        foreach (var other in state.Models.Where(m => m.Id != model.Id && m.Position is not null && m.Status != ModelStatus.OutOfAction).OrderBy(m => Leg(model.Position!.Value, m.Position!.Value)).ThenBy(m => m.Id.Value, StringComparer.Ordinal))
+        {
+            foreach (var spell in new[] { new CastHex(_seat, model.Id, SpellKind.LightOfSamael, other.Id, 2), new CastHex(_seat, model.Id, SpellKind.CovetedPosition, other.Id, 2), new CastHex(_seat, model.Id, SpellKind.WhatIsYours, other.Id) })
+            {
+                if ((spell.Spell != SpellKind.LightOfSamael || other.Seat != _seat) && TurnSequence.Check(state, spell) is null)
+                {
+                    yield return spell;
+                }
             }
         }
     }
@@ -410,7 +503,8 @@ public sealed class SmartBot
     private void Moves(MatchState state, ModelState model, ModelProfile profile, List<(Command, double?)> tried)
     {
         var from = model.Position!.Value;
-        var engaged = NearestEnemy(state, model) <= 1;
+        // An Unstoppable model walks on from enemies that cannot hold it.
+        var engaged = NearestEnemy(state, model) <= 1 && !PerkRules.Unheld(state, model);
         var moves = new List<(bool Dash, Func<ImmutableArray<Point2>, Command> Make)>();
         if (engaged)
         {
@@ -433,11 +527,12 @@ public sealed class SmartBot
             return;
         }
         // The ways are the same for a Move and a Dash; so are the places they end.
-        var allowance = profile.Movement.Thousandths / (state.MovementHalved ? 2 : 1);
+        var allowance = RiteRules.MovementOf(state, model.Id).Thousandths / (state.MovementHalved ? 2 : 1);
         var ends = new Dictionary<Point2, double>();
         var stay = _value.Of(state with { ActiveModel = null });
         var chance = Odds.AtLeast(SuccessRoll.SuccessFrom, TurnSequence.DashDice(state, model.Id) - Math.Min(1, model.Markers));
         var ways = Ways(state, model, profile, from, allowance);
+        var burns = RiteRules.BoostOf(state, model.Id).HasFlag(Boosts.Fired) ? Odds.MarkerWorth : 0; // the engine's price
         foreach (var (dash, make) in moves)
         {
             var seen = new HashSet<Point2>();
@@ -458,7 +553,7 @@ public sealed class SmartBot
                     var stops = TurnSequence.MineStops(state, model.Id, path).Length;
                     var after = state with { Actions = state.Actions | (dash ? ActionsTaken.Dash : ActionsTaken.Move) };
                     var end = _value.Of(With(after, model with { Position = path[^1], Hidden = false, DugInAt = null, Under = TurnSequence.UnderAt(state, model, path[^1]) })) - 0.4 * stops;
-                    tried.Add((command, dash ? chance * end + (1 - chance) * stay - 0.02 : end));
+                    tried.Add((command, dash ? chance * end + (1 - chance) * stay - 0.02 - burns : end));
                     break;
                 }
             }
@@ -563,7 +658,7 @@ public sealed class SmartBot
     private void Retreats(MatchState state, ModelState model, ModelProfile profile, List<(Command, double?)> tried)
     {
         var from = model.Position!.Value;
-        var allowance = profile.Movement.Thousandths / (state.MovementHalved ? 2 : 1);
+        var allowance = RiteRules.MovementOf(state, model.Id).Thousandths / (state.MovementHalved ? 2 : 1);
         var after = state with { Actions = state.Actions | ActionsTaken.Retreat };
         var ways = Directions.Select(d => At(from.X.Thousandths + allowance * 99 / 100 * d.X / 1000, from.Y.Thousandths + allowance * 99 / 100 * d.Y / 1000))
             .Where(p => p.X >= Length.Zero && p.Y >= Length.Zero)

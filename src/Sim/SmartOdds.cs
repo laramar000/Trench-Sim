@@ -60,6 +60,10 @@ public static class Odds
         return sum;
     }
 
+    // The DICE an attack at that model loses to its own abilities, wherever the attacker stands (PerkRules knows the rest).
+    public static int Dodges(ModelProfile target, AttackKind kind) =>
+        (target.Perks.HasFlag(Perks.Blurred) ? 1 : 0) + (target.Perks.HasFlag(kind == AttackKind.Ranged ? Perks.Whirling : Perks.Hypnotic) ? 1 : 0);
+
     // What one attack takes off the target on average, with these net dice on the Success Roll.
     public static double Attack(ModelProfile attacker, ModelProfile target, AttackKind kind, int successDice, int injuryLater, bool targetDown, int targetMarkers)
     {
@@ -78,6 +82,10 @@ public static class Odds
         var outOf = AtLeast(9 - modifier, net, keep);
         var down = AtLeast(7 - modifier, net, keep) - outOf;
         var minor = AtLeast(2 - modifier, net, keep) - outOf - down;
+        if (target.Perks.HasFlag(Perks.Steadfast))
+        {
+            (down, minor) = (0, minor + down);
+        }
         if (target.Traits.HasFlag(ModelTraits.Tough))
         {
             (outOf, down) = (outOf * 0.4, down + outOf * 0.6);

@@ -37,7 +37,7 @@ public static class Words
         DecisionKind.ChooseAttacker => "choose who attacks",
         DecisionKind.ChooseFirstActivation => "choose who activates first",
         DecisionKind.ChooseMoraleOrder => "choose which warband takes its Morale Check first",
-        DecisionKind.FailedMorale => "choose what a failed Morale Check means (become Shaken, or Sound Retreat)",
+        DecisionKind.FailedMorale => "answer your failed Morale Check",
         DecisionKind.SpendMarkersOnSuccessRoll => "spend Blood Markers against the Success Roll, or none",
         DecisionKind.SpendMarkersOnInjuryRoll => "spend Blood Markers for the Injury Roll, or none",
         DecisionKind.FreeFight => "attack the retreating model with each engaged model, or decline",
@@ -91,9 +91,23 @@ public static class Words
         _ => reason.ToString(),
     };
 
+    // What a model is rolling for, after its name: "Runner (b2) shoots → Rifleman (a1), -1 dice".
+    public static string Rolling(RollStage stage) => stage switch
+    {
+        RollStage.DashRoll or RollStage.DashMove => "dashes",
+        RollStage.ShotRoll or RollStage.TargetRoll or RollStage.TargetChoice or RollStage.Blast or RollStage.Scatter => "shoots",
+        RollStage.InjuryRoll => "rolls the Injury",
+        RollStage.ChargeRoll or RollStage.ChargeMove or RollStage.ChargeCarryOn or RollStage.HatredRoll => "charges",
+        RollStage.DiveRoll => "dives",
+        RollStage.FightRoll => "fights",
+        RollStage.ClimbRoll or RollStage.ClimbMove or RollStage.ClimbStop => "climbs",
+        RollStage.TreatRoll => "treats",
+        _ => "rolls",
+    };
+
     public static string MoraleChoice(MoraleFailureChoice choice) => choice switch
     {
-        MoraleFailureChoice.BecomeShaken => "become Shaken",
+        MoraleFailureChoice.BecomeShaken => "Become Shaken",
         MoraleFailureChoice.SoundRetreat => "Sound Retreat (the warband flees)",
         _ => choice.ToString(),
     };

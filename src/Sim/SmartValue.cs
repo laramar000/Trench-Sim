@@ -92,7 +92,7 @@ internal sealed class SmartValue(Seat me)
         ModelStatus.OutOfAction => ArmouredTrain.Escaped(state, model.Id) ? 0.8 : 0,
         ModelStatus.Down => 1 - Odds.DownWorth,
         _ => 1.0,
-    } * (1 - Odds.MarkerWorth * Math.Min(6, model.Markers)) + 0.03 * Math.Min(3, model.BlessingMarkers + model.SinMarkers);
+    } * (1 - Odds.MarkerWorth * Math.Min(6, model.Markers)) + 0.05 * Math.Min(3, model.BlessingMarkers) + 0.03 * Math.Min(3, model.SinMarkers);
 
     // Half a warband down means Morale Checks, and a second failure loses the match.
     private static double Morale(MatchState state, Seat seat)
@@ -171,18 +171,21 @@ internal sealed class SmartValue(Seat me)
 
     private double Shot(MatchState state, ModelState model, ModelProfile profile, ModelBody from, ModelState target, double gap, bool engaged, bool now)
     {
-        if (!profile.HasRangedWeapon || engaged || target.Hidden || (now && state.Actions.HasFlag(ActionsTaken.Shoot)))
+        if ((!profile.HasRangedWeapon && profile.Rites == Rites.None) || target.Hidden)
         {
             return 0;
         }
         var best = 0.0;
-        for (var weapon = 0; weapon <= ModelProfile.GrenadeWeapon; weapon++)
+        for (var weapon = 0; weapon <= ModelProfile.WordWeapon; weapon++)
         {
-            if (!profile.Has(AttackKind.Ranged, weapon) || (now && ActionLimits.ShootExcluded(state, model.Id, weapon) is not null))
+            // Its guns and grenades, and an attack that is an ACTION of its own (Word), which being engaged does not stop.
+            var word = weapon == ModelProfile.WordWeapon;
+            if ((weapon > ModelProfile.GrenadeWeapon && !word) || (engaged && !word) || !profile.Has(AttackKind.Ranged, weapon)
+                || (now && (word ? state.Actions.HasFlag(ActionsTaken.Word) : ActionLimits.ShootTaken(state, weapon) || ActionLimits.ShootExcluded(state, model.Id, weapon) is not null)))
             {
                 continue;
             }
-            var gun = profile.Using(AttackKind.Ranged, weapon);
+            var gun = now && !word ? RiteRules.Drive(state, model.Id, profile.Using(AttackKind.Ranged, weapon)) : profile.Using(AttackKind.Ranged, weapon);
             var range = gun.RangedRange.Thousandths / 1000.0 / (HuntForHeroes.Foggy(state) ? 2 : 1);
             if (gap > range + (now ? 0 : profile.Movement.Thousandths / 1000.0))
             {
@@ -190,7 +193,7 @@ internal sealed class SmartValue(Seat me)
             }
             var sight = See(state, from, target);
             // Out of sight or range now: it may still move first (not a HEAVY gun).
-            var ready = sight.Sees && gap <= range;
+            var ready = (sight.Sees || gun.RangedWeaponKeywords.HasFlag(WeaponKeywords.Unseen)) && gap <= range;
             var later = gun.RangedWeaponKeywords.HasFlag(WeaponKeywords.Heavy) && !profile.Traits.HasFlag(ModelTraits.NegateHeavy) ? 0 : 0.45;
             if (now && !ready)
             {
@@ -198,10 +201,17 @@ internal sealed class SmartValue(Seat me)
             }
             var (bonus, penalty, carried) = AttackDice.Shot(gun, gap > range / 2, sight.Sees ? sight.Cover || TurnSequence.HasCover(state, target.Id) : true, sight.Sees && sight.Elevated,
                 state.Setup!.ProfileOf(target.Id), aim: now ? TurnSequence.AimedDice(state, model.Id) : 0);
-            var worth = Odds.Attack(gun, state.Setup.ProfileOf(target.Id)!, AttackKind.Ranged, bonus - penalty - Math.Min(2, model.Markers), carried, target.Status == ModelStatus.Down, target.Markers);
+            var dodges = word ? 0 : Odds.Dodges(state.Setup.ProfileOf(target.Id)!, AttackKind.Ranged);
+            var worth = Odds.Attack(gun, state.Setup.ProfileOf(target.Id)!, AttackKind.Ranged, bonus - penalty - dodges - Math.Min(2, model.Markers), carried, target.Status == ModelStatus.Down, target.Markers);
             if (gun.RangedWeaponBlast > 0)
             {
                 worth *= 1.3;
+            }
+            // AUTOMATIC: each further attack is worth what the ones before it have left.
+            var shots = now && state.Volley is { } volley && volley.Weapon == weapon ? volley.Left : PerkRules.Shots(gun.RangedWeaponKeywords);
+            if (shots > 1)
+            {
+                worth = 1 - Math.Pow(1 - Math.Min(0.95, worth), shots);
             }
             best = Math.Max(best, worth * (ready ? 1 : later));
         }
@@ -223,7 +233,7 @@ internal sealed class SmartValue(Seat me)
             {
                 return 0;
             }
-            var move = profile.ChargeOfHatred ? 12 : profile.Movement.Thousandths / 1000.0 * (now && state.MovementHalved ? 0.5 : 1);
+            var move = profile.ChargeOfHatred ? 12 : (now ? RiteRules.MovementOf(state, model.Id) : profile.Movement).Thousandths / 1000.0 * (now && state.MovementHalved ? 0.5 : 1);
             var need = gap - move;
             reach = need <= 0 ? ChargeOdds : need >= 6 || profile.NoChargeBonus ? 0 : ChargeOdds * (6 - need) / 6;
             if (reach <= 0)
@@ -241,7 +251,7 @@ internal sealed class SmartValue(Seat me)
         {
             var arm = profile.Using(AttackKind.Melee, weapon);
             var dice = AttackDice.OwnDice(arm, AttackKind.Melee) - (AttackDice.Fears(profile, other) ? 1 : 0) - (weapon > 0 ? 1 : 0)
-                - (HuntForHeroes.Muddy(state) ? HuntForHeroes.MudPenalty : 0) - Math.Min(2, model.Markers);
+                - Odds.Dodges(other, AttackKind.Melee) - (HuntForHeroes.Muddy(state) ? HuntForHeroes.MudPenalty : 0) - Math.Min(2, model.Markers);
             sum += Odds.Attack(arm, other, AttackKind.Melee, dice, 0, target.Status == ModelStatus.Down, target.Markers) * profile.MeleeAttacksWith(weapon);
         }
         return Math.Min(1, sum) * reach;

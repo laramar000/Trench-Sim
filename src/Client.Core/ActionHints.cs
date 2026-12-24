@@ -85,7 +85,7 @@ public static class ActionHints
         DeployModel d => $"Deploy {names.Of(d.Model)}",
         ChooseFirstActivation f => f.First == f.Seat ? "Activate first yourself" : "Let the opponent activate first",
         ChooseMoraleOrder m => m.First == m.Seat ? "Take your Morale Check first" : "Let the opponent take its Morale Check first",
-        ResolveFailedMorale r => $"Failed Morale Check: {Words.MoraleChoice(r.Choice)}",
+        ResolveFailedMorale r => Words.MoraleChoice(r.Choice),
         ActivateModel a => $"Activate {names.Of(a.Model)}",
         EndActivation => state.ActiveModel is { } active ? $"End {names.Of(active)}'s activation" : "End the activation",
         SpendMarkers { Bloodbath: true } b => $"Spend {b.Count} Blood Markers for a Bloodbath Roll",

@@ -52,7 +52,7 @@ public class SplitBarsTests
             if (pending.Kind == DecisionKind.SplitTarget)
             {
                 Assert.Contains(items, i => i.Command is DeclineSplit && i.Label == "No split");
-                Assert.All(items.Where(i => i.Command is NameSplitTarget), i => Assert.StartsWith("Split to ", i.Label, StringComparison.Ordinal));
+                Assert.All(items.Where(i => i.Command is NameSplitTarget), i => Assert.Equal($"Split to {((NameSplitTarget)i.Command!).Target.Value.ToUpperInvariant()}", i.Label));
             }
             else
             {
