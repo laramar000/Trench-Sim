@@ -138,6 +138,15 @@ public static class StateHash
         {
             Line(sb, "ledgesOwed", string.Join(";", state.LedgesOwed.Select(o => $"{o.Model.Value}>{o.Cause?.Value}{(o.Thrown ? "!" : "")}")));
         }
+        // Rules 1.1 (U208).
+        if (!state.GearChecks.IsEmpty)
+        {
+            Line(sb, "gearChecks", string.Join(";", state.GearChecks.Select(c => $"{c.Model.Value}:{c.What}:{c.By.Value}")));
+        }
+        if (state.InProgress is { Gear: not Gear.None and var testing })
+        {
+            Line(sb, "gearRoll", testing);
+        }
         if (state.LedgeFall is { } ledgeFall)
         {
             Line(sb, "ledgeFall", $"{ledgeFall.Model.Value};{ledgeFall.Tower};{ledgeFall.Drop.Thousandths};{ledgeFall.Cause?.Value};{ledgeFall.OnObjective}");
@@ -490,6 +499,7 @@ public static class StateHash
             // Rules 1.1 (U200), only when present.
             + (p.Perks == Perks.None ? "" : $",perks={p.Perks}")
             + (p.Rites == Rites.None ? "" : $",rites={p.Rites}")
+            + (p.Gear == Gear.None ? "" : $",gear={p.Gear}")
             // Roster stage R5c: battlekit that changes Injury Rolls, only when present.
             + (p.InjuryDiceTaken == 0 ? "" : $",injuryDiceTaken={p.InjuryDiceTaken}")
             + (p.MeleeInjuryBonus == 0 ? "" : $",meleeInjuryBonus={p.MeleeInjuryBonus}")

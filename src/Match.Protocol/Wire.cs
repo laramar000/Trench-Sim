@@ -535,6 +535,7 @@ public static class Wire
             (typeof(ModelProfile), nameof(ModelProfile.Traits)),
             (typeof(ModelProfile), nameof(ModelProfile.Perks)),
             (typeof(ModelProfile), nameof(ModelProfile.Rites)),
+            (typeof(ModelProfile), nameof(ModelProfile.Gear)),
             (typeof(ModelProfile), nameof(ModelProfile.InjuryDiceTaken)),
             (typeof(ModelProfile), nameof(ModelProfile.MeleeInjuryBonus)),
             (typeof(ModelProfile), nameof(ModelProfile.ClimbDice)),

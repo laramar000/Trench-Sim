@@ -1647,6 +1647,21 @@ public static partial class TurnSequence
                 // U173: a Diving Charge is a Risky Success Roll (p. 41); spent markers are penalty dice.
                 run.Emit(new DiveRolled(progress.Actor, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true)));
                 return true;
+            case RollStage.GearRoll:
+            {
+                // Rules 1.1 (U208): a roll a piece of battlekit asks for.
+                if (Reducer.OfferOwed(s) is { } asked)
+                {
+                    run.Emit(new DecisionRequested(asked.Kind, asked.Seat));
+                    return true;
+                }
+                run.Emit(new GearTested(progress.Actor, progress.Gear, Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: GearRules.IsRisky(progress.Gear) || PerkRules.Buzzed(s, actor.Id))));
+                if (run.State.MustEndActivation)
+                {
+                    EndForRisky(run, progress.Actor);
+                }
+                return true;
+            }
             case RollStage.HatredRoll:
             {
                 var check = Rolled(run, progress.Actor, dice, progress.BonusDice, progress.PenaltyDice, risky: true);

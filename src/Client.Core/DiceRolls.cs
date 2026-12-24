@@ -67,6 +67,7 @@ public static class DiceRolls
             SelfActionRolled s => Success(s.Model, $"{Id(s.Model)} {Words.SelfActionVerb(s.Action)}: {(s.Check.Risky ? "Risky roll" : "Success Roll")}", s.Check, setup, Words.SelfActionVerdicts(s.Action).Pass, Words.SelfActionVerdicts(s.Action).Fail),
             SideClimbRolled c => Success(c.Model, $"{Id(c.Model)} {(c.Jump ? "JUMPS" : "CLIMBS THE SIDE")}: Risky roll", c.Check, setup, c.Jump ? "JUMP" : "CLIMB", c.Jump ? "FALLS" : "CLIMB FAILED"),
             DiveRolled d => Success(d.Model, $"{Id(d.Model)} DIVING CHARGE: Risky roll", d.Check, setup, "DIVE", "DIVE FAILED"),
+            GearTested g => Success(g.Model, $"{Id(g.Model)} {Rules.Core.GearWords.Name(g.What).ToUpperInvariant()}: {(g.Check.Risky ? "Risky roll" : "Success Roll")}", g.Check, setup, Rules.Core.GearWords.Verdicts(g.What).Pass, Rules.Core.GearWords.Verdicts(g.What).Fail),
             HatredRolled h => Success(h.Model, $"{Id(h.Model)} CHARGE OF HATRED: Risky roll", h.Check, setup, "CHARGES", "HELD BACK"),
             LedgeRolled l => Success(l.Model, $"{Id(l.Model)} HOLDS ON: roll", l.Check, setup, "HOLDS ON", "FALLS"),
             CacheAttacked c => Success(c.Model, $"{Id(c.Model)} ATTACKS CACHE {c.Cache}: roll", c.Check, setup, "DESTROYED", "HOLDS"),

@@ -181,6 +181,9 @@ public sealed record ModelProfile
     // Rules 1.1 (U204, U205): the ACTIONs of their own they give.
     public Rites Rites { get; init; }
 
+    // Rules 1.1 (U208): what more its battlekit and abilities do.
+    public Gear Gear { get; init; }
+
     // FEAR, NEGATE FEAR, TOUGH, NEGATE HEAVY (STRONG) and LEADER; roster stage R6a: PRINCIPALITY, CULT and DEMONIC.
     public ModelTraits Traits
     {

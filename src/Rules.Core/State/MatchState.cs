@@ -160,6 +160,7 @@ public enum RollStage
     Scatter,     // a SCATTER attack missed: the opponent picks where it lands, or it is a miss after all (roster stage R4c)
     ChargeCarryOn, // the charge stopped in contact and may carry on (p. 37, U124); DashPath holds the legs, its player chooses
     DiveRoll,    // the Risky Success Roll of a Diving Charge (U173); the charge move follows
+    GearRoll,    // rules 1.1 (U208): a Success Roll a piece of battlekit asks for (RollInProgress.Gear)
     HatredRoll,  // rules 1.1 Charge of Hatred (U183): the Risky Success Roll before a charge not at the nearest enemy in sight
 }
 
@@ -257,7 +258,8 @@ public sealed record RollInProgress(
     bool Diving = false,    // U173: it is one
     bool DiveFailed = false, // U173: its Risky Success Roll failed
     bool DiveAttack = false, // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
-    bool SplitAsked = false); // U149: the Temporal Assassin's player was asked whether it splits through time
+    bool SplitAsked = false, // U149: the Temporal Assassin's player was asked whether it splits through time
+    Gear Gear = Gear.None);  // U208: what a GearRoll is for
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -538,6 +540,9 @@ public sealed record MatchState
     // makes its ledge Success Roll next. LedgeFall: a model that failed it and dropped 3" or more, whose Fall's Injury
     // Roll comes next.
     public ImmutableArray<LedgeOwed> LedgesOwed { get; init; } = [];
+
+    // Rules 1.1 (U208): the rolls battlekit still asks for, in order.
+    public ImmutableArray<GearCheck> GearChecks { get; init; } = [];
 
     public LedgeFall? LedgeFall { get; init; }
 

@@ -58,6 +58,7 @@ public static class Content
                         FlameWeapon = m.TryGetProperty("flameWeapon", out var flameWeapon) ? flameWeapon.GetInt32() : 0,
                         Traits = Traits(m),
                         Perks = Perks(m),
+                        Gear = Gear(m),
                         Rites = Rites(m),
                         InjuryDiceTaken = Dice(m, "injuryDiceTaken"),
                         MeleeInjuryBonus = Dice(m, "meleeInjuryBonus"),
@@ -192,10 +193,15 @@ public static class Content
             : ModelTraits.None;
 
     // Rules 1.1 (U200): what the model's abilities, upgrades and battlekit do (Rules.Core Perks); none when not given.
+    // The same list also names Rules.Core Gear (U208).
     private static Perks Perks(JsonElement model) =>
-        model.TryGetProperty("perks", out var value)
-            ? value.EnumerateArray().Aggregate(Rules.Core.State.Perks.None, (all, p) => all | (Enum.TryParse<Perks>(p.GetString(), out var perk) && Enum.IsDefined(perk) ? perk : throw new FormatException($"Unknown perk {p.GetString()}.")))
-            : Rules.Core.State.Perks.None;
+        PerkNames(model).Aggregate(Rules.Core.State.Perks.None, (all, name) => all | (Named<Perks>(name) ?? (Named<Gear>(name) is null ? throw new FormatException($"Unknown perk {name}.") : Rules.Core.State.Perks.None)));
+
+    private static Gear Gear(JsonElement model) => PerkNames(model).Aggregate(Rules.Core.State.Gear.None, (all, name) => all | (Named<Gear>(name) ?? Rules.Core.State.Gear.None));
+
+    private static IEnumerable<string> PerkNames(JsonElement model) => model.TryGetProperty("perks", out var value) ? value.EnumerateArray().Select(p => p.GetString() ?? "") : [];
+
+    private static T? Named<T>(string name) where T : struct, Enum => Enum.TryParse<T>(name, out var found) && Enum.IsDefined(found) ? found : null;
 
     // Rules 1.1 (U204, U205): the ACTIONs of their own they give (Rules.Core Rites); none when not given.
     private static Rites Rites(JsonElement model) =>

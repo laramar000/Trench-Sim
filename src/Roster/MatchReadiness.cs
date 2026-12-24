@@ -1713,8 +1713,8 @@ public static class MatchReadiness
         // Rules 1.1 (U204).
         ["cruel-helmet"] = new(Perks: ["StartsDown"], Unplayed: "drawing out its wearer's suffering"),
         ["great-banner-of-the-principality"] = new(Perks: ["GreatBanner"]),
-        ["homunculus-bird"] = new(Perks: ["BirdWarded"], Unplayed: "roll for an enemy that retreats from it"),
-        ["standard-of-greed"] = new(Perks: ["HoldsDown"], Unplayed: "roll for an enemy that charges into its reach"),
+        ["homunculus-bird"] = new(Perks: ["BirdWarded", "BirdHeld"]),
+        ["standard-of-greed"] = new(Perks: ["HoldsDown", "GreedFells"]),
         ["holy-diesel-engine"] = new(Rite: "DieselEngine"),
         ["chalice-of-rot"] = new(),
         ["bestial-skin-cloak"] = new(Perks: ["BeastCloak"]),

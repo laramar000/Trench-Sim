@@ -57,6 +57,7 @@ public static class EventModels
             DiveDeclined d => [d.Model],
             DiveRolled d => [d.Model],
             HatredRolled h => [h.Model],
+            GearTested g => [g.Model],
             CharmUsed c => [c.Model],
             ShrinePlaced p => [p.Owner],
             CannonPushed c => [c.Model],

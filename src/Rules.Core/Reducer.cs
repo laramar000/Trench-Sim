@@ -190,6 +190,7 @@ public static class Reducer
             DiveDeclined x => OnDiveDeclined(state, x),
             DiveRolled x => OnDiveRolled(state, x),
             HatredRolled x => OnHatredRolled(state, x),
+            GearTested x => OnGearTested(state, x),
             CharmUsed x => OnCharmUsed(state, x),
             PleasuresGiven x => OnPleasuresGiven(state, x),
             LureMoved x => OnLureMoved(state, x),
@@ -248,7 +249,10 @@ public static class Reducer
         next = DiveScore(state, e, next);
         // Glorious Deeds (U96): what the deeds need to know, and any deed this event completed.
         next = e is GloriousDeedCompleted ? next : Deeds.Track(state, e, next);
-        return PerkRules.Freed(state, e, next);
+        next = PerkRules.Freed(state, e, next);
+        // Rules 1.1 (U208): what battlekit asks for because of this event.
+        var settled = GearRules.After(state, e, next);
+        return ReferenceEquals(settled, next) ? next : PerkRules.Enter(next, settled);
     }
 
     // Rules 1.1 Charm of Acedia (U184): the Success Roll an event carries, if any.
@@ -263,6 +267,7 @@ public static class Reducer
         SelfActionRolled x => x.Check,
         DiveRolled x => x.Check,
         HatredRolled x => x.Check,
+        GearTested x => x.Check,
         _ => null,
     };
 
@@ -1396,7 +1401,7 @@ public static class Reducer
         {
             return new PendingDecision(DecisionKind.SerpentMoon, moonlit.Seat);
         }
-        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll && actor.Markers > 0
+        if (progress.Stage is RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll && actor.Markers > 0
             && !(progress.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, actor.Id)))
         {
             return new PendingDecision(DecisionKind.SpendMarkersOnSuccessRoll, actor.Seat.Opponent());
@@ -1494,7 +1499,7 @@ public static class Reducer
                 break;
             case DecisionKind.SpendMarkersOnSuccessRoll:
                 var rolling = state.InProgress;
-                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll, MarkersAsked: false }
+                Require(rolling is { Stage: RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll, MarkersAsked: false }
                     && state.FindModel(rolling.Actor) is { Markers: > 0 } holder
                     && holder.Seat.Opponent() == e.Seat, "Only the rolling model's opponent may spend its markers, once, before a Success Roll.");
                 Require(!(rolling!.Stage == RollStage.ShotRoll && ShotsIgnoreMarkers(state, rolling.Actor)), "No BLOOD MARKERS are spent on the Ranged Attacks of a model with Absolute Faith.");
@@ -2561,7 +2566,7 @@ public static class Reducer
         }
         var holder = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => progress.Actor,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll => progress.Actor,
             RollStage.InjuryRoll => progress.Target,
             _ => null,
         };
@@ -2690,7 +2695,7 @@ public static class Reducer
         }
         SpellKind? spell = progress.Stage switch
         {
-            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
+            RollStage.DashRoll or RollStage.ShotRoll or RollStage.FightRoll or RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll => SpellKind.BlackHeart,
             RollStage.InjuryRoll when !progress.FriendlyFire && !progress.Martyrdom && progress.Target != progress.Actor => SpellKind.BloodMagic,
             _ => null,
         };
@@ -4158,6 +4163,14 @@ public static class Reducer
     }
 
     // Rules 1.1 Charge of Hatred (U183).
+    private static MatchState OnGearTested(MatchState state, GearTested e)
+    {
+        Require(state.InProgress is { Stage: RollStage.GearRoll } p && p.Actor == e.Model && p.Gear == e.What && state.Pending is null, "No battlekit asks for that roll.");
+        var progress = state.InProgress!;
+        Require(e.Check.Risky == (GearRules.IsRisky(e.What) || PerkRules.Buzzed(state, e.Model)) && e.Check.NetDice == progress.BonusDice - progress.PenaltyDice, "The roll must use the DICE and kind the battlekit asks for.");
+        return GearRules.Tested(state, e);
+    }
+
     private static MatchState OnHatredRolled(MatchState state, HatredRolled e)
     {
         Require(state.InProgress is { Stage: RollStage.HatredRoll } p && p.Actor == e.Model && state.Pending is null, "No Charge of Hatred roll is waiting.");

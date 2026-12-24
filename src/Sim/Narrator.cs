@@ -55,6 +55,7 @@ public static class Narrator
         ShrineToppled t => $"  Field Shrine {t.Shrine} is caught in the blast and torn down.",
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
+        GearTested g => $"  {Rules.Core.GearWords.Text(g)}.",
         HatredRolled h => $"  {h.Model} Charge of Hatred roll {h.Check.Dice.Total}: {h.Check.Outcome}{(h.Check.Outcome == SuccessOutcome.Failure ? " (it does not move)" : "")}.",
         LedgeRolled l => $"  {l.Model} tries to hold on: roll {l.Check.Dice.Total}: {l.Check.Outcome}{(l.Check.Outcome != SuccessOutcome.Failure ? " (it stays)" : l.Landing is null ? " (nowhere to fall: it stays)" : " (it Falls)")}.",
         VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
