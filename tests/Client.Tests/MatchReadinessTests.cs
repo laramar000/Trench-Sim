@@ -167,6 +167,21 @@ public class MatchReadinessTests
     }
 
     [Fact]
+    public void WhatAModelCarriesTravelsForItsFigure()
+    {
+        // Display only: the weapons and shield by their catalogue ids, for the page to draw. Other gear is not in it, and the copy
+        // of the parser the simulator uses does not mind it.
+        var ready = Principality(("lieutenant", ["sniper-rifle", "trench-club", "gas-mask"]), ("lieutenant", ["pistol", "trench-club", "trench-shield", "frag-grenades"]), ("lieutenant", [])).MatchCheck();
+        Assert.Empty(ready.Refused);
+        var json = ready.ToContentJson("w", "W");
+        var models = ContentNames.Parse(json).Single().Models;
+        Assert.Equal(["sniper-rifle", "trench-club"], models[0].Arms!);
+        Assert.Equal(["pistol", "trench-club", "frag-grenades", "trench-shield"], models[1].Arms!);
+        Assert.Empty(models[2].Arms!);
+        Assert.Equal(models.Select(m => m.Profile), Sim.Content.Parse(json).Single().Models.Select(m => m.Profile));
+    }
+
+    [Fact]
     public void AModelWithRangedDashTakesNoRangedWeaponIntoAMatch()
     {
         // A Plague Thrall's Ranged is "-" (it may not make Ranged Attacks): a ranged weapon written into its roster by

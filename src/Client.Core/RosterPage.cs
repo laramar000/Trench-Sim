@@ -14,7 +14,7 @@ public sealed class RosterPage
 
     public sealed record EntryView(string Id, string Name, string Cost, string Limit);
 
-    public sealed record ModelView(int Index, string Title, string Cost, bool Selected, string Unit, IReadOnlyList<string> Kit, IReadOnlyList<RosterBuilder.AbilityRow> Abilities);
+    public sealed record ModelView(int Index, string Title, string Cost, bool Selected, string Unit, IReadOnlyList<string> Kit, IReadOnlyList<string> Arms, IReadOnlyList<RosterBuilder.AbilityRow> Abilities);
 
     public sealed record KitView(string Id, string Name, string Cost, string Rules, string Category);
 
@@ -46,7 +46,7 @@ public sealed class RosterPage
             [.. b.Variants.Select(v => new VariantView(v?.Id ?? "", v is null ? "Standard list" : v.Name))],
             b.RuleLines,
             [.. b.Entries.Select(e => new EntryView(e.Id, e.Name, e.CostText, e.LimitText))],
-            [.. models.Select(m => new ModelView(m.Index, m.Title, m.CostText, m.Index == selected, m.Unit, b.KitNamesOf(m.Index), b.AbilitiesOf(m.Index)))],
+            [.. models.Select(m => new ModelView(m.Index, m.Title, m.CostText, m.Index == selected, m.Unit, b.KitNamesOf(m.Index), b.ArmsOf(m.Index), b.AbilitiesOf(m.Index)))],
             selected, selected >= 0 && selected < models.Count ? models[selected].Title : null,
             [.. b.Carried.Select(c => new CarriedView(c.Position, c.Name, c.CostText))],
             [.. b.Upgrades.Select(u => new UpgradeView(u.Id, u.Name, u.CostText, u.Bought, u.Rules))],

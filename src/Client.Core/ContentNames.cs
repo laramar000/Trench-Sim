@@ -12,6 +12,7 @@ namespace Client.Core;
 public sealed class ContentNames
 {
     private readonly IReadOnlyDictionary<string, string> _names;
+    private IReadOnlyDictionary<string, IReadOnlyList<string>> _arms = new Dictionary<string, IReadOnlyList<string>>();
 
     private ContentNames(IReadOnlyDictionary<string, string> names, string? warbandOne, string? warbandTwo, string? problem)
     {
@@ -43,6 +44,10 @@ public sealed class ContentNames
     // The model's type as the content names it ("Sharpshooter"), or null when the content does not know it (graphics:
     // the art catalog's key).
     public string? TypeOf(ModelId id) => _names.TryGetValue(id.Value, out var name) ? name : null;
+
+    // The weapons and shields the model carries, by their catalogue ids (graphics: what its figure is drawn with); null when the
+    // content does not say (a practice warband, an older server).
+    public IReadOnlyList<string>? ArmsOf(ModelId id) => _arms.TryGetValue(id.Value, out var arms) ? arms : null;
 
     // The scenario names the server offers, and the content file each uses (as Sim.ScenarioSetups does).
     // A test size ("ranged-2v2") uses the first models of the same file.
@@ -201,7 +206,10 @@ public sealed class ContentNames
             }
             names[id] = model.Name;
         }
-        return new ContentNames(names, warbands[0].Name, warbands[1].Name, null);
+        return new ContentNames(names, warbands[0].Name, warbands[1].Name, null)
+        {
+            _arms = expected.Where(e => e.m.Arms is not null).ToDictionary(e => e.Item1, e => e.m.Arms!, StringComparer.Ordinal),
+        };
     }
 
     private static ContentNames Ids(string problem) => new(new Dictionary<string, string>(), null, null, problem + " Models are shown by id.");
@@ -224,7 +232,10 @@ public sealed class ContentNames
             var models = new List<ContentModel>();
             foreach (var m in band.GetProperty("models").EnumerateArray())
             {
-                models.Add(new ContentModel(m.GetProperty("name").GetString()!, Profile(m)));
+                models.Add(new ContentModel(m.GetProperty("name").GetString()!, Profile(m))
+                {
+                    Arms = m.TryGetProperty("arms", out var arms) ? [.. arms.EnumerateArray().Select(a => a.GetString()!)] : null,
+                });
             }
             warbands.Add(new ContentWarband(band.GetProperty("id").GetString()!, band.GetProperty("name").GetString()!, models));
         }
@@ -429,6 +440,10 @@ public sealed class ContentNames
             : throw new FormatException($"Unknown weapon keyword {name}.");
 }
 
-public sealed record ContentModel(string Name, ModelProfile Profile);
+public sealed record ContentModel(string Name, ModelProfile Profile)
+{
+    // What it carries, for its figure (display only; not in Sim.Content's copy).
+    public IReadOnlyList<string>? Arms { get; init; }
+}
 
 public sealed record ContentWarband(string Id, string Name, IReadOnlyList<ContentModel> Models);

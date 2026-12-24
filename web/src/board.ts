@@ -22,6 +22,8 @@ import { addMarkers } from './markers';
 import { Weather } from './weather';
 import { weatherOn } from './store';
 import { Rig } from './rig';
+import { chestOf, loadOf, modelsOf, type Load } from './anim/loadout';
+import { regrip, thrown } from './anim/regrip';
 import { Dragon } from './dragon';
 
 // The battlefield drawn from the rules engine's board description: ground, zones, terrain, models. Inches in the scene,
@@ -210,7 +212,7 @@ export class Board {
     if (high === this.high) return;
     this.high = high;
     this.weather.enabled = weatherOn(high);
-    this.figures.clear();
+    this.figures.clear(); this.loads.clear();
     this.look();
     if (this.scene) await this.show(this.scene);
   }
@@ -895,8 +897,9 @@ export class Board {
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;
-    const figure = entry ? await this.figure(entry.file) : null;
-    const tall = (entry?.height ?? 1.1) * FIGURE_SCALE;   // drawn a third larger than true scale so they read from the camera (decoration only; bases and rules are unchanged)
+    const load = entry ? loadOf(entry.file, entry.height ?? 1.1, m.arms) : null, armed = load && await this.armed(load), file = armed ? load!.file : entry?.file;
+    const figure = armed?.roots[0] ?? (entry ? await this.figure(entry.file) : null);
+    const tall = ((armed ? load!.height : entry?.height) ?? 1.1) * FIGURE_SCALE;   // drawn a third larger than true scale so they read from the camera (decoration only; bases and rules are unchanged)
     const yaw = this.facing.get(m.id) ?? Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y);
     // A pivot at the feet, turned to face: tipping the figure backwards inside it lays it on its back where it stood.
     const pivot = new THREE.Group();
@@ -905,14 +908,10 @@ export class Board {
     unit.add(pivot);
     let copy: THREE.Object3D, standY: number, lyingY: number, lyingZ: number;
     // A body that fell is darkened (as the Godot client draws it), little by little while it falls.
-    const shades: ((k: number) => unknown)[] = [], shade = (dead: number) => { for (const s of shades) s(1 - 0.55 * dead); };
-    if (!figure) {
-      this.stats.plain++;
-      copy = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.7, m.radius * 0.7, tall, 12), new THREE.MeshLambertMaterial({ color: seat }));
-      standY = tall / 2; lyingY = m.radius * 0.7; lyingZ = 0;
-    } else {
-      this.stats.figures++;
-      copy = cloneSkinned(figure);
+    let dark = 0;
+    const shades: ((k: number) => unknown)[] = [], shade = (dead: number) => { dark = dead; for (const s of shades) s(1 - 0.55 * dead); };
+    const drawn = (figure: THREE.Group): THREE.Object3D => {
+      const copy = cloneSkinned(figure);
       copy.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return;
         const own = (o.material as THREE.Material).clone();
@@ -929,6 +928,15 @@ export class Board {
         }
         o.material = own;
       });
+      return copy;
+    };
+    if (!figure) {
+      this.stats.plain++;
+      copy = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.7, m.radius * 0.7, tall, 12), new THREE.MeshLambertMaterial({ color: seat }));
+      standY = tall / 2; lyingY = m.radius * 0.7; lyingZ = 0;
+    } else {
+      this.stats.figures++;
+      copy = drawn(figure);
       // Measured once per figure file, at rest (a skinned figure measured detached would use stale bones).
       const measured = figure.userData.box as { minY: number; sizeY: number; sizeZ: number };
       const box = { min: { y: measured.minY } };
@@ -943,7 +951,30 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, fallen: !onTable, hurt: m.bloodMarkers, hidden: !!m.hidden, side: m.seat, shade, base: turned });
+    const rig = figure ? Rig.of(copy, file) : null;
+    // With its other weapon drawn it is another body, made when it first draws it.
+    const bodies = [{ copy, rig }], holds = armed && { load: load!, now: 0, thrown: thrown(load!, load!.throws, armed.armoury, tall), hurled: thrown(load!, load!.hurls, armed.armoury, tall), body: (i: number) => bodies[i] ??= ((): { copy: THREE.Object3D; rig: Rig | null } => {
+      const other = drawn(armed.roots[i]); other.scale.copy(copy.scale); other.visible = false; pivot.add(other); shade(dark);
+      return { copy: other, rig: Rig.of(other, file) };
+    })() };
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig, holds, fallen: !onTable, hurt: m.bloodMarkers, hidden: !!m.hidden, side: m.seat, shade, base: turned });
+  }
+
+  /** A figure in each of its holds with the weapons it carries (loadout.ts), made once for each load; null when a file for it does not come. */
+  private readonly loads = new Map<string, Promise<{ roots: THREE.Group[]; armoury: Map<string, THREE.Mesh> } | null>>();
+  private armed(load: Load): Promise<{ roots: THREE.Group[]; armoury: Map<string, THREE.Mesh> } | null> {
+    let made = this.loads.get(load.key);
+    if (!made) {
+      const chests = [...new Set(modelsOf(load).map(chestOf))];
+      made = Promise.all([this.figure(load.file), ...chests.map((file) => this.figure(file))]).then(([root, ...files]) => {
+        if (!root || files.some((f) => !f)) return null;
+        const armoury = new Map<string, THREE.Mesh>();
+        for (const f of files) f!.traverse((o) => { if (o instanceof THREE.Mesh) armoury.set(o.name, o); });
+        return { roots: load.holds.map((_, i) => regrip(root, load, i, armoury)), armoury };
+      });
+      this.loads.set(load.key, made);
+    }
+    return made;
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

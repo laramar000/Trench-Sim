@@ -339,6 +339,7 @@ blasts, heavy blows and charges arriving do it, at most half a degree. Off with 
 ### Adding things
 
 - *A figure*: a line in `FIGURES` (`profile.ts`), then `sheet` and `measure` for it.
+- *A figure armed with what it carries*: `loadout.ts` and `regrip.ts` (docs/art-pipeline.md, "Weapons"); the hold comes from the load, not `FIGURES`. A beat names the weapon it needs and the figure changes to it; the change is one frame, as the hand reaches it.
 - *A motion*: a clip in its group's file in `clips/`, a `Motion` in `motions/`, its name in `motions/index.ts`, a rule in
   `director.ts`, a scene in `web/dev/scenes.ts`. Rules go from the most exact key: `Casualty::Flamethrower`,
   `Glide:Dash`, `Act:Reload:Shotgun`, `Glide`.

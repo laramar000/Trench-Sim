@@ -37,6 +37,10 @@ public sealed record ReadyModel(
     public int BaseShortMm { get; init; }
     public int BaseLongMm { get; init; }
 
+    // The weapons and shields it carries, by their catalogue ids, for the page to draw it with them: guns, melee weapons, grenade,
+    // shields, each in the order it is played. Display only: the engine never reads them.
+    public IReadOnlyList<string> Arms { get; init; } = [];
+
     // Rules 1.1 (U220): its Equipment that changes what it does, with the model as it is without it.
     public IReadOnlyList<(string Id, string Name, ReadyModel Without)> Equipment { get; init; } = [];
 
@@ -341,10 +345,19 @@ public sealed record MatchReady(
     public string ToContentJson(string id, string name) => ContentJson([(id, name, this)]);
 
     // Several warbands in one content file, in order: the first takes Seat One, the second Seat Two (Sim.ScenarioSetups).
-    private static void WriteModel(Utf8JsonWriter w, ReadyModel m)
+    private static void WriteModel(Utf8JsonWriter w, ReadyModel m, bool arms = false)
     {
         w.WriteStartObject();
         w.WriteString("name", m.Name);
+        if (arms)
+        {
+            w.WriteStartArray("arms");
+            foreach (var id in m.Arms)
+            {
+                w.WriteStringValue(id);
+            }
+            w.WriteEndArray();
+        }
         w.WriteString("movementInches", m.MovementInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
         w.WriteNumber("baseMm", m.BaseMm);
         if (m.BaseShortMm > 0)
@@ -463,7 +476,7 @@ public sealed record MatchReady(
                 w.WriteStartArray("models");
                 foreach (var m in ready.Models)
                 {
-                    WriteModel(w, m);
+                    WriteModel(w, m, arms: true);
                 }
                 w.WriteEndArray();
                 w.WriteEndObject();
@@ -772,6 +785,12 @@ public static class MatchReadiness
     };
 
     private const string RocketGrenade = "rocket-propelled-grenade";
+
+    // The weapons, grenades and shields in a model's battlekit (its own and bought), by id: what its picture shows.
+    public static IReadOnlyList<string> ArmsIn(Catalogue catalogue, IEnumerable<string> kit) =>
+        [.. kit.Select(k => catalogue.Find(KitRef.Split(k).Kit)).OfType<CatalogueEntry>()
+            .Where(p => p.Id == RocketGrenade || (p.Id != "natural-weapon" && p.Category is KitCategory.Ranged or KitCategory.Melee or KitCategory.Grenade or KitCategory.Shield))
+            .Select(p => p.Id)];
     private const string SniperScope = "sniper-scope";
 
     // Pieces that matter only between games.
@@ -1254,6 +1273,8 @@ public static class MatchReadiness
                 ranged?.RangeInches ?? 0, Clamp(ranged?.InjuryModifier ?? 0), ranged?.AlsoMelee == true,
                 armour, melee is not null, Clamp(melee?.InjuryModifier ?? 0))
             {
+                Arms = [.. guns.Concat(blades.Where(b => b.Id != "natural-weapon")).Select(p => p.Id), .. grenade is null ? [] : new[] { grenade.Id },
+                    .. kit.Where(p => p.Category == KitCategory.Shield).Select(p => p.Id)],
                 BaseShortMm = entry.BaseLengthMm is { } longSide ? Math.Min(entry.BaseWidthMm, longSide) : 0,
                 BaseLongMm = entry.BaseLengthMm is { } otherSide ? Math.Max(entry.BaseWidthMm, otherSide) : 0,
                 RangedDice = Dice(entry.Ranged is { } r ? r + rangedBonus : 0, who, "Ranged", without),

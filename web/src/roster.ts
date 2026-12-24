@@ -52,7 +52,7 @@ export function rosterHtml({ view: r, saved, note, compact, hiring, open }: Rost
       <button data-do="hire" class="primary hire">${hiring ? '− Close' : '+ Add a fighter'}</button>${hiring ? `<div class="chips">${recruit}</div>` : ''}
       ${notes}${rules}${files}</section></main></div>`;
   }
-  const cards = r.models.map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}"><img data-unit="${esc(m.unit)}" alt=""><b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
+  const cards = r.models.map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}"><img data-unit="${esc(m.unit)}" data-arms="${esc(m.arms.join(' '))}" alt=""><b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
   return `<div class="rb">${header}<main>
     <section><h4>Recruit</h4>${recruit}${rules}${files}</section>
     <section class="hero">${notes}<div class="cards">${cards}</div></section>
@@ -63,7 +63,7 @@ export function rosterHtml({ view: r, saved, note, compact, hiring, open }: Rost
 // Pictures arrive after the page is drawn; each is made once.
 export function fillPortraits(root: HTMLElement): void {
   root.querySelectorAll<HTMLImageElement>('img[data-unit]').forEach((img) => {
-    void portrait(img.dataset.unit!).then((url) => { if (url) img.src = url; });
+    void portrait(img.dataset.unit!, (img.dataset.arms ?? '').split(' ').filter(Boolean)).then((url) => { if (url) img.src = url; });
   });
 }
 

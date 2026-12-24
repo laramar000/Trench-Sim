@@ -7,7 +7,8 @@ export type { Style } from './styles';
 // FIGURES naming the three, and `also` only for what its file does differently. The styles are in styles.ts; what a weapon does
 // to the one who fires it is in weapons.ts.
 
-export type Fling = 'fire' | 'light' | 'hurl';
+/** What leaves one with no gun: fire, light, a stone, or a dart on a chain. */
+export type Fling = 'fire' | 'light' | 'hurl' | 'chain';
 export type Blow = 'chop' | 'slash' | 'lash' | 'heave' | 'stab' | 'claw';
 export type Shot = 'shoulder' | 'hip' | 'arm' | 'cast' | 'none';
 
@@ -41,6 +42,8 @@ export interface Carriage {
   bend?: [number, number];
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
   stout?: boolean;
+  /** Shows every weapon it has (loadout.ts), so none is drawn from nowhere. */
+  armed?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
   bare?: boolean;
   /** The weapon's axis found from its shape points the wrong way, or is hidden by what hangs on it (then given). */
@@ -119,10 +122,15 @@ const FIGURES: Record<string, Entry> = {
   standard: { body: 'soldier', hold: 'none', style: 'none', also: { fling: 'light', two: true, flip: true, blow: 'stab', strike: 0, aim: 0 } },
 };
 
+/** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling'));
+
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 
-/** The profile of a figure by its file ("units/rifleman.glb"); one with no line stands and swings like anyone. */
-export function profileOf(file: string): Profile {
-  const name = file.replace(/^.*\//, '').replace(/\.glb$/, ''), e = FIGURES[name];
+/** The profile of a figure by its file ("units/rifleman.glb"); one with no line stands and swings like anyone. held: how it moves with
+ *  the weapons it has been given, in place of what its file holds (loadout.ts). */
+export function profileOf(file: string, held?: Carriage): Profile {
+  const name = file.replace(/^.*\//, '').replace(/(-bare)?\.glb$/, ''), e = FIGURES[name];
+  if (e && held) return { name, known: true, carriage: { ...BODIES[e.body], ...own((e as Entry).also), ...held, armed: true }, style: STYLES[e.style] };
   return e ? { name, known: true, carriage: { ...BODIES[e.body], ...HOLDS[e.hold], ...e.also }, style: STYLES[e.style] } : { name, known: false, carriage: {}, style: usual };
 }

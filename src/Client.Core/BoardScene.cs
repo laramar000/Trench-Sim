@@ -186,6 +186,9 @@ public sealed record ModelShape(
     // The model's type from the content ("Sharpshooter"), which picks its figure (graphics stage G3); null if unknown.
     public string? Type { get; init; }
 
+    // The weapons and shields it carries, by their catalogue ids, for its figure to be drawn with; null if unknown.
+    public IReadOnlyList<string>? Arms { get; init; }
+
     public string Where => OnDragon ? "on the Dragon" : TowerId is not null ? $"on the tower ({BoardScene.Inch(Standing)} up)" : HighGround ? "on high ground" : "on the ground";
 }
 
@@ -395,7 +398,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { BlessingMarkers = model.BlessingMarkers, InfectionMarkers = model.InfectionMarkers, Under = model.Under, Hidden = model.Hidden, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Oval = OvalShape.Of(body) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { BlessingMarkers = model.BlessingMarkers, InfectionMarkers = model.InfectionMarkers, Under = model.Under, Hidden = model.Hidden, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Arms = names.ArmsOf(model.Id), Oval = OvalShape.Of(body) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {

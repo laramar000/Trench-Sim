@@ -33,6 +33,9 @@ import bpy, bmesh, math, os, sys
 import numpy as np
 from mathutils import Vector, Euler, Matrix
 role, outdir, mhdir = sys.argv[-3], sys.argv[-2], sys.argv[-1]
+# "<name>-bare": the figure standing at ease with nothing in its hands, for the page to give it the weapons it carries
+# (docs/art-pipeline.md, "Weapons"). Only the figures that ask for BARE have one.
+BARE = role.endswith("-bare"); role = role.removesuffix("-bare")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import makehuman_body as human
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
@@ -2776,8 +2779,15 @@ def blind_marksman():
     # along the kneeling legs (toeless boot hulls), the red blindfold painted on the blank head, folds, a ragged muddy hem
     # and a brass clasp painted on the cloak and hood. Solid only for the silhouette: Back (cloak and hood, their own
     # texture), Helmet (the blindfolded head, its own texture), Hip (canteen), Weapon (rifle), Accent (the stole).
-    global BODY_BUDGET, TEX_SIZES, PAINT; BODY_BUDGET = 900; TEX_SIZES = {"Body": 1024, "Back": 512, "Helmet": 512, "Weapon": 512, "Hip": 512}
+    global BODY_BUDGET, TEX_SIZES, PAINT; BODY_BUDGET = 1100 if BARE else 900; TEX_SIZES = {"Body": 1024, "Back": 512, "Helmet": 512, "Weapon": 512, "Hip": 512}
     from mathutils import noise as _nz
+    def at_ease(r):   # bare: on its feet, the arms a little out and bent, half way to all they will be asked to do
+        human.aim(r, "spine03", P(0, -0.03, 1.4))
+        for s, x in (("L", 1), ("R", -1)):
+            for b in ("upperleg01", "upperleg02"): human.aim(r, f"{b}.{s}", P(0.125 * x, -0.045, 0.49))
+            for b in ("lowerleg01", "lowerleg02"): human.aim(r, f"{b}.{s}", P(0.135 * x, 0.03, 0.08))
+            human.aim(r, f"foot.{s}", P(0.165 * x, -0.13, -0.01))
+            human.reach(r, s, P(0.32 * x, 0.0, 1.12), P(0.27 * x, -0.2, 0.98))
     def pose(r):   # crouched at rest on one knee (owner's sniper photos): right knee and shin on the ground, left foot
         # planted with the knee up, the rifle held upright in front, its butt grounded
         human.aim(r, "spine03", P(0, -0.08, 1.4))
@@ -2789,7 +2799,7 @@ def blind_marksman():
         human.aim(r, "foot.L", P(0.14, -0.62, 0.46))
         human.reach(r, "R", P(-0.28, -0.1, 1.12), P(-0.1, -0.27, 1.04))                    # right hand on the grip at the cheek
         human.reach(r, "L", P(0.14, -0.24, 1.12), P(-0.14, -0.23, 1.25))                    # left elbow down, hand under the barrel
-    hands, hp, top = human_body(pose, dress={"foot": "boots", "shin": "puttee", "thigh": "breeches", "torso": "tunic"}, head="mannequin",
+    hands, hp, top = human_body(at_ease if BARE else pose, dress={"foot": "boots", "shin": "puttee", "thigh": "breeches", "torso": "tunic"}, head="mannequin",
                                 mitts="leather", shape="male-young-averagemuscle-averageweight")
     import random; rnd = random.Random(1923)
     surf = ww1_uniform(bands=False)   # kneeling: no puttee bands
@@ -2804,11 +2814,13 @@ def blind_marksman():
     skirt = [o for o in MODULES["Body"] if o.data.materials and o.data.materials[0].name == "tunic" and o.name.startswith("cloth")]
     # pinned round the neck so it settles over the shoulders and arms and falls close round the body (owner: drape
     # better, not longer)
-    cloak = cloth_cone(NECK.x, NECK.y + 0.03, NECK.z + 0.02, 0.56, 0.09, 0.3, "cloak", sy=0.9, keep=FRONT(42), ragged=0.05, rnd=rnd, tris=140, mono=False,
-                       thick=0.012, rows=12, frames=70, extra=skirt)   # over the tunic's skirt too
+    # (bare: longer, as it stands, and open wider, so it hangs behind arms that are to move)
+    gap = 66 if BARE else 42
+    cloak = cloth_cone(NECK.x, NECK.y + 0.03, NECK.z + 0.02, 0.3 if BARE else 0.56, 0.09, 0.3, "cloak", sy=0.9, keep=FRONT(gap), ragged=0.05, rnd=rnd, tris=140, mono=False,
+                       thick=0.012, rows=12, frames=150 if BARE else 70, extra=skirt)   # over the tunic's skirt too
     hem = min(v.co.z for v in cloak.data.vertices)
     import bmesh as _bm
-    for o_ in [human_] + skirt:   # the back under the cloak never shows: removed, so it cannot poke through
+    for o_ in [] if BARE else [human_] + skirt:   # the back under the cloak never shows: removed, so it cannot poke through (bare: it moves, and shows)
         bm = _bm.new(); bm.from_mesh(o_.data)
         _bm.ops.delete(bm, geom=[f for f in bm.faces if f.normal.y > 0.35 and 0.75 < f.calc_center_median().z < 1.3 and f.calc_center_median().y > 0.0], context='FACES')
         bm.to_mesh(o_.data); bm.free()
@@ -2854,16 +2866,17 @@ def blind_marksman():
     bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.05, depth=0.03, location=(0.195, 0.02, 0.86), rotation=(0, math.pi / 2, 0))
     add(bpy.context.object, "metal"); bar((0.195, 0.02, 0.91), (0.195, 0.02, 0.94), 0.012, "brass", sides=4)   # water bottle
     CANT = Vector((0.195, 0.02, 0.86))
-    module("Weapon")
+    if not BARE: module("Weapon")
     # detail pass (2026-11-10): a rosary of wooden beads wound round the left fist under the barrel, an iron cross at its end
-    hl_ = FISTS["L"][0]
+    # (bare: it hangs from the belt)
+    hl_ = surf(0.1, 0.97, out=0.012) + Vector((0.03, -0.015, 0.03)) if BARE else FISTS["L"][0]
     BEADS = [hl_ + Vector((-0.03, 0.015, -0.03 - 0.035 * k)) for k in range(3)]
     for b0, b1 in zip(BEADS, BEADS[1:]): bar(b0, b1, 0.008, "wood", sides=3)
     RX = BEADS[-1] - Vector((0, 0, 0.03))
     bar(BEADS[-1], RX - Vector((0, 0, 0.022)), 0.005, "iron", sides=4)
     bar(RX - Vector((0.014, 0, 0)), RX + Vector((0.014, 0, 0)), 0.005, "iron", sides=4)
     module("Hip")
-    module("Weapon")
+    if not BARE: module("Weapon")
     # the long rifle held upright in front (owner's sniper photos): the butt on the ground by the left knee, the long
     # barrel leaning up past the right shoulder through both hands, a brass telescopic sight, a bipod folded by the muzzle
     hr, hl = FISTS["R"][0], FISTS["L"][0]
@@ -2872,20 +2885,20 @@ def blind_marksman():
     fw = Vector((0, -1, 0)); up_ = (fw - d * fw.dot(d)).normalized()          # the rifle's top faces ahead
     sd_ = d.cross(up_).normalized()
     g = B + d * ((hr - B).dot(d))                                              # the grip, at the right fist
-    bar(B, g + d * 0.04, 0.036, "wood", sides=6); bar(g + d * 0.04, g + d * 0.48, 0.024, "wood", sides=6)   # stock and fore-end
-    bar(g, muz, 0.014, "metal", sides=6); bar(muz - d * 0.1, muz, 0.022, "metal", sides=6)            # barrel and muzzle brake
+    if not BARE: bar(B, g + d * 0.04, 0.036, "wood", sides=6); bar(g + d * 0.04, g + d * 0.48, 0.024, "wood", sides=6)   # stock and fore-end
+    if not BARE: bar(g, muz, 0.014, "metal", sides=6); bar(muz - d * 0.1, muz, 0.022, "metal", sides=6)            # barrel and muzzle brake
     s0, s1 = g + d * 0.06 + up_ * 0.05, g + d * 0.42 + up_ * 0.05
-    bar(s0, s1, 0.019, "brass", sides=8)                                                                  # the scope
-    for e_ in (s0, s1): bar(e_ - d * 0.014, e_ + d * 0.014, 0.028, "brass", sides=8)
-    for t in (0.12, 0.36): bar(g + d * t + up_ * 0.012, g + d * t + up_ * 0.035, 0.007, "metal", sides=4)
-    bar(g + d * 0.1, g + d * 0.1 + sd_ * 0.045, 0.007, "metal", sides=4)                                 # bolt handle
-    bar(g - d * 0.02, g + d * 0.08 - up_ * 0.04, 0.016, "metal", sides=4)                                # magazine
+    if not BARE: bar(s0, s1, 0.019, "brass", sides=8)                                                                  # the scope
+    for e_ in (() if BARE else (s0, s1)): bar(e_ - d * 0.014, e_ + d * 0.014, 0.028, "brass", sides=8)
+    for t in (() if BARE else (0.12, 0.36)): bar(g + d * t + up_ * 0.012, g + d * t + up_ * 0.035, 0.007, "metal", sides=4)
+    if not BARE: bar(g + d * 0.1, g + d * 0.1 + sd_ * 0.045, 0.007, "metal", sides=4)                                 # bolt handle
+    if not BARE: bar(g - d * 0.02, g + d * 0.08 - up_ * 0.04, 0.016, "metal", sides=4)                                # magazine
     bp = B + d * 1.12
-    for x in (-1, 1):                                                                                     # the folded bipod
+    for x in (() if BARE else (-1, 1)):                                                                                     # the folded bipod
         bar(bp, bp - d * 0.3 + sd_ * 0.035 * x - up_ * 0.025, 0.008, "metal", sides=4)
     sl0, sl1 = B + d * 0.2 + sd_ * 0.03, g + d * 0.4 + sd_ * 0.02                                        # the sling down the rifle's left side
     slm = (sl0 + sl1) / 2 + sd_ * 0.03 - up_ * 0.02
-    bar(sl0, slm, 0.006, "leather", sides=3); bar(slm, sl1, 0.006, "leather", sides=3)
+    if not BARE: bar(sl0, slm, 0.006, "leather", sides=3); bar(slm, sl1, 0.006, "leather", sides=3)
     module("Body")
 
     # ---- the paint ----
@@ -2897,11 +2910,11 @@ def blind_marksman():
     def detail(base, p, n, ao):   # detail pass (2026-11-10): the rifle, the kit and the painted details (None: not here)
         x, y, z = p.x, p.y, p.z; s_ = n.dot(PSX_LIGHT)
         def lt(c_, metal=False, grime=0.0): return lit(c_, n, ao, metal, grime, p)
-        on_rifle = segd(p, B, muz)[0] < 0.075
+        on_rifle = not BARE and segd(p, B, muz)[0] < 0.075
         if base == "wood" and min(segd(p, b0, b1)[0] for b0, b1 in zip(BEADS, BEADS[1:])) < 0.012:   # the rosary: round beads, ink between
             t = min((p - b_).length for b_ in BEADS)
             return C["ink"] if t < 0.005 else (C["woodl"] if s_ > 0.3 else C["woodd"])
-        if base == "leather" and (segd(p, sl0, slm)[0] < 0.012 or segd(p, slm, sl1)[0] < 0.012):   # the sling, a brass buckle
+        if base == "leather" and not BARE and (segd(p, sl0, slm)[0] < 0.012 or segd(p, slm, sl1)[0] < 0.012):   # the sling, a brass buckle
             return C["brass"] if abs((p - sl0).dot(d) - 0.12) < 0.008 else lt(C["leatherl"] if s_ > 0.4 else C["leather"])
         if on_rifle and base in ("wood", "metal", "brass"):
             t = (p - B).dot(d)
@@ -2973,7 +2986,7 @@ def blind_marksman():
                 cl = math.hypot(x - NECK.x, z - (NECK.z - 0.05))
                 if cl < 0.022: return C["ink"] if cl > 0.017 else (C["brassl"] if z > NECK.z - 0.05 else C["brass"])
             if z < hem + 0.012 + 0.03 * max(0.0, _nz.noise(Vector((a * 0.2, 0, 0)))): return C["ink"] if z < hem + 0.008 else lit(C["cloakd"].lerp(C["mud"], 0.6), n, ao, p=p)
-            if aa < 46: return C["ink"] if aa < 44 else lit(C["cloakl"], n, ao, p=p)            # the open front edges
+            if aa < gap + 4: return C["ink"] if aa < gap + 2 else lit(C["cloakl"], n, ao, p=p)            # the open front edges
             f = (a / 30.0 + _nz.noise(Vector((a * 0.03, 0, z * 2))) * 0.3) % 1.0                 # long folds from the shoulders
             c = C["cloakd"] if f < 0.22 else (C["cloakl"] if f < 0.32 else C["cloak"])
             if _nz.noise(p * 7 + Vector((3, 3, 3))) > 0.45: c = c.lerp(C["mud"], 0.3)              # stains
@@ -10202,6 +10215,7 @@ DENSITY = 900
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
+    if BARE: return 0.70   # (a man's: its own entry's height is with the weapon it was sculpted with)
     try:
         for e_ in json.load(open(os.path.join(HERE, "..", "..", "client", "assets", "catalog.json")))["entries"].values():
             if isinstance(e_, dict) and e_.get("file") == f"units/{role}.glb": tall = e_.get("height", 1.1)
@@ -10563,7 +10577,7 @@ def rig_figure(k, low):
 if role in RAGDOLL and RIG_PTS:
     rig_figure(1.2 / top, low)
 bpy.ops.object.select_all(action='SELECT')
-bpy.ops.export_scene.gltf(filepath=f"{outdir}/{role}.glb", export_format='GLB', export_yup=True, export_vertex_color='ACTIVE')   # the Accent's shading
+bpy.ops.export_scene.gltf(filepath=f"{outdir}/{role}{'-bare' if BARE else ''}.glb", export_format='GLB', export_yup=True, export_vertex_color='ACTIVE')   # the Accent's shading
 # the Blender source, for review or hand edits (docs/art-pipeline.md): saved only when asked
 if os.environ.get("FIG_BLEND"):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(os.environ["FIG_BLEND"], f"{role}.blend"), compress=True)

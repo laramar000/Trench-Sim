@@ -6,8 +6,12 @@ import type { Ground } from './body';
 import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
 import { easy, type Mood } from './clips/stand';
 import { Body, between, downed, lies, rising, stir, type Fallen, type Lying } from './clips/lying';
-import { Rig, J, JOINTS } from '../rig';
+import { Rig, J, JOINTS, type Bodily } from '../rig';
 import { hide } from './motions/actions';
+import { drawnFor } from './loadout';
+import { lobSide } from './clips/build';
+import type { Pose, Side } from './pose';
+import type { Lay } from './body';
 import type { Live, Unit } from './types';
 
 /** Works a body's fall out from its joints now, and how fast each goes when that is known (null: from standing at rest); null
@@ -20,6 +24,10 @@ const SLACK = 0.12;
 const RATE = 60;
 /** Seconds of a fall before the hands open: a dead man's sooner. And how long one who is Down lies before he gathers himself, and takes to. */
 const OPENS = { dead: 0.16, down: 0.34 }, STUNNED = 0.2, GATHERS = 1.1;
+
+/** Changing weapons, in seconds: how long before a wind-up it begins, how long the hand takes to the belt or the back, how long to come
+ *  up with the other, and how long it is kept out after. */
+const DRAW = { early: 0.34, reach: 0.2, up: 0.26, keep: 0.55 };
 
 /** A body on the ground: its fall, how it came to lie there, and what it let go of. */
 interface Lie {
@@ -58,6 +66,7 @@ export class Performer {
     if (!this.playing.some((m) => m.beat.kind === 'Glide') && (moved || unit.base)) this.yaw = unit.yaw;
     this.stood = was?.standing ?? unit.standing;
     this.unit = unit; this.shown = ''; this.grip = null;
+    if (unit.holds && unit.holds.now !== this.hold) this.into(this.hold);
     if (!unit.lying && !this.playing.some((m) => m.motion.layer === 'state')) this.lie = this.fell = null;
   }
 
@@ -70,10 +79,67 @@ export class Performer {
     for (const m of motions) if (m.motion.layer === 'state' && m.beat.kind !== 'Rise') this.fell = m.beat;
   }
 
+  /** Which of its holds it is in (loadout.ts); on its way into another: which, since when and how long its hand takes there; and how it held
+   *  itself as it changed, to come up from. */
+  private hold = 0;
+  private change: { to: number; t0: number; seconds: number } | null = null;
+  private was: { body: Bodily; t0: number } | null = null;
+
+  /** Stands it in another of its holds, from one moment to the next. */
+  private into(i: number): void {
+    const u = this.unit, { copy, rig } = u.holds!.body(i);
+    if (copy !== u.copy) { copy.position.copy(u.copy.position); copy.rotation.copy(u.copy.rotation); u.copy.visible = false; copy.visible = true; u.copy = copy; u.rig = rig; }
+    u.holds!.now = this.hold = i;
+  }
+
+  /** The weapon for what it does now or next comes to its hand, and goes back after; returns whether it is changing. */
+  private arm(t: number): Lay | boolean {
+    const u = this.unit, h = u.holds;
+    if (!h) return false;
+    let want = 0, by: Playing | null = null, thrown = false, spent = false;
+    for (const m of this.playing) {
+      const need = m.motion.layer === 'act' ? drawnFor(h.load, m.beat) : null;
+      if (need === null) continue;
+      if (need === h.load.gun && h.load.hurls && t >= m.hit && t < Math.max(m.t1, m.beat.t1) + DRAW.keep) spent = true;
+      if (need === 'throw') { if (t >= m.t0 && t < m.hit) thrown = true; continue; }
+      if (t >= m.t0 - DRAW.early - DRAW.reach && t < Math.max(m.t1, m.beat.t1) + DRAW.keep && (!by || m.t0 >= by.t0)) { want = need; by = m; }
+    }
+    // While a hand throws, what it held is put by.
+    if (h.load.throws || h.load.hurls) {
+      const side = lobSide(u.rig!.mover.build.b), held = h.load.holds[this.hold].held[side];
+      u.copy.traverse((o) => { if (held && side === 1 && o.name === 'Weapon') o.visible = !thrown && !(spent && this.hold === h.load.gun);
+        else if (held && side === 0 && o.name === 'Weapon2') o.visible = !thrown; });
+    }
+    if (h.load.holds.length > 1 && want !== (this.change?.to ?? this.hold)) this.change = want === this.hold ? null : { to: want, t0: t, seconds: by && by.hit > t ? Math.min(DRAW.reach, 0.35 * (by.hit - t)) : DRAW.reach };
+    const c = this.change;
+    if (c && t >= c.t0 + c.seconds) {
+      if (this.shown !== '') this.was = { body: u.rig!.body(), t0: t };
+      this.into(c.to); this.change = null; this.shown = 'moving';
+    } else if (c) return this.reach(c.to, smooth((t - c.t0) / c.seconds));
+    if (this.was && t >= this.was.t0 + DRAW.up) this.was = null;
+    return !!this.was;
+  }
+  /** The right hand (each, where both take up claws) to where the other weapon hangs. */
+  private reach(to: number, w: number): Lay {
+    const { load } = this.unit.holds!, next = load.holds[to].held, now = load.holds[this.hold], back = next.some((m) => m !== null && now.back.includes(m));
+    return (under, body): Pose => {
+      const { R, leg, b } = body.build, hand = [...under.hand] as Pose['hand'], none = () => ({ p: V(), belt: 0, to: 0, out: 0 }), loose = (under.loose ?? [none(), none()]).map((l) => ({ ...l })) as NonNullable<Pose['loose']>;
+      for (const i of [1, 0] as Side[]) {
+        if (i === 0 && !(next[0] && next[0] === next[1])) continue;
+        const h = R(i === 0 ? J.HipL : J.HipR), s = R(i === 0 ? J.ShoulderL : J.ShoulderR), at = back ? V(s.x * 0.9, s.y + 0.1 * leg, s.z - 0.06 * leg) : V(h.x * 1.45, h.y + 0.12 * leg, h.z + 0.05 * leg), by = at.sub(R(i === 0 ? J.HandL : J.HandR)).multiplyScalar(w);
+        if (b.two) loose[i] = { ...loose[i], p: by.add(loose[i].p), out: Math.max(loose[i].out, w) };
+        else hand[i] = { p: under.hand[i].p.clone().lerp(by.divideScalar(Math.max(w, 1e-6)), w), q: under.hand[i].q };
+      }
+      return { ...under, hand, ...(b.two && { loose }) };
+    };
+  }
+
   /** Everything over at once: it is where the server has it, standing or lying. */
   stop(stage: Stage['unit']): void {
     if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing }).yaw;
-    this.playing = []; this.grip = null; this.trail = null;
+    this.playing = []; this.grip = null; this.trail = null; this.change = this.was = null;
+    if (this.hold !== 0 && this.unit && !this.unit.lying) this.into(0);
+    this.unit?.copy.traverse((o) => { if (/^Weapon/.test(o.name)) o.visible = true; });
     if (this.unit?.fallen) this.unit.shade?.(1);
     if (this.lie) this.lie.since = null;
   }
@@ -83,7 +149,7 @@ export class Performer {
     // (Getting up ends the fall, however long that takes to come to rest; so does dying end being Down.)
     const last = this.playing.filter((m) => m.motion.layer === 'state' && t >= m.beat.t0).pop();
     if (last) this.playing = this.playing.filter((m) => m.motion.layer !== 'state' || m === last || m.beat.t0 > last.beat.t0);
-    this.playing = this.playing.filter((m) => { const on = t < m.t1 || t < m.beat.t1; if (!on) this.yaw = m.yaw1 ?? this.yaw; return on; });
+    this.playing = this.playing.filter((m) => { const on = t < Math.max(m.t1, m.beat.t1) + (this.unit?.holds && m.motion.layer === 'act' && !this.unit.lying ? DRAW.keep : 0); if (!on) this.yaw = m.yaw1 ?? this.yaw; return on; });
   }
 
   /** Whether its gun is up and aimed at this moment. */
@@ -128,6 +194,8 @@ export class Performer {
     u.pivot.rotation.set(f.pitch, f.yaw, 0);
     u.pivot.scale.set(1, f.crouch, 1);
     const falls = this.playing.some((m) => m.motion.layer === 'state');
+    const arming = f.limp > 0 || f.rising !== null || !u.rig ? false : this.arm(t);
+    if (f.limp > 0) this.change = this.was = null;
     if (u.fallen && falls) u.shade?.(f.body?.beat.kind === 'Casualty' ? f.limp : 0);
     if (!u.rig) { this.tip(f.limp); return false; }
     // A figure with a skeleton goes limp by its ragdoll; it never tips over as one piece.
@@ -135,11 +203,13 @@ export class Performer {
     u.copy.position.set(0, u.standY, 0);
     if (f.limp > 0 || f.rising !== null) { this.lay(f, caught, fallOf, breath); return false; }
     const busy = this.playing.some((m) => (m.motion.lay && t > m.t0 && t < m.t1) || (m.motion.layer !== 'state' && t >= m.beat.t0 && t < m.beat.t1));
-    if (busy) {
+    if (busy || arming) {
       const body = u.rig.mover;
       this.carry(t, breath, true);
       const lays = LAYERS.flatMap((layer) => this.playing.filter((m) => m.motion.layer === layer && m.motion.lay && t > m.t0 && t < m.t1).map((m) => m.motion.lay!(m, f)));
+      if (typeof arming === 'function') lays.push(arming);
       body.pose(t, breath, lays, this.ground(f), f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
+      if (this.was) u.rig.easeBody(this.was.body, 1 - smooth((t - this.was.t0) / DRAW.up));
       this.shown = 'moving';
       if (falls) this.track(t);
       return f.walk !== null;

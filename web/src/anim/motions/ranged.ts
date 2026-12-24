@@ -2,6 +2,7 @@ import { low, toward, type Frame, type Motion, type Playing, type Stage } from '
 import { clamp01, smooth } from '../maths';
 import { filled, fire, hurl, reloading, sight, snapshot } from '../clips/shoot';
 import { send, slung } from '../clips/cast';
+import type { Mover } from '../body';
 import { aimSide } from '../clips/build';
 import { jolt, sidearm, weaponOf } from '../weapons';
 
@@ -42,12 +43,14 @@ function step(f: Frame, m: Playing): void {
   });
 }
 
+/** With no gun: thrown by the arm, not sent. */
+const hurls = (body: Mover): boolean => body.fling === 'hurl' || body.fling === 'chain';
 const firing = (full: number, tail: number, jet: boolean): Motion => ({
   layer: 'act', times: { full, land: 0, lead: 0.36, tail },
   whole(f, m, stage) {
     const body = f.unit.rig?.mover;
     level(f, m, stage, body && (body.gun || sidearm(body.build.b, m.beat.weapon) !== null) ? lasting(m, f.t) : 0);
-    if (body && !body.gun && body.fling === 'hurl' && sidearm(body.build.b, m.beat.weapon) === null) step(f, m);
+    if (body && !body.gun && hurls(body) && sidearm(body.build.b, m.beat.weapon) === null) step(f, m);
   },
   lay: (m, f) => (under, body) => {
     const shot = { w: weaponOf(m.beat.weapon), k: rate(m, tail), rise: m.rise ?? 0, jet }, b = body.build.b;
@@ -56,7 +59,7 @@ const firing = (full: number, tail: number, jet: boolean): Motion => ({
     if (drawing) return snapshot(under, body.clip('draw'), m, f.t, low(f), shot);
     // (One who only has a stone to send throws it.)
     if (b.gait === 'fours') return slung(under, body.build, m, f.t, low(f));
-    return body.fling === 'hurl' ? hurl(under, body.clip('throw'), m, f.t, low(f)) : send(under, body.build, m, f.t, low(f));
+    return hurls(body) ? hurl(under, body.clip('throw'), m, f.t, low(f)) : send(under, body.build, m, f.t, low(f));
   },
 });
 export const shoot = firing(0.08, 0.9, false);

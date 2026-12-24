@@ -12,7 +12,7 @@ export interface Terrain {
 export interface Model {
   id: string; name: string; seat: 'one' | 'two'; seatLetter: string; x: number; y: number; radius: number; highGround: boolean;
   standing: number; status: 'standing' | 'down' | 'outOfAction'; active: boolean; yours: boolean; activated: boolean; eligible: boolean;
-  bloodMarkers: number; blessingMarkers: number; infectionMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean; hidden?: boolean; oval?: Oval | null;
+  bloodMarkers: number; blessingMarkers: number; infectionMarkers: number; type: string | null; arms?: string[] | null; towerId: string | null; look: string; text: string; under?: boolean; hidden?: boolean; oval?: Oval | null;
 }
 export interface Point { id: string; x: number; y: number }
 export interface Scene {
@@ -81,7 +81,7 @@ export interface RosterView {
   variants: { id: string; name: string }[];
   rules: string[];
   entries: { id: string; name: string; cost: string; limit: string }[];
-  models: { index: number; title: string; cost: string; selected: boolean; unit: string; kit: string[]; abilities: { name: string; summary: string }[] }[];
+  models: { index: number; title: string; cost: string; selected: boolean; unit: string; kit: string[]; arms: string[]; abilities: { name: string; summary: string }[] }[];
   selected: number; selectedTitle: string | null;
   carried: { position: number; name: string; cost: string }[];
   upgrades: { id: string; name: string; cost: string; bought: boolean; rules: string }[];

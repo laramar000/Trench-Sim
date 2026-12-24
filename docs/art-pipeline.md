@@ -262,3 +262,27 @@ when its figure is made.
 about 2 minutes, `FAST=1` for a quick look) and drawn by `web/src/dragon.ts`. It is not a unit: no seat colour, no
 16-bone ragdoll skeleton, its own skeleton with the motions `idle` and `down`. Its iron platform stands 3" up as drawn,
 over the middle of its 120 mm base; a model on the Dragon elsewhere stands on whatever part of it is under its base.
+
+## Weapons: what a model carries is what is drawn
+
+Every figure whose loadout can change is armed at run time. Left as their files have them: the standard bearer, the walking shrine, the
+beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, or no weapon).
+
+1. `MatchReadiness` writes each model's weapons and shields into the content as `arms` (catalogue ids), `ContentNames.ArmsOf` reads
+   them and the scene hands them to the page. Display only: the engine, the records and the hashes never see them.
+2. `web/src/anim/loadout.ts` says which model each id is, its class, which hand it goes in, what rides the belt or the back, and the stance
+   of the class. A model that needs both hands for each of two weapons has two holds; `director.ts` and the performer change to the one a
+   beat needs as the hand reaches it. With no weapon its hands are empty. The roster builder's cards (`portraits.ts`) are drawn the same way. A figure not in `READY`, or a weapon not in `KIT`, is drawn as its file has it.
+3. `web/src/anim/regrip.ts` takes the weapon out of the figure's hands, bends arms and trunk into the stance and puts the new one in. An
+   arm or a haft that would pass through the body goes round it, and the second hand must reach the weapon.
+4. The weapons are three files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown), built by
+   `tools/art/make_weapons.py [guns|blades|others]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+   at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
+5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
+   file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.
+6. A second hand must visibly touch a two-handed weapon. Heavy armour cannot reach across itself: `strong` gives it a great weapon
+   in one hand. `big` and `small` make weapons to fit a larger fist, so that a pistol is seen from the table.
+
+*A weapon*: a function in `weapon_shapes.py` and its id in `KIT`. *A figure*: a line in `READY` (`drops` for parts of its old weapon left on
+other bones, `keeps` for what it holds that is no weapon). Look at it: `anim-bench.mjs sheet <out> --pairs <file> --views 0,90,180,270 --motions idle,shoot,strike`, a line of the file being
+`<figure> <arms joined by +>`.

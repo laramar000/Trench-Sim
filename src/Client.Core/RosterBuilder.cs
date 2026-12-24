@@ -192,6 +192,8 @@ public sealed class RosterBuilder
     // What the page shows on a model besides its row (kept out of ModelRow, whose rows compare by value).
     public IReadOnlyList<string> KitNamesOf(int index) => [.. _models[index].Kit.Select(KitName)];
 
+    public IReadOnlyList<string> ArmsOf(int index) => MatchReadiness.ArmsIn(_catalogue, EntryOf(_models[index]).StartsWith.Concat(_models[index].Kit));
+
     public IReadOnlyList<AbilityRow> AbilitiesOf(int index) => [.. EntryOf(_models[index]).Abilities.Select(a => new AbilityRow(a.Name, a.Summary))];
 
     public IReadOnlyList<ModelRow> Models => _models.Select((m, i) =>
