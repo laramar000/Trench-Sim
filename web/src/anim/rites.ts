@@ -42,8 +42,16 @@ function mine(): THREE.Object3D {
   g.add(part('pan', () => new THREE.CylinderGeometry(0.115, 0.125, 0.05, 9), 0x3c4034), cap);
   return g;
 }
-/** A filled sandbag, held against the chest. */
-const bag = (): THREE.Object3D => part('bag', () => new THREE.SphereGeometry(0.2, 8, 6).scale(1.15, 0.5, 0.7), 0x7a6a4c);
+/** A filled sandbag, squared off by its own weight, its neck tied at one end. */
+function bag(): THREE.Object3D {
+  const g = new THREE.Group(), neck = part('tie', () => new THREE.ConeGeometry(0.055, 0.1, 6).rotateZ(Math.PI / 2).translate(0.25, 0.01, 0), 0x5e5038);
+  g.add(part('bag', () => {
+    const s = new THREE.SphereGeometry(1, 10, 7), p = s.attributes.position, sq = (v: number) => Math.sign(v) * Math.pow(Math.abs(v), 0.5);
+    for (let i = 0; i < p.count; i++) { const x = sq(p.getX(i)); p.setXYZ(i, x * 0.22, sq(p.getY(i)) * 0.075 - 0.02 * (1 - x * x), sq(p.getZ(i)) * 0.125); }
+    s.computeVertexNormals(); return s;
+  }, 0x6e6046), neck);
+  return g;
+}
 /** A roll of dressing, stained. */
 const dressing = (): THREE.Object3D => { const g = new THREE.Group(), tail = part('strip', () => new THREE.BoxGeometry(0.045, 0.13, 0.008).translate(0, -0.07, 0.03), 0xa09680); g.add(part('roll', () => new THREE.CylinderGeometry(0.038, 0.038, 0.06, 7).rotateZ(Math.PI / 2), 0xb0a68e), tail); return g; };
 
@@ -84,19 +92,19 @@ export function rites(b: Live, kit: Kit): void {
   const name = motionsFor(b).find((n) => peaks.has(MOTIONS[n])), motion = name && MOTIONS[name], w = motion?.times, peak = motion ? peaks.get(motion)! : 0;
   const pace = w && b.seconds > 0 ? b.seconds / Math.max(w.full, 1e-6) : k, hit = b.t0 + (w ? b.seconds * w.land : 0);
   const when = (q: number): number => (!w ? b.t0 : q < peak ? hit - w.lead * pace * (1 - q / Math.max(peak, 1e-6)) : hit + w.tail * pace * (q - peak) / (1 - peak));
-  const prop = (from: number, to: number, make: () => THREE.Object3D, put: (o: THREE.Object3D, at: THREE.Vector3) => void) =>
-    kit.later(when(from), when(to) - when(from), () => { const c = u.rig?.mover.build.b; if (!c || c.gait === 'fours' || c.guard || freeSide(c) === null) /* (a paw, a mace hand: nothing in it) */ return null; const g = make(); g.scale.setScalar(u.tall / 1.8); return g; }, (g) => put(g, palm(u)));
+  const prop = (from: number, to: number, make: () => THREE.Object3D, put: (o: THREE.Object3D, at: THREE.Vector3, p: number) => void) =>
+    kit.later(when(from), when(to) - when(from), () => { const c = u.rig?.mover.build.b; if (!c || c.gait === 'fours' || c.guard || freeSide(c) === null) /* (a paw, a mace hand: nothing in it) */ return null; const g = make(); g.scale.setScalar(u.tall / 1.8); return g; }, (g, p) => put(g, palm(u), p));
   const flat = (g: THREE.Object3D, at: THREE.Vector3) => { g.position.copy(at).addScaledVector(way(u), 0.05); g.position.y -= 0.02; g.rotation.set(0.15, u.pivot.rotation.y, 0); };
   switch (b.act) {
     case 'Cast': {
-      const look = lookOf(u), out = when(0.47);
+      const look = lookOf(u), out = when(0.52);
       burstAt(when(0.1), GATHER[look], () => palm(u, true), (out - when(0.1)) / k, 1, true);
       if (other) {
         // What it sends: seen on its way, and it breaks on the one it is for.
         let from = V(), to = V(); const fly = Math.min(0.24, 0.1 + 0.012 * Math.hypot(other.x - u.x, other.y - u.y)) * k;
         kit.later(out, fly, () => { from = palm(u, true); to = chest(other); return burst(WISP[look], from); }, (p, age) => { p.position.copy(from).lerp(to, age); p.position.y += Math.sin(Math.PI * age) * 0.12; p.lookAt(to.clone().multiplyScalar(2).sub(from)); setAge(p, age); });
         burstAt(out + fly, BREAK[look], () => chest(other), 0.45);
-      } else burstAt(out, BREAK[look], () => palm(u, true), 0.45, 0.9);
+      } else burstAt(out, BREAK[look], () => palm(u, true), 0.45, 0.9, true);
       break;
     }
     case 'Pray': burstAt(when(0.45), 'motes', () => palm(u), 0.75, 0.8, true); break;
@@ -117,7 +125,15 @@ export function rites(b: Live, kit: Kit): void {
     case 'Driven': for (const s of [0.1, 0.4, 0.7]) burstAt(b.t0 + b.seconds * s, 'scrape', () => V(u.group.position.x, u.standing + 0.05, u.group.position.z), 0.55, 0.8); break;
     case 'Torture': if (other) burstAt(when(0.46), 'gore', () => touchAt(other, u), 0.6, 0.45, false, () => V(u.x - other.x, 0, u.y - other.y)); break;
     case 'Detonate': burstAt(when(0.36), 'fuse', () => palm(u).addScaledVector(way(u), 0.12), 0.7, 1.5, true); break;
-    case 'Barricade': prop(0.17, 0.57, bag, (g, at) => { g.position.copy(at).lerp(chest(u, 0.5).addScaledVector(way(u), 0.24 * u.tall).setY(at.y), 0.5); g.rotation.y = u.pivot.rotation.y; }); burstAt(when(0.56), 'scrape', () => V(u.x, u.standing + 0.05, u.y).addScaledVector(way(u), 0.42 * u.tall), 0.6, 1.3); break;
+    case 'Barricade': {
+      // Carried to its place, let go of just above the ground, and it lies there.
+      const down = (0.56 - 0.17) / (0.94 - 0.17);
+      prop(0.17, 0.94, bag, (g, at, p) => {
+        const held = at.clone().lerp(chest(u, 0.5).addScaledVector(way(u), 0.24 * u.tall).setY(at.y), 0.5), laid = V(u.x, u.standing + 0.075 * u.tall / 1.8, u.y).addScaledVector(way(u), 0.44 * u.tall);
+        const w = Math.min(1, Math.max(0, (p - down * 0.72) / (down * 0.28)));
+        g.position.copy(held).lerp(laid, w * w); g.rotation.y = u.pivot.rotation.y;
+      });
+    } burstAt(when(0.56), 'scrape', () => V(u.x, u.standing + 0.05, u.y).addScaledVector(way(u), 0.42 * u.tall), 0.6, 1.3); break;
     case 'Work': burstAt(when(0.6), 'scrape', () => V(u.x, u.standing + 0.05, u.y).addScaledVector(way(u), 0.4 * u.tall), 0.55, 0.7); break;
     case 'Ram': burstAt(when(0.38), 'scrape', () => V(u.group.position.x, u.standing + 0.05, u.group.position.z), 0.6, 1); break;
     case 'Fortify':

@@ -251,7 +251,7 @@ const RECIPES = {
   ] },
   // Spells and prayers (anim/rites.ts). Drawn in to the hand as it is gathered: ash and a dull ember, a pale dust, sparks.
   gatherDark: { additive: false, sprays: [
-    { n: 26, cell: PUFF, colours: [0x1c1618, 0x2c2024, 0x3a2224], alpha: 0.7, size: [0.07, 0.13], grow: 0.5, birth: [0, 0.68], life: [0.28, 0.34], speed: [0.02, 0.08], spread: [0.75, 0.75, 0.75], inward: 2.8 },
+    { n: 48, cell: PUFF, colours: [0x1c1618, 0x2c2024, 0x3a2224], alpha: 0.5, size: [0.24, 0.36], grow: 0.45, birth: [0, 0.6], life: [0.36, 0.42], speed: [0.02, 0.08], spread: [0.75, 0.75, 0.75], inward: 2.8 },
     { n: 22, cell: CHIP, colours: [0x9a2414, 0xd0481c], alpha: 1, size: [0.018, 0.034], grow: 0.6, birth: [0.1, 0.7], life: [0.25, 0.3], speed: [0, 0.05], spread: [0.6, 0.6, 0.6], inward: 3 },
   ] },
   gatherPale: { additive: true, sprays: [
@@ -288,7 +288,7 @@ const RECIPES = {
   ] },
   /** Smoke that crawls round a body and is drawn into it. */
   hex: { additive: false, sprays: [
-    { n: 30, cell: PUFF, colours: [0x1a1416, 0x281c20, 0x3a1c1e], alpha: 0.46, size: [0.08, 0.15], grow: 0.8, birth: [0, 0.55], life: [0.36, 0.44], speed: [0.05, 0.25], up: [-0.1, 0.4], spread: [1.1, 1.3, 1.1], inward: 1.7 },
+    { n: 64, cell: PUFF, colours: [0x1a1416, 0x281c20, 0x3a1c1e], alpha: 0.46, size: [0.34, 0.52], grow: 0.8, birth: [0, 0.55], life: [0.36, 0.44], speed: [0.05, 0.25], up: [-0.1, 0.4], spread: [1.1, 1.3, 1.1], inward: 1.7 },
   ] },
   wardFlash: { additive: true, sprays: [
     { n: 1, cell: GLOW, colours: [0xe8d49c], alpha: 0.32, size: [0.32, 0.32], grow: 1.6, life: [0.35, 0.35], speed: [0, 0] },
@@ -301,7 +301,7 @@ const RECIPES = {
   ] },
   /** A hard light come down on one figure: it stands a moment and what it touched burns. */
   scorch: { additive: true, sprays: [
-    { n: 44, cell: GLOW, colours: [0xf0d49a], alpha: 0.3, size: [0.3, 0.42], grow: 0.5, birth: [0, 0.08], life: [0.34, 0.5], speed: [0, 0], spread: [0.06, 7, 0.06] },
+    { n: 110, cell: GLOW, colours: [0xf0d49a], alpha: 0.13, size: [0.42, 0.56], grow: 0.6, birth: [0, 0.08], life: [0.34, 0.5], speed: [0, 0], spread: [0.05, 5, 0.05] },
     { n: 34, cell: FLAME, colours: FIRE, alpha: 0.55, size: [0.12, 0.24], grow: 0.4, birth: [0.06, 0.5], life: [0.25, 0.45], speed: [0.1, 0.5], up: [0.6, 2], spread: [0.5, 0.9, 0.5], floor: 0.05 },
     { n: 14, cell: CHIP, colours: HOT, alpha: 0.95, size: [0.015, 0.03], grow: 0.4, birth: [0.02, 0.3], life: [0.4, 0.6], speed: [0.4, 1.3], up: [0.5, 2.2], spread: [0.3, 1, 0.3], gravity: 3, floor: 0.03 },
   ] },

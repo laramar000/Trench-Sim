@@ -70,8 +70,8 @@ export function perform(under: Pose, build: Build, score: Score, q: number, low:
     const axis = build.axis[lead];
     if (dir.w > 0 && axis && !b.asIs && !b.bare) made.hand[lead].q.slerp(back.clone().multiply(arc(axis.dir, V(dir.v[0] * out(lead), dir.v[1], dir.v[2]))), dir.w);
   }
-  // (A gun carried at the hip hangs there while the other hand works, turned aside and held level however it stoops.)
-  if (b.shot === 'hip' && off !== null && build.axis[lead]) made.hand[lead].q.slerp(back.clone().multiply(arc(build.axis[lead]!.dir, V(0.35 * out(lead), -0.05, 0.9))), Math.max(main.w, touch, free.w * 0.6));
+  // (A gun carried at the hip hangs there while the other hand works, its muzzle kept just off the ground however it stoops.)
+  if (b.shot === 'hip' && off !== null && build.axis[lead]) made.hand[lead].q.slerp(back.clone().multiply(arc(build.axis[lead]!.dir, V(0.1 * out(lead), -0.28, 0.95))), 0.75 * Math.max(main.w, touch, free.w * 0.6));
   if (off !== null && Math.max(free.w, touch) > 0) {
     const h = made.hand[off], w = Math.max(free.w, touch);
     const to = put(off, null, free.w > 0 ? free.v : ZERO);

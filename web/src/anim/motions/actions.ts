@@ -196,7 +196,7 @@ export const guard: Motion = gesture({
   ],
   whole: (f, m, stage, q) => {
     const d = toward(f, stage, m.beat.other, null), u = f.unit;
-    if (!d || d.far < 0.01 || d.far > NEAR * 1.5 || u.rig?.mover.floats || f.walk) return;
+    if (!d || d.far < 0.01 || d.far > NEAR * 1.5 || u.rig?.mover.floats || u.rig?.mover.build.b.gait === 'fours' || f.walk) return;   // (a beast is as wide as the gap)
     const far = Math.min(0.34 * u.tall, d.far * 0.4), x = d.x / d.far, y = d.y / d.far, go = clamp01(q / 0.24), home = clamp01((q - 0.66) / 0.32), w = far * (smooth(go) - smooth(home));
     f.shift.x += x * w; f.shift.y += y * w;
     // The foot on that side goes first, and wide.

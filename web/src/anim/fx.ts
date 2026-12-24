@@ -287,7 +287,10 @@ export class Effects {
         if (!fling) { this.report(b); return null; }
         // No powder, no case: fire or light gathers at the hand (a hurled stone shows nothing).
         const from = fling === 'hurl' ? null : this.muzzle(b);
-        if (from) { this.glow.position.copy(from); this.linger(fling === 'light' ? 'castLight' : 'castFire', from, 0.35); }
+        if (from) { this.glow.position.copy(from); const name = fling === 'light' ? 'castLight' : 'castFire';
+          // (A word sent from the hand: its light stays in the hand while the arm is still going out.)
+          if (b.weapon === 'Rite') { const u = this.scene.unit(b.model)!; this.later(b.t0, 0.35 * this.scene.timeScale(), () => burst(name, palm(u, true)), (o, p) => { o.position.copy(palm(u, true)); setAge(o as ReturnType<typeof burst>, p); }); }
+          else this.linger(name, from, 0.35); }
         return null;
       }
       case 'Tracer': {
