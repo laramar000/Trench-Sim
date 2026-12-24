@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { V, clamp01, smooth, turn, RAD } from '../maths';
 import { across, mix, out, play, rest, type Clip, type Loose, type Pose, type Side } from '../pose';
 import { jolt, type Weapon } from '../weapons';
-import { cast } from './cast';
 import { aimSide, key, keys, lobSide, type Build, type Key, type Timed } from './build';
 
 // Shots, reloads and throws. A figure never moves all at once: the eyes find the target first, then the hips and shoulders
@@ -91,7 +90,7 @@ export function shoot(under: Pose, clip: Clip, a: Timed, t: number, low: number)
 /** Aiming (0) and the hardest kick there is (1), or the cast. */
 export function aimed(build: Build): Clip {
   const { b } = build, side = aimSide(b), o = out(side), arm = build.arm[side], shot = b.shot ?? 'cast', axis = build.axis[side];
-  if (shot === 'none' || shot === 'cast') return cast(build);
+  if (shot === 'none' || shot === 'cast') return [{ at: 0, pose: rest() }];   // (a spell: cast.ts)
   const fwd = V(0, 0.02, 1);
   const looking = (made: Clip, aim: THREE.Quaternion, kicked: THREE.Quaternion): Clip => { made[0].pose.headQ.copy(aim); made[1].pose.headQ.copy(kicked); return elbowed(made, side); };
   if (shot === 'shoulder') {

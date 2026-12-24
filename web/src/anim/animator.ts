@@ -69,7 +69,7 @@ export class Animator {
     for (const b of anim.beats) {
       const seconds = b.seconds * k, t0 = start + b.start * k, live: Live = { ...b, seconds, start: b.start * k, t0, t1: t0 + seconds, spawned: false, fx: null };
       this.live.push(live);
-      const motions = direct(live, b.seconds, start);
+      const motions = direct(live, b.seconds, start, k);
       if (motions.length > 0) this.performer(b.model).start(motions);
     }
     this.end = Math.max(this.end, start + anim.length * k);

@@ -91,6 +91,7 @@ export interface Spray {
   spread?: [number, number, number];                      // where they are born: a box round the middle
   along?: [number, number, number];                       // a push every particle shares (a jet)
   gravity?: number; drag?: number; floor?: number;
+  inward?: number;                                        // drawn in towards the middle this many times over its life's second
 }
 
 export function particles(sprays: Spray[], seed: number): THREE.BufferGeometry {
@@ -105,8 +106,9 @@ export function particles(sprays: Spray[], seed: number): THREE.BufferGeometry {
     for (let j = 0; j < p.n; j++, i++) {
       const [bx, by, bz] = p.spread ?? [0, 0, 0], [ax, ay, az] = p.along ?? [0, 0, 0];
       const angle = roll() * Math.PI * 2, speed = within(p.speed), size = within(p.size);
-      position.set([(roll() - 0.5) * bx, (roll() - 0.5) * by, (roll() - 0.5) * bz], i * 3);
-      velocity.set([Math.cos(angle) * speed + ax, within(p.up ?? [0, 0]) + ay, Math.sin(angle) * speed + az], i * 3);
+      const x = (roll() - 0.5) * bx, y = (roll() - 0.5) * by, z = (roll() - 0.5) * bz, to = p.inward ?? 0;
+      position.set([x, y, z], i * 3);
+      velocity.set([Math.cos(angle) * speed + ax - x * to, within(p.up ?? [0, 0]) + ay - y * to, Math.sin(angle) * speed + az - z * to], i * 3);
       life.set([within(p.birth ?? [0, 0]), within(p.life), p.gravity ?? 0, p.drag ?? 0], i * 4);
       look.set([size, size * p.grow, p.cell, p.floor ?? -100], i * 4);
       c.setHex(p.colours[j % p.colours.length]);
@@ -246,6 +248,78 @@ const RECIPES = {
   lick: { additive: true, sprays: [
     { n: 34, cell: FLAME, colours: FIRE, alpha: 0.6, size: [0.16, 0.32], grow: 0.4, birth: [0, 0.45], life: [0.25, 0.45], speed: [0.2, 0.9], up: [0.6, 2.2], spread: [0.5, 0.3, 0.5] },
     { n: 10, cell: CHIP, colours: HOT, alpha: 0.9, size: [0.02, 0.04], grow: 0.5, birth: [0, 0.6], life: [0.3, 0.4], speed: [0.2, 0.9], up: [1, 3] },
+  ] },
+  // Spells and prayers (anim/rites.ts). Drawn in to the hand as it is gathered: ash and a dull ember, a pale dust, sparks.
+  gatherDark: { additive: false, sprays: [
+    { n: 26, cell: PUFF, colours: [0x1c1618, 0x2c2024, 0x3a2224], alpha: 0.7, size: [0.07, 0.13], grow: 0.5, birth: [0, 0.68], life: [0.28, 0.34], speed: [0.02, 0.08], spread: [0.75, 0.75, 0.75], inward: 2.8 },
+    { n: 22, cell: CHIP, colours: [0x9a2414, 0xd0481c], alpha: 1, size: [0.018, 0.034], grow: 0.6, birth: [0.1, 0.7], life: [0.25, 0.3], speed: [0, 0.05], spread: [0.6, 0.6, 0.6], inward: 3 },
+  ] },
+  gatherPale: { additive: true, sprays: [
+    { n: 26, cell: CHIP, colours: [0xe8d8a8, 0xb89c60], alpha: 0.95, size: [0.018, 0.036], grow: 0.6, birth: [0, 0.7], life: [0.25, 0.3], speed: [0, 0.06], spread: [0.8, 0.8, 0.8], inward: 3 },
+    { n: 1, cell: GLOW, colours: [0xe8cf90], alpha: 0.4, size: [0.16, 0.16], grow: 2.4, birth: [0.25, 0.25], life: [0.8, 0.8], speed: [0, 0] },
+  ] },
+  gatherFire: { additive: true, sprays: [
+    { n: 24, cell: CHIP, colours: FIRE, alpha: 0.9, size: [0.014, 0.03], grow: 0.6, birth: [0, 0.7], life: [0.25, 0.3], speed: [0, 0.06], spread: [0.8, 0.8, 0.8], inward: 3 },
+    { n: 16, cell: FLAME, colours: FIRE, alpha: 0.5, size: [0.07, 0.13], grow: 0.4, birth: [0.25, 0.78], life: [0.16, 0.22], speed: [0, 0.12], up: [0.2, 0.7], spread: [0.08, 0.04, 0.08] },
+  ] },
+  sendDark: { additive: false, sprays: [
+    { n: 14, cell: PUFF, colours: [0x1c1618, 0x2e2024], alpha: 0.5, size: [0.08, 0.15], grow: 2, life: [0.4, 0.9], speed: [0.2, 0.9], up: [-0.1, 0.6], drag: 3 },
+    { n: 12, cell: CHIP, colours: [0x8c2416, 0xb8401c], alpha: 0.95, size: [0.014, 0.03], grow: 0.5, life: [0.4, 0.9], speed: [0.3, 1.1], up: [0, 1], gravity: 2, drag: 1 },
+  ] },
+  wispDark: { additive: false, sprays: [
+    { n: 2, cell: PUFF, colours: [0x181214], alpha: 0.7, size: [0.16, 0.22], grow: 1, life: [1.5, 1.5], speed: [0, 0] },
+    { n: 30, cell: PUFF, colours: [0x1c1618, 0x2e2024, 0x4a2020], alpha: 0.5, size: [0.08, 0.14], grow: 0.8, birth: [0, 0.75], life: [0.25, 0.4], speed: [0, 0.3], up: [-0.1, 0.3], along: [0, 0, -3.2] },
+    { n: 10, cell: CHIP, colours: [0xa8341c], alpha: 0.9, size: [0.015, 0.03], grow: 0.6, birth: [0, 0.75], life: [0.2, 0.35], speed: [0, 0.4], along: [0, 0, -3] },
+  ] },
+  /** Dust in a shaft of light, rising from a hand. */
+  motes: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xd8bc78], alpha: 0.32, size: [0.34, 0.34], grow: 1.4, life: [0.8, 0.8], speed: [0, 0] },
+    { n: 18, cell: CHIP, colours: [0xeedcae, 0xc0a468], alpha: 0.8, size: [0.013, 0.026], grow: 0.6, birth: [0, 0.4], life: [0.4, 0.6], speed: [0.05, 0.3], up: [0.1, 0.6], spread: [0.18, 0.12, 0.18], drag: 1 },
+  ] },
+  /** The same, sinking about one who is blessed. */
+  benison: { additive: true, sprays: [
+    { n: 26, cell: CHIP, colours: [0xeedcae, 0xc0a468], alpha: 0.75, size: [0.013, 0.026], grow: 0.7, birth: [0, 0.4], life: [0.45, 0.6], speed: [0, 0.1], up: [-1.3, -0.6], spread: [0.8, 0.5, 0.8], drag: 1 },
+    { n: 1, cell: GLOW, colours: [0xd8bc78], alpha: 0.1, size: [0.7, 0.7], grow: 1.2, life: [0.8, 0.8], speed: [0, 0] },
+  ] },
+  /** What was gathered goes out like a wet wick. */
+  gutter: { additive: false, sprays: [
+    { n: 12, cell: PUFF, colours: [0x4a4440, 0x2e2a28], alpha: 0.5, size: [0.05, 0.1], grow: 2.6, birth: [0, 0.3], life: [0.45, 0.65], speed: [0.05, 0.3], up: [0.15, 0.7], drag: 1.5 },
+    { n: 10, cell: CHIP, colours: [0xb8501c, 0x702010], alpha: 0.95, size: [0.014, 0.028], grow: 0.4, life: [0.3, 0.7], speed: [0.2, 0.7], up: [-0.1, 0.5], gravity: 4 },
+  ] },
+  /** Smoke that crawls round a body and is drawn into it. */
+  hex: { additive: false, sprays: [
+    { n: 30, cell: PUFF, colours: [0x1a1416, 0x281c20, 0x3a1c1e], alpha: 0.46, size: [0.08, 0.15], grow: 0.8, birth: [0, 0.55], life: [0.36, 0.44], speed: [0.05, 0.25], up: [-0.1, 0.4], spread: [1.1, 1.3, 1.1], inward: 1.7 },
+  ] },
+  wardFlash: { additive: true, sprays: [
+    { n: 1, cell: GLOW, colours: [0xe8d49c], alpha: 0.32, size: [0.32, 0.32], grow: 1.6, life: [0.35, 0.35], speed: [0, 0] },
+    { n: 20, cell: CHIP, colours: [0xfff0c4, 0xc8a864], alpha: 0.95, size: [0.014, 0.032], grow: 0.4, life: [0.4, 1], speed: [0.5, 1.5], up: [-0.8, 1.1], gravity: 2, drag: 2 },
+  ] },
+  /** Thin dark drops falling straight, and where they strike. */
+  bloodRain: { additive: false, sprays: [
+    { n: 130, cell: CHIP, colours: [0x5a0c0c, 0x761414, 0x3e0808], alpha: 0.9, size: [0.02, 0.042], grow: 1, birth: [0, 0.55], life: [0.36, 0.42], speed: [0, 0.05], up: [-6.8, -5.4], spread: [1.3, 0.6, 1.3], floor: -2.36 },
+    { n: 12, cell: PUFF, colours: [0x4e1010], alpha: 0.26, size: [0.08, 0.14], grow: 2, birth: [0.35, 0.7], life: [0.2, 0.28], speed: [0.05, 0.3], up: [-900, -900], spread: [0.9, 0.1, 0.9], floor: -2.32 },
+  ] },
+  /** A hard light come down on one figure: it stands a moment and what it touched burns. */
+  scorch: { additive: true, sprays: [
+    { n: 44, cell: GLOW, colours: [0xf0d49a], alpha: 0.3, size: [0.3, 0.42], grow: 0.5, birth: [0, 0.08], life: [0.34, 0.5], speed: [0, 0], spread: [0.06, 7, 0.06] },
+    { n: 34, cell: FLAME, colours: FIRE, alpha: 0.55, size: [0.12, 0.24], grow: 0.4, birth: [0.06, 0.5], life: [0.25, 0.45], speed: [0.1, 0.5], up: [0.6, 2], spread: [0.5, 0.9, 0.5], floor: 0.05 },
+    { n: 14, cell: CHIP, colours: HOT, alpha: 0.95, size: [0.015, 0.03], grow: 0.4, birth: [0.02, 0.3], life: [0.4, 0.6], speed: [0.4, 1.3], up: [0.5, 2.2], spread: [0.3, 1, 0.3], gravity: 3, floor: 0.03 },
+  ] },
+  /** Black smoke that closes over one who is gone when it thins. */
+  shroud: { additive: false, sprays: [
+    { n: 70, cell: PUFF, colours: [0x161214, 0x241e20, 0x322a2a], alpha: 0.66, size: [0.24, 0.42], grow: 1.5, birth: [0, 0.3], life: [0.4, 0.68], speed: [0.05, 0.4], up: [-0.2, 0.7], spread: [0.9, 1.5, 0.9], drag: 1.5 },
+  ] },
+  scrape: { additive: false, sprays: [
+    { n: 9, cell: PUFF, colours: DUST, alpha: 0.32, size: [0.12, 0.2], grow: 2, birth: [0, 0.1], life: [0.5, 0.85], speed: [0.2, 0.7], up: [0.05, 0.3], drag: 2.4, spread: [0.25, 0.05, 0.25] },
+    { n: 8, cell: CHIP, colours: DIRT, alpha: 0.95, size: [0.025, 0.055], grow: 0.9, life: [0.5, 0.9], speed: [0.2, 0.7], up: [0.4, 1.3], gravity: 6, floor: 0 },
+  ] },
+  /** Earth off a spade, thrown on along +z. */
+  clods: { additive: false, sprays: [
+    { n: 14, cell: CHIP, colours: DIRT, alpha: 1, size: [0.035, 0.085], grow: 0.9, life: [0.6, 1], speed: [0.05, 0.35], up: [1, 2], along: [0, 0, 1.3], gravity: 7, spread: [0.1, 0.04, 0.1], floor: -0.24 },
+    { n: 4, cell: PUFF, colours: DUST, alpha: 0.3, size: [0.09, 0.14], grow: 2, life: [0.4, 0.7], speed: [0.05, 0.2], up: [0.5, 1], along: [0, 0, 0.8], drag: 2 },
+  ] },
+  fuse: { additive: true, sprays: [
+    { n: 26, cell: CHIP, colours: HOT, alpha: 1, size: [0.012, 0.026], grow: 0.4, birth: [0, 0.75], life: [0.12, 0.24], speed: [0.3, 1.2], up: [0, 1.4], gravity: 3 },
   ] },
 } satisfies Record<string, Recipe>;
 

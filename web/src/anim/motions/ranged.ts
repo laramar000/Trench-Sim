@@ -1,6 +1,7 @@
 import { low, toward, type Frame, type Motion, type Playing, type Stage } from '../motion';
 import { clamp01, smooth } from '../maths';
-import { filled, fire, hurl, reloading, shoot as sent, sight, snapshot } from '../clips/shoot';
+import { filled, fire, hurl, reloading, sight, snapshot } from '../clips/shoot';
+import { send, slung } from '../clips/cast';
 import { aimSide } from '../clips/build';
 import { jolt, sidearm, weaponOf } from '../weapons';
 
@@ -54,7 +55,8 @@ const firing = (full: number, tail: number, jet: boolean): Motion => ({
     const drawing = sidearm(b, m.beat.weapon) !== null;
     if (drawing) return snapshot(under, body.clip('draw'), m, f.t, low(f), shot);
     // (One who only has a stone to send throws it.)
-    return body.fling === 'hurl' ? hurl(under, body.clip('throw'), m, f.t, low(f)) : sent(under, body.clip('shoot'), m, f.t, low(f));
+    if (b.gait === 'fours') return slung(under, body.build, m, f.t, low(f));
+    return body.fling === 'hurl' ? hurl(under, body.clip('throw'), m, f.t, low(f)) : send(under, body.build, m, f.t, low(f));
   },
 });
 export const shoot = firing(0.08, 0.9, false);
