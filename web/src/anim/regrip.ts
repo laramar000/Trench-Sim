@@ -172,19 +172,25 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   }).flat();
   const local = (model: string) => { const at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(metre)); return all; };
   /** Laid against the body: turned so (q), its `slung` point out from a point within the body, just far enough to clear what is under it all along. */
-  const lay = (model: string, bone: string, name: string, centre: THREE.Vector3, way: THREE.Vector3, q: THREE.Quaternion, slung: THREE.Vector3, reach: number): void => {
+  const lay = (model: string, bone: string, name: string, centre: THREE.Vector3, way: THREE.Vector3, q: THREE.Quaternion, slung: THREE.Vector3, reach: number, sink: number): void => {
     const points = local(model).map((v) => v.sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), up = way.clone().cross(side), flat = (v: THREE.Vector3) => [v.dot(side), v.dot(up)];
     const at = points.map(flat), lo = [0, 1].map((k) => Math.min(...at.map((v) => v[k]))), hi = [0, 1].map((k) => Math.max(...at.map((v) => v[k]))), c = flat(centre);
     const near = solid.filter((t) => { const f = t.map(flat); return [0, 1].every((k) => Math.max(f[0][k], f[1][k], f[2][k]) >= c[k] + lo[k] && Math.min(f[0][k], f[1][k], f[2][k]) <= c[k] + hi[k]); });
-    const ray = new THREE.Ray(), hit = V(), out: number[] = [];
-    points.forEach((v) => {
-      const deep = v.dot(way); let far = -1;
-      ray.set(centre.clone().add(v).addScaledVector(way, -deep), way);
+    const ray = new THREE.Ray(), hit = V(), under: { v: THREE.Vector3; far: number }[] = [];
+    for (const v of points) {
+      let far = -1;
+      ray.set(centre.clone().add(v).addScaledVector(way, -v.dot(way)), way);
       for (const [a, b, c] of near) if (ray.intersectTriangle(a, b, c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < reach) far = Math.max(far, d); }
-      if (far >= 0) out.push(far - deep);
-    });
-    out.sort((a, b) => b - a);   // (a point or two may sink into a pouch)
-    placed.push({ model, bone, at: centre.clone().addScaledVector(way, (out[Math.floor(out.length * (bone === 'chest' ? 0.15 : 0.04))] ?? 0) + 0.002 * metre).sub(slung.clone().applyQuaternion(q)), q, name });
+      if (far >= 0) under.push({ v, far });
+    }
+    // Leaning in or out as the body under it does, so that it lies on it along its length (a little may sink into a pouch or a fold: sink).
+    let best = { push: 0, gap: Infinity, lean: Q() };
+    if (under.length > 0) for (let d = -14; d <= 30; d += 4) {
+      const lean = Q().setFromAxisAngle(side, d * Math.PI / 180), out = under.map(({ v, far }) => far - v.clone().applyQuaternion(lean).dot(way)).sort((a, b) => b - a), push = out[Math.floor(out.length * sink)], gap = out.reduce((sum, o) => sum + Math.abs(push - o), 0) / out.length + Math.abs(d) * 0.0002 * metre;
+      if (gap < best.gap) best = { push, gap, lean };
+    }
+    const turn = best.lean.multiply(q);
+    placed.push({ model, bone, at: centre.clone().addScaledVector(way, best.push + 0.002 * metre).sub(slung.clone().applyQuaternion(turn)), q: turn, name });
   };
   const slungOf = (model: string) => V(...(armoury.get(model)?.userData.slung as Three | undefined ?? [0, 0, 0])).multiplyScalar(metre), basis = (x: THREE.Vector3, z: THREE.Vector3) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
   // What is thrown hangs at the front of the left hip; a weapon for one hand at the right one, then the left, its flat to the body, a gun's muzzle down.
@@ -192,13 +198,13 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   held.belt.forEach((model, k) => {
     const kind = KIND(model), thrown = kind === 'grenade', a = (thrown ? 52 : hips++ === 0 ? -98 : 98) * Math.PI / 180, way = V(Math.sin(a), 0, Math.cos(a)), bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
     const down = !thrown && kind !== 'club' && kind !== 'flail', z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize();
-    lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), 0.34 * metre);
+    lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), 0.34 * metre, 0.08);
   });
   // The long things across the back: the first from the left hip to over the right shoulder, the next the other way, a shield flat over them.
   held.back.forEach((model, k) => {
     const way = V(0, 0, -1), kind = KIND(model), all = local(model), lo = Math.min(...all.map((v) => v.z)), hi = Math.max(...all.map((v) => v.z)), s = k % 2 === 0 ? -1 : 1;
     const q = kind === 'shield' ? Q().setFromAxisAngle(V(0, 1, 0), Math.PI) : basis(V(0, 0, -1), V(s * 0.42, 0.9, 0).normalize()), middle = kind === 'shield' ? V() : V(0, 0, (lo + hi) / 2);
-    lay(model, 'chest', `Gear${held.belt.length + k}`, chest.clone().lerp(neck, 0.3), way, q, middle, 0.6 * metre);
+    lay(model, 'chest', `Gear${held.belt.length + k}`, chest.clone().lerp(neck, 0.3), way, q, middle, 0.6 * metre, 0.12);
   });
   if (held.bayonet) { const gun = placed.find((w) => armoury.get(w.model)?.userData.lug), lug = gun && armoury.get(gun.model)!.userData.lug as Three; if (gun) placed.push({ model: 'bayonet', bone: gun.bone, at: V(...lug!).multiplyScalar(metre).applyQuaternion(gun.q).add(gun.at), q: gun.q, name: 'Weapon3' }); }
   let hung: Armed['hung'] = null;

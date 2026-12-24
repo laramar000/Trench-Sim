@@ -33,10 +33,13 @@ export const chestOf = (model: string): string => { const c = KIT.get(model); re
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
  *  stand as their file has them and only their arms and trunk are moved. Figures not here are drawn as their file has them. */
-export interface Ready { bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
+export interface Ready { /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
 const READY: Record<string, Ready> = {
   // The Principality
   'units/mechanized-heavy-infantry.glb': { big: 1.25, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true }, great: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.42, 0.86, 0.1] }] }, polearm: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.34, 0.86, 0.2] }] }, flail: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.8], way: [0.4, 0.4, 0.8] }] } } },
+  'units/shock-trooper.glb': {},
+  // The practice warbands
+  'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
   'units/blind-marksman.glb': { bare: { file: 'units/blind-marksman-bare.glb', height: 1.2 } },
 };
 
@@ -84,6 +87,7 @@ const HANGING = new Set<Class>(['flail', 'chain']);
 /** What a figure is given for its kit; null: it is drawn as its file has it (not gone over yet, no weapon, or one with no model yet). */
 export function loadOf(file: string, height: number, arms: readonly string[] | null | undefined): Load | null {
   const ready = READY[file];
+  arms ??= ready?.usual;
   if (!ready || !arms || arms.length === 0 || arms.some((id) => !KIT.has(id) && id !== BAYONET)) return null;
   const all = arms.filter((id) => id !== BAYONET), of = (set: Set<Class>) => all.filter((id) => set.has(KIT.get(id)!)), as = (id: string | undefined) => (id ? KIT.get(id)! : undefined);
   const [long] = of(GUN_TWO), small = of(GUN_ONE), great = of(TWO), one = of(ONE), [claws] = of(new Set(['claws'])), [shield] = of(new Set(['shield'])), [throws] = of(new Set(['grenade'])), [spade] = of(new Set(['spade']));

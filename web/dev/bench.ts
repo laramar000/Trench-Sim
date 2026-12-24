@@ -35,12 +35,12 @@ let figure: Model, other: Model;
 let next: Staged['then'] | null = null, due = 0, watch: 'a' | 'b' = 'a';
 
 /** arms: the kit it carries (ids of the roster); its file's own weapon when that has no models yet. */
-async function model(file: string, height: number, arms: string[] = []): Promise<Model> {
+async function model(file: string, height: number, arms?: string[]): Promise<Model> {
   const load = loadOf(file, height, arms);
   if (load) {
     const had = models.get(load.key);
     if (had) return had;
-    const own = await model(load.file, load.height), armoury = new Map<string, THREE.Mesh>();
+    const own = await model(load.file, load.height, []), armoury = new Map<string, THREE.Mesh>();
     for (const f of new Set(modelsOf(load).map(chestOf))) (await model(f, 1)).root.traverse((o) => { if (o instanceof THREE.Mesh) armoury.set(o.name, o); });
     const roots = load.holds.map((_, i) => regrip(own.root, load, i, armoury)), made = { ...own, root: roots[0], file: load.file, height: load.height, load, roots, armoury };
     models.set(load.key, made);
@@ -75,7 +75,7 @@ function make(id: string, { root, box, file, height, load, roots, armoury }: Mod
   return { id, group, pivot, copy, holds, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: bodies[0].rig, fallen: false };
 }
 
-async function load(file: string, height: number, arms: string[] = []): Promise<{ rigged: boolean; gun: boolean }> {
+async function load(file: string, height: number, arms?: string[]): Promise<{ rigged: boolean; gun: boolean }> {
   if (unit) { scene.remove(unit.group, target.group); }
   animator.reset();
   figure = await model(file, height, arms); other = await model('units/rifleman.glb', 1.19);
