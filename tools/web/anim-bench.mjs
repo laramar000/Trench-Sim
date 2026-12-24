@@ -2,6 +2,7 @@
 //   node tools/web/anim-bench.mjs sheet   <out-dir> [--figures a,b|all] [--motions walk,shoot|all] [--frames 8] [--view 60] [--wide 1.7] [--cell 230] [--tag x]
 //   node tools/web/anim-bench.mjs snap [--figures ..] [--motions ..]             the worst jump of a joint between two frames
 //   node tools/web/anim-bench.mjs measure [--figures ..] [--motions ..]          slide, tears and sinking feet, in numbers
+//   node tools/web/anim-bench.mjs audit   [--figures ..] [--motions ..]          seams, feet that hover or sink, twinned hands, all in step
 //   node tools/web/anim-bench.mjs record  <file.json> [--figures ..] [--motions ..]   every bone of every frame
 //   node tools/web/anim-bench.mjs compare <file.json> [--within 0.002]            the same again, against that recording
 //   node tools/web/anim-bench.mjs cost    [--figures ..] [--motions ..]           milliseconds a posed figure costs a frame
@@ -60,6 +61,12 @@ try {
     for (const m of motions) for (const f of figures) { await load(f); const r = await page.evaluate((m) => window.bench.snap(m), m); console.log(`${m.padEnd(13)} ${f.padEnd(26)} ${r.by.toFixed(2)}" ${r.bone} at ${r.at.toFixed(2)}`); }
   } else if (mode === 'measure') {
     for (const f of figures) { await load(f); for (const m of motions) { const r = await page.evaluate((m) => window.bench.measure(m), m); console.log(`${f.padEnd(26)} ${m.padEnd(13)} ${r.down ? `slide ${r.slide.toFixed(3)} worst ${r.worst.toFixed(3)}"` : 'slide: no sole down '} sink ${r.sink.toFixed(3)}" torn ${String(r.torn).padStart(3)} pull ${r.pull.toFixed(2)}" ${r.where}`); } }
+  } else if (mode === 'audit') {
+    // Marked where it is likely a fault; a two-handed weapon twins the hands by right, and one that floats plants no foot.
+    for (const f of figures) { await load(f); for (const m of motions) {
+      const r = await page.evaluate((m) => window.bench.audit(m), m), marks = [r.seam > 0.1 && 'SEAM', Math.abs(r.hover) > 0.05 && 'HOVER', r.below > 0.08 && 'BELOW', r.twin > 0.95 && 'TWIN', r.spread < 2 && 'LOCKSTEP'].filter(Boolean);
+      console.log(`${f.padEnd(26)} ${m.padEnd(13)} seam ${r.seam.toFixed(2)}" ${r.planted ? `hover ${r.hover.toFixed(3)}" of ${String(r.planted).padStart(3)}` : 'no foot planted   '} below ${r.below.toFixed(2)}" twin ${r.twin === null ? '  - ' : r.twin.toFixed(2)} spread ${String(r.spread).padStart(3)} steps ${r.steps.toFixed(1)}/s ${marks.join(' ')}`);
+    } }
   } else if (mode === 'record') {
     const all = {};
     for (const f of figures) { await load(f); all[f] = {}; for (const m of motions) all[f][m] = await page.evaluate((m) => window.bench.record(m), m); console.log(f); }
@@ -84,7 +91,7 @@ try {
     console.log(failures ? `${failures} motions differ` : `every motion is the same within ${within}`);
   } else if (mode === 'cost') {
     for (const f of figures) { await load(f); console.log(f.padEnd(26), (await page.evaluate((ms) => ms.map((m) => `${m} ${window.bench.cost(m).toFixed(3)}`), motions)).join('  ')); }
-  } else { console.error('sheet, measure, snap, record, compare or cost'); failures++; }
+  } else { console.error('sheet, measure, audit, snap, record, compare or cost'); failures++; }
   await browser.close();
 } finally { vite.kill(); }
 process.exit(failures ? 1 : 0);

@@ -172,15 +172,7 @@ function place(mesh: THREE.SkinnedMesh, into: THREE.Vector3[]): THREE.Vector3[] 
 /** Over the whole motion at 60 pictures a second: the furthest an edge is pulled out (inches), how many by more than a
  *  sixteenth of the figure's height, the slide of a sole that is down (its speed as a share of the body's), and how deep a sole goes under. */
 function measure(what: string, o: { scale?: number } = {}): { pull: number; where: string; torn: number; slide: number; sink: number; worst: number; down: number } {
-  const list = skins(), length = begin(what, o.scale ?? 2), t0 = clock, beat = SCENES[what]().beats.find((b) => b.heights), flat = unit.standing + 0.06;
-  // The ground under a sole (the scenes with heights go straight up the table); null by a wall or an edge.
-  const under = (z: number): number | null => {
-    if (!beat) return flat;
-    const h = beat.heights!, d = z - beat.from!.y;
-    for (let i = 1; i < h.length; i++) { const steep = Math.abs(h[i].y - h[i - 1].y) > (h[i].x - h[i - 1].x) * 1.5; if (steep && d > h[i - 1].x - 0.5 && d < h[i].x + 0.5) return null; }
-    for (let i = 1; i < h.length; i++) if (d <= h[i].x) return 0.06 + h[i - 1].y + (h[i].y - h[i - 1].y) * Math.max(0, (d - h[i - 1].x) / (h[i].x - h[i - 1].x));
-    return 0.06 + h[h.length - 1].y;
-  };
+  const list = skins(), length = begin(what, o.scale ?? 2), t0 = clock, under = groundOf(what);
   const r = { pull: 0, where: '', torn: 0, slide: 0, sink: 0, worst: 0, down: 0 };
   let slid = 0, moved = 0; const last: (THREE.Vector3 | null)[] = [null, null]; let was: THREE.Vector3 | null = null;
   for (let t = 0; t <= length; t += 1 / 60) {
@@ -261,6 +253,63 @@ function snap(what: string, scale = 2): { by: number; bone: string; at: number }
   return r;
 }
 
+/** The ground at a place of a scene (those with heights go straight up the table); null by a wall or an edge. */
+function groundOf(what: string): (z: number) => number | null {
+  const beat = SCENES[what]().beats.find((b) => b.heights), h = beat?.heights;
+  if (!beat || !h) return () => 0.06;
+  return (z) => {
+    const d = z - beat.from!.y;
+    for (let i = 1; i < h.length; i++) if (Math.abs(h[i].y - h[i - 1].y) > (h[i].x - h[i - 1].x) * 1.5 && d > h[i - 1].x - 0.5 && d < h[i].x + 0.5) return null;
+    for (let i = 1; i < h.length; i++) if (d <= h[i].x) return 0.06 + h[i - 1].y + (h[i].y - h[i - 1].y) * Math.max(0, (d - h[i - 1].x) / (h[i].x - h[i - 1].x));
+    return 0.06 + h[h.length - 1].y;
+  };
+}
+
+/** The faults an animator looks for, on the pose as it is played, 60 times a second:
+ *  seam: the largest jump of a bone as the motion begins and as it gives way to standing (inches);
+ *  hover, below: a foot (or a forepaw) that stands still while the body goes on, how far over the ground (the middle one of
+ *  those moments) and how far under it (the worst); planted: in how many moments one was seen standing;
+ *  twin: how alike the hands move as mirror images (1: the same at the same moment; null: they hardly move);
+ *  spread: between the first and the last of hips, chest, head and hands to be at its quickest (frames of 1/60 s; 0: all in step);
+ *  steps: how many times a second a foot comes down. */
+function audit(what: string): { seam: number; hover: number; below: number; planted: number; twin: number | null; spread: number; steps: number } {
+  const list = skins(), length = begin(what, 2), t0 = clock, ground = groundOf(what), fours = unit.rig!.mover.build.b.gait === 'fours';
+  const ends = fours ? ['footL', 'footR', 'handL', 'handR'] : ['footL', 'footR'], parts = ['hips', 'chest', 'head', 'handL', 'handR'];
+  // The soles: of what hangs mostly on the bone, the lowest part at rest.
+  const soles = ends.map((name) => {
+    const found: [Skin, number][] = [];
+    for (const s of list) { if (/Weapon|Gear/.test(s.name)) continue; const I = s.mesh.geometry.getAttribute('skinIndex'), W = s.mesh.geometry.getAttribute('skinWeight'); for (let i = 0; i < s.at.length; i++) for (let c = 0; c < 4; c++) if (W.getComponent(i, c) > 0.5 && s.mesh.skeleton.bones[I.getComponent(i, c)].name === name) found.push([s, i]); }
+    const low = Math.min(...found.map(([s, i]) => s.at[i].y));
+    return { found: found.filter(([s, i]) => s.at[i].y < low + 0.03 * unit.tall), rest: low };
+  });
+  const bones = bonesOf(unit), track: Record<string, THREE.Vector3[]> = {}, feet: { x: number; z: number; low: number }[][] = ends.map(() => []), body: THREE.Vector3[] = [], all: THREE.Vector3[][] = [];
+  const watched = bones.filter((b) => !/^(skirt|loose)/.test(b.name));
+  for (let t = 0; t <= length + 0.4; t += 1 / 60) {
+    tick(t0 + t); unit.group.updateMatrixWorld(true);
+    body.push(unit.group.position.clone()); all.push(watched.map((b) => new THREE.Vector3().setFromMatrixPosition(b.matrixWorld)));
+    for (const n of parts) { const b = bones.find((x) => x.name === n); if (b) (track[n] ??= []).push(unit.pivot.worldToLocal(new THREE.Vector3().setFromMatrixPosition(b.matrixWorld))); }
+    for (const s of list) { s.mesh.skeleton.update(); place(s.mesh, s.at); }
+    soles.forEach((f, k) => { let x = 0, z = 0, low = Infinity; for (const [s, i] of f.found) { const p = s.at[i]; x += p.x; z += p.z; low = Math.min(low, p.y); } feet[k].push({ x: x / f.found.length, z: z / f.found.length, low }); });
+  }
+  const beats = SCENES[what]().beats, from = Math.min(...beats.map((b) => b.t0), Infinity) * 2, till = Math.max(...beats.map((b) => b.t1), -Infinity) * 2;
+  let seam = 0;
+  for (let i = 1; i < all.length - 1; i++) if (Math.min(Math.abs(i / 60 - from), Math.abs(i / 60 - till)) < 0.05) all[i].forEach((p, k) => { seam = Math.max(seam, all[i - 1][k].clone().add(all[i + 1][k]).multiplyScalar(0.5).distanceTo(p)); });
+  const over: number[] = []; let below = 0, downs = 0;
+  feet.forEach((f, k) => { let was = false; for (let i = 1; i < f.length; i++) {
+    const g = ground(f[i].z); if (g === null || !isFinite(f[i].low)) { was = false; continue; }
+    const at = f[i].low - g - (soles[k].rest - unit.standing - 0.06), go = Math.hypot(body[i].x - body[i - 1].x, body[i].z - body[i - 1].z), own = Math.hypot(f[i].x - f[i - 1].x, f[i].z - f[i - 1].z);
+    below = Math.max(below, -at);
+    const stands = go > 0.02 && own < go * 0.25; if (stands) { over.push(at); if (!was) downs++; } was = stands;
+  } });
+  over.sort((a, b) => a - b);
+  const speeds = (v: THREE.Vector3[] | undefined) => (v ?? []).slice(1).map((p, i) => p.distanceTo(v![i])), l = track.handL ?? [], r = track.handR ?? [];
+  // Mirror images: the step each takes, one of them turned over.
+  let same = 0, ll = 0, rr = 0;
+  for (let i = 1; i < Math.min(l.length, r.length); i++) { const a = l[i].clone().sub(l[i - 1]), b = r[i].clone().sub(r[i - 1]); b.x = -b.x; same += a.dot(b); ll += a.lengthSq(); rr += b.lengthSq(); }
+  const peaks = parts.map((n) => speeds(track[n])).filter((v) => v.length > 0 && Math.max(...v) > 0.002).map((v) => v.indexOf(Math.max(...v)));
+  return { seam, hover: over.length ? over[over.length >> 1] : 0, below, planted: over.length, twin: ll > 1e-4 && rr > 1e-4 ? same / Math.sqrt(ll * rr) : null, spread: peaks.length > 1 ? Math.max(...peaks) - Math.min(...peaks) : 0, steps: isFinite(till) ? downs / (ends.length / 2) / (till - from) : 0 };
+}
+
 /** Every bone of the figure at 30 moments a second: place and turn in the world, rounded; and the group's own place. */
 function record(what: string, scale = 2): number[] {
   const length = begin(what, scale), t0 = clock, out: number[] = [], p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
@@ -288,4 +337,4 @@ function cost(what: string): number {
   return (performance.now() - start) / n;
 }
 
-Object.assign(window, { bench: { clear, worst, load, sheet, measure, snap, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });
+Object.assign(window, { bench: { clear, worst, load, sheet, measure, audit, snap, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });

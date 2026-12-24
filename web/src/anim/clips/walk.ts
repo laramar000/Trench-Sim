@@ -38,10 +38,10 @@ export function breathe(build: Build, phase: number): Pose {
     return p;
   }
   // The weight over one leg: that hip out and up, the shoulders level against it.
-  p.hip.set(0.045 * leg * side, -0.012 * leg * Math.abs(side) + 0.004 * leg * breath, 0.008 * leg * nod);
-  p.hipQ.copy(turn(0, 2.2 * side, 2.6 * side));
-  p.chestQ.copy(turn(-2.1 * breath * style.breath + 0.8 * nod, 3.5 * look - 1.2 * side, -3 * side));
-  p.headQ.copy(turn(1.6 * breath * style.breath + 3 * nod, 17 * look, 0.8 * side));
+  p.hip.set(0.07 * leg * side, -0.02 * leg * Math.abs(side) + 0.004 * leg * breath, 0.008 * leg * nod);
+  p.hipQ.copy(turn(0, 3.5 * side, 3.6 * side));
+  p.chestQ.copy(turn(-2.8 * breath * style.breath + 1.5 * nod, 7 * look - 2 * side, -4.2 * side));
+  p.headQ.copy(turn(2.1 * breath * style.breath + 5 * nod, 26 * look, 1.2 * side));
   const heavy = b.two ? 0.5 : 1;
   for (const i of [0, 1] as Side[]) {
     if (b.guard && i === 0) { p.hand[0].p.set(0, 0.006 * breath, 0.004 * nod); continue; }

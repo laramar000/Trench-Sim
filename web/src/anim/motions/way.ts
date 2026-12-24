@@ -46,7 +46,9 @@ function plan(f: Frame, m: Playing): Way {
 
   const at = b.heights?.length ? b.heights : [{ x: 0, y: f.stood }, { x: length, y: u.standing }], base = u.standing;
   const ground = (far: number): number => { for (let i = 1; i < at.length; i++) if (far <= at[i].x) return at[i - 1].y + (at[i].y - at[i - 1].y) * clamp01((far - at[i - 1].x) / Math.max(at[i].x - at[i - 1].x, 1e-6)) - base; return at[at.length - 1].y - base; };
-  const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += ground(clamp01((far + i * tall * 0.09) / length) * length); return sum / 7; };
+  // One that floats is over a wall before it comes to it, and goes level over a gap it is said to jump.
+  const over = !float ? ground : (far: number): number => { let top = b.act === 'Jump' ? ground(0) + (ground(length) - ground(0)) * far / length : -Infinity; for (let i = -2; i <= 2; i++) top = Math.max(top, ground(clamp01((far + i * tall * 0.2) / length) * length)); return top; };
+  const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); return sum / 7; };
 
   // Where the ground jumps by more than a man steps: up it climbs, down it drops (or climbs down), over a gap it leaps.
   const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = 0.55 * tall, inside = (d: number) => Math.min(length, Math.max(0, d));
@@ -70,7 +72,7 @@ function plan(f: Frame, m: Playing): Way {
   const stretches = all.map((s, i): Stretch => {
     const share = (1 - wait) * wish[i] / sum, seconds = b.seconds * share, t0 = t, long = s.d1 - s.d0, end = i === all.length - 1;
     t += share;
-    const most = float ? 0.36 : 0.26, a = Math.min(most, 0.24 / seconds), d = end && b.charging && b.hit ? 0.08 : Math.min(most + 0.04, 0.3 / seconds);
+    const most = float ? 0.36 : 0.26, a = Math.min(most, 0.24 / seconds), d = end && b.charging && b.hit ? 0.08 : all[i + 1]?.kind === 'leap' ? 0.1 : Math.min(most + 0.04, 0.3 / seconds);
     const n = s.kind === 'climb' ? Math.max(3, Math.round(Math.abs(s.h1 - s.h0) / (tall * 0.24))) : Math.max(2, Math.round(seconds * beat));
     return { ...s, t0, t1: end ? 1 : t, n, a, d, seconds, over: s.kind === 'climb' ? -0.06 : overlap(long / (1 - (a + d) / 2) / n, hold) };
   });
@@ -91,10 +93,10 @@ export function climbing(s: Stretch, q: number): { far: number; up: number } {
 }
 
 /** A leap: gathered until LEFT, in the air until LANDED, then taken up by the knees. */
-export const LEFT = 0.24, LANDED = 0.68;
+export const LEFT = 0.22, LANDED = 0.7;
 export function leaping(s: Stretch, q: number): { far: number; h: number; air: number } {
-  const air = clamp01((q - LEFT) / (LANDED - LEFT)), long = s.d1 - s.d0, rise = 0.16 + 0.1 * long;
+  const air = clamp01((q - LEFT) / (LANDED - LEFT)), long = s.d1 - s.d0, rise = 0.24 + 0.12 * long;
   // Up over the edge and down: a throw between the two heights that clears the higher by `rise`.
   const top = Math.max(s.h0, s.h1) + rise, up = Math.sqrt(top - s.h0), down = Math.sqrt(top - s.h1), peak = up / (up + down), v = (air - peak) * (up + down);
-  return { far: s.d0 + long * (0.06 * smooth(q / LEFT) + 0.94 * air), h: q < LEFT ? s.h0 : q > LANDED ? s.h1 : top - v * v, air };
+  return { far: s.d0 + long * (0.2 * clamp01(q / LEFT) + 0.8 * air), h: q < LEFT ? s.h0 : q > LANDED ? s.h1 : top - v * v, air };
 }

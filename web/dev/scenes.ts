@@ -48,7 +48,7 @@ const charge = (inches: number, reached = true): Staged => {
 };
 
 export const SCENES: Record<string, () => Staged> = {
-  idle: () => ({ b: { y: 60 }, beats: [], length: 2.4 }),
+  idle: () => ({ b: { y: 60 }, beats: [], length: 16 }),
   turn90: () => ({ b: { x: 6, y: 0 }, beats: [turn(0.05)], length: 0.3 }),
   turn180: () => ({ b: { x: 0.01, y: -6 }, beats: [turn(0.05)], length: 0.3 }),
   walk2: () => walk([at(2)]),
