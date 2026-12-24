@@ -10,8 +10,9 @@ export interface Planned { at: number; sound: string; seconds: number }
 const weight = (b: Pick<BeatIn, 'size'>) => (b.size >= 1 ? b.size - 1 : 1);
 const SHOTS = ['pistol', 'rifle', 'heavy', 'cannon'];
 
-/** The sounds of an update's beats, in order. A shot sounds like the class of its weapon; else the weight of a shot or a blow is the engine's hit power (size - 1; 0 unknown). */
-export function soundsFor(beats: BeatIn[], k: number): Planned[] {
+/** The sounds of an update's beats, in order. A shot sounds like the class of its weapon; else the weight of a shot or a blow is the
+ *  engine's hit power (size - 1; 0 unknown). swayed: whether a model that is missed goes out of the way of a blow (then nothing is struck). */
+export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) => boolean = () => false): Planned[] {
   const flames = new Set(beats.filter((b) => b.kind === 'Flame').map((b) => `${b.model}@${b.start}`));
   const blows = new Set(beats.filter((b) => b.kind === 'Strike').map((b) => b.start.toFixed(3)));
   const out: Planned[] = [];
@@ -21,7 +22,7 @@ export function soundsFor(beats: BeatIn[], k: number): Planned[] {
       case 'Flame': return 'flame';
       case 'Brace': return b.act === 'Reload' ? 'load' : b.act === 'Aim' ? 'ready' : null;
       case 'Lunge': case 'Lob': return 'swing';
-      case 'Strike': return !b.hit ? 'parry' : weight(b) >= 2 ? 'club' : 'blade';
+      case 'Strike': return !b.hit ? (swayed(b.model) ? null : 'parry') : b.weapon === 'Unarmed' ? 'flesh' : b.weapon === 'HeavyMelee' || weight(b) >= 2 ? 'club' : 'blade';
       case 'Impact': return 'club';
       case 'HitPuff': if (b.weapon === 'Flamethrower' || b.weapon === 'Grenade' || b.weapon === 'Launcher') return null; return blows.has(b.start.toFixed(3)) ? null : 'flesh';
       case 'DirtPuff': if (b.weapon === 'Flamethrower' || b.weapon === 'Grenade' || b.weapon === 'Launcher') return null; return blows.has(b.start.toFixed(3)) ? null : 'ricochet';
@@ -45,7 +46,10 @@ export function soundsFor(beats: BeatIn[], k: number): Planned[] {
   return out;
 }
 
-/** How hard a beat jolts the camera as it begins (degrees, seen from close by); 0: not at all. Only blasts do. */
+/** How hard a beat jolts the camera as it begins (degrees, seen from close by); 0: not at all. Blasts do; a great weapon that
+ *  lands and a charge that strikes home are just felt. */
 export function joltOf(b: BeatIn): number {
+  if (b.kind === 'Strike') return b.hit && (b.weapon === 'HeavyMelee' || b.size >= 3) ? 0.14 : 0;
+  if (b.kind === 'Impact') return 0.12;
   return b.kind === 'Explosion' || b.kind === 'MartyrBlast' ? Math.min(0.5, 0.2 + 0.1 * b.size) : b.kind === 'MineBlast' ? 0.3 : 0;
 }

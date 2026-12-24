@@ -36,6 +36,14 @@ export function add(a: Pose, b: Pose): Pose {
   return { hip: a.hip.clone().add(b.hip), hipQ: a.hipQ.clone().multiply(b.hipQ), chestQ: a.chestQ.clone().multiply(b.chestQ), headQ: a.headQ.clone().multiply(b.headQ), hand: [hold(0), hold(1)], loose: a.loose };
 }
 
+/** A shield is kept on edge before the body however that bends, so it never lies across the legs. */
+export function uprightShield(p: Pose): void {
+  const trunk = p.hipQ.clone().multiply(p.chestQ), e = new THREE.Euler().setFromQuaternion(trunk, 'YXZ'), fold = Math.max(0, e.x);
+  p.hand = [{ p: p.hand[0].p.clone(), q: p.hand[0].q.clone() }, p.hand[1]];   // (a clip's own keys are never changed)
+  p.hand[0].q.slerp(trunk.clone().invert().multiply(Q().setFromAxisAngle(V(0, 1, 0), e.y)).multiply(p.hand[0].q), 0.85);
+  p.hand[0].p.y += 0.12 * Math.sin(fold); p.hand[0].p.z += 0.16 * Math.sin(fold);
+}
+
 /** Keyed poses. */
 export type Clip = { at: number; pose: Pose }[];
 export function play(clip: Clip, at: number): Pose {

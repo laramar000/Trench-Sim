@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { burst, flameJet, setAge, type RecipeName } from '../effects';
 import { fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from './arms';
 import { BOLT } from './clips/shoot';
+import { contact } from './contact';
 import { clamp01, V } from './maths';
 import { sidearm, weaponOf } from './weapons';
 import type { Fling } from './profile';
@@ -224,21 +225,21 @@ export class Effects {
     for (let i = 0; i < n; i++) this.later(b.t0 + b.seconds * (i + 0.5) / n, 0.02, () => { this.spray('shotSmoke', from.clone().lerp(to, (i + 0.5) / n), way, 0.8, 0.8); return null; }, () => {});
   }
 
-  /** Where an attack lands on its target, or beside it. */
+  private contact(b: Live): THREE.Object3D | null { return contact(b, (id) => this.scene.unit(id), this.scene.live()); }
+
+  /** Where an attack lands on its target, or beside it. A blow, and blood of any kind, is contact.ts's; a shot that misses
+   *  throws up what it struck. */
   private landed(b: Live): THREE.Object3D | null {
-    const u = this.scene.unit(b.model), by = this.scene.unit(b.other), c = this.chest(b.model);
+    const u = this.scene.unit(b.model), c = this.chest(b.model);
     if (!u || !c) return null;
-    const key = `${b.other}>${b.model}`, stray = this.strays.get(key), feet = V(u.x, u.standing + 0.08, u.y);
+    if (this.scene.live().some((x) => x.kind === 'Strike' && x.model === b.model && Math.abs(x.t0 - b.t0) < 1e-3)) return this.contact(b);
+    const key = `${b.other}>${b.model}`, stray = this.strays.get(key);
     this.strays.delete(key);
     if (b.weapon === 'Grenade' || b.weapon === 'Launcher') return null;   // its burst says it all
-    if (b.weapon === 'Flamethrower') { this.linger('lick', b.hit ? c.setY(u.standing + u.tall * 0.35) : feet, 0.65, b.hit ? 1 : 0.7); this.linger('burnSmoke', c, 0.9, 1, 0.1); return null; }
-    if (b.hit) {
-      const way = by ? V(u.x - by.x, 0, u.y - by.y).normalize() : V(Math.sin(u.yaw), 0, Math.cos(u.yaw)).negate();
-      const o = burst('wounding', c.addScaledVector(way, -0.1), 1.1); o.lookAt(c.clone().add(way));
-      return o;
-    }
-    if (stray && b.t0 - stray.t < 1) { this.thud(stray, weaponOf(b.weapon).kick > 1.2 ? 1.4 : 1); return null; }
-    return by && Math.hypot(u.x - by.x, u.y - by.y) < 3 ? burst('dust', feet, 0.4) : null;   // a scuffle, or a shot gone off into nothing
+    if (b.weapon === 'Flamethrower') { this.linger('lick', b.hit ? c.setY(u.standing + u.tall * 0.35) : V(u.x, u.standing + 0.08, u.y), 0.65, b.hit ? 1 : 0.7); this.linger('burnSmoke', c, 0.9, 1, 0.1); return null; }
+    if (b.hit) return this.contact(b);
+    if (stray && b.t0 - stray.t < 1) this.thud(stray, weaponOf(b.weapon).kick > 1.2 ? 1.4 : 1);
+    return null;   // (else gone off into nothing)
   }
 
   /** What a shot is aimed at: its target's chest, or a point on the ground. */
@@ -307,10 +308,10 @@ export class Effects {
       case 'Flame': {
         // It breaks on what it is aimed at from the moment it gets there.
         this.later(b.t0 + b.seconds * 0.45, 0.02, () => { const z = this.aimedAt(b); if (z) this.linger('lick', z.add(V(0, b.other ? -0.2 : 0, 0)), 0.65, 0.8); return null; }, () => {});
-        const jet = flameJet(); jet.visible = false; return jet; }
+        const jet = flameJet(); jet.visible = false; return jet;
+      }
       case 'HitPuff': case 'DirtPuff': return this.landed(b);
-      case 'Strike': return this.spatter('clash', this.chest(b.model));
-      case 'Impact': { const c = this.chest(b.model); if (c) c.y = (this.scene.unit(b.model)?.standing ?? 0) + 0.15; return this.spatter('dust', c); }
+      case 'Strike': case 'Impact': return this.contact(b);
       case 'Explosion': case 'MineBlast': case 'MartyrBlast': {
         // The flash, fire and sparks belong to the beat; debris and rolling smoke play on after it.
         const at = spot ?? new THREE.Vector3();

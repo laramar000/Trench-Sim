@@ -3,6 +3,7 @@ import { direct } from './director';
 import { Performer, type FallOf } from './performer';
 import { Effects, drawn } from './fx';
 import { joltOf } from './cues';
+import { wards } from './contact';
 import { Shake } from './shake';
 import type { AnimIn, Live, Unit } from './types';
 export type { AnimIn, BeatIn, Impact, Unit } from './types';
@@ -41,6 +42,9 @@ export class Animator {
 
   get fx(): THREE.Group { return this.effects.group; }
   get glow(): THREE.PointLight { return this.effects.glow; }
+
+  /** Whether a model that is missed goes out of the way of a blow, so that nothing is struck (for the sounds). */
+  sways(id: string): boolean { const met = wards(this.unit(id)); return met === null || met === 'sway'; }
 
   get busy(): boolean { return this.live.length > 0 && this.now() < this.end; }
 
@@ -146,7 +150,8 @@ export class Animator {
 
   private jolt(b: Live, t: number): void {
     const by = this.idle ? joltOf(b) : 0;
-    if (by > 0 && b.at) this.shake.add(t, by, new THREE.Vector3(b.at.x, 0.5, b.at.y));
+    const at = b.at ?? this.unit(b.model);
+    if (by > 0 && at) this.shake.add(t, by, new THREE.Vector3(at.x, 0.5, at.y));
   }
 
   /** The fall a body lies in: thrown the way its last hit sent it (else backwards), worked out by Client.Core's solver. */

@@ -5,10 +5,10 @@ import type { Frame } from './motion';
 import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
 
 /** Where the feet of a frame are: set down in the world and left there while the body passes over them (gait.ts), stepping
- *  round when it turns, up the face it climbs, drawn in under a leap, forward and back in a lunge, and still under a body that
+ *  round when it turns, up the face it climbs, drawn in under a leap, off its place and back in a blow or a stagger, and still under a body that
  *  only leans or is knocked. Null: it floats. Works out the walk's phase and flight on the way. */
 export function feetOf(f: Frame): Foot[] | null {
-  const u = f.unit, { going, feat, walk, turning, lunge } = f;
+  const u = f.unit, { going, feat, walk, turning, tread } = f;
   const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.w.run ?? 0);
   if (g.floats) { if (going && walk) walk.phase = Math.PI * going.u; return null; }
   const spot = (x: number, y: number, yaw: number, p: THREE.Vector3): Spot => ({ x: x + (p.x * Math.cos(yaw) + p.z * Math.sin(yaw)) * k, z: y + (p.z * Math.cos(yaw) - p.x * Math.sin(yaw)) * k, yaw });
@@ -61,10 +61,9 @@ export function feetOf(f: Frame): Foot[] | null {
       const a = spot(f.x, f.y, turning.from + far * i0 / goes, r), b = spot(f.x, f.y, turning.from + far * (i0 + 1) / goes, r);
       return { ...stepTo(a, b, q - i0, leads ? 0 : 0.42, leads ? 0.58 : 1, g.lift * k * 0.45), h: f.up };
     }
-    if (lunge) {
-      // The front foot steps in under the blow and back; the other gathers half as far.
-      const share = leads ? 1 : 0.5, out = { x: own.x + lunge.dx * share, z: own.z + lunge.dz * share, yaw: own.yaw };
-      return { ...(lunge.p < 0.5 ? stepTo(own, out, lunge.p, leads ? 0 : 0.18, leads ? 0.42 : 0.5, g.lift * k * 0.5) : stepTo(out, own, lunge.p, leads ? 0.62 : 0.56, leads ? 1 : 0.88, g.lift * k * 0.45)), h: f.up };
+    if (tread.length > 0) {
+      const all = tread.map((step) => step(leads)), sum = (of: (a: typeof all[number]) => number) => all.reduce((n, a) => n + of(a), 0);
+      return { ...own, x: own.x + sum((a) => a.x), z: own.z + sum((a) => a.z), lift: Math.max(...all.map((a) => a.lift)) * g.lift * k * 0.45, pitch: i < 2 ? Math.min(40, sum((a) => a.pitch)) : 0, flat: 0 };
     }
     return { ...own, lift: 0, pitch: 0, flat: g.kneels || i > 1 ? 0 : f.stance };
   });

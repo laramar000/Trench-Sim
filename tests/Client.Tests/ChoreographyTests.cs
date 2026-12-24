@@ -216,9 +216,9 @@ public class ChoreographyTests
             var full = Choreography.Of(lines, At(before));
             var fast = Choreography.Of(lines, At(before), AnimationSpeed.Fast);
             var off = Choreography.Of(lines, At(before), AnimationSpeed.Off);
-            // (Less where something travels or gets up: Full gives that time to look right, Fast does not.)
+            // (Less where something travels, gets up or strikes a blow: Full gives that time to look right, Fast does not.)
             Assert.True(fast.Length <= full.Length / 2 + Eps && fast.Length <= Choreography.QuickMaxUpdateSeconds / 2 + Eps, $"{fast.Length} of {full.Length}");
-            if (full.Length <= Choreography.QuickMaxUpdateSeconds && !full.Beats.Any(b => b.Kind is BeatKind.Glide or BeatKind.Rise))
+            if (full.Length <= Choreography.QuickMaxUpdateSeconds && !full.Beats.Any(b => b.Kind is BeatKind.Glide or BeatKind.Rise or BeatKind.Lunge))
             {
                 Assert.Equal(full.Length / 2, fast.Length, 9);
             }
@@ -277,6 +277,26 @@ public class ChoreographyTests
         Assert.Equal(Choreography.GlideMaxSeconds, glide.Seconds, 9);
     }
 
+    // Animation suite, phase 2: in Full a blow is drawn back before it is struck, a great weapon's for longer; Fast does not wait.
+    [Theory]
+    [InlineData(null, Choreography.WindUpSeconds)]
+    [InlineData(WeaponClass.Blade, Choreography.WindUpSeconds)]
+    [InlineData(WeaponClass.HeavyMelee, Choreography.HeavyWindUpSeconds)]
+    public void FullGivesABlowItsWindUpAndFastDoesNot(WeaponClass? weapon, double windUp)
+    {
+        var a = new ModelId("a1");
+        var b = new ModelId("b1");
+        var blow = new LogLine(1, "", null, Models: [a, b]) { Effects = [new(EffectKind.HitPuff, b)], Weapon = weapon };
+        foreach (var (speed, wait, pace) in new[] { (AnimationSpeed.Full, windUp, 1.0), (AnimationSpeed.Fast, 0.0, 0.5) })
+        {
+            var plan = Choreography.Of([blow], _ => null, speed);
+            var turned = plan.Beats.SingleOrDefault(x => x.Kind == BeatKind.Turn)?.End ?? 0;
+            var lunge = plan.Beats.Single(x => x.Kind == BeatKind.Lunge);
+            Assert.Equal(turned + wait, lunge.Start, 9);
+            Assert.Equal(lunge.Start + Choreography.LungePeak * pace, plan.Beats.Single(x => x.Kind == BeatKind.Strike).Start, 9);
+        }
+    }
+
     // Animation stage A2: a charge that reaches, then the blow in the same update: the charger turns once (it already faces
     // the target when it strikes), the blow waits for the charge's impact, and the lunge lands the blow at its peak.
     [Fact]
@@ -298,7 +318,7 @@ public class ChoreographyTests
         var lunges = plan.Beats.Where(x => x.Kind == BeatKind.Lunge).ToList();
         Assert.Equal(2, lunges.Count);
         var strike = plan.Beats.Single(x => x.Kind == BeatKind.Strike);
-        Assert.Equal(impact.Start + Choreography.AfterImpact + Choreography.LungePeak, strike.Start, 9);
+        Assert.Equal(impact.Start + Choreography.AfterImpact + Choreography.WindUpSeconds + Choreography.LungePeak, strike.Start, 9);
         Assert.Equal(lunges[1].Start + Choreography.LungePeak, strike.Start, 9);
         Assert.Equal([impact.Start, strike.Start], plan.Lines.Select(c => c.At));
         // Two flinches of the target: the charge's impact and the blow.

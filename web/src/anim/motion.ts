@@ -3,6 +3,7 @@ import type { Lay } from './body';
 import type { Walk } from './clips/walk';
 import type { Live, Unit } from './types';
 import type { Stretch, Way } from './motions/way';
+import type { Bout } from './motions/melee';
 
 // The contract of a motion: one thing a model does for a while. Motions are registered by name (motions/index.ts), started by
 // the director for the engine's beats and put together by the performer, layer over layer, into one Frame a model. A motion
@@ -41,6 +42,10 @@ export interface Playing {
   rise?: number;
   /** The fall it plays or lies in (frames x 15 joints x 3). */
   frames?: number[] | null;
+  /** What a blow or a guard is aimed at, worked out as it begins (motions/melee.ts). */
+  bout?: Bout;
+  /** The way a hit throws it. */
+  push?: Point;
 }
 
 /** One model, one moment. */
@@ -51,13 +56,17 @@ export interface Frame {
   /** Off its place for a moment (a lunge, a reach), and the whole figure's lean (radians, forward) and crouch (share of its height). */
   shift: Point; pitch: number; crouch: number;
   /** Knocks added up, and the hardest one. */
-  knock: { x: number; y: number; pitch: number; most: number; steepest: number };
-  walk: Walk | null; going: Going | null; feat: Feat | null; turning: { from: number; to: number; p: number } | null; lunge: { dx: number; dz: number; p: number } | null;
+  knock: { x: number; y: number; pitch: number; most: number; steepest: number; /** The share of them that is let through. */ held: number };
+  walk: Walk | null; going: Going | null; feat: Feat | null; turning: { from: number; to: number; p: number } | null;
+  /** Steps taken on the spot (into a blow, back from a hit): how far each foot is off its place, added up. */
+  tread: Tread[];
   /** How firmly its feet are set to fire or throw (0..1). */
   stance: number;
   /** 0 upright, 1 lying; and the motion that laid it down or raises it (null: it already lay so). */
   limp: number; body: Playing | null;
 }
+/** Where one foot is on the way there and back; leads: the foot in front. */
+export type Tread = (leads: boolean) => { x: number; z: number; lift: number; pitch: number };
 /** A walk or a run under way: the stretch of the way it is on (motions/way.ts), how many steps are done, how far it has come after
  *  so many, and the way it faced as it set off. */
 export interface Going { s: Stretch; u: number; far: (u: number) => number; w: Way; yaw0: number }

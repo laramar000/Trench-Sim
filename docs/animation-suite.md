@@ -106,10 +106,31 @@ listened to).
 | Smoke | 6 | 7 | few, large puffs seen close |
 | Tracer, pellets, spent case | 4 | **8** | |
 | Shell in flight | none | 7 | seen for two or three frames only |
-| Blood from a shot | 5 | 7 | small at table distance |
 | Stray shot into the ground | none (dust at the target's chest) | **8** | into a wall or parapet: made, not looked at |
 
 What is under 8 stays: without it a shot, a throw or a loading would show nothing.
+
+**Melee and reactions after phase 2** (2026-12-24, graded the same way: ten sample figures, mostly from one side, and the
+blow and the ward on all 32; never watched moving on a real screen, the sounds never listened to).
+
+| Motion | Was | Now | What still holds it back |
+|---|---|---|---|
+| Blow: bayonet, hammer, blade, claws | 5 to 6 | **8** foot soldiers | drawn back, hips first, stops where the other stands, pulled out again. Heavy armour 7 (its gun runs over a small foe), beast 7, floating 7, shrine 6 |
+| Blow with a rifle's butt (no weapon) | none | **8** | only long guns have it; the rest strike a lighter blow of their own |
+| Blow at one an inch or more off | none | 6 | short weapons stop visibly short, and the blood comes all the same |
+| Blow at one lying down | none | **8** foot soldiers | heavy armour 6: the gun points over the body |
+| Charge arriving | 4 | **8** foot soldiers | shoulder, shield or haft into the other, who is shoved. Heavy 7, beast 7 (a jerk at the start of the charge), shrine 5 |
+| Block with a shield | 3 (nothing) | **8** | |
+| Parry | 3 (nothing) | **8** | hands, chest and hips still peak within a frame or two of each other |
+| Sway from it | 3 (nothing) | 7 | always to the same side; small on the beast |
+| Taken on the plate (hip guns, shrine) | 3 (nothing) | 7, shrine 5 | quiet |
+| Flinch, shove | 2 to 3 | **8** foot soldiers | beast 7, floating 7, shrine 5 |
+| Wound, light to blast, from before and behind | 2 to 3 | **8** foot soldiers | knock, stagger, fold, a hand to the wound, up again. The fold is one pose for all strengths. Heavy 7, beast 7, floating 7, shrine 5 |
+| Wound from the side | 2 to 3 | 7 | after the first knock it looks like one from the front |
+| Blood, from a shot or a blow | 5 | 7 | goes the way of the hit and lies on the ground; still plain squares |
+
+None is taken out: the ones under 8 are the same motions on figures whose rig or shape does less with them, and without them
+those figures would stand like statues again. Finishing blows are not made.
 
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
@@ -180,11 +201,12 @@ A motion may only show what the server says. "Cue" is the `StageAct` (section 4)
  web/src/anim
    director.ts     beat + act + weapon  ->  names of motions
    motions/*.ts    the motions, each on one layer (way.ts plans a move: stretches of going, climbing and leaping)
-   clips/*.ts      the poses: walk, shoot, strike, cast (build.ts measures the figure)
+   clips/*.ts      the poses: walk, shoot, strike, ward, react, cast (build.ts measures the figure)
    performer.ts    one a model: runs its motions, layer over layer, into one pose
    body.ts, skin.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
    profile.ts      who moves how: body and hold; styles.ts a faction's bearing; weapons.ts a weapon class's feel
    fx.ts           flashes, smoke, blood, flying things (../effects.ts makes them)
+   contact.ts      blood, sparks and dust of a blow: at the point it lands, going its way
    cues.ts         which sound, how hard a jolt, on which beat (../sound.ts, shake.ts)
    animator.ts     the clock: schedule, bind, frame, finish
 ```
@@ -200,6 +222,12 @@ the walk's leftover weight, so a figure aims while its last step lands.
 `land`, the share of the beat at which it strikes. Sounds, jolts and effects are on the beat, so they fall on the impact
 frame. In Fast everything shortens together. Off plays nothing.
 
+**Melee.** The attacker's motion works out a `Bout` once: which way, how far and how high the other is, and how the blow will be
+met (`wardOf`: block, parry, sway or stand, by what the figure holds). Both sides use it, so weapon, guard, sparks and sound agree.
+Steps are asked for as `tread` on the `Frame`; `feet.ts` plants them, and everyone is back on their base at the end. In Full a blow
+gets `WindUpSeconds` (a great weapon `HeavyWindUpSeconds`) before its lunge (`Choreography.cs`); Fast does not wait. Hits go by
+`Hurt` in `reactions.ts`: knock, pain, clutch, flail and steps for each strength, scaled by the figure's mass (`give`).
+
 **Interruption.** Falls start from the joints as they are. `finish()` (a command, a skip) puts everything at the server's
 picture at once. A performer outlives redraws, so a body, a facing or a blow under way survives a new table.
 
@@ -213,7 +241,7 @@ none. `Pose.loose` lets a hand leave a two-handed weapon (bolt, pouch) or hold i
 A shot that misses is followed by a ray to what it strikes, for the look only; the result is the server's.
 
 **Camera.** `shake.ts` turns the camera for the picture only and puts it back after, so clicks and measuring never move. Only
-blasts do it, at most half a degree. Off with the breathing (Fast, or a system set to less motion).
+blasts, heavy blows and charges arriving do it, at most half a degree. Off with the breathing (Fast, or a system set to less motion).
 
 ### Adding things
 
@@ -247,7 +275,7 @@ Then in parallel, each with its own files:
 |---|---|---|
 | B. Movement (begun: grades in section 2) | `motions/travel.ts`, `motions/way.ts`, `feet.ts`, `gait.ts`, `clips/walk.ts`, `styles.ts` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
 | C. Ranged (done: grades in section 2) | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts`, `arms.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
-| D. Melee and reactions | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
+| D. Melee and reactions (done: grades in section 2) | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts`, `clips/ward.ts`, `clips/react.ts`, `contact.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
 | E. States | `motions/states.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
 | F. Actions, spells, morale | `motions/actions.ts`, `motions/casting.ts` (now one plain cast as a stand-in), `clips/cast.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
 

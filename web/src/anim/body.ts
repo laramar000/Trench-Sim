@@ -8,7 +8,8 @@ import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
-import { blow } from './clips/strike';
+import { barge, blow, butt } from './clips/strike';
+import { ward } from './clips/ward';
 import { breathe } from './clips/walk';
 
 // A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
@@ -21,7 +22,7 @@ export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn
 export type Lay = (under: Pose, body: Mover) => Pose;
 
 interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null }
-const CLIPS = { shoot: aimed, strike: blow, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
+const CLIPS = { shoot: aimed, strike: (b) => blow(b), heavy: (b) => blow(b, 1.35), butt, barge, ward, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
 
 export class Mover {
   readonly profile: Profile;

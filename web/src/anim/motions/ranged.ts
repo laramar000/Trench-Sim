@@ -32,9 +32,13 @@ function step(f: Frame, m: Playing): void {
   const g = f.unit.rig?.mover;
   if (!g || g.floats || g.build.b.gait || g.gait(0).kneels || f.walk || f.turning || f.t <= m.t0 || f.t >= m.t1) return;
   const x = (f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6), y = (f.t - m.hit) / Math.max(m.t1 - m.hit, 1e-6);
-  const p = 0.5 * smooth((x - 0.45) / 0.5) + 0.5 * smooth((y - 0.45) / 0.5), far = 0.17 * f.unit.tall, s = far * Math.sin(Math.PI * p);
+  const p = 0.5 * smooth((x - 0.45) / 0.5) + 0.5 * smooth((y - 0.45) / 0.5), dx = Math.sin(f.yaw), dz = Math.cos(f.yaw), far = 0.17 * f.unit.tall, s = far * Math.sin(Math.PI * p);
   f.shift.x += Math.sin(f.yaw) * s; f.shift.y += Math.cos(f.yaw) * s;
-  f.lunge = { dx: Math.sin(f.yaw) * far, dz: Math.cos(f.yaw) * far, p };
+  // The front foot steps out and back; the other gathers half as far.
+  f.tread.push((leads) => {
+    const go = clamp01(leads ? p / 0.42 : (p - 0.18) / 0.32), back = clamp01(leads ? (p - 0.62) / 0.38 : (p - 0.56) / 0.32), w = far * (leads ? 1 : 0.5) * (smooth(go) - smooth(back));
+    return { x: dx * w, z: dz * w, lift: Math.sin(Math.PI * (back > 0 ? back : go)), pitch: 0 };
+  });
 }
 
 const firing = (full: number, tail: number, jet: boolean): Motion => ({
