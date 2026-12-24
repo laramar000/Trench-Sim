@@ -166,8 +166,7 @@ expansions; a fan companion app is a cross-check only.
 
 - The Fly match server was last deployed at 481d8d4 (2026-12-23 15:46 UTC, by the workflow history). Rules, scenario and
   server changes since then are on the page but not on the server, so online play can disagree until it is redeployed.
-- Oval bases are still played as round ones (U170, U195).
-- Some gear and abilities are still played without (`docs/known-gaps.md`).
+- A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
 - Many units have no figure and draw as plain cylinders: most of the Court, the Cult and the Sultanate, and some
   mercenaries.
