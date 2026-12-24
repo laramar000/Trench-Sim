@@ -6122,413 +6122,396 @@ def hose(pts, r, m="rubber", sides=6):   # a flexible pipe through pts, smoothed
     for a_, b_ in zip(out, out[1:]): bar(a_, b_, r, m, sides=sides)
     return out
 
+RIG_BONES = []   # the bone (or "a+b", half each) a rigid plate rides, by the number in its points' "bone" attribute less one (0: bound by distance)
+def ride(o, bone):   # an armour plate rides one bone whole, so it never bends (rig_figure reads it)
+    if bone not in RIG_BONES: RIG_BONES.append(bone)
+    at = o.data.attributes.new("bone", 'FLOAT', 'POINT')
+    for d in at.data: d.value = RIG_BONES.index(bone) + 1
+    return o
 def mechanized_heavy_infantry():
-    # Mechanized Heavy Infantry (2026-11-10, seventh Principality figure, class C, 40 mm): an original armoured trench
-    # trooper, WWI trench-fantasy, not a copy of any miniature or artwork. A hulking man sealed in riveted plate, braced
-    # wide, a water-cooled heavy machine gun held low at the hip in both gauntlets; a squat riveted bucket helm sunk into
-    # a high gorget (no head under it), a rubber breathing hose from its chin over the right shoulder to the engine; a
-    # back-mounted engine block with a boiler tank and two exhaust stacks rising behind the helm, a second hose down to
-    # the gun's water jacket; huge layered pauldrons (their top plates in the seat colour) and solid knee cops. Painted
-    # PSX look: the smooth bulked body painted texel by texel (breastplate panels with rivets, rust runs and a faded
-    # stencilled cross, abdomen lames, plated arms with couters and vambraces, riveted gauntlets, tassets, greaves,
-    # sabatons, mail at the joints, grime); the helm's slit and grille, the engine's panels, louvres, rivets and a little
-    # hazard striping, the hoses' ribs and the gun's jacket painted on their solid shapes. Modules: Helmet (helm,
-    # gorget), Chest (pauldrons, knee cops), Back (engine, tank, stacks, hoses), Weapon (machine gun), Accent (pauldron
-    # tops).
-    global BODY_BUDGET, TEX_SIZES, PAINT; BODY_BUDGET = 1750
-    TEX_SIZES = {"Body": 1024, "Back": 512, "Chest": 512, "Helmet": 512, "Weapon": 512}   # class C: a 512 px body, 256 px kit (detail pass)
+    # Mechanized Heavy Infantry (class C, 40 mm). Rebuilt 2026-12-23 (the owner: "make the heavy infantry significantly
+    # bulkier", then "notice how the head sinks into the neckline slightly, emulate this"): an original walking tank, not a
+    # copy of any miniature or artwork. No man's body is inside it: every part is a hull laid over joints set here, about
+    # twice as broad and deep as a trooper. A barrel of riveted breast and back plate over three belly lames, its top
+    # drawn up into a raised, rolled collar (lower at the front); the small bucket helm sits down in that collar, its lower
+    # edge out of sight and its eye slit clear above the rim; great round pauldrons in four layers (the crown in the seat
+    # colour); thick plated arms and gauntlets, a mail skirt with hip plates, columns of legs with broad round knee plates
+    # and wide sabatons; an engine pack with a boiler and two stacks on the back; a water-cooled machine gun held low
+    # across the body in both fists, its belt fed from a box. Rims are rolled and rivets stand proud; the paint adds wear.
+    global TEX_SIZES, PAINT, BODY_BUDGET, JOINTS, NECK, HIPS, HEAD_AXIS
+    BODY_BUDGET = 9000; TEX_SIZES = {n_: 1024 for n_ in ("Body", "Chest", "Pauldrons", "Back", "Helmet", "Weapon", "Coat")}
     from mathutils import noise as _nz
-    import bmesh as _bm
-    def pose(r):
-        # (2026-11-12, dynamic) firing from the hip: a wide braced stance, knees bent, the gun swung across
-        legs(r, L=(0.2, -0.22, 15), R=(-0.21, 0.16, 38), drop=0.05)
-        human.aim(r, "spine03", P(0, -0.07, 1.4))
-        human.reach(r, "R", P(-0.25, 0.04, 1.02), P(-0.14, -0.14, 0.93))  # the right fist on the rear grip at the hip
-        human.reach(r, "L", P(0.22, -0.16, 1.05), P(0.07, -0.36, 1.0))    # the left on the forward handle
-    global TWIST, LOOK; TWIST, LOOK = 16, -14
-    hands, hp, top = human_body(pose, coat=False, head=None, mitts="leather", shape="male-young-maxmuscle-maxweight", tris=1500,
-                                dress={"foot": "boots", "shin": "plate", "thigh": "plate", "torso": "plate"})
-    human_ = bpy.data.objects["human"]
-    # the armour's bulk: chest and shoulders broadened (across only, so the fists' grip stays put), the limbs thickened
-    def broad(v): return Vector((v.x * (1 + 0.2 * min(1.0, max(0.0, (v.z - 0.95) / 0.4))), v.y, v.z))
-    for v in human_.data.vertices:
-        v.co = broad(v.co)
-    for v in human_.data.vertices:
-        if 0.1 < v.co.z < 1.46: v.co += v.normal * (0.022 if v.co.z > 0.95 else 0.018)
-    for o in MODULES["Body"]:
-        if o is not human_: o.location = broad(o.location)
-    for s_ in ("L", "R"): FISTS[s_] = (broad(FISTS[s_][0]), FISTS[s_][1])
-    for k_ in JOINTS: JOINTS[k_] = broad(JOINTS[k_])
-    human_.data.update(); bpy.context.view_layer.update()
-    toeless_feet()
-    human_.data.update(); bpy.context.view_layer.update()
-    def hit(o, d_):
-        ok, loc, nrm, _ = human_.ray_cast(Vector(o), Vector(d_)); return (loc, nrm) if ok else (None, None)
-    nk = NECK.copy()
-    module("Helmet")
-    # the helm: a squat riveted bucket, a little narrower at the top, a low dome, sunk into a high gorget; nothing under it
-    hc = Vector((hp.x, hp.y - 0.01, hp.z + 0.055))                                            # its centre, low on the neck
-    hz0, hz1 = hc.z - 0.07, hc.z + 0.11
-    bpy.ops.mesh.primitive_cone_add(vertices=12, radius1=0.128, radius2=0.118, depth=hz1 - hz0, end_fill_type='NOTHING', location=(hc.x, hc.y, (hz0 + hz1) / 2))
-    o = bpy.context.object; o.scale = (1, 1.12, 1); add(o, "iron")
-    sphere((hc.x, hc.y, hz1), 0.118, "iron", (1, 1.12, 0.42), seg=12, rings=5)
-    bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.012, major_segments=12, minor_segments=4, location=(hc.x, hc.y, hc.z + 0.035))
-    bpy.context.object.scale = (1, 1.12, 1); add(bpy.context.object, "iron")                 # the brow band over the slit
-    box((hc.x, hc.y - 0.142, hc.z - 0.03), (0.016, 0.03, 0.12), "iron")                      # the ridge down the face plate
-    resp = Vector((hc.x, hc.y - 0.15, hc.z - 0.06))
-    bar(resp - Vector((0, -0.02, 0)), resp + Vector((0, -0.03, -0.015)), 0.03, "brass", sides=8)   # the respirator boss on the chin
-    # the gorget: a high collar of plate from the shoulders up round the helm's lower edge
-    bpy.ops.mesh.primitive_cone_add(vertices=14, radius1=0.2, radius2=0.145, depth=0.19, end_fill_type='NOTHING', location=(nk.x, nk.y + 0.0, nk.z + 0.03))
-    o = bpy.context.object; o.scale = (1, 0.9, 1); o.modifiers.new("sol", "SOLIDIFY").thickness = 0.012; add(o, "iron")
+    Z = Vector((0, 0, 1)); FN = {}
+    def mat_of(fn, look="engplate"):   # a material of its own for a part, painted by fn(p, n, ao)
+        k = f"hv{len(FN)}"; M[k] = mat(k, "49523c"); FN[k] = fn; return k
+    # ---- shapes ----
+    def solid(vs, fs, m, bone, sharp=38):
+        me = bpy.data.meshes.new("hull"); me.from_pydata([tuple(v) for v in vs], [], fs)
+        bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(me); bm.free()
+        for f in me.polygons: f.use_smooth = True
+        me.set_sharp_from_angle(angle=math.radians(sharp))
+        o = bpy.data.objects.new("hull", me); scn.collection.objects.link(o); add(o, m)
+        return ride(o, bone) if bone else o
+    def loft(rings, m, bone, caps=(True, True), sharp=38):   # closed rings of points, joined in order
+        n = len(rings[0]); vs = [p for r in rings for p in r]
+        fs = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(rings) - 1) for i in range(n)]
+        for on, k in zip(caps, (0, len(rings) - 1)):
+            if on: vs.append(sum((Vector(p) for p in rings[k]), Vector()) / n); fs += [(k * n + i, k * n + (i + 1) % n, len(vs) - 1) for i in range(n)]
+        return solid(vs, fs, m, bone, sharp)
+    def frame(a, b, front=Vector((0, -1, 0))):   # along a limb: (axis, across, the way its front faces)
+        d = (b - a).normalized(); f = (front - d * front.dot(d)).normalized(); return d, f.cross(d).normalized(), f
+    def turned(a, b, prof, m, bone, seg=18, front=Vector((0, -1, 0)), caps=(True, True), wide=1.0, sharp=38):
+        # a plate turned round a limb: prof = [(metres along from a, radius)]; wide: broader across than deep
+        d, s, f = frame(a, b, front)
+        return loft([[a + d * t + (s * math.sin(q) * wide + f * math.cos(q)) * r for q in (2 * math.pi * i / seg for i in range(seg))] for t, r in prof], m, bone, caps, sharp)
+    def bead(pts, r, m, bone, closed=True, sides=4):   # a rolled rim along points
+        n = len(pts); rings = []
+        for i in range(n):
+            q0, q1 = (pts[i - 1], pts[(i + 1) % n]) if closed else (pts[max(i - 1, 0)], pts[min(i + 1, n - 1)])
+            d = (q1 - q0).normalized(); u_ = d.orthogonal() if abs(d.z) > 0.95 else d.cross(Z); u_.normalize(); w_ = d.cross(u_)
+            rings.append([pts[i] + (u_ * math.cos(2 * math.pi * k / sides) + w_ * math.sin(2 * math.pi * k / sides)) * r for k in range(sides)])
+        if closed: rings.append(rings[0])
+        return loft(rings, m, bone, caps=(not closed, not closed), sharp=80)
+    def studs(at, m, bone, r=0.0105):   # dome-headed rivets: at = [(point, outward)]
+        vs, fs = [], []
+        for p, n in at:
+            n = n.normalized(); u_ = n.orthogonal().normalized(); w_ = n.cross(u_); k = len(vs)
+            for h, q in ((-0.004, 1.0), (0.45, 0.8)): vs += [p + n * r * h + (u_ * math.cos(2 * math.pi * i / 5) + w_ * math.sin(2 * math.pi * i / 5)) * r * q for i in range(5)]
+            vs.append(p + n * r * 0.8)
+            fs += [(k + i, k + (i + 1) % 5, k + 5 + (i + 1) % 5, k + 5 + i) for i in range(5)] + [(k + 5 + i, k + 5 + (i + 1) % 5, k + 10) for i in range(5)]
+        return solid(vs, fs, m, bone, 80)
+    def block(c, size, m, bone, ax=None, bevel=0.012):   # a box with chamfered edges, along the axes ax
+        bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object
+        R = Matrix((ax[0], ax[1], ax[2])).transposed() if ax else Matrix.Identity(3)
+        for v in o.data.vertices: v.co = R @ Vector([v.co[i] * size[i] for i in range(3)]) + c
+        o.data.update(); bm = bmesh.new(); bm.from_mesh(o.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bmesh.ops.bevel(bm, geom=list(bm.edges), offset=bevel, segments=1, affect='EDGES'); bm.to_mesh(o.data); bm.free()
+        add(o, m); return ride(o, bone) if bone else o
+    def pipe(a, b, r, m, bone, sides=12, r2=None): return turned(a, b, [(0, r), ((b - a).length, r2 or r)], m, bone, sides)
+    def bent(pts, r, m, bone, sides=8):   # a smooth hose
+        out = []
+        for i in range(len(pts) - 1):
+            p0, p1, p2, p3 = pts[max(i - 1, 0)], pts[i], pts[i + 1], pts[min(i + 2, len(pts) - 1)]
+            out += [0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3) for t in (0, 0.2, 0.4, 0.6, 0.8)]
+        out.append(pts[-1]); bead(out, r, m, bone, closed=False, sides=sides); return out
+    def knee(a, c, l1, l2, pole):   # where a limb bends between a and c
+        v = c - a; D = min(v.length, 0.999 * (l1 + l2)); u_ = v.normalized(); k = (l1 * l1 - l2 * l2 + D * D) / (2 * D)
+        b = (pole - u_ * pole.dot(u_)).normalized(); return a + u_ * k + b * math.sqrt(max(0.0, l1 * l1 - k * k))
+
+    # ---- the paint ----
+    C = psx_palette(**{**WW1, **KIT, **dict(plate="3f4534", plated="272b21", platel="545b45", bare="74766f", bared="45473f", rust="42291c", rustd="33231a",
+                    engine="3a3b36", engined="22231f", enginel="52544c", rubber="25231f", rubberl="3e3a34", mail="3a3c3d", maill="62666a", maild="222324",
+                    stencil="a39a80", soot="1c1a17")})
+    L = PSX_LIGHT
+    def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
+    def steel(p, n, ao, edge=1.0, tone="plate"):
+        # painted steel: a lit, a plain and a shaded band, bare metal worn along an edge (edge: metres to the nearest), rust
+        # that runs down from under it, oil in the corners, scratches, mud low down
+        fine = _nz.noise(p * 95); s = n.dot(L) + 0.1 * _nz.noise(p * 24) + 0.06 * fine; w = _nz.noise(p * 26)
+        if edge < 0.0035 + 0.006 * w: return lit(C["bare"] if s > 0.1 else C["bared"], n, ao, metal=True, p=p)
+        if edge < 0.03 and _nz.noise(p * 60 + Vector((3, 1, 7))) > 0.42 + edge * 8: return lit(C["bared"], n, ao, metal=True, p=p)      # chips
+        if _nz.noise(p * 48 + Vector((8, 8, 1))) + 0.35 * fine > 0.66 and _nz.noise(p * 7 + Vector((1, 6, 2))) > 0.08: return lit(C["bared"], n, ao, metal=True, p=p)   # scuffs in patches
+        run = _nz.noise(Vector((p.x * 34, p.y * 34, p.z * 2.6))) + 0.3 * fine
+        if run > 0.56 and _nz.noise(p * 4.3) > 0.04: return lit(C["rust"] if run > 0.68 else C["rustd"].lerp(C[tone], 0.35), n, ao, p=p)
+        if abs(_nz.noise(Vector((p.x * 9 + p.z * 30, p.y * 9, p.z * 7)))) < 0.008 and _nz.noise(p * 6) > 0.15: return lit(C[tone + "l"], n, ao, metal=True, p=p)   # a scratch
+        c = C[tone + "l"] if s > 0.8 else (C[tone] if s > -0.25 else C[tone + "d"])
+        soil = _nz.noise(p * 5.5 + Vector((9, 2, 4))) + 0.4 * _nz.noise(p * 21) + 0.2 * fine + 0.5 * _nz.noise(Vector((p.x * 44, p.y * 44, p.z * 3.2)))   # soot and oil, run down the plate
+        c = c.lerp(C[tone + "d"], 0.75 * max(0.0, min(1.0, soil * 1.5 + 0.12)))
+        if 0.004 < edge < 0.016: c = c.lerp(C["soot"], 0.25)
+        if ao < 0.42: c = c.lerp(C["soot"], 0.45)
+        low = max(0.0, (0.5 - p.z) / 0.45)
+        if low > 0 and _nz.noise(p * 11) + 0.4 * _nz.noise(p * 40) > 0.62 - low * 0.75: c = c.lerp(C["mud"], 0.7)                                # mud up the legs
+        return lit(c, n, 1.0 if ao > 0.5 else 0.7, metal=True, p=p)
+    def mail(p, n, ao):   # rows of rings, scalloped, each lit on its top
+        a = math.atan2(p.x, -p.y) * 0.32; k = p.z / 0.021; row = math.floor(k); q = ((a / 0.026) + 0.5 * (row % 2)) % 1.0 - 0.5; h = k - row - 0.5
+        d = math.hypot(q, h)
+        if d > 0.52 or d < 0.2: return C["maild"]
+        if _nz.noise(p * 12) + 0.5 * _nz.noise(p * 50) > 0.62: return lit(C["rust"], n, ao, p=p)
+        return lit(C["maill"] if h > 0.12 and n.dot(L) > -0.3 else C["mail"], n, ao, metal=True, p=p)
+    def rim(p, n, ao):   # rolled rims: paint rubbed to the steel in places
+        s = n.dot(L)
+        if _nz.noise(p * 34) + 0.3 * _nz.noise(p * 90) > 0.12: return lit(C["bare"] if s > 0.45 else C["bared"], n, ao, metal=True, p=p)
+        return lit(C["platel"] if s > 0.3 else (C["plate"] if s > -0.3 else C["plated"]), n, ao, metal=True, p=p)
+    def rivet(p, n, ao): return lit(C["bare"] if n.dot(L) > 0.6 else (C["bared"] if n.dot(L) > -0.2 else C["plated"]), n, ao, metal=True, p=p)
+    def iron(p, n, ao): return lit(C["rust"] if _nz.noise(p * 24) + 0.35 * _nz.noise(p * 80) > 0.55 else (C["metall"] if n.dot(L) > 0.55 else (C["metal"] if n.dot(L) > -0.2 else C["irond"])), n, ao, metal=True, p=p)
+    def brass(p, n, ao): return lit(C["brassl"] if n.dot(L) > 0.3 else C["brass"], n, ao, metal=True, p=p)
+    def dark(p, n, ao): return C["soot"]
+    def strap(p, n, ao): return lit(C["leatherl"] if n.dot(L) > 0.5 else C["leather"], n, ao, grime=0.1, p=p)
+    RIM, RIVET, IRON, BRASS, DARK, MAIL, STRAP, STEEL = (mat_of(f_) for f_ in (rim, rivet, iron, brass, dark, mail, strap, steel))
+    def lames(a, b, edges, front=Vector((0, -1, 0)), tone="plate"):   # steel worn along the lower edges of its lames (metres along from a)
+        d = (b - a).normalized()
+        def f_(p, n, ao):
+            t = (p - a).dot(d); e = min(abs(t - x) for x in edges)
+            if min((t - x for x in edges if t >= x), default=1.0) < 0.012: return C["ink"] if ao < 0.75 else lit(C[tone + "d"], n, ao, p=p)   # in the shadow under a lame
+            return steel(p, n, ao, e, tone)
+        return mat_of(f_)
+
+    # ---- the joints ----
+    J = {"upperarm01.L": Vector((0.46, -0.04, 1.5)), "upperarm01.R": Vector((-0.46, 0.04, 1.5)),
+         "upperleg01.L": Vector((0.175, 0, 0.93)), "upperleg01.R": Vector((-0.175, 0.02, 0.93)),
+         "lowerleg01.L": Vector((0.30, -0.16, 0.55)), "lowerleg01.R": Vector((-0.31, -0.02, 0.55)),
+         "foot.L": Vector((0.335, -0.11, 0.15)), "foot.R": Vector((-0.36, 0.13, 0.15))}
+    g0 = Vector((-0.47, -0.2, 1.07)); u = Vector((0.66, -0.75, -0.03)).normalized(); side = u.cross(Z).normalized(); up = side.cross(u).normalized()   # the gun: its rear grip and axis
+    fist = {"R": g0.copy(), "L": g0 + u * 0.6 - up * 0.125 + side * -0.08}
+    for s, l2, pole in (("L", 0.47, Vector((0.7, 0.1, -0.7))), ("R", 0.42, Vector((-0.75, 0.75, -0.1)))):
+        J[f"lowerarm01.{s}"] = e_ = knee(J[f"upperarm01.{s}"], fist[s], 0.42, l2, pole)
+        d_ = (fist[s] - e_).normalized(); FISTS[s] = (fist[s], d_); J[f"wrist.{s}"] = fist[s] - d_ * 0.075
+    JOINTS = J; NECK = Vector((0, -0.02, 1.66)); HIPS = (J["upperleg01.L"] + J["upperleg01.R"]) / 2; HEAD_AXIS = Z.copy()
+    RIG_PTS.update({k: v.copy() for k, v in J.items()}); RIG_PTS.update(neck=NECK.copy(), headtop=Vector((0, -0.02, 1.99)), hips=HIPS.copy())
+
+    # ---- legs and arms ----
+    module("Body")
+    for s, x in (("L", 1), ("R", -1)):
+        hip, kn, an = J[f"upperleg01.{s}"], J[f"lowerleg01.{s}"], J[f"foot.{s}"]; toe = Vector((0.3 * x, -1, 0)).normalized()
+        T, S = (kn - hip).length, (an - kn).length
+        turned(hip - (kn - hip).normalized() * 0.03, kn, [(0, 0.1), (0.05, 0.145), (0.15, 0.165), (0.24, 0.166), (0.255, 0.173), (0.262, 0.16), (0.33, 0.162), (0.345, 0.17), (0.352, 0.145), (T + 0.03, 0.12)],
+               lames(hip - (kn - hip).normalized() * 0.03, kn, (0.258, 0.348)), f"upperleg.{s}", 20, toe)
+        sphere(tuple(kn), 0.132, MAIL, (1, 1, 1), 10, 7); ride(bpy.context.object, f"upperleg.{s}+lowerleg.{s}")
+        # the greave: a swelling calf, a raised rib down its shin, a flared foot
+        d, sd, f = frame(kn, an, toe)
+        turned(kn, an, [(0.02, 0.12), (0.06, 0.15), (0.16, 0.168), (0.26, 0.156), (0.33, 0.142), (0.355, 0.15), (0.39, 0.172), (0.40, 0.165)], lames(kn, an, (0.02, 0.395)), f"lowerleg.{s}", 20, toe)
+        bead([kn + d * t + f * r for t, r in ((0.12, 0.164), (0.17, 0.168), (0.26, 0.156), (0.335, 0.143))], 0.012, RIM, f"lowerleg.{s}", closed=False)
+        ring = lambda t, r, n=20, a=kn: [a + d * t + (sd * math.sin(2 * math.pi * i / n) + f * math.cos(2 * math.pi * i / n)) * r for i in range(n)]
+        bead(ring(0.393, 0.17), 0.011, RIM, f"lowerleg.{s}")
+        studs([(kn + d * t + (sd * math.sin(q) + f * math.cos(q)) * r, sd * math.sin(q) + f * math.cos(q)) for t, r in ((0.09, 0.157), (0.3, 0.1475)) for q in (-2.2, -1.5, -0.8, 0.8, 1.5, 2.2)], RIVET, f"lowerleg.{s}")
+        # the knee plate: a broad round dish with a rolled rim and a boss, standing off the joint
+        kf = (toe + Vector((0, 0, 0.18))).normalized(); c = kn + kf * 0.075
+        turned(c, c + kf, [(-0.03, 0.150), (0.01, 0.152), (0.045, 0.132), (0.075, 0.095), (0.082, 0.06), (0.098, 0.052), (0.106, 0.03)], lames(c + kf * 2, c, (1.0, 1.918)), f"upperleg.{s}+lowerleg.{s}", 18, Z)
+        _, k1, k2 = frame(c, c + kf, Z)
+        bead([c + kf * 0.0 + (k1 * math.sin(q) + k2 * math.cos(q)) * 0.153 for q in (2 * math.pi * i / 18 for i in range(18))], 0.0125, RIM, f"upperleg.{s}+lowerleg.{s}")
+        studs([(c + kf * 0.052 + (k1 * math.sin(q) + k2 * math.cos(q)) * 0.123, kf + (k1 * math.sin(q) + k2 * math.cos(q)) * 0.8) for q in (2 * math.pi * (i + 0.5) / 8 for i in range(8))], RIVET, f"upperleg.{s}+lowerleg.{s}")
+        # the sabaton: a wide boot of overlapping lames, blunt at the toe, on a thick sole
+        o_ = Vector((an.x, an.y, 0)); tr = toe.cross(Z).normalized()
+        def sole(y, w, h, z0=0.0, n=14):   # an arch across the foot, y ahead of the ankle
+            return [o_ + toe * y + tr * (w * math.copysign(abs(math.cos(q)) ** 0.6, math.cos(q))) + Z * (z0 + (h - z0) * max(0.0, math.sin(q)) ** 0.7) for q in (math.pi * i / (n - 2) for i in range(n - 1))] + [o_ + toe * y + Z * z0]
+        rows = [(-0.17, 0.09, 0.09), (-0.155, 0.125, 0.15), (-0.06, 0.14, 0.2), (0.07, 0.143, 0.2), (0.075, 0.137, 0.187), (0.14, 0.142, 0.165), (0.145, 0.135, 0.152), (0.21, 0.138, 0.13), (0.215, 0.13, 0.118), (0.265, 0.12, 0.1), (0.29, 0.085, 0.07)]
+        def boot(p, n, ao, o_=o_, toe=toe):
+            t = (p - o_).dot(toe); e = min(abs(t - x_) for x_ in (0.0725, 0.1425, 0.2125))
+            return C["ink"] if e < 0.003 else steel(p, n, ao, e)
+        loft([sole(y, w, h, 0.028) for y, w, h in rows], mat_of(boot), f"lowerleg.{s}")
+        loft([[o_ + toe * y + tr * w * q + Z * z for q, z in ((1, 0), (1, 0.034), (-1, 0.034), (-1, 0))] for y, w in ((-0.185, 0.085), (-0.165, 0.135), (0.0, 0.152), (0.2, 0.15), (0.275, 0.125), (0.305, 0.085))], STRAP, f"lowerleg.{s}")
+
+        # the arm: a plated upper arm, a round elbow cop, a heavy forearm and its flared cuff, the gauntlet
+        sh, el, (fc, fd), wr = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"], FISTS[s], J[f"wrist.{s}"]
+        turned(sh, el, [(0.0, 0.11), (0.1, 0.135), (0.22, 0.14), (0.3, 0.135), (0.31, 0.142), (0.317, 0.12), (0.42, 0.105)], lames(sh, el, (0.313,)), f"upperarm.{s}", 16)
+        sphere(tuple(el), 0.122, MAIL, (1, 1, 1), 10, 7); ride(bpy.context.object, f"upperarm.{s}+lowerarm.{s}")
+        F = (wr - el).length; out = ((el - sh).normalized() - fd).normalized()   # the elbow's point
+        turned(el, wr, [(0.03, 0.11), (0.05, 0.135), (0.13, 0.152), (0.22, 0.146), (F - 0.1, 0.128), (F - 0.09, 0.138), (F - 0.03, 0.15), (F - 0.015, 0.143), (F - 0.005, 0.1)], lames(el, wr, (0.04, F - 0.095, F - 0.02)), f"lowerarm.{s}", 18)
+        d2, s2, f2 = frame(el, wr)
+        bead([el + d2 * (F - 0.025) + (s2 * math.sin(q) + f2 * math.cos(q)) * 0.15 for q in (2 * math.pi * i / 18 for i in range(18))], 0.0105, RIM, f"lowerarm.{s}")
+        studs([(el + d2 * 0.075 + (s2 * math.sin(q) + f2 * math.cos(q)) * 0.142, s2 * math.sin(q) + f2 * math.cos(q)) for q in (2 * math.pi * i / 10 for i in range(10))], RIVET, f"lowerarm.{s}")
+        c = el + out * 0.05
+        turned(c, c + out, [(-0.01, 0.118), (0.02, 0.118), (0.055, 0.095), (0.078, 0.05), (0.095, 0.035)], lames(c + out * 2, c, (0.98,)), f"upperarm.{s}+lowerarm.{s}", 16, Z)
+        _, k1, k2 = frame(c, c + out, Z)
+        bead([c + (k1 * math.sin(q) + k2 * math.cos(q)) * 0.12 for q in (2 * math.pi * i / 16 for i in range(16))], 0.0105, RIM, f"upperarm.{s}+lowerarm.{s}")
+        grip = up if s == "R" else u   # what the fist closes round: the upright spade grip, or the handle under the jacket
+        d3 = fd; pal = (grip - d3 * grip.dot(d3)).normalized(); back = d3.cross(pal).normalized()
+        turned(wr, fc + fd * 0.02, [(-0.03, 0.09), (0.02, 0.092), (0.07, 0.088), (0.09, 0.06)], STEEL, f"lowerarm.{s}", 12)
+        for k in range(4):   # four plated fingers over the knuckles, a thumb across
+            q = fc + fd * 0.045 + pal * (0.051 * (k - 1.5))
+            block(q, (0.047, 0.105, 0.085), STEEL, f"lowerarm.{s}", (tuple(pal), tuple(back), tuple(d3)), 0.014)
+        studs([(fc + fd * 0.089 + pal * (0.051 * (k - 1.5)), fd) for k in range(4)], RIVET, f"lowerarm.{s}", 0.012)
+
+    # ---- the trunk ----
+    def hoop(z, rx, yf, yb, n=32, sq=0.84, dip=0.0):   # a squarish oval round the trunk; dip: how much lower the front runs than the back
+        pts = []
+        for i in range(n):
+            q = 2 * math.pi * i / n; sn, cs = math.sin(q), math.cos(q)
+            pts.append(Vector((rx * math.copysign(abs(sn) ** sq, sn), -(yf if cs > 0 else yb) * math.copysign(abs(cs) ** sq, cs), z - dip * cs)))
+        return pts
+    module("Coat")   # the mail skirt, hung from under the belt
+    folds = lambda pts, k, z=0.0: [p + Vector((p.x, p.y, 0)).normalized() * (k * math.cos(9 * math.atan2(p.x, -p.y))) + Z * (z * math.cos(16 * math.atan2(p.x, -p.y))) for p in pts]
+    loft([hoop(0.97, 0.27, 0.235, 0.22), hoop(0.9, 0.31, 0.27, 0.25), folds(hoop(0.8, 0.335, 0.29, 0.27), 0.006), folds(hoop(0.69, 0.35, 0.3, 0.285), 0.012, 0.012),
+          folds(hoop(0.69, 0.335, 0.285, 0.27), 0.012, 0.012), folds(hoop(0.8, 0.315, 0.27, 0.25), 0.006), hoop(0.92, 0.27, 0.22, 0.2)], MAIL, None, caps=(False, True))
     module("Chest")
-    shells = []
-    for s, x in (("L", 1), ("R", -1)):   # huge pauldrons: three stacked shells, the top one in the seat colour
-        sh_ = JOINTS["upperarm01." + s] + Vector((0.035 * x, 0, 0.07)); ad = (JOINTS["lowerarm01." + s] - JOINTS["upperarm01." + s]).normalized()
-        ad = (ad + Vector((0.6 * x, 0, 0))).normalized()                                     # out over the shoulder, not down the arm
-        for k, (r_, L_, dz, m_) in enumerate(((0.185, 0.11, 0.0, "accent"), (0.168, 0.17, -0.01, "engplate"), (0.16, 0.23, -0.03, "engplate"))):
-            o, fr_ = psx_shell(sh_ + Vector((0.0, 0, dz)) - ad * 0.07, ad, r_, L_, m_, ang=104 + 4 * k, n=9, rows=3, thick=0.016)
-            if m_ != "accent": shells.append((fr_, s, k))
-    cops = []
-    for s, x in (("L", 1), ("R", -1)):   # knee cops: a domed plate over each knee, a fan of wings at the sides
-        kj = JOINTS["lowerleg01." + s]
-        loc, nrm = hit((kj.x, -1.0, kj.z + 0.01), (0, 1, 0))
-        if loc is None: continue
-        c_ = loc + Vector((0, -0.012, 0))
-        sphere(tuple(c_), 1, "engplate", (0.075, 0.045, 0.085), seg=10, rings=6)
-        sphere(tuple(c_ + Vector((0.06 * x, 0.03, 0))), 1, "engplate", (0.03, 0.05, 0.06), seg=6, rings=4)   # the outer wing
-        cops.append(c_)
+    loft([hoop(0.86, 0.2, 0.15, 0.15), hoop(0.92, 0.262, 0.22, 0.2), hoop(1.0, 0.28, 0.24, 0.22)], MAIL, "pelvis")
+    belly = [(0.95, 0.29, 0.255, 0.235), (0.955, 0.30, 0.265, 0.245), (1.01, 0.305, 0.27, 0.25), (1.02, 0.296, 0.262, 0.242), (1.03, 0.318, 0.284, 0.262), (1.095, 0.33, 0.297, 0.272), (1.105, 0.32, 0.287, 0.262), (1.115, 0.345, 0.312, 0.284), (1.185, 0.358, 0.326, 0.296), (1.2, 0.33, 0.3, 0.27)]
+    def bellypaint(p, n, ao):
+        e = min(abs(p.z - x) for x in (0.953, 1.028, 1.113))
+        return C["ink"] if e < 0.003 else steel(p, n, ao, e - 0.002)
+    loft([hoop(*r) for r in belly], mat_of(bellypaint), "pelvis+chest")
+    COL = 0.03   # how much lower the collar's front runs
+    shell = [(1.165, 0.385, 0.35, 0.31), (1.175, 0.402, 0.368, 0.325), (1.21, 0.408, 0.374, 0.33), (1.30, 0.432, 0.398, 0.345), (1.41, 0.442, 0.404, 0.35), (1.50, 0.436, 0.392, 0.345), (1.58, 0.402, 0.358, 0.328), (1.64, 0.345, 0.308, 0.296), (1.68, 0.287, 0.267, 0.27)]
+    collar = [(1.70, 0.246, 0.242, 0.244), (1.73, 0.23, 0.236, 0.228), (1.785, 0.226, 0.232, 0.222), (1.797, 0.22, 0.226, 0.214), (1.79, 0.206, 0.214, 0.198), (1.64, 0.19, 0.2, 0.18)]
+    def chest(p, n, ao):
+        x, y, z = p.x, p.y, p.z; q = math.degrees(math.atan2(x, -y))
+        r = math.hypot(x, y)
+        if z > 1.66 and n.x * x + n.y * y < -0.02 * r: return C["soot"]                                      # down inside the collar
+        if abs(z - 1.692) < 0.004: return C["ink"]                                                             # the collar's weld to the shell
+        if n.z < -0.75 and z < 1.2: return C["soot"]
+        if y < 0:
+            sx = abs(x)
+            if abs(sx - 0.235) < 0.0045 and 1.2 < z < 1.6: return C["ink"]                                       # the breastplate's side seams
+            if 0.0045 <= abs(sx - 0.235) < 0.010 and 1.2 < z < 1.6: return lit(C["platel"], n, ao, metal=True, p=p)
+            if abs(z - 1.565) < 0.004 and sx < 0.235: return C["ink"]
+            cx, cz = x - 0.12, z - 1.44                                                                          # a stencilled number and a pair of bars, worn
+            worn = _nz.noise(p * 26) > -0.35
+            if worn and abs(cz) < 0.038 and (abs(cx + 0.045) < 0.008 or abs(abs(cx - 0.014) - (cz + 0.038) * 0.38) < 0.008): return lit(C["stencil"], n, ao, p=p)
+            if worn and abs(cx) < 0.062 and (abs(cz - 0.056) < 0.006 or abs(cz + 0.056) < 0.006): return lit(C["stencil"], n, ao, p=p)
+        elif abs(x) < 0.0045 or abs(z - 1.42) < 0.004: return C["ink"]
+        return steel(p, n, ao, min(abs(z - 1.172), abs(z + COL * math.cos(math.radians(q)) - 1.797) if z > 1.7 else 1.0, 9 if y > 0 or z < 1.2 or z > 1.6 else abs(abs(x) - 0.235) + 0.004))
+    hull = loft([hoop(*r) for r in shell] + [hoop(*r, dip=COL * k) for r, k in zip(collar, (0.3, 0.7, 1, 1, 1, 0))], mat_of(chest), "chest", sharp=50)
+    bead(hoop(1.794, 0.222, 0.229, 0.217, dip=COL), 0.017, RIM, "chest")
+    bead(hoop(1.18, 0.403, 0.369, 0.326), 0.0135, RIM, "chest")
+    bpy.context.view_layer.update()
+    def on(o, d, ob=hull):   # where a ray meets the hull, and its outward way
+        ok, q, nn, _ = ob.ray_cast(Vector(o), Vector(d).normalized())
+        return (q, nn if nn.dot(Vector(d)) < 0 else -nn) if ok else None
+    riv = [on((x, -1, z), (0, 1, 0)) for sx in (-1, 1) for x, z in [(sx * 0.262, 1.23 + 0.066 * i) for i in range(6)]] + [on((0.0 + 0.075 * i, -1, 1.592), (0, 1, 0)) for i in range(-3, 4)] + [on((0.09 * i, -1, 1.212), (0, 1, 0)) for i in range(-2, 3)]
+    riv += [on((math.sin(q), -math.cos(q), 1.735), (-math.sin(q), math.cos(q), 0)) for q in (2 * math.pi * (i + 0.5) / 16 for i in range(16))]
+    riv += [on((x, 1, z), (0, -1, 0)) for x in (-0.34, 0.34) for z in (1.24, 1.32, 1.4, 1.48, 1.56)]
+    studs([r for r in riv if r], RIVET, "chest", 0.0115)
+    # a hatch dog and an air intake low on the breast, a towing ring on each shoulder of the hull
+    q, nn = on((-0.12, -1, 1.45), (0, 1, 0))
+    turned(q, q + nn, [(-0.01, 0.062), (0.014, 0.062), (0.022, 0.054), (0.022, 0.044), (0.008, 0.04)], IRON, "chest", 16, Z)
+    for k in range(-1, 2): block(q + nn * 0.014 + Z * 0.024 * k, (0.076, 0.012, 0.008), RIM, "chest", (tuple(nn.cross(Z).normalized()), tuple(nn), tuple(Z)), 0.002)
+    # the belt, its buckle and two pouches
+    bead(hoop(0.955, 0.302, 0.267, 0.247), 0.021, STRAP, "pelvis", sides=6)
+    block(Vector((0, -0.283, 0.955)), (0.085, 0.024, 0.062), BRASS, "pelvis", bevel=0.007)
+    # hip plates over the mail: two lames a side, hung from the belt
+    for s, x in (("L", 1), ("R", -1)):
+        for z1, z0, r, a0, a1 in ((0.89, 0.715, 0.096, 36, 114), (0.968, 0.80, 0.113, 30, 120)):
+            grid = []
+            for j in range(4):
+                z = z1 + (z0 - z1) * j / 3; k = r * (0.1 + 0.9 * math.sin(math.pi / 2 * j / 3))
+                grid.append([Vector((x * (0.325 + k) * math.sin(q), -(0.285 + k) * math.cos(q), z)) for q in (math.radians(a0 + (a1 - a0) * i / 8) for i in range(9))])
+            vs = [p for r_ in grid for p in r_] + [p - Vector((p.x, p.y, 0)).normalized() * 0.014 for r_ in grid for p in r_]; n_ = 36
+            fs = [(j * 9 + i, j * 9 + i + 1, (j + 1) * 9 + i + 1, (j + 1) * 9 + i) for j in range(3) for i in range(8)]
+            edge = [*range(9), *(9 * j + 8 for j in range(1, 4)), *(27 + i for i in range(7, -1, -1)), 18, 9]
+            fs += [tuple(v + n_ for v in f_) for f_ in fs] + [(a_, b_, b_ + n_, a_ + n_) for a_, b_ in zip(edge, edge[1:] + edge[:1])]
+            bone = f"pelvis+upperleg.{s}"
+            def tas(p, n, ao, z0=z0): return steel(p, n, ao, abs(p.z - z0))
+            solid(vs, fs, mat_of(tas), bone); bead([vs[i] for i in edge[8:21]], 0.0095, RIM, bone, closed=False)
+            studs([(vs[27 + i] + Z * 0.03, Vector((vs[27 + i].x, vs[27 + i].y, 0))) for i in (1, 3, 5, 7)], RIVET, bone)
+
+    # ---- the helm, sunk in the collar ----
+    module("Helmet")
+    hc = Vector((0, -0.016, 0)); HS = 1.836   # its middle, the slit's height
+    hr = [(1.655, 0.15), (1.70, 0.168), (1.78, 0.172), (HS - 0.021, 0.170), (HS - 0.019, 0.152), (HS + 0.019, 0.152), (HS + 0.021, 0.17), (1.879, 0.168), (1.919, 0.155), (1.954, 0.122), (1.974, 0.075), (1.98, 0.03)]
+    def helm(p, n, ao):
+        q = p - hc; a = math.degrees(math.atan2(q.x, -q.y))
+        if abs(p.z - HS) < 0.0205:
+            return C["soot"] if abs(a) < 62 else steel(p, n, ao, abs(abs(a) - 62) * 0.003)
+        if p.z < HS - 0.03 and abs(a) < 34 and 0.012 < abs(q.x) and p.z > 1.76:                                 # breathing slots beside the ridge
+            k = (abs(q.x) - 0.02) / 0.02 % 1.0
+            return C["ink"] if k < 0.45 else lit(C["bared"], n, ao, metal=True, p=p)
+        if p.z > 1.905 and min(abs(a), 180 - abs(a)) * 0.0024 < 0.005: return C["ink"]
+        return steel(p, n, ao, abs(abs(p.z - HS) - 0.021))
+    loft([[hc + Vector((r * math.sin(q), -r * 1.08 * math.cos(q), z)) for q in (2 * math.pi * i / 24 for i in range(24))] for z, r in hr], mat_of(helm), None)
+    hoopz = lambda z, r: [hc + Vector((r * math.sin(q), -r * 1.08 * math.cos(q), z)) for q in (2 * math.pi * i / 24 for i in range(24))]
+    bead(hoopz(HS + 0.036, 0.172), 0.0145, RIM, None)                                                         # the brow band over the slit
+    studs([(hc + Vector((0.187 * math.sin(q), -0.187 * 1.08 * math.cos(q), HS + 0.038)), Vector((math.sin(q), -math.cos(q), 0.2))) for q in (2 * math.pi * (i + 0.5) / 14 for i in range(14))], RIVET, None, 0.009)
+    bead([hc + Vector((0, -1.08 * r, z)) for z, r in ((1.72, 0.176), (1.77, 0.178), (HS - 0.026, 0.176))], 0.014, RIM, None, closed=False)   # the ridge down the face
+    bead([hc + Vector((0, -1.08 * r * s_, z)) for z, r, s_ in ((1.889, 0.168, 1), (1.924, 0.156, 1), (1.959, 0.122, 1), (1.982, 0.07, 1), (1.986, 0, 1), (1.982, 0.07, -1), (1.959, 0.122, -1), (1.924, 0.156, -1), (1.889, 0.168, -1))], 0.012, RIM, None, closed=False)   # a comb over the crown
+
+    # ---- the pauldrons ----
+    module("Pauldrons")
+    for s, x in (("L", 1), ("R", -1)):
+        c = J[f"upperarm01.{s}"] + Vector((0.005 * x, 0, 0.0)); d = Vector((0.36 * x, 0, -0.93)).normalized(); bone = f"chest+upperarm.{s}"
+        def ringp(t, r, n=22): _, s_, f_ = frame(c, c + d); return [c + d * t + (s_ * math.sin(2 * math.pi * i / n) + f_ * math.cos(2 * math.pi * i / n)) * r for i in range(n)]
+        lay = [([(-0.262, 0.03), (-0.252, 0.09), (-0.225, 0.15), (-0.18, 0.204), (-0.125, 0.244), (-0.10, 0.256), (-0.098, 0.236), (-0.18, 0.18)], "accent", -0.103, 0.256),
+               ([(-0.16, 0.2), (-0.115, 0.24), (-0.05, 0.27), (0.0, 0.282), (0.012, 0.284), (0.012, 0.265), (-0.05, 0.25)], None, 0.008, 0.283),
+               ([(-0.03, 0.25), (0.03, 0.262), (0.09, 0.268), (0.10, 0.268), (0.10, 0.25), (0.03, 0.24)], None, 0.096, 0.268),
+               ([(0.07, 0.235), (0.12, 0.243), (0.175, 0.243), (0.185, 0.242), (0.185, 0.222), (0.12, 0.2)], None, 0.181, 0.243)]
+        for prof, m, te, re in lay:
+            turned(c, c + d, prof, m or lames(c, c + d, (te + 0.004,)), bone, 22, caps=(m == "accent", False))
+            bead(ringp(te, re), 0.0135 if m else 0.012, RIM, bone)
+            if te < 0.15:
+                _, s_, f_ = frame(c, c + d); t_, r_ = te - 0.036, prof[-4][1] if m else prof[-3][1]
+                # a rivet every so often above the rim, set on the plate's own profile
+                pr = sorted(prof[:-2]); r_ = next(a_[1] + (b_[1] - a_[1]) * (t_ - a_[0]) / (b_[0] - a_[0]) for a_, b_ in zip(pr, pr[1:]) if a_[0] <= t_ <= b_[0])
+                studs([(c + d * t_ + (s_ * math.sin(q) + f_ * math.cos(q)) * r_, s_ * math.sin(q) + f_ * math.cos(q)) for q in (2 * math.pi * i / 16 for i in range(16))], RIVET, bone, 0.0115)
+
+    # ---- the engine pack ----
     module("Back")
-    # the engine: a block on the back, the boiler tank across its top, two exhaust stacks rising behind the helm
-    bk, _ = hit((0, 1.0, 1.22), (0, -1, 0)); bk = bk if bk is not None else Vector((0, 0.16, 1.22))
-    eb = Vector((0, bk.y + 0.125, 1.2)); EW, ED, EH = 0.34, 0.22, 0.34
-    box(tuple(eb), (EW, ED, EH), "engarmour")
-    bpy.ops.mesh.primitive_cylinder_add(vertices=12, radius=0.085, depth=0.4, location=(0, eb.y + 0.01, eb.z + EH / 2 + 0.07), rotation=(0, math.pi / 2, 0))
-    tank = bpy.context.object; add(tank, "rust")
-    for x in (-1, 1):
-        sphere((x * 0.2, eb.y + 0.01, eb.z + EH / 2 + 0.07), 0.085, "rust", (0.35, 1, 1), seg=10, rings=5)   # its domed ends
-    stacks = []
-    for x in (-0.11, 0.11):
-        s0, s1 = Vector((x, eb.y + 0.07, eb.z + 0.05)), Vector((x * 1.25, eb.y + 0.09, top.z + 0.08))
-        bar(s0, s1, 0.032, "metal", sides=8); bar(s1, s1 + Vector((0, 0, 0.05)), 0.042, "metal", sides=8)   # the stack and its cowl
-        stacks.append(s1)
-    # the breathing hose: the engine, over the right shoulder, to the respirator
-    H1 = hose([eb + Vector((-0.12, -0.02, 0.12)), Vector((-0.15, bk.y + 0.02, 1.5)), Vector((-0.17, -0.04, 1.5)), resp + Vector((-0.07, -0.02, -0.04)), resp + Vector((-0.01, -0.02, -0.01))], 0.02)
-    module("Weapon")
-    # the heavy machine gun held low: spade grips by the right fist, the receiver, a fat water jacket with a muzzle, the
-    # ammunition box on its left, a carry handle under the left fist
-    hr, hl = FISTS["R"][0], FISTS["L"][0]
-    u = (hl - hr); u = Vector((u.x * 0.45, u.y, 0)).normalized()                             # forward, nearly level, a little across the body so it reads from the front
-    side = u.cross(Vector((0, 0, 1))).normalized(); dn = Vector((0, 0, -1))
-    rz_ = math.atan2(u.y, u.x) - math.pi / 2
-    g0 = hl + dn * 0.08                                                                        # the gun's axis, under the handle
-    rec0, rec1 = g0 - u * 0.28, g0 + u * 0.07
-    box(tuple((rec0 + rec1) / 2), (0.12, (rec1 - rec0).length, 0.13), "metal", rot=(0, 0, rz_))
-    rcv = bpy.context.object
-    box(tuple((rec0 + rec1) / 2 - dn * 0.075 - u * 0.03), (0.07, 0.14, 0.025), "metal", rot=(0, 0, rz_))   # the feed cover on top
-    JL = 0.6
-    bar(rec1, rec1 + u * JL, 0.074, "metal", sides=10)                                          # the water jacket
-    for t_ in (0.02, JL - 0.02): bar(rec1 + u * (t_ - 0.015), rec1 + u * (t_ + 0.015), 0.082, "iron", sides=10)   # its end collars
-    bar(rec1 + u * JL, rec1 + u * (JL + 0.08), 0.026, "metal", sides=6); bar(rec1 + u * (JL + 0.08), rec1 + u * (JL + 0.17), 0.046, "iron", sides=8)   # barrel and the muzzle booster
-    bar(rec1 + u * (JL - 0.06) - dn * 0.07, rec1 + u * (JL - 0.06) - dn * 0.115, 0.009, "iron", sides=4)   # the foresight blade
-    bar(rec0 + u * 0.05 - dn * 0.065, rec0 + u * 0.05 - dn * 0.11, 0.012, "iron", sides=4)                 # the rear sight leaf
-    bar(hr, rec0, 0.018, "wood", sides=5)                                                      # the spade grip's arm to the right fist
-    bar(hr + dn * 0.045, hr - dn * 0.045, 0.02, "wood", sides=5)                               # the grip
-    bar(hl, g0, 0.013, "metal", sides=4)                                                       # the carry handle
-    ab = g0 - u * 0.12 + side * 0.11 + dn * 0.05                                                # the ammunition box hung on the gun's left
-    box(tuple(ab), (0.08, 0.17, 0.13), "engarmour", rot=(0, 0, rz_))
-    box(tuple(ab + Vector((0, 0, 0.068))), (0.086, 0.176, 0.012), "engarmour", rot=(0, 0, rz_))  # its lid
-    bar(ab + Vector((0, 0, 0.074)) - u * 0.04, ab + Vector((0, 0, 0.074)) + u * 0.04, 0.007, "metal", sides=4)   # the lid's handle
-    # the ammunition belt: out of the box top, sagging in a loop and up into the feed (cartridges painted on it)
-    belt_ = hose([ab + Vector((0, 0, 0.07)), ab + Vector((0, 0, 0.13)) - side * 0.025, g0 - u * 0.14 + side * 0.075 - dn * 0.1, g0 - u * 0.14 + side * 0.055 - dn * 0.05], 0.014, "brass", sides=4)
-    jc = rec1 + u * 0.04 - Vector((0, 0, 0.065))                                                # the cooling hose's union, under the jacket's rear
-    module("Back")
-    # the cooling hose: from the jacket's rear underside back round the left hip (the gun's side) close over the belt,
-    # then up the back into the engine's foot (in the Back node, with the engine)
-    hp_ = []; wc_ = Vector((0, -0.06, 0))
-    for a_, z_ in ((70, 0.975), (100, 0.985), (135, 1.0), (160, 1.03)):   # angles round the waist (0 = front, 90 = the left side)
-        d_ = Vector((math.sin(math.radians(a_)), -math.cos(math.radians(a_)), 0))
-        loc_, _ = hit(wc_ + Vector((0, 0, z_)) + d_ * 0.8, -d_)
-        if loc_ is not None: hp_.append(loc_ + d_ * 0.03)
-    H2 = hose([jc + Vector((0, 0, 0.02)), jc - u * 0.1 + dn * 0.02] + hp_ + [eb + Vector((0.12, -0.04, -EH / 2 - 0.015)), eb + Vector((0.12, -0.02, -EH / 2 + 0.01))], 0.018)
-    hend = [resp, jc, eb + Vector((-0.12, -0.02, 0.12)), eb + Vector((0.12, -0.02, -EH / 2))]
-    def along_hose(p):   # (distance to the nearer hose's axis, distance along it)
-        best = (9.0, 0.0)
-        for H in (H1, H2):
-            s0 = 0.0
+    ex = (Vector((1, 0, 0)), Vector((0, 1, 0)), Z); eb = Vector((0, 0.44, 1.36)); EW, ED, EH = 0.56, 0.24, 0.42
+    def engine(p, n, ao):
+        q = p - eb; e = min(EW / 2 - abs(q.x) if abs(n.x) < 0.7 else 1, EH / 2 - abs(q.z) if abs(n.z) < 0.7 else 1, ED / 2 - abs(q.y) if abs(n.y) < 0.7 else 1)
+        if n.y > 0.7:
+            if abs(q.x) < 0.135 and abs(q.z + 0.04) < 0.115:
+                if abs(q.x) > 0.128 or abs(q.z + 0.04) > 0.108: return C["ink"]
+        if abs(n.x) > 0.7 and abs(q.y) < 0.075 and -0.13 < q.z < 0.1: return C["ink"] if (q.z * 38) % 1.0 < 0.5 else lit(C["enginel"], n, ao, metal=True, p=p)
+        if q.z < -EH / 2 + 0.04 and abs(n.z) < 0.7: return C["soot"] if ((p.x + p.y + p.z) * 16) % 1.0 < 0.5 else lit(C["brass"], n, ao, p=p)   # worn warning stripes along its foot
+        return steel(p, n, ao, max(0.0, e - 0.01), "engine")
+    ENG = mat_of(engine); GREY = mat_of(lambda p, n, ao: steel(p, n, ao, 1.0, "engine"))
+    block(eb, (EW, ED, EH), ENG, None, bevel=0.028)
+    block(eb + Vector((0, -0.12, 0)), (0.46, 0.1, 0.34), GREY, None, bevel=0.01)                              # its mounting, against the back plate
+    for k in range(7): block(eb + Vector((0, ED / 2 + 0.008, -0.13 + 0.03 * k)), (0.25, 0.03, 0.012), GREY, None, bevel=0.003)   # louvres
+    studs([(eb + Vector((sx * 0.235, ED / 2, z)), Vector((0, 1, 0))) for sx in (-1, 1) for z in (-0.13, -0.045, 0.04, 0.125)], RIVET, None, 0.013)
+    bz = eb + Vector((0, 0.0, EH / 2 + 0.085)); X = Vector((1, 0, 0))                                         # the boiler across its top
+    turned(bz - X * 0.31, bz + X * 0.31, [(0, 0.03), (0.012, 0.075), (0.045, 0.108), (0.07, 0.115), (0.55, 0.115), (0.575, 0.108), (0.608, 0.075), (0.62, 0.03)], GREY, None, 18, Z)
+    for k in (-0.225, -0.075, 0.075, 0.225): bead([bz + X * k + (Vector((0, math.sin(q), math.cos(q)))) * 0.117 for q in (2 * math.pi * i / 18 for i in range(18))], 0.011, RIM, None)
+    for sx in (-1, 1):   # two short fat stacks
+        a, b = eb + Vector((sx * 0.215, 0.115, 0.02)), Vector((sx * 0.235, eb.y + 0.15, 1.84))
+        def stack(p, n, ao, b=b): return C["soot"] if n.z > 0.6 or p.z > b.z + 0.01 and _nz.noise(p * 30) > -0.2 else iron(p, n, ao)
+        SM = mat_of(stack)
+        pipe(a, b, 0.056, SM, None, 14); turned(b, b + Z * 0.1, [(0, 0.058), (0.008, 0.074), (0.08, 0.074), (0.09, 0.066), (0.09, 0.05), (0.03, 0.044)], SM, None, 14)
+        for z in (0.12, 0.34): bead([a.lerp(b, z / (b - a).length) + Vector((math.sin(q), math.cos(q), 0)) * 0.059 for q in (2 * math.pi * i / 14 for i in range(14))], 0.009, IRON, None)
+    gz = eb + Vector((0, ED / 2 + 0.004, 0.135))                                                              # a pressure gauge
+    def dial(p, n, ao):
+        q = p - gz; dd = math.hypot(q.x, q.z)
+        if n.y < 0.6 or dd > 0.036: return brass(p, n, ao)
+        return C["ink"] if dd > 0.031 or abs(q.x * 0.7 - q.z) < 0.004 else C["stencil"]
+    pipe(gz - Vector((0, 0.01, 0)), gz + Vector((0, 0.02, 0)), 0.044, mat_of(dial), None, 16)
+    hoses = []
+    def rubber(p, n, ao):
+        s0, best = 0.0, (9.0, 0.0)
+        for H in hoses:
             for a_, b_ in zip(H, H[1:]):
                 d_, t_ = segd(p, a_, b_)
                 if d_ < best[0]: best = (d_, s0 + t_ * (b_ - a_).length)
                 s0 += (b_ - a_).length
-        return best
-    # the engine's pressure gauge and a feed pipe from the boiler to the block
-    gz = Vector((0.0, eb.y + ED / 2 + 0.012, eb.z + EH / 2 - 0.05))
-    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.036, depth=0.02, location=tuple(gz), rotation=(math.pi / 2, 0, 0)); add(bpy.context.object, "brass")
-    bar(Vector((0.17, eb.y + 0.03, eb.z + EH / 2 + 0.05)), Vector((0.19, eb.y + 0.06, eb.z + EH / 2 - 0.12)), 0.014, "iron", sides=5)
-    module("Body")
-    # the body hidden behind the engine and inside the gorget is never seen: removed
-    bm = _bm.new(); bm.from_mesh(human_.data)
-    _bm.ops.delete(bm, geom=[f for f in bm.faces if (c := f.calc_center_median()).y > bk.y - 0.03 and abs(c.x) < EW / 2 - 0.03 and eb.z - EH / 2 + 0.03 < c.z < eb.z + EH / 2 - 0.02
-                                                 or (c - nk).length < 0.11 and c.z > nk.z - 0.02], context='FACES')
-    bm.to_mesh(human_.data); bm.free()
-    print(f"MHI neck={nk} hc={hc} eb={eb} cops={cops} fists={[FISTS[s][0] for s in FISTS]}")
+        return C["ink"] if (best[1] * 42) % 1.0 < 0.32 else lit(C["rubberl"] if n.dot(L) > 0.35 else C["rubber"], n, ao, p=p)
+    RUB = mat_of(rubber)
+    # the breathing hose: over the right of the collar, down to a brass union on the breast
+    un, uw = on((-0.225, -1, 1.62), (0, 1, 0)); tp, _ = on((-0.265, 0.02, 2.2), (0, 0, -1)); bk_, _ = on((-0.24, 0.2, 2.2), (0, 0, -1))
+    hoses.append(bent([bz + Vector((-0.2, -0.09, 0.03)), bk_ + Vector((0, 0.03, 0.05)), tp + Z * 0.03, un + uw * 0.05 + Z * 0.05, un + uw * 0.015], 0.027, RUB, None))
+    pipe(un - uw * 0.01, un + uw * 0.03, 0.04, BRASS, None, 12)
 
-    # ---- the paint ----
-    C = psx_palette(**{**WW1, **KIT, **dict(plate="474b42", plated="282b24", platel="686d60", engplate="474b42", engplated="282b24", engplatel="686d60",
-                    eng="4a4c40", engd="2a2c24", engl="6a6c5c", hazard="8a7230", hazardd="5a4a1e", rubber="25231f", rubberl="3e3a34",
-                    mail="3a3c3e", maill="5e6064", stencil="a89c80", steam="8e8a80")})
-    def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
-    def rusty(c, p, k=0.5):   # rust running down from the seams and rivets
-        if _nz.noise(Vector((p.x * 14, p.y * 14, p.z * 2.0))) > 0.66 and _nz.noise(p * 5) > 0.1: return c.lerp(C["rust"], k * 0.8)   # fewer, larger rust runs (tidier pixels)
-        return c
-    # coherent plate shading (detail pass, 2026-11-10): the light bands come from a smoothed normal (the radial direction
-    # from the limb's or torso's axis, a little of the real one), so the bulky body's muscle lumps no longer break each
-    # plate into mottled patches
-    ARMS = [(JOINTS[f"upperarm01.{s}"], JOINTS[f"lowerarm01.{s}"]) for s in ("L", "R")] + [(JOINTS[f"lowerarm01.{s}"], FISTS[s][0] - FISTS[s][1] * 0.045) for s in ("L", "R")]
-    LEGS = [(JOINTS[f"upperleg01.{s}"], JOINTS[f"lowerleg01.{s}"]) for s in ("L", "R")] + [(JOINTS[f"lowerleg01.{s}"], JOINTS[f"foot.{s}"]) for s in ("L", "R")]
-    yf_, _ = hit((0, -1.0, 1.25), (0, 1, 0)); yc_ = ((yf_.y if yf_ is not None else -0.17) + bk.y) / 2; ry_ = max(0.08, (bk.y - yc_))
-    def bn(p, n, kind):
-        if kind == "torso": r = Vector((p.x / 0.26, (p.y - yc_) / ry_, 0))
-        else:
-            best = None
-            for a_, b_ in (ARMS if kind == "arm" else LEGS):
-                d_, t_ = segd(p, a_, b_)
-                if best is None or d_ < best[0]: best = (d_, a_, b_, t_)
-            _, a_, b_, t_ = best; ax_ = (b_ - a_).normalized(); r = p - (a_ + (b_ - a_) * t_); r -= ax_ * r.dot(ax_)
-        if r.length < 1e-6: return n
-        nz_ = n.z * 0.6; r.normalize(); r = r * math.sqrt(max(0.0, 1 - nz_ * nz_)) + Vector((0, 0, nz_))
-        return (r * 0.85 + n * 0.15).normalized()
-    def pl(p, n, ao, edge=None, light=False, kind=None, grime=None):   # gunmetal plate in three bands, rust runs, grime low down
-        nb = bn(p, n, kind) if kind else n; s_ = nb.dot(PSX_LIGHT)
-        if kind: ao = 1.0 if ao > 0.55 else (0.8 if ao > 0.3 else 0.6)   # only deep creases darken: the body's lumps would mottle the plate
-        c = C["platel"] if (light or s_ > 0.72) else (C["plate"] if s_ > -0.3 else C["plated"])
-        g_ = grime if grime is not None else 0.12 * max(0.0, (0.5 - p.z) / 0.4)
-        return lit(rusty(c, p), nb, ao, metal=True, grime=g_, p=p)
-    def mail(p, n, ao):   # mail in scalloped rows (a texel or more wide, no fine noise), each row lit along its top
-        r_ = (p.z * 45 + 0.3 * abs(math.sin(math.atan2(p.x, -p.y) * 16))) % 1.0
-        if r_ < 0.3: return C["ink"]
-        return lit(C["maill"] if r_ > 0.7 and n.dot(PSX_LIGHT) > -0.2 else C["mail"], n, ao, metal=True, p=p)
-    def ring_dot(a, qz, angs, z0, mpd, r):   # a rivet round a ring: a (degrees) and qz near one of angs at height z0; mpd metres per degree
-        dd = math.hypot(min(abs(math.remainder(a - g_, 360)) for g_ in angs) * mpd, qz - z0)
-        if dd < r: return C["brassl"] if qz > z0 + 0.001 else C["brass"]
-        return C["ink"] if dd < r + 0.004 else None
-    def hazard(p, k=1.0):   # diagonal stripes, worn
-        return C["ink"] if ((p.x + p.z) * 22 * k) % 1.0 < 0.5 else (C["hazardd"] if _nz.noise(p * 40) > 0.3 else C["hazard"])
+    # ---- the machine gun ----
+    module("Weapon"); ga = (tuple(side), tuple(u), tuple(up))
+    at = lambda t, h=0.0, w=0.0: g0 + u * t + up * h + side * w
+    def gun(p, n, ao):
+        q = p - g0; t, h, w = q.dot(u), q.dot(up), q.dot(side)
+        if abs(w) > 0.065 and 0.2 < t < 0.33 and abs(h - 0.03) < 0.03: return C["ink"] if t < 0.206 or t > 0.324 or abs(h - 0.03) > 0.025 else brass(p, n, ao)   # the maker's plate
+        return iron(p, n, ao)
+    GUN = mat_of(gun)
+    block(at(0.235, 0.03), (0.145, 0.33, 0.2), GUN, None, ga, 0.012)                                         # the receiver
+    block(at(0.235, 0.138), (0.11, 0.2, 0.035), GUN, None, ga, 0.01)                                          # its feed cover
+    block(at(0.05, 0.03), (0.095, 0.06, 0.14), IRON, None, ga, 0.012)                                          # the back plate
+    for h in (0.075, -0.075): pipe(at(0.045, h * 0.8), at(-0.02, h), 0.013, IRON, None, 8)
+    pipe(at(-0.01, -0.105), at(-0.01, 0.105), 0.021, STRAP, None, 10)                                           # the upright spade grip
+    J0, J1 = 0.42, 1.04
+    def jacket(p, n, ao):
+        t = (p - g0).dot(u)
+        if _nz.noise(p * 18) + 0.4 * _nz.noise(p * 80) > 0.6: return lit(C["rust"], n, ao, p=p)
+        return lit(C["enginel"] if n.dot(L) > 0.5 else (C["engine"] if n.dot(L) > -0.2 else C["engined"]), n, ao, metal=True, p=p) if ao > 0.55 else C["soot"]
+    a_ = at(J0, 0.035); JK = mat_of(jacket); ringj = lambda t, r0, r1, n=32: [a_ + u * t + (side * math.sin(q) + up * math.cos(q)) * (r1 if i % 4 in (2, 3) else r0) for i, q in enumerate(2 * math.pi * i / n for i in range(n))]
+    loft([ringj(0.0, 0.125, 0.125), ringj(0.05, 0.125, 0.125), ringj(0.06, 0.125, 0.104), ringj(0.55, 0.125, 0.104), ringj(0.56, 0.125, 0.125), ringj(J1 - J0, 0.125, 0.125)], JK, None, sharp=30)   # the fluted water jacket
+    for t in (0.02, 0.3, J1 - J0 - 0.02): turned(a_ + u * (t - 0.018), a_ + u * (t + 0.018), [(0, 0.125), (0.004, 0.136), (0.032, 0.136), (0.036, 0.125)], IRON, None, 24)
+    e_ = a_ + u * (J1 - J0)
+    turned(e_, e_ + u, [(0, 0.095), (0.025, 0.062), (0.03, 0.043), (0.07, 0.043), (0.075, 0.06), (0.17, 0.076), (0.175, 0.068), (0.175, 0.04), (0.1, 0.034)], IRON, None, 16)   # the barrel and its flared muzzle
+    pipe(e_ - u * 0.08 + up * 0.12, e_ - u * 0.08 + up * 0.18, 0.011, IRON, None, 6); block(at(0.12, 0.17), (0.05, 0.012, 0.07), IRON, None, ga, 0.004)                      # sights
+    pipe(a_ + u * 0.12 + up * 0.11, a_ + u * 0.12 + up * 0.15, 0.03, BRASS, None, 10)                          # the filler cap
+    # the front handle, under the jacket: two posts and a bar for the left fist
+    hb = fist["L"]; ho = (hb - a_) - u * (hb - a_).dot(u); hn = ho.normalized()
+    for t in (-0.12, 0.12): pipe(hb + u * t, hb + u * t - hn * max(0.02, ho.length - 0.1), 0.014, IRON, None, 8)
+    pipe(hb - u * 0.13, hb + u * 0.13, 0.02, STRAP, None, 10)
+    # the ammunition box on its outer side and the belt into the feed
+    ab = at(0.235, -0.09, 0.16)
+    def box_(p, n, ao):
+        q = p - ab; h, t, w = q.dot(up), q.dot(u), q.dot(side)
+        if abs(h - 0.07) < 0.004: return C["ink"]
+        if n.dot(side) > 0.6 and abs(h + 0.01) < 0.012 and abs(t) < 0.08: return lit(C["stencil"], n, ao, p=p)
+        return steel(p, n, ao, max(0.0, min(0.125 - abs(t) if abs(n.dot(u)) < 0.7 else 1, 0.1 - abs(h) if abs(n.dot(up)) < 0.7 else 1) - 0.008))
+    block(ab, (0.15, 0.25, 0.2), mat_of(box_), None, ga, 0.012); block(at(0.235, -0.04, 0.07), (0.05, 0.12, 0.05), IRON, None, ga, 0.006)
+    blt = []
+    bp = [ab + up * 0.09, ab + up * 0.17 + side * 0.005, at(0.235, 0.15, 0.125), at(0.235, 0.13, 0.05)]
+    for i in range(3):
+        for k in range(5): blt.append(bp[i].lerp(bp[i + 1], k / 5))
+    for q in blt: pipe(q - u * 0.05, q + u * 0.035, 0.0125, BRASS, None, 6); pipe(q + u * 0.03, q + u * 0.06, 0.009, IRON, None, 6, 0.003)
     def paint(m, p, n, ao, tx, ty):
-        base = m.split(".")[0]; x, y, z = p.x, p.y, p.z
-        if base == "accent": return None
-        if base == "iron" and (p - hc).length < 0.2 and z > hz0 - 0.01:   # the helm: the slit, a grille, rivets round the band
-            q = p - hc; a = math.degrees(math.atan2(q.x, -q.y))
-            if abs(a) < 52 and abs(q.z - 0.012) < 0.011 and n.z > -0.5: return C["ink"]                    # the vision slit
-            if abs(a) < 36 and -0.105 < q.z < -0.035 and abs(q.x) > 0.02:                                     # the breathing grille: four wide slots
-                return C["ink"] if (q.z * 55) % 1.0 < 0.5 else lit(C["ironl"] if (q.z * 55) % 1.0 > 0.8 else C["irond"], n, ao, metal=True, p=p)
-            if abs(a) < 40 and -0.115 < q.z < -0.025 and abs(q.x) > 0.012: return C["ink"]                 # the grille's frame
-            if abs(q.z - 0.035) < 0.02:   # the brow band: brass rivets every 30 degrees, a lit upper edge
-                b_ = ring_dot(a, q.z, range(-150, 181, 30), 0.035, 0.0026, 0.008)
-                if b_ is not None: return b_
-                return lit(C["ironl"] if q.z > 0.04 and n.dot(PSX_LIGHT) > 0.0 else C["iron"], n, ao, metal=True, p=p)
-            if abs(q.z - 0.11) < 0.006: return C["ink"]                                                    # the crown's seam to the dome
-            if q.z > 0.11:   # the dome: a lit cap, four riveted strap lines over it
-                if abs(math.sin(math.radians(a * 2))) < 0.07 * (1 + (q.z - 0.11) * 12): return C["platel"] if math.sin(math.radians(a)) < 0.3 else C["plate"]
-                return pl(p, n, ao, light=q.z > 0.15 and n.dot(PSX_LIGHT) > 0.3)
-            if abs(q.z + 0.065) < 0.006: return C["ink"]                                                   # the lower rim
-            if abs(a) > 60 and abs(q.z + 0.02) < 0.012: return C["ink"] if abs(q.z + 0.02) < 0.006 else lit(C["platel"], n, ao, metal=True, p=p)   # a side seam with its lit bevel
-            if abs(a) > 60:
-                b_ = ring_dot(a, q.z, (-150, -120, -90, -70, 70, 90, 120, 150, 180), -0.045, 0.0023, 0.007)
-                if b_ is not None: return b_
-            return pl(p, n, ao)
-        if base == "iron" and z > nk.z - 0.08 and (p - nk).length < 0.25:   # the gorget: three lames, rivets, scuffed edges
-            q = z - (nk.z - 0.065); f_ = (q * 16) % 1.0
-            if f_ < 0.2: return C["ink"]
-            if f_ < 0.36 and ((math.atan2(x - nk.x, y - nk.y) * 3) % 1.0) < 0.22: return C["brassl"] if f_ > 0.28 else C["brass"]
-            return pl(p, n, ao, light=f_ < 0.4 and n.dot(PSX_LIGHT) > -0.2)
-        if base == "engplate":
-            for c_ in cops:   # a knee cop: an ink rim, a rivet, a light top
-                q = p - c_
-                if q.length < 0.13:
-                    if abs(q.z) > 0.075 or abs(q.x) > 0.085 and q.y < 0.02: return C["ink"]
-                    b_ = psx_dot(p, [c_ + Vector((dx_, q.y, 0.045)) for dx_ in (-0.03, 0.0, 0.03)], C, 0.008)
-                    if b_ is not None: return b_
-                    if abs(q.z + 0.015) < 0.007: return C["ink"]
-                    if -0.008 < q.z + 0.015 < 0.016: return lit(C["platel"], n, ao, metal=True, p=p)   # the lit bevel under the crease
-                    return pl(p, n, ao, light=q.z > 0.04 and n.dot(PSX_LIGHT) > 0.2, grime=0.3 if q.z < -0.03 else 0.1)
-            for fr_, s_, k_ in shells:   # a pauldron lame: a rolled rim, rivets along the lower edge, a stencilled chevron on the left
-                t, a = fr_(p)
-                if -0.05 < t < 1.05 and abs(a) < 125:
-                    if t > 0.9 or abs(a) > 102: return C["ink"] if t > 0.96 or abs(a) > 108 else lit(C["platel"], n, ao, metal=True, p=p)
-                    if abs(t - 0.78) < 0.06:
-                        da_ = abs(math.remainder(a, 18.0)) * 0.003
-                        if math.hypot(da_, (t - 0.78) * 0.2) < 0.007: return C["brassl"] if t < 0.78 else C["brass"]
-                        if math.hypot(da_, (t - 0.78) * 0.2) < 0.011: return C["ink"]
-                    if s_ == "L" and k_ == 2 and abs(abs(a) * 0.004 - (t - 0.2) * 0.25) < 0.012 and 0.2 < t < 0.62 and abs(a) < 40: return lit(C["stencil"], n, ao, p=p)
-                    if t < 0.12: return lit(C["plated"], n, ao, metal=True, p=p)   # in the shadow of the lame above
-                    return pl(p, n, ao, light=t > 0.8 and n.dot(PSX_LIGHT) > -0.1)
-            return pl(p, n, ao)
-        if base == "engarmour" and (p - eb).length < 0.4:   # the engine block: panels, louvres, rivets, hazard stripes along its foot
-            q = p - eb
-            if abs(q.z + EH / 2) < 0.04 and n.z > -0.5: return hazard(p)
-            if n.y > 0.6:   # the back face: an access panel with a louvre and four bolts
-                if abs(q.x) > EW / 2 - 0.012 or abs(q.z) > EH / 2 - 0.012: return C["ink"]
-                b = psx_dot(p, [eb + Vector((sx * 0.12, q.y, sz * 0.11)) for sx in (-1, 1) for sz in (-1, 1)], C, 0.008)
-                if b is not None: return b
-                if abs(q.x) < 0.09 and -0.06 < q.z < 0.07: return C["ink"] if (q.z * 70) % 1.0 < 0.4 else lit(C["engl"], n, ao, metal=True, p=p)
-                if abs(abs(q.x) - 0.1) < 0.003 or abs(abs(q.z) - 0.09) < 0.003: return C["engd"]
-            if abs(n.x) > 0.6:   # the sides: a riveted frame, vents, a stencilled number plate
-                if abs(q.y) > ED / 2 - 0.01 or q.z > EH / 2 - 0.01: return C["ink"]
-                if abs(q.y) > ED / 2 - 0.02 or q.z > EH / 2 - 0.02: return lit(C["engl"], n, ao, metal=True, p=p)   # the lit bevelled edge
-                b = psx_dot(p, [Vector((x, eb.y + sy * 0.08, eb.z + sz * 0.13)) for sy in (-1, 0, 1) for sz in (-1, 1)], C, 0.007)
-                if b is not None: return b
-                if -0.07 < q.z < 0.1 and abs(q.y) < 0.07: return C["ink"] if (q.z * 50) % 1.0 < 0.45 else (C["engl"] if (q.z * 50) % 1.0 > 0.8 else C["engd"])   # vents
-            if n.z > 0.6 and abs(abs(q.x) - EW / 2) < 0.012: return lit(C["engl"], n, ao, metal=True, p=p)   # the lit top edges
-            if n.y > 0.6 and abs(q.x) < 0.09 and abs(q.z + 0.11) < 0.022:   # a pale stencilled plate under the louvre
-                if abs(q.z + 0.11) > 0.016 or abs(q.x) > 0.084: return C["ink"]
-                return C["ink"] if (abs((q.x + 0.06) * 100) % 3.0 < 0.9 and abs(q.z + 0.11) < 0.008) else lit(C["stencil"], n, ao, p=p)
-            c = C["engl"] if n.dot(PSX_LIGHT) > 0.6 else (C["eng"] if n.dot(PSX_LIGHT) > -0.2 else C["engd"])
-            return lit(rusty(c, p, 0.4), n, ao, metal=True, grime=0.25 if q.z < -EH / 2 + 0.08 else 0.0, p=p)
-        if base == "engarmour":   # the ammunition box: a lid seam, riveted corners, a latch, a stencilled band and cross
-            q = p - ab; qu, qs = q.dot(u), q.dot(side)
-            if q.z > 0.062: return lit(C["engl"] if n.z > 0.6 else C["eng"], n, ao, metal=True, p=p)   # the lid
-            if abs(q.z - 0.058) < 0.006: return C["ink"]
-            e_ = abs(qs) if abs(n.dot(u)) > 0.6 else abs(qu); em_ = 0.04 if abs(n.dot(u)) > 0.6 else 0.085   # the face's own width
-            if e_ > em_ - 0.01 or q.z < -0.055: return C["ink"] if (e_ > em_ - 0.004 or q.z < -0.06) else lit(C["engl"], n, ao, metal=True, p=p)   # framed, a lit bevel
-            if abs(qs) < 0.03 and abs(qu) < 0.012 and abs(q.z - 0.04) < 0.016: return C["ink"] if abs(q.z - 0.04) > 0.01 else C["brassl"]   # the latch
-            if abs(q.z + 0.005) < 0.012: return lit(C["stencil"], n, ao, p=p)   # a stencilled band
-            if abs(q.z + 0.005) < 0.018: return C["ink"]
-            return lit(C["eng"] if n.dot(PSX_LIGHT) > -0.2 else C["engd"], n, ao, metal=True, grime=0.2 if q.z < -0.03 else 0.0, p=p)
-        if base == "rust":   # the boiler: riveted bands, rust, a pale gauge dial
-            bx = abs(x)
-            if bx > 0.14: return lit(C["engd"] if n.dot(PSX_LIGHT) < 0.3 else C["eng"], n, ao, metal=True, p=p)
-            if abs(bx - 0.13) < 0.012 or abs(bx - 0.05) < 0.01: return C["ink"] if abs(bx - 0.13) > 0.008 and abs(bx - 0.05) > 0.006 else lit(C["irond"], n, ao, metal=True, p=p)
-            if n.y > 0.4 and math.hypot(x - 0.09, z - (eb.z + EH / 2 + 0.07)) < 0.025:
-                dd = math.hypot(x - 0.09, z - (eb.z + EH / 2 + 0.07))
-                return C["ink"] if dd > 0.02 or abs(x - 0.09 - (z - eb.z - EH / 2 - 0.07) * 0.5) < 0.003 and dd < 0.016 else C["stencil"]
-            if _nz.noise(p * 22) > 0.3: return lit(C["rust"] if n.dot(PSX_LIGHT) > 0.3 else C["rustd"], n, ao, p=p)
-            return lit(C["engl"] if n.dot(PSX_LIGHT) > 0.62 else (C["eng"] if n.dot(PSX_LIGHT) > -0.2 else C["engd"]), n, ao, metal=True, p=p)
-        if base == "metal" and min((p - s_).length for s_ in stacks) < 0.12 and z > eb.z:   # the stacks: sooty mouths, heat-blued bands
-            if n.z > 0.5: return C["ink"]
-            if min(abs(z - s_.z) for s_ in stacks) < 0.012: return C["ink"]
-            return lit(C["dark"].lerp(C["metal"], 0.5 + 0.5 * min(1.0, (top.z - z) / 0.3)), n, ao, metal=True, p=p)
-        if base == "metal":   # the gun: a fluted water jacket with a filler cap, a riveted receiver with a brass maker's plate
-            t = (p - rec1).dot(u); s_ = n.dot(PSX_LIGHT)
-            if 0.0 < t < JL and segd(p, rec1, rec1 + u * JL)[0] < 0.085:
-                f_ = (t * 20) % 1.0
-                if f_ < 0.22: return C["ink"]
-                if math.hypot(t - 0.12, (p - rec1).dot(side)) < 0.022 and n.z > 0.5: return C["brassl"] if n.z > 0.85 else C["brass"]   # the filler cap
-                return lit(C["metall"] if (s_ > 0.5 or f_ > 0.78 and s_ > -0.1) else (C["metal"] if s_ > -0.2 else C["irond"]), n, ao, metal=True, p=p)
-            if -0.3 < t < 0.01 and segd(p, rec0, rec1)[0] < 0.11:
-                q = p - (rec0 + rec1) / 2; qu, qs = q.dot(u), q.dot(side)
-                if abs(q.z) > 0.058 and n.z < 0.6 or abs(abs(qu) - 0.165) < 0.008: return C["ink"]
-                if abs(qs) > 0.05 and abs(q.z + 0.03) < 0.022 and abs(qu) < 0.07:   # the maker's plate on each side
-                    return C["ink"] if (abs(q.z + 0.03) > 0.016 or abs(qu) > 0.064) else (C["brassl"] if abs(q.z + 0.03) < 0.005 else C["brass"])
-                b_ = psx_dot(p, [(rec0 + rec1) / 2 + u * cu + side * qs + Vector((0, 0, cz)) for cu in (-0.14, 0.14) for cz in (-0.04, 0.04)], C, 0.007)
-                if b_ is not None: return b_
-                return lit(C["metall"] if s_ > 0.55 else (C["metal"] if s_ > -0.2 else C["irond"]), n, ao, metal=True, p=p)
-            return lit(C["metall"] if s_ > 0.6 else (C["metal"] if s_ > -0.2 else C["irond"]), n, ao, metal=True, p=p)
-        if base == "brass" and segd(p, ab, g0)[0] < 0.2 and (p - gz).length > 0.05:   # the belt: brass cartridges on a dark cloth strip
-            dmin, sa = 9.0, 0.0; s0 = 0.0
-            for a_, b_ in zip(belt_, belt_[1:]):
-                d_, t_ = segd(p, a_, b_)
-                if d_ < dmin: dmin, sa = d_, s0 + t_ * (b_ - a_).length
-                s0 += (b_ - a_).length
-            if (sa * 55) % 1.0 < 0.3: return C["ink"]
-            return C["brassl"] if n.dot(PSX_LIGHT) > 0.3 else C["brass"]
-        if base == "brass" and (p - gz).length < 0.05:   # the engine's pressure gauge: a pale dial, a needle
-            q = p - gz
-            if n.y < 0.6: return C["brass"]
-            dd = math.hypot(q.x, q.z)
-            if dd > 0.03: return C["brassl"] if q.z > 0 else C["brass"]
-            if dd > 0.025: return C["ink"]
-            return C["ink"] if abs(q.x * 0.6 - q.z) < 0.004 and dd < 0.022 else C["stencil"]
-        if base == "rubber":   # the hoses: ribbed rubber (rings along each hose), a brass coupling at each end
-            if min((p - q_).length for q_ in hend) < 0.045: return C["brassl"] if n.dot(PSX_LIGHT) > 0.3 else C["brass"]
-            d_, sa = along_hose(p)
-            return C["ink"] if (sa * 40) % 1.0 < 0.3 else lit(C["rubberl"] if n.dot(PSX_LIGHT) > 0.4 else C["rubber"], n, ao, p=p)
-        if base not in ("plate", "boots", "leather"): return psx_kit(C, base, p, n, ao) or lit(C["metal"], n, ao, p=p)
-        # ---- the armoured body ----
-        for s_, (fc, fd) in FISTS.items():   # riveted iron gauntlets: finger lames, knuckle rivets, a flared cuff
-            if (p - fc).length < 0.085:
-                along = (p - fc).dot(fd)
-                if along < -0.03: return C["ink"] if along > -0.038 else pl(p, n, ao, kind="arm", light=along > -0.05)
-                if abs(along - 0.005) < 0.009: return C["brassl"] if ((p - fc).dot(Vector((0, 0, 1))) * 45) % 1.0 < 0.45 else C["ink"]
-                if (along * 40) % 1.0 < 0.3: return C["ink"]
-                return pl(p, n, ao, light=(along * 40) % 1.0 < 0.55 and n.dot(PSX_LIGHT) > -0.2)
-        if z < 0.15:   # sabatons: lames over the foot, a dark sole, caked mud
-            if z < 0.024: return lit(C["sole"], n, ao, p=p)
-            if z < 0.034 or (z * 26) % 1.0 < 0.2: return C["ink"]
-            if z < 0.07 and _nz.noise(Vector((x * 18, y * 18, z * 6))) > -0.1: return lit(C["mud"].lerp(C["sole"], 0.3), n, ao, p=p)
-            return pl(p, n, ao, light=(z * 26) % 1.0 < 0.36 and n.dot(PSX_LIGHT) > -0.2, grime=0.5)
-        side_, along, ad = psx_arm(p)
-        on_arm = ad < 0.1 and (abs(x) > 0.2 or y < -0.18 or z > 1.45) and z > 0.95
-        if on_arm:   # the arm harness: upper lames, a round couter, a riveted vambrace, mail inside the elbow
-            if abs(along - 1.0) < 0.14:
-                kp = JOINTS["lowerarm01." + side_]
-                if abs(along - 1.0) > 0.115: return C["ink"]
-                if math.hypot(*(p - kp).to_2d()) < 0.02 and abs(along - 1.0) < 0.03: return C["brassl"]
-                return pl(p, n, ao, light=abs(along - 1.0) < 0.05 and n.dot(PSX_LIGHT) > 0.2, kind="arm")
-            if along < 1.0:   # the upper arm's lames: each lit along its lower, overlapping edge
-                f_ = (along * 3) % 1.0
-                if f_ < 0.12: return C["ink"]
-                return pl(p, n, ao, light=f_ > 0.84, kind="arm")
-            for b_ in (1.3, 1.72):
-                if abs(along - b_) < 0.045: return C["ink"] if abs(along - b_) > 0.03 else lit(C["ironl"] if n.dot(PSX_LIGHT) > 0.3 else C["iron"], n, ao, metal=True, p=p)
-            if abs(along - 1.51) < 0.025 and (math.atan2(n.y, n.x) * 2.5) % 1.0 < 0.3: return C["brassl"]
-            return pl(p, n, ao, kind="arm")
-        if z < 0.95:   # the legs: tassets on the thigh, mail behind the knee, greaves; scuffs and mud low down
-            kz = JOINTS["lowerleg01.L"].z; lx = JOINTS["lowerleg01." + ("L" if x > 0 else "R")].x
-            if abs(z - kz) < 0.07 and n.y > 0.55: return mail(p, n, ao)
-            if z > kz + 0.08:
-                f_ = (z * 11) % 1.0 if n.y < 0.2 else 0.5                                          # the tassets hang at the front and sides only
-                if z > 0.66 and f_ < 0.16: return C["ink"]                                          # the tassets' lames
-                if z > 0.66 and n.y < -0.4 and abs(abs(x - lx) - 0.05) < 0.016:                      # a riveted strap down each tasset
-                    b_ = psx_dot(p, [Vector((lx + math.copysign(0.05, x - lx), y, (math.floor(z * 11) + 0.55) / 11))], C, 0.008)
-                    if b_ is not None: return b_
-                    if abs(abs(x - lx) - 0.05) < 0.01: return lit(C["leatherl"] if n.dot(PSX_LIGHT) > 0.4 else C["leather"], n, ao, p=p)
-                return pl(p, n, ao, light=z > 0.66 and f_ > 0.84, kind="leg")
-            if z > kz - 0.1 and n.y < 0: return pl(p, n, ao, kind="leg")                           # under the knee cop
-            if abs(z - (kz - 0.1)) < 0.006: return C["ink"]                                        # the greave's top rim
-            if abs(n.y) < 0.3 and abs(n.x) > 0.55:   # the greave's hinge: a seam with three rivets
-                b_ = psx_dot(p, [Vector((x, y, kz - 0.17 - 0.1 * i_)) for i_ in range(3)], C, 0.008)
-                if b_ is not None: return b_
-            if n.y < -0.5 and abs(x - lx) < 0.011: return lit(C["platel"], n, ao, metal=True, p=p)   # its lit ridge
-            if n.y < -0.5 and 0.011 <= (x - lx) * (1 if x > 0 else -1) < 0.02: return lit(C["plated"], n, ao, metal=True, p=p)
-            return pl(p, n, ao, kind="leg", grime=0.15 + 0.45 * max(0.0, (0.4 - z) / 0.3))
-        if z < 1.04:   # the waist: a heavy riveted belt with a brass buckle over a mail skirt
-            if z < 0.975: return mail(p, n, ao)
-            if z < 0.984 or z > 1.031: return C["ink"]
-            a_ = math.degrees(math.atan2(x, -(y - yc_)))
-            if abs(a_) < 9:   # the buckle
-                return C["ink"] if (abs(a_) > 7.5 or z < 0.99 or z > 1.025) else (C["brassl"] if z > 1.008 else C["brass"])
-            if (a_ / 30) % 1.0 < 0.08: return C["ink"]
-            b = psx_dot(p, [Vector((x, y, 1.008))], C, 0.007) if abs(math.remainder(a_ - 15, 30)) < 2 else None
-            if b is not None: return b
-            return lit(C["leatherl"] if (n.dot(PSX_LIGHT) > 0.5 or z > 1.024) else C["leather"], n, ao, p=p)
-        front = y < yc_ - 0.02
-        if front:   # the breastplate: a ridge, side panels, rows of rivets, a faded stencilled cross and roman numerals, abdomen lames
-            if z < 1.17:
-                f_ = (z - 1.04) % 0.043
-                if f_ < 0.01: return C["ink"]
-                b_ = psx_dot(p, [Vector((sx * 0.12, y, 1.04 + 0.043 * (math.floor((z - 1.04) / 0.043) + 0.55))) for sx in (-1, 1)], C, 0.007)
-                if b_ is not None: return b_
-                return pl(p, n, ao, light=f_ > 0.034, kind="torso")
-            if abs(z - 1.17) < 0.007: return C["ink"]
-            r_ = psx_dot(p, [Vector((sx * 0.155, y, rz)) for sx in (-1, 1) for rz in (1.21, 1.27, 1.33, 1.39)] + [Vector((sx * 0.06, y, 1.2)) for sx in (-1, 1)], C, 0.0075)
-            if r_ is not None: return r_
-            if -0.012 < x < 0.0: return lit(C["platel"], n, ao, metal=True, p=p)                  # the ridge: lit on the light side,
-            if 0.0 <= x < 0.009: return lit(C["plated"], n, ao, metal=True, p=p)                   # shadowed on the other
-            cx_, cz_ = x + 0.07, z - 1.29                                                         # the stencilled patriarchal cross, off centre
-            if abs(cx_) < 0.011 and -0.075 < cz_ < 0.065 or abs(cx_) < 0.044 and abs(cz_) < 0.009 or abs(cx_) < 0.027 and abs(cz_ - 0.035) < 0.008:
-                return lit(C["stencil"], n, ao, p=p) if _nz.noise(p * 30) > -0.45 else pl(p, n, ao, kind="torso")
-            nx_, nz_ = x - 0.075, z - 1.3                                                          # "VII" stencilled on the right breast
-            if abs(nz_) < 0.024 and -0.04 < nx_ < 0.04:
-                if abs(abs(nx_ + 0.02) - (nz_ + 0.024) * 0.35) < 0.007 or abs(nx_ - 0.012) < 0.006 or abs(nx_ - 0.032) < 0.006: return lit(C["stencil"], n, ao, p=p)
-            if abs(abs(x) - 0.13) < 0.006: return C["ink"]                                       # the side panels' seams, lit on the inner side
-            if abs(x) > 0.13 and z > 1.42: return pl(p, n, ao, light=n.dot(PSX_LIGHT) > -0.1, kind="torso")   # the rolled neck edge
-            return pl(p, n, ao, light=(0.13 - abs(x)) < 0.012 and abs(x) < 0.13, kind="torso")
-        if abs(x) < 0.012:   # the backplate's weld seam: a raised bead, lit on top
-            return C["ink"] if abs(x) > 0.008 else lit(C["platel"] if int(z * 70) % 2 else C["plate"], n, ao, metal=True, p=p)
-        if abs(abs(x) - 0.1) < 0.02 and z > 1.25:   # the engine's harness straps, with a riveted plate where they cross the shoulder
-            if abs(abs(x) - 0.1) > 0.016: return C["ink"]
-            return lit(C["leatherl"] if n.dot(PSX_LIGHT) > 0.3 else C["leather"], n, ao, p=p)
-        return pl(p, n, ao, kind="torso")
+        f_ = FN.get(m.split(".")[0]); return f_(p, n, ao) if f_ else None
     PAINT = paint
 
 def combat_medic():
@@ -10548,7 +10531,13 @@ def rig_figure(k, low):
         else:
             weighted = {n: b for n, b in bones.items() if n not in ("headtip", "hand.L", "hand.R", "foot.L", "foot.R")}
             groups = {n: o.vertex_groups.new(name=n) for n in weighted}
+            ride_ = o.data.attributes.get("bone")   # plates that ride one bone, or two half and half (ride())
             for v in o.data.vertices:
+                r_ = int(round(ride_.data[v.index].value)) if ride_ else 0
+                if r_:
+                    on_ = RIG_BONES[r_ - 1].split("+")
+                    for n in on_: groups[n].add([v.index], 1 / len(on_), 'REPLACE')
+                    continue
                 d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items())
                 (d0, n0), (d1, n1) = d[0], d[1]
                 # the nearer bone has it alone unless the second is nearly as close (a joint): then a smooth blend
@@ -10560,14 +10549,16 @@ def rig_figure(k, low):
     print(f"RIG {role} bones={len(bones)} " + " ".join(f"{n}=({h.x:.2f},{h.y:.2f},{h.z:.2f})" for n, (h, _, _) in bones.items()))
     # The skeleton fits the figure: every weighted bone runs through the body (its middle within 0.08 of a body vertex, on
     # the figure 1.2 tall; 0.12 for the pelvis and chest, inside the trunk) and has body vertices of its own.
-    bv = [v.co.copy() for v in B.data.vertices]
+    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
+    bv = [v.co.copy() for o in hulls for v in o.data.vertices]
     owned = {n: 0 for n in bones}
-    for v in B.data.vertices:
-        if v.groups: owned[B.vertex_groups[max(v.groups, key=lambda g: g.weight).group].name] += 1
+    for o in hulls:
+        for v in o.data.vertices:
+            if v.groups: owned[o.vertex_groups[max(v.groups, key=lambda g: g.weight).group].name] += 1
     for n, (h, t, _) in bones.items():
         if n in ("headtip", "hand.L", "hand.R", "foot.L", "foot.R"): continue
         # (the pelvis and chest run through the middle of the trunk, so the surface is up to its half-depth away)
-        m = (h + t) / 2; near = min((m - v).length for v in bv); most = 0.12 if n in ("pelvis", "chest") else (0.105 if role in ("sin-eater",) else 0.08)   # (the Sin Eater's thighs are as thick as a man is wide)
+        m = (h + t) / 2; near = min((m - v).length for v in bv); most = (0.24 if role == "mechanized-heavy-infantry" else 0.12) if n in ("pelvis", "chest") else (0.115 if role in ("sin-eater", "mechanized-heavy-infantry") else 0.08)   # (the Sin Eater's thighs are as thick as a man is wide)
         print(f"RIGCHECK {role} {n} near={near:.3f} owned={owned[n]} {'OK' if near < most and owned[n] > 0 else 'BAD'}")
 if role in RAGDOLL and RIG_PTS:
     rig_figure(1.2 / top, low)

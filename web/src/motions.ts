@@ -157,7 +157,7 @@ export class Mover {
     let shape: Shape | undefined, first: THREE.BufferGeometry | null = null;
     figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
     if (!shape) {
-      freeArms(figure, this.R, this.chest, name, !!this.b.bare);
+      if (name !== 'mechanized-heavy-infantry') freeArms(figure, this.R, this.chest, name, !!this.b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name), pair = (a: number, b: number): [THREE.Vector3, THREE.Vector3] => [this.R(a), this.R(b)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], this.b), clips: new Map(), soles, cut, hung: hangLoose(figure, name) };
@@ -609,7 +609,7 @@ const BONES = 16;
 /** The files bind a foot to its shin, so it could only slope with it. Here it goes to the foot's own bone (which carries
  *  nothing else). Done once per loaded figure; returns how each foot was sculpted. */
 function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name: string): [Sole, Sole] {
-  const walker = name === 'reliquary-walker';
+  const walker = name === 'reliquary-walker' || name === 'mechanized-heavy-infantry';   // an iron boot: a high ankle, its sole flat in the file
   const legs = [[J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]].map(([h, k, f]) => ({ thigh: R(h).distanceTo(R(k)), knee: R(k), foot: R(f) }));
   const high = walker ? 0.09 : legs[0].thigh * 0.2;
   // The file gives the ground under each ankle, not the ankle: both shins are as long as the one that stands flat.

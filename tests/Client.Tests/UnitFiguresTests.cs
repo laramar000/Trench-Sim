@@ -126,6 +126,8 @@ public class UnitFiguresTests
     // Sin Eater 4,300 (class D, 50 mm, 2026-12-17, on the owner's references, drawn 1.5" braced and wide; its helm, pauldrons, spikes, thigh plates, knee cops, maul, skulls, apron and cape solid).
     // 2026-12-23, sharper figures: a texture is as large as what it covers asks for, at most 2,048 px (docs/art-pipeline.md).
     // The Assault Beast and the Wretched were built with the rimmed, riveted plates the other figures already had.
+    // Mechanized Heavy Infantry 24,000 (class C, 40 mm, rebuilt 2026-12-23, the owner: "significantly bulkier"): drawn 1.6", all
+    // solid hull plates with rolled rims and rivets, no man's body inside.
     public static TheoryData<string, int, int, float> Figures => new()
     {
         { "units/rifleman.glb", 1900, 2048, 0.9f }, { "units/skirmisher.glb", 1600, 2048, 0.9f }, { "units/shield.glb", 7000, 2048, 0.9f },
@@ -137,7 +139,7 @@ public class UnitFiguresTests
         { "units/lieutenant.glb", 5000, 2048, 0.9f }, { "units/blind-marksman.glb", 2800, 2048, 0.9f },
         { "units/trench-cleric.glb", 7000, 2048, 0.9f },
         { "units/combat-engineer.glb", 5000, 2048, 0.9f },
-        { "units/mechanized-heavy-infantry.glb", 10600, 2048, 1.1f }, { "units/combat-medic.glb", 1600, 2048, 0.9f },
+        { "units/mechanized-heavy-infantry.glb", 24000, 2048, 1.1f }, { "units/combat-medic.glb", 1600, 2048, 0.9f },
         { "units/holy-warrior.glb", 8300, 2048, 0.9f },
         { "units/heretic-trooper.glb", 7600, 2048, 0.9f }, { "units/heretic-priest.glb", 8700, 2048, 0.9f },
         { "units/brand-sworn-heavy-infantry.glb", 8500, 2048, 0.9f },

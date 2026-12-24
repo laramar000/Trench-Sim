@@ -59,6 +59,7 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
     const mesh = o as THREE.SkinnedMesh;
     const part = `${mesh.name} ${mesh.parent?.name ?? ''}`;
     if (!mesh.isSkinnedMesh || /Weapon|Shield|Helmet/.test(part)) return;
+    if (name === 'mechanized-heavy-infantry' && !/Coat/.test(part)) return;   // its plates are bound whole in the file; only the mail skirt hangs
     const g = mesh.geometry, index = g.getAttribute('skinIndex') as THREE.BufferAttribute, weight = g.getAttribute('skinWeight') as THREE.BufferAttribute;
     const names = mesh.skeleton.bones.map((b) => b.name), w = weld(g);
     const on = (n: number, side: 'L' | 'R') => { let sum = 0; const i = w.members[n][0]; for (let c = 0; c < 4; c++) if (new RegExp(`^(upperleg|lowerleg|foot)\\.?${side}$`).test(names[index.getComponent(i, c)] ?? '')) sum += weight.getComponent(i, c); return sum; };
