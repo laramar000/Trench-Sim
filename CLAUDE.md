@@ -167,7 +167,8 @@ expansions; a fan companion app is a cross-check only.
 
 - The match server was last redeployed with the gear and oval-base rules (4aefa11, 2026-12-24); whether it answers cannot
   be checked from a cloud session.
-- Animation suite in progress: `docs/animation-suite.md` has grades; the bar to keep a motion is 8 of 10.
+- Animation suite built (`docs/animation-suite.md`, bar 8 of 10). Under 8 and still on: idle (7), climb, retreat, jump,
+  and most motions of heavy armour, beasts, floating figures and the walking shrine. Never watched on a real screen.
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
 - Many units have no figure and draw as plain cylinders: most of the Court, the Cult and the Sultanate, and some

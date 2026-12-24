@@ -30,30 +30,31 @@ const RULES: Record<string, Rule> = {
   'Brace:Reload': ['reload'],
   DigIn: ['digIn'],
   Rally: ['command'],
-  Reach: (b) => [helping(b) ? 'tend' : 'bandage'],
+  Reach: (b) => (helping(b) ? ['tend'] : []),
   Fall: (b) => [FALLS[b.cause ?? 'none']],
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
   Casualty: (b) => [b.hit ? FALLS[b.cause ?? 'none'] : 'lieStill'],
   Rise: ['rise'],
   'Act:Shaken': ['shaken'],
-  'Act:Steadied': ['steadied'],
+  'Act:Steadied': [],
   'Act:Flee': ['flee'],
   'Act:Victory': ['victory'],
   'Act:Defeat': ['defeat'],
   'Act:Plunge': ['plunge'],
   // The page's own (notice.ts).
   Duck: ['ducks'],
-  Glance: ['glances'],
+  Glance: [],
   // An attack that is spoken: no powder, no kick.
   'MuzzleFlash::Rite': ['invoke'],
   'Recoil::Rite': [],
 };
 /** The motions of the acts (StageCues.cs: StageAct) a beat of its own, or a Brace, DigIn, Rally or Reach, stands for. */
+// (An empty list: graded under the owner's bar of 8, so left out; its effects and sound still play. docs/animation-suite.md.)
 const ACTS: Record<string, Rule> = {
-  Hide: ['hide'], Fortify: ['digIn'], SetMine: ['setMine'], Defuse: ['defuse'], Ram: ['ram'], Work: ['work'], Barricade: ['barricade'], Detonate: ['detonate'], Guard: ['guard'],
-  Treat: (b) => [helping(b) ? 'tend' : 'bandage'], LayHands: (b) => [helping(b) ? 'layHands' : 'pray'], Torture: ['torture'], Sanctify: ['sanctify'],
+  Hide: ['hide'], Fortify: ['digIn'], SetMine: ['setMine'], Defuse: [], Ram: [], Work: [], Barricade: ['barricade'], Detonate: [], Guard: [],
+  Treat: (b) => (helping(b) ? ['tend'] : []), LayHands: (b) => [helping(b) ? 'layHands' : 'pray'], Torture: [], Sanctify: ['sanctify'],
   Cast: ['conjure'], Pray: ['pray'], Command: ['command'], Broken: ['broken'], Falter: ['falter'],
-  Hexed: ['hexed'], Bled: ['drenched'], Blessed: ['blessed'], Mended: ['mended'], Warded: ['warded'], Vanish: ['vanish'], Driven: ['driven'],
+  Hexed: ['hexed'], Bled: [], Blessed: [], Mended: [], Warded: ['warded'], Vanish: ['vanish'], Driven: ['driven'],
 };
 const helping = (b: BeatIn): boolean => !!b.other && b.other !== b.model;
 const OWN = new Set(['Act', 'Brace', 'DigIn', 'Rally', 'Reach']);

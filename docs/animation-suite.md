@@ -182,7 +182,9 @@ and floating figures are 7, the beast 6 (its paw does what a hand would, and it 
 | Set off what it carries | none | 7 | a small gesture before a large blast |
 | Guard a friend | none | 7 | steps across and braces, but does not cover the other; the beast braces where it stands |
 
-What is under 8 stays, because without it the ACTION would show nothing; the old squash and stretch (brace, rally, reach) is taken out.
+Switched off in `director.ts` for grading under 8 (effects and sound still play): treating itself, blessed, mended, rained on,
+defuse, ram, other work, torture, detonate, guard, and (states) steadied and looking round. What else is under 8 stays, because
+without it something would snap or show nothing; the old squash and stretch (brace, rally, reach) is taken out.
 
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
