@@ -186,6 +186,37 @@ Switched off in `director.ts` for grading under 8 (effects and sound still play)
 defuse, ram, other work, torture, detonate, guard, and (states) steadied and looking round. What else is under 8 stays, because
 without it something would snap or show nothing; the old squash and stretch (brace, rally, reach) is taken out.
 
+**Improvement pass** (2026-12-24; the same strict eye, still sheets and numbers, never watched moving on a real screen). This
+table wins over the ones above where they differ.
+
+| Motion | Was | Now | What changed; what still holds it back |
+|---|---|---|---|
+| Standing | 7 | **8** | the feet come in under the hips and shift now and then. Still quiet at table distance |
+| Turning | 7 | **8** | the foot that jumped 0.5" at the end of a half turn is planted (0.02") |
+| Retreat, foot soldiers | 6 | **8** | first steps backwards, facing the enemy, then round, a low run and a look back. Heavy, beast, shrine 7 |
+| Jump, drop | 7 | 7 | better, not there: the knees give by how hard it lands, head and hands come late, and the worst jolt of the rifleman went from 0.34" to 0.20"; but 30 of 32 figures are still over the 0.15" allowed as they land |
+| Climb, foot soldiers | 6 | **8** | a hand holds while the body comes up past it; weight in each pull. A two-handed weapon still keeps one hand. The warlock and the blind marksman 7: an elbow or a knee jumps up to 0.25" |
+| Climb, heavy | 6 | 7 | one arm does all of it |
+| Heavy armour: walk, dash, corner, charge | 7 | **8** | feet slide 3 to 8% (walk was 17%), flat treads, less heel |
+| Heavy armour: blow | 7 | **8** | the great gun is pulled back past a small foe |
+| Heavy armour: blow at one lying down | 6 | 6 | not worked on |
+| Heavy armour: casualty by a shot | 7 | **8** | rocked, the knees go, then down. The biggest suit 7: its foot swings out 0.49" in one picture |
+| Heavy armour: wound | 7 | 7 | the gun stays off the ground; the fold is the same |
+| Beast: climb | 4 | 7 | paws on the face and then over the edge, no longer upright; a hind foot jumps 0.23" at the top |
+| Beast: walk, dash, charge | 7, 6, 6 | 7 | the first steps still have a small lurch (up to 0.19") |
+| Beast: stone | 7 | 7 | the paw still jumps 0.22" at the release |
+| Beast: wound, getting up, actions | 7, 7, 6 | the same | not worked on |
+| Floating: move, dash, climb, idle, wound, rise, casualty | 7 | **8** | it rides higher, leans into its way, its feet and arms trail |
+| Walking shrine: walk, dash, charge | 5 | 7 | it has two iron legs and now walks on them; they are short and half hidden, and the great wheel (its shield) does not turn |
+| Walking shrine: blow, wound, block, climb | 4 to 6 | 7 | mace and wheel are used as weapon and shield; the hull bends little |
+| Hidden | none | **8** | stays crouched while Hidden, up again as soon as it is not |
+
+The sheets of falls made before this pass were drawn with an older rules build and showed a body hopping up as it went limp. With
+a fresh publish it does not. **Publish `Web.Host` again and run `prepare.mjs` before judging falls.**
+
+What the shrine needs from its model: a bone for the wheel, and longer or freer legs. The switched-off extras (below) were not
+worked on and stay off.
+
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 
@@ -355,8 +386,27 @@ transition, then a last grading and the taking out of what is under 8.
 
 - **Rig.** Sixteen bones: no fingers, no shoulder blades, one spine joint, a foot without a toe joint. Enough for this look
   at table distance. It costs: hands cannot open to drop or grip a bolt (the arm mimes it), and a deep twist shears the
-  coat. The walking shrine needs bones for its wheels; that needs its `.glb` rebuilt.
+  coat. The walking shrine's great wheel cannot turn without a bone of its own (its `.glb` rebuilt).
 - **Weapons hang on the hand bones.** `drop.ts` lets the whole hand bone go with the weapon, so a dropped weapon falls and lies by
   itself. A magazine or a bolt would need to be its own part.
 - **Cloth** follows the legs (`cloth.ts`); it is pulled up to 0.26" apart on the longest strides. A slower pace helps most.
 - Not looked at on a real graphics card or a phone.
+
+## 7. For the owner to check on screen
+
+What still pictures and numbers cannot judge, the riskiest first. Links are the page's address with this on the end; `&bot=40`
+plays by itself. Heavy armour, beasts, floating figures and the shrine are not in the ready-made matches: build a roster with them
+(Principality: Mechanized Heavy Infantry; Pilgrims: Reliquary Walker; Heretics: Assault Beast, Bombard Witch).
+
+| Look at | How | Watch or listen for |
+|---|---|---|
+| Heavy armour, the shrine walking | roster match, move and dash 6" or more | weight in each step; no skating; does the shrine's walk suit it? |
+| Retreat | `?scenario=melee`, charge, then retreat out of the fight | goes backwards first, then turns and runs; no spin on the spot |
+| Falls | `?scenario=ranged&bot=40` | no hop or freeze as a body goes limp; heavy armour sinks before it topples |
+| Climb, drop | `?scenario=melee-towers` or `ranged-high-ground`, climb a tower, jump off | hand and feet stay on the wall; the landing is soft, not a bounce |
+| Hidden | roster match with a Heretic Night Commando: Hide while touching cover | goes down, stays down, gets up as it moves |
+| Standing | any match, leave it alone for half a minute | small foot shifts: alive, or restless? |
+| Floating figures | roster match, move one | glides and leans; not sliding on the ground |
+| Pace | `?scenario=ranged&bot=40` | is a walk too quick, a turn too long? |
+| Sounds | the same, sound on | shot, step, blow and fall land with the picture |
+| Camera shake | throw a grenade or fire a heavy gun | felt, not sickening; none with "less motion" set |

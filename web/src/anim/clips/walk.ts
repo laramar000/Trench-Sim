@@ -105,8 +105,9 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
     const shoulder = R(i === 0 ? J.ShoulderL : J.ShoulderR), hand = R(i === 0 ? J.HandL : J.HandR), arm = build.arm[i];
     // It reaches up as the other holds, then holds while the body comes up past it.
     const v = ((u + (i === 0 ? 0 : 1)) % 2 + 2) % 2, hold = keeps === null ? v : (u * 2 % 2 + 2) % 2, h = hold < 0.7 ? smooth(hold / 0.7) : 1 - (hold - 0.7) / 1.3;
-    const to = shoulder.clone().add(V(-out(i) * 0.04 * arm, arm * (keeps === null ? 0.2 + 0.74 * h : 0.56 + 0.4 * h) * (1 - 0.9 * over) - 0.35 * arm * over, arm * (0.36 + 0.12 * over)));
-    o.hand[i].p.copy(to.sub(hand).multiplyScalar(b.bend ? 0.6 : 1)); o.hand[i].q.copy(turn(-30 * h * (build.axis[i] ? 0.3 : 1)));
+    const to = shoulder.clone().add(V(-out(i) * 0.04 * arm, arm * (keeps === null ? 0.46 + 0.48 * h : 0.56 + 0.4 * h) * (1 - 0.9 * over) - 0.35 * arm * over, arm * (0.44 + 0.08 * over)));
+    // (From behind it the hand comes round the shoulder, not through it.)
+    o.hand[i].p.copy(to.sub(hand).multiplyScalar(b.bend ? 0.6 : 1)).x += out(i) * arm * 1.6 * (1 - w) * clamp01((shoulder.z - hand.z) / arm * 2); o.hand[i].q.copy(turn(-30 * h * (build.axis[i] ? 0.3 : 1)));
   }
   return mix(under, o, w);
 }
