@@ -201,6 +201,8 @@ function record(what: string, scale = 2): number[] {
 /** The falls need the rules engine's solver. */
 async function host(): Promise<void> {
   const h = await loadHost(new URL('/', location.href).href, () => {});
+  const table = await h.GameStart('ranged', 1);   // a body falls on a table
+  if (table !== 'ok') throw new Error(table);
   animator.simulate = (model, joints, ground, push, height, hit, down) => { const text = h.RagdollFall(model, joints, ground, push[0], push[1], push[2], height, hit, down); return !text || text.startsWith('ERROR') ? null : JSON.parse(text) as number[]; };
 }
 
