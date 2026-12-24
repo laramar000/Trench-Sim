@@ -72,7 +72,8 @@ a real screen, so a grade may drop when it is). "Foot soldiers" are the rifle, p
 | Motion | Was | Now | What still holds it back |
 |---|---|---|---|
 | Walk (a jog at this pace) | 4 | **8** foot soldiers | about 5 steps a second is quick; a long coat pulls up to 0.2". Heavy armour 7 (feet slide 15%), beast 7, floating 7, shrine 5 |
-| Dash, retreat | 4, none | **8** foot soldiers | a retreat is a dash with another name. Heavy 7, beast 6 (starts with a lurch) |
+| Dash | 4 | **8** foot soldiers | heavy 7, beast 6 (starts with a lurch) |
+| Retreat | none | 6 | only a dash with another name: no look back, no haste of its own |
 | Round a corner | 4 | **8** foot soldiers | heavy 7, beast 7 |
 | Charge | 4 | **8** foot soldiers | stops before the other's chest now; the blow itself is work D. Heavy 7, beast 6, shrine 5 |
 | Charge that falls short | 3 | 7 | pulls up properly, but shows no frustration |

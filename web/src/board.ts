@@ -121,14 +121,15 @@ export class Board {
       hold = setTimeout(() => { hold = null; const at = this.pointAt(x, y); if (at && !at.model) this.onTerrain(this.terrainAt(at.x, at.y), x, y); }, 500);
     });
     canvas.addEventListener('pointercancel', stopHold);
-    let lastUp = { t: 0, x: 0, y: 0 };
+    let lastUp = { t: -1e9, x: 0, y: 0 };
     canvas.addEventListener('pointerup', (e) => {
       stopHold();
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
       if (e.button === 2) this.onRightClick();
       else if (e.button === 0) {
-        const now = performance.now(), second = now - lastUp.t < 400 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 8;
-        lastUp = second ? { t: 0, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
+        // (When it was pressed, not when a busy page got round to it.)
+        const now = e.timeStamp, second = now - lastUp.t < 400 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 8;
+        lastUp = second ? { t: -1e9, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
         const at = this.pointAt(e.clientX, e.clientY);
         if (!at) return;
         if (second) this.onDoubleClick(at); // the second press of a double-click is never a click
