@@ -78,6 +78,8 @@ export class Performer {
     }
     this.at = { x: f.x, y: f.y };
     u.group.position.set(f.x + f.shift.x, u.standing, f.y + f.shift.y);
+    // An oval base turns only with a move, so it goes with the figure until the walk is done and then lies as the rules say.
+    if (u.base) u.base.rotation.y = this.playing.some((m) => m.beat.kind === 'Glide' && t < m.beat.t1) ? f.yaw : u.yaw;
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(f.pitch, f.yaw, 0);
     u.pivot.scale.set(1, f.crouch, 1);

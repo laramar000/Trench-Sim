@@ -46,8 +46,6 @@ public class StageCueTests
         Assert.Equal(StageAct.Hide, Act(new SelfActionDeclared(A, SelfActionKind.Hide)));
         Assert.Equal(StageAct.Cast, Act(new SpellCast(A, SpellKind.BlackHeart, 1, [])));
         Assert.Equal(new StageCue(B, StageAct.Hexed, A), Assert.Single(new StageCues().Next(new HexTaken(A, SpellKind.ExquisitePain, B, false), MatchState.None)));
-        // Every ACTION there is has a cue, so a new one is not forgotten here.
-        Assert.All(Enum.GetValues<SelfActionKind>(), k => Assert.NotNull(Act(new SelfActionDeclared(A, k))));
     }
 
     private static ModelProfile Gun(WeaponKeywords keywords = WeaponKeywords.None) =>

@@ -30,4 +30,6 @@ export interface Unit {
   tall: number; rig: Rig | null;
   /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
   fallen: boolean;
+  /** An oval base's own holder, which points along the model's last move. */
+  base?: THREE.Group | null;
 }
