@@ -37,7 +37,8 @@ export interface Ready { /** What it carries when nothing says (the practice war
 const READY: Record<string, Ready> = {
   // The Principality
   'units/mechanized-heavy-infantry.glb': { big: 1.25, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true }, great: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.42, 0.86, 0.1] }] }, polearm: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.34, 0.86, 0.2] }] }, flail: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.8], way: [0.4, 0.4, 0.8] }] } } },
-  'units/shock-trooper.glb': {},
+  'units/shock-trooper.glb': {}, 'units/yeoman.glb': {}, 'units/combat-engineer.glb': {}, 'units/combat-medic.glb': {}, 'units/trench-cleric.glb': {},
+  'units/lieutenant.glb': { drops: (part, c) => /Back|Accent/.test(part) && c.z < -0.05 && c.y < 0.93 },
   // The practice warbands
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
   'units/blind-marksman.glb': { bare: { file: 'units/blind-marksman-bare.glb', height: 1.2 } },
