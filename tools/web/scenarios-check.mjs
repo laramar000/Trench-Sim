@@ -11,9 +11,10 @@ let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
 const web = path.resolve(here, '../../web'), publish = path.resolve(process.argv[2] ?? '');
 execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
-const port = 5197;
+const port = Number(process.env.PORT ?? 5197);
 const out = '';
-const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+const vite = spawn(path.join(web, 'node_modules/.bin/vite'), ['--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+vite.on('exit', (code) => { if (code && !vite.killed) { console.error(`Vite did not start: is port ${port} taken?`); process.exit(1); } });
 const ALL = ['ranged', 'melee', ...['trench-warfare', 'towers', 'fields-of-glory', 'great-war', 'high-ground', 'hunt-for-heroes', 'relic-hunt', 'supply-raid', 'dont-breathe', 'from-below', 'armoured-train', 'dragon-hunt'].flatMap((n) => [`ranged-${n}`, `melee-${n}`])];
 const names = process.argv.length > 3 ? process.argv.slice(3) : ALL;
 let failures = 0;

@@ -26,6 +26,7 @@ const SAMPLE = 'rifleman,combat-medic,shield,shock-trooper,mechanized-heavy-infa
 const figures = options.figures === 'all' ? [...files.keys()] : options.figures?.split(',') ?? SAMPLE;
 const port = Number(options.port ?? 5261);
 const vite = spawn(path.join(web, 'node_modules/.bin/vite'), ['--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+vite.on('exit', (code) => { if (code && !vite.killed) { console.error(`Vite did not start: is port ${port} taken?`); process.exit(1); } });
 let failures = 0;
 try {
   for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise((r) => setTimeout(r, 500)); } }
