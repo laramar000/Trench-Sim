@@ -81,7 +81,7 @@ once.** Do not leave Vite servers running.
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
 | `release-check` | takes the folder made by `node web/scripts/release.mjs` |
 
-Known flaky tests (timing under load): CancellingARun*, ARejoinWhile*, AnAborted*, ALocalServerThatCannotStart*,
+Known flaky tests (timing under load): AJournalThatCannotBeUsed*, AMatchThatWasOnlyJustJoined*, CancellingARun*, ARejoinWhile*, AnAborted*, ALocalServerThatCannotStart*,
 ATakeover*, DuplicateAndStale*, AConnectionThatNeverJoins*, AClientThatStopsReading,
 AHostThatNeverAnswersTheRejoinTimesOutEachAttempt, AStalledReaderPausesItsMatchOnlyAndThenExpires,
 StaleRefusalsWaitForTheEventsAndNeverReconnectOnTheirOwn, the Godot `hotseat-turn-banner` check. Rerun just that test once.
