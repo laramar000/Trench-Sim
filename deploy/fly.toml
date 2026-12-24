@@ -1,4 +1,5 @@
 # The match server on Fly.io. Run every command from the repository root (see docs/web.md, "Fly.io").
+# Last brought level with the web page: 2026-12-24 (a change under deploy/ redeploys the server).
 # Change "trenches-match" to a name nobody else has: the address becomes wss://<name>.fly.dev/match
 app = "trenches-match"
 primary_region = "iad"
