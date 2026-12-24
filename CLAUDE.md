@@ -69,6 +69,7 @@ once.** Do not leave Vite servers running.
 | `menu-check` | menus and the roster builder, a roster match |
 | `anim-check [scenario]` | animations, ragdoll, walk, gun effects |
 | `aim-check` | aim view |
+| `split-check [scenario]` | a move split into legs round a wall, by mouse and by touch (takes `PORT`) |
 | `phone-check [scenario]` | phone screens and touch |
 | `setup-check` | placing terrain in turns; hills, banks, the Dragon |
 | `scenarios-check [names]` | every scenario opens and plays |

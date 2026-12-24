@@ -46,6 +46,10 @@ public sealed record MoveResult(bool IsLegal, MoveRefusal? Reason, string Text, 
 
     // Oval bases (U235): the way the base points where the move ends; null for a round base.
     public Point2? Facing { get; init; }
+
+    // Refused only because the model cannot stop there: a longer path may still go through this point (U236). For screens;
+    // no rule asks.
+    public bool OnlyTheEnd { get; init; }
 }
 
 // Checking an ordinary Move (Movement p. 35) along a path of straight legs through the given waypoints.
@@ -161,7 +165,7 @@ public static class Movement
         }
         if (battlefield.Terrain.FirstOrDefault(t => !t.IsWalkable && t.Footprint.Overlaps(rest)) is { } stuck)
         {
-            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, stuck.Id);
+            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, stuck.Id) with { OnlyTheEnd = true };
         }
 
         if (TowerRefusal(battlefield, mover.Longest, On, pass, path, sideClimb, out var climbLeg) is { } tower)
@@ -175,11 +179,11 @@ public static class Movement
         if (Towers.TowerAt(battlefield, path[^1]) is null
             && battlefield.Terrain.FirstOrDefault(t => t.IsTower && t.Footprint.Overlaps(rest)) is { } leaning)
         {
-            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, leaning.Id);
+            return Refuse(MoveRefusal.CrossesBlockingTerrain, OpeningNotClearedText, "1.1", cost, leaning.Id) with { OnlyTheEnd = true };
         }
         if (Mounts.Straddled(battlefield, rest) is { } half)
         {
-            return Refuse(MoveRefusal.OffPlatformEdge, MountEdgeText, "1.1", cost, half.Id);
+            return Refuse(MoveRefusal.OffPlatformEdge, MountEdgeText, "1.1", cost, half.Id) with { OnlyTheEnd = true };
         }
         JumpFall? jumpFall = null;
         if (climbLeg is { } jumped && Jumps.Is(battlefield, path[jumped - 1], path[jumped]))
@@ -275,7 +279,7 @@ public static class Movement
         {
             if (friend.Elevation == ElevationOf(end) && Measure.PlanOverlap(rest, friend))
             {
-                return Refuse(MoveRefusal.EndsOnBase, "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", cost, friend.Id);
+                return Refuse(MoveRefusal.EndsOnBase, "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", cost, friend.Id) with { OnlyTheEnd = true };
             }
         }
 
@@ -363,7 +367,7 @@ public static class Movement
             var target = other.Body.Id == chargeTargetId;
             if (Measure.Overlap(landed, other.Body) || target && !Measure.IsWithin(landed, other.Body, Length.Inch))
             {
-                return Refuse(target ? MoveRefusal.NoRoute : MoveRefusal.EndsOnBase, target ? Bridges.SideText : "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", result.Cost, other.Body.Id);
+                return Refuse(target ? MoveRefusal.NoRoute : MoveRefusal.EndsOnBase, target ? Bridges.SideText : "A model cannot finish its move overlapping another model's base.", "1.0.2 pp. 31, 35", result.Cost, other.Body.Id) with { OnlyTheEnd = !target };
             }
             if (chargeTargetId is null && !retreat && other.Relation == Relation.Enemy && !Measure.IsWithin(mover, other.Body, Length.Inch) && Measure.IsWithin(landed, other.Body, Length.Inch))
             {

@@ -31,6 +31,15 @@ public class LocalRecordTests
         Assert.Equal(Ranged.Value.Events[^1].Hash, replay.Body!.Events[^1].Hash);
     }
 
+    // U236: moves of several legs were always in the records, so records from before the page offered them still replay.
+    [Fact]
+    public void ARecordWithMovesOfSeveralLegsReplays()
+    {
+        var played = TestRecords.Completed("ranged-towers", 3);
+        Assert.Contains(played.Events, e => e.Event is ModelMoved { Path.Length: > 1 });
+        Assert.Equal(LocalReplayKind.Completed, LocalRecord.Replay(LocalRecord.Make(played)).Kind);
+    }
+
     [Fact]
     public void AMatchThatStoppedReplaysAsAbortedNotAsAFinish()
     {

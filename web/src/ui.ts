@@ -77,7 +77,7 @@ export class Ui {
 
     // The action bar: only the choices that make sense now.
     // Kept small so it is not in the way: the keys are in the buttons' tips and on the key sheet.
-    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.key ? `${i.tip} (key ${i.key})` : i.tip, i.kind.toLowerCase())).join('');
+    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.key ? `${i.tip} (key ${i.key})` : i.tip, i.kind.toLowerCase() + (i.on ? ' on' : ''))).join('');
     this.put('bar', items ? `<div class="row">${items}</div>${v.bar.stats ? `<div class="stats">${esc(v.bar.stats)}</div>` : ''}` : '', 'block');
 
     // The Combat menu: the acting model's attacks, before any target.
