@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import { between, footAt, stepTo, type Foot, type Spot } from '../gait';
 import { clamp01, pointAlong, smooth } from './maths';
 import type { Frame } from './motion';
-import { LANDED, LEFT } from './motions/way';
+import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
 
 /** Where the feet of a frame are: set down in the world and left there while the body passes over them (gait.ts), stepping
  *  round when it turns, up the face it climbs, drawn in under a leap, forward and back in a lunge, and still under a body that
@@ -30,8 +30,10 @@ export function feetOf(f: Frame): Foot[] | null {
   }
   if (feat && feat.s.kind === 'climb') {
     // Toes to the face, one above the other; the way down is the way up backwards.
-    const { s, w } = feat, down = s.h1 < s.h0, q = down ? 1 - feat.q : feat.q, [foot, top] = down ? [{ d: s.d1, h: s.h1 }, { d: s.d0, h: s.h0 }] : [{ d: s.d0, h: s.h0 }, { d: s.d1, h: s.h1 }], face = pointAlong(w.way, clamp01(s.wall / w.length));
+    const { s, w } = feat, down = s.h1 < s.h0, q = down ? 1 - descent(feat.q) : feat.q, [foot, top] = down ? [{ d: s.d1, h: s.h1 }, { d: s.d0, h: s.h0 }] : [{ d: s.d0, h: s.h0 }, { d: s.d1, h: s.h1 }], face = pointAlong(w.way, clamp01(s.wall / w.length));
     const step = { n: s.n, far: (x: number) => x, over: s.over }, toe = u.tall * 0.13, rise = top.h - foot.h;
+    if (down && feat.q < EDGE) return g.rest.map((r, i) => ({ ...stepTo(stand(w, top.d, top.h, w.heading(s.d0), r), stand(w, top.d, top.h, feat.yaw, r), feat.q / EDGE, pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: top.h }));
+    if (down && feat.q > FOOT) return g.rest.map((r, i) => ({ ...stepTo(stand(w, foot.d, foot.h, feat.yaw, r), stand(w, foot.d, foot.h, w.heading(s.d1), r), (feat.q - FOOT) / (1 - FOOT), pair(i) === front ? 0 : 0.42, pair(i) === front ? 0.58 : 1, g.lift * k * 0.45), h: foot.h }));
     return g.rest.map((r, i) => {
       const wall = (n: number): Spot => { const at = spot(face.x, face.y, feat.yaw, g.under[i]), out = g.under[i].z * k + toe; return { x: at.x - Math.sin(feat.yaw) * out, z: at.z - Math.cos(feat.yaw) * out, yaw: feat.yaw, h: foot.h + Math.min(rise * 0.97 - (i < 2 ? u.tall * 0.1 : 0), rise * n / s.n + u.tall * (i < 2 ? 0.02 : 0.5)) }; };
       const made = footAt(step, Math.min(s.n, q * 1.04 * s.n), pair(i) === front ? 0 : 1, wall, stand(w, foot.d, foot.h, feat.yaw, r), stand(w, top.d, top.h, feat.yaw, r), { lift: u.tall * 0.03, heel: 20, toe: 0 });

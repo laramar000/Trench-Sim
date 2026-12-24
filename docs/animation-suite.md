@@ -24,7 +24,9 @@ The scenes are in `web/dev/scenes.ts`. It needs `web/public` filled (`node web/s
 
 Useful options: `--figures a,b` or `all`, `--motions walk,strike` or `all`, `--frames 12`, `--from 0.2 --to 0.6`, `--view 0..180`
 (the side it is seen from), `--tag`. **Record before changing shared code, compare after**: what you did not mean to change
-must be the same. Look at the sheets too; numbers do not see a dull pose.
+must be the same. `audit` looks for an animator's faults on the pose as played: a jump going in or out (SEAM), a planted foot that
+hovers or sinks (HOVER, BELOW), hands that mirror each other (TWIN; right for a two-handed weapon) and every part at its quickest at
+once (LOCKSTEP). `slide` cannot see the beast's soles; `audit` can. Look at the sheets too; numbers do not see a dull pose.
 
 ## 2. The audit
 
@@ -64,7 +66,27 @@ commercial tactics game.
 | Blood | 5 | Coarse |
 | Explosion | 7 | The best of the effects |
 
-Nothing at all today: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
+**Movement after phase 2** (2026-12-24, the same strict eye; graded from still sheets and numbers, never yet watched moving on
+a real screen, so a grade may drop when it is). "Foot soldiers" are the rifle, pistol, shield, great hammer, robe and claws.
+
+| Motion | Was | Now | What still holds it back |
+|---|---|---|---|
+| Walk (a jog at this pace) | 4 | **8** foot soldiers | about 5 steps a second is quick; a long coat pulls up to 0.2". Heavy armour 7 (feet slide 15%), beast 7, floating 7, shrine 5 |
+| Dash, retreat | 4, none | **8** foot soldiers | a retreat is a dash with another name. Heavy 7, beast 6 (starts with a lurch) |
+| Round a corner | 4 | **8** foot soldiers | heavy 7, beast 7 |
+| Charge | 4 | **8** foot soldiers | stops before the other's chest now; the blow itself is work D. Heavy 7, beast 6, shrine 5 |
+| Charge that falls short | 3 | 7 | pulls up properly, but shows no frustration |
+| Turning | 5 | 7 | head, shoulders, hips in that order; still quick for a half turn; heavy boots slide |
+| Standing | 4 | 7 | breath, weight shifts and looks; quiet at table distance, and every faction stands alike |
+| Slope, ditch | none | 7 | the lower leg can pop up to 0.28" on a steep bank |
+| Jump, drop | none (it snapped) | 7 | a run-up, crouch, flight and landing; everything lands on one beat; hands stay stiff |
+| Climb, up and down | none (it snapped) | 6 | reads, but hands do not hold real rungs and a two-handed weapon stays in one; beast 4 |
+| Walking shrine | 2 to 3 | 5 | rolls level; the wheels do not turn (no bones for them) |
+
+So the walk, dash, corner and charge of foot soldiers pass the bar of 8; the rest of the group does not yet. None is taken
+out: without them a figure would jump to its place.
+
+Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 
 Faults found besides the looks, and what became of them:
@@ -78,7 +100,9 @@ Faults found besides the looks, and what became of them:
 | A fall began from the standing pose, whatever the figure was doing | fixed: from the pose it is in |
 | An aim or a wind-up stopped the legs of a walk | fixed: the legs go on |
 | Several hits at once knocked a figure far off its place | fixed: little more than the hardest |
-| A climb or jump snaps to its final height as it starts | **open** (phase 2, movement) |
+| A climb or jump snaps to its final height as it starts | fixed: the page gets the ground's height along the path (`PathHeights.cs`) |
+| After a redraw a model faced the way of its whole move, so it never turned before going | fixed: the performer keeps its facing |
+| A charge ended inside the victim | fixed: it steps in only as far as there is room |
 | Falls play with ease in and out over real physics | **open** (phase 2, states) |
 | A command sent in the middle of a play cuts it (up to 1.8" of leg jump) | by design: the page never makes a player wait. A short ease could hide it (phase 3) |
 
@@ -130,10 +154,11 @@ A motion may only show what the server says. "Cue" is the `StageAct` (section 4)
       v   view.anim (Web.Host)
  web/src/anim
    director.ts     beat + act + weapon  ->  names of motions
-   motions/*.ts    the motions, each on one layer
+   motions/*.ts    the motions, each on one layer (way.ts plans a move: stretches of going, climbing and leaping)
+   clips/*.ts      the poses: walk, shoot, strike, cast (build.ts measures the figure)
    performer.ts    one a model: runs its motions, layer over layer, into one pose
-   body.ts, skin.ts, clips.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
-   profile.ts      who moves how: body, hold, faction style, weapon class
+   body.ts, skin.ts, pose.ts, feet.ts, ../gait.ts, ../cloth.ts, ../rig.ts    pose -> bones, feet, cloth
+   profile.ts      who moves how: body and hold; styles.ts a faction's bearing; weapons.ts a weapon class's feel
    fx.ts           flashes, smoke, blood, flying things (../effects.ts makes them)
    cues.ts         which sound, how hard a jolt, on which beat (../sound.ts, shake.ts)
    animator.ts     the clock: schedule, bind, frame, finish
@@ -162,13 +187,13 @@ blasts do it, at most half a degree. Off with the breathing (Fast, or a system s
 ### Adding things
 
 - *A figure*: a line in `FIGURES` (`profile.ts`), then `sheet` and `measure` for it.
-- *A motion*: a clip in `clips.ts` or its own file, a `Motion` in `motions/`, its name in `motions/index.ts`, a rule in
+- *A motion*: a clip in its group's file in `clips/`, a `Motion` in `motions/`, its name in `motions/index.ts`, a rule in
   `director.ts`, a scene in `web/dev/scenes.ts`. Rules go from the most exact key: `Casualty::Flamethrower`,
   `Glide:Dash`, `Act:Reload:Shotgun`, `Glide`.
 - *An event the page does not hear of*: a case in `StageCues.Next` and a line in `StageCueTests`. When it has no beat, it
   comes as a beat `Act` of no length. If the game must wait for it, it needs a hold in `Choreography.cs`.
 - *A sound or a jolt*: `cues.ts`.
-- *A weapon class or a faction's bearing*: `WEAPONS`, `STYLES` in `profile.ts`. Every faction style is still neutral.
+- *A weapon class or a faction's bearing*: `WEAPONS` in `weapons.ts`, `STYLES` in `styles.ts`. Every faction style is still neutral.
 
 ## 5. The plan
 
@@ -178,24 +203,25 @@ The quality bar for each motion: a sheet from two sides on the ten sample figure
 
 First, by one owner and before the rest, because every motion leans on it:
 
-**A. Pace** (`Choreography.cs`, its tests). A walk at 24" a second cannot look like walking. Give movement a believable pace
+**A. Pace: done.** (`Choreography.cs`, its tests; the owner's choice was about twice the time.) In Full on screen 6" takes 1.2 s
+(it was 0.5), 12" 2.1 s, a 6" dash 0.9 s, a 6" charge 0.7 s; one update plays 7 s at most. Fast is as quick as before, Off plays nothing.
+An `Act` may hold the game (`StageCues.HoldOf`). Why: a walk at 24" a second cannot look like walking. Give movement a believable pace
 (about 5 to 7" a second for a move, 9 to 11 for a dash or charge, capped for long paths), a hold for `Act` beats (reload,
-cast) and a longer rise. This makes a turn longer to watch, so the owner should choose how much (section 6). Without it
+cast) and a longer rise. This makes a turn longer to watch, and the owner chose how much. Without it
 the walk will not pass 7.
 
 Then in parallel, each with its own files:
 
 | Work | Owns | Makes |
 |---|---|---|
-| B. Movement | `motions/travel.ts`, `feet.ts`, `gait.ts`, new `clips/walk.ts` (out of `clips.ts`), `STYLES` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
-| C. Ranged | `motions/attacks.ts` (shots, throws), `clips/shoot.ts`, `WEAPONS`, `fx.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
-| D. Melee and reactions | new `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
+| B. Movement (begun: grades in section 2) | `motions/travel.ts`, `motions/way.ts`, `feet.ts`, `gait.ts`, `clips/walk.ts`, `styles.ts` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
+| C. Ranged | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
+| D. Melee and reactions | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
 | E. States | `motions/states.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
-| F. Actions, spells, morale | `motions/actions.ts`, new `motions/casting.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
+| F. Actions, spells, morale | `motions/actions.ts`, `motions/casting.ts` (now one plain cast as a stand-in), `clips/cast.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
 
 Shared, change only by a small commit of its own, with `compare` run: `motion.ts`, `pose.ts`, `skin.ts`, `body.ts`, `profile.ts`'
-types, `director.ts` and `motions/index.ts` (one line each), `scenes.ts` (add at the end). **Split `clips.ts` into
-`clips/*.ts` before B, C and D begin.**
+types, `director.ts` and `motions/index.ts` (one line each), `scenes.ts` (add at the end).
 
 Last, by one owner:
 
@@ -210,6 +236,4 @@ transition, then a last grading and the taking out of what is under 8.
 - **Weapons are part of the figure's mesh.** A dropped weapon, a magazine or a bolt needs them as their own part. Until then a
   falling figure keeps what it holds.
 - **Cloth** follows the legs (`cloth.ts`); it is pulled up to 0.26" apart on the longest strides. A slower pace helps most.
-- **Choice for the owner:** how much longer a move may take on screen. Recommended: about twice today's, with Fast for those
-  who mind.
 - Not looked at on a real graphics card or a phone.

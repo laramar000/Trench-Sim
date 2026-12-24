@@ -48,7 +48,7 @@ function plan(f: Frame, m: Playing): Way {
   const ground = (far: number): number => { for (let i = 1; i < at.length; i++) if (far <= at[i].x) return at[i - 1].y + (at[i].y - at[i - 1].y) * clamp01((far - at[i - 1].x) / Math.max(at[i].x - at[i - 1].x, 1e-6)) - base; return at[at.length - 1].y - base; };
   // One that floats is over a wall before it comes to it, and goes level over a gap it is said to jump.
   const over = !float ? ground : (far: number): number => { let top = b.act === 'Jump' ? ground(0) + (ground(length) - ground(0)) * far / length : -Infinity; for (let i = -2; i <= 2; i++) top = Math.max(top, ground(clamp01((far + i * tall * 0.2) / length) * length)); return top; };
-  const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); return sum / 7; };
+  const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); const g = ground(far), near = Math.min(far, length - far) / Math.min(0.5, length / 2); return g + (sum / 7 - g) * smooth(near); };   // (it starts and ends on the ground it stands on)
 
   // Where the ground jumps by more than a man steps: up it climbs, down it drops (or climbs down), over a gap it leaps.
   const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = 0.55 * tall, inside = (d: number) => Math.min(length, Math.max(0, d));
@@ -66,7 +66,7 @@ function plan(f: Frame, m: Playing): Way {
   for (const c of cuts) { if (c.d0 - far > 0.12) all.push({ kind: 'go', d0: far, d1: c.d0, h0: ground(far), h1: c.h0, wall: 0 }); else c.d0 = Math.max(0, far); all.push(c); far = c.d1; }
   if (length - far > 0.12 || all.length === 0) all.push({ kind: 'go', d0: far, d1: length, h0: ground(far), h1: ground(length), wall: 0 }); else all[all.length - 1].d1 = length;
   // How long each would like, and what there is.
-  const wish = all.map((s) => (s.kind === 'climb' ? 0.35 + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? 0.55 + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
+  const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? 0.55 + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
   const sum = wish.reduce((x, y) => x + y, 0), beat = g.beat * Math.sqrt(MAN / tall) / Math.sqrt(u.rig?.mover.build.b.stride ?? 1), hold = u.rig ? u.rig.mover.gait(g.run).hold * u.copy.scale.x : 1;
   let t = wait;
   const stretches = all.map((s, i): Stretch => {
@@ -85,10 +85,13 @@ export function stretchAt(f: Frame, m: Playing, w: Way): { s: Stretch; q: number
   return { s, q: clamp01((p - s.t0) / Math.max(s.t1 - s.t0, 1e-6)) };
 }
 
+/** On a way down it turns to the wall until EDGE, climbs, and from FOOT on turns away from it. descent: 0 at the edge, 1 at the foot. */
+export const EDGE = 0.2, FOOT = 0.8, descent = (q: number) => clamp01((q - EDGE) / (FOOT - EDGE));
+
 /** Where a climber is at a share q of its climb: how far along, and how high (0..1 of the rise). Up the face, then over the
  *  edge; going down, the same backwards. */
 export function climbing(s: Stretch, q: number): { far: number; up: number } {
-  const down = s.h1 < s.h0, p = down ? 1 - q : q, up = clamp01(smooth(clamp01(p / 0.86) * 0.94 + 0.03) * 1.06 - 0.03) * 0.6 + clamp01(p / 0.86) * 0.4, over = smooth((p - 0.66) / 0.34);
+  const down = s.h1 < s.h0, p = down ? 1 - descent(q) : q, up = clamp01(smooth(clamp01(p / 0.86) * 0.94 + 0.03) * 1.06 - 0.03) * 0.6 + clamp01(p / 0.86) * 0.4, over = smooth((p - 0.66) / 0.34);
   return down ? { far: s.d1 + (s.d0 - s.d1) * over, up: 1 - up } : { far: s.d0 + (s.d1 - s.d0) * over, up };
 }
 

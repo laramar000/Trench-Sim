@@ -3,7 +3,7 @@ import { through, toward, when, type Motion, type Playing, type Stage } from '..
 import { climb, leap, round, settle, stride } from '../clips/walk';
 import { add, mix } from '../pose';
 import { between } from '../../gait';
-import { climbing, leaping, pace, stretchAt, wayOf } from './way';
+import { EDGE, FOOT, climbing, descent, leaping, pace, stretchAt, wayOf } from './way';
 
 // Getting about: along a path and over what is in its way, round to face something, leaning into a charge.
 
@@ -22,7 +22,7 @@ export const travel: Motion = {
       const c = climbing(s, q), o = pointAlong(way, clear(c.far)), yaw = w.heading(s.wall) + (s.h1 < s.h0 ? Math.PI : 0);
       f.x = o.x; f.y = o.y; f.up = s.h0 + (s.h1 - s.h0) * c.up;
       // Going down it turns its face to the wall, and away from it at the foot.
-      f.yaw = s.h1 < s.h0 ? lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / 0.2)), w.heading(d1), smooth((q - 0.84) / 0.16)) : lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / 0.1)), w.heading(d1), smooth((q - 0.8) / 0.2));
+      f.yaw = s.h1 < s.h0 ? lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / EDGE)), w.heading(d1), smooth((q - FOOT) / (1 - FOOT))) : lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / 0.1)), w.heading(d1), smooth((q - 0.8) / 0.2));
       f.feat = { s, q, w, yaw };
       return;
     }
@@ -47,7 +47,7 @@ export const travel: Motion = {
   },
   lay: (m, f) => (under, body) => {
     if (f.t >= m.beat.t1) return add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
-    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - f.feat.q : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive');
+    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive');
     if (f.turning) return round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p);
     return f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under;
   },
