@@ -501,7 +501,7 @@ public static class Ragdoll
     {
         private readonly double[] _lengths;
         private readonly (int A, int B, double Length, double Upright)[] _torso;
-        private readonly (int A, int B, double Least)[] _least;
+        private readonly (int A, int B, double First, double Least)[] _least;
 
         public Shape(Joint3[] rest, IReadOnlyList<Joint3>? upright = null)
         {
@@ -516,7 +516,11 @@ public static class Ragdoll
                 }
             }
             _torso = [.. torso];
-            _least = [.. Limits.Select(l => ((int)l.A, (int)l.B, (straight[(int)l.A] - straight[(int)l.B]).Length * l.Least))];
+            _least = [.. Limits.Select(l =>
+            {
+                var least = (straight[(int)l.A] - straight[(int)l.B]).Length * l.Least;
+                return ((int)l.A, (int)l.B, Math.Min(least, (rest[(int)l.A] - rest[(int)l.B]).Length), least);
+            })];
         }
 
         public void Hold(Joint3[] p, double unbent = 1)
@@ -530,9 +534,9 @@ public static class Ragdoll
             {
                 Ragdoll.Hold(p, (int)Bones[n].A, (int)Bones[n].B, _lengths[n], _lengths[n]);
             }
-            foreach (var (a, b, min) in _least)
+            foreach (var (a, b, first, last) in _least)
             {
-                Ragdoll.Hold(p, a, b, min, double.MaxValue);
+                Ragdoll.Hold(p, a, b, first + (last - first) * unbent, double.MaxValue);
             }
         }
     }

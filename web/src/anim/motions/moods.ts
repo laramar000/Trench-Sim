@@ -1,7 +1,8 @@
 import { cheer, cringe, despair, dread, duck, flail, glance, landed, resolve } from '../clips/mood';
 import { clamp01, lerpAngle, smooth } from '../maths';
 import { through, type Frame, type Motion, type Playing } from '../motion';
-import type { Lay } from '../body';
+import type { Lay, Mover } from '../body';
+import { mix, type Pose } from '../pose';
 
 // How the day goes for a warband (its nerve, the end of the match), what a model makes of what happens near it, and a drop from
 // a height. Of a whole warband no two start together.
@@ -48,6 +49,7 @@ export const glances: Motion = {
 };
 
 /** Off a ledge, or short of the far side of a jump: down to where it lands, by its own weight. What that does to it follows. */
+const touch = (under: Pose, body: Mover, m: Playing, t: number): Pose => { const s = clamp01((t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6)); return mix(flail(under, body.build, 1, t - m.beat.t0), landed(under, body.build, s), smooth(s / 0.13)); };
 export const plunge: Motion = {
   layer: 'move', settle: 0.42,
   whole(f, m) {
@@ -58,5 +60,5 @@ export const plunge: Motion = {
     f.up = (h0 - h1) * (1 - w * w) + hop * 4 * w * (1 - w) * (w < 0.5 ? 1 : 0.6 + 0.8 * (1 - w));
     if (w > 0 && w < 1 && f.unit.rig) { f.pitch += 0.3 * w; f.tread.push((leads) => ({ x: 0, z: (leads ? 0.13 : -0.13) * f.unit.tall * Math.sin(w * 9) * w, lift: (0.5 + 0.5 * Math.sin(w * 9 + (leads ? 0 : Math.PI))) * smooth(w * 4) * (1 - smooth((w - 0.8) / 0.2)), pitch: 22 * smooth(w * 4) * (1 - smooth((w - 0.8) / 0.2)) })); }
   },
-  lay: (m, f) => (under, body) => (f.t < m.beat.t0 ? under : f.t < m.beat.t1 ? flail(under, body.build, through(m, f.t), f.t - m.beat.t0) : landed(under, body.build, clamp01((f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6)))),
+  lay: (m, f) => (under, body) => (f.t < m.beat.t0 ? under : f.t < m.beat.t1 ? flail(under, body.build, through(m, f.t), f.t - m.beat.t0) : touch(under, body, m, f.t)),
 };

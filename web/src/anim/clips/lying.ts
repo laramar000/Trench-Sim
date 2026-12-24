@@ -20,12 +20,15 @@ export interface Lying {
 
 const ARMS = [[J.ShoulderL, J.ElbowL, J.HandL], [J.ShoulderR, J.ElbowR, J.HandR]] as const, LEGS = [[J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]] as const;
 const sides = [0, 1] as Side[];
+/** The furthest an elbow or a knee goes round its limb from one picture to the next (radians). */
+const TWIST = 0.17;
 const wave = (t: number, every: number, seed: number) => Math.sin(t * 2 * Math.PI / every + seed * 2.4);
 
 /** A body's measures (from its joints standing at rest) and the way between joints and handles. */
 export class Body {
   readonly arm: number; readonly leg: number; readonly trunk: number; readonly limb: number; readonly thick: number;
   readonly standing: Lying;
+  private readonly bent = new Map<number, { bend: THREE.Vector3; dir: THREE.Vector3 }>();
   private readonly at: THREE.Vector3[];
   private readonly long: { arm: [number, number][]; leg: [number, number][]; neck: number };
 
@@ -68,10 +71,15 @@ export class Body {
       const goal = to.clone(); goal.y = Math.max(goal.y, level + Math.min(this.limb, this.standing.foot[0].y - this.level));
       const way = goal.sub(P[a]), d = Math.min(Math.max(way.length(), Math.abs(l1 - l2) + 0.12 * (l1 + l2)), (l1 + l2) * 0.999), dir = way.normalize();
       const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
-      for (let k = 0; k < 5; k++) {
-        const bend = pole.clone().addScaledVector(V(0, 1, 0), k * 0.5); bend.addScaledVector(dir, -bend.dot(dir));
+      // An elbow or a knee does not jump to its other side in one picture: it is carried round with the limb.
+      const last = this.bent.get(e), was = last && last.bend.clone().applyQuaternion(arc(last.dir, dir));
+      for (let k = 0; k < 32; k++) {
+        const bend = pole.clone().addScaledVector(V(0, 1, 0), k * 0.08); bend.addScaledVector(dir, -bend.dot(dir));
         if (bend.lengthSq() < 1e-8) bend.set(dir.z, 0, -dir.x);
-        put(e, P[a].clone().addScaledVector(dir, x).addScaledVector(bend.normalize(), y));
+        bend.normalize();
+        if (was) { const far = was.angleTo(bend); if (far > TWIST) bend.copy(was).applyAxisAngle(dir, Math.sign(was.clone().cross(bend).dot(dir)) * TWIST); }
+        this.bent.set(e, { bend: bend.clone(), dir: dir.clone() });
+        put(e, P[a].clone().addScaledVector(dir, x).addScaledVector(bend, y));
         if (P[e].y >= level + this.limb * 0.8) break;
       }
       put(h, P[a].clone().addScaledVector(dir, d));
@@ -195,7 +203,7 @@ export function rising(body: Body, f: Fallen, from: Lying, p: number): Lying {
   one.hand[lead] = one.foot[lead].clone().lerp(body.on(one, lead === 0 ? J.ShoulderL : J.ShoulderR), 0.45); one.elbow[lead] = side(y1, lead).add(V(0, -0.4, 0)).normalize();
   // On one knee, bent over it.
   two.hips = ground(kneel.clone(), limb + 0.47 * L, body.level); two.trunk = facing(y2, 40, out(lead) * 8); two.head = to.head.clone().applyQuaternion(turn(16));
-  two.foot[prop] = ground(kneel.clone().addScaledVector(D, -0.4 * L).addScaledVector(side(y2, prop), 0.1 * L), limb, body.level); two.knee[prop] = D.clone().add(V(0, -0.8, 0)).normalize();
+  two.foot[prop] = ground(kneel.clone().addScaledVector(D, -0.4 * L).addScaledVector(side(y2, prop), 0.1 * L), limb, body.level); two.knee[prop] = D.clone().add(V(0, -0.1, 0)).normalize();
   two.foot[lead] = to.foot[lead].clone(); two.knee[lead] = D.clone().add(V(0, 0.9, 0)).normalize();
   two.hand[lead] = two.foot[lead].clone().add(V(0, 0.52 * L, 0)).addScaledVector(D, 0.12 * L); two.elbow[lead] = side(y2, lead).add(V(0, 0.2, 0)).normalize();
   two.hand[prop] = ground(kneel.clone().addScaledVector(D, 0.34 * A).addScaledVector(side(y2, prop), 0.3 * A), limb + 0.1 * A, body.level); two.elbow[prop] = side(y2, prop).addScaledVector(D, -0.7).normalize();

@@ -78,6 +78,9 @@ export class Performer {
 
   /** Motions whose time is up leave; a turn made stays made. */
   settle(t: number): void {
+    // (Getting up ends the fall, however long that takes to come to rest; so does dying end being Down.)
+    const last = this.playing.filter((m) => m.motion.layer === 'state' && t >= m.beat.t0).pop();
+    if (last) this.playing = this.playing.filter((m) => m.motion.layer !== 'state' || m === last || m.beat.t0 > last.beat.t0);
     this.playing = this.playing.filter((m) => { const on = t < m.t1 || t < m.beat.t1; if (!on) this.yaw = m.yaw1 ?? this.yaw; return on; });
   }
 
