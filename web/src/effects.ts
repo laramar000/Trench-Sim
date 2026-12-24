@@ -226,9 +226,6 @@ const RECIPES = {
     { n: 5, cell: PUFF, colours: [0xb0a898, 0x958c80], alpha: 0.4, size: [0.07, 0.12], grow: 2.6, life: [0.3, 0.55], speed: [0.02, 0.16], up: [0.03, 0.2], along: [0, 0, 1.9], drag: 4.5, spread: [0.05, 0.04, 0.16] },
     { n: 6, cell: PUFF, colours: [0x9c9488, 0x7c756a], alpha: 0.26, size: [0.09, 0.15], grow: 2.8, birth: [0.03, 0.2], life: [0.55, 0.8], speed: [0.03, 0.18], up: [0.12, 0.34], along: [0, 0, 0.7], drag: 2, spread: [0.04, 0.05, 0.1] },
   ] },
-  shellTrail: { additive: false, sprays: [
-    { n: 26, cell: PUFF, colours: [0xa29a8c, 0x7a7266], alpha: 0.34, size: [0.07, 0.12], grow: 2.4, birth: [0, 0.8], life: [0.2, 0.4], speed: [0, 0.12], up: [0, 0.2], along: [0, 0, -3.4] },
-  ] },
   // A bullet into mud: a thin spout, clods that fall back, a low ring of dust.
   spout: { additive: false, sprays: [
     { n: 9, cell: PUFF, colours: DIRT, alpha: 0.6, size: [0.07, 0.12], grow: 2, life: [0.4, 0.7], speed: [0.02, 0.2], up: [1.2, 3], drag: 3.2, floor: 0 },

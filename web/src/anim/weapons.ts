@@ -34,7 +34,7 @@ export function jolt(w: Weapon, after: number): number {
   return most;
 }
 
-const GUNS = new Set(['Pistol', 'Rifle', 'Automatic', 'Shotgun', 'Heavy', 'Flamethrower']);
+const GUNS = new Set(['Pistol', 'Rifle', 'Automatic', 'Shotgun', 'Heavy', 'Launcher', 'Flamethrower']);
 /** The hand that draws a small gun for a shot, for one whose figure shows none but who really fires one (else null: it holds
  *  its gun, has no hand free, or sends what it sends without). */
 export function sidearm(b: Carriage, weapon: string | null | undefined): Side | null {

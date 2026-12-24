@@ -304,7 +304,10 @@ export class Effects {
         const m = streak(); if (pellets) m.userData.thin = 0.5; else if (w.kick > 1.2) m.userData.thin = 1.5;
         return m;
       }
-      case 'Flame': { const jet = flameJet(); jet.visible = false; return jet; }
+      case 'Flame': {
+        // It breaks on what it is aimed at from the moment it gets there.
+        this.later(b.t0 + b.seconds * 0.45, 0.02, () => { const z = this.aimedAt(b); if (z) this.linger('lick', z.add(V(0, b.other ? -0.2 : 0, 0)), 0.65, 0.8); return null; }, () => {});
+        const jet = flameJet(); jet.visible = false; return jet; }
       case 'HitPuff': case 'DirtPuff': return this.landed(b);
       case 'Strike': return this.spatter('clash', this.chest(b.model));
       case 'Impact': { const c = this.chest(b.model); if (c) c.y = (this.scene.unit(b.model)?.standing ?? 0) + 0.15; return this.spatter('dust', c); }
