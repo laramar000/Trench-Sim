@@ -1,7 +1,7 @@
 import { J } from '../../rig';
 import { RAD, clamp01, smooth, turn } from '../maths';
 import { low, type Frame, type Motion, type Playing, type Stage, type Tread } from '../motion';
-import { add, mix, play, rest, type Clip } from '../pose';
+import { add, mix, play, rest, type Clip, type Pose } from '../pose';
 import { lands, strikeAt, type Aim } from '../clips/strike';
 import { wardOf } from '../clips/ward';
 import { between } from '../../gait';
@@ -85,8 +85,16 @@ export const ward: Motion = {
     f.shift.x -= m.bout.x * back; f.shift.y -= m.bout.z * back;
   },
   lay: (m, f) => (under, body) => {
-    const s = (f.t - m.hit) / (m.t1 - m.hit), q = clamp01((f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6)), c = s < 0 ? 0 : s < 0.09 ? Math.sin(s / 0.09 * Math.PI / 2) : 1 + smooth((s - 0.12) / 0.3);
-    const w = smooth(q / 0.9) * (1 - smooth((s - 0.42) / 0.58)), p = mix(under, play(body.clip('ward'), c), w, w * low(f)), side = m.bout?.turn ?? 0;
+    // Up into it the eyes are first, then the feet and hips, then the trunk, and the guard snaps up last; the shock goes the
+    // other way: the hands have it at once, the trunk after them, the head at the end.
+    const clip = body.clip('ward'), at = (up: number, down: number): Pose => {
+      const s = (f.t - m.hit) / (m.t1 - m.hit) - down, q = clamp01((f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6) / 0.8 - up), c = s < 0 ? 0 : s < 0.09 ? Math.sin(s / 0.09 * Math.PI / 2) : 1 + smooth((s - 0.12) / 0.3);
+      w = smooth(q) * (1 - smooth((s - 0.42) / (0.58 - down)));
+      return mix(under, play(clip, c), w, w * low(f));
+    };
+    let w = 0;
+    const hips = at(0.05, 0.03), head = at(0, 0.08), hands = at(0.25, 0), chest = at(0.13, 0.05), side = m.bout?.turn ?? 0;
+    const p: Pose = { hip: hips.hip, hipQ: hips.hipQ, chestQ: chest.chestQ, headQ: head.headQ, hand: hands.hand };
     // From the side it turns to it as far as a waist goes.
     if (Math.abs(side) < 0.3) return p;
     const most = Math.max(-1.1, Math.min(1.1, side)) / RAD * w, o = rest();
