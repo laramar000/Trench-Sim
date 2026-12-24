@@ -506,6 +506,15 @@ public static partial class TurnSequence
     // Whether the model is under a bridge there (U197).
     public static bool UnderAt(MatchState state, ModelState model, Point2 at) => Board.UnderAt(state, model, at);
 
+    // The model's base there (as it stands, or as it would lie there), on its set-up place, and the way an oval base points
+    // after that move (U220; null for a round one).
+    public static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) => Board.BodyAt(state, model, at);
+
+    public static ModelBody SetUpBody(MatchState state, ModelState model, Point2 at) => Board.BodyFor(state, model, at);
+
+    public static Point2? FacingAfter(MatchState state, ModelState model, System.Collections.Immutable.ImmutableArray<Point2> path) =>
+        path.IsDefaultOrEmpty || model.Position is null ? model.Facing : Board.Placed(state, model, path, path[^1]).Facing;
+
     public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
 
     public static Battlefield? MoveTable(MatchState state, ModelId model) =>

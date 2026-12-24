@@ -114,6 +114,9 @@ public sealed record ModelProfile
     // How far the base reaches from its centre at its ends: where it stands at the foot of a ladder, nose to the wall.
     public Length FarRadius => HalfSpine > Length.Zero ? _longRadius!.Value : BaseRadius;
 
+    // And at its sides.
+    public Length SideRadius => HalfSpine > Length.Zero ? _narrowRadius!.Value : BaseRadius;
+
     // Roster stage R1: the dice a model's own profile adds to its attacks, as +DICE and -DICE (p. 15). RangedDice and
     // MeleeDice are the model's Ranged and Melee Characteristics; the weapon fields are the DICE and INJURY DICE of
     // its ranged weapon and its Melee Weapon. All are init properties, zero unless set, and left off the wire and out

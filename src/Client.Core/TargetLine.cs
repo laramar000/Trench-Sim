@@ -28,7 +28,7 @@ public sealed record TargetLine(ModelId Attacker, ModelId Target, TablePoint Fro
     {
         ArgumentNullException.ThrowIfNull(state);
         if (preview is not { Kind: PreviewKind.Shoot or PreviewKind.Charge or PreviewKind.Fight, Target: { } target }
-            || state.FindModel(preview.Model)?.Position is not { } a || state.FindModel(target)?.Position is not { } t)
+            || state.FindModel(preview.Model) is not { Position: { } a } one || state.FindModel(target) is not { Position: { } t } two)
         {
             return null;
         }
@@ -36,8 +36,10 @@ public sealed record TargetLine(ModelId Attacker, ModelId Target, TablePoint Fro
         var to = TablePoint.Of(t);
         var (dx, dy) = (to.X - from.X, to.Y - from.Y);
         var length = Math.Sqrt(dx * dx + dy * dy);
-        var ra = Previews.RadiusOf(state, preview.Model);
-        var rt = Previews.RadiusOf(state, target);
+        var ra = Edge(one, dx / length, dy / length);
+        var rt = Edge(two, -dx / length, -dy / length);
+        double Edge(ModelState model, double x, double y) => length > 0 && Rules.Core.TurnSequence.BodyAt(state, model, model.Position!.Value) is { } body
+            ? TableRect.Inches(Rules.Core.Geometry.Length.FromThousandths(Rules.Core.Geometry.Measure.EdgeAlong(body, x, y))) : Previews.RadiusOf(state, model.Id);
         // From base edge to base edge; bases in contact (or overlapping in the picture) give a line between the centres.
         if (length > ra + rt + 1e-6)
         {

@@ -208,7 +208,7 @@ public sealed class SmartBot
     {
         var model = state.Models.First(m => m.Seat == _seat && !m.Deployed && Reinforcements.MayDeploy(state, m));
         var zone = state.Setup!.Scenario!.Battlefield.Zone(state.SeatFor(_seat).ZoneId!)!.Area.Bounds;
-        var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius.Thousandths;
+        var radius = state.Setup.ProfileOf(model.Id)!.SideRadius.Thousandths;
         var tried = new List<(Command, double?)>();
         // One that may set up ahead of its zone looks there too; the rules refuse what is too far.
         var profile = state.Setup.ProfileOf(model.Id)!;
@@ -561,7 +561,7 @@ public sealed class SmartBot
             var table = TurnSequence.TableNow(state)!;
             if (table.Terrain.Any(t => t.IsTower))
             {
-                foreach (var path in Bot.JumpPaths(table, from, profile.BaseRadius).Concat(Bot.ClimbPaths(table, from, profile.BaseRadius)).Where(p => Leg(from, p[0]) <= allowance).Take(12))
+                foreach (var path in Bot.JumpPaths(table, from, profile.FarRadius).Concat(Bot.ClimbPaths(table, from, profile.FarRadius)).Where(p => Leg(from, p[0]) <= allowance).Take(12))
                 {
                     var command = make(path);
                     tried.Add((command, Try(state, command, 6)));
@@ -586,7 +586,7 @@ public sealed class SmartBot
     private List<List<ImmutableArray<Point2>>> Ways(MatchState state, ModelState model, ModelProfile profile, Point2 from, long allowance)
     {
         var field = state.Setup!.Scenario!.Battlefield;
-        var radius = profile.BaseRadius.Thousandths;
+        var radius = profile.SideRadius.Thousandths;
         var ways = new List<List<ImmutableArray<Point2>>>();
         long X(double x) => Math.Clamp((long)x, radius, field.Width.Thousandths - radius);
         long Y(double y) => Math.Clamp((long)y, radius, field.Height.Thousandths - radius);

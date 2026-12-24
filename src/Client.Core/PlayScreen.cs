@@ -602,6 +602,7 @@ public sealed class PlayScreen
                 Refusal = preview.Refusal?.Text,
                 Facts = [.. preview.Facts],
                 Radius = preview.Radius,
+                Oval = preview.Facing is { } facing && snap.State.Setup?.ProfileOf(preview.Model) is { } based ? OvalShape.Of(facing, based.SideRadius) : null,
                 Path = [.. preview.Path.Select(p => new PathPointView(p.At.X, p.At.Y, p.Inches, p.Height))],
                 ChargePath = [.. preview.ChargePath.Select(p => new PathPointView(p.At.X, p.At.Y, p.Inches, p.Height))],
                 Rays = [.. preview.Rays.Select(r => new RayView(r.From.X, r.From.Y, r.To.X, r.To.Y, r.BlockedBy))],
@@ -778,6 +779,7 @@ public sealed class PreviewView
     public string? Refusal { get; init; }
     public IReadOnlyList<string> Facts { get; init; } = [];
     public double Radius { get; init; }
+    public OvalShape? Oval { get; init; }
     public IReadOnlyList<PathPointView> Path { get; init; } = [];
     public IReadOnlyList<PathPointView> ChargePath { get; init; } = [];
     public IReadOnlyList<RayView> Rays { get; init; } = [];

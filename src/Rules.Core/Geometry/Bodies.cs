@@ -84,9 +84,8 @@ public sealed record ModelBody
         return Board.BodyOf(state, model) ?? throw new ArgumentException("The model is not on the table.", nameof(model));
     }
 
-    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
     // The rectangle the base just fits in.
-    internal (Length MinX, Length MinY, Length MaxX, Length MaxY) Box
+    public (Length MinX, Length MinY, Length MaxX, Length MaxY) Box
     {
         get
         {
@@ -97,6 +96,7 @@ public sealed record ModelBody
         }
     }
 
+    // The same base moved on the table at the same elevation. A move that can change level uses Board.BodyAt instead.
     public ModelBody At(Point2 centre) => new(Id, centre, Radius, Elevation) { Narrow = Narrow, HalfSpine = HalfSpine, Spine = Spine, Rise = Rise, Under = Under };
 
     public ModelBody AtElevation(Length elevation) => new(Id, Centre, Radius, elevation) { Narrow = Narrow, HalfSpine = HalfSpine, Spine = Spine, Rise = Rise, Under = Under };
@@ -133,6 +133,25 @@ public static class Measure
     // Is the nearest point of the base at most this far from the point (less when strict), seen from above?
     internal static bool PlanNear(ModelBody a, Point2 point, Length distance, bool strict) =>
         a.IsOval ? Shapes.PointNearSegment(point, a.Back, a.Front, a.Cap + distance, strict) : ExactMath.Near(a.Centre, point, a.Radius + distance, strict);
+
+    // How far the base reaches from its centre in that direction (a unit vector), in thousandths: its radius, or an oval's
+    // edge found to the thousandth.
+    public static long EdgeAlong(ModelBody body, double dx, double dy)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        if (!body.IsOval)
+        {
+            return body.Radius.Thousandths;
+        }
+        long edge = 0, past = body.Longest.Thousandths + 1;
+        while (past - edge > 1)
+        {
+            var mid = (edge + past) / 2;
+            var p = new Point2(body.Centre.X + Length.FromThousandths((long)Math.Round(dx * mid)), body.Centre.Y + Length.FromThousandths((long)Math.Round(dy * mid)));
+            (edge, past) = PlanNear(body, p, Length.Zero, strict: false) ? (mid, past) : (edge, mid);
+        }
+        return edge;
+    }
 
     // Does the straight line from a to b touch the base, seen from above?
     internal static bool LineMeets(ModelBody body, Point2 a, Point2 b) =>

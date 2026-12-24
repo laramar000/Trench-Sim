@@ -727,9 +727,9 @@ public class MatchReadinessTests
         Assert.Equal((true, -2), (amalgam.Tramples, amalgam.InjuryDiceTaken));
         Assert.True(Loaded(Of("sultanate", "brazen-bull").MatchCheck()).Tramples);
 
-        // U170: oval bases are played as round bases of the same area and named.
-        Assert.Contains(Of("cult", "plague-hound").MatchCheck().PlayedWithout, r => r.Contains("oval base", StringComparison.Ordinal));
-        Assert.Contains(Of("court", "pit-locust").MatchCheck().PlayedWithout, r => r.Contains("oval base", StringComparison.Ordinal));
+        // U220: oval bases are played as they are.
+        Assert.DoesNotContain(Of("cult", "plague-hound").MatchCheck().PlayedWithout, r => r.Contains("oval", StringComparison.Ordinal));
+        Assert.DoesNotContain(Of("court", "pit-locust").MatchCheck().PlayedWithout, r => r.Contains("oval", StringComparison.Ordinal));
 
         var plain = Of("principality", "yeoman", "pistol").MatchCheck().ToContentJson("p", "P");
         Assert.DoesNotContain("tramples", plain, StringComparison.Ordinal);
@@ -1200,7 +1200,7 @@ public class MatchReadinessTests
     }
 
     [Fact]
-    public void AnOvalBaseIsPlayedAsTheRoundBaseOfItsArea()
+    public void AnOvalBaseIsPlayedAsAnOval()
     {
         var builder = RosterBuilder.Shipped();
         builder.ChooseFaction("court");
@@ -1208,10 +1208,15 @@ public class MatchReadinessTests
         builder.Add("pit-locust");
         var ready = builder.MatchCheck();
         Assert.DoesNotContain(ready.Refused, r => r.Contains("oval", StringComparison.Ordinal));
-        Assert.Contains(ready.PlayedWithout, r => r.Contains("30x60 mm oval base, played as a round 42 mm base", StringComparison.Ordinal));
+        Assert.DoesNotContain(ready.PlayedWithout, r => r.Contains("oval", StringComparison.Ordinal));
         var locust = Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[1].Profile;
         Assert.Equal(Rules.Core.Geometry.Length.FromThousandths(Rules.Core.Geometry.Length.FromMillimetres(30).Thousandths / 2), locust.NarrowRadius);
-        Assert.Null(Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[0].Profile.NarrowRadius);
+        Assert.Equal(Rules.Core.Geometry.Length.FromThousandths(Rules.Core.Geometry.Length.FromMillimetres(60).Thousandths / 2), locust.LongRadius);
+        Assert.Equal(locust.LongRadius!.Value - locust.NarrowRadius!.Value, locust.HalfSpine);
+        var round = Sim.Content.Parse(ready.ToContentJson("c", "C")).Single().Models[0].Profile;
+        Assert.Null(round.NarrowRadius);
+        Assert.Null(round.LongRadius);
+        Assert.Equal(locust, ContentNames.Parse(ready.ToContentJson("c", "C")).Single().Models[1].Profile);
         Assert.Equal(42, MatchReadiness.OvalAsRoundMm(30, 60));
         Assert.Equal(42, MatchReadiness.OvalAsRoundMm(60, 30));
     }

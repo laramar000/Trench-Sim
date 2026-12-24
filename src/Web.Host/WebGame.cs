@@ -364,7 +364,8 @@ internal sealed class WebGame
         var id = new ModelId(modelId);
         var hips = standing[(int)RagdollJoint.Hips];
         var obstacles = scene.Models.Where(m => m.Id != id && Math.Sqrt((m.X - hips.X) * (m.X - hips.X) + (m.Y - hips.Z) * (m.Y - hips.Z)) < 6)
-            .Select(m => (m.X, m.Y, m.Radius)).ToArray();
+            // An oval base (U220) as three round ones along it.
+            .SelectMany(m => m.Oval is { } o ? new[] { (m.X - o.X, m.Y - o.Y, o.Cap), (m.X, m.Y, o.Cap), (m.X + o.X, m.Y + o.Y, o.Cap) } : [(m.X, m.Y, m.Radius)]).ToArray();
         var land = RagdollGround.Of(scene, hips.X, hips.Z, dressed: true);
         var thrown = new Joint3(pushX, pushY, pushZ);
         var frames = down

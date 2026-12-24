@@ -100,6 +100,27 @@ public sealed record LadderShape(string Id, TablePoint At, Side Side)
     public string SideWord => Side.ToString().ToLowerInvariant();
 }
 
+// An oval base as the rules measure it (U220), in inches: everything within Cap of the straight line from the centre less
+// (X, Y) to the centre plus (X, Y), its front end.
+public sealed record OvalShape(double Cap, double X, double Y)
+{
+    public static OvalShape? Of(ModelBody body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        return Of(body.Spine, body.Cap);
+    }
+
+    public static OvalShape? Of(Point2? spine, Rules.Core.Geometry.Length cap) =>
+        spine is { } s ? new OvalShape(TableRect.Inches(cap), TableRect.Inches(s.X), TableRect.Inches(s.Y)) : null;
+
+    // The point that far from the centre is on the base.
+    public bool Holds(double dx, double dy)
+    {
+        var along = Math.Clamp((dx * X + dy * Y) / (X * X + Y * Y), -1, 1);
+        return (dx - along * X) * (dx - along * X) + (dy - along * Y) * (dy - along * Y) <= Cap * Cap;
+    }
+}
+
 // A model on the table. Standing is the height of what it stands on: 0 on the ground, the platform's display height
 // on a High platform. Models not on the table (not deployed, out of action) are not in the scene.
 public sealed record ModelShape(
@@ -150,6 +171,9 @@ public sealed record ModelShape(
 
     // U196: TowerId names the Dragon when the model is on its back.
     public bool OnDragon => TowerId == Rules.Core.Scenarios.DragonHunt.DragonId;
+
+    // An oval base (U220); null for a round one, whose Radius says it all.
+    public OvalShape? Oval { get; init; }
 
     // The model's type from the content ("Sharpshooter"), which picks its figure (graphics stage G3); null if unknown.
     public string? Type { get; init; }
@@ -338,7 +362,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             {
                 continue;
             }
-            var body = new ModelBody(model.Id.Value, at, profile.BaseRadius) { Under = model.Under };
+            var body = ModelBody.Standing(null, model.Id.Value, profile, at, model.Under, model.Facing);
             var level = Elevation.Of(field, body);
             // On a tower: the tower's own height (towers proposal, stage T4); on another platform: its display height.
             var tower = model.Under ? null : Towers.TowerAt(field, at);
@@ -352,7 +376,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Oval = OvalShape.Of(body) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {
@@ -407,7 +431,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
     // at height h only matches models standing at h. Nearest centre wins if bases are close. Display only: selecting a
     // model never decides anything.
     public ModelShape? ModelAt(double x, double y, double standing = 0) =>
-        Models.Where(m => Math.Abs(m.Standing - standing) < 0.001 && Sq(m.X - x) + Sq(m.Y - y) <= Sq(m.Radius))
+        Models.Where(m => Math.Abs(m.Standing - standing) < 0.001 && (m.Oval is { } oval ? oval.Holds(x - m.X, y - m.Y) : Sq(m.X - x) + Sq(m.Y - y) <= Sq(m.Radius)))
             .OrderBy(m => Sq(m.X - x) + Sq(m.Y - y))
             .FirstOrDefault();
 

@@ -449,7 +449,7 @@ internal sealed class SmartValue(Seat me)
         }
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var width = state.Setup.Scenario!.Battlefield.Width.Thousandths;
-        var far = (Math.Min(at.X.Thousandths, width - at.X.Thousandths) - profile.BaseRadius.Thousandths) / (double)profile.Movement.Thousandths;
+        var far = (Math.Min(at.X.Thousandths, width - at.X.Thousandths) - profile.SideRadius.Thousandths) / (double)profile.Movement.Thousandths;
         return 1 / (1 + Math.Max(0, far) * 0.5);
     }
 

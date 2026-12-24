@@ -119,6 +119,9 @@ public sealed record Preview(
 
     public bool Legal => Refusal is null;
 
+    // Oval bases (U220): the base's spine where the model would end (Rules.Core ModelBody.Spine); null for a round base.
+    public Point2? Facing { get; init; }
+
     // The terrain piece the rules say gives the target cover (stage L5 outlines it), read back from the cover fact
     // Previews.Sight writes; null when the target is not in cover.
     public string? CoverId => Facts.FirstOrDefault(f => f.StartsWith(Previews.CoverFact + " (", StringComparison.Ordinal)) is { } fact
@@ -198,7 +201,8 @@ public static class Previews
         var radius = RadiusOf(state, model);
         var facts = new List<string> { $"At {TablePoint.Of(at)}." };
         var refusal = Opening(state) ?? CheckPlace(state, seat, model, at, facts);
-        return new Preview(PreviewKind.Place, model, command, refusal, facts, [new PathMark(TablePoint.Of(at), 0)], radius, null, [], [], null);
+        return new Preview(PreviewKind.Place, model, command, refusal, facts, [new PathMark(TablePoint.Of(at), 0)], radius, null, [], [], null)
+            { Facing = state.Setup?.Scenario is not null && state.FindModel(model) is { } placed && state.Setup.ProfileOf(model) is { HalfSpine.Thousandths: > 0 } ? TurnSequence.SetUpBody(state, placed, at).Spine : null };
     }
 
     private static Rejection? CheckPlace(MatchState state, Seat seat, ModelId id, Point2 at, List<string> facts)
@@ -234,7 +238,7 @@ public static class Previews
             facts.Add($"Your deployment zone: {zone}.");
         }
         var profile = state.Setup.ProfileOf(id)!;
-        var body = new ModelBody(id.Value, at, profile.BaseRadius);
+        var body = TurnSequence.SetUpBody(state, model, at);
         var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.ScenarioDeployment.ClearOf(state, seat),
             forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup));
         return result.IsLegal ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
@@ -272,7 +276,7 @@ public static class Previews
         {
             facts.Add(mined);
         }
-        return new Preview(kind, model, command, refusal, facts, marks, RadiusOf(state, model), null, [], [], null, allowance);
+        return new Preview(kind, model, command, refusal, facts, marks, RadiusOf(state, model), null, [], [], null, allowance) { Facing = FacingAfter(state, model, path) };
     }
 
     // Trench Warfare (p. 162): the Mine Markers a path would halt at, in order, by the rules' own test (Mines.Stops).
@@ -438,7 +442,7 @@ public static class Previews
         {
             return new(ReasonCode.MoveIllegal, result.Text, result.RuleRef);
         }
-        var end = BodyAt(state, model!, path[^1])!;
+        var end = BodyAt(state, model!, path[^1])! with { Spine = result.Facing };
         return OnTable(state).Any(o => o.Seat != model!.Seat && Measure.IsWithin(end, BodyOf(state, o)!, Engagement))
             ? new(ReasonCode.RetreatEndsEngaged, "A retreating model must end its move more than 1\" from all enemy models.", "1.0.2 p. 37")
             : null;
@@ -521,7 +525,8 @@ public static class Previews
         }
         var from = state.FindModel(model) is { } m && BodyOf(state, m) is { } b ? [new PathMark(TablePoint.Of(b.Centre), 0)] : Array.Empty<PathMark>();
         return new Preview(kind, model, command, refusal, facts, from, RadiusOf(state, model), target, rays, charge, needed, Dice: refusal is null ? dice : null,
-            LongRange: refusal is null ? longRange : null);
+            LongRange: refusal is null ? longRange : null)
+            { Facing = charge.Count > 1 ? FacingAfter(state, model, [.. charge.Skip(1).Select(c => PointAt(c.At.X, c.At.Y))]) : null };
     }
 
     private static Rejection? CheckShoot(MatchState state, Seat seat, ModelId id, ModelId targetId, List<string> facts, List<PreviewRay> rays, ref DicePreview? dice, ref bool? isLong, int weapon = 0)
@@ -1317,7 +1322,7 @@ public static class Previews
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(points);
         return state.Setup?.Scenario is { } scenario && state.FindModel(model) is { Position: { } at } && state.Setup.ProfileOf(model) is { } profile
-            ? TowerRoute.Expand(scenario.Battlefield, profile.BaseRadius, at, points, sides, Allowance(state, state.FindModel(model)!))
+            ? TowerRoute.Expand(scenario.Battlefield, profile.FarRadius, at, points, sides, Allowance(state, state.FindModel(model)!))
             : [.. points];
     }
 
@@ -1476,11 +1481,9 @@ public static class Previews
     private static ModelBody? BodyOf(MatchState state, ModelState model) =>
         model.Position is { } at ? BodyAt(state, model, at) : null;
 
-    // At the elevation the battlefield gives the point (a tower's platform or the ground), as Board.BodyAt does.
+    // At the elevation the battlefield gives the point (a tower's platform or the ground).
     private static ModelBody? BodyAt(MatchState state, ModelState model, Point2 at) =>
-        state.Setup!.ProfileOf(model.Id) is { } profile
-            ? ModelBody.Standing(TurnSequence.TableNow(state), model.Id.Value, profile, at, TurnSequence.UnderAt(state, model, at))
-            : null;
+        TurnSequence.BodyAt(state, model, at);
 
     private static List<ModelBody> Bodies(MatchState state, ModelId except) =>
         OnTable(state).Where(m => m.Id != except).Select(m => BodyOf(state, m)!).ToList();
@@ -1511,6 +1514,10 @@ public static class Previews
 
     // The fact a preview states when the target is in cover (stage K5 colours the target line by it).
     public const string CoverFact = "Target in cover";
+
+    // Oval bases (U220): the way the base points at the end of that path; null for a round one.
+    private static Point2? FacingAfter(MatchState state, ModelId id, ImmutableArray<Point2> path) =>
+        state.Setup?.Scenario is not null && state.FindModel(id) is { Facing: not null } model ? TurnSequence.FacingAfter(state, model, path) : null;
 
     internal static double RadiusOf(MatchState state, ModelId id) =>
         state.Setup?.ProfileOf(id) is { } profile ? TableRect.Inches(profile.BaseRadius) : 0.5;

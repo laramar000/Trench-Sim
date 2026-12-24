@@ -302,31 +302,32 @@ internal static class Board
     {
         var moved = model with { Position = at, Under = UnderAfter(state, model, path, at) };
         return model.Facing is null || BodyOf(state, model) is not { } body || ScenarioOf(state) is not { } scenario ? moved
-            : moved with { Facing = Movement.FacingAfter(Footing(state, model, scenario.Battlefield), body, [body.Centre, .. Walked(body.Centre, path, at)], ObstaclesFor(state, model)) };
+            : moved with { Facing = Movement.FacingAfter(Footing(state, model, scenario.Battlefield), body, Walked(body.Centre, path, at), ObstaclesFor(state, model)) };
     }
 
     private static bool UnderAfter(MatchState state, ModelState model, ImmutableArray<Point2> path, Point2 at) =>
         state.Setup?.Scenario?.Battlefield is { } field && Bridges.Any(field)
             && Bridges.EndsUnder(field, model.Under, model.Position is { } from ? [from, .. path] : path, at);
 
-    // The part of the path up to a point on it: the last leg that passes within a thousandth or two of it.
+    // From where it stands along the path up to a point on it (its end, or a point within a thousandth or two of a leg).
     private static List<Point2> Walked(Point2 from, ImmutableArray<Point2> path, Point2 at)
     {
-        var walked = new List<Point2>();
-        for (var i = 0; i < path.Length && at != path[^1]; i++)
+        var walked = new List<Point2> { from };
+        for (var i = 0; i < path.Length; i++)
         {
-            if (Shapes.PointNearSegment(at, i == 0 ? from : path[i - 1], path[i], Length.FromThousandths(2), strict: false))
+            if (at != path[^1] && Shapes.PointNearSegment(at, walked[^1], path[i], Length.FromThousandths(2), strict: false))
             {
-                walked.AddRange(path.Take(i));
                 break;
             }
+            walked.Add(path[i]);
         }
-        if (walked.Count == 0 && at == path[^1])
+        // A point off the path altogether was not walked to along it.
+        if (walked[^1] != at)
         {
-            walked.AddRange(path);
-        }
-        if (walked.Count == 0 || walked[^1] != at)
-        {
+            if (walked.Count == path.Length + 1)
+            {
+                walked.RemoveRange(1, path.Length);
+            }
             walked.Add(at);
         }
         return walked;
@@ -775,15 +776,7 @@ internal static class Board
         var length = Math.Sqrt(dx * dx + dy * dy);
         dx /= length;
         dy /= length;
-        // From the edge of the base that way: an oval's (U220) is found to the thousandth.
-        long edge = 0, past = from.Longest.Thousandths + 1;
-        while (from.IsOval && past - edge > 1)
-        {
-            var mid = (edge + past) / 2;
-            var p = new Point2(Length.FromThousandths((long)Math.Round(x0 + dx * mid)), Length.FromThousandths((long)Math.Round(y0 + dy * mid)));
-            (edge, past) = Measure.PlanNear(from, p, Length.Zero, strict: false) ? (mid, past) : (edge, mid);
-        }
-        reach += from.IsOval ? edge : from.Radius.Thousandths;
+        reach += Measure.EdgeAlong(from, dx, dy);
         var t = Math.Min(reach, Exit(x0, y0, dx, dy, 0, 0, battlefield.Width.Thousandths, battlefield.Height.Thousandths));
         var head = SightHeights.StandingHeight(battlefield, from, Elevation.Of(battlefield, from)) + SightHeights.Eye;
         var platform = Elevation.Of(battlefield, from).PlatformId;
@@ -1705,7 +1698,7 @@ internal static class Board
         }
         // An oval base (U220) points along each leg, and may leave the enemy's 1" by turning at the start of one.
         var body = BodyOf(state, mover)!;
-        var ways = body.IsOval ? Headings.ForLegs(ScenarioOf(state)!.Battlefield, body, [start, .. path], [.. OnTable(state).Where(m => m.Seat != mover.Seat).Select(m => BodyOf(state, m)!)]) : [];
+        var ways = body.IsOval ? Headings.ForLegs(ScenarioOf(state)!.Battlefield, body, path.Prepend(start).ToArray(), [.. OnTable(state).Where(m => m.Seat != mover.Seat).Select(m => BodyOf(state, m)!)]) : [];
         var near = !body.IsOval || Measure.IsWithin(body, other, EngagementRange);
         bool WithinOn(int leg, Point2 p) => Measure.IsWithin(BodyAt(state, mover, p)! with { Spine = body.IsOval ? ways[leg] : null }, other, EngagementRange);
         var previous = start;

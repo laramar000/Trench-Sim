@@ -176,7 +176,7 @@ public sealed class Bot(Random rng)
         var seat = NextDeployer(state);
         var model = state.Models.First(m => m.Seat == seat && !m.Deployed && Rules.Core.Scenarios.Reinforcements.MayDeploy(state, m));
         var zone = scenario.Battlefield.Zone(state.SeatFor(seat).ZoneId!)!.Area.Bounds;
-        var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius.Thousandths;
+        var radius = state.Setup.ProfileOf(model.Id)!.SideRadius.Thousandths;
         var lowX = zone.Min.X.Thousandths + radius;
         var highX = zone.Max.X.Thousandths - radius;
         var lowY = zone.Min.Y.Thousandths + radius;
@@ -677,7 +677,7 @@ public sealed class Bot(Random rng)
             var width = scenario.Battlefield.Width;
             if (Rules.Core.Scenarios.ArmouredTrain.CarriedBy(state, model.Id) is not null)
             {
-                var radius = state.Setup.ProfileOf(model.Id)!.BaseRadius;
+                var radius = state.Setup.ProfileOf(model.Id)!.SideRadius;
                 return new Point2(at.X.Thousandths * 2 < width.Thousandths ? radius : width - radius, at.Y);
             }
             var trainGoals = (state.Train?.Loose.Select(c => c.At) ?? []).Concat(Rules.Core.Scenarios.ArmouredTrain.Wagons(state)
@@ -792,7 +792,7 @@ public sealed class Bot(Random rng)
         var field = Rules.Core.TurnSequence.MoveTable(state, model.Id)!;
         bool Legal(ImmutableArray<Point2> path) => Movement.CheckPath(field, body, path, allowance, others).IsLegal;
         // A gap to the next top (U198): half the time it jumps.
-        var jumps = JumpPaths(scenario.Battlefield, from, profile.BaseRadius).Where(path => Movement.CheckPath(field, body, path, allowance, others, sideClimb: true).IsLegal).ToList();
+        var jumps = JumpPaths(scenario.Battlefield, from, profile.FarRadius).Where(path => Movement.CheckPath(field, body, path, allowance, others, sideClimb: true).IsLegal).ToList();
         if (jumps.Count > 0 && rng.Next(100) < 50)
         {
             return jumps;
@@ -809,7 +809,7 @@ public sealed class Bot(Random rng)
         // On The High Ground (U174) the towers are the Objectives, so three times in four.
         if (scenario.Battlefield.Terrain.Any(t => t.IsTower) && Rules.Core.Scenarios.ArmouredTrain.CarriedBy(state, model.Id) is null && rng.Next(100) < (Rules.Core.Scenarios.HighGround.Is(state.Setup) ? 75 : 50))
         {
-            var climbs = ClimbPaths(scenario.Battlefield, from, profile.BaseRadius).ToList();
+            var climbs = ClimbPaths(scenario.Battlefield, from, profile.FarRadius).ToList();
             var ladder = climbs.Count > 0 ? climbs[0][0] : goal;
             return climbs.Where(path => Movement.CheckPath(field, body, path, allowance, others, sideClimb: true).IsLegal).Take(3)
                 .Concat(candidates.OrderBy(path => Distance2(path[^1], ladder)).Where(Legal).Take(3))

@@ -33,8 +33,9 @@ public sealed record ReadyModel(
     bool HasMeleeWeapon,
     int MeleeInjuryModifier)
 {
-    // U195: the short side of an oval base played as a round one, in whole millimetres (0: a round base).
+    // U220: the short and long sides of an oval base, in whole millimetres (0: a round base).
     public int BaseShortMm { get; init; }
+    public int BaseLongMm { get; init; }
 
     // Roster stage R1: the model's Ranged and Melee Characteristics and its weapons' DICE and INJURY DICE.
     public int RangedDice { get; init; }
@@ -360,6 +361,7 @@ public sealed record MatchReady(
                     if (m.BaseShortMm > 0)
                     {
                         w.WriteNumber("baseShortMm", m.BaseShortMm);
+                        w.WriteNumber("baseLongMm", m.BaseLongMm);
                     }
                     w.WriteString("rangeInches", m.RangeInches.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     w.WriteNumber("weaponInjuryModifier", m.RangedInjuryModifier);
@@ -706,7 +708,8 @@ public static class MatchReadiness
         "battlefield-title", "field-hospital", "hallowed-reliquary", "knighthood", "resurrection-engine", "salvage-golem", "the-black-codex",
     };
 
-    // U170: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm).
+    // U170, U220: the diameter, in whole millimetres rounded down, of the round base with the oval's area (30 x 60 mm: 42 mm):
+    // how big the oval base counts for the rules that go by the size of a base.
     public static int OvalAsRoundMm(int width, int length) => (int)Math.Floor(Math.Sqrt((double)width * length));
     public const int MaxRangeInches = 60;
     public const int MaxModifier = 3;
@@ -737,11 +740,6 @@ public static class MatchReadiness
             var name = model.Name ?? entry.Name;
             var problems = refused.Count;
 
-            // U170: the rules give no way to measure an oval base; the engine plays it as the round base of the same area.
-            if (entry.BaseLengthMm is { } ovalLength)
-            {
-                without.Add($"{who}: its {entry.BaseWidthMm}x{ovalLength} mm oval base, played as a round {OvalAsRoundMm(entry.BaseWidthMm, ovalLength)} mm base of the same area; openings use its short side (U170, U195)");
-            }
             if (entry.BaseWidthMm > MaxBaseMm || entry.MovementInches > MaxMovementInches)
             {
                 refused.Add($"{who}: its base or Movement is beyond what the engine allows");
@@ -1150,6 +1148,7 @@ public static class MatchReadiness
                 armour, melee is not null, Clamp(melee?.InjuryModifier ?? 0))
             {
                 BaseShortMm = entry.BaseLengthMm is { } longSide ? Math.Min(entry.BaseWidthMm, longSide) : 0,
+                BaseLongMm = entry.BaseLengthMm is { } otherSide ? Math.Max(entry.BaseWidthMm, otherSide) : 0,
                 RangedDice = Dice(entry.Ranged is { } r ? r + rangedBonus : 0, who, "Ranged", without),
                 MeleeDice = Dice(entry.Melee is { } me ? me + meleeBonus : 0, who, "Melee", without),
                 RangedWeaponDice = Dice((ranged?.Dice ?? 0) + (ammoFirst?.Dice ?? 0), who, $"{ranged?.Name}'s DICE", without),

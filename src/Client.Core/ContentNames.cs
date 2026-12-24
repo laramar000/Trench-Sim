@@ -238,6 +238,7 @@ public sealed class ContentNames
                         melee.ValueKind == JsonValueKind.Number ? melee.GetInt32() : 0)
                     {
                         NarrowRadius = m.TryGetProperty("baseShortMm", out var shortMm) ? Length.FromThousandths(Length.FromMillimetres(shortMm.GetInt32()).Thousandths / 2) : null,
+                        LongRadius = m.TryGetProperty("baseLongMm", out var longMm) ? Length.FromThousandths(Length.FromMillimetres(longMm.GetInt32()).Thousandths / 2) : null,
                         RangedAlsoMelee = m.TryGetProperty("rangedAlsoMelee", out var also) && also.GetBoolean(),
                         RangedDice = Dice(m, "rangedDice"),
                         MeleeDice = Dice(m, "meleeDice"),
