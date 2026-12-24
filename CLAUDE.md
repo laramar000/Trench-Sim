@@ -77,6 +77,7 @@ once.** Do not leave Vite servers running.
 | `campaign-check` | a whole campaign with real clicks |
 | `random-map-check` | random battlefields, hot-seat and online (first `dotnet build src/Match.Server -c Release`) |
 | `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
+| `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`); page checks take `PORT` |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
 | `release-check` | takes the folder made by `node web/scripts/release.mjs` |
 
