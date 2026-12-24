@@ -330,3 +330,6 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   Alchemist without an element, a gun on a model whose Ranged is "-" and a second type of grenade are refused now;
   everything else a match leaves out is named under "played without". Tests: `PerkTests`, `RiteTests`, `HarderKitTests`,
   `MatchReadinessTests`.
+- The rest of the battlekit and abilities the repo has the rules of (done 2026-12-24, U208-U234): `Rules.Core.State.Gear`,
+  played by `GearRules`; their names travel in the same `perks` list. What is left is in `docs/known-gaps.md`. Tests:
+  `GearTests`, `GearPieceTests`, `GluttonyTests`, `AbilityActionTests`, `GearSoakTests`.
