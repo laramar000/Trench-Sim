@@ -76,7 +76,7 @@ const WAYS = {
   /** A long gun at the ready: the butt under the arm, the muzzle ahead and a little down. */
   rifle: { chest: [5, -24, 0], head: [1, 22, 0], hand: [null, { at: [-0.14, -0.52, 0.42], way: [-0.24, -0.2, 1] }] },
   /** A heavy gun carried and fired from the hip. */
-  hip: { chest: [2, -14, 0], head: [0, 13, 0], hand: [null, { at: [0.02, -0.72, 0.3], way: [-0.16, -0.05, 1] }] },
+  hip: { chest: [3, -30, 0], head: [0, 27, 0], hand: [null, { at: [0.12, -0.66, 0.34], way: [-0.3, -0.08, 1] }] },
   tube: { chest: [2, -14, 0], head: [2, 12, 0], hand: [null, { at: [-0.05, -0.22, 0.42], way: [-0.04, 0.12, 1] }] },
   pistol: { chest: [3, -8, 0], head: [2, 8, 0], hand: [free, level] },
   pair: { chest: [3, -8, 0], head: [2, 8, 0], hand: [second, level] },

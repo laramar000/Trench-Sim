@@ -162,7 +162,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   };
   const pole = (i: Side, to: THREE.Vector3) => POLES.map((p, k) => ({ v: V(p[0] * out(i), p[1], p[2]), cost: buried(i, to, V(p[0] * out(i), p[1], p[2])) + k * 0.3 })).reduce((a, b) => (b.cost < a.cost ? b : a));
   // (The foot of a long haft goes by the body, not into it.)
-  const tail = (): number => { const w = placed[0], g = w && armoury.get(w.model)?.geometry; if (!g || stance.sculpted) return 0; if (!g.boundingBox) g.computeBoundingBox(); const end = g.boundingBox!.min.z * metre; return [0.4, 0.6, 0.8, 1].filter((k) => within(V(0, 0, end * k).applyQuaternion(w.q).add(w.at), 0.06)).length * 0.6; };
+  const tail = (): number => { const w = placed[0], g = w && armoury.get(w.model)?.geometry; if (!g || stance.sculpted) return 0; if (!g.boundingBox) g.computeBoundingBox(); const end = g.boundingBox!.min.z * metre; return [0.4, 0.6, 0.8, 1].filter((k) => within(V(0, 0, end * k).applyQuaternion(w.q).add(w.at), 0.06)).length * 0.6 + (KIND(w.model) === 'hip' ? [0, 0.08, 0.16, 0.24].filter((z) => within(V(0, 0, z * metre).applyQuaternion(w.q).add(w.at), 0.05)).length : 0); };
   const bends = () => ([0, 1] as Side[]).map((i) => pole(i, reaches(i))), far = (i: Side) => reaches(i).distanceTo(arms[i].shoulder) / (arms[i].l1 + arms[i].l2), cost = (b: { cost: number }[]) => b[0].cost + b[1].cost + 60 * Math.max(0, far(0) - 0.97) + tail();
   let bend = bends();
   const both = placed.length === 1 && !stance.sculpted && !fists[0] && armoury.get(placed[0].model)?.userData.off;
@@ -170,7 +170,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const w = placed[0], start = w.at.clone(), q = w.q.clone(), L = arms[1].l1 + arms[1].l2;
     const put = (across: number, ahead: number, tilt: number) => { w.at.copy(start).add(V(across * L, 0, ahead * L)); w.q.copy(turn(tilt).multiply(q)); fists[1]!.copy(w.at); };
     let best = { cost: cost(bend), across: 0, ahead: 0, tilt: 0, bend };
-    for (const tilt of KIND(w.model) === 'polearm' || KIND(w.model) === 'greataxe' || KIND(w.model) === 'maul' || KIND(w.model) === 'greatsword' ? [0, -12, -24] : [0]) for (const across of [0, 0.08, 0.16, 0.24]) for (let ahead = -0.3; ahead < 0.41; ahead += 0.05) {
+    for (const tilt of KIND(w.model) === 'polearm' || KIND(w.model) === 'greataxe' || KIND(w.model) === 'maul' || KIND(w.model) === 'greatsword' ? [0, -12, -24] : [0]) for (const across of [0, 0.08, 0.16, 0.24, -0.1, -0.2]) for (let ahead = -0.3; ahead < 0.41; ahead += 0.05) {
       const move = 2 * Math.hypot(across, ahead) - tilt / 60; put(across, ahead, tilt);
       if (move >= best.cost || far(1) > 0.97) continue;
       const now = bends(), sum = cost(now) + move;
