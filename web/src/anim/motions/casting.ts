@@ -1,5 +1,5 @@
-import type { Motion } from '../motion';
-import { swing } from '../clips';
+import { low, type Motion } from '../motion';
+import { swing } from '../clips/strike';
 
 // Spells and prayers.
 
@@ -7,5 +7,5 @@ import { swing } from '../clips';
  *  hands stands as it is. */
 export const conjure: Motion = {
   layer: 'act', times: { full: 0.4, land: 0.8, lead: 0.32, tail: 0.4 },
-  lay: (m, f) => (under, body) => (body.gun ? under : swing(under, body.clip('shoot'), m, f.t, 1 - (f.walk?.weight ?? 0))),
+  lay: (m, f) => (under, body) => (body.gun ? under : swing(under, body.clip('shoot'), m, f.t, low(f))),
 };

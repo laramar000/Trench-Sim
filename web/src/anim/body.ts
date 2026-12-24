@@ -6,7 +6,10 @@ import { Q, RAD, V, arc, clamp01, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
-import { aimSide, aimed, blow, breathe, hasGun, lob, lobSide, type Build } from './clips';
+import { aimSide, hasGun, lobSide, type Build } from './clips/build';
+import { aimed, lob } from './clips/shoot';
+import { blow } from './clips/strike';
+import { breathe } from './clips/walk';
 
 // A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
 // IK), so a two-handed weapon stays in both hands whatever pose the figure was sculpted in. It knows nothing of beats or

@@ -1,6 +1,6 @@
 import type { Point } from './maths';
 import type { Lay } from './body';
-import type { Walk } from './clips';
+import type { Walk } from './clips/walk';
 import type { Live, Unit } from './types';
 
 // The contract of a motion: one thing a model does for a while. Motions are registered by name (motions/index.ts), started by
@@ -60,6 +60,9 @@ export interface Stage {
 /** -1 before the beat, 0 during it, 1 after; and how far through it is. */
 export const when = (m: Playing, t: number): -1 | 0 | 1 => (t < m.beat.t0 ? -1 : t < m.beat.t1 ? 0 : 1);
 export const through = (m: Playing, t: number): number => Math.min(1, Math.max(0, (t - m.beat.t0) / Math.max(m.beat.seconds, 1e-6)));
+
+/** How far an act may take the hips and legs: over legs that still walk only the upper body takes aim or winds up. */
+export const low = (f: Frame): number => 1 - (f.walk?.weight ?? 0);
 
 /** The way from where the model is to another model or a point; null when neither is there. */
 export function toward(f: Frame, stage: Stage, other: string | null, at: Point | null): (Point & { far: number }) | null {

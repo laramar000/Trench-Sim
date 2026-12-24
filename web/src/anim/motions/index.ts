@@ -1,7 +1,8 @@
 import type { Motion } from '../motion';
 import { brace, digIn, rally, reach } from './actions';
-import { flame, kick, lunge, shoot, strike, throws } from './attacks';
 import { conjure } from './casting';
+import { lunge, strike } from './melee';
+import { flame, kick, shoot, throws } from './ranged';
 import { flinch } from './reactions';
 import { fall, lieStill, rise } from './states';
 import { face, lean, travel } from './travel';

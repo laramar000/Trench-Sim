@@ -1,6 +1,6 @@
 import { lerpAngle, pointAlong, smooth, wayLength } from '../maths';
 import { through, toward, when, type Motion } from '../motion';
-import { stride } from '../clips';
+import { stride } from '../clips/walk';
 import { mix } from '../pose';
 
 // Getting about: along a path, round to face something, leaning into a charge.
