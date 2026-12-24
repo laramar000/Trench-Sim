@@ -390,9 +390,15 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 if (!line.Fx.Any && line.Changes.Count == 0 && line.Wounded.Count == 0 && line.Stage.FirstOrDefault(c => StageCues.HoldOf(c.Act) > 0) is { } cue)
                 {
                     var hold = StageCues.HoldOf(cue.Act);
-                    beats.Add(new(line.Seq, BeatKind.Act, t, hold, cue.Model, cue.Other, true));
-                    cues.Add(new(line, t));
-                    t += hold;
+                    var go = StageCues.Faces(cue.Act) && cue.Other is { } faces && faces != cue.Model ? Turn(line.Seq, cue.Model, faces, t, true) : t;
+                    beats.Add(new(line.Seq, BeatKind.Act, go, hold, cue.Model, cue.Other, true, From: cue.From, At: cue.To));
+                    if (cue.To is { } to)
+                    {
+                        reached[cue.Model] = to;
+                        faced.Remove(cue.Model);
+                    }
+                    cues.Add(new(line, go));
+                    t = go + hold;
                     continue;
                 }
                 // Stage A4: an attack at a point: the attacker turns to it, then fires (flash and tracer) or throws.

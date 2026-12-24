@@ -26,6 +26,8 @@ public static class Motions
         ChargeCarriedOn c => new(c.Model, Cut(c.Model, c.Path, after), c.Target),
         RetreatResolved { Moved: true } r => new(r.Model, Cut(r.Model, r.Path, after)),
         RiteUsed { At: { } at } r => new(r.Model, [TablePoint.Of(at)]),
+        RallyMoved r when r.At != r.From => new(r.Model, [TablePoint.Of(r.At)]),
+        ClawMoved c when c.At != c.From => new(c.Model, [TablePoint.Of(c.At)]),
         MoveResumed { Path.IsEmpty: false } g => new(g.Model, [.. g.Path.Select(TablePoint.Of)]),
         _ => null,
     };
