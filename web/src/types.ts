@@ -19,7 +19,7 @@ export interface Scene {
   mines: (Point & { radius: number; known: string })[]; craters: (Point & { radius: number; depth: number })[];
   gasClouds: (Point & { reach: number })[]; caches: (Point & { destroyed: boolean })[]; relics: Point[]; samples: (Point & { count: number; carried: boolean; crate?: boolean })[];
   dragon: (Point & { radius: number; down: boolean; markers: number; undying: number }) | null;
-  shrines: (Point & { radius: number; seat: string })[]; links: { one: string; two: string }[];
+  shrines: (Point & { radius: number; seat: string; mark: string; height: number })[]; links: { one: string; two: string }[];
 }
 
 // The match screen (Client.Core PlayScreen, serialised by Web.Host): everything a screen shows, and nothing decided here.

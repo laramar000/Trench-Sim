@@ -682,7 +682,7 @@ public static class PerkRules
             RollStage.DashRoll => RollParts(next, p.Actor, plain: false).Concat(DashParts(next, p.Actor)),
             RollStage.SelfRoll when RiteRules.Penalty(next, p.SelfAction, p.Target) is > 0 and var harder => RollParts(next, p.Actor, plain: true).Append(new("a base of 40 mm or larger", -harder)),
             RollStage.ClimbRoll or RollStage.DiveRoll or RollStage.HatredRoll or RollStage.TreatRoll or RollStage.GearRoll or RollStage.SelfRoll => RollParts(next, p.Actor, plain: true),
-            RollStage.InjuryRoll when p.Target is { } target && !(p.Martyrdom && target == p.Actor) => InjuryParts(next, p.Actor, target, p.Kind, p.Martyrdom && !p.Gut ? null : Reducer.AttackProfile(next, p)),
+            RollStage.InjuryRoll when p.Target is { } target && !p.Wears(target) => InjuryParts(next, p.Actor, target, p.Kind, p.Martyrdom && !p.Gut ? null : Reducer.AttackProfile(next, p)),
             _ => null,
         };
         var sum = dice?.Sum(d => d.Value) ?? 0;

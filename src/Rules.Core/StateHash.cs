@@ -155,6 +155,19 @@ public static class StateHash
         {
             Line(sb, "gearAsked", string.Join(";", state.GearAsked.Select(c => $"{c.Model.Value}:{c.What}")));
         }
+        if (!state.SetPieces.IsEmpty)
+        {
+            Line(sb, "setPieces", string.Join(";", state.SetPieces.Select(p => $"{p.Id}:{p.Seat}:{Point(p.At)}")));
+        }
+        // Where the charges are is one player's secret until they go off: only whose they are is hashed.
+        if (!state.Planted.IsEmpty)
+        {
+            Line(sb, "planted", string.Join(";", state.Planted.Select(p => p.Owner.Value)));
+        }
+        if (!state.Razed.IsEmpty)
+        {
+            Line(sb, "razed", string.Join(";", state.Razed));
+        }
         if (state.InProgress is { Gear: not Gear.None and var testing })
         {
             Line(sb, "gearRoll", testing);

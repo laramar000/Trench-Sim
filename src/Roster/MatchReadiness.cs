@@ -638,6 +638,7 @@ public static class MatchReadiness
     {
         ["torture-instrument"] = "Torture",
         ["sarcophagus-mine"] = "TriggerMine",
+        ["wall-shard-kalkan"] = "Shove",
     };
 
     private static readonly Dictionary<string, string[]> KitPerks = new(StringComparer.Ordinal)
@@ -660,6 +661,7 @@ public static class MatchReadiness
         ["vivisector"] = ["Vivisects"],
         ["plague-shield"] = ["PlagueShield"],
         ["tarnished-armour"] = ["Tarnished"],
+        ["wall-shard-kalkan"] = ["Kalkan"],
     };
 
     // Armour that sets the model's Movement or base.
@@ -1751,7 +1753,9 @@ public static class MatchReadiness
         ["chalice-of-rot"] = new(),
         ["bestial-skin-cloak"] = new(Perks: ["BeastCloak"]),
         ["book-of-battle-prayers"] = new(Rite: "SpeakBlessing", Perks: ["NoDash"]),
-        ["golden-calf-altar"] = new(Perks: ["AltarBearer"], Unplayed: "set down on its own"),
+        ["golden-calf-altar"] = new(Rite: "PlaceAltar", Perks: ["AltarBearer", "Altar"]),
+        ["winged-barricade"] = new(Rite: "SetBarricade", Perks: ["Barricade"]),
+        ["explosive-charges"] = new(Rite: "Detonate", Perks: ["Charges"]),
         ["wind-amulet"] = new(Rite: "WindAmulet"),
         ["banner-of-desert-wind"] = new(Perks: ["DesertWind"]),
         ["smokescreen"] = new(Perks: ["Smokescreen"]),

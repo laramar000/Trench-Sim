@@ -15,6 +15,9 @@ public static class GearWords
         Gear.Parasites => "Parasite Grenades",
         Gear.MountainBow => "Bow of the Mountain",
         Gear.PlagueShield => "Plague Shield",
+        Gear.Barricade => "Winged Barricade",
+        Gear.Altar => "Golden Calf Altar",
+        Gear.Charges => "Explosive Charges",
         _ => what.ToString(),
     };
 
@@ -43,6 +46,8 @@ public static class GearWords
     {
         Gear.IronMaiden => $"shuts {e.Target} in its Iron Maiden: IGNORE ARMOUR, and 1 SIN MARKER for each Success with it",
         Gear.Parasites => $"moves {e.Moved} from {e.From} to {e.At} (Parasite Grenades)",
+        Gear.Barricade or Gear.Altar => $"sets up its {Name(e.What)} at {e.At}",
+        Gear.Charges => e.Terrain is { } piece ? $"plants its Explosive Charges in {piece}" : "secretly plants its Explosive Charges",
         Gear.MountainBow => $"appears at {e.At} beside its target (Bow of the Mountain)",
         _ => $"uses {Name(e.What)}{(e.Target is { } t ? $" on {t}" : "")}",
     };
@@ -52,6 +57,8 @@ public static class GearWords
     {
         Gear.IronMaiden => "shut a Wretched in the Iron Maiden (it leaves the warband), or keep it",
         Gear.Parasites => "move the model it hit up to 3\" in a straight line, or leave it",
+        Gear.Barricade or Gear.Altar => $"set up the {Name(what)}, or not",
+        Gear.Charges => "plant the Explosive Charges in a terrain piece, or not",
         Gear.MountainBow => "redeploy the archer within 1\" of the model it hit, or stay",
         _ => $"use {Name(what)}, or not",
     };
@@ -62,6 +69,9 @@ public static class GearWords
         Gear.IronMaiden => "Crush",
         Gear.Parasites => "Move it",
         Gear.MountainBow => "Leap",
+        Gear.Barricade => "Barricade",
+        Gear.Altar => "Altar",
+        Gear.Charges => "Charges in",
         _ => Name(what),
     };
 
@@ -76,7 +86,25 @@ public static class GearWords
     public static string Tip(Gear what, string target) => what switch
     {
         Gear.IronMaiden => $"{target} is removed from the warband; the flail gains IGNORE ARMOUR and gives 1 SIN MARKER for each Success with it.",
+        Gear.Charges => "Only you know which. Set off in this model's activation: SHRAPNEL on every model on or touching the piece, which is removed.",
         _ => "",
+    };
+
+    // What UseRite did with battlekit, after the model's name; its button and tip.
+    public static string? Rite(RiteUsed e) => e.Rite switch
+    {
+        Rites.PlaceAltar => "sets down its Golden Calf Altar",
+        Rites.Detonate => $"sets off its Explosive Charges: {e.Terrain} is brought down",
+        Rites.Shove => $"pushes {e.Target} to {e.Pushed}{(e.Slammed ? ", into the terrain behind it" : "")}",
+        _ => null,
+    };
+
+    public static (string Label, string Tip)? RiteButton(Rites rite) => rite switch
+    {
+        Rites.PlaceAltar => ("Place Altar", "It stands on its own within 1\"; the ground within 3\" of it stays Difficult for enemies."),
+        Rites.Detonate => ("Set off charges", "SHRAPNEL on every model on or touching the piece, which is removed."),
+        Rites.Shove => ("Push", "Its Move: straight into that enemy, which is driven on as far as its Movement goes; an Injury Roll if terrain stops it."),
+        _ => null,
     };
 
     // The ACTIONs that battlekit and abilities give: name, verb in the log, the roll's two verdicts and the button's tip.
@@ -86,6 +114,7 @@ public static class GearWords
     {
         SelfActionKind.Torture => new("Torture", "TORTURES", "TAKEN DOWN", "ENDURES", "Success Roll instead of a Fight: it is taken Down and this model gains 1 Sin Marker."),
         SelfActionKind.TriggerMine => new("Trigger Mine", "TRIGGERS ITS MINE", "DETONATES", "MISFIRES", "Risky roll at +1 DICE: a SHRAPNEL hit on every model within 3\" it can see; this model goes Out of Action."),
+        SelfActionKind.SetBarricade => new("Combat Deployment", "SETS UP ITS BARRICADE", "READY", "FAILS", "Risky roll at +2 DICE: its Winged Barricade is set up within 1\"."),
         _ => null,
     };
 
@@ -93,6 +122,7 @@ public static class GearWords
     public static string? Done(SelfActionRolled rolled) => rolled.Action switch
     {
         SelfActionKind.Torture => $"{rolled.Target} is taken Down; {rolled.Model} gains 1 Sin Marker",
+        SelfActionKind.SetBarricade => "the barricade goes up",
         SelfActionKind.TriggerMine => "the Sarcophagus Mine detonates",
         _ => null,
     };

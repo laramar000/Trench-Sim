@@ -16,4 +16,7 @@ public sealed record GearUsed(ModelId Model, Gear What, bool Use) : GameEvent
     public string? Terrain { get; init; }
     public ModelId? Moved { get; init; }
     public Point2? From { get; init; }
+
+    // Only that seat is told the Terrain (Explosive Charges, U218): the other's copy has none.
+    public Seat? Only { get; init; }
 }

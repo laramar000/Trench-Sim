@@ -753,7 +753,7 @@ public static partial class TurnSequence
                 ExecuteShootCloud(run, c, dice);
                 break;
             case UseRite c:
-                run.Emit(new RiteUsed(c.Model, c.Rite) { Target = c.Target });
+                run.Emit(GearRules.UseOf(run.State, c.Model, c.Rite, c.Target));
                 if (c.Rite == Rites.HoldFire)
                 {
                     run.Emit(new ActivationEnded(c.Model, ActivationEndReason.Spell));

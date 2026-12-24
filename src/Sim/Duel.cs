@@ -69,6 +69,10 @@ public static class Duel
         ArgumentNullException.ThrowIfNull(state);
         var other = state.SeatFor(seat.Opponent()) with { Priority = null, Marks = default, Asset = null };
         var seen = seat == Seat.One ? state with { Two = other } : state with { One = other };
+        if (state.Planted.Any(p => state.FindModel(p.Owner)!.Seat != seat))
+        {
+            seen = seen with { Planted = [.. seen.Planted.Select(p => state.FindModel(p.Owner)!.Seat == seat ? p : p with { Terrain = null })] };
+        }
         return state.Attacker == seat ? seen with { Duds = [], DudsKnown = false } : seen;
     }
 }

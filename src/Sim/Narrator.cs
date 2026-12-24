@@ -212,7 +212,7 @@ public static class Narrator
         Rites.HoldFire => $"calls Hold Your Fire!: {used.Target} must activate next",
         Rites.Overdrive => "makes ready to fire its weapon harder",
         Rites.SelfSacrifice => "takes 1 Blood Marker to infect the model it hit",
-        _ => "fires up its Holy Diesel Engine",
+        _ => Rules.Core.GearWords.Rite(used) ?? "fires up its Holy Diesel Engine",
     };
 
     private static string SelfActionResult(SelfActionRolled rolled) => rolled.Action switch

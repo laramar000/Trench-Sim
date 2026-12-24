@@ -1118,13 +1118,13 @@ public class MatchReadinessTests
         Assert.Empty(medic.Refused);
         Assert.True(Loaded(medic).Perks.HasFlag(Perks.Watchful));
         // A piece's own rule the engine does not play is named.
-        Assert.Contains(Of("pilgrims", "castigator", "gas-censer").MatchCheck().PlayedWithout, w => w.Contains("Gas Censer's own rule", StringComparison.Ordinal));
+        Assert.Contains(Of("sultanate", "yuzbasi", "masterwork-jezzail").MatchCheck().PlayedWithout, w => w.Contains("Masterwork Jezzail's own rule", StringComparison.Ordinal));
     }
 
     // Rules 1.1 (U204): battlekit that was refused is played, through a perk or an ACTION of its own.
     [Theory]
     [InlineData("heretics", "heretic-priest", "wind-amulet", Perks.None, Rites.WindAmulet)]
-    [InlineData("heretics", "heretic-priest", "golden-calf-altar", Perks.AltarBearer, Rites.None)]
+    [InlineData("heretics", "heretic-priest", "golden-calf-altar", Perks.AltarBearer, Rites.PlaceAltar)]
     [InlineData("heretics", "heretic-priest", "smokescreen", Perks.Smokescreen, Rites.None)]
     [InlineData("heretics", "heretic-priest", "book-of-battle-prayers", Perks.NoDash, Rites.SpeakBlessing)]
     [InlineData("heretics", "heretic-priest", "homunculus-bird", Perks.BirdWarded, Rites.None)]

@@ -325,8 +325,13 @@ public static class Reducer
     // Rules 1.1 (U204): battlekit or an ability used with no roll.
     private static MatchState OnRiteUsed(MatchState state, RiteUsed e)
     {
+        // Explosive Charges the other player planted (U218): a view learns where as they go off.
+        if (e is { Rite: Rites.Detonate, Terrain: { } piece } && GearRules.ChargesOf(state, e.Model) is { Terrain: null })
+        {
+            state = state with { Planted = [.. state.Planted.Select(p => p.Owner == e.Model ? p with { Terrain = piece } : p)] };
+        }
         var model = Active(state, e.Model, "That ACTION");
-        Require(state.InProgress is null && state.Retreat is null && RiteRules.Has(state, e.Model, e.Rite) && RiteRules.UseRefusal(state, model, e.Rite, e.Target) is null, "That cannot be used now.");
+        Require(state.InProgress is null && state.Retreat is null && RiteRules.Has(state, e.Model, e.Rite) && RiteRules.UseRefusal(state, model, e.Rite, e.Target) is null && GearRules.Fits(state, e), "That cannot be used now.");
         return RiteRules.Use(state, e);
     }
 
@@ -880,6 +885,7 @@ public static class Reducer
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
             GearUsed { Moved: { } m, At: { } at } => (m, ImmutableArray.Create(at)),
+            RiteUsed { At: { } shoved } r => (r.Model, ImmutableArray.Create(shoved)),
             ModelVanished v => (v.Model, ImmutableArray.Create(v.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
@@ -935,7 +941,8 @@ public static class Reducer
         progress.Martyrdom ? OwnAttackProfile(state, progress) : PerkRules.Situational(state, progress, OwnAttackProfile(state, progress));
 
     internal static ModelProfile OwnAttackProfile(MatchState state, RollInProgress progress) => progress.Martyrdom
-        ? progress.Gut
+        ? GearRules.Bare(state, progress) is { } bare ? bare
+        : progress.Gut
             // Rules 1.1 (U156): a Bursting Gut's hits are GAS and place INFECTION MARKERS (its 3" reach as the "range").
             ? new ModelProfile(state.Setup!.ProfileOf(progress.Actor)!.Movement, state.Setup.ProfileOf(progress.Actor)!.BaseRadius, Length.FromInches(3))
                 { RangedWeaponKeywords = WeaponKeywords.Gas | WeaponKeywords.Infection }
@@ -1012,7 +1019,7 @@ public static class Reducer
 
     // Rules 1.1 (U162): the bearer of a Bursting Gut or a Minehelm has no Injury Roll: it is taken Out of Action (GutSpent).
     internal static bool BearerTakenOut(MatchState state, RollInProgress progress) =>
-        progress.Gut || progress.Martyrdom && (state.Setup!.ProfileOf(progress.Actor)!.Minehelm || GearRules.Has(state, progress.Actor, Gear.Sarcophagus));
+        progress.Gut || progress.Martyrdom && progress.Gear == Gear.None && (state.Setup!.ProfileOf(progress.Actor)!.Minehelm || GearRules.Has(state, progress.Actor, Gear.Sarcophagus));
 
     // Why the model cannot trigger its Martyrdom Device now (Decide's check, in the rules' words), or null.
     internal static string? MartyrdomRefusal(MatchState state, ModelState model) =>
@@ -2418,6 +2425,7 @@ public static class Reducer
             TimeSplit t => (t.Model, ImmutableArray.Create(t.At)),
             ClawMoved c => (c.Model, ImmutableArray.Create(c.At)),
             GearUsed { Moved: { } m, At: { } at } => (m, ImmutableArray.Create(at)),
+            RiteUsed { At: { } shoved } r => (r.Model, ImmutableArray.Create(shoved)),
             ModelVanished v => (v.Model, ImmutableArray.Create(v.At)),
             _ => ((ModelId?)null, ImmutableArray<Point2>.Empty),
         };
@@ -3143,6 +3151,7 @@ public static class Reducer
         TimeSlipped t => t.Model,
         ClawMoved c => c.Model,
         GearUsed { Moved: { } m } => m,
+        RiteUsed { At: not null } r => r.Model,
         ModelVanished v => v.Model,
         PuppetMoved p => p.Model,
         RallyMoved r => r.Model,
@@ -3809,7 +3818,7 @@ public static class Reducer
 
     // The next model a blast hit: its Injury Roll, with a Critical Success's extra dice only for the model the attack
     // was aimed at (p. 53), friendly fire for the attacker's own models (no markers spent on them, U52).
-    private static RollInProgress NextBlastRoll(MatchState state, RollInProgress progress, ImmutableArray<ModelId> queue)
+    internal static RollInProgress NextBlastRoll(MatchState state, RollInProgress progress, ImmutableArray<ModelId> queue)
     {
         var victim = queue[0];
         if (progress.Martyrdom)
@@ -3817,7 +3826,7 @@ public static class Reducer
             // Roster stage R5j (U115): +1 INJURY DICE within 1" and the INJURY DICE the target takes (Holy Smoke); the
             // bearer's own roll is always 4D6 added together.
             // Rules 1.1 (U156): a Bursting Gut's hits have -1 INJURY DICE; its bearer has no roll (GutSpent).
-            var (more, fewer) = victim == progress.Actor ? (0, 0)
+            var (more, fewer) = progress.Wears(victim) ? (0, 0)
                 : AttackDice.With(progress.MartyrClose.Contains(victim) ? MartyrCloseDice(state, progress.Actor, victim) : 0, progress.Gut ? 1 : 0, AttackDice.TakenDice(state.Setup!.ProfileOf(victim)!, progress.Gut ? WeaponKeywords.Gas : WeaponKeywords.None));
             return progress with
             {
@@ -3860,7 +3869,7 @@ public static class Reducer
         // Roster stage R5 (U104): a DEADLY weapon's Injury Rolls keep three dice, every other one two; a Martyrdom Device's
         // bearer rolls 4D6 added together (U115); a Bloodbath Roll keeps one more (U123).
         Require(e.Injury.Dice.Kept.Count == InjuryRoll.KeptFor((profile.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0,
-                progress.Martyrdom && target.Id == attacker.Id, progress.Bloodbath, profile.AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Tortures)),
+                progress.Wears(target.Id), progress.Bloodbath, profile.AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Tortures)),
             "A DEADLY weapon's Injury Roll is 3D6, any other is 2D6; a Martyrdom Device's bearer rolls 4D6; a Bloodbath Roll keeps one more.");
 
         // Roster stage R4a: SHRAPNEL, GAS and FIRE put extra BLOOD MARKERS on the target (U101).
@@ -4185,7 +4194,9 @@ public static class Reducer
         Require(state.Pending is { Kind: DecisionKind.Gear } pending && GearRules.Asked(state) is { } choice && choice.Model == e.Model && choice.What == e.What
             && state.FindModel(e.Model)!.Seat == pending.Seat, "No battlekit asks that.");
         var asked = GearRules.Asked(state)!;
-        Require(!e.Use || GearRules.Refusal(state, asked, new(e.At, e.Target, e.Terrain)) is null, "It cannot be used so.");
+        // Explosive Charges as the other player sees them planted (U218): not where.
+        var kept = e is { Use: true, What: Gear.Charges, Terrain: null };
+        Require(!e.Use || kept || GearRules.Refusal(state, asked, new(e.At, e.Target, e.Terrain)) is null, "It cannot be used so.");
         Require(e == GearRules.Answered(state, asked, e.Use ? new(e.At, e.Target, e.Terrain) : null), "The event must say what the answer does.");
         return GearRules.Used(state with { Pending = null, GearChoices = state.GearChoices.RemoveAt(0) }, asked, e);
     }

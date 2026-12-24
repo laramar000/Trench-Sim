@@ -770,7 +770,7 @@ public sealed class Interaction
         UseRite { Rite: Rites.HoldFire } => "Hold Your Fire!",
         UseRite { Rite: Rites.SelfSacrifice } => "Feed the wound",
         UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", _ => "Overcharge" },
-        UseRite => "Holy Diesel Engine",
+        UseRite u => GearWords.RiteButton(u.Rite)?.Label ?? "Holy Diesel Engine",
         ShootPoint => "Cloud of Gas",
         Shoot s => RiteRules.WordName(_state.Setup!.ProfileOf(s.Attacker)!.Rites),
         _ => "",
@@ -796,6 +796,7 @@ public sealed class Interaction
             _ => "Its shot has BLAST 3\" and RELOAD, and puts 1 Blood Marker on this model.",
         },
         ShootPoint => "Its Shoot ACTION, no Success Roll: an Injury Roll for every other model within its Range, friend or foe, seen or not.",
+        UseRite u when GearWords.RiteButton(u.Rite) is { } words => words.Tip,
         UseRite => "+2 DICE on its Dash this activation, for 1 Blood Marker when it Dashes.",
         Shoot s => _state.Setup!.ProfileOf(s.Attacker)!.Rites switch
         {

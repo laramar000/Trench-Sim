@@ -26,6 +26,7 @@ public static class RiteRules
         SelfActionKind.GoeticGaze => Rites.GoeticGaze,
         SelfActionKind.Torture => Rites.Torture,
         SelfActionKind.TriggerMine => Rites.TriggerMine,
+        SelfActionKind.SetBarricade => Rites.SetBarricade,
         _ => Rites.None,
     };
 
@@ -37,10 +38,11 @@ public static class RiteRules
         SelfActionKind.AwaySerpents => ActionsTaken.AwaySerpents,
         SelfActionKind.Torture => ActionsTaken.Fight,
         SelfActionKind.TriggerMine => ActionsTaken.TriggerMine,
+        SelfActionKind.SetBarricade => ActionsTaken.SetBarricade,
         _ => ActionsTaken.GoeticGaze,
     };
 
-    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents or SelfActionKind.TriggerMine;
+    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents or SelfActionKind.TriggerMine or SelfActionKind.SetBarricade;
 
     // Away, Serpents! is harder against a base of 40 mm or larger.
     internal static int Penalty(MatchState state, SelfActionKind action, ModelId? target) =>
@@ -84,7 +86,7 @@ public static class RiteRules
         }
     }
 
-    internal static bool Untargeted(SelfActionKind action) => action is SelfActionKind.TriggerMine;
+    internal static bool Untargeted(SelfActionKind action) => action is SelfActionKind.TriggerMine or SelfActionKind.SetBarricade;
 
     internal static bool Within(MatchState state, ModelState a, ModelState b, int inches) =>
         a.Id == b.Id || Board.BodyOf(state, a) is { } from && Board.BodyOf(state, b) is { } to && Measure.IsWithin(from, to, Length.FromInches(inches));
@@ -150,7 +152,7 @@ public static class RiteRules
         }
         foreach (var rite in Unrolled.Where(r => profile.Rites.HasFlag(r)))
         {
-            foreach (var target in rite is Rites.BlessedPsalm or Rites.HoldFire ? near.Select(m => (ModelId?)m.Id) : [null])
+            foreach (var target in Aimed(rite) ? near.Select(m => (ModelId?)m.Id) : [null])
             {
                 if (new UseRite(seat, active, rite) { Target = target } is var command && TurnSequence.Check(state, command) is null)
                 {
@@ -171,17 +173,21 @@ public static class RiteRules
     }
 
     private static readonly SelfActionKind[] Rolled = [SelfActionKind.SpeakBlessing, SelfActionKind.GodIsWithUs, SelfActionKind.Arise, SelfActionKind.AwaySerpents, SelfActionKind.GoeticGaze,
-        SelfActionKind.Torture, SelfActionKind.TriggerMine];
-    private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire];
+        SelfActionKind.Torture, SelfActionKind.TriggerMine, SelfActionKind.SetBarricade];
+    private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire,
+        Rites.PlaceAltar, Rites.Detonate, Rites.Shove];
 
     private static double Away(Point2 a, Point2 b) => Math.Pow(a.X.Thousandths - b.X.Thousandths, 2) + Math.Pow(a.Y.Thousandths - b.Y.Thousandths, 2);
 
     // ---- Not rolled (UseRite) ----
 
+    // Whether that use has a target.
+    private static bool Aimed(Rites rite) => rite is Rites.BlessedPsalm or Rites.HoldFire or Rites.Shove;
+
     // Why that use is not possible now, or null.
     public static string? UseRefusal(MatchState state, ModelState model, Rites rite, ModelId? targetId)
     {
-        if (rite is not (Rites.BlessedPsalm or Rites.HoldFire) && targetId is not null)
+        if (!Aimed(rite) && targetId is not null)
         {
             return "That has no target.";
         }
@@ -216,6 +222,8 @@ public static class RiteRules
                 return targetId is not { } aimed || state.FindModel(aimed) is not { Position: not null } called || called.Seat == model.Seat ? "The target must be an enemy model on the battlefield."
                     : !TurnRules.CanActivate(called) ? "That model has activated this Turn."
                     : Sees(state, model, called) ? null : "The target is not in the model's Line of Sight.";
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove:
+                return GearRules.UseRefusal(state, model, rite, targetId is { } on ? state.FindModel(on) : null);
             default:
                 return "That is not one of the choices on offer.";
         }
@@ -240,6 +248,8 @@ public static class RiteRules
                 return Reducer.BleedFrom(TurnRules.WithModel(state, victim with { InfectionMarkers = victim.InfectionMarkers + 1 }), model, 1) with { Struck = fed with { Fed = fed.Fed + 1 } };
             case Rites.HoldFire:
                 return state with { Called = e.Target };
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove:
+                return GearRules.Use(state, e);
             default:
                 return state with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Fired) };
         }

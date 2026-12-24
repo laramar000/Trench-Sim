@@ -846,6 +846,14 @@ public sealed record ShrinePlaced(ModelId Owner, string Shrine, Point2? At) : Ga
 public sealed record RiteUsed(ModelId Model, Rites Rite) : GameEvent
 {
     public ModelId? Target { get; init; }
+
+    // Rules 1.1 (U218): the terrain piece Explosive Charges bring down.
+    public string? Terrain { get; init; }
+
+    // Rules 1.1 (U219): where a Wall-Shard Kalkan's bearer and the enemy it pushes end, and whether terrain stopped it.
+    public Point2? At { get; init; }
+    public Point2? Pushed { get; init; }
+    public bool Slammed { get; init; }
 }
 
 public sealed record ShrineAttacked(ModelId Model, string Shrine, AttackKind Kind, int Weapon, SuccessRollResult Check) : GameEvent

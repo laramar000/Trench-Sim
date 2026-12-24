@@ -198,9 +198,12 @@ public sealed record CraterShape(string Id, double X, double Y, double Radius, d
 // Rules 1.1 Field Shrine (U189): a shrine on the table, Impassable on its 40 mm base. Drawn only.
 public sealed record ShrineShape(string Id, double X, double Y, double Radius, Seat Seat)
 {
-    public string Mark => "Shrine";
+    public string Mark { get; init; } = "Shrine";
 
-    public string Text => $"Field Shrine {Id} ({Seat}) at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}).";
+    // In inches.
+    public double Height { get; init; } = 1.1;
+
+    public string Text => $"{(Mark == "Shrine" ? "Field Shrine" : Mark)} {Id} ({Seat}) at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}).";
 }
 
 public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
@@ -304,7 +307,8 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
         {
             return null;
         }
-        var field = scenario.Battlefield;
+        // Without the pieces Explosive Charges have brought down (U218).
+        var field = Rules.Core.TurnSequence.FieldLeft(state)!;
         var zones = field.Zones.Select(z =>
         {
             var owner = new[] { Seat.One, Seat.Two }.Where(s => state.SeatFor(s).ZoneId == z.ZoneId).Select(s => $", {Words.Seat(s)} [{Words.SeatLetter(s)}]").FirstOrDefault();
@@ -361,7 +365,9 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             Mines = [.. state.Mines.Select(m => new MineShape(m.Id, TableRect.Inches(m.At.X), TableRect.Inches(m.At.Y), TableRect.Inches(Rules.Core.Geometry.Mines.MarkerRadius),
                 !state.DudsKnown ? MineKnown.Unknown : state.Duds.Contains(m.Id) ? MineKnown.Dud : MineKnown.Live))],
             Craters = [.. state.Craters.Select(p => new CraterShape(p.Id, TableRect.Inches(p.Centre.X), TableRect.Inches(p.Centre.Y), TableRect.Inches(Rules.Core.Geometry.Pit.Radius), TableRect.Inches(p.Depth)))],
-            Shrines = [.. state.Shrines.Select(s => new ShrineShape(s.Id, TableRect.Inches(s.At.X), TableRect.Inches(s.At.Y), TableRect.Inches(Rules.Core.Geometry.Length.FromMillimetres(20)), s.Seat))],
+            Shrines = [.. state.Shrines.Select(s => new ShrineShape(s.Id, TableRect.Inches(s.At.X), TableRect.Inches(s.At.Y), TableRect.Inches(Rules.Core.Geometry.Length.FromMillimetres(20)), s.Seat)),
+                // Rules 1.1 (U216, U217): what battlekit has set up.
+                .. state.SetPieces.Select(p => new ShrineShape(p.Id, TableRect.Inches(p.At.X), TableRect.Inches(p.At.Y), TableRect.Inches(p.Radius), p.Seat) { Mark = p.What == Gear.Barricade ? "Barricade" : "Altar", Height = 0.5 })],
             Caches = state.Raid is { } raid ? [.. raid.Caches.Select(c => new CacheShape(c.Id, TableRect.Inches(c.At.X), TableRect.Inches(c.At.Y), c.Destroyed))] : [],
             MinedPieces = [.. state.Mined.Where(id => terrain.Any(t => t.Id == id))],
             GasClouds = [.. state.GasClouds.Select(g => new GasShape(g.Id, TableRect.Inches(g.At.X), TableRect.Inches(g.At.Y), TableRect.Inches(Rules.Core.Scenarios.DontBreathe.GasReach)))],

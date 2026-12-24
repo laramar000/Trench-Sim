@@ -35,6 +35,13 @@ public enum Rites
     // Rolled too: a Torture Instrument (U210), a Sarcophagus Mine (U211).
     Torture = 1 << 16,
     TriggerMine = 1 << 17,
+
+    // Rolled: a Winged Barricade set up in the match (U216). Not rolled: a Golden Calf Altar set down (U217), Explosive Charges
+    // set off (U218), a Wall-Shard Kalkan's push (U219, with a Target).
+    SetBarricade = 1 << 18,
+    PlaceAltar = 1 << 19,
+    Detonate = 1 << 20,
+    Shove = 1 << 21,
 }
 
 // Rules 1.1 (U204): what the active model's Movement has gained or lost for this activation, and an engine it has fired.

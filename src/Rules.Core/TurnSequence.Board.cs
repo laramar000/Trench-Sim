@@ -512,6 +512,10 @@ public static partial class TurnSequence
 
     public static Battlefield? TableNow(MatchState state) => Board.ScenarioOf(state)?.Battlefield;
 
+    // The scenario's own table without the pieces Explosive Charges have brought down (U218).
+    public static Battlefield? FieldLeft(MatchState state) => state.Setup?.Scenario is not { } scenario ? null
+        : state.Razed.IsEmpty ? scenario.Battlefield : Board.ScenarioOf(state with { Shrines = [], Craters = [], SetPieces = [], Dragon = null })!.Battlefield;
+
     public static Battlefield? MoveTable(MatchState state, ModelId model) =>
         state.Setup?.Scenario is not null && state.FindModel(model) is { } m ? Board.MoveField(state, m) : null;
 
@@ -1120,7 +1124,7 @@ public static partial class TurnSequence
     internal static int? BloodbathCost(MatchState state)
     {
         if (state.Pending?.Kind != DecisionKind.SpendMarkersOnInjuryRoll || state.InProgress is not { Target: { } id } progress
-            || (progress.Martyrdom && id == progress.Actor) || state.FindModel(id) is not { } target)
+            || progress.Wears(id) || state.FindModel(id) is not { } target)
         {
             return null;
         }
@@ -1725,7 +1729,7 @@ public static partial class TurnSequence
                 // Roster stage R5j (U115): a Martyrdom Device's bearer rolls 4D6 added together.
                 // Rules 1.1 (U159): a roll already shown for Oracle Beast Cloak keeps its dice.
                 var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(PerkRules.SplitsArmour(s, progress) ? new FirstSix(dice) : dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
-                    deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
+                    deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Wears(target.Id),
                     bloodbath: progress.Bloodbath, single: weapon.AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Tortures));
                 if (s.Foreseen is null && injury.Outcome != InjuryOutcome.NoEffect && Reducer.CloakReady(s, target.Id))
                 {

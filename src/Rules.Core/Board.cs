@@ -57,8 +57,8 @@ internal static class Board
     // The table as played: the scenario's, with any Field Shrine set up on it (rules 1.1, U189) as Impassable terrain.
     // Hunt for Heroes Deep Craters (U191): and with its pits.
     public static Scenario? ScenarioOf(MatchState state) =>
-        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty && state.Dragon is not { Slain: false } || state.Setup?.Scenario is not { } scenario
-            ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters, state.Dragon is { Slain: false } dragon ? dragon.At : null);
+        state.Shrines.IsDefaultOrEmpty && state.Craters.IsDefaultOrEmpty && state.SetPieces.IsEmpty && state.Razed.IsEmpty && state.Dragon is not { Slain: false } || state.Setup?.Scenario is not { } scenario
+            ? state.Setup?.Scenario : WithShrines(scenario, state.Shrines, state.Craters, state.Dragon is { Slain: false } dragon ? dragon.At : null, state.SetPieces, state.Razed);
 
     private sealed class ShrineCache
     {
@@ -68,20 +68,22 @@ internal static class Board
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Scenario, ShrineCache> ShrineTables = new();
 
-    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits, Point2? dragon)
+    private static Scenario WithShrines(Scenario scenario, ImmutableArray<FieldShrine> shrines, ImmutableArray<Pit> pits, Point2? dragon, ImmutableArray<SetPiece> pieces, ImmutableArray<string> razed)
     {
         shrines = shrines.IsDefault ? [] : shrines;
         pits = pits.IsDefault ? [] : pits;
         var key = string.Join(";", shrines.Select(s => $"{s.Id}@{s.At.X.Thousandths},{s.At.Y.Thousandths}")) + "|"
             + string.Join(";", pits.Select(p => $"{p.Id}@{p.Centre.X.Thousandths},{p.Centre.Y.Thousandths}:{p.Depth.Thousandths}"))
-            + (dragon is { } d ? $"|{d.X.Thousandths},{d.Y.Thousandths}" : "");
+            + (dragon is { } d ? $"|{d.X.Thousandths},{d.Y.Thousandths}" : "")
+            + (pieces.IsEmpty ? "" : "|+" + string.Join(";", pieces.Select(p => $"{p.Id}@{p.At.X.Thousandths},{p.At.Y.Thousandths}"))) + (razed.IsEmpty ? "" : "|-" + string.Join(";", razed));
         var cache = ShrineTables.GetOrCreateValue(scenario);
         if (cache.Tables.TryGetValue(key, out var built))
         {
             return built;
         }
         var field = scenario.Battlefield;
-        var terrain = field.Terrain.Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
+        // Rules 1.1 (U216-U218): what battlekit has set up, and without what charges have brought down.
+        var terrain = field.Terrain.Where(t => !razed.Contains(t.Id)).Concat(pieces.Select(p => new TerrainBlock(p.Id, Disc(p.At, p.Radius), TerrainProfile.Cover, TerrainKind.Impassable))).Concat(shrines.Select(s => new TerrainBlock(s.Id, ShrineFootprint(s.At), TerrainProfile.Cover, TerrainKind.Impassable)));
         if (dragon is { } at)
         {
             terrain = terrain.Concat(CircleBands(at, Scenarios.DragonHunt.Radius.Thousandths)
@@ -102,7 +104,9 @@ internal static class Board
 
     public const string RefShrine = "1.0.2 p. 82, Field Shrine";
 
-    public static Footprint ShrineFootprint(Point2 at) => CircleBands(at, ShrineRadius.Thousandths).Single();
+    public static Footprint ShrineFootprint(Point2 at) => Disc(at, ShrineRadius);
+
+    internal static Footprint Disc(Point2 at, Length radius) => CircleBands(at, radius.Thousandths).Single();
 
     public static string ShrineId(ModelId owner) => $"shrine-{owner.Value}";
 
@@ -269,11 +273,12 @@ internal static class Board
             return field;
         }
         var slow = new List<Footprint>();
-        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer))))
+        foreach (var demon in OnTable(state).Where(m => m.Seat != mover.Seat && m.Status != ModelStatus.OutOfAction && (setup.ProfileOf(m.Id)!.Daemonium || PerkRules.Has(state, m.Id, Perks.AltarBearer) && !m.GearOn.HasFlag(Gear.Altar))))
         {
             var body = BodyOf(state, demon)!;
             slow.AddRange(CircleBands(body.Centre, (setup.ProfileOf(demon.Id)!.Daemonium ? DaemoniumReach : AltarReach).Thousandths + body.Radius.Thousandths));
         }
+        slow.AddRange(GearRules.Altars(state, mover.Seat).SelectMany(a => CircleBands(a.At, (AltarReach + a.Radius).Thousandths)));
         return slow.Count == 0 ? field : field with { SlowGround = [.. slow] };
     }
 

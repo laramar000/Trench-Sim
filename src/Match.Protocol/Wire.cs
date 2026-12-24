@@ -357,12 +357,17 @@ public static class Wire
             (typeof(ChargeDeclared), nameof(ChargeDeclared.RedirectedFrom)),
             (typeof(UseRite), nameof(UseRite.Target)),
             (typeof(RiteUsed), nameof(RiteUsed.Target)),
+            (typeof(RiteUsed), nameof(RiteUsed.Terrain)),
+            (typeof(RiteUsed), nameof(RiteUsed.At)),
+            (typeof(RiteUsed), nameof(RiteUsed.Pushed)),
+            (typeof(GearUsed), nameof(GearUsed.Only)),
         ];
 
         // Optional flags left out when false, for the same reason (every match before dual-purpose weapons).
         private static readonly HashSet<(Type, string)> OmitWhenFalse =
         [
             (typeof(TerrainBlock), nameof(TerrainBlock.Smoke)),
+            (typeof(RiteUsed), nameof(RiteUsed.Slammed)),
             (typeof(ClawMoved), nameof(ClawMoved.FightsAgain)),
             (typeof(ModelProfile), nameof(ModelProfile.RangedAlsoMelee)),
             (typeof(RangedAttackDeclared), nameof(RangedAttackDeclared.Elevated)),

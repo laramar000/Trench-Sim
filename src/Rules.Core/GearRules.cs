@@ -9,7 +9,7 @@ namespace Rules.Core;
 // Rules 1.1 (U208 on): what the battlekit and abilities named by Gear do. A roll they ask for goes through RollInProgress
 // (RollStage.GearRoll), so markers, Blessings and spells count on it as on any Success Roll; a question
 // goes through DecisionKind.Gear and UseGear.
-public static class GearRules
+public static partial class GearRules
 {
     public const string Ref = "1.1";
 
@@ -130,9 +130,10 @@ public static class GearRules
             return null;
         }
         var early = state.DeploymentFirst is null;
+        var done = !early && TurnRules.DeploymentDone(state);
         foreach (var model in state.Models)
         {
-            foreach (var what in early ? Early : Late)
+            foreach (var what in early ? Early : done ? [.. Late, .. Last] : Late)
             {
                 if ((early || model is { Deployed: true, Position: not null }) && Has(state, model.Id, what) && !state.GearAsked.Any(a => a.Model == model.Id && a.What == what)
                     && new GearChoice(model.Id, what) is var choice && Answers(state, choice).Any())
@@ -145,7 +146,8 @@ public static class GearRules
     }
 
     private static readonly Gear[] Early = [Gear.IronMaiden];
-    private static readonly Gear[] Late = [];
+    private static readonly Gear[] Late = [Gear.Barricade];
+    private static readonly Gear[] Last = [Gear.Charges];
 
     // The question is put to its player.
     internal static MatchState Ask(MatchState state) =>
@@ -165,6 +167,8 @@ public static class GearRules
             Gear.Parasites => state.FindModel(choice.Subject!.Value) is { Position: not null } hit
                 ? Ways.Select(d => Board.FurthestStraight(state, hit, d, Length.FromInches(choice.Reach))).OfType<Point2>().Select(at => new GearAnswer(at)) : [],
             Gear.MountainBow => Around(state, choice.Model, choice.Subject!.Value),
+            Gear.Barricade or Gear.Altar => Beside(state, choice.Model, choice.What),
+            Gear.Charges => ToPlant(state),
             _ => [],
         };
         return all.Where(a => Refusal(state, choice, a) is null);
@@ -185,6 +189,10 @@ public static class GearRules
             case Gear.MountainBow:
                 return a is { At: { } lands, Target: null, Terrain: null } ? PlaceRefusal(state, own, lands) ?? (Board.BodyOf(state, state.FindModel(choice.Subject!.Value)!) is { } prey
                     && Measure.IsWithin(BodyAt(state, own, lands), prey, Length.FromInches(choice.Reach)) ? null : "It must end within 1\" of the model it hit.") : "Pick where it is redeployed.";
+            case Gear.Barricade or Gear.Altar:
+                return a is { At: { } stood, Target: null, Terrain: null } && Carried(state, own, choice.What) ? PieceRefusal(state, choice.What, own, stood) : "Pick where it stands.";
+            case Gear.Charges:
+                return a is { Terrain: { } planted, At: null, Target: null } && Blowable(state).Any(t => t.Id == planted) ? null : "Pick a terrain piece up to 8\" by 8\".";
             default:
                 return "It cannot be used so.";
         }
@@ -198,7 +206,7 @@ public static class GearRules
             return new GearUsed(choice.Model, choice.What, false);
         }
         var moved = Moves(choice, a);
-        return new GearUsed(choice.Model, choice.What, true) { At = a.At, Target = a.Target, Terrain = a.Terrain, Moved = moved, From = moved is { } m ? state.FindModel(m)!.Position : null };
+        return new GearUsed(choice.Model, choice.What, true) { Only = choice.What == Gear.Charges ? state.FindModel(choice.Model)!.Seat : null, At = a.At, Target = a.Target, Terrain = a.Terrain, Moved = moved, From = moved is { } m ? state.FindModel(m)!.Position : null };
     }
 
     // The model an answer puts at its point, or null.
@@ -223,6 +231,10 @@ public static class GearRules
         {
             case Gear.IronMaiden:
                 return On(state with { Setup = state.Setup!.Without(e.Target!.Value), Models = state.Models.RemoveAll(m => m.Id == e.Target) }, e.Model, Gear.IronMaiden);
+            case Gear.Barricade or Gear.Altar:
+                return On(state with { SetPieces = state.SetPieces.Add(new(PieceId(choice.What, e.Model), choice.What, e.Model, state.FindModel(e.Model)!.Seat, e.At!.Value)) }, e.Model, choice.What);
+            case Gear.Charges:
+                return state with { Planted = state.Planted.Add(new(e.Model, e.Terrain)) };
             default:
                 return state;
         }
@@ -329,6 +341,7 @@ public static class GearRules
     {
         SelfActionKind.Torture => Math.Max(0, TortureDice(profile)),
         SelfActionKind.TriggerMine => 1,
+        SelfActionKind.SetBarricade => 2,
         _ => 0,
     };
 
@@ -351,6 +364,9 @@ public static class GearRules
                     : RiteRules.Within(state, model, target, 1) ? null : "The target must be within 1\".";
             case SelfActionKind.TriggerMine:
                 return Reducer.MartyrdomRefusal(state, model);
+            case SelfActionKind.SetBarricade:
+                return !Carried(state, model, Gear.Barricade) ? "The barricade is set up already."
+                    : Answers(state, new(model.Id, Gear.Barricade)).Any() ? null : "There is no room for the barricade within 1\".";
             default:
                 return "That is not one of the choices on offer.";
         }
@@ -365,6 +381,8 @@ public static class GearRules
             case SelfActionKind.Torture:
                 state = TurnRules.WithModel(state, state.FindModel(e.Target!.Value)! with { Status = ModelStatus.Down });
                 return TurnRules.WithModel(state, model with { SinMarkers = Math.Min(BloodMarkers.Max, model.SinMarkers + 1) });
+            case SelfActionKind.SetBarricade:
+                return state with { GearChoices = state.GearChoices.Add(new(model.Id, Gear.Barricade)) };
             case SelfActionKind.TriggerMine:
                 return state with { GutsOwed = [model.Id, .. state.GutsOwed.IsDefault ? [] : state.GutsOwed] };
             default:

@@ -41,6 +41,14 @@ public enum Gear : long
 
     // Tarnished Armour: an enemy that can reach it with its Movement alone must charge it, not another.
     Tarnished = 1L << 10,
+
+    // Pieces that stand on their own once set up (SetPiece): a Winged Barricade, a Golden Calf Altar.
+    Barricade = 1L << 11,
+    Altar = 1L << 12,
+
+    // Explosive Charges: planted in a terrain piece after deployment. Wall-Shard Kalkan: pushes an enemy its bearer Moves into.
+    Charges = 1L << 13,
+    Kalkan = 1L << 14,
 }
 
 // A Success Roll a piece of battlekit makes Model take: By, the model with the piece.

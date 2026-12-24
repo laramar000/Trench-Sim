@@ -135,6 +135,9 @@ public static class Words
             ActionsTaken.BreakVessel => "Sin Vessel",
             ActionsTaken.Word => "its own attack ACTION",
             ActionsTaken.TriggerMine => "Trigger Mine",
+            ActionsTaken.SetBarricade => "Combat Deployment",
+            ActionsTaken.PlaceAltar => "Place Altar",
+            ActionsTaken.SetOff => "Explosive Charges",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
@@ -149,7 +152,7 @@ public static class Words
         Rites.HoldFire => $"calls Hold Your Fire!: {used.Target} must activate next",
         Rites.Overdrive => "makes ready to fire its weapon harder",
         Rites.SelfSacrifice => "takes 1 Blood Marker to infect the model it hit",
-        _ => "fires up its Holy Diesel Engine",
+        _ => Rules.Core.GearWords.Rite(used) ?? "fires up its Holy Diesel Engine",
     };
 
     // From Below (U192): the sample ACTIONS.

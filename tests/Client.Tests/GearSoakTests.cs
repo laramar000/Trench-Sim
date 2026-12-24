@@ -98,7 +98,7 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
             }
             foreach (var name in result.Log.Select(e => e switch
             {
-                GearTested t => $"test {t.What}", GearUsed { Use: true } u => $"use {u.What}", SelfActionRolled { Succeeded: true } s => $"action {s.Action}", _ => null,
+                GearTested t => $"test {t.What}", GearUsed { Use: true } u => $"use {u.What}", SelfActionRolled { Succeeded: true } s => $"action {s.Action}", RiteUsed r => $"rite {r.Rite}", _ => null,
             }).OfType<string>())
             {
                 seen[name] = seen.GetValueOrDefault(name) + 1;

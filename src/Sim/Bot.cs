@@ -239,7 +239,8 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U210, U211): a friend is tortured only now and then, a mine triggered when it hits more enemies than friends.
             .Where(c => c is not TakeSelfAction s || s.Action != SelfActionKind.Torture || rng.Next(100) < 5)
             .Where(c => c is not ShootPoint cloud || Pays(state, model, Rules.Core.TurnSequence.CloudHits(state, model.Id, cloud.Weapon)))
-            .Where(c => c is not TakeSelfAction { Action: SelfActionKind.TriggerMine } || BlastPays(state, model)))
+            .Where(c => c is not TakeSelfAction { Action: SelfActionKind.TriggerMine } || BlastPays(state, model))
+            .Where(c => c is not UseRite { Rite: Rites.Detonate } || Rules.Core.GearRules.ChargesOf(state, model.Id)?.Terrain is { } mined && Pays(state, model, Rules.Core.GearRules.BlownUp(state, mined, model.Id))))
         {
             yield return rite;
         }

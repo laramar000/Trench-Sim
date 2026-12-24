@@ -140,6 +140,9 @@ public enum ActionsTaken : long
     BreakVessel = 1L << 49,
     Word = 1L << 50,
     TriggerMine = 1L << 51,  // U211
+    SetBarricade = 1L << 52, // U216
+    PlaceAltar = 1L << 53,   // U217
+    SetOff = 1L << 54,       // U218: no ACTION, but something the model has done
 }
 
 public enum RollStage
@@ -202,6 +205,7 @@ public enum SelfActionKind
     GoeticGaze,
     Torture,           // rules 1.1 (U210): instead of a Fight, on a friend within 1"
     TriggerMine,       // rules 1.1 (U211): the Sarcophagus Mine, with no Target
+    SetBarricade,      // rules 1.1 (U216): a Combat Deployment, with no Target
 }
 
 public enum AttackKind
@@ -263,7 +267,11 @@ public sealed record RollInProgress(
     bool DiveFailed = false, // U173: its Risky Success Roll failed
     bool DiveAttack = false, // U173: a Melee Attack with the Diving Charge modifier (its +1 DICE)
     bool SplitAsked = false, // U149: the Temporal Assassin's player was asked whether it splits through time
-    Gear Gear = Gear.None);  // U208: what a GearRoll is for
+    Gear Gear = Gear.None)  // U208: what a GearRoll is for; U218: what a Martyrdom roll of battlekit is about
+{
+    // The bearer of a device that goes off, whose own roll is 4D6 added together.
+    public bool Wears(ModelId model) => Martyrdom && Gear == Gear.None && model == Actor;
+}
 
 // A Retreat that is part-way through: the opponent's free attacks come before the move (p. 37). Fought lists the
 // models that have attacked; Closed means the opponent declined the rest.
@@ -372,7 +380,7 @@ public sealed record MineStop(
 
 // The whole match at one moment. Immutable: only Reducer.Apply produces a new one, one event at a time.
 // ImmutableArray fields compare by reference, so compare states by StateHash, not by ==.
-public sealed record MatchState
+public sealed partial record MatchState
 {
     public static MatchState None { get; } = new();
 
