@@ -23,7 +23,7 @@ export function feetOf(f: Frame): Foot[] | null {
     walk.flight = clamp01(s.over * 2);
     const ahead = u.pivot.rotation.x * u.tall * 0.35 + walk.run * u.tall * 0.03;   // leaning into it, the feet come down farther ahead
     return g.rest.map((r, i) => {
-      const under = (d: number) => { const o = pointAlong(w.way, clamp01(d / w.length)), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: w.ground(d) }; };
+      const under = (d: number) => { const o = pointAlong(w.way, clamp01(d / w.length)), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
       const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, stand(w, s.d0, s.h0, going.yaw0, r), stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel, toe: 13 });
       return i < 2 ? foot : { ...foot, pitch: 0 };
     });

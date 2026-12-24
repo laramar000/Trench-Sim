@@ -1,6 +1,6 @@
 import { clamp01, lerpAngle, pointAlong, smooth } from '../maths';
 import { through, toward, when, type Motion, type Playing, type Stage } from '../motion';
-import { climb, leap, settle, stride } from '../clips/walk';
+import { climb, leap, round, settle, stride } from '../clips/walk';
 import { add, mix } from '../pose';
 import { between } from '../../gait';
 import { climbing, leaping, pace, stretchAt, wayOf } from './way';
@@ -48,6 +48,7 @@ export const travel: Motion = {
   lay: (m, f) => (under, body) => {
     if (f.t >= m.beat.t1) return add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
     if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - f.feat.q : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive');
+    if (f.turning) return round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p);
     return f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under;
   },
 };
@@ -67,6 +68,7 @@ export const face: Motion = {
     if (now === 0) { f.turning = { from: m.yaw0, to, p: through(m, f.t) }; f.yaw = lerpAngle(m.yaw0, to, smooth(f.turning.p)); }
     else f.yaw = to;
   },
+  lay: (_, f) => (under, body) => (f.turning && !f.walk && !f.feat ? round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p) : under),
 };
 
 export const lean: Motion = {
