@@ -79,7 +79,7 @@ function begin(what: string, scale: number): number {
   (animator as unknown as { turnOf: number }).turnOf = 0;   // (and the figures take their turns to breathe in the same order)
   unit.rig?.reset(); target.rig?.reset();
   const { a, b } = staged;
-  unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = Math.PI;
+  unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = b?.x ? Math.atan2(-b.x, -(b.y ?? 0)) : (b?.y ?? 5) < 0 ? 0 : Math.PI; target.lying = !!b?.lying;
   unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
   // What it goes over: blocks as high as the ground along the way, and the floor as low as it gets.
   props.clear();

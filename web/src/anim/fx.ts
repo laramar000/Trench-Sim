@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { burst, flameJet, setAge, type RecipeName } from '../effects';
+import { contact } from './contact';
 import { clamp01 } from './maths';
 import type { Fling } from './profile';
 import type { Live, Unit } from './types';
@@ -190,10 +191,7 @@ export class Effects {
         return m;
       }
       case 'Flame': { const jet = flameJet(); jet.visible = false; return jet; }
-      case 'HitPuff': return this.spatter('blood', this.chest(b.model));
-      case 'DirtPuff': return this.spatter('dirt', this.chest(b.model));
-      case 'Strike': return this.spatter('clash', this.chest(b.model));
-      case 'Impact': { const c = this.chest(b.model); if (c) c.y = (this.scene.unit(b.model)?.standing ?? 0) + 0.15; return this.spatter('dust', c); }
+      case 'HitPuff': case 'DirtPuff': case 'Strike': case 'Impact': return contact(b, (id) => this.scene.unit(id), this.scene.live());
       case 'Explosion': case 'MineBlast': case 'MartyrBlast': {
         // The flash, fire and sparks belong to the beat; debris and rolling smoke play on after it.
         const at = spot ?? new THREE.Vector3();

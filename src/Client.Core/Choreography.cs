@@ -166,6 +166,13 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
     public const double LungeSeconds = 0.25;
     public const double LungePeak = 0.12;
     public const double StrikeSeconds = 0.15;
+
+    // Animation suite, phase 2: in Full a blow is drawn back before it is struck, a great weapon for longer.
+    public const double WindUpSeconds = 0.14;
+    public const double HeavyWindUpSeconds = 0.26;
+
+    public static double WindUpFor(WeaponClass? weapon, AnimationSpeed speed) =>
+        speed != AnimationSpeed.Full ? 0 : weapon == WeaponClass.HeavyMelee ? HeavyWindUpSeconds : WindUpSeconds;
     public const double ImpactSeconds = 0.5;
     public const double ChargeInchesPerSecond = 20;
     public const double ChargeMinSeconds = 0.3;
@@ -491,7 +498,8 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
             }
             else if (attacker is { } blower)
             {
-                // A blow in melee: a lunge at the target, landing at its peak with a strike between them.
+                // A blow in melee: drawn back, then a lunge at the target, landing at its peak with a strike between them.
+                strikeAt += WindUpFor(line.Weapon, speed);
                 beats.Add(new(line.Seq, BeatKind.Lunge, strikeAt, LungeSeconds, blower, puff.At, hit));
                 landed = strikeAt + LungePeak;
                 beats.Add(new(line.Seq, BeatKind.Strike, landed, StrikeSeconds, puff.At, blower, hit, Size: PowerSize(line.Power)));
