@@ -202,26 +202,32 @@ internal sealed class WebGame
         var plan = Choreography.Of(fresh, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null, Speed);
         // Each model's last hit, so a fall is thrown the way the hit sent it (Client.Core/RagdollImpacts).
         var impacts = RagdollImpacts.Of(plan, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null);
-        return new AnimView
+        var lines = fresh.ToDictionary(l => l.Seq);
+        var beats = plan.Beats.Select(b => new BeatView
         {
-            Length = plan.Length,
-            Beats = [.. plan.Beats.Select(b => new BeatView
-            {
-                Kind = b.Kind.ToString(),
-                Start = b.Start,
-                Seconds = b.Seconds,
-                Model = b.Model.Value,
-                Other = b.Other?.Value,
-                Hit = b.Hit,
-                Path = b.Motion is { } m ? [.. m.Path.Select(p => new PointView(p.X, p.Y))] : null,
-                Charging = b.Motion?.Charging?.Value,
-                From = b.From is { } f ? new PointView(f.X, f.Y) : null,
-                At = b.At is { } a ? new PointView(a.X, a.Y) : null,
-                Size = b.Size,
-                Impact = b.Kind is BeatKind.Fall or BeatKind.Casualty && impacts.TryGetValue(b.Model, out var hit)
-                    ? new ImpactView { Dx = hit.DirX, Dy = hit.DirY, Strength = hit.Strength, Lift = hit.Lift, Hit = hit.Hit } : null,
-            })],
-        };
+            Kind = b.Kind.ToString(),
+            Start = b.Start,
+            Seconds = b.Seconds,
+            Model = b.Model.Value,
+            Other = b.Other?.Value,
+            Hit = b.Hit,
+            Path = b.Motion is { } m ? [.. m.Path.Select(p => new PointView(p.X, p.Y))] : null,
+            Charging = b.Motion?.Charging?.Value,
+            From = b.From is { } f ? new PointView(f.X, f.Y) : null,
+            At = b.At is { } a ? new PointView(a.X, a.Y) : null,
+            Size = b.Size,
+            Impact = b.Kind is BeatKind.Fall or BeatKind.Casualty && impacts.TryGetValue(b.Model, out var hit)
+                ? new ImpactView { Dx = hit.DirX, Dy = hit.DirY, Strength = hit.Strength, Lift = hit.Lift, Hit = hit.Hit } : null,
+            Act = lines[b.Seq].Stage.FirstOrDefault(c => c.Model == b.Model)?.Act.ToString(),
+            Weapon = lines[b.Seq].Weapon?.ToString(),
+        }).ToList();
+        // Something a model does that has no beat of its own (a spell, a reload, a warband's nerve): one of no length, as its line comes.
+        var played = plan.Beats.Select(b => (b.Seq, b.Model)).ToHashSet();
+        beats.AddRange(plan.Lines.SelectMany(l => l.Line.Replayed ? [] : l.Line.Stage.Where(c => !played.Contains((l.Line.Seq, c.Model))).Select(c => new BeatView
+        {
+            Kind = "Act", Start = l.At, Model = c.Model.Value, Other = c.Other?.Value, Hit = true, Act = c.Act.ToString(), Weapon = l.Line.Weapon?.ToString(),
+        })));
+        return new AnimView { Length = plan.Length, Beats = beats };
     }
 
     // One action from the page, as JSON {"a": "...", ...}. Returns the view after the server's answer has come back.
@@ -460,6 +466,8 @@ internal sealed class BeatView
     public PointView? At { get; set; }
     public double Size { get; set; }
     public ImpactView? Impact { get; set; }
+    public string? Act { get; set; }
+    public string? Weapon { get; set; }
 }
 
 internal sealed class ImpactView

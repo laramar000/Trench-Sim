@@ -69,6 +69,11 @@ public sealed record LogLine(int Seq, string Text, string? Dice, IReadOnlyList<U
 
     // Animation stage A4: its explosions, thrown grenade, attack at a point and SHRAPNEL, GAS or FIRE markers (none for most).
     public BattleFx Fx { get; init; } = BattleFx.None;
+
+    // Animation suite: what the models this event names are doing, and the class of weapon the attack it belongs to is made
+    // with (StageCues), for the battlefield to pick their motions by.
+    public IReadOnlyList<StageCue> Stage { get; init; } = [];
+    public WeaponClass? Weapon { get; init; }
 }
 
 // Everything the screen needs at one moment. Hints are empty whenever input is locked (InputLocked says why).
@@ -534,6 +539,7 @@ public sealed class MatchController : IAsyncDisposable
     private readonly StatusTracker _statuses = new();
     // Animation stage A4: where the Mine Markers lay, for the explosions.
     private readonly BattleEffectsTracker _battle = new();
+    private readonly StageCues _stage = new();
 
     private LogLine Line(int seq, Rules.Core.Events.GameEvent e, MatchState state)
     {
@@ -551,6 +557,8 @@ public sealed class MatchController : IAsyncDisposable
             Power = HitPowers.Of(e, state.Setup, _resolutions.ActionAt(seq)?.Actor, _resolutions.AttackAt(seq).Kind, _resolutions.AttackAt(seq).Weapon, _statuses.Place),
             Flame = HitPowers.IsFlame(e, state.Setup, _resolutions.ActionAt(seq)?.Actor, _resolutions.AttackAt(seq).Kind, _resolutions.AttackAt(seq).Weapon),
             Fx = _battle.Next(e, state, _resolutions.AttackAt(seq).Kind, _resolutions.AttackAt(seq).Weapon),
+            Stage = _stage.Next(e, state),
+            Weapon = _stage.WeaponOf(e, state.Setup, _resolutions.ActionAt(seq)?.Actor, _resolutions.AttackAt(seq).Kind, _resolutions.AttackAt(seq).Weapon),
         };
     }
 
@@ -576,6 +584,7 @@ public sealed class MatchController : IAsyncDisposable
                     _resolutions.Clear();
                     _statuses.Clear();
                     _battle.Clear();
+                    _stage.Clear();
                     break;
                 case MatchAborted a when ReferenceEquals(session, _session):
                     SetConnection(ConnectionState.Aborted, $"Match aborted ({a.Reason}). No result was recorded as a win or loss.");

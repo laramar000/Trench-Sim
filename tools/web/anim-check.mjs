@@ -14,8 +14,9 @@ const require = createRequire(import.meta.url);
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
 execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
-const port = 5198;
-const vite = spawn('npx', ['vite', '--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+const port = Number(process.env.PORT ?? 5198);
+const vite = spawn(path.join(web, 'node_modules/.bin/vite'), ['--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
+vite.on('exit', (code) => { if (code && !vite.killed) { console.error(`Vite did not start: is port ${port} taken?`); process.exit(1); } });
 let failures = 0;
 const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
 try {
@@ -32,7 +33,9 @@ try {
   // The bot plays; each step's reply carries the new events' beats.
   const run = await page.evaluate(async () => {
     const t = window.trenches, sleep = (ms) => new Promise(r => setTimeout(r, ms));
-    const seen = { steps: 0, withBeats: 0, kinds: {}, glideSamples: 0, glided: 0, tilted: 0, effects: 0, maxBusy: 0 };
+    const seen = { steps: 0, withBeats: 0, acts: {}, glideSamples: 0, glided: 0, tilted: 0, effects: 0, maxBusy: 0 };
+    const a = t.board.animator, schedule = a.schedule;
+    a.schedule = (anim) => { for (const b of anim?.beats ?? []) { const what = [b.kind, b.act, b.weapon].filter(Boolean).join(' '); if (b.act || b.weapon) seen.acts[what] = (seen.acts[what] ?? 0) + 1; } schedule.call(a, anim); };
     for (let step = 0; step < 60; step++) {
       await t.host.GameBot(1);
       const before = t.board.animator.stats.scheduled;
@@ -56,11 +59,13 @@ try {
       }
       void models;
     }
+    delete a.schedule;
     seen.stats = { ...t.board.animator.stats };
     return seen;
   });
   console.log(JSON.stringify(run));
   check('new events bring beats', run.withBeats > 0, `${run.withBeats} of ${run.steps} replies`);
+  check('beats say what a model does and with what', Object.keys(run.acts).some((a) => /^Glide (Move|Dash|Charge)/.test(a)) && Object.keys(run.acts).some((a) => /^MuzzleFlash [A-Z]/.test(a)) && !Object.keys(run.acts).some((a) => /^Glide \w+ \w/.test(a)), Object.keys(run.acts).join(', '));
   check('models glide before they arrive', run.glided > 0, `${run.glided} samples away from the server's place`);
   check('effects are drawn while playing', run.effects > 0, `${run.effects} frames`);
   check('every beat that started finished', run.stats.finished >= run.stats.started, `${run.stats.started} started, ${run.stats.finished} finished`);

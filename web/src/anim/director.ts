@@ -3,8 +3,8 @@ import type { Playing } from './motion';
 import { MOTIONS, type MotionName } from './motions/index';
 
 // Which motions a beat of the engine starts. The engine says what happened (kind), what the model was really doing (act) and
-// with what (weapon); how a figure carries itself then decides how each looks (profile.ts). A rule is either a list of
-// motions or a choice made from the beat; the most exact key wins: "kind:act:weapon", then "kind:act", then "kind".
+// with what (weapon); an "Act" is one that has no beat of its own (a spell, a reload). How a figure carries itself then decides how each looks (profile.ts). A rule is either a list of
+// motions or a choice made from the beat; the most exact key wins: "kind:act:weapon", "kind:act", "kind::weapon", "kind".
 type Rule = MotionName[] | ((b: BeatIn) => MotionName[]);
 const RULES: Record<string, Rule> = {
   Glide: ['travel'],
@@ -28,7 +28,7 @@ const RULES: Record<string, Rule> = {
 };
 
 export function motionsFor(b: BeatIn): MotionName[] {
-  const rule = RULES[`${b.kind}:${b.act}:${b.weapon}`] ?? RULES[`${b.kind}:${b.act}`] ?? RULES[b.kind];
+  const rule = RULES[`${b.kind}:${b.act ?? ''}:${b.weapon ?? ''}`] ?? RULES[`${b.kind}:${b.act ?? ''}`] ?? RULES[`${b.kind}::${b.weapon ?? ''}`] ?? RULES[b.kind];
   return typeof rule === 'function' ? rule(b) : rule ?? [];
 }
 

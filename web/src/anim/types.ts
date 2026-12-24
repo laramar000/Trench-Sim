@@ -9,7 +9,7 @@ export interface BeatIn {
   path: Point[] | null; charging: string | null; from: Point | null; at: Point | null; size: number;
   impact?: Impact | null;
   /** What the model is really doing (StageAct: Dash, Climb, Cast, Aim...) and the class of weapon it does it with (WeaponClass);
-   *  absent when the event says no more than the beat's kind. */
+   *  null when the event does not say. */
   act?: string | null; weapon?: string | null;
 }
 export interface AnimIn { skip: boolean; length: number; beats: BeatIn[] }
