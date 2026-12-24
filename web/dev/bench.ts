@@ -273,7 +273,7 @@ function groundOf(what: string): (z: number) => number | null {
  *  spread: between the first and the last of hips, chest, head and hands to be at its quickest (frames of 1/60 s; 0: all in step);
  *  steps: how many times a second a foot comes down. */
 function audit(what: string): { seam: number; hover: number; below: number; planted: number; twin: number | null; spread: number; steps: number } {
-  const list = skins(), length = begin(what, 2), t0 = clock, ground = groundOf(what), fours = unit.rig!.mover.build.b.gait === 'fours';
+  const list = skins(), stood = unit.group.position.y, ground = groundOf(what), fours = unit.rig!.mover.build.b.gait === 'fours';
   const ends = fours ? ['footL', 'footR', 'handL', 'handR'] : ['footL', 'footR'], parts = ['hips', 'chest', 'head', 'handL', 'handR'];
   // The soles: of what hangs mostly on the bone, the lowest part at rest.
   const soles = ends.map((name) => {
@@ -282,6 +282,7 @@ function audit(what: string): { seam: number; hover: number; below: number; plan
     const low = Math.min(...found.map(([s, i]) => s.at[i].y));
     return { found: found.filter(([s, i]) => s.at[i].y < low + 0.03 * unit.tall), rest: low };
   });
+  const length = begin(what, 2), t0 = clock;
   const bones = bonesOf(unit), track: Record<string, THREE.Vector3[]> = {}, feet: { x: number; z: number; low: number }[][] = ends.map(() => []), body: THREE.Vector3[] = [], all: THREE.Vector3[][] = [];
   const watched = bones.filter((b) => !/^(skirt|loose)/.test(b.name));
   for (let t = 0; t <= length + 0.4; t += 1 / 60) {
@@ -291,13 +292,13 @@ function audit(what: string): { seam: number; hover: number; below: number; plan
     for (const s of list) { s.mesh.skeleton.update(); place(s.mesh, s.at); }
     soles.forEach((f, k) => { let x = 0, z = 0, low = Infinity; for (const [s, i] of f.found) { const p = s.at[i]; x += p.x; z += p.z; low = Math.min(low, p.y); } feet[k].push({ x: x / f.found.length, z: z / f.found.length, low }); });
   }
-  const beats = SCENES[what]().beats, from = Math.min(...beats.map((b) => b.t0), Infinity) * 2, till = Math.max(...beats.map((b) => b.t1), -Infinity) * 2;
+  const staged = SCENES[what]().beats, glide = staged.find((b) => b.kind === 'Glide'), beats = glide ? [glide] : staged, from = Math.min(...beats.map((b) => b.start), Infinity) * 2, till = Math.max(...beats.map((b) => b.start + b.seconds), -Infinity) * 2;
   let seam = 0;
   for (let i = 1; i < all.length - 1; i++) if (Math.min(Math.abs(i / 60 - from), Math.abs(i / 60 - till)) < 0.05) all[i].forEach((p, k) => { seam = Math.max(seam, all[i - 1][k].clone().add(all[i + 1][k]).multiplyScalar(0.5).distanceTo(p)); });
   const over: number[] = []; let below = 0, downs = 0;
   feet.forEach((f, k) => { let was = false; for (let i = 1; i < f.length; i++) {
     const g = ground(f[i].z); if (g === null || !isFinite(f[i].low)) { was = false; continue; }
-    const at = f[i].low - g - (soles[k].rest - unit.standing - 0.06), go = Math.hypot(body[i].x - body[i - 1].x, body[i].z - body[i - 1].z), own = Math.hypot(f[i].x - f[i - 1].x, f[i].z - f[i - 1].z);
+    const at = f[i].low - g - (soles[k].rest - stood - 0.06), go = Math.hypot(body[i].x - body[i - 1].x, body[i].z - body[i - 1].z), own = Math.hypot(f[i].x - f[i - 1].x, f[i].z - f[i - 1].z);
     below = Math.max(below, -at);
     const stands = go > 0.02 && own < go * 0.25; if (stands) { over.push(at); if (!was) downs++; } was = stands;
   } });
