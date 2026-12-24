@@ -97,7 +97,9 @@ try {
         const made = t.view.anim?.rolls?.filter((r) => r.model) ?? [];
         if (!made.length) continue;
         await pause(made[0].at * t.board.animator.timeScale * 1000 + 250);
-        const el = [...document.querySelectorAll('.roll')].find((e) => e.dataset.model === made[0].model);
+        // An earlier roll of the same model may still be fading: look for this one by its dice.
+        const faces = made[0].faces.map(Math.abs).join();
+        const el = [...document.querySelectorAll('.roll')].find((e) => e.dataset.model === made[0].model && [...e.querySelectorAll('.pip')].map((d) => d.dataset.face).join() === faces);
         if (!el) { seen = { missing: made[0] }; break; }
         const b = el.getBoundingClientRect(), head = t.board.headOf(made[0].model);
         seen = { word: el.querySelector('span').textContent, dice: [...el.querySelectorAll('.pip')].map((d) => Number(d.dataset.face)), want: made[0].faces.map(Math.abs), tone: el.className, through: getComputedStyle(el.parentElement).pointerEvents === 'none', over: !head || b.y < head.y + 1 };
@@ -118,7 +120,10 @@ try {
   const marks = await page.evaluate(async () => {
     const t = window.trenches; document.getElementById('anim').value = 'off'; document.getElementById('anim').dispatchEvent(new Event('change'));
     await t.act({ a: 'new' });
-    for (let i = 0; i < 400 && !t.view.ended && !t.view.scene.models.some((m) => m.bloodMarkers); i++) { await t.host.GameBot(1); await t.act({ a: 'hover', x: 1, y: 1 }); }
+    // Until somebody is bleeding (a match that ends first is followed by another).
+    for (let i = 0; i < 900 && !t.view.scene.models.some((m) => m.bloodMarkers); i++) {
+      if (t.view.ended) await t.act({ a: 'new' }); else { await t.host.GameBot(1); await t.act({ a: 'hover', x: 1, y: 1 }); }
+    }
     await new Promise((r) => setTimeout(r, 500));
     const want = t.view.scene.models.map((m) => `${m.id.toUpperCase()}:${m.bloodMarkers || ''}/${m.blessingMarkers || ''}`).sort();
     const got = [...document.querySelectorAll('.tag.unit')].map((e) => `${e.firstChild.textContent.split(' ')[0]}:${e.querySelector('.mk.blood')?.textContent ?? ''}/${e.querySelector('.mk.blessing')?.textContent ?? ''}`).sort();
@@ -235,9 +240,10 @@ try {
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
   const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
+  const under = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.id || e?.className || e?.tagName; }, again);
   await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(1200);
   const zoomed = await cam();
-  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore]));
+  check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore, under]));
   const rules = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);
