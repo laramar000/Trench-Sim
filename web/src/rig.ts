@@ -28,6 +28,8 @@ export class Rig {
   private readonly space: THREE.Object3D;
   /** The hand-made motions, for this figure's build and what it carries. */
   readonly mover: Mover;
+  /** How what each hand holds is turned from rest, in the world, as poseJoints last set it. */
+  readonly hands: [THREE.Quaternion, THREE.Quaternion] = [new THREE.Quaternion(), new THREE.Quaternion()];
   private pending: ({ q: THREE.Quaternion; p: THREE.Vector3 } | null)[] = [];
 
   private constructor(bones: THREE.Bone[], joint: number[], chest: number, figure: THREE.Object3D, file: string) {
@@ -90,18 +92,19 @@ export class Rig {
   turns(): THREE.Quaternion[] { return this.bones.map((b) => b.quaternion.clone()); }
   ease(turns: THREE.Quaternion[], w: number): void { this.bones.forEach((b, i) => { b.quaternion.slerp(turns[i], w); }); }
 
-  /** Poses the skeleton at moment t (0 standing .. 1 at rest) of a fall's frames (frames x 15 x 3 world numbers). */
-  poseFrames(frames: number[], t: number): void {
-    const count = Math.floor(frames.length / (JOINTS * 3));
-    if (count === 0) { this.reset(); return; }
+  /** The joints (world) at moment t (0 standing .. 1 at rest) of a fall's frames (frames x 15 x 3 world numbers). */
+  static at(frames: number[], t: number): number[] {
+    const each = JOINTS * 3, count = Math.floor(frames.length / each), at = Math.min(1, Math.max(0, t)) * (count - 1), i0 = Math.floor(at), i1 = Math.min(count - 1, i0 + 1), k = at - i0;
+    return Array.from({ length: each }, (_, j) => frames[i0 * each + j] + (frames[i1 * each + j] - frames[i0 * each + j]) * k);
+  }
+
+  /** Poses the skeleton by its joints, given in the world. gone: what a hand has let go of lies there by itself (its grip and its
+   *  turn from rest, in the world). */
+  poseJoints(joints: number[], gone: ({ p: THREE.Vector3; q: THREE.Quaternion } | null)[] = []): void {
     this.space.updateWorldMatrix(true, false);
-    const into = this.space.matrixWorld.clone().invert();
-    const at = Math.min(1, Math.max(0, t)) * (count - 1), i0 = Math.floor(at), i1 = Math.min(count - 1, i0 + 1), k = at - i0;
+    const into = this.space.matrixWorld.clone().invert(), back = this.space.getWorldQuaternion(new THREE.Quaternion()).invert();
     const p: THREE.Vector3[] = [];
-    for (let j = 0; j < JOINTS; j++) {
-      const a = (i0 * JOINTS + j) * 3, b = (i1 * JOINTS + j) * 3;
-      p.push(v().set(frames[a], frames[a + 1], frames[a + 2]).lerp(v().set(frames[b], frames[b + 1], frames[b + 2]), k).applyMatrix4(into));
-    }
+    for (let j = 0; j < JOINTS; j++) p.push(v().set(joints[j * 3], joints[j * 3 + 1], joints[j * 3 + 2]).applyMatrix4(into));
     const R = (j: number) => this.restGlobal[this.joint[j]].p;
     const P = (j: number) => p[j];
     // The torso turns as one piece: its frame from up (hips to neck) and across (shoulder to shoulder).
@@ -129,8 +132,11 @@ export class Rig {
     for (const [shoulder, elbow, hand] of [[J.ShoulderL, J.ElbowL, J.HandL], [J.ShoulderR, J.ElbowR, J.HandR], [J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]]) {
       const upper = along(torso, shoulder, elbow, P(shoulder), this.joint[shoulder]);
       const lower = along(upper, elbow, hand, P(elbow), this.joint[elbow]);
-      set(this.joint[hand], lower, P(hand));
-      if (hand === J.HandR) this.mover.dangle?.stiff(lower, R(hand), P(hand));
+      const loose = hand === J.HandL ? gone[0] : hand === J.HandR ? gone[1] : null;
+      const turned = loose ? back.clone().multiply(loose.q) : lower, held = loose ? loose.p.clone().applyMatrix4(into) : P(hand);
+      set(this.joint[hand], turned, held);
+      if (hand === J.HandL || hand === J.HandR) this.hands[hand === J.HandL ? 0 : 1].copy(back).invert().multiply(turned);
+      if (hand === J.HandR) this.mover.dangle?.stiff(turned, R(hand), held);
       if (shoulder === J.HipL || shoulder === J.HipR) { thighs.push(upper); shins.push(lower); }
     }
     this.apply(pose);

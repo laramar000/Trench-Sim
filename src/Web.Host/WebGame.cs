@@ -354,21 +354,21 @@ internal sealed class WebGame
     // The board as the client draws it, from the seat shown now.
     public string SceneJson() => JsonSerializer.Serialize(_hot.Controller.Snapshot().Board, Options);
 
-    // A body's fall (Client.Core/Ragdoll): from the joints it stands with now (world inches, 15 x 3 numbers), thrown by
+    // A body's fall (Client.Core/Ragdoll): from the joints it stands with now (world inches, 15 x 3 numbers, and 15 x 3 more
+    // for how fast each goes, or none), thrown by
     // push (table x, up, table y), on the terrain round it. Returns the frames as flat numbers, frames x 15 x 3, or "" when
     // there is no table. `down` keeps a model Down over its base (Ragdoll.Down).
     public string RagdollJson(string modelId, double[] joints, double ground, double pushX, double pushY, double pushZ, double height, double hit, bool down)
     {
         var scene = _hot.Controller.Snapshot().Board;
-        if (scene is null || joints.Length != Ragdoll.Joints * 3)
+        if (scene is null || joints.Length is not (Ragdoll.Joints * 3 or Ragdoll.Joints * 6))
         {
             return "";
         }
-        var standing = new Joint3[Ragdoll.Joints];
-        for (var j = 0; j < standing.Length; j++)
-        {
-            standing[j] = new Joint3(joints[j * 3], joints[j * 3 + 1], joints[j * 3 + 2]);
-        }
+        // The joints, and after them (when it is caught on the move) how fast each goes.
+        Joint3[] Read(int from) => [.. Enumerable.Range(0, Ragdoll.Joints).Select(j => new Joint3(joints[from + j * 3], joints[from + j * 3 + 1], joints[from + j * 3 + 2]))];
+        var standing = Read(0);
+        var moving = joints.Length > Ragdoll.Joints * 3 ? Read(Ragdoll.Joints * 3) : null;
         var id = new ModelId(modelId);
         var hips = standing[(int)RagdollJoint.Hips];
         var obstacles = scene.Models.Where(m => m.Id != id && Math.Sqrt((m.X - hips.X) * (m.X - hips.X) + (m.Y - hips.Z) * (m.Y - hips.Z)) < 6)
@@ -377,8 +377,8 @@ internal sealed class WebGame
         var land = RagdollGround.Of(scene, hips.X, hips.Z, dressed: true);
         var thrown = new Joint3(pushX, pushY, pushZ);
         var frames = down
-            ? Ragdoll.Down(standing, ground, thrown, height, modelId, hit, obstacles, land)
-            : Ragdoll.Fall(standing, ground, thrown, height, modelId, hit, obstacles, land);
+            ? Ragdoll.Down(standing, ground, thrown, height, modelId, hit, obstacles, land, moving)
+            : Ragdoll.Fall(standing, ground, thrown, height, modelId, hit, obstacles, land, moving: moving);
         var text = new System.Text.StringBuilder("[");
         var first = true;
         foreach (var frame in frames)

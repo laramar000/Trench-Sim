@@ -125,4 +125,9 @@ export const SCENES: Record<string, () => Staged> = {
   struckheavy: () => ({ b: { y: 1.5 }, beats: [...back(armed('HeavyMelee', blow(0.2, true, 3))), hurt('Wound', 0.62, 0.65, 3)], length: 1.75 }),
   woundleft: () => ({ b: { x: 5, y: 0 }, beats: [hurt('Wound', 0.05, 0.5, 2)], length: 0.95 }),
   strikecut: () => ({ b: { y: 1.5 }, beats: blow(0.32), length: 0.9, then: { at: 0.4, beats: blow(0.32), length: 0.9, cut: true } }),
+  // States: lying Down for a while, dead, and what lays them there.
+  down: () => ({ a: { lying: true }, b: { y: 60 }, beats: [], length: 8 }),
+  downed: () => ({ a: { lying: true }, b: { y: 5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(0.2, -0.95, 0.5) }], length: 5 }),
+  downedface: () => ({ a: { lying: true }, b: { y: -5 }, beats: [{ ...hurt('Fall', 0.05, 0.45, 0), impact: push(0, 1, 0.8, 0, 0.78) }], length: 5 }),
+  downedhit: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [hurt('Flinch', 0.3, 0.2, 2)], length: 1 }),
 };

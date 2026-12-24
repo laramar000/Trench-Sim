@@ -42,6 +42,8 @@ export interface Playing {
   rise?: number;
   /** The fall it plays or lies in (frames x 15 joints x 3). */
   frames?: number[] | null;
+  /** How much quicker than life that fall is played. */
+  rate?: number;
   /** What a blow or a guard is aimed at, worked out as it begins (motions/melee.ts). */
   bout?: Bout;
   /** The way a hit throws it. */
@@ -62,8 +64,10 @@ export interface Frame {
   tread: Tread[];
   /** How firmly its feet are set to fire or throw (0..1). */
   stance: number;
-  /** 0 upright, 1 lying; and the motion that laid it down or raises it (null: it already lay so). */
-  limp: number; body: Playing | null;
+  /** 0 upright, 1 lying; and the motion that laid it down (null: it already lay so). rising: how far it has got to its feet. */
+  limp: number; body: Playing | null; rising: number | null;
+  /** Where it was before the last redraw. */
+  came: Point;
 }
 /** Where one foot is on the way there and back; leads: the foot in front. */
 export type Tread = (leads: boolean) => { x: number; z: number; lift: number; pitch: number };

@@ -1,14 +1,32 @@
 import type * as THREE from 'three';
-import { clamp01, smooth } from './maths';
+import { Q, V, clamp01, smooth } from './maths';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
+import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
+import { Body, between, downed, lies, rising, stir, type Fallen, type Lying } from './clips/lying';
+import { Rig, J, JOINTS } from '../rig';
 import type { Live, Unit } from './types';
 
-/** Works a body's fall out from its joints now (null: from standing at rest); null without a table. */
-export type FallOf = (u: Unit, beat: Live | null, from: number[] | null) => number[] | null;
+/** Works a body's fall out from its joints now, and how fast each goes when that is known (null: from standing at rest); null
+ *  without a table. down: it stays on its place (Down, not Out of Action). */
+export type FallOf = (u: Unit, beat: Live | null, from: number[] | null, down: boolean) => number[] | null;
 
 /** How long a figure caught in the middle of something takes to go limp (its wrists and grip), as a share of the fall. */
 const SLACK = 0.12;
+/** The solver's pictures a second (Client.Core/Ragdoll.cs). */
+const RATE = 60;
+/** Seconds of a fall before the hands open: a dead man's sooner. And how long one who is Down lies before he gathers himself, and takes to. */
+const OPENS = { dead: 0.16, down: 0.34 }, STUNNED = 0.2, GATHERS = 1.1;
+
+/** A body on the ground: its fall, how it came to lie there, and what it let go of. */
+interface Lie {
+  frames: number[]; x: number; y: number; standing: number; dead: boolean;
+  body: Body; fallen: Fallen; pose: Lying; drops: (Drop | null)[]; seconds: number;
+  /** When the fall was over (null: long ago), and how much quicker than life it was played. */
+  since: number | null; rate: number;
+  /** As it lay when it began to get up. */
+  from?: Lying; joints?: number[];
+}
 
 // One model's part in the play: the motions it has under way, put together each frame (motion.ts), and what it remembers
 // from one redraw of the table to the next (a redraw makes a new Unit). It is always in one of three states: up, going down
@@ -20,21 +38,23 @@ export class Performer {
   yaw: number | null = null;
   /** What it shows now ('' after a redraw: nothing yet), so a figure at rest is not posed again. */
   shown = '';
-  /** The fall it lies in and where it lay. */
-  private lie: { frames: number[]; x: number; y: number; standing: number } | null = null;
+  private lie: Lie | null = null;
   /** What last laid it down, for the way it was thrown. */
   private fell: Live | null = null;
   private at = { x: 0, y: 0 };
-  /** How high it stood before the last redraw. */
+  /** How high and where it stood before the last redraw. */
   private stood = 0;
+  private came = { x: 0, y: 0 };
   private grip: { turns: THREE.Quaternion[]; body: Playing } | null = null;
+  /** Its joints a moment ago, while something is about to lay it down (for the speed they go on with). */
+  private trail: { t: number; joints: number[] } | null = null;
 
   /** The unit a redraw made of this model. */
   take(unit: Unit): void {
     // New, moved with nothing to show it (a catch-up), or on a base that lies as the rules say: the board knows best.
     const was = this.unit as Unit | undefined, moved = !was || Math.hypot(unit.x - was.x, unit.y - was.y) > 0.05;
     if (!this.playing.some((m) => m.beat.kind === 'Glide') && (moved || unit.base)) this.yaw = unit.yaw;
-    this.stood = was?.standing ?? unit.standing;
+    this.stood = was?.standing ?? unit.standing; this.came = { x: was?.x ?? unit.x, y: was?.y ?? unit.y };
     this.unit = unit; this.shown = ''; this.grip = null;
     if (!unit.lying && !this.playing.some((m) => m.motion.layer === 'state')) this.lie = this.fell = null;
   }
@@ -47,7 +67,8 @@ export class Performer {
   /** Everything over at once: it is where the server has it, standing or lying. */
   stop(stage: Stage['unit']): void {
     if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing }).yaw;
-    this.playing = []; this.grip = null;
+    this.playing = []; this.grip = null; this.trail = null;
+    if (this.lie) this.lie.since = null;
   }
 
   /** Motions whose time is up leave; a turn made stays made. */
@@ -65,7 +86,7 @@ export class Performer {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
       knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
-      limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null,
+      limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null, came: this.came,
     };
     for (const layer of LAYERS) for (const m of this.playing) if (m.motion.layer === layer) m.motion.whole?.(f, m, stage);
     // However many blows land at once, it is knocked no further than a little more than the hardest would.
@@ -78,12 +99,14 @@ export class Performer {
   /** Draws the model at moment t. breath: where it is in its breath (0: it holds still). Returns whether it walked. */
   frame(t: number, unit: Stage['unit'], breath: number, fallOf: FallOf): boolean {
     const u = this.unit, f = this.compose(t, { unit, playing: this.playing });
-    // Caught by a fall in the middle of something, it goes down from the pose it is in.
+    // Caught by a fall in the middle of something, it goes down from the pose it is in, as fast as it was going.
     let caught: number[] | null = null;
-    if (u.rig && f.body && f.body.frames === undefined && this.shown === 'moving') {
-      const dx = f.x - this.at.x, dy = f.y - this.at.y;
-      caught = u.rig.jointsNow().map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 2 ? v + dy : v));
-      this.grip = { turns: u.rig.turns(), body: f.body };
+    if (u.rig && f.body && f.body.frames === undefined && this.shown !== '') {
+      const dx = f.x - this.at.x, dy = f.y - this.at.y, now = this.lie?.joints ?? u.rig.jointsNow();
+      caught = now.map((v, i) => (i % 3 === 0 ? v + dx : i % 3 === 2 ? v + dy : v));
+      if (this.shown === 'moving') this.grip = { turns: u.rig.turns(), body: f.body };
+      const was = this.trail, gone = was ? this.at_ - was.t : 0;
+      if (was && gone > 1e-3 && gone < 0.1) caught.push(...now.map((v, i) => (v - was.joints[i]) / gone));
     }
     this.at = { x: f.x, y: f.y };
     u.group.position.set(f.x + f.shift.x, u.standing + f.up, f.y + f.shift.y);
@@ -92,58 +115,147 @@ export class Performer {
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(f.pitch, f.yaw, 0);
     u.pivot.scale.set(1, f.crouch, 1);
+    const falls = this.playing.some((m) => m.motion.layer === 'state');
+    if (u.fallen && falls) u.shade?.(f.body?.beat.kind === 'Casualty' ? f.limp : 0);
     if (!u.rig) { this.tip(f.limp); return false; }
     // A figure with a skeleton goes limp by its ragdoll; it never tips over as one piece.
     u.copy.rotation.x = 0;
     u.copy.position.set(0, u.standY, 0);
-    if (f.limp > 0) { this.lay(f, caught, fallOf); return false; }
+    if (f.limp > 0 || f.rising !== null) { this.lay(f, caught, fallOf, breath); return false; }
     const busy = this.playing.some((m) => (m.motion.lay && t > m.t0 && t < m.t1) || (m.motion.layer !== 'state' && t >= m.beat.t0 && t < m.beat.t1));
     if (busy) {
       const feet = feetOf(f), body = u.rig.mover;
       const lays = LAYERS.flatMap((layer) => this.playing.filter((m) => m.motion.layer === layer && m.motion.lay && t > m.t0 && t < m.t1).map((m) => m.motion.lay!(m, f)));
       body.pose(t, breath, lays, feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x }, f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
       this.shown = 'moving';
+      if (falls) this.track(t);
       return f.walk !== null;
     }
     if (this.shown !== 'rest' && !(breath !== 0 && this.shown === 'breath')) this.rest(t, breath);
     return false;
   }
 
-  /** Standing at rest; breathing, when it does. */
+  private at_ = 0;
+  private now: number[] | null = null;
+  /** Remembers the last two pictures' joints. */
+  private track(t: number): void {
+    if (t <= this.at_ && this.now) return;
+    this.trail = this.now && { t: this.at_, joints: this.now };
+    this.now = this.unit.rig!.jointsNow(); this.at_ = t;
+  }
+
+  /** At rest: standing (breathing, when it does), or lying. */
   rest(t: number, breath: number): void {
     const rig = this.unit.rig;
+    if (this.lie && this.unit.lying) { this.lies(t, breath !== 0, 0); return; }
     if (breath !== 0) rig?.mover.pose(t, breath, []); else rig?.reset();
     this.shown = breath !== 0 ? 'breath' : 'rest';
   }
 
-  /** Whether it may breathe: a figure up and at rest. */
-  get resting(): boolean { return !!this.unit.rig && !this.unit.lying && (this.shown === '' || this.shown === 'rest' || this.shown === 'breath'); }
+  /** Whether it may breathe: a figure at rest, on its feet or Down. */
+  get resting(): boolean {
+    if (!this.unit.rig) return false;
+    if (this.unit.lying) return !!this.lie && !this.lie.dead && (this.shown === 'lies' || this.shown === 'stirs');
+    return this.shown === '' || this.shown === 'rest' || this.shown === 'breath';
+  }
 
-  // Falling, lying or getting up, in the fall it has (worked out when it begins).
-  private lay(f: Frame, caught: number[] | null, fallOf: FallOf): void {
-    const u = this.unit, m = f.body;
+  /** What it makes of a fall: how it lies, and what falls from its hands. */
+  private laid(frames: number[], f: Frame, dead: boolean, since: number | null, rate: number, was: Lie | null): Lie {
+    const u = this.unit, rig = u.rig!, body = new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, rig.mover.build.b);
+    const count = frames.length / (JOINTS * 3), end = Rig.at(frames, 1), how = lies(body, end), pose = dead ? how.end : downed(body, how), scale = u.copy.scale.x, trunk: [THREE.Vector3, THREE.Vector3] = [V(end[0], 0, end[2]), V(end[3], 0, end[5])];
+    const drops = was?.drops ?? thingsOf(u.copy, (j) => rig.jointRest(j), body.b).map((thing) => {
+      if (!thing) return null;
+      const opens = Math.min(count - 1, Math.round((dead ? OPENS.dead : OPENS.down) * RATE * (0.85 + 0.3 * thing.side))), j = (thing.side === 0 ? J.HandL : J.HandR) * 3, at = (i: number) => frames.slice(i * JOINTS * 3 + j, i * JOINTS * 3 + j + 3);
+      rig.poseJoints(frames.slice(opens * JOINTS * 3, (opens + 1) * JOINTS * 3));
+      const [x, y, z] = at(opens), before = at(Math.max(0, opens - 1));
+      return letGo(thing, scale, { p: V(x, y, z), q: rig.hands[thing.side].clone() }, V(x - before[0], y - before[1], z - before[2]).multiplyScalar(RATE), opens / RATE, end[j + 1] - body.limb, u.tall, trunk, body.thick * 1.3, dead ? null : pose.hand[thing.side]);
+    });
+    return { frames, x: f.x, y: f.y, standing: u.standing, dead, body, fallen: how, pose, drops, seconds: was?.drops ? Infinity : (count - 1) / RATE, since, rate };
+  }
+
+  // Falling, lying or getting up.
+  private lay(f: Frame, caught: number[] | null, fallOf: FallOf, breath: number): void {
+    const u = this.unit, m = f.body, rig = u.rig!;
     if (m && m.frames === undefined) {
+      const dead = m.beat.kind === 'Casualty', was = this.lie && !m.beat.hit ? this.lie : null;
       u.group.updateWorldMatrix(true, true);
-      m.frames = fallOf(u, m.beat, caught);
-      this.lie = m.frames && { frames: m.frames, x: f.x, y: f.y, standing: u.standing };
-      this.shown = '';
+      m.frames = fallOf(u, m.beat, caught, !dead);
+      this.lie = m.frames && this.laid(m.frames, f, dead, Infinity, m.rate ?? 1, was);
+      this.trail = this.now = null;
     }
-    const key = `f${Math.round(f.limp * 400)}`;
-    if (this.shown === key) return;
-    this.shown = key;
-    u.group.updateWorldMatrix(true, true);
     if (!this.lie) {
-      const frames = fallOf(u, this.fell, null);
-      this.lie = frames && { frames, x: f.x, y: f.y, standing: u.standing };
+      // Drawn lying from the start: as its last fall left it, or as one fresh from the board lies.
+      const next = this.playing.some((p) => p.motion.layer === 'state' && p.beat.t0 > f.t), beat = next ? null : this.fell, dead = beat ? beat.kind === 'Casualty' : !next && u.fallen;
+      u.group.updateWorldMatrix(true, true);
+      const frames = fallOf(u, beat, null, !dead);
+      this.lie = frames && this.laid(frames, f, dead, null, 1, null);
     }
     const l = this.lie;
-    if (!l) { u.rig!.reset(); this.tip(f.limp); return; }
+    if (!l) { rig.reset(); this.tip(f.rising !== null ? 1 - f.rising : f.limp); return; }
+    if (f.rising !== null) { this.raise(l, f, f.rising); return; }
     // Moved while it lay (thrown, dragged): it lies the same way there.
-    const dx = f.x - l.x, dy = f.y - l.y, up = u.standing - l.standing;
-    if (Math.abs(dx) + Math.abs(dy) + Math.abs(up) > 0.005) this.lie = { frames: l.frames.map((v, i) => v + [dx, up, dy][i % 3]), x: f.x, y: f.y, standing: u.standing };
-    u.rig!.poseFrames(this.lie!.frames, f.limp);
-    if (this.grip && m === this.grip.body && f.limp < SLACK) u.rig!.ease(this.grip.turns, 1 - smooth(clamp01(f.limp / SLACK)));
-    else this.grip = null;
+    const dx = f.x - l.x, dy = f.y - l.y, up = u.standing + f.up - l.standing;
+    if (f.limp >= 1 && Math.abs(dx) + Math.abs(dy) + Math.abs(up) > 0.005) {
+      const place = { ...this.unit, standing: u.standing + f.up };
+      u.group.updateWorldMatrix(true, true);
+      this.lie = { ...this.laid(l.frames.map((v, i) => v + [dx, up, dy][i % 3]), f, l.dead, null, 1, null), standing: place.standing };
+      this.shown = '';
+    }
+    if (f.limp < 1) {
+      this.shown = 'falls';
+      const joints = Rig.at(l.frames, f.limp);
+      rig.poseJoints(joints, this.things(l, f.limp * l.seconds));
+      l.joints = joints;
+      if (this.grip && m === this.grip.body && f.limp < SLACK) rig.ease(this.grip.turns, 1 - smooth(clamp01(f.limp / SLACK)));
+      else this.grip = null;
+      return;
+    }
+    if (l.since === Infinity) l.since = f.t;
+    const jolt = f.knock.most > 0 ? clamp01(Math.hypot(f.knock.x, f.knock.y) / 0.12) : 0;
+    if (jolt === 0 && (this.shown === 'lies' || this.shown === 'stirs')) return;
+    this.lies(f.t, breath !== 0, jolt);
+  }
+
+  /** Lying at moment t: the dead as they fell, one who is Down gathering himself and then stirring. */
+  private lies(t: number, alive: boolean, jolt: number): void {
+    const l = this.lie!, rig = this.unit.rig!, gone = l.since === null ? Infinity : (t - l.since) * l.rate;
+    if (l.dead) {
+      l.joints = Rig.at(l.frames, 1);
+      rig.poseJoints(l.joints, this.things(l, l.seconds + gone));
+      this.shown = gone > 1 ? 'lies' : 'falls';
+      return;
+    }
+    const w = smooth(clamp01((gone - STUNNED) / GATHERS)), seed = (this.unit.id.length * 3 + this.unit.id.charCodeAt(this.unit.id.length - 1)) % 17;
+    const now = between(l.fallen.end, l.pose, w, smooth(clamp01((gone - STUNNED - 0.15) / GATHERS)), smooth(clamp01((gone - STUNNED) / (GATHERS * 0.8))));
+    const lay = alive || jolt > 0 ? stir(l.body, l.fallen, now, alive ? t : 0, seed, jolt) : now;
+    l.joints = l.body.joints(w < 1 ? between(now, lay, w, w, w) : lay, l.fallen.level);
+    rig.poseJoints(l.joints, this.things(l, l.seconds + gone));
+    this.shown = w < 1 ? 'gathers' : alive ? 'stirs' : 'lies';
+  }
+
+  /** Where what it let go of is, so many seconds into its fall. */
+  private things(l: Lie, seconds: number): (Lies | null)[] { return l.drops.map((d) => (d && seconds >= d.t0 ? fallen(d, seconds) : null)); }
+
+  // To its feet, taking up what it had dropped.
+  private raise(l: Lie, f: Frame, p: number): void {
+    const u = this.unit, rig = u.rig!;
+    if (!l.from) {
+      if (!l.joints) this.lies(f.t, false, 0);
+      const from = l.joints!;
+      u.group.updateWorldMatrix(true, true);
+      l.body = new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, l.body.b);
+      l.from = l.body.from(from);
+    }
+    const now = rising(l.body, l.fallen, l.from, p), up = V(0, 1, 0), stand = Q().setFromAxisAngle(up, f.yaw), lie = this.things(l, Infinity);
+    const takes = smooth((p - 0.34) / 0.16), reach = smooth((p - 0.1) / 0.2) * (1 - takes);
+    lie.forEach((thing, i) => { if (thing) now.hand[i as 0 | 1].lerp(thing.p, reach); });
+    const joints = l.joints = l.body.joints(now, Math.min(l.fallen.level, l.body.level));
+    rig.poseJoints(joints, lie.map((thing, i) => {
+      if (!thing) return null;
+      const j = (i === 0 ? J.HandL : J.HandR) * 3;
+      return { p: thing.p.lerp(V(joints[j], joints[j + 1], joints[j + 2]), takes), q: thing.q.slerp(stand, smooth((p - 0.34) / 0.3)) };
+    }));
+    this.shown = 'rises';
   }
 
   // A figure without a skeleton tips over as one piece.

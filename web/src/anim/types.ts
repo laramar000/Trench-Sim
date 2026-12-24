@@ -34,6 +34,8 @@ export interface Unit {
   tall: number; rig: Rig | null;
   /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
   fallen: boolean;
+  /** Darkens a body as it dies (0: as it was, 1: a corpse). */
+  shade?: (dead: number) => void;
   /** An oval base's own holder, which points along the model's last move. */
   base?: THREE.Group | null;
 }

@@ -155,11 +155,10 @@ export class Animator {
   }
 
   /** The fall a body lies in: thrown the way its last hit sent it (else backwards), worked out by Client.Core's solver. */
-  private readonly fallOf: FallOf = (u, beat, from) => {
+  private readonly fallOf: FallOf = (u, beat, from, down) => {
     if (!u.rig || !this.simulate) return null;
     const impact = beat?.impact, yaw = u.pivot.rotation.y;
     const push: [number, number, number] = impact ? [impact.dx * impact.strength, impact.lift, impact.dy * impact.strength] : [-Math.sin(yaw) * 0.5, 0, -Math.cos(yaw) * 0.5];
-    const down = beat ? beat.kind === 'Fall' : !u.fallen;
     const solve = (joints: number[]) => { this.stats.falls++; return this.simulate!(u.id, joints, u.standing + 0.06, push, u.tall, impact?.hit ?? 0.65, down); };
     if (from) return solve(from);
     // From standing at rest: the same body falls the same way each time.

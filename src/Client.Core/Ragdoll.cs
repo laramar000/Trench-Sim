@@ -65,6 +65,12 @@ public static class Ragdoll
         (RagdollJoint.HipR, RagdollJoint.KneeR), (RagdollJoint.KneeR, RagdollJoint.FootR),
     ];
 
+    private static readonly (RagdollJoint Root, RagdollJoint Middle, RagdollJoint End)[] Limbs =
+    [
+        (RagdollJoint.ShoulderL, RagdollJoint.ElbowL, RagdollJoint.HandL), (RagdollJoint.ShoulderR, RagdollJoint.ElbowR, RagdollJoint.HandR),
+        (RagdollJoint.HipL, RagdollJoint.KneeL, RagdollJoint.FootL), (RagdollJoint.HipR, RagdollJoint.KneeR, RagdollJoint.FootR),
+    ];
+
     private static readonly RagdollJoint[] Torso =
     [
         RagdollJoint.Hips, RagdollJoint.Neck, RagdollJoint.ShoulderL, RagdollJoint.ShoulderR, RagdollJoint.HipL, RagdollJoint.HipR,
@@ -101,8 +107,11 @@ public static class Ragdoll
     // driven sideways into something taller than a small step stops against its side and slides down it, so a body
     // drapes over sandbags, drops into a trench, slides off a platform's edge and comes to rest against a wall.
     // reach: how far from its place it may lie, in its heights (null: by how hard it was thrown, as above).
+    //
+    // moving (2026-12-24, "deaths by what killed it"): how fast each joint already goes (inches a second; null: none), so a
+    // figure caught as it staggers, sinks or doubles over falls on from there without a stop.
     public static IReadOnlyList<Joint3[]> Fall(IReadOnlyList<Joint3> standing, double ground, Joint3 push, double height, string key, double hit = 0.6,
-        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, double? reach = null)
+        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, double? reach = null, IReadOnlyList<Joint3>? moving = null)
     {
         ArgumentNullException.ThrowIfNull(standing);
         ArgumentNullException.ThrowIfNull(key);
@@ -147,7 +156,10 @@ public static class Ragdoll
             var weight = near * (1 + 0.6 * Math.Clamp(facing, -1, 1));
             var kick = away * (speed * 1.9 * weight + carry) + new Joint3(0, lift * (0.6 + 0.6 * up), 0)
                 + new Joint3(spread.Next() - 0.5, 0, spread.Next() - 0.5) * (0.08 * height);
-            previous[i] = p[i] - kick * dt;
+            // (No faster than a hard throw: a pose that is still catching up with itself is not a speed.)
+            var own = moving is null ? default : moving[i];
+            own = own.Length > 4 * height ? own * (4 * height / own.Length) : own;
+            previous[i] = p[i] - (kick + own) * dt;
         }
         var shape = new Shape(rest);
         var lip = height * StepShare;
@@ -172,6 +184,18 @@ public static class Ragdoll
                     // The trunk is heavier than the limbs: dead weight that buckles the legs, so a body propped against
                     // something slumps down it rather than standing on (2026-11-25).
                     p[i] = p[i] + v + new Joint3(0, -gravity * Weight[i] * dt * dt, 0);
+                }
+                foreach (var (root, middle, end) in Limbs)
+                {
+                    // A shin or a forearm that stands straight up from the ground is not balanced there: it goes over, the way that
+                    // straightens the limb (2026-12-24: the dead lay with their feet in the air).
+                    var (high, bone) = (p[(int)end].Y - p[(int)middle].Y, p[(int)middle] - p[(int)root]);
+                    var length = (p[(int)end] - p[(int)middle]).Length;
+                    if (high > 0.35 * length && p[(int)middle].Y < ground + 0.25 * height)
+                    {
+                        var over = bone.Flat < 1e-6 ? away : new Joint3(bone.X / bone.Flat, 0, bone.Z / bone.Flat);
+                        p[(int)end] += over * (0.9 * gravity * high / length * dt * dt);
+                    }
                 }
                 for (var k = 0; k < Iterations; k++)
                 {
@@ -251,12 +275,12 @@ public static class Ragdoll
     // falls so its middle (between hips and neck) ends over the base it stood on, since a Down model keeps its base and
     // label there. Ends lying, as the battlefield then draws it until it stands up (Rise).
     public static IReadOnlyList<Joint3[]> Down(IReadOnlyList<Joint3> standing, double ground, Joint3 push, double height, string key, double hit = 0.6,
-        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null)
+        IReadOnlyList<(double X, double Z, double Radius)>? obstacles = null, RagdollGround? land = null, IReadOnlyList<Joint3>? moving = null)
     {
         ArgumentNullException.ThrowIfNull(standing);
         var flat = push.Flat;
         var soft = flat > DownPush ? new Joint3(push.X * DownPush / flat, Math.Min(push.Y, 0.3), push.Z * DownPush / flat) : push with { Y = Math.Min(push.Y, 0.3) };
-        var frames = Fall(standing, ground, soft, height, key, hit, obstacles, land, DownReach);
+        var frames = Fall(standing, ground, soft, height, key, hit, obstacles, land, DownReach, moving);
         land ??= RagdollGround.Flat(ground);
         var home = standing[(int)RagdollJoint.Hips];
         var end = frames[^1];
