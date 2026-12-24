@@ -314,7 +314,7 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   `MatchReadinessTests.NumberAbilitiesArePlayed`, `ModelTraitDisplayTests.NumberAbilitiesAreExplained`.
 - Roster rules stage R6d, attacks without a weapon (done 2026-11-01): Teeth & Claws, Feeble Flailing, Crushing Blows,
   Poison Stingers and Overwhelming Horde give a weaponless model its attack, and the Trample ACTION is played (U120); oval
-  bases (Plague Hound, Pit Locust) play as round bases of the same area since U170. Tests: `TrampleAndHordeTests`,
+  bases (Plague Hound, Pit Locust) are played as ovals since U220. Tests: `TrampleAndHordeTests`,
   `TraitWireTests.TrampleAndHordeRoundTripAndAreLeftOutWhenFalse`, `MatchReadinessTests.AttacksWithoutAWeaponArePlayed`,
   `ModelTraitDisplayTests.TrampleAndHordeAreExplained`.
 - Roster rules stage R6e, Enforced Orthodoxy and Laying on of Hands (done 2026-11-02): both ACTIONS are played (U121).

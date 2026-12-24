@@ -1,3 +1,4 @@
+import { ringRound, type Oval } from './oval';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
 import type { PlayView } from './types';
@@ -23,6 +24,12 @@ export class Overlay {
     const at = (id: string) => scene.models.find((m) => m.id === id);
     const ring = (x: number, z: number, r: number, y: number, colour: number, width = 0.1) => {
       const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(r - width, 0.01), r, 40), new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
+      m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.12, z); m.renderOrder = 5; g.add(m);
+    };
+    // Round a base's own outline, `out` beyond its edge.
+    const round = (x: number, z: number, b: { radius: number; oval?: Oval | null }, out: number, y: number, colour: number, width = 0.1) => {
+      if (!b.oval) return ring(x, z, b.radius + out, y, colour, width);
+      const m = new THREE.Mesh(ringRound(b, out - width, out), new THREE.MeshBasicMaterial({ color: colour, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }));
       m.rotation.x = -Math.PI / 2; m.position.set(x, y + 0.12, z); m.renderOrder = 5; g.add(m);
     };
     const line = (pts: THREE.Vector3[], colour: number, dashed = false) => {
@@ -57,11 +64,11 @@ export class Overlay {
       line([new THREE.Vector3(c.x - 0.4, 0.2, c.y), new THREE.Vector3(c.x + 0.4, 0.2, c.y)], WHITE);
       line([new THREE.Vector3(c.x, 0.2, c.y - 0.4), new THREE.Vector3(c.x, 0.2, c.y + 0.4)], WHITE);
     }
-    if (view.reach && actor) ring(actor.x, actor.y, view.reach + actor.radius, actor.standing, 0x8aa0ff, 0.05);
+    if (view.reach && actor) round(actor.x, actor.y, actor, view.reach, actor.standing, 0x8aa0ff, 0.05);
     // Targets: green where the rules accept it, red where they refuse (a click on a red one says why).
     for (const t of view.targets) {
       const m = at(t.model);
-      if (m) ring(m.x, m.y, m.radius + 0.18, m.standing, t.refusal ? BAD : GOOD, t.refusal ? 0.05 : 0.09);
+      if (m) round(m.x, m.y, m, 0.18, m.standing, t.refusal ? BAD : GOOD, t.refusal ? 0.05 : 0.09);
     }
     const p = view.preview;
     if (!p) return;
@@ -71,11 +78,11 @@ export class Overlay {
     for (const w of view.waypoints) ring(w.x, w.y, 0.2, 0, WHITE, 0.2);
     if (pts.length > 0 && p.radius > 0) {
       const end = p.path[p.path.length - 1];
-      ring(end.x, end.y, p.radius, end.height, colour);
+      round(end.x, end.y, p, 0, end.height, colour);
       const used = p.path.length > 1 ? `${end.inches.toFixed(1)}"${p.left != null ? ` · ${p.left.toFixed(1)}" left` : ''}` : '';
       if (used) tag(used, end.x, end.height + 0.9, end.y);
     }
-    if (p.target) { const t = at(p.target); if (t) ring(t.x, t.y, t.radius + 0.3, t.standing, colour, 0.14); }
+    if (p.target) { const t = at(p.target); if (t) round(t.x, t.y, t, 0.3, t.standing, colour, 0.14); }
     // One quiet line for the line of sight (the nine sight rays were three loud green lines); none in the aim view, where the cross-hair says it.
     if (p.rays.length > 0 && !document.body.classList.contains('aiming')) {
       const clear = p.rays.some((r) => !r.blockedBy), n = p.rays.length;

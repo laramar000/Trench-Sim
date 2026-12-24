@@ -1,3 +1,4 @@
+import { ahead, beyond, ringRound, slab, wallRound, yawOf, type Oval } from './oval';
 import * as THREE from 'three';
 import { Pieces, ladder, rough, ruin, ruinBody, sandbags, tower as towerDress } from './dress';
 import { dressTable } from './build';
@@ -60,7 +61,7 @@ export class Board {
   readonly animator: Animator;
   readonly weather: Weather;
   private scene: Scene | null = null;
-  private readonly picks: { id: string; x: number; y: number; radius: number; standing: number }[] = [];
+  private readonly picks: { id: string; x: number; y: number; radius: number; oval?: Oval | null; standing: number }[] = [];
   private readonly ray = new THREE.Raycaster();
   /** The model picked by clicking its base (display only: picking decides nothing). */
   selected: string | null = null;
@@ -437,7 +438,7 @@ export class Board {
       const hit = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.standing + 0.6)), new THREE.Vector3());
       if (!hit) continue;
       const d = Math.hypot(hit.x - p.x, hit.z - p.y);
-      if (d <= p.radius + 0.35 && (!best || d < best.d)) best = { id: p.id, x: p.x, y: p.y, d };
+      if (beyond(p, hit.x - p.x, hit.z - p.y) <= 0.35 && (!best || d < best.d)) best = { id: p.id, x: p.x, y: p.y, d };
     }
     if (best) return { x: best.x, y: best.y, model: best.id };
     const hits = this.ray.intersectObjects(this.surfaces, false);
@@ -493,7 +494,7 @@ export class Board {
     for (const id of ids) {
       const p = this.picks.find((q) => q.id === id);
       if (!p) continue;
-      const mesh = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.1, p.radius + 0.3, 32), new THREE.MeshBasicMaterial({ color: 0xff7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+      const mesh = new THREE.Mesh(ringRound(p, 0.1, 0.3), new THREE.MeshBasicMaterial({ color: 0xff7a5a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
       mesh.rotation.x = -Math.PI / 2;
       mesh.position.set(p.x, p.standing + 0.12, p.y);
       this.content.add(mesh);
@@ -620,11 +621,11 @@ export class Board {
     const p = this.picks.find((q) => q.id === this.selected);
     if (!p) return;
     this.ringMaterial = new THREE.MeshBasicMaterial({ color: 0xffe08a, side: THREE.DoubleSide, transparent: true });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(p.radius + 0.14, p.radius + 0.3, 32), this.ringMaterial);
+    const ring = new THREE.Mesh(ringRound(p, 0.14, 0.3), this.ringMaterial);
     ring.rotation.x = -Math.PI / 2;
     ring.position.set(0, 0.1, 0);
     // A soft light column over the selected model, so it stands out from the others.
-    const column = new THREE.Mesh(new THREE.CylinderGeometry(p.radius + 0.1, p.radius + 0.1, 2.2, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: this.high ? 0.06 : 0.16, side: THREE.DoubleSide, depthWrite: false }));
+    const column = new THREE.Mesh(wallRound(p, 0.1, 2.2), new THREE.MeshBasicMaterial({ color: 0xffe08a, transparent: true, opacity: this.high ? 0.06 : 0.16, side: THREE.DoubleSide, depthWrite: false }));
     column.position.set(0, 1.1, 0);
     const holder = new THREE.Group();
     holder.position.set(p.x, p.standing, p.y);
@@ -638,6 +639,8 @@ export class Board {
   private facings(scene: Scene): void {
     for (const m of scene.models) {
       const before = this.lastAt.get(m.id);
+      // A figure on an oval base looks the way the rules say the base points.
+      if (m.oval) { this.facing.set(m.id, yawOf(m.oval)); this.lastAt.set(m.id, { x: m.x, y: m.y }); continue; }
       if (before && Math.hypot(m.x - before.x, m.y - before.y) > 0.05) this.facing.set(m.id, Math.atan2(m.x - before.x, m.y - before.y));
       else if (!this.facing.has(m.id)) this.facing.set(m.id, Math.atan2(scene.width / 2 - m.x, scene.depth / 2 - m.y));
       this.lastAt.set(m.id, { x: m.x, y: m.y });
@@ -860,18 +863,22 @@ export class Board {
     const unit = new THREE.Group();
     unit.position.set(m.x, standing, m.y);
     group.add(unit);
+    // An oval base turns with its model as it walks.
+    const turned = m.oval ? new THREE.Group() : null;
+    if (turned) { turned.rotation.y = yawOf(m.oval!); unit.add(turned); }
     if (onTable) {
+      const shape = { radius: m.radius, oval: m.oval && ahead(m.oval) }, holder = turned ?? unit;
       // The base: a dark disc with a seat-coloured rim (decoration; the rules' radius).
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(m.radius, m.radius, 0.06, 28), new THREE.MeshLambertMaterial({ color: grimdark(seat) }));
+      const base = new THREE.Mesh(slab(shape, 0.06), new THREE.MeshLambertMaterial({ color: grimdark(seat) }));
       base.position.set(0, 0.03, 0);
-      unit.add(base);
+      holder.add(base);
       // A bright rim in the seat colour so each side reads at a glance (a Down model's rim turns red).
-      const rim = new THREE.Mesh(new THREE.RingGeometry(m.radius - 0.02, m.radius + 0.1, 32), new THREE.MeshBasicMaterial({ color: m.status === 'down' ? 0xd23a2a : seat, side: THREE.DoubleSide }));
+      const rim = new THREE.Mesh(ringRound(shape, -0.02, 0.1), new THREE.MeshBasicMaterial({ color: m.status === 'down' ? 0xd23a2a : seat, side: THREE.DoubleSide }));
       rim.rotation.x = -Math.PI / 2;
       rim.position.set(0, 0.075, 0);
-      unit.add(rim);
+      holder.add(rim);
       if (m.active) { rim.userData.base = new THREE.Color(seat); this.pulses.push(rim); }
-      this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, standing });
+      this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, oval: m.oval, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
       this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
     }
@@ -923,7 +930,7 @@ export class Board {
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, frames: null, fallen: !onTable });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, frames: null, fallen: !onTable, base: turned });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

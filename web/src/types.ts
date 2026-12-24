@@ -1,3 +1,4 @@
+import type { Oval } from './oval';
 // The battlefield as the rules engine describes it (Client.Core BoardScene, serialised by Web.Host). Inches, y is table depth.
 export interface Rect { x0: number; y0: number; x1: number; y1: number; width: number; depth: number; centreX: number; centreY: number }
 export interface Zone { id: string; area: Rect; label: string; seatLetter: string | null; short: string }
@@ -11,7 +12,7 @@ export interface Terrain {
 export interface Model {
   id: string; name: string; seat: 'one' | 'two'; seatLetter: string; x: number; y: number; radius: number; highGround: boolean;
   standing: number; status: 'standing' | 'down' | 'outOfAction'; active: boolean; yours: boolean; activated: boolean; eligible: boolean;
-  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean;
+  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean; oval?: Oval | null;
 }
 export interface Point { id: string; x: number; y: number }
 export interface Scene {
@@ -29,7 +30,7 @@ export interface Hint { index: number; label: string; decision: boolean }
 export interface PathPoint { x: number; y: number; inches: number; height: number }
 export interface Preview {
   kind: string; model: string; target: string | null; legal: boolean; headline: string; tag: string; refusal: string | null;
-  facts: string[]; radius: number; path: PathPoint[]; chargePath: PathPoint[]; rays: { x0: number; y0: number; x1: number; y1: number; blockedBy: string | null }[];
+  facts: string[]; radius: number; oval?: Oval | null; path: PathPoint[]; chargePath: PathPoint[]; rays: { x0: number; y0: number; x1: number; y1: number; blockedBy: string | null }[];
   left: number | null;
 }
 export interface LogEntry { seq: number; text: string; dice: string | null; faces: number[] | null; why: string | null; sound: string | null;

@@ -55,8 +55,8 @@ oppressive, gothic. Every figure must read first as a silhouette, then by its eq
   the same at rest; the client lets it go limp when it is put Out of Action (`BoardView.Ragdoll.cs`). Parts named `Accent...` are drawn with the seat colour by the client (`Visuals.PaintAccent`).
 - **Catalog:** `client/assets/catalog.json` maps `unit:<model name>` to a file. A model with no entry is drawn as the
   plain cylinder. High-contrast mode always draws the plain shapes.
-- **Bases (rules data, `baseMm` in content/roster):** 25, 32, 40, 50 and 60 mm round, and 30 x 60 mm oval (oval bases
-  are refused in matches for now). A figure's footprint, weapons included, must fit inside its base: a 25 mm base is
+- **Bases (rules data, `baseMm` in content/roster):** 25, 32, 40, 50 and 60 mm round, and 30 x 60 mm oval (it points
+  the way the model last moved, U220; a figure on one is modelled along its length). A figure's footprint, weapons included, must fit inside its base: a 25 mm base is
   0.984" across, so a 1.2" infantry figure may be at most about 0.95" wide.
 
 ## 3. Size classes and budgets

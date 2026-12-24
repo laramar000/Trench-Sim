@@ -24,6 +24,8 @@ export interface Unit {
   tall: number; rig: Rig | null; frames: number[] | null;
   /** True for a body that fell out of the match (Out of Action), false for a model still on the table. */
   fallen: boolean;
+  /** An oval base's own holder, which points along the model's last move. */
+  base?: THREE.Group | null;
 }
 
 interface Live extends BeatIn { t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
@@ -308,6 +310,8 @@ export class Animator {
     }
     stirs = beats.some((b) => b.kind !== 'Glide' && b.kind !== 'Fall' && b.kind !== 'Casualty' && b.kind !== 'Rise' && POSING.has(b.kind) && t >= b.t0 && t < b.t1);
     u.group.position.set(x + dx, u.standing, y + dz);
+    // An oval base turns only with a move, so it goes with the figure until the walk is done and then lies as the rules say.
+    if (u.base) u.base.rotation.y = firstGlide && beats.some((b) => b.kind === 'Glide' && t < b.t1) ? yaw : u.yaw;
     u.pivot.rotation.order = 'YXZ';
     u.pivot.rotation.set(pitch, yaw, 0);
     u.pivot.scale.set(1, crouch, 1);

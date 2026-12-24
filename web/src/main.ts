@@ -1,3 +1,4 @@
+import { beyond } from './oval';
 import { Board } from './board';
 import { firstVisitGuide } from './guide';
 import { Menu, type StartRequest } from './menu';
@@ -315,7 +316,7 @@ async function main(): Promise<void> {
     // In the aim view, resting the pointer on another legal target (about a quarter second) aims at it.
     if (aimHover) { clearTimeout(aimHover); aimHover = null; }
     if (playing && board.aiming && view?.scene) {
-      const v = view, m = v.targets.filter((t) => !t.refusal && t.model !== board.aimTarget).map((t) => v.scene!.models.find((x) => x.id === t.model)).find((x) => x && Math.hypot(x.x - at.x, x.y - at.y) <= x.radius + 0.35);
+      const v = view, m = v.targets.filter((t) => !t.refusal && t.model !== board.aimTarget).map((t) => v.scene!.models.find((x) => x.id === t.model)).find((x) => x && beyond(x, at.x - x.x, at.y - x.y) <= 0.35);
       if (m) { aimHover = setTimeout(() => { aimHover = null; if (board.aiming) void act({ a: 'click', x: m.x, y: m.y, shift: false }); }, 260); return; }
     }
     if (!playing || (!view?.usesCursor && !view?.placing) || view.mines || hoverBusy) return;

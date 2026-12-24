@@ -12,7 +12,7 @@ What a match does not do yet. Each item is a decision to defer, not an oversight
 - **Roster rules still played without** (named by the builder's match check, since U204-U207): the pieces a player sets down or destroys on the table (Winged Barricade, Explosive Charges, Horn of Joshua, an altar set down, Worldly Dominion), SKIRMISHER, Goetic Portal, Voice of God, Eye of God, Devour the Guilty, Ammunition Sacrament, Faithful Followers, FIRETEAMs, Broken on the Wheel, Whip of God, Annihilator, Aura of Sin, Flanking, the Alchemist's secrets, Uncaring Gluttony, and the own rules of the Gas Censer, Holy Grenade, Parasite Grenades, Masterwork Jezzail, Swarm Caster, Plague Shield, Torture Instrument, Iron Maiden Flail, Vivisector, Wall-Shard Kalkan, Tarnished Armour, Sarcophagus Mine and Bow of the Mountain.
 - **Re-rolls** (p. 31) are not built. Campaign rules are only partly played (`docs/campaign.md`).
 - **Terrain:** maps are our own layouts, fixed, random (`docs/maps.md`) or placed in turns (U199), not the book's physical pieces; a placed piece is not moved or removed again.
-- **Oval bases** (Plague Hound, Pit Locust) are played as the round base of the same area (U170, U195).
+- **Oval bases** (Plague Hound, Pit Locust) are oval by our own reading, no book having one; its simplifications are in U220.
 - **Trench Warfare:** the defender's halved ducats and the card's own Infiltrator rule are not built.
 
 ## Provisional rulings in force
