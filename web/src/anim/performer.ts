@@ -244,7 +244,7 @@ export class Performer {
       return;
     }
     if (l.since === Infinity) l.since = f.t;
-    const jolt = f.knock.most > 0 ? clamp01(Math.hypot(f.knock.x, f.knock.y) / 0.12) : 0;
+    const jolt = f.knock.most > 0 ? clamp01(Math.hypot(f.knock.x, f.knock.y) / 0.06) : 0;
     if (jolt === 0 && (this.shown === 'lies' || this.shown === 'stirs')) return;
     this.lies(f.t, breath !== 0, jolt);
   }
@@ -261,7 +261,7 @@ export class Performer {
     const w = smooth(clamp01((gone - STUNNED) / GATHERS)), seed = (this.unit.id.length * 3 + this.unit.id.charCodeAt(this.unit.id.length - 1)) % 17;
     const now = between(l.fallen.end, l.pose, w, smooth(clamp01((gone - STUNNED - 0.15) / GATHERS)), smooth(clamp01((gone - STUNNED) / (GATHERS * 0.8))));
     const lay = alive || jolt > 0 ? stir(l.body, l.fallen, now, alive ? t : 0, seed, jolt) : now;
-    l.joints = l.body.joints(w < 1 ? between(now, lay, w, w, w) : lay, l.fallen.level);
+    l.joints = l.body.joints(w < 1 ? between(now, lay, w, w, w) : lay, l.fallen.level, t);
     rig.poseJoints(l.joints, this.things(l, l.seconds + gone));
     this.shown = w < 1 ? 'gathers' : alive ? 'stirs' : 'lies';
   }
@@ -282,7 +282,7 @@ export class Performer {
     const now = rising(l.body, l.fallen, l.from, p), up = V(0, 1, 0), stand = Q().setFromAxisAngle(up, f.yaw), lie = this.things(l, Infinity);
     const takes = smooth((p - 0.34) / 0.16), reach = smooth((p - 0.1) / 0.2) * (1 - takes);
     lie.forEach((thing, i) => { if (thing) now.hand[i as 0 | 1].lerp(thing.p, reach); });
-    const joints = l.joints = l.body.joints(now, Math.min(l.fallen.level, l.body.level));
+    const joints = l.joints = l.body.joints(now, Math.min(l.fallen.level, l.body.level), f.t);
     rig.poseJoints(joints, lie.map((thing, i) => {
       if (!thing) return null;
       const j = (i === 0 ? J.HandL : J.HandR) * 3;

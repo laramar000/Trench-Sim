@@ -20,14 +20,15 @@ export interface Lying {
 
 const ARMS = [[J.ShoulderL, J.ElbowL, J.HandL], [J.ShoulderR, J.ElbowR, J.HandR]] as const, LEGS = [[J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]] as const;
 const sides = [0, 1] as Side[];
-/** The furthest an elbow or a knee goes round its limb from one picture to the next (radians). */
-const TWIST = 0.17;
+/** The fastest an elbow or a knee goes round its limb (radians a second). */
+const TWIST = 10;
 const wave = (t: number, every: number, seed: number) => Math.sin(t * 2 * Math.PI / every + seed * 2.4);
 
 /** A body's measures (from its joints standing at rest) and the way between joints and handles. */
 export class Body {
   readonly arm: number; readonly leg: number; readonly trunk: number; readonly limb: number; readonly thick: number;
   readonly standing: Lying;
+  private drawn = -Infinity;
   private readonly bent = new Map<number, { bend: THREE.Vector3; dir: THREE.Vector3 }>();
   private readonly at: THREE.Vector3[];
   private readonly long: { arm: [number, number][]; leg: [number, number][]; neck: number };
@@ -62,7 +63,9 @@ export class Body {
   spot(l: Lying, x: number, up: number, ahead: number): THREE.Vector3 { return V(x * this.arm, up * this.trunk, ahead * this.arm).applyQuaternion(l.trunk).add(l.hips); }
 
   /** The joints of a body with these handles; nothing goes under the ground (level). */
-  joints(l: Lying, level = this.level): number[] {
+  joints(l: Lying, level: number, t: number): number[] {
+    const gone = t - this.drawn, twist = gone >= 0 && gone < 0.1 ? TWIST * gone : Infinity;
+    this.drawn = t;
     const P: THREE.Vector3[] = Array.from({ length: JOINTS }, () => V()), put = (j: number, p: THREE.Vector3) => { P[j].copy(p); };
     for (const j of [J.Hips, J.Neck, J.ShoulderL, J.ShoulderR, J.HipL, J.HipR]) put(j, this.on(l, j));
     put(J.HeadTop, l.head.clone().normalize().multiplyScalar(this.long.neck).applyQuaternion(l.trunk).add(P[J.Neck]));
@@ -71,17 +74,21 @@ export class Body {
       const goal = to.clone(); goal.y = Math.max(goal.y, level + Math.min(this.limb, this.standing.foot[0].y - this.level));
       const way = goal.sub(P[a]), d = Math.min(Math.max(way.length(), Math.abs(l1 - l2) + 0.12 * (l1 + l2)), (l1 + l2) * 0.999), dir = way.normalize();
       const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
-      // An elbow or a knee does not jump to its other side in one picture: it is carried round with the limb.
-      const last = this.bent.get(e), was = last && last.bend.clone().applyQuaternion(arc(last.dir, dir));
+      const bend = V(), set = () => put(e, P[a].clone().addScaledVector(dir, x).addScaledVector(bend, y));
       for (let k = 0; k < 32; k++) {
-        const bend = pole.clone().addScaledVector(V(0, 1, 0), k * 0.08); bend.addScaledVector(dir, -bend.dot(dir));
+        bend.copy(pole).addScaledVector(V(0, 1, 0), k * 0.08); bend.addScaledVector(dir, -bend.dot(dir));
         if (bend.lengthSq() < 1e-8) bend.set(dir.z, 0, -dir.x);
-        bend.normalize();
-        if (was) { const far = was.angleTo(bend); if (far > TWIST) bend.copy(was).applyAxisAngle(dir, Math.sign(was.clone().cross(bend).dot(dir)) * TWIST); }
-        this.bent.set(e, { bend: bend.clone(), dir: dir.clone() });
-        put(e, P[a].clone().addScaledVector(dir, x).addScaledVector(bend, y));
+        bend.normalize(); set();
         if (P[e].y >= level + this.limb * 0.8) break;
       }
+      // An elbow or a knee does not jump to its other side in one picture: it is carried round with the limb, but never through the ground.
+      const last = this.bent.get(e), was = last && last.bend.clone().applyQuaternion(arc(last.dir, dir)), far = was ? was.angleTo(bend) : 0;
+      if (was && far > twist) {
+        const want = bend.clone();
+        bend.copy(was).applyAxisAngle(dir, (was.clone().cross(want).dot(dir) < 0 ? -1 : 1) * twist); set();
+        if (P[e].y < level) { bend.copy(want); set(); }
+      }
+      this.bent.set(e, { bend: bend.clone(), dir: dir.clone() });
       put(h, P[a].clone().addScaledVector(dir, d));
     };
     for (const i of sides) { limb(ARMS[i], this.long.arm[i], l.hand[i], l.elbow[i]); limb(LEGS[i], this.long.leg[i], l.foot[i], l.knee[i]); }
@@ -159,14 +166,14 @@ export function stir(body: Body, f: Fallen, pose: Lying, t: number, seed: number
   // Every eight seconds or so the arm gives.
   const every = 7.5 + 2.5 * Math.abs(Math.sin(seed * 5.1)), c = ((t + seed * 3.7) % every) / every, sag = smooth((c - 0.52) / 0.1) * (1 - smooth((c - 0.7) / 0.14)), heave = smooth((c - 0.68) / 0.05) * (1 - smooth((c - 0.84) / 0.06));
   const shake = heave * Math.sin(t * 38) * 0.7, fold = f.back ? -1 : 1;
-  o.trunk.multiply(turn(fold * (17 * sag + 8 * jolt) * k - 1.6 * breath * k + shake, 5 * wave(t, 6.1, seed) * (1 - sag) + 6 * jolt, -out(prop) * 5 * sag));
-  o.head.applyQuaternion(turn((f.back ? -34 : 48) * sag * k + 3 * breath - 14 * heave * fold * -1 + 20 * jolt * fold, 0, 9 * wave(t, 5.3, seed + 1) * (1 - sag)));
-  if (b.gait === 'fours') { const w = smooth((c - 0.2) / 0.05) * (1 - smooth((c - 0.32) / 0.08)); o.hand[lead].y += 0.18 * A * w; o.hand[lead].addScaledVector(V(Math.sin(f.yaw), 0, Math.cos(f.yaw)), -0.2 * A * w * Math.cos(t * 7)); return o; }
+  o.trunk.multiply(turn(fold * (17 * sag + 17 * jolt) * k - 1.6 * breath * k + shake, 5 * wave(t, 6.1, seed) * (1 - sag) + 6 * jolt, -out(prop) * 5 * sag));
+  o.head.applyQuaternion(turn((f.back ? -34 : 48) * sag * k + 3 * breath - 14 * heave * fold * -1 + 30 * jolt * fold, 0, 9 * wave(t, 5.3, seed + 1) * (1 - sag)));
+  if (b.gait === 'fours') { for (const i of sides) o.hand[i].y += 0.22 * A * jolt; const w = smooth((c - 0.2) / 0.05) * (1 - smooth((c - 0.32) / 0.08)); o.hand[lead].y += 0.18 * A * w; o.hand[lead].addScaledVector(V(Math.sin(f.yaw), 0, Math.cos(f.yaw)), -0.2 * A * w * Math.cos(t * 7)); return o; }
   const F = V(Math.sin(f.yaw), 0, Math.cos(f.yaw)), slide = smooth((c - 0.12) / 0.1) * (1 - smooth((c - 0.34) / 0.12));
   // The hand on the wound rides with the breath; the heel scrapes as he tries to push himself off.
   if (f.back) { o.hand[lead] = body.spot(o, out(lead) * (0.02 + 0.1 * sag), 0.36 - 0.1 * sag, 0.36 + 0.02 * breath); o.foot[prop].addScaledVector(F, -0.24 * L * slide); o.knee[prop].addScaledVector(V(0, 1, 0), 0.8 * slide).normalize(); o.foot[lead].addScaledVector(F, 0.07 * L * sag); o.knee[lead].addScaledVector(V(Math.cos(f.yaw), 0, -Math.sin(f.yaw)), out(lead) * (0.35 * sag + 0.08 * wave(t, 4.4, seed))).normalize(); }
   else { o.foot[lead].addScaledVector(F, 0.16 * L * slide); o.hand[prop].addScaledVector(F, 0.22 * A * slide); o.hand[prop].y += 0.12 * A * Math.sin(Math.PI * clamp01((c - 0.12) / 0.1)); }
-  for (const i of sides) { o.hand[i].y += 0.25 * A * jolt * (i === prop ? 0.5 : 1); o.foot[i].y += 0.12 * L * jolt; }
+  for (const i of sides) { o.hand[i].y += 0.4 * A * jolt * (i === prop ? 0.4 : 1); o.foot[i].y += 0.22 * L * jolt * (i === prop ? 1 : 0.5); }
   return o;
 }
 
@@ -203,7 +210,7 @@ export function rising(body: Body, f: Fallen, from: Lying, p: number): Lying {
   one.hand[lead] = one.foot[lead].clone().lerp(body.on(one, lead === 0 ? J.ShoulderL : J.ShoulderR), 0.45); one.elbow[lead] = side(y1, lead).add(V(0, -0.4, 0)).normalize();
   // On one knee, bent over it.
   two.hips = ground(kneel.clone(), limb + 0.47 * L, body.level); two.trunk = facing(y2, 40, out(lead) * 8); two.head = to.head.clone().applyQuaternion(turn(16));
-  two.foot[prop] = ground(kneel.clone().addScaledVector(D, -0.4 * L).addScaledVector(side(y2, prop), 0.1 * L), limb, body.level); two.knee[prop] = D.clone().add(V(0, -0.1, 0)).normalize();
+  two.foot[prop] = ground(kneel.clone().addScaledVector(D, -0.4 * L).addScaledVector(side(y2, prop), 0.1 * L), limb, body.level); two.knee[prop] = D.clone().add(V(0, -0.8, 0)).normalize();
   two.foot[lead] = to.foot[lead].clone(); two.knee[lead] = D.clone().add(V(0, 0.9, 0)).normalize();
   two.hand[lead] = two.foot[lead].clone().add(V(0, 0.52 * L, 0)).addScaledVector(D, 0.12 * L); two.elbow[lead] = side(y2, lead).add(V(0, 0.2, 0)).normalize();
   two.hand[prop] = ground(kneel.clone().addScaledVector(D, 0.34 * A).addScaledVector(side(y2, prop), 0.3 * A), limb + 0.1 * A, body.level); two.elbow[prop] = side(y2, prop).addScaledVector(D, -0.7).normalize();
