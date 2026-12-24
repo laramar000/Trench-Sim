@@ -71,7 +71,7 @@ function make(id: string, { root, box, file, height, load, roots, armoury }: Mod
   const group = new THREE.Group(), pivot = new THREE.Group(), copy = cloneSkinned(root);
   group.position.set(x, 0, y); pivot.position.y = 0.06; pivot.rotation.y = yaw; copy.scale.setScalar(k); copy.position.y = -box.min.y * k;
   group.add(pivot); pivot.add(copy); scene.add(group);
-  const bodies = [{ copy, rig: Rig.of(copy, file) }], holds = load && { load, now: 0, thrown: thrown(load, armoury!, tall), body: (i: number) => bodies[i] ??= (() => { const other = cloneSkinned(roots![i]); other.scale.copy(copy.scale); other.visible = false; pivot.add(other); return { copy: other as THREE.Group, rig: Rig.of(other, file) }; })() };
+  const bodies = [{ copy, rig: Rig.of(copy, file) }], holds = load && { load, now: 0, thrown: thrown(load, load.throws, armoury!, tall), hurled: thrown(load, load.hurls, armoury!, tall), body: (i: number) => bodies[i] ??= (() => { const other = cloneSkinned(roots![i]); other.scale.copy(copy.scale); other.visible = false; pivot.add(other); return { copy: other as THREE.Group, rig: Rig.of(other, file) }; })() };
   return { id, group, pivot, copy, holds, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: bodies[0].rig, fallen: false };
 }
 

@@ -32,7 +32,7 @@ export interface Live extends BeatIn {
 }
 
 /** The holds of a model (Load.holds): which it is in, and its body in another, made when first asked for. */
-export interface Holds { load: Load; now: number; /** One of what it throws. */ thrown: (() => THREE.Object3D) | null; body(i: number): { copy: THREE.Object3D; rig: Rig | null } }
+export interface Holds { load: Load; now: number; /** One of what it throws. */ thrown: (() => THREE.Object3D) | null; /** One of what it hurls with its shots (a bomb). */ hurled: (() => THREE.Object3D) | null; body(i: number): { copy: THREE.Object3D; rig: Rig | null } }
 
 /** One drawn model: its group sits at the model's place; the pivot carries its facing, the copy its lying pose. A redraw makes
  *  new ones; what must outlive a redraw is the Performer's. */

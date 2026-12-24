@@ -96,17 +96,18 @@ export class Performer {
   private arm(t: number): Lay | boolean {
     const u = this.unit, h = u.holds;
     if (!h) return false;
-    let want = 0, by: Playing | null = null, thrown = false;
+    let want = 0, by: Playing | null = null, thrown = false, spent = false;
     for (const m of this.playing) {
       const need = m.motion.layer === 'act' ? drawnFor(h.load, m.beat) : null;
       if (need === null) continue;
+      if (need === h.load.gun && h.load.hurls && t >= m.hit && t < Math.max(m.t1, m.beat.t1) + DRAW.keep) spent = true;
       if (need === 'throw') { if (t >= m.t0 && t < m.hit) thrown = true; continue; }
       if (t >= m.t0 - DRAW.early - DRAW.reach && t < Math.max(m.t1, m.beat.t1) + DRAW.keep && (!by || m.t0 >= by.t0)) { want = need; by = m; }
     }
     // While a hand throws, what it held is put by.
-    if (h.load.throws) {
+    if (h.load.throws || h.load.hurls) {
       const side = lobSide(u.rig!.mover.build.b), held = h.load.holds[this.hold].held[side];
-      u.copy.traverse((o) => { if (held && side === 1 && o.name === 'Weapon') o.visible = !thrown;
+      u.copy.traverse((o) => { if (held && side === 1 && o.name === 'Weapon') o.visible = !thrown && !(spent && this.hold === h.load.gun);
         else if (held && side === 0 && o.name === 'Weapon2') o.visible = !thrown; });
     }
     if (h.load.holds.length > 1 && want !== (this.change?.to ?? this.hold)) this.change = want === this.hold ? null : { to: want, t0: t, seconds: by && by.hit > t ? Math.min(DRAW.reach, 0.35 * (by.hit - t)) : DRAW.reach };

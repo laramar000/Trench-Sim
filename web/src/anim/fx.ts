@@ -298,6 +298,8 @@ export class Effects {
         if (!from || !to) return null;
         b.origin = from; b.goal = to.at;
         if (to.stray) this.strays.set(`${b.model}>${b.other}`, to.stray);
+        const own = fling === 'hurl' ? this.scene.unit(b.model)?.holds?.hurled?.() : null;
+        if (own) return own;
         if (fling === 'hurl') { const s = stone(); if (this.scene.unit(b.model)?.rig?.mover.build.b.gait === 'fours') s.scale.setScalar(BOULDER); return s; }
         if (fling === 'chain') return dart();
         if (fling) {
@@ -332,7 +334,7 @@ export class Effects {
         return this.spatter('blastFlash', at, size);
       }
       case 'Lob': return this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade();
-      case 'Scatter': return b.weapon === 'Grenade' ? this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade() : shell();
+      case 'Scatter': return b.weapon === 'Grenade' ? this.scene.unit(b.model)?.holds?.thrown?.() ?? grenade() : this.scene.unit(b.model)?.holds?.hurled?.() ?? shell();
       case 'Dust': return b.act && CLEAN.has(b.act) ? null : this.spatter('dust', spot);
       case 'Shrapnel': return this.spatter('shrapnel', this.chest(b.model));
       case 'Gas': return this.spatter('gas', this.chest(b.model));

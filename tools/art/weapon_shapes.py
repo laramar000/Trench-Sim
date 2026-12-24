@@ -1243,7 +1243,33 @@ BLADES = {"trench-club": trench_club, "sword-axe": sword_axe, "trench-knife": tr
           "great-hammer-maul": great_hammer_maul, "great-sword-axe": great_sword_axe, "polearm": polearm, "lochaber-axe": lochaber_axe, "tank-splitter-sword": tank_splitter_sword,
           "anti-tank-hammer": anti_tank_hammer, "executioners-axe": executioners_axe, "forked-abyssal-sword": forked_abyssal_sword, "great-flail-scourge": great_flail_scourge,
           "hellblade": hellblade, "coin-hammer": coin_hammer, "abyssal-claws": abyssal_claws, "shovel": shovel}
-OTHERS = {"trench-shield": trench_shield, "heavy-ballistic-shield": heavy_ballistic_shield, "holy-icon-shield": holy_icon_shield, "fire-shield": fire_shield,
+def _bomb(body, rings, burns):
+    # A mortar bomb held up by its tail boom: a fat body, a nose cap, four tin fins under the fist.
+    loft([(-0.070, 0, 0.0130, 0.0130), (0.075, 0, 0.0145, 0.0145), (0.110, 0, 0.0330, 0.0330), (0.150, 0, 0.0490, 0.0490), (0.250, 0, 0.0520, 0.0520), (0.310, 0, 0.0400, 0.0400), (0.345, 0, 0.0220, 0.0220)], body, n=10)
+    for z in rings[1]:
+        loft([(z - 0.008, 0, 0.0535, 0.0535), (z + 0.008, 0, 0.0535, 0.0535)], rings[0], n=10)
+    loft([(0.340, 0, 0.0240, 0.0240), (0.365, 0, 0.0210, 0.0210), (0.380, 0, 0.0120, 0.0120)], "brass", n=8)
+    for i in range(4):
+        a = math.pi / 2 * i + math.pi / 4
+        c, s = math.cos(a), math.sin(a)
+        mesh([(c * u - s * t, s * u + c * t, z) for t in (-0.0025, 0.0025) for u, z in ((0.008, -0.045), (0.050, -0.070), (0.050, -0.130), (0.008, -0.110))],
+             [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], "iron", smooth=False)
+    loft([(-0.130, 0, 0.0540, 0.0540), (-0.112, 0, 0.0540, 0.0540)], "iron", n=10)
+    if burns:   # the fuse is lit
+        for x, y, h in ((0.0, 0.0, 0.085), (0.013, 0.008, 0.055), (-0.012, 0.006, 0.060), (0.002, -0.014, 0.050)):
+            tube((x, y, 0.372), (x * 1.6, y * 1.6 + 0.004, 0.372 + h), 0.0135, "ember", n=5, r1=0.0010)
+    return dict(slung=(0, 0, 0.120), muzzle=(0, 0, 0.40))
+
+
+def infernal_bomb():
+    return _bomb("irond", ("cloth", (0.175, 0.235)), True)
+
+
+def gas_bombs():
+    return _bomb("plate", ("bone", (0.165, 0.200, 0.235)), False)
+
+
+OTHERS = {"infernal-bomb": infernal_bomb, "gas-bombs": gas_bombs, "trench-shield": trench_shield, "heavy-ballistic-shield": heavy_ballistic_shield, "holy-icon-shield": holy_icon_shield, "fire-shield": fire_shield,
           "frag-grenades": frag_grenades, "gas-grenades": gas_grenades, "incendiary-grenades": incendiary_grenades, "holy-grenade": holy_grenade, "molotov-cocktail": molotov_cocktail,
           "satchel-charge": satchel_charge, "demonic-aura-grenade": demonic_aura_grenade, "warcross": warcross}
 WEAPONS = {**GUNS, **BLADES, **OTHERS}

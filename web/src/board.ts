@@ -953,7 +953,7 @@ export class Board {
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
     const rig = figure ? Rig.of(copy, file) : null;
     // With its other weapon drawn it is another body, made when it first draws it.
-    const bodies = [{ copy, rig }], holds = armed && { load: load!, now: 0, thrown: thrown(load!, armed.armoury, tall), body: (i: number) => bodies[i] ??= ((): { copy: THREE.Object3D; rig: Rig | null } => {
+    const bodies = [{ copy, rig }], holds = armed && { load: load!, now: 0, thrown: thrown(load!, load!.throws, armed.armoury, tall), hurled: thrown(load!, load!.hurls, armed.armoury, tall), body: (i: number) => bodies[i] ??= ((): { copy: THREE.Object3D; rig: Rig | null } => {
       const other = drawn(armed.roots[i]); other.scale.copy(copy.scale); other.visible = false; pivot.add(other); shade(dark);
       return { copy: other, rig: Rig.of(other, file) };
     })() };
