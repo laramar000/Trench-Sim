@@ -171,7 +171,7 @@ expansions; a fan companion app is a cross-check only.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
 - Weapons: every model is drawn with what it carries (`docs/art-pipeline.md`, "Weapons"). A drawn weapon changes in one frame, with no
-  holster or sheath to come from. Units with no figure still show no weapon.
+  holster or sheath to come from. Units with no figure show no weapon, and the 29 weapons only they can have are not modelled.
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
 - Many units have no figure and draw as plain cylinders: most of the Court, the Cult and the Sultanate, and some
