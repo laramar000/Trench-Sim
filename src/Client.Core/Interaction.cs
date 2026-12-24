@@ -452,7 +452,7 @@ public sealed class Interaction
 
     // Stage K4: what to do now while placing, for the HUD: "Place Sharpshooter (A1) in ZONE A: click a spot".
     public string? Prompt => Mode == InteractionMode.Place && Pending is null && Actor is { } actor && _seat is { } seat
-        ? $"Place {(NameOf(actor) is var name && name != actor.Value ? $"{name} ({actor.Value})" : actor.Value)} in ZONE {Client.Core.Words.SeatLetter(seat)}: click a spot"
+        ? $"Place {(NameOnly(actor) is { } name ? $"{name} ({actor.Value})" : actor.Value)} in ZONE {Client.Core.Words.SeatLetter(seat)}: click a spot"
         : null;
 
     // The actions the player can preview now: placing a model on your deployment turn, or the actions of your
@@ -593,7 +593,7 @@ public sealed class Interaction
             if (Mode == InteractionMode.Place)
             {
                 // Stage K4: a chip per model still to place; the one placed next is marked. N and P do the same.
-                items.AddRange(Undeployed().Select(m => new BarItem(BarKind.Pick, $"{(m.Id == Actor ? "▶ " : "")}{m.Id.Value}{(NameOf(m.Id) is var n && n != m.Id.Value ? $" {n}" : "")}",
+                items.AddRange(Undeployed().Select(m => new BarItem(BarKind.Pick, $"{(m.Id == Actor ? "▶ " : "")}{m.Id.Value}{(NameOnly(m.Id) is { } n ? $" {n}" : "")}",
                     m.Id == Actor ? "The model a click places next." : "Place this model next (N and P go through them). Nothing is sent.", Model: m.Id)));
             }
             return new(Mode == InteractionMode.Place ? null : Actor, items);
@@ -1284,6 +1284,9 @@ public sealed class Interaction
 
     // How the bar names a model ("Runner (b2)"); the battlefield sets it from its scene.
     public Func<ModelId, string> NameOf { get; set; } = id => id.Value;
+
+    // Its name without the id ("Yeoman"), or null when only the id is known.
+    private string? NameOnly(ModelId id) => NameOf(id) is var name && name == id.Value ? null : name.Replace($" ({id.Value})", "", StringComparison.Ordinal);
 
     // A model on a button as the table labels it ("B3"): short; the tip gives its name.
     private static string Tag(ModelId id) => id.Value.ToUpperInvariant();

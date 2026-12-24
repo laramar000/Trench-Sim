@@ -12,7 +12,7 @@ export function raisedGround(t: Terrain, table: { width: number; depth: number }
   const group = new THREE.Group(), surfaces: THREE.Mesh[] = [];
   const { x0, x1, y0, y1, width, depth, centreX, centreY } = t.area;
   if (t.bridge) {
-    const wood = new THREE.MeshLambertMaterial({ color: 0x6f6455, transparent: occupied, opacity: occupied ? 0.4 : 1, depthWrite: !occupied });
+    const wood = new THREE.MeshLambertMaterial({ color: 0x44392b, transparent: occupied, opacity: occupied ? 0.4 : 1, depthWrite: !occupied });
     const box = (w: number, h: number, d: number, x: number, y: number, z: number): THREE.Mesh => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wood);
       mesh.position.set(x, y, z);

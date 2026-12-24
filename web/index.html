@@ -121,8 +121,10 @@
     #menu h1 { font-size: calc(36px * var(--ts, 1)); margin: 24px 0 18px; } #menu .page { padding: 16px 12px 48px; }
     #menu .field { flex-wrap: wrap; } #menu .field label { width: 100%; } #menu button.big { min-width: 0; width: 100%; }
   }
+  @media (hover: none) and (pointer: coarse) { #bar .key, #combat .key { display: none; } }   /* no keyboard: no key names */
   /* A phone held upright: the icons fill the top row, so whose move it is goes under them and the strip under that. */
   @media (max-width: 600px) {
+    #bar:not(.anchored) { width: max-content; }
     #topcentre { top: 46px; padding: 4px 10px; white-space: nowrap; } body:has(#topcentre:not(:empty)) #strip { top: 82px; }
     #link, #feedback { top: 160px; }
   }
