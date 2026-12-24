@@ -2,10 +2,12 @@ import type * as THREE from 'three';
 import { Q, V, clamp01, smooth } from './maths';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
+import type { Ground } from './body';
 import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
 import { easy, type Mood } from './clips/stand';
 import { Body, between, downed, lies, rising, stir, type Fallen, type Lying } from './clips/lying';
 import { Rig, J, JOINTS } from '../rig';
+import { hide } from './motions/actions';
 import type { Live, Unit } from './types';
 
 /** Works a body's fall out from its joints now, and how fast each goes when that is known (null: from standing at rest); null
@@ -106,6 +108,7 @@ export class Performer {
 
   /** Draws the model at moment t. breath: where it is in its breath (0: it holds still). Returns whether it walked. */
   frame(t: number, unit: Stage['unit'], breath: number, fallOf: FallOf): boolean {
+    this.others = unit;
     const u = this.unit, f = this.compose(t, { unit, playing: this.playing });
     // Caught by a fall in the middle of something, it goes down from the pose it is in, as fast as it was going.
     let caught: number[] | null = null;
@@ -133,10 +136,10 @@ export class Performer {
     if (f.limp > 0 || f.rising !== null) { this.lay(f, caught, fallOf, breath); return false; }
     const busy = this.playing.some((m) => (m.motion.lay && t > m.t0 && t < m.t1) || (m.motion.layer !== 'state' && t >= m.beat.t0 && t < m.beat.t1));
     if (busy) {
-      const feet = feetOf(f), body = u.rig.mover;
+      const body = u.rig.mover;
       this.carry(t, breath, true);
       const lays = LAYERS.flatMap((layer) => this.playing.filter((m) => m.motion.layer === layer && m.motion.lay && t > m.t0 && t < m.t1).map((m) => m.motion.lay!(m, f)));
-      body.pose(t, breath, lays, feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x }, f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
+      body.pose(t, breath, lays, this.ground(f), f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
       this.shown = 'moving';
       if (falls) this.track(t);
       return f.walk !== null;
@@ -145,12 +148,21 @@ export class Performer {
     return false;
   }
 
+  /** Its feet on the table, for its body to stand on (null: it floats). */
+  private ground(f: Frame): Ground | null {
+    const u = this.unit, feet = feetOf(f);
+    return feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig!.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x };
+  }
+
+  private others: Stage['unit'] = () => undefined;
   private at_ = 0;
   private now: number[] | null = null;
 
   /** What it stands with from one redraw to the next, and since when it is busy (null: at rest). */
   private bearing = easy();
   private broken: number | null = null;
+  /** Whether it was going down to hide a moment ago. */
+  private hiding = false;
   private seen = 0;
   /** Its spirits change (null: as ever). */
   feel(mood: Mood | null): void { if (mood && mood !== this.bearing.mood) { this.bearing.mood = mood; this.bearing.deep = 0; } this.wants = mood ? 1 : 0; }
@@ -166,6 +178,10 @@ export class Performer {
     const hurt = [0, 0.5, 0.75, 1][Math.min(3, u.hurt ?? 0)];
     if (!busy || hurt < b.hurt) b.hurt = first ? hurt : to(b.hurt, hurt, 1.4);
     b.deep = to(b.deep, this.wants, 0.9);
+    // Hidden, it is down: brought there by the ACTION itself, or found so; and up again as soon as it is not.
+    const hides = u.hidden && this.playing.some((m) => m.motion === hide && t < m.t1);
+    b.crouch = hides ? 0 : first || this.hiding || breath === 0 ? (u.hidden ? 1 : 0) : to(b.crouch, u.hidden ? 1 : 0, 0.4);
+    this.hiding = !!hides; b.phase = breath;
     if (b.deep === 0 && this.wants === 0) b.mood = null;
     u.rig!.mover.bearing = b;
   }
@@ -180,7 +196,8 @@ export class Performer {
   rest(t: number, breath: number): void {
     const rig = this.unit.rig;
     if (this.lie && this.unit.lying) { this.lies(t, breath !== 0, 0); return; }
-    if (breath !== 0) { if (rig) this.carry(t, breath, false); rig?.mover.pose(t, breath, []); } else rig?.reset();
+    if (rig) this.carry(t, breath, false);
+    if (rig && (breath !== 0 || this.bearing.crouch > 0)) rig.mover.pose(t, breath, [], this.ground(this.compose(t, { unit: this.others, playing: this.playing }))); else rig?.reset();
     this.shown = breath !== 0 ? 'breath' : 'rest';
   }
 
@@ -207,6 +224,7 @@ export class Performer {
 
   // Falling, lying or getting up.
   private lay(f: Frame, caught: number[] | null, fallOf: FallOf, breath: number): void {
+    this.bearing.crouch = 0;
     const u = this.unit, m = f.body, rig = u.rig!;
     if (m && m.frames === undefined) {
       const dead = m.beat.kind === 'Casualty', was = this.lie && !m.beat.hit ? this.lie : null;

@@ -5,7 +5,7 @@ import type { BeatIn } from '../src/anim/animator';
 // the contact sheets and the golden poses all look at the same list. See docs/animation-suite.md.
 export interface Staged {
   /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
-  a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean; hurt?: number };
+  a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean; hurt?: number; hidden?: boolean };
   b?: { x?: number; y?: number; lying?: boolean; fallen?: boolean };
   beats: BeatIn[]; length: number;
   /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
@@ -64,7 +64,9 @@ export const SCENES: Record<string, () => Staged> = {
   walk: () => walk([at(6)]),
   walk12: () => walk([at(12)]),
   dash: () => walk([at(6)], 'Dash'),
-  retreat: () => walk([at(6)], 'Retreat'),
+  // (Out of a fight: away from the one before it.)
+  retreat: () => ({ ...walk([at(-6)], 'Retreat'), b: { y: 1.4 } }),
+  retreatshort: () => ({ ...walk([at(-2, 0.5)], 'Retreat'), b: { y: 1.4 } }),
   climb: () => walk([at(1.5), at(2.7)], 'Climb', [at(0), at(0, 2.05), at(2, 2.1), at(2, 2.7)]),
   climbdown: () => walk([at(0.6), at(1.8)], 'Climb', [at(2), at(2, 1.15), at(0, 1.2), at(0, 1.8)]),
   jump: () => walk([at(5)], 'Jump', [at(1), at(1, 1.6), at(-0.5, 1.7), at(-0.5, 3.4), at(1, 3.5), at(1, 5)]),
@@ -164,6 +166,10 @@ Object.assign(SCENES, {
   vanish: () => ({ a: { x: 2, y: 2 }, b: { y: 60 }, beats: [{ ...base, kind: 'Act', start: 0.05, seconds: 0.5, act: 'Vanish', other: null, from: at(0), at: at(2, 2) }], length: 1.2 }),
   driven: () => ({ a: { y: 3 }, b: { y: 9 }, beats: [{ ...base, kind: 'Act', start: 0.05, seconds: 0.5, act: 'Driven', from: at(0), at: at(3) }], length: 1.2 }),
   hide: () => act('Hide', 0.5, null, 'Brace'),
+  // Hidden and staying so; found out as it is; and off from where it hid.
+  hidden: () => ({ ...act('Hide', 0.5, null, 'Brace'), a: { hidden: true }, length: 5 }),
+  hiddenends: () => ({ a: { hidden: true }, b: { y: 60 }, beats: [], length: 1.2, then: { at: 0.4, a: {}, beats: [], length: 0 } }),
+  hiddenmoves: () => { const w = walk([at(4)]); return { a: { hidden: true }, b: { y: 60 }, beats: [], length: 0.5 + w.length + 0.3, then: { at: 0.5, a: w.a, beats: w.beats, length: w.length } }; },
   dig: () => act('Fortify', 0.7, null, 'DigIn'),
   setmine: () => act('SetMine', 0.7, null, 'DigIn'),
   defuse: () => act('Defuse', 0.7, null, 'DigIn'),

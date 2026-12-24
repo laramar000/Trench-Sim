@@ -5,7 +5,7 @@
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p));
 const smooth = (p: number) => { const c = clamp01(p); return c * c * (3 - 2 * c); };
 
-export interface Spot { x: number; z: number; yaw: number; /** The ground's height there, over the model's own. */ h?: number }
+export interface Spot { x: number; z: number; yaw: number; /** The ground's height there, over the model's own. */ h?: number; /** How flat a foot stands on it. */ set?: number }
 /** A foot now: its place on the ground (under the ankle), how high it is lifted, the heel's lift in degrees (below 0: the
  *  toes'), the way it points, and how flat it is set (0: as sculpted, 1: flat on its sole). */
 export interface Foot extends Spot { lift: number; pitch: number; flat: number }
@@ -24,7 +24,7 @@ export interface Swing { lift: number; heel: number; toe: number }
 /** One foot, u steps in. `turn` 0: it takes the first step, 1: the second. `under`: where it is set down when the body is so
  *  far along; `first` and `last`: where it stands before and after. */
 export function footAt({ n, far, over }: Steps, u: number, turn: 0 | 1, under: (along: number) => Spot, first: Spot, last: Spot, swing: Swing): Foot {
-  let from: Spot = first, flat = 0, down = 0;
+  let from: Spot = first, flat = first.set ?? 0, down = 0;
   for (let j: number = turn; j < n; j += 2) {
     const final = j + 2 >= n, off = Math.max(0, j - over), on = Math.min(n, j + 1 + over), next = Math.min(n, j + 2 - over);
     // Set down a little ahead of the body, and left when it is somewhat farther behind.

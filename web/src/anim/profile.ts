@@ -37,6 +37,8 @@ export interface Carriage {
   asIs?: boolean;
   /** Carries a shield or board in the left hand: held out clear of the legs. */
   guard?: boolean;
+  /** How far its trunk and its head can bend, where they are one hull (1, as anyone, unless said). */
+  bend?: [number, number];
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
   stout?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
@@ -52,7 +54,8 @@ const BODIES = {
   shuffling: { stride: 0.5 },
   beast: { gait: 'fours', bare: true },
   floating: { gait: 'float' },
-  engine: { gait: 'float', wheels: true, stout: true, swing: 0.7 },
+  /** A hull on two short iron legs. */
+  hull: { stride: 0.62, stout: true, swing: 0.8, bend: [0.62, 0.22] },
 } satisfies Record<string, Carriage>;
 
 const HOLDS = {
@@ -91,7 +94,7 @@ const FIGURES: Record<string, Entry> = {
   castigator: { body: 'heavy', hold: 'shield', style: 'pilgrims', also: { fling: 'light', blow: 'lash', asIs: true } },
   'ecclesiastic-prisoner': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { fling: 'hurl', lob: 1, two: true, blow: 'stab', bare: true, stride: 0.4 } },   // both hands locked in the board
   'holy-warrior': { body: 'soldier', hold: 'twoHands', style: 'pilgrims', also: { fling: 'light' } },
-  'reliquary-walker': { body: 'engine', hold: 'none', style: 'pilgrims', also: { fling: 'light', lob: 1 } },
+  'reliquary-walker': { body: 'hull', hold: 'shield', style: 'none', also: { fling: 'light', shot: 'none' } },   // the great wheel is its shield
   'sanctified-giant': { body: 'soldier', hold: 'twoHands', style: 'pilgrims', also: { fling: 'light', dir: [-0.76, 0.62, 0.15] } },
   'scripture-guardian': { body: 'shuffling', hold: 'relic', style: 'none', also: { fling: 'light', lob: 1, strike: 0, swing: 0.7 } },   // (fights for anyone)
   'stigmatic-nun': { body: 'robed', hold: 'pistol', style: 'pilgrims', also: { strike: 0, blow: 'slash' } },

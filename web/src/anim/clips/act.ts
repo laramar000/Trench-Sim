@@ -35,6 +35,9 @@ function amount(score: Score, k: 'kneel' | 'touch' | 'wide', q: number): number 
   const a = score[i - 1], b = score[i], p = smooth((q - a.at) / Math.max(b.at - a.at, 1e-6)), x = a.s[k] ?? 0;
   return x + ((b.s[k] ?? 0) - x) * p;
 }
+/** Kept down where it hides: on a knee, low over it, the weapon close. */
+export const KEPT: Stance = { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [25, 4, 0], head: [-16, 4, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] };
+export const DOWN: Score = [{ at: 0, s: KEPT }, { at: 1, s: KEPT }];
 /** How far each part is ahead (or behind) on the clock. */
 const LAG = { head: 0.025, hips: 0, chest: -0.018, free: -0.042, main: -0.03 };
 

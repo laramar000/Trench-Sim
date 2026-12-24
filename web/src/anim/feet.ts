@@ -1,6 +1,7 @@
 import type * as THREE from 'three';
 import { between, footAt, stepTo, type Foot, type Spot } from '../gait';
-import { clamp01, pointAlong, smooth } from './maths';
+import { RAD, clamp01, pointAlong, smooth } from './maths';
+import { footing } from './clips/stand';
 import type { Frame } from './motion';
 import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
 
@@ -8,6 +9,17 @@ import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
  *  round when it turns, up the face it climbs, drawn in under a leap, off its place and back in a blow or a stagger, and still under a body that
  *  only leans or is knocked. Null: it floats. Works out the walk's phase and flight on the way. */
 export function feetOf(f: Frame): Foot[] | null {
+  const feet = placed(f), u = f.unit, { build, bearing } = u.rig!.mover;
+  if (!feet) return null;
+  // As it stands it shifts its feet now and then, and where it hides it is down on a knee.
+  const L = build.leg * u.copy.scale.x, c = Math.cos(f.yaw), s = Math.sin(f.yaw), rest = u.rig!.mover.gait(0).rest, front = rest[0].z >= rest[1].z ? 0 : 1;
+  if (f.going) return feet;   // (it goes from where it stood)
+  return feet.map((foot, i) => {
+    const o = footing(build, i, (i < 2 ? i : 3 - i) === front, bearing);
+    return o.x === 0 && o.z === 0 && o.lift === 0 ? foot : { ...foot, x: foot.x + (o.x * c + o.z * s) * L, z: foot.z + (o.z * c - o.x * s) * L, yaw: foot.yaw + o.yaw * RAD, lift: Math.max(foot.lift, o.lift * L), pitch: Math.max(foot.pitch, i < 2 ? o.heel : 0), flat: foot.flat + (1 - foot.flat) * o.flat };
+  });
+}
+function placed(f: Frame): Foot[] | null {
   const u = f.unit, { going, feat, walk, turning, tread } = f;
   const k = u.copy.scale.x, g = u.rig!.mover.gait(going?.w.run ?? 0);
   if (g.floats) { if (going && walk) walk.phase = Math.PI * going.u; return null; }
@@ -24,7 +36,9 @@ export function feetOf(f: Frame): Foot[] | null {
     const ahead = u.pivot.rotation.x * u.tall * 0.35 + walk.run * u.tall * 0.03;   // leaning into it, the feet come down farther ahead
     return g.rest.map((r, i) => {
       const under = (d: number) => { const o = pointAlong(w.way, clamp01(d / w.length)), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
-      const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, stand(w, s.d0, s.h0, going.yaw0, r), stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel, toe: 13 });
+      const o = s === w.stretches[0] ? (w.stood ??= g.rest.map((_, j) => footing(u.rig!.mover.build, j, pair(j) === front, u.rig!.mover.bearing)))[i] : null, first = stand(w, s.d0, s.h0, going.yaw0, r), L = u.rig!.mover.build.leg * k;
+      if (o) { const c = Math.cos(going.yaw0), n = Math.sin(going.yaw0); first.x += (o.x * c + o.z * n) * L; first.z += (o.z * c - o.x * n) * L; first.yaw += o.yaw * RAD; first.set = o.flat; }
+      const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, first, stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel * (1 - 0.7 * walk.back), toe: g.toe * (1 - walk.back) });
       return i < 2 ? foot : { ...foot, pitch: 0 };
     });
   }

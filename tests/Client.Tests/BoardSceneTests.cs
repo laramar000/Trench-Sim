@@ -66,6 +66,23 @@ public class BoardSceneTests
         Assert.True(checkedModels > 1000, $"only {checkedModels} model positions checked");
     }
 
+    // The figure keeps down while its Hide ACTION (U126) holds. Both players see it, as the unit panel already says it to both.
+    [Fact]
+    public void TheSceneSaysWhoIsHiddenToBothPlayersAndOnlyWhileTheyAre()
+    {
+        var state = States.Value.First(s => s.Setup?.Scenario is not null && s.Models.Count(m => m.Position is not null) > 2);
+        var id = state.Models.First(m => m.Position is not null).Id;
+        foreach (var hidden in new[] { true, false })
+        {
+            var now = state with { Models = [.. state.Models.Select(m => m.Id == id ? m with { Hidden = hidden } : m)] };
+            foreach (var seat in new[] { Seat.One, Seat.Two })
+            {
+                var scene = BoardScene.Of(now, seat, ContentNames.None)!;
+                Assert.All(scene.Models, m => Assert.Equal(hidden && m.Id == id, m.Hidden));
+            }
+        }
+    }
+
     // XCOM-style UX, improvement 2, and visual pass Stage 3: every model's Blood Markers are the server's state's, both
     // seats see the same count, the label stays short and no longer carries the count, and the drop row under it fills
     // one drop per marker (none drawn at 0).

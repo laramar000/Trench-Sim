@@ -143,6 +143,9 @@ public sealed record ModelShape(
     // Under a bridge (U197).
     public bool Under { get; init; }
 
+    // Hidden by the Hide ACTION (U126), for the figure to keep down. Both players know it, as the unit panel tells both.
+    public bool Hidden { get; init; }
+
     // Activated: the server's ActivatedThisTurn (the rules clear it at the next turn). Eligible: it can still activate
     // this turn (the activation phase, deployed, on the table, not activated), the same conditions the rules check for
     // ActivateModel apart from whose turn it is; for the seat to activate next they are exactly the units the rules offer
@@ -387,7 +390,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             (model.Position is null ? bodies : models).Add(new ModelShape(model.Id, names.Of(model.Id), model.Seat, Words.SeatLetter(model.Seat),
                 TableRect.Inches(body.Centre.X), TableRect.Inches(body.Centre.Y), TableRect.Inches(body.Radius),
                 level.Level == ModelLevel.High, standing, model.Status, state.ActiveModel == model.Id, model.Seat == you,
-                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Oval = OvalShape.Of(body) });
+                model.ActivatedThisTurn, CanStillActivate(state, model), model.BloodMarkers) { Under = model.Under, Hidden = model.Hidden, TowerId = tower?.Id ?? Mounts.At(now, at)?.Id, Type = names.TypeOf(model.Id), Oval = OvalShape.Of(body) });
         }
         return new BoardScene(TableRect.Inches(field.Width), TableRect.Inches(field.Height), zones, terrain, models)
         {

@@ -12,7 +12,7 @@ export interface Terrain {
 export interface Model {
   id: string; name: string; seat: 'one' | 'two'; seatLetter: string; x: number; y: number; radius: number; highGround: boolean;
   standing: number; status: 'standing' | 'down' | 'outOfAction'; active: boolean; yours: boolean; activated: boolean; eligible: boolean;
-  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean; oval?: Oval | null;
+  bloodMarkers: number; type: string | null; towerId: string | null; look: string; text: string; under?: boolean; hidden?: boolean; oval?: Oval | null;
 }
 export interface Point { id: string; x: number; y: number }
 export interface Scene {

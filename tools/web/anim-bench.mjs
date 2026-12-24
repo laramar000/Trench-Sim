@@ -1,5 +1,5 @@
 // The animation bench (docs/animation-suite.md): every staged motion of web/dev/scenes.ts, on any figure, frame by frame.
-//   node tools/web/anim-bench.mjs sheet   <out-dir> [--figures a,b|all] [--motions walk,shoot|all] [--frames 8] [--view 60] [--wide 1.7] [--cell 230] [--tag x]
+//   node tools/web/anim-bench.mjs sheet   <out-dir> [--figures a,b|all] [--motions walk,shoot|all] [--frames 8] [--view 60] [--wide 1.7] [--cell 230] [--tag x] [--props no: without what it climbs]
 //   node tools/web/anim-bench.mjs snap [--figures ..] [--motions ..]             the worst jump of a joint between two frames
 //   node tools/web/anim-bench.mjs measure [--figures ..] [--motions ..]          slide, tears and sinking feet, in numbers
 //   node tools/web/anim-bench.mjs audit   [--figures ..] [--motions ..]          seams, feet that hover or sink, twinned hands, all in step
@@ -43,7 +43,7 @@ try {
   const load = (name) => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h]) => window.bench.load(f, h), [e.file, e.height]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
-    const o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no' };
+    const o = { frames: Number(options.frames ?? 8), view: Number(options.view ?? 60), cell: Number(options.cell ?? 230), wide: Number(options.wide ?? 1.7), from: Number(options.from ?? 0), to: Number(options.to ?? 1), pitch: Number(options.pitch ?? 12), follow: options.follow !== 'no', props: options.props !== 'no' };
     const rows = new Map(motions.map((m) => [m, []]));
     for (const f of figures) { await load(f); for (const m of motions) rows.get(m).push([f, await page.evaluate(([m, o]) => { window.bench.sheet(m, o); return window.bench.png(); }, [m, o])]); }
     for (const [m, list] of rows) {

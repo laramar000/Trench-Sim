@@ -43,11 +43,11 @@ export const travel: Motion = {
     const bend = between(w.heading(Math.max(d0, gone - 0.3)), w.heading(Math.min(d1, gone + 0.3))), push = q < a ? 1 - 0.5 * q / a : q > 1 - d ? -(1 - Math.pow((1 - q) / d, 2)) : 0;
     const slope = (w.body(Math.min(length, gone + 0.3)) - w.body(Math.max(0, gone - 0.3))) / 0.6;
     f.going = { s, u: q * n, far: (x) => far(x / n), w, yaw0: turned < 1 && s === w.stretches[0] ? w.yaw0 : w.heading(d0) };
-    f.walk = { phase: 0, weight: smooth(q / 0.12) * (1 - smooth((q - 1 + d * 0.8) / (d * 0.8))), run: w.run, flight: 0, push: push * Math.min(1, long / 3) + Math.max(-0.5, Math.min(0.6, slope * 0.8)), bank: Math.max(-0.2, Math.min(0.2, bend * 0.22)), look: Math.max(-0.7, Math.min(0.7, between(w.heading(gone), w.heading(Math.min(length, gone + 1.1))))) };
+    f.walk = { phase: 0, weight: smooth(q / 0.12) * (1 - smooth((q - 1 + d * 0.8) / (d * 0.8))), run: w.run, back: w.back(gone), flees: m.beat.act === 'Retreat' ? 1 : 0, glance: m.beat.act === 'Retreat' ? smooth((gone / length - 0.6) / 0.12) * (1 - smooth((gone / length - 0.84) / 0.12)) * (between(w.first, w.heading(length * 0.5)) >= 0 ? 1 : -1) : 0, flight: 0, push: push * Math.min(1, long / 3) + Math.max(-0.5, Math.min(0.6, slope * 0.8)), bank: Math.max(-0.2, Math.min(0.2, bend * 0.22)), look: Math.max(-0.7, Math.min(0.7, between(w.heading(gone), w.heading(Math.min(length, gone + 1.1))))) };
   },
   lay: (m, f) => (under, body) => {
-    if (f.t >= m.beat.t1) return add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
-    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive');
+    if (f.t >= m.beat.t1) return wayOf(f, m).stretches.at(-1)!.kind !== 'go' ? under : add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
+    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive', leaping(f.feat.s, 1).fall / f.unit.copy.scale.x);
     if (f.turning) return round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p);
     return f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under;
   },

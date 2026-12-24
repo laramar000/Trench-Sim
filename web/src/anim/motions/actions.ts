@@ -1,25 +1,27 @@
 import { V, clamp01, smooth } from '../maths';
 import { toward, type Motion } from '../motion';
 import { add, rest, type Pose } from '../pose';
-import { freeSide, type Score } from '../clips/act';
+import { KEPT, freeSide, type Score } from '../clips/act';
 import type { Build } from '../clips/build';
 import { during, gesture, lies, NEAR } from './gesture';
 
 // The ACTIONS a model takes on itself, a friend or the ground before it. (Spells and prayers: casting.ts.)
 
-/** Down behind what there is, small and still; a look to one side and the other; and up again. */
+/** Down behind what there is, small and still; a look to one side and the other; and up again, unless it is hidden now: then it stays. */
 export const hide: Motion = gesture({
-  full: 0.5, land: 0.45, lead: 0.24, tail: 1.05, peak: 0.22,
-  score: [
-    { at: 0, s: {} },
-    { at: 0.2, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [24, 4, 0], head: [-6, 0, 0], main: [0, -0.55, 0.38] } },
-    { at: 0.36, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [26, 8, 0], head: [-18, 34, 0], main: [0, -0.55, 0.38] } },
-    { at: 0.46, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [27, 7, 0], head: [-16, 30, 0], main: [0, -0.55, 0.38] } },
-    { at: 0.6, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [25, -8, 0], head: [-18, -34, 0], main: [0, -0.55, 0.38] } },
-    { at: 0.72, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [27, -5, 0], head: [-14, -24, 0], main: [0, -0.55, 0.38] } },
-    { at: 1, s: {} },
-  ],
+  full: 0.5, land: 0.45, lead: 0.24, tail: 1.05, peak: 0.22, live: true,
+  score: (_m, _s, f) => (f.unit.hidden ? HIDDEN : HIDES),
 });
+const HIDES: Score = [
+    { at: 0, s: {} },
+    { at: 0.2, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [24, 4, 0], head: [-6, 0, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] } },
+    { at: 0.36, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [26, 8, 0], head: [-18, 34, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] } },
+    { at: 0.46, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [27, 7, 0], head: [-16, 30, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] } },
+    { at: 0.6, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [25, -8, 0], head: [-18, -34, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] } },
+    { at: 0.72, s: { kneel: 0.95, hip: [0, -0.06, 0], hipQ: [9, 0, 0], chest: [27, -5, 0], head: [-14, -24, 0], main: [0, -0.55, 0.38], dir: [-0.1, 0.35, 0.95] } },
+    { at: 1, s: {} },
+];
+const HIDDEN: Score = [...HIDES.slice(0, -1), { at: 1, s: KEPT }];
 
 /** When a stroke of the spade bites (on the score's clock). */
 export const BITES = [0.27, 0.48, 0.69];

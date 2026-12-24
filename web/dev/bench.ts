@@ -80,7 +80,7 @@ function begin(what: string, scale: number): number {
   unit.rig?.reset(); target.rig?.reset();
   const { a, b } = staged;
   unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = b?.x ? Math.atan2(-b.x, -(b.y ?? 0)) : (b?.y ?? 5) < 0 ? 0 : Math.PI; target.lying = !!b?.lying;
-  unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? 0; unit.side = 'one';
+  unit.standing = a?.up ?? 0; unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? 0; unit.hidden = !!a?.hidden; unit.side = 'one';
   // What it goes over: blocks as high as the ground along the way, and the floor as low as it gets.
   props.clear();
   for (const b of staged.beats) if (b.heights) {
@@ -135,7 +135,7 @@ function tick(t: number): void {
     scene.remove(unit.group);
     const was = unit;
     unit = make('a', figure, a?.x ?? was.x, a?.y ?? was.y, was.pivot.rotation.y);
-    unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? was.hurt; unit.side = 'one';
+    unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.hurt = a?.hurt ?? was.hurt; unit.hidden = a ? !!a.hidden : was.hidden; unit.side = 'one';
     if (watch === 'a') shown = unit.group;
     animator.bind(new Map([['a', unit], ['b', target]]));
   }
@@ -143,8 +143,9 @@ function tick(t: number): void {
 }
 
 /** Frames of a motion side by side; view: degrees round the figure (0 from its front, 90 from its left). */
-function sheet(what: string, o: { scale?: number; frames?: number; view?: number; cell?: number; wide?: number; from?: number; to?: number; pitch?: number; follow?: boolean; columns?: number } = {}): void {
+function sheet(what: string, o: { scale?: number; frames?: number; view?: number; cell?: number; wide?: number; from?: number; to?: number; pitch?: number; follow?: boolean; columns?: number; props?: boolean } = {}): void {
   const n = o.frames ?? 8, cell = o.cell ?? 230, columns = o.columns ?? n, rows = Math.ceil(n / columns), length = begin(what, o.scale ?? 2), t0 = clock;
+  props.visible = o.props !== false;
   renderer.setSize(cell * columns, cell * rows); renderer.setScissorTest(true);
   const from = (o.from ?? 0) * length, to = (o.to ?? 1) * length, turn = (o.view ?? 60) * Math.PI / 180, pitch = (o.pitch ?? 12) * Math.PI / 180;
   // Real time in between, so whatever is left over from the frame before is as it would be.

@@ -1,17 +1,19 @@
 import { J } from '../../rig';
-import { V, arc, smooth, turn } from '../maths';
+import { V, arc, clamp01, smooth, turn } from '../maths';
 import { across, add, mix, out, rest, uprightShield, type Pose, type Side } from '../pose';
 import type { Fidget } from '../styles';
 import { aimSide, hasGun, type Build } from './build';
+import { DOWN, bends, knelt, perform } from './act';
 
 // Standing: breath, the weight on one leg and then the other, a look round, and now and then something to do with what it holds.
 // How it stands is its faction's (styles.ts); that it is hurt, or has lost or won, shows in it until that is over.
 
 /** What a model stands with: how badly it is hurt (0..1), its spirits, and how far they show; the parts of its breath in which it
  *  came to rest and was last disturbed (it takes up nothing new while it is busy). */
-export interface Bearing { hurt: number; mood: Mood | null; deep: number; since: number; until: number; quiet: number }
+/** crouch: how far it is down where it hides; phase: where it is in its breath. */
+export interface Bearing { hurt: number; mood: Mood | null; deep: number; since: number; until: number; quiet: number; crouch: number; phase: number }
 export type Mood = 'shaken' | 'won' | 'lost';
-export const easy = (): Bearing => ({ hurt: 0, mood: null, deep: 0, since: -Infinity, until: Infinity, quiet: 0 });
+export const easy = (): Bearing => ({ hurt: 0, mood: null, deep: 0, since: -Infinity, until: Infinity, quiet: 0, crouch: 0, phase: 0 });
 
 const dice = (i: number, seed: number) => { const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
 /** Something that wanders between -1 and 1 and rests between: a new mark every so many seconds, reached in a share of them. */
@@ -135,20 +137,53 @@ function fidget(build: Build, what: Fidget, q: number, way: 1 | -1): Pose {
   return p;
 }
 
+/** Sculpted on a knee, or too short of leg to stand up from. */
+const kneels = (build: Build) => Math.min(build.R(J.KneeL).y, build.R(J.KneeR).y) < build.leg * 0.3;
+/** How often a foot is moved as it stands (seconds, before its nature), and how long a step takes. */
+const EVERY = 6.5, STEP = 0.62;
+/** One foot after the other is picked up and set down a little elsewhere. foot: which goes now, at: how far it has come. */
+function shuffle(build: Build, t: number): { foot: number; at: number; i: number; from: number } {
+  const every = EVERY / build.style.restless, i = Math.floor(t / every), n = build.b.gait === 'fours' ? 4 : 2, from = (i + 0.1 + 0.55 * dice(i, 21)) * every;
+  return { foot: ((i % n) + n) % n, at: (t - from) / STEP, i, from };
+}
+/** Where a foot (2 and 3: the paws) is off its place as it stands, in shares of the leg and in degrees: moved now and then, and down on
+ *  a knee where it hides. leads: the one in front. */
+export function footing(build: Build, i: number, leads: boolean, now: Bearing): { x: number; z: number; yaw: number; lift: number; heel: number; flat: number } {
+  const { b, style, leg } = build, o = { x: 0, z: 0, yaw: 0, lift: 0, heel: 0, flat: 0 };
+  if (b.wheels || b.gait === 'float') return o;
+  const n = b.gait === 'fours' ? 4 : 2, k = clamp01((1 - now.quiet) * (1 - now.crouch) * 1.6 - (leads ? 0 : 0.6));
+  if (now.phase !== 0 && k > 0) {
+    const s = shuffle(build, now.phase / 1.5), slot = s.i - ((s.i - i) % n + n) % n, size = Math.min(1, (b.stride ?? 1)) * (n === 4 ? 0.7 : 1);
+    // From the stride it is sculpted in it comes to stand on both feet, more or less, one a little ahead.
+    const hip = build.R(i === 0 ? J.HipL : J.HipR), at = build.R(i === 0 ? J.FootL : J.FootR), up = n === 4 || kneels(build) ? 0 : 1;
+    const mark = (j: number) => { const e = up * (0.62 + 0.38 * dice(j, 25)); return { e, x: out(i % 2 as Side) * (0.07 * dice(j, 22) - 0.01) * style.shift * size + e * (hip.x * 1.06 - at.x) * 0.6 / leg, z: 0.16 * (dice(j, 23) - 0.5) * size + e * (hip.z - 0.03 * leg - at.z + (leads ? 0.1 : -0.1) * leg) / leg, yaw: out(i % 2 as Side) * (20 * dice(j, 24) - 4) * size }; };
+    const was = mark(slot - n), is = mark(slot), q = slot === s.i ? clamp01(s.at) : 1, w = smooth(q), of = (a: number, z: number) => (a + (z - a) * w) * k;
+    o.x = of(was.x, is.x); o.z = of(was.z, is.z); o.yaw = n === 4 ? 0 : of(was.yaw, is.yaw); o.flat = of(was.e, is.e); o.lift = 0.1 * Math.sin(Math.PI * q) * k + 0.05 * Math.sin(Math.PI * k); o.heel = 16 * Math.sin(Math.PI * q) * (1 - q) * k;
+  }
+  if (now.crouch > 0 && !b.gait) { const by = bends(b), f = knelt(now.crouch, leads); o.z += f.z * by; o.lift += f.lift * 0.2; o.heel += f.heel * by; }
+  return o;
+}
+
 export function stand(build: Build, phase: number, now: Bearing): Pose {
+  const p = easyStand(build, phase, now);
+  return now.crouch > 0 ? mix(p, perform(p, build, DOWN, 0, 1), smooth(now.crouch)) : p;
+}
+function easyStand(build: Build, phase: number, now: Bearing): Pose {
   const { b, style, leg } = build, p = rest();
   if (phase === 0) return p;
   const t = phase / 1.5, float = b.gait === 'float', fours = b.gait === 'fours', hurt = b.wheels ? 0 : now.hurt * (1 - 0.55 * now.quiet), low = now.mood === 'lost' ? now.deep : 0, afraid = now.mood === 'shaken' ? now.deep : 0, won = now.mood === 'won' ? now.deep : 0;
   // In: quicker; out: slower, with a rest at the bottom. Short of breath: quicker over it.
   const pant = Math.max(hurt * 0.8, afraid), slow = Math.sin(phase + 0.35 * Math.cos(phase)), breath = slow * (1 - 0.6 * pant) + Math.sin(phase * 2.3) * 0.75 * pant;
-  const side = wander(t, 6.3, 1, 0.3) * style.shift * (1 - 0.6 * hurt), look = wander(t, 4.7, 2, 0.17) * (1 - 0.6 * Math.max(hurt, low)) + (afraid > 0 ? wander(t, 1.7, 5, 0.12) * afraid * 0.9 : 0), nod = wander(t, 7.9, 3, 0.2);
+  // (Off the foot that is about to go.)
+  const go = shuffle(build, t), off1 = b.gait ? 0 : smooth((go.at + 0.9) / 0.8) * (1 - smooth((go.at - 1.1) / 1.2)) * (1 - now.quiet);
+  const side = wander(t, 6.3, 1, 0.3) * style.shift * (1 - 0.6 * hurt) * (1 - off1) - out(go.foot % 2 as Side) * off1, look = wander(t, 4.7, 2, 0.17) * (1 - 0.6 * Math.max(hurt, low)) + (afraid > 0 ? wander(t, 1.7, 5, 0.12) * afraid * 0.9 : 0), nod = wander(t, 7.9, 3, 0.2);
   // Out of a fidget's window nothing is begun; one that is broken off fades with what disturbs it.
   const every = 8.5 / style.restless, i = Math.floor(t / every), habits = [...style.habits.filter((h) => able(build, h)), ...toolkit(build)], what = habits[Math.floor(Math.pow(dice(i, 11), 1.4) * habits.length)];
-  const begins = (i + dice(i, 12) * 0.35 + 0.15) * every, q = (t - begins) / LASTS[what], does = q > 0 && q < 1 && begins * 1.5 > now.since && begins * 1.5 < now.until ? (1 - now.quiet) * (1 - 0.75 * Math.max(hurt, low, afraid)) : 0;
+  const begins = (i + dice(i, 12) * 0.35 + 0.15) * every, q = (t - begins) / LASTS[what], does = q > 0 && q < 1 && begins * 1.5 > now.since && begins * 1.5 < now.until ? (1 - now.quiet) * (1 - now.crouch) * (1 - 0.75 * Math.max(hurt, low, afraid)) : 0;
   const own = does > 0 ? fidget(build, what, q, dice(i, 13) < 0.5 ? 1 : -1) : null, done = (o: Pose) => (own ? add(o, does < 1 ? mix(rest(), own, does) : own) : o);
   if (b.wheels) { p.chestQ.copy(turn(-0.6 * breath, 0.8 * look, 0)); return done(p); }   // (iron: it only throbs)
   if (float) {
-    p.hip.set(0.02 * leg * Math.sin(t * 0.7), 0.055 * leg * Math.sin(t * 1.15) - 0.12 * leg * Math.max(hurt, low) + 0.08 * leg * won, 0.02 * leg * Math.sin(t * 0.53 + 1));
+    p.hip.set(0.03 * leg * Math.sin(t * 0.7), 0.1 * leg + 0.06 * leg * Math.sin(t * 1.15) - 0.12 * leg * Math.max(hurt, low) + 0.08 * leg * won, 0.02 * leg * Math.sin(t * 0.53 + 1));
     p.hipQ.copy(turn(1.2 * Math.sin(t * 0.8 + 1) + 5 * hurt, 2.5 * side, 1.6 * Math.sin(t * 0.7 + 0.6) + 5 * hurt));
     p.chestQ.copy(turn(-2.4 * breath * style.breath + 1.5 + style.stoop * 0.5 + 12 * hurt + 9 * low + 7 * afraid - 5 * won, 5 * look, -1.4 * Math.sin(t * 0.7) + 5 * hurt));
     p.headQ.copy(turn(2 * nod + style.chin + 9 * hurt + 15 * low - 5 * won, 14 * look, 2.5 * side));
@@ -159,9 +194,11 @@ export function stand(build: Build, phase: number, now: Bearing): Pose {
     p.hipQ.copy(turn(0, 1.5 * side, 2 * side + 5 * hurt)); p.chestQ.copy(turn(-2.2 * breath * style.breath + 5 * hurt - 4 * won, 4 * look, 4 * hurt)); p.headQ.copy(turn(5 * nod + 12 * Math.max(hurt, low) - 10 * won, 16 * look, 4 * side));
     return done(p);
   }
+  // On both feet it stands taller than in its stride.
+  const ease = kneels(build) ? 0 : (footing(build, 0, true, now).flat + footing(build, 1, false, now).flat) / 2, tall = ease * Math.min(0.3, Math.max(-0.05, 0.985 * leg - (build.R(J.HipL).y + build.R(J.HipR).y) / 2));
   // The weight over one leg: that hip out and up, the shoulders level against it.
   const favour = dice(build.arm[0] * 97, 4) < 0.5 ? 1 : -1, tremble = afraid * Math.sin(phase * 17) * 0.7;
-  p.hip.set(leg * (0.085 * side + 0.05 * favour * hurt), leg * (-0.028 * Math.abs(side) + 0.005 * breath - 0.085 * hurt - 0.075 * afraid - 0.05 * low), leg * (0.008 * nod - 0.03 * hurt - 0.03 * afraid));
+  p.hip.set(leg * (0.085 * side + 0.05 * favour * hurt), leg * (-0.028 * Math.abs(side) + 0.005 * breath - 0.085 * hurt - 0.075 * afraid - 0.05 * low) + tall, leg * (0.008 * nod - 0.03 * hurt - 0.03 * afraid));
   p.hipQ.copy(turn(4 * hurt + 3 * afraid, 4 * side, 4.2 * side + 3 * favour * hurt));
   p.chestQ.copy(turn(-3.6 * breath * style.breath + 1.5 * nod + style.stoop + 15 * hurt + 11 * low + 10 * afraid - 6 * won, 7 * look - 2 * side - 6 * favour * hurt, -4.8 * side + 5 * favour * hurt + tremble));
   p.headQ.copy(turn(2.6 * breath * style.breath + 5 * nod + style.chin + 7 * hurt + 21 * low - 12 * afraid - 5 * won, 26 * look, 1.2 * side + 3 * favour * hurt + tremble));

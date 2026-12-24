@@ -1,6 +1,7 @@
 import { clamp01, pointAlong, smooth, wayLength, type Point } from '../maths';
 import { through, type Frame, type Playing } from '../motion';
 import { between, overlap } from '../../gait';
+import type { footing } from '../clips/stand';
 
 // How a move is made: its path cut into stretches (going, climbing, leaping), each with its share of the time, its steps and
 // its heights. Worked out once as the move begins; travel.ts plays it. Display only: it starts and ends where the server says.
@@ -8,7 +9,7 @@ import { between, overlap } from '../../gait';
 /** How each way of going looks (by StageAct): how hard it runs (0 a walk, 1 flat out) and its steps a second (for a figure of
  *  a man's height). */
 const GOING: Record<string, { run: number; beat: number }> = {
-  Move: { run: 0.45, beat: 5.4 }, Dash: { run: 0.85, beat: 6.4 }, Charge: { run: 1, beat: 6.4 }, Retreat: { run: 0.8, beat: 6.4 }, Flee: { run: 0.9, beat: 6.6 }, Driven: { run: 0.25, beat: 5 },
+  Move: { run: 0.45, beat: 5.4 }, Dash: { run: 0.85, beat: 6.4 }, Charge: { run: 1, beat: 6.4 }, Retreat: { run: 0.7, beat: 6.8 }, Flee: { run: 0.9, beat: 6.6 }, Driven: { run: 0.25, beat: 5 },
 };
 const MAN = 1.55;
 
@@ -28,6 +29,10 @@ export interface Way {
   /** The ground's height so far along, over the place the model stands in the end; and the same as a body goes over it. */
   ground: (far: number) => number; body: (far: number) => number;
   heading: (far: number) => number; yaw0: number; first: number; last: number;
+  /** Goes backwards, its face to what it leaves (0..1), so far along. */
+  back: (far: number) => number;
+  /** Where its feet stood as it set off, off their sculpted places. */
+  stood?: ReturnType<typeof footing>[];
 }
 
 const ways = new WeakMap<Playing, Way>();
@@ -41,7 +46,10 @@ function plan(f: Frame, m: Playing): Way {
   const b = m.beat, u = f.unit, way = [b.from ?? { x: f.x, y: f.y }, ...(b.path ?? [])], length = Math.max(wayLength(way), 1e-3), tall = u.tall;
   const float = u.rig?.mover.floats ?? true, round = Math.min(tall * 0.35, length / 2), g = GOING[b.act ?? ''] ?? (b.charging ? GOING.Charge : GOING.Move);
   // Towards a point a little ahead from one a little behind, so it comes round a corner in a bend.
-  const heading = (far: number): number => { if (length < 0.2) return f.yaw; const p = pointAlong(way, clamp01((far - round) / length)), q = pointAlong(way, clamp01((far + round) / length)); return Math.hypot(q.x - p.x, q.y - p.y) < 1e-3 ? f.yaw : Math.atan2(q.x - p.x, q.y - p.y); };
+  const course = (far: number): number => { if (length < 0.2) return f.yaw; const p = pointAlong(way, clamp01((far - round) / length)), q = pointAlong(way, clamp01((far + round) / length)); return Math.hypot(q.x - p.x, q.y - p.y) < 1e-3 ? f.yaw : Math.atan2(q.x - p.x, q.y - p.y); };
+  // Out of a fight it goes backwards for its first steps, then turns and runs.
+  const leaves = b.act === 'Retreat' && !float && length > 1 && Math.abs(between(f.yaw, course(0) + Math.PI)) < 1.3, b0 = Math.min(2, length * 0.25), b1 = Math.min(1.9, length * (length < 3 ? 0.6 : 0.42)), round1 = b.model.charCodeAt(b.model.length - 1) % 2 ? 1 : -1;
+  const back = (far: number): number => (leaves ? 1 - smooth((far - b0) / b1) : 0), heading = (far: number): number => course(far) + round1 * Math.PI * back(far);
   const first = heading(0), off = Math.abs(between(f.yaw, first)), wait = off > 0.9 && !float ? 0.24 * off / Math.PI : 0;   // it turns before it goes
 
   const at = b.heights?.length ? b.heights : [{ x: 0, y: f.stood }, { x: length, y: u.standing }], base = u.standing;
@@ -76,7 +84,7 @@ function plan(f: Frame, m: Playing): Way {
     const n = s.kind === 'climb' ? Math.max(3, Math.round(Math.abs(s.h1 - s.h0) / (tall * 0.24))) : Math.max(2, Math.round(seconds * beat));
     return { ...s, t0, t1: end ? 1 : t, n, a, d, seconds, over: s.kind === 'climb' ? -0.06 : overlap(long / (1 - (a + d) / 2) / n, hold) };
   });
-  return { way, length, wait, run: g.run, stretches, ground, body, heading, yaw0: f.yaw, first, last: heading(length) };
+  return { way, length, wait, run: g.run, stretches, ground, body, heading, yaw0: f.yaw, first, last: heading(length), back };
 }
 
 /** The stretch a move is in, and how far through it is. */
@@ -97,9 +105,11 @@ export function climbing(s: Stretch, q: number): { far: number; up: number } {
 
 /** A leap: gathered until LEFT, in the air until LANDED, then taken up by the knees. */
 export const LEFT = 0.22, LANDED = 0.7;
-export function leaping(s: Stretch, q: number): { far: number; h: number; air: number } {
+/** fall: how fast it comes down as it lands (inches over the whole of the leap's time). */
+export function leaping(s: Stretch, q: number): { far: number; h: number; air: number; fall: number } {
   const air = clamp01((q - LEFT) / (LANDED - LEFT)), long = s.d1 - s.d0, rise = 0.24 + 0.12 * long;
   // Up over the edge and down: a throw between the two heights that clears the higher by `rise`.
   const top = Math.max(s.h0, s.h1) + rise, up = Math.sqrt(top - s.h0), down = Math.sqrt(top - s.h1), peak = up / (up + down), v = (air - peak) * (up + down);
-  return { far: s.d0 + long * (0.2 * clamp01(q / LEFT) + 0.8 * air), h: q < LEFT ? s.h0 : q > LANDED ? s.h1 : top - v * v, air };
+  // (Its way on ends a little after its feet are down: it comes over them.)
+  return { far: s.d0 + long * (0.2 * clamp01(q / LEFT) + 0.8 * pace(clamp01((q - LEFT) / (LANDED + 0.1 - LEFT)), 0.05, 0.36)), fall: 2 * down * (up + down) / (LANDED - LEFT), h: q < LEFT ? s.h0 : q > LANDED ? s.h1 : top - v * v, air };
 }

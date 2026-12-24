@@ -17,6 +17,8 @@ export interface Gesture {
   /** Its stances, and where on their clock the point is. */
   score: Score | ((m: Playing, stage: Stage, f: Frame) => Score); peak: number;
   about?: About;
+  /** Its stances may change while it lasts (they are not kept from its beginning). */
+  live?: boolean;
   /** `whole` runs from the update's arrival to the end (one who is not yet where it will be), not only while it lasts. */
   always?: boolean;
   /** Trembling of the body and of the working hand, over the score's clock. */
@@ -45,7 +47,7 @@ const things = new WeakMap<Playing, { at: THREE.Vector3; way: { x: number; y: nu
 const scores = new WeakMap<Playing, Score>();
 
 export const gesture = (g: Gesture): Motion => {
-  const scoreOf = (m: Playing, stage: Stage | null, f: Frame): Score => { if (typeof g.score !== 'function') return g.score; let s = scores.get(m); if (!s && stage) scores.set(m, s = g.score(m, stage, f)); return s ?? []; };
+  const scoreOf = (m: Playing, stage: Stage | null, f: Frame): Score => { if (typeof g.score !== 'function') return g.score; if (g.live) return g.score(m, stage!, f); let s = scores.get(m); if (!s && stage) scores.set(m, s = g.score(m, stage, f)); return s ?? []; };
   const made: Motion = {
     layer: 'act', times: { full: g.full, land: g.land, lead: g.lead, tail: g.tail },
     whole(f, m, stage) {
@@ -60,13 +62,13 @@ export const gesture = (g: Gesture): Motion => {
       }
       if (!body) { f.pitch += 0.12 * Math.sin(Math.PI * q); return; }
       if (body.floats || f.walk || f.turning) return;
-      const w = kneeling(score, q) * bends(body.build.b), near = things.get(m)?.far ?? 0, go = near > 0.03 ? clamp01(q / 0.24) : 0, home = near > 0.03 ? clamp01((q - 0.76) / 0.22) : 0, way = things.get(m)?.way ?? { x: 0, y: 0 }, L = body.build.leg * u.copy.scale.x;
+      const most = Math.max(...score.map((k) => k.s.kneel ?? 0)), by = most * bends(body.build.b), w = by > 0 ? kneeling(score, q) / most : 0, near = things.get(m)?.far ?? 0, go = near > 0.03 ? clamp01(q / 0.24) : 0, home = near > 0.03 ? clamp01((q - 0.76) / 0.22) : 0, way = things.get(m)?.way ?? { x: 0, y: 0 }, L = body.build.leg * u.copy.scale.x;
       const body1 = near * (smooth(go) - smooth(home)); f.shift.x += way.x * body1; f.shift.y += way.y * body1;
       if (w <= 0.001 && near <= 0.03) return;
       const still = body.gait(0).kneels || !!body.build.b.gait;
       f.tread.push((leads) => {
         const k = still ? { z: 0, lift: 0, heel: 0 } : knelt(w, leads), a = clamp01(leads ? go / 0.6 : (go - 0.4) / 0.6), z = clamp01(leads ? (home - 0.4) / 0.6 : home / 0.6), s = near * (smooth(a) - smooth(z));
-        return { x: dx * k.z * L + way.x * s, z: dy * k.z * L + way.y * s, lift: k.lift * (w < 0.98 ? 1 : 0) + 0.7 * (Math.sin(Math.PI * a) + Math.sin(Math.PI * z)), pitch: k.heel };
+        return { x: dx * k.z * by * L + way.x * s, z: dy * k.z * by * L + way.y * s, lift: k.lift * (w < 0.98 ? 1 : 0) * by + 0.7 * (Math.sin(Math.PI * a) + Math.sin(Math.PI * z)), pitch: k.heel * by };
       });
     },
     lay: (m, f) => (under, body) => {

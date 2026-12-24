@@ -1,6 +1,7 @@
 import { J } from '../../rig';
 import { V, clamp01, smooth, turn } from '../maths';
 import { add, mix, out, rest, type Pose, type Side } from '../pose';
+import { LANDED } from '../motions/way';
 import { aimSide, type Build } from './build';
 
 // Going: the body over its feet (the feet themselves: gait.ts, feet.ts). Standing is in stand.ts.
@@ -8,12 +9,14 @@ import { aimSide, type Build } from './build';
 /** A walk under way: phase in steps times pi (0 as the left foot comes down, pi the right), weight fading it in and out, run 0
  *  (a walk) to 1 (flat out), how much of the time both feet are off the ground (0..1), how hard it gathers speed (1) or pulls up
  *  (-1), how it leans into a bend, how far ahead of the body it looks (both radians, to its left). */
-export interface Walk { phase: number; weight: number; run: number; flight: number; push: number; bank: number; look: number }
+export interface Walk { phase: number; weight: number; run: number; flight: number; push: number; bank: number; look: number;
+  /** Going backwards (0..1), getting out of a fight (0 or 1), and looking back over a shoulder (-1..1, to its left). */
+  back: number; flees: number; glance: number }
 
 // Going: the trunk leans into it and the head stays level and looks where it is going; the hips rise and fall with the steps,
 // come over the leg that carries and turn with the one that leads; the shoulders turn against them; free arms pump, bent at
 // the elbow, and a weapon in both hands is carried across the body and rides with the shoulders.
-export function stride(build: Build, { phase, run, flight, push, bank, look }: Walk): Pose {
+export function stride(build: Build, { phase, run, flight, push, bank, look, back: rear, flees, glance }: Walk): Pose {
   const { R, axis, arm, style, b } = build, p = rest(), k = b.stride ?? 1, s = Math.sin(phase), c = Math.cos(phase), DEG = 180 / Math.PI, L = build.leg;
   const roll = bank * DEG;
   if (b.wheels) {
@@ -24,9 +27,11 @@ export function stride(build: Build, { phase, run, flight, push, bank, look }: W
   }
   if (b.gait === 'float') {
     // It is drawn along: the skirts trail, the head comes last out of a stop.
-    const tilt = 5 + 6 * run + 9 * push;
-    p.hipQ.copy(turn(tilt, 0, 2 * Math.sin(phase * 0.5) - roll)); p.chestQ.copy(turn(3 + 4 * push, 4 * Math.sin(phase * 0.5), -roll * 0.3)); p.headQ.copy(turn(-(tilt + 3) * 0.8, look * DEG * 0.6, roll * 0.8));
-    p.hip.y = 0.05 * L * Math.sin(phase * 0.5 + 1) + 0.04 * L;
+    const tilt = 8 + 10 * run + 12 * push;
+    p.hipQ.copy(turn(tilt, 0, 2 * Math.sin(phase * 0.5) - roll)); p.chestQ.copy(turn(5 + 6 * push, 6 * Math.sin(phase * 0.5), -roll * 0.3 - 3 * Math.sin(phase * 0.5 - 0.7))); p.headQ.copy(turn(-(tilt + 5) * 0.75, look * DEG * 0.6 + 70 * glance, roll * 0.8));
+    p.hip.set(0.07 * L * Math.sin(phase * 0.5), 0.06 * L * Math.sin(phase * 0.5 + 1) + (0.17 + 0.05 * run) * L, 0);
+    // The arms are left behind, the one with a load less.
+    for (const i of [0, 1] as Side[]) { const w = b.asIs && i === aimSide(b) || axis[i] ? 0.35 : 1, a = arm[i], lag = Math.sin(phase * 0.5 - 1.1 - 0.5 * i); p.hand[i].p.set(out(i) * (0.12 + 0.05 * lag) * a * w, 0.05 * a * lag * w, -(0.2 + 0.16 * run + 0.2 * push) * a * w); p.hand[i].q.copy(turn(-(6 + 8 * run + 8 * push) * w)); }
     return p;
   }
   if (b.gait === 'fours') {
@@ -39,11 +44,12 @@ export function stride(build: Build, { phase, run, flight, push, bank, look }: W
   const rise = Math.min(0.26, Math.max(-0.09, (0.93 - 0.05 * run - 0.03 * Math.abs(push)) * L - hipY));   // a kneeling or crouching figure gets up to run
   // Walking it is highest over the foot that is down; running it is lowest there and highest in the air.
   const running = clamp01(flight * 4), bob = -0.022 * (1 - running) + (0.035 + 0.05 * flight) * running;
-  p.hip.set(0.045 * L * s * (1 - 0.4 * run), rise + L * k * bob * Math.cos(phase * 2), L * 0.05 * push);
-  const lean = 8 + 11 * run + style.lean + 11 * push, swing = 0.7 + 0.5 * run;
+  p.hip.set(0.045 * L * s * (1 - 0.4 * run), rise + L * k * bob * Math.cos(phase * 2) - L * (0.1 * rear + 0.05 * flees), L * 0.05 * push);
+  // Backwards it leans away from what it watches, low on its knees; fleeing it keeps low.
+  const ahead1 = 1 - rear, lean = (8 + 11 * run + style.lean + 11 * push) * ahead1 + (7 - 6 * push) * rear + 7 * flees * ahead1, swing = (0.7 + 0.5 * run) * (1 - 0.35 * rear), side1 = 14 * rear;
   p.hipQ.copy(turn(lean * 0.45, -8 * k * swing * c, 3 * k * s - roll * 0.7));
-  p.chestQ.copy(turn(lean * 0.55 + 2 * swing * Math.cos(phase * 2 + 0.6), 17 * k * swing * c * style.sway, -4.5 * k * s - roll * 0.3));
-  p.headQ.copy(turn(-lean * 0.75 - 1.2 * swing * Math.cos(phase * 2 + 0.6), -9 * k * swing * c + look * DEG * 0.6, 1.5 * k * s + roll * 0.8));
+  p.chestQ.copy(turn(lean * 0.55 + 2 * swing * Math.cos(phase * 2 + 0.6), 17 * k * swing * c * style.sway + side1 + 20 * glance, -4.5 * k * s - roll * 0.3));
+  p.headQ.copy(turn(-lean * 0.75 - 1.2 * swing * Math.cos(phase * 2 + 0.6), -9 * k * swing * c + look * DEG * 0.6 * ahead1 - side1 + 62 * glance, 1.5 * k * s + roll * 0.8));
   for (const i of [0, 1] as Side[]) {
     const fore = i === 0 ? -c : c, late = i === 0 ? -Math.cos(phase - 0.35) : Math.cos(phase - 0.35);   // the arm swings against its own leg, the hand a little after
     if (b.two) {
@@ -104,19 +110,19 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
 }
 
 /** A leap: sunk down with the arms back, thrown up and out, the knees drawn in, reaching for the ground, and taken by the
- *  knees. dive: down on to someone, the weapon already going up. */
-export function leap(under: Pose, build: Build, q: number, dive: boolean): Pose {
+ *  knees, which give the faster the harder it comes down. dive: down on to someone, the weapon already going up; fall: how fast it lands. */
+export function leap(under: Pose, build: Build, q: number, dive: boolean, fall: number): Pose {
   const { b, arm } = build, L = build.leg, o = rest();
-  const down = smooth(q / 0.15) * (1 - smooth((q - 0.17) / 0.07)), air = smooth((q - 0.18) / 0.1) * (1 - smooth((q - 0.62) / 0.08)), land = smooth((q - 0.65) / 0.07) * (1 - smooth((q - 0.74) / 0.26));
+  const down = smooth(q / 0.15) * (1 - smooth((q - 0.17) / 0.07)), air = smooth((q - 0.18) / 0.1) * (1 - smooth((q - 0.62) / 0.08)), deep = (b.gait === 'fours' ? 0.22 : 0.4) * L, sinks = Math.min(0.12, Math.max(0.02, deep * Math.E / Math.max(fall, 1e-3))), touched = (r: number) => (r <= LANDED ? 0 : r < LANDED + sinks ? (r - LANDED) / sinks * Math.exp(1 - (r - LANDED) / sinks) : 1 - smooth((r - LANDED - sinks) / (1 - LANDED - sinks))), land = touched(q);
   // The hips go first, the chest a moment after, the head and the hands last.
-  const late = (by: number) => { const r = q - by; return { down: smooth(r / 0.15) * (1 - smooth((r - 0.17) / 0.07)), air: smooth((r - 0.18) / 0.1) * (1 - smooth((r - 0.62) / 0.08)), land: smooth((r - 0.65) / 0.07) * (1 - smooth((r - 0.74) / 0.26)) * (1 - smooth((q - 0.93) / 0.07)) }; };
-  const C = late(0.02), H = late(0.035);
-  o.hip.set(0, -0.34 * L * down - 0.38 * L * land + 0.02 * L * air, -0.05 * L * down + 0.02 * L * air);
+  const late = (by: number) => { const r = q - by; return { down: smooth(r / 0.15) * (1 - smooth((r - 0.17) / 0.07)), air: smooth((r - 0.18) / 0.1) * (1 - smooth((r - 0.62) / 0.08)), land: smooth((r - 0.66) / 0.1) * (1 - smooth((r - 0.78) / 0.22)) * (1 - smooth((q - 0.92) / 0.08)) }; };
+  const C = late(0.025), H = late(0.055);
+  o.hip.set(0, -0.34 * L * down * (b.gait === 'fours' ? 0.5 : 1) - deep * land + 0.02 * L * air, -0.05 * L * down + 0.02 * L * air);
   o.hipQ.copy(turn(17 * down + 9 * air + 14 * land)); o.chestQ.copy(turn(25 * C.down + (dive ? -6 : 7) * C.air + 22 * C.land, 5 * C.air, 0)); o.headQ.copy(turn(-22 * H.down + 8 * H.air - 24 * H.land));
-  if (b.gait === 'fours') { o.hip.y *= 0.5; o.hipQ.copy(turn(-14 * air + 8 * land)); o.chestQ.copy(turn(-6 * air + 6 * land)); return add(under, o); }
+  if (b.gait === 'fours') { o.hipQ.copy(turn(-14 * air + 9 * land)); o.chestQ.copy(turn(-6 * C.air + 9 * C.land)); o.headQ.copy(turn(-10 * H.down + 6 * H.air - 14 * H.land)); return add(under, o); }
   for (const i of [0, 1] as Side[]) {
     const k = b.two || b.guard && i === 0 ? 0.35 : 1, side = b.two ? 0 : out(i);
-    const { down, air, land } = late(b.two ? 0.035 : 0.03 + 0.025 * i), one = i === 0 ? 1 : 0.8;   // (one arm a little after the other, and lower)
+    const { down, air, land } = late(b.two ? 0.07 : 0.045 + 0.03 * i), one = i === 0 ? 1 : 0.8;   // (one arm a little after the other, and lower)
     o.hand[i].p.set(side * arm[i] * k * (0.1 * down + 0.34 * air * one + 0.16 * land), arm[i] * k * (0.06 * down + (dive ? 0.6 : 0.36) * air * one - 0.12 * land), arm[i] * k * (-0.38 * down * (b.two ? 0 : 1) + 0.14 * air + 0.24 * land));
     o.hand[i].q.copy(turn((12 * down - (dive ? 30 : 12) * air + 14 * land) * k));
   }
