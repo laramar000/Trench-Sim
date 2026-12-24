@@ -43,9 +43,8 @@ export class Performer {
   /** What last laid it down, for the way it was thrown. */
   private fell: Live | null = null;
   private at = { x: 0, y: 0 };
-  /** How high and where it stood before the last redraw. */
+  /** How high it stood before the last redraw. */
   private stood = 0;
-  private came = { x: 0, y: 0 };
   private grip: { turns: THREE.Quaternion[]; body: Playing } | null = null;
   /** Its joints a moment ago, while something is about to lay it down (for the speed they go on with). */
   private trail: { t: number; joints: number[] } | null = null;
@@ -55,13 +54,17 @@ export class Performer {
     // New, moved with nothing to show it (a catch-up), or on a base that lies as the rules say: the board knows best.
     const was = this.unit as Unit | undefined, moved = !was || Math.hypot(unit.x - was.x, unit.y - was.y) > 0.05;
     if (!this.playing.some((m) => m.beat.kind === 'Glide') && (moved || unit.base)) this.yaw = unit.yaw;
-    this.stood = was?.standing ?? unit.standing; this.came = { x: was?.x ?? unit.x, y: was?.y ?? unit.y };
+    this.stood = was?.standing ?? unit.standing;
     this.unit = unit; this.shown = ''; this.grip = null;
     if (!unit.lying && !this.playing.some((m) => m.motion.layer === 'state')) this.lie = this.fell = null;
   }
 
   start(motions: Playing[]): void {
     this.playing.push(...motions);
+    for (const m of motions) {
+      const on = this.playing.find((p) => p.beat.kind === 'Glide' && p.beat.path)?.beat, u = this.unit as Unit | undefined;
+      if (m.beat.act === 'Plunge' && u) m.origin = on ? { ...on.path![on.path!.length - 1], standing: on.heights?.[on.heights.length - 1].y ?? u.standing } : { x: u.x, y: u.y, standing: u.standing };
+    }
     for (const m of motions) if (m.motion.layer === 'state' && m.beat.kind !== 'Rise') this.fell = m.beat;
   }
 
@@ -69,6 +72,7 @@ export class Performer {
   stop(stage: Stage['unit']): void {
     if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing }).yaw;
     this.playing = []; this.grip = null; this.trail = null;
+    if (this.unit?.fallen) this.unit.shade?.(1);
     if (this.lie) this.lie.since = null;
   }
 
@@ -87,7 +91,7 @@ export class Performer {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
       knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
-      limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null, came: this.came,
+      limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null,
     };
     for (const layer of LAYERS) for (const m of this.playing) if (m.motion.layer === layer) m.motion.whole?.(f, m, stage);
     // However many blows land at once, it is knocked no further than a little more than the hardest would.
@@ -150,14 +154,14 @@ export class Performer {
   private wants = 0;
   /** Its bearing at moment t: wounds and spirits show little by little. */
   private carry(t: number, breath: number, busy: boolean): void {
-    const b = this.bearing, u = this.unit, gone = this.seen === 0 ? Infinity : Math.max(0, t - this.seen), to = (a: number, z: number, s: number) => (a < z ? Math.min(z, a + gone / s) : Math.max(z, a - gone / s));
+    const b = this.bearing, u = this.unit, first = this.seen === 0, gone = first ? 0 : Math.max(0, t - this.seen), to = (a: number, z: number, s: number) => (a < z ? Math.min(z, a + gone / s) : Math.max(z, a - gone / s));
     this.seen = t;
     if (busy && this.broken === null) { this.broken = t; b.until = breath; }
     else if (!busy && this.broken !== null) { this.broken = null; b.since = breath; b.until = Infinity; }
     b.quiet = this.broken === null ? to(b.quiet, 0, 0.6) : smooth((t - this.broken) / 0.25);
     // (A wound is felt once what gave it is over.)
     const hurt = [0, 0.5, 0.75, 1][Math.min(3, u.hurt ?? 0)];
-    if (!busy || hurt < b.hurt) b.hurt = to(b.hurt, hurt, 1.4);
+    if (!busy || hurt < b.hurt) b.hurt = first ? hurt : to(b.hurt, hurt, 1.4);
     b.deep = to(b.deep, this.wants, 0.9);
     if (b.deep === 0 && this.wants === 0) b.mood = null;
     u.rig!.mover.bearing = b;

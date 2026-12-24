@@ -5,6 +5,7 @@ import { Effects, drawn } from './fx';
 import { joltOf } from './cues';
 import { wards } from './contact';
 import { causeOf } from './motions/states';
+import { MOODS, notices } from './notice';
 import { Shake } from './shake';
 import type { AnimIn, Live, Unit } from './types';
 export type { AnimIn, BeatIn, Impact, Unit } from './types';
@@ -67,14 +68,18 @@ export class Animator {
     const now = this.now();
     if (this.live.length === 0) this.end = now;
     const start = Math.max(now, this.end), k = this.timeScale;
-    for (const b of anim.beats) {
+    const beats = [...anim.beats, ...notices(anim.beats, [...this.units.values()])];
+    for (const b of beats) {
       const seconds = b.seconds * k, t0 = start + b.start * k, live: Live = { ...b, cause: b.kind === 'Fall' || b.kind === 'Casualty' ? causeOf(b, anim.beats) : undefined, seconds, start: b.start * k, t0, t1: t0 + seconds, spawned: false, fx: null };
       this.live.push(live);
-      const motions = direct(live, b.seconds, start);
+      // (One that runs does not stop to mourn.)
+      const motions = b.act === 'Defeat' && anim.beats.some((o) => o.act === 'Flee' && o.model === b.model) ? [] : direct(live, b.seconds, start, k);
       if (motions.length > 0) this.performer(b.model).start(motions);
+      const mood = b.kind === 'Act' ? MOODS[b.act ?? ''] : undefined;
+      if (mood !== undefined) this.performer(b.model).feel(mood);
     }
     this.end = Math.max(this.end, start + anim.length * k);
-    this.stats.scheduled += anim.beats.length;
+    this.stats.scheduled += beats.length;
   }
 
   /** The units a redraw made: poses are applied at once, so the first frame never shows the finished picture. */

@@ -896,6 +896,8 @@ export class Board {
     pivot.rotation.y = yaw;
     unit.add(pivot);
     let copy: THREE.Object3D, standY: number, lyingY: number, lyingZ: number;
+    // A body that fell is darkened (as the Godot client draws it), little by little while it falls.
+    const shades: ((k: number) => unknown)[] = [], shade = (dead: number) => { for (const s of shades) s(1 - 0.55 * dead); };
     if (!figure) {
       this.stats.plain++;
       copy = new THREE.Mesh(new THREE.CylinderGeometry(m.radius * 0.7, m.radius * 0.7, tall, 12), new THREE.MeshLambertMaterial({ color: seat }));
@@ -908,15 +910,14 @@ export class Board {
         const own = (o.material as THREE.Material).clone();
         if (this.high) own.onBeforeCompile = crisp;
         const accent = o.name.startsWith('Accent') || o.parent?.name.startsWith('Accent');
-        const dim = onTable ? 1 : 0.45;   // a body that fell is darkened, as the Godot client draws it
         if (own instanceof THREE.ShaderMaterial) {
           const colour = own.uniforms.albedo_colour.value as THREE.Vector4;
           if (accent) colour.set(...(grimdark(seat).toArray() as [number, number, number]), 1);
-          if (!onTable) colour.multiplyScalar(dim).setW(1);
+          if (!onTable) { const full = colour.clone(); shades.push((k) => colour.copy(full).multiplyScalar(k).setW(1)); }
         } else {
           const colour = (own as THREE.MeshStandardMaterial).color;
           if (accent) colour.copy(grimdark(seat));
-          colour.multiplyScalar(dim);
+          if (!onTable) { const full = colour.clone(); shades.push((k) => colour.copy(full).multiplyScalar(k)); }
         }
         o.material = own;
       });
@@ -930,10 +931,11 @@ export class Board {
       lyingY = Math.min(size.z * k, 0.45) / 2 + 0.02;
       lyingZ = tall * 0.45;
     }
+    shade(1);
     pivot.add(copy);
     copy.position.y = lying ? lyingY : standY;
     if (lying) { copy.rotation.x = -Math.PI / 2; copy.position.z = lyingZ; }
-    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, fallen: !onTable, hurt: m.bloodMarkers, side: m.seat, base: turned });
+    this.units.set(m.id, { id: m.id, group: unit, pivot, copy, x: m.x, y: m.y, standing, yaw, lying, standY, lyingY, lyingZ, tall, rig: figure ? Rig.of(copy, entry?.file) : null, fallen: !onTable, hurt: m.bloodMarkers, side: m.seat, shade, base: turned });
   }
 
   private figure(file: string): Promise<THREE.Group | null> {

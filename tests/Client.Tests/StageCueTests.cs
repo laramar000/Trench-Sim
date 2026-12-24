@@ -1,5 +1,6 @@
 using Client.Core;
 using Rules.Core;
+using Rules.Core.Dice;
 using Rules.Core.Events;
 using Rules.Core.Geometry;
 using Rules.Core.State;
@@ -46,6 +47,16 @@ public class StageCueTests
         Assert.Equal(StageAct.Hide, Act(new SelfActionDeclared(A, SelfActionKind.Hide)));
         Assert.Equal(StageAct.Cast, Act(new SpellCast(A, SpellKind.BlackHeart, 1, [])));
         Assert.Equal(new StageCue(B, StageAct.Hexed, A), Assert.Single(new StageCues().Next(new HexTaken(A, SpellKind.ExquisitePain, B, false), MatchState.None)));
+    }
+
+    [Fact]
+    public void ADropIsCuedOnlyWhenItFalls()
+    {
+        Assert.Equal(StageAct.Plunge, Act(new JumpMissed(A, "x", new Point2(Length.Parse("1"), Length.Parse("1")), Length.Parse("4")), Side(jump: true)));
+        Assert.True(StageCues.HoldOf(StageAct.Plunge) > 0);
+        var roll = new SuccessRollResult(new RollRecord([4, 3], [4, 3]), 0, risky: false);
+        Assert.Null(Act(new LedgeRolled(A, roll)));
+        Assert.Equal(StageAct.Plunge, Act(new LedgeRolled(A, roll) { Landing = new Point2(Length.Parse("1"), Length.Parse("1")) }));
     }
 
     private static ModelProfile Gun(WeaponKeywords keywords = WeaponKeywords.None) =>

@@ -99,6 +99,26 @@ function begin(what: string, scale: number): number {
   watch = staged.who ?? 'a'; shown = (watch === 'b' ? target : unit).group;
   next = staged.then ?? null; due = clock + (next?.at ?? 0) * scale;
   animator.timeScale = scale; animator.idle = true;
+  target.side = staged.friend ? 'one' : 'two';
+  if (staged.seen) {
+    const { lying } = target;
+    target.lying = target.fallen = false; animator.bind(new Map([['a', unit], ['b', target]]));
+    // (As they stood when the beats came.)
+    animator.schedule({ skip: false, length: staged.length, beats: staged.beats.map((x) => ({ ...x })) }); target.lying = lying; target.fallen = !!b?.fallen;
+    animator.bind(new Map([['a', unit], ['b', target]]));
+    return staged.length * scale;
+  }
+  if (staged.from) {
+    // It stands there first.
+    const { x, y, up } = staged.from, end = { x: unit.x, y: unit.y, standing: unit.standing, lying: unit.lying, fallen: unit.fallen };
+    Object.assign(unit, { x, y, standing: up, lying: false, fallen: false });
+    animator.bind(new Map([['a', unit], ['b', target]]));
+    animator.schedule({ skip: false, length: staged.length, beats: staged.beats.map((x) => ({ ...x })) });
+    Object.assign(unit = make('a', figure, end.x, end.y, unit.pivot.rotation.y), end, { hurt: 0, side: 'one' });
+    scene.remove(shown); shown = unit.group;
+    animator.bind(new Map([['a', unit], ['b', target]]));
+    return staged.length * scale;
+  }
   animator.schedule({ skip: false, length: staged.length, beats: staged.beats.map((x) => ({ ...x })) });
   animator.bind(new Map([['a', unit], ['b', target]]));
   return staged.length * scale;

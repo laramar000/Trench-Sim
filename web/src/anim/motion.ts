@@ -48,6 +48,8 @@ export interface Playing {
   impact?: Impact;
   /** What a blow or a guard is aimed at, worked out as it begins (motions/melee.ts). */
   bout?: Bout;
+  /** Where it stood when this was planned (a drop from there). */
+  origin?: Point & { standing: number };
   /** The way a hit throws it. */
   push?: Point;
 }
@@ -68,8 +70,6 @@ export interface Frame {
   stance: number;
   /** 0 upright, 1 lying; and the motion that laid it down (null: it already lay so). rising: how far it has got to its feet. */
   limp: number; body: Playing | null; rising: number | null;
-  /** Where it was before the last redraw. */
-  came: Point;
 }
 /** Where one foot is on the way there and back; leads: the foot in front. */
 export type Tread = (leads: boolean) => { x: number; z: number; lift: number; pitch: number };

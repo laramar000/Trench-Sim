@@ -15,7 +15,7 @@ export type Cause = 'shot' | 'blade' | 'crush' | 'fire' | 'gas' | 'blast' | 'hei
 /** What laid the model of a beat low: what else happens to it in the same update, then the weapon. */
 export function causeOf(b: BeatIn, all: BeatIn[]): Cause {
   const on = (kind: string) => all.some((o) => o.kind === kind && o.model === b.model && o.start <= b.start + 0.01 && o.start > b.start - 0.9);
-  if (b.act === 'Plunge') return 'height';
+  if (all.some((o) => o.act === 'Plunge' && o.model === b.model && o.start <= b.start)) return 'height';
   if ((b.impact?.lift ?? 0) > 0 || b.weapon === 'Launcher') return 'blast';
   if (b.weapon === 'Flamethrower' || on('Fire')) return 'fire';
   if (on('Gas')) return 'gas';

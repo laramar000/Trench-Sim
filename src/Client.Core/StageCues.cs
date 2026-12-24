@@ -16,6 +16,7 @@ public enum StageAct
     Retreat,
     Charge,
     Dive,
+    Plunge,     // drops: a jump that fell short, a grip on a ledge that gave
     Vanish,
     Driven,     // moved by another's power: a puppet, a lure
     StandUp,
@@ -113,6 +114,11 @@ public sealed class StageCues
                 };
             case RetreatResolved { Moved: true } r:
                 return [new(r.Model, _going = StageAct.Retreat)];
+            case JumpMissed j:
+                _under.Remove(j.Model);
+                return [new(j.Model, StageAct.Plunge)];
+            case LedgeRolled { Landing: not null } l:
+                return [new(l.Model, StageAct.Plunge)];
             case ModelVanished v:
                 return [new(v.Model, StageAct.Vanish)];
             case TimeSlipped t:
@@ -151,6 +157,7 @@ public sealed class StageCues
     public static double HoldOf(StageAct act) => act switch
     {
         StageAct.Cast => 0.4,
+        StageAct.Plunge => 0.35,
         _ => 0,
     };
 

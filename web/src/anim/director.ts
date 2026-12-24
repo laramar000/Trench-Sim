@@ -34,6 +34,15 @@ const RULES: Record<string, Rule> = {
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
   Casualty: (b) => [b.hit ? FALLS[b.cause ?? 'none'] : 'lieStill'],
   Rise: ['rise'],
+  'Act:Shaken': ['shaken'],
+  'Act:Steadied': ['steadied'],
+  'Act:Flee': ['flee'],
+  'Act:Victory': ['victory'],
+  'Act:Defeat': ['defeat'],
+  'Act:Plunge': ['plunge'],
+  // The page's own (notice.ts).
+  Duck: ['ducks'],
+  Glance: ['glances'],
   // A spell is gathered before its roll.
   'Act:Cast': ['conjure'],
 };
@@ -44,11 +53,12 @@ export function motionsFor(b: BeatIn): MotionName[] {
 }
 
 /** The motions a beat starts, on the clock. planned: the beat's length before the page's own slowing; soonest: the first moment
- *  a wind-up may begin (the update's arrival). */
-export function direct(b: Live, planned: number, soonest: number): Playing[] {
+ *  a wind-up may begin (the update's arrival); slow: that slowing. A beat of no length plays beside what follows, in its own time. */
+export function direct(b: Live, planned: number, soonest: number, slow: number): Playing[] {
   return motionsFor(b).map((name) => {
     const motion = MOTIONS[name] as Playing['motion'], w = motion.times;
     if (!w) return { motion, beat: b, t0: b.t0, hit: b.t0, t1: b.t1 + (motion.settle ?? 0) * Math.min(1, planned / 0.3) * (b.seconds / Math.max(planned, 1e-6)) };
+    if (planned === 0) return { motion, beat: b, hit: b.t0 + w.lead * slow, t0: b.t0, t1: b.t0 + (w.lead + w.tail) * slow };
     // How much shorter than its full length the beat came (Fast, a long update) is how much quicker the rest is.
     const pace = Math.min(1, Math.max(0.35, planned / w.full)) * (b.seconds / Math.max(planned, 1e-6)), hit = b.t0 + b.seconds * w.land;
     return { motion, beat: b, hit, t0: Math.max(soonest, hit - w.lead * pace), t1: hit + w.tail * pace };

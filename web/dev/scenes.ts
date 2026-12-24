@@ -6,10 +6,14 @@ import type { BeatIn } from '../src/anim/animator';
 export interface Staged {
   /** Where a ends (it starts at 0,0 facing +y), where b stands, and whether a lies when it is over. */
   a?: { x?: number; y?: number; up?: number; lying?: boolean; fallen?: boolean; hurt?: number };
-  b?: { x?: number; y?: number; lying?: boolean };
+  b?: { x?: number; y?: number; lying?: boolean; fallen?: boolean };
   beats: BeatIn[]; length: number;
   /** A second update, `at` seconds in: its beats and how a is after it; cut: a command of the player's brought it. */
   then?: { at: number; a?: Staged['a']; beats: BeatIn[]; length: number; cut?: boolean };
+  /** Where a stands before it (0,0 on the floor unless said), and whether b is on its side. */
+  from?: { x: number; y: number; up: number }; friend?: boolean;
+  /** Whether the table is there before the beats come (for what those near by make of them). */
+  seen?: boolean;
   /** The figure to look at (a unless said). */
   who?: 'a' | 'b';
 }
@@ -133,6 +137,11 @@ export const SCENES: Record<string, () => Staged> = {
     a: { lying: true, fallen: kind === 'Casualty' }, b: { y: name === 'blade' || name === 'crush' ? 1.5 : 5 }, length: 1.7,
     beats: [...(name === 'gas' || name === 'fire' ? [hurt(name === 'gas' ? 'Gas' : 'Fire', 0.05, 1.3, 0)] : name === 'none' ? [] : [hurt('HitPuff', 0.05, 0.7, 0)]), { ...hurt(kind, 0.05, kind === 'Fall' ? 0.45 : 0.95, 0), weapon: name === 'gas' ? 'Rifle' : weapon, ...(name === 'none' ? {} : { impact: push(0.1, -0.99, name === 'crush' ? 0.95 : 0.5) }) }],
   })]))),
+  ...Object.fromEntries(['Shaken', 'Steadied', 'Flee', 'Victory', 'Defeat'].map((act) => [act.toLowerCase(), (): Staged => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Act', act, other: null }], length: act === 'Victory' || act === 'Defeat' || act === 'Flee' ? 1.4 : 1.1 })])),
+  ...Object.fromEntries([['duckfront', 0, 2.6], ['duckleft', 2.6, 0], ['duckback', 0, -2.6], ['duckfar', -3, 5]].map(([name, x, y]) => [name, (): Staged => ({ b: { y: 60 }, beats: [{ ...base, kind: 'Explosion', model: 'c', other: null, seconds: 0.9, start: 0.05, at: at(y as number, x as number), size: 1.5 }], length: 0.8, seen: true })])),
+  glance: () => ({ b: { x: 3, y: 1.5, lying: true, fallen: true }, beats: [{ ...hurt('Casualty', 0.05, 0.95, 0), model: 'b', other: null }], length: 1.2, friend: true, seen: true }),
+  ...Object.fromEntries([['plunge', false, 0], ['plungedown', true, 0], ['plungedies', true, 1]].map(([name, lying, dead]) => [name, (): Staged => ({ from: { x: 0, y: -1.6, up: 4 }, a: { lying: !!lying, fallen: !!dead }, b: { y: 60 }, length: lying ? 1.8 : 0.9,
+    beats: [{ ...base, kind: 'Act', act: 'Plunge', other: null, start: 0.1, seconds: 0.35 }, ...(lying ? [{ ...hurt(dead ? 'Casualty' : 'Fall', 0.45, dead ? 0.95 : 0.45, 0), other: null }] : [])] })])),
   idlelong: () => ({ b: { y: 60 }, beats: [], length: 60 }),
   idlehurt: () => ({ a: { hurt: 3 }, b: { y: 60 }, beats: [], length: 8 }),
   downedhit: () => ({ a: { lying: true }, b: { y: 1.5 }, beats: [hurt('Flinch', 0.3, 0.2, 2)], length: 1 }),

@@ -172,9 +172,9 @@ export function stand(build: Build, phase: number, now: Bearing): Pose {
     p.hand[i].q.copy(turn(1.8 * nod * heavy - 0.8 * breath, 0, 1.2 * side * out(i) * heavy));
   }
   // What it carries sinks as it tires or gives up, and is drawn in when it is afraid.
-  const sag = Math.max(0.8 * hurt, low);
-  if (!b.bare && !b.two && !b.asIs && !hasGun(b)) hold(p, build, lead, [0.12, -0.72, 0.34], [0.25, 0.1, 0.95], 0.9 * sag);
-  else if (!b.bare) { p.hand[lead].p.add(V(-out(lead) * 0.08 * afraid, -0.2 * sag + 0.06 * afraid, 0.05 * sag - 0.05 * afraid).multiplyScalar(build.arm[lead])); p.hand[lead].q.multiply(turn((b.asIs ? 7 : 17) * sag)); }
+  const sag = Math.max(0.8 * hurt, low), high = build.R(lead === 0 ? J.HandL : J.HandR).y > build.R(lead === 0 ? J.ShoulderL : J.ShoulderR).y;
+  if (!b.bare && !b.two && !b.asIs && !hasGun(b)) hold(p, build, lead, [0.12, -0.72, 0.34], [0.25, 0.1, 0.95], 0.9 * Math.max(sag, 0.5 * afraid));
+  else if (!b.bare) { p.hand[lead].p.add(V(-out(lead) * 0.08 * afraid, (b.asIs && high ? -0.55 : -0.2) * sag + 0.06 * afraid, 0.05 * sag - 0.05 * afraid).multiplyScalar(build.arm[lead])); p.hand[lead].q.multiply(turn((b.asIs ? 7 : 17) * sag)); }
   else if (!b.two) for (const i of [0, 1] as Side[]) p.hand[i].p.add(V(-out(i) * 0.1 * afraid, -0.05 * sag + 0.2 * afraid, 0.08 * sag + 0.15 * afraid).multiplyScalar(build.arm[i]));
   // A hand kept on the wound.
   if (hurt > 0 && !b.two && !b.guard && !b.stout) {
