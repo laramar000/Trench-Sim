@@ -48,7 +48,7 @@ public static class EventText
         ShrinePlaced p => p.At is { } at ? $"{p.Owner} sets up its Field Shrine at {at}." : $"{p.Owner} keeps its Field Shrine back.",
         RiteUsed r => $"  {r.Model} {Words.Rite(r)}.",
         ShrineAttacked a => $"  {a.Model} attacks Field Shrine {a.Shrine}: roll {a.Check.Dice.Total}: {a.Check.Outcome}{(a.Destroyed ? ", it is torn down" : "")}.",
-        CannonPushed c => c.To is { } to ? $"  The Grand Cannon pushes {c.Model} {c.Die}\" back, to {to}." : $"  The Grand Cannon's shot cannot push {c.Model} back.",
+        CannonPushed c => c.To is { } to ? $"  {c.Model} is driven {c.Die}\" back, to {to}." : $"  {c.Model} cannot be driven back.",
         TerrainBegun t => $"{t.First} places the first piece of terrain.",
         TerrainPlaced t => $"{t.Seat} places {t.Piece}.",
         TerrainFinished t => $"{t.Seat} places no more terrain.",
@@ -58,6 +58,7 @@ public static class EventText
         PleasuresGiven p => p.Target is { } t ? $"Forbidden Pleasures: {p.Giver} puts 3 BLOOD MARKERS on {t}." : $"Forbidden Pleasures: {p.Giver} picks no one.",
         CharmUsed c => $"  Charm of Acedia: {c.Model}'s roll is an automatic Success (no dice rolled).",
         GearTested g => $"  {Rules.Core.GearWords.Text(g)}.",
+        GearUsed g => $"  {g.Model} {Rules.Core.GearWords.Did(g)}.",
         HatredRolled h => $"  {h.Model} Charge of Hatred roll {h.Check.Dice.Total}: {h.Check.Outcome}{(h.Check.Outcome == SuccessOutcome.Failure ? " (it does not move)" : "")}.",
         LedgeRolled l => $"  {l.Model} tries to hold on: roll {l.Check.Dice.Total}: {l.Check.Outcome}{(l.Check.Outcome != SuccessOutcome.Failure ? " (it stays)" : l.Landing is null ? " (nowhere to fall: it stays)" : " (it Falls)")}.",
         VanishDeclared v => $"  {v.Model} vanishes by the Left-Hand Path (its {(v.Dash ? "Dash" : "Move")} ACTION).",
@@ -242,6 +243,7 @@ public static class EventText
         DiveDeclared d => new(Id(d.Model), "DIVES", "Diving Charge"),
         DiveDeclined d => new(Id(d.Model), "JUMPS", "no Diving Charge"),
         DiveRolled d => new(Id(d.Model), "ROLLS", $"dive {d.Check.Dice.Total}: {d.Check.Outcome}"),
+        GearUsed g => new(Id(g.Model), g.Use ? "USES" : "KEEPS", Rules.Core.GearWords.Name(g.What) + (g.Target is { } on ? $" on {Id(on)}" : "")),
         GearTested g => new(Id(g.Model), "ROLLS", $"{Rules.Core.GearWords.Name(g.What)} {g.Check.Dice.Total}: {g.Check.Outcome}"),
         HatredRolled h => new(Id(h.Model), "ROLLS", $"hatred {h.Check.Dice.Total}: {h.Check.Outcome}"),
         LedgeRolled l => new(Id(l.Model), "HOLDS ON?", $"{l.Check.Dice.Total}: {l.Check.Outcome}"),
@@ -365,7 +367,7 @@ public static class EventText
         TurnStarted or TurnEnded or PhaseEntered or UnforeseenRolled or InitiativeDetermined or FirstActivationChosen or MoraleOrderSet => EventKind.Turn,
         ActivationStarted or ActivationEnded or TalismanUsed => EventKind.Activation,
         ModelMoved or DashDeclared or DashRolled or SideClimbDeclared or SideClimbRolled or JumpMissed or RetreatDeclared or RetreatResolved or MineRevealed or MoveResumed or TimeSlipped or TimeSlipDeclined or ClawMoved or ClawsHeld or VanishDeclared or ModelVanished
-            or GearTested or PuppetRolled or PuppetMoved or RallyMoved or LureMoved or TimeSplit or SplitLapsed or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
+            or GearTested or GearUsed or PuppetRolled or PuppetMoved or RallyMoved or LureMoved or TimeSplit or SplitLapsed or LedgeRolled or ReinforcementsRolled or ReinforcementPlaced or ReinforcementsDone => EventKind.Movement,
         RangedAttackDeclared or ShootingTargetRolled or FriendlyTargetChosen or RangedSuccessRolled or BlastHit or AttackScattered or ScatterMissed
             or PointAttackDeclared or PointSuccessRolled or PointBlastHit or CloudShot => EventKind.Shooting,
         ChargeDeclared or ChargeCompelled or ChargeRolled or ChargeMoved or ChargeCarriedOn or ChargeStopped or DiveDeclared or DiveDeclined or DiveRolled or HatredRolled or SplitDeclared or SplitDeclined => EventKind.Charge,

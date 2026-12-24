@@ -155,7 +155,7 @@ public sealed record ModelProfile
         | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice
         | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses
         | WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges | WeaponKeywords.Snaps | WeaponKeywords.Feeds | WeaponKeywords.Covers
-        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven;
+        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven | WeaponKeywords.Geared | WeaponKeywords.Tortures;
 
     public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
 

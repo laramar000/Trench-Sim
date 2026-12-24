@@ -1144,6 +1144,18 @@ public class MatchReadinessTests
         Assert.Equal(profile, ContentNames.Parse(json).Single().Models[0].Profile);
     }
 
+    // Rules 1.1 (U208 on): what plays as Gear is no longer named as played without, and travels with the warband.
+    [Theory]
+    [InlineData("heretics", "heretic-priest", "homunculus-bird", Gear.BirdHeld)]
+    [InlineData("heretics", "heretic-priest", "standard-of-greed", Gear.GreedFells)]
+    public void GearIsPlayedInAMatch(string faction, string entry, string kit, Gear gear)
+    {
+        var ready = Of(faction, entry, kit).MatchCheck();
+        Assert.Empty(ready.Refused);
+        Assert.Equal(gear, Loaded(ready).Gear & gear);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains(RosterBuilder.Shipped().Catalogue.Find(kit)!.Name, StringComparison.OrdinalIgnoreCase));
+    }
+
     // Rules 1.1 (U207): weapons whose own rule was named as played without.
     [Theory]
     [InlineData("pilgrims", "castigator", "punt-gun", WeaponKeywords.Overcharges, Rites.Overdrive)]

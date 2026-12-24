@@ -24,6 +24,8 @@ public static class RiteRules
         SelfActionKind.Arise => Rites.Arise,
         SelfActionKind.AwaySerpents => Rites.AwaySerpents,
         SelfActionKind.GoeticGaze => Rites.GoeticGaze,
+        SelfActionKind.Torture => Rites.Torture,
+        SelfActionKind.TriggerMine => Rites.TriggerMine,
         _ => Rites.None,
     };
 
@@ -33,18 +35,25 @@ public static class RiteRules
         SelfActionKind.GodIsWithUs => ActionsTaken.GodIsWithUs,
         SelfActionKind.Arise => ActionsTaken.Arise,
         SelfActionKind.AwaySerpents => ActionsTaken.AwaySerpents,
+        SelfActionKind.Torture => ActionsTaken.Fight,
+        SelfActionKind.TriggerMine => ActionsTaken.TriggerMine,
         _ => ActionsTaken.GoeticGaze,
     };
 
-    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents;
+    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents or SelfActionKind.TriggerMine;
 
     // Away, Serpents! is harder against a base of 40 mm or larger.
     internal static int Penalty(MatchState state, SelfActionKind action, ModelId? target) =>
-        action == SelfActionKind.AwaySerpents && target is { } t && Reducer.LargeBase(state, t) ? 1 : 0;
+        action == SelfActionKind.AwaySerpents && target is { } t && Reducer.LargeBase(state, t) ? 1
+        : GearRules.ActionPenalty(state, action);
 
     // Why that ACTION cannot be taken at that model now, or null.
     public static string? Refusal(MatchState state, ModelState model, SelfActionKind action, ModelId? targetId)
     {
+        if (Untargeted(action))
+        {
+            return targetId is not null ? "That has no target." : GearRules.ActionRefusal(state, model, action, model);
+        }
         if (targetId is not { } id || state.FindModel(id) is not { Position: not null } target || target.Status == ModelStatus.OutOfAction)
         {
             return "That ACTION needs a target on the battlefield.";
@@ -52,6 +61,8 @@ public static class RiteRules
         var self = target.Id == model.Id;
         switch (action)
         {
+            case SelfActionKind.Torture:
+                return GearRules.ActionRefusal(state, model, action, target);
             case SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs:
                 var reach = action == SelfActionKind.SpeakBlessing ? 12 : 6;
                 return target.Seat != model.Seat || self && action == SelfActionKind.SpeakBlessing ? "The target must be a friendly model."
@@ -73,10 +84,12 @@ public static class RiteRules
         }
     }
 
-    private static bool Within(MatchState state, ModelState a, ModelState b, int inches) =>
+    internal static bool Untargeted(SelfActionKind action) => action is SelfActionKind.TriggerMine;
+
+    internal static bool Within(MatchState state, ModelState a, ModelState b, int inches) =>
         a.Id == b.Id || Board.BodyOf(state, a) is { } from && Board.BodyOf(state, b) is { } to && Measure.IsWithin(from, to, Length.FromInches(inches));
 
-    private static bool Sees(MatchState state, ModelState a, ModelState b) =>
+    internal static bool Sees(MatchState state, ModelState a, ModelState b) =>
         Cover.Of(Board.ScenarioOf(state)!.Battlefield, Board.BodyOf(state, a)!, Board.BodyOf(state, b)!).Sight.Visibility != Visibility.None;
 
     // How many markers Arise and be Healed! could take off the model (at most a D3's 3).
@@ -86,6 +99,10 @@ public static class RiteRules
     // What a Success does. `removed`: the D3 of an Arise and be Healed!, never more than the model has.
     internal static MatchState Succeed(MatchState state, SelfActionRolled e)
     {
+        if (GearRules.ActionDone(state, e) is { } done)
+        {
+            return done;
+        }
         var target = state.FindModel(e.Target!.Value)!;
         switch (e.Action)
         {
@@ -110,16 +127,22 @@ public static class RiteRules
     // the bot, and whether an activation has anything left to do).
     public static IEnumerable<Command> Open(MatchState state, Seat seat, ModelId active)
     {
-        if (state.Setup?.ProfileOf(active) is not { Rites: not Rites.None } profile || state.FindModel(active)?.Position is not { } at)
+        if (state.Setup?.ProfileOf(active) is not { } profile || profile is { Rites: Rites.None, Gear: Gear.None } || state.FindModel(active)?.Position is not { } at)
         {
             yield break;
         }
         var near = state.Models.Where(m => m.Position is not null).OrderBy(m => Away(m.Position!.Value, at)).ThenBy(m => m.Id.Value, StringComparer.Ordinal).ToList();
+        // Rules 1.1 (U213): a Gas Censer's Cloud of Gas.
+        if (GearRules.CloudWeapon(profile) is { } censer
+            && new ShootPoint(seat, active, at) { Weapon = censer } is var cloud && TurnSequence.Check(state, cloud) is null)
+        {
+            yield return cloud;
+        }
         foreach (var action in Rolled.Where(a => profile.Rites.HasFlag(RiteOf(a))))
         {
-            foreach (var target in near)
+            foreach (var target in Untargeted(action) ? [null] : near.Select(m => (ModelId?)m.Id))
             {
-                if (new TakeSelfAction(seat, active, action) { Target = target.Id } is var command && TurnSequence.Check(state, command) is null)
+                if (new TakeSelfAction(seat, active, action) { Target = target } is var command && TurnSequence.Check(state, command) is null)
                 {
                     yield return command;
                 }
@@ -147,7 +170,8 @@ public static class RiteRules
         }
     }
 
-    private static readonly SelfActionKind[] Rolled = [SelfActionKind.SpeakBlessing, SelfActionKind.GodIsWithUs, SelfActionKind.Arise, SelfActionKind.AwaySerpents, SelfActionKind.GoeticGaze];
+    private static readonly SelfActionKind[] Rolled = [SelfActionKind.SpeakBlessing, SelfActionKind.GodIsWithUs, SelfActionKind.Arise, SelfActionKind.AwaySerpents, SelfActionKind.GoeticGaze,
+        SelfActionKind.Torture, SelfActionKind.TriggerMine];
     private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire];
 
     private static double Away(Point2 a, Point2 b) => Math.Pow(a.X.Thousandths - b.X.Thousandths, 2) + Math.Pow(a.Y.Thousandths - b.Y.Thousandths, 2);

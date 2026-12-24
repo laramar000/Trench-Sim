@@ -1,3 +1,4 @@
+using Rules.Core;
 using Rules.Core.Commands;
 using Rules.Core.State;
 
@@ -57,6 +58,7 @@ public static class Words
         DecisionKind.OracleCloak => "cast Oracle Beast Cloak (3 Sin) so the Injury Roll is No Effect, or keep the roll",
         DecisionKind.PlaceTerrain => "place a piece of terrain",
         DecisionKind.PlaceCrater => "place a Crater Marker (not in a deployment zone, 2\" from terrain and models)",
+        DecisionKind.Gear => "answer what the battlekit asks",
         DecisionKind.PlaceShrine => "set up the Field Shrine wholly within your deployment zone, or not at all",
         DecisionKind.ForbiddenPleasures => "pick a friend without DEMONIC to start with 3 Blood Markers (Forbidden Pleasures)",
         DecisionKind.TooProud => "cast Too Proud to Fall (2 Sin) to stay standing, or be taken Down",
@@ -67,11 +69,15 @@ public static class Words
         DecisionKind.SplitTarget => "split through time: name a second target for the charge, or charge as normal",
         DecisionKind.SplitPlace => "choose where the Temporal Assassin reappears, within 1\" of its second target",
         DecisionKind.DivingCharge => "make the charge a Diving Charge (a Risky roll instead of the Fall), or just jump down",
-        DecisionKind.Burst => "burst the Bursting Gut now that an enemy ended a move within 3\", or hold it",
+        DecisionKind.Burst => "detonate now that an enemy ended a move within 3\", or hold",
         DecisionKind.ClawMove => "move the model up to 3\" with its Abyssal Claws (no free strikes), or stay",
         DecisionKind.PuppetMove => "choose where the Puppet Master moves the model, in a straight line",
         _ => kind.ToString(),
     };
+
+    // The same, saying what battlekit asks (U209).
+    public static string Decision(MatchState state, DecisionKind kind) =>
+        kind == DecisionKind.Gear && TurnSequence.GearAsked(state) is { } asked ? GearWords.Question(asked.What) : Decision(kind);
 
     public static string Outcome(MatchOutcome outcome, Seat? mine)
     {
@@ -128,6 +134,7 @@ public static class Words
             ActionsTaken.BlessedPsalm => "Blessed Psalm",
             ActionsTaken.BreakVessel => "Sin Vessel",
             ActionsTaken.Word => "its own attack ACTION",
+            ActionsTaken.TriggerMine => "Trigger Mine",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);
@@ -195,7 +202,7 @@ public static class Words
         SelfActionKind.Arise => "Arise and be Healed!",
         SelfActionKind.AwaySerpents => "Away, Serpents!",
         SelfActionKind.GoeticGaze => "Goetic Gaze",
-        _ => "Laying on of Hands",
+        _ => GearWords.Action(action)?.Name ?? "Laying on of Hands",
     };
 
     public static string SelfActionWithArticle(SelfActionKind action) => action switch
@@ -228,7 +235,7 @@ public static class Words
         SelfActionKind.Arise => "HEALS",
         SelfActionKind.AwaySerpents => "REBUKES",
         SelfActionKind.GoeticGaze => "GAZES",
-        _ => "LAYS ON HANDS",
+        _ => GearWords.Action(action)?.Verb ?? "LAYS ON HANDS",
     };
 
     public static (string Pass, string Fail) SelfActionVerdicts(SelfActionKind action) => action switch
@@ -253,7 +260,7 @@ public static class Words
         SelfActionKind.Arise => ("HEALED", "UNHEARD"),
         SelfActionKind.AwaySerpents => ("CAST DOWN", "STANDS FIRM"),
         SelfActionKind.GoeticGaze => ("BLEEDS", "LOOKS AWAY"),
-        _ => ("HANDS LAID", "HANDS FAILED"),
+        _ => GearWords.Action(action) is { } words ? (words.Pass, words.Fail) : ("HANDS LAID", "HANDS FAILED"),
     };
 
     // Hide ACTION (U126): what hiding does.
@@ -282,6 +289,7 @@ public static class Words
         SelfActionKind.PuppetMaster => $"{rolled.Target} will be moved up to a D6\" in a straight line",
         SelfActionKind.Loudspeakers => "its friends within 8\" move up to 3\" at the nearest enemy each can see",
         SelfActionKind.EnforcedOrthodoxy => rolled.StoodUp.IsEmpty ? "no Down friend within 8\" to stand up" : $"{string.Join(", ", rolled.StoodUp)} stand{(rolled.StoodUp.Length == 1 ? "s" : "")} up",
+        _ when GearWords.Done(rolled) is { } done => done,
         _ => rolled.Removed == 0 ? $"{rolled.Target} has no BLOOD MARKER left to remove" : $"{rolled.Removed} BLOOD MARKER{(rolled.Removed == 1 ? "" : "S")} removed from {rolled.Target}",
     };
 

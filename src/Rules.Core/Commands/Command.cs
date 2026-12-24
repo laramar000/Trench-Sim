@@ -288,3 +288,11 @@ public sealed record DetonateDemo(Seat Seat, ModelId Model) : Command;
 // Don't Breathe (U179): the active model's Shoot ACTION with a FIRE weapon (not BLAST) at a Gas Cloud; a Success sets
 // it off.
 public sealed record ShootCloud(Seat Seat, ModelId Model, string Cloud, int Weapon = 0) : Command;
+
+// Rules 1.1 (U209 on): answers DecisionKind.Gear: battlekit or an ability is used (on Target, at At, on the terrain Terrain) or not.
+public sealed record UseGear(Seat Seat, bool Use) : Command
+{
+    public Point2? At { get; init; }
+    public ModelId? Target { get; init; }
+    public string? Terrain { get; init; }
+}

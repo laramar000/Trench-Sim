@@ -446,6 +446,10 @@ public static partial class TurnSequence
     public static (Point2 From, Point2 To)? FlameLineAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
         state.FindModel(attacker) is { } model ? Board.FlameLine(state, model, at, weapon) : null;
 
+    // Rules 1.1 (U213): what a Gas Censer's Cloud of Gas would hit now.
+    public static IReadOnlyList<ModelId> CloudHits(MatchState state, ModelId attacker, int weapon) =>
+        state.FindModel(attacker) is { } model ? GearRules.CloudHits(state, model, weapon) : [];
+
     public static IReadOnlyList<ModelId> FlameHitsAt(MatchState state, ModelId attacker, Point2 at, int weapon) =>
         state.FindModel(attacker) is { } model ? Board.FlameHits(state, model, at, weapon) : [];
 
@@ -524,6 +528,8 @@ public static partial class TurnSequence
     public static ModelId? PleasureGiver(MatchState state) => Reducer.PleasureGiver(state)?.Id;
 
     // Rules 1.1 Field Shrine (U189): the model whose shrine's place is asked for now, if any.
+    public static GearChoice? GearAsked(MatchState state) => GearRules.Asked(state);
+
     public static ModelId? ShrineOwner(MatchState state) => Reducer.ShrineOwed(state)?.Id;
 
     public static string? HandsRefusal(MatchState state, ModelId model, ModelId target) =>
@@ -599,6 +605,11 @@ public static partial class TurnSequence
         if (target is null)
         {
             return new(ReasonCode.UnknownModel, "There is no such target.", Board.RefCharge);
+        }
+        // Rules 1.1 (U212).
+        if (GearRules.DrawnTo(state, charger!, c.Target) is { } drawn)
+        {
+            return new(ReasonCode.MustCharge, $"Tarnished Armour: it can reach {drawn} with its Movement alone, so it must charge it.", Board.RefCharge);
         }
         // Rules 1.1 (U129): a charge only an interposing enemy prevents is turned on that enemy (Execute).
         var refusal = Board.AssessCharge(state, charger!, target);
@@ -942,6 +953,7 @@ public static partial class TurnSequence
     {
         var (kind, seat) = command switch
         {
+            UseGear c => (DecisionKind.Gear, c.Seat),
             FreeFight c => (DecisionKind.FreeFight, c.Seat),
             DeclineFreeFights c => (DecisionKind.FreeFight, c.Seat),
             ChooseFriendlyTarget c => (DecisionKind.ChooseFriendlyTarget, c.Seat),
@@ -991,6 +1003,8 @@ public static partial class TurnSequence
         }
         switch (command)
         {
+            case UseGear c:
+                return c.Use && GearRules.Refusal(state, GearRules.Asked(state)!, new(c.At, c.Target, c.Terrain)) is { } gearWhy ? new(ReasonCode.InvalidChoice, gearWhy, GearRules.Ref) : null;
             case VanishTo c:
                 return Board.VanishRefusal(state, state.FindModel(state.Vanishing!.Value)!, c.At) is { } vanishWhy
                     ? new(ReasonCode.MoveIllegal, vanishWhy, Spells.Ref) : null;
@@ -1528,6 +1542,12 @@ public static partial class TurnSequence
             }
             case RollStage.ShotRoll:
             {
+                // Rules 1.1 (U215): a shot that waited for a Plague Shield.
+                if (Reducer.OfferOwed(s) is { } waiting)
+                {
+                    run.Emit(new DecisionRequested(waiting.Kind, waiting.Seat));
+                    return true;
+                }
                 // A RISKY weapon's Success Roll is Risky (roster stage R2, p. 55); a Shaken warband's no longer is (1.1, U127).
                 var gun = Reducer.AttackProfile(s, progress);
                 var risky = Scenarios.DragonHunt.RiskyAttack(s, actor.Id, gun, AttackKind.Ranged);
@@ -1593,7 +1613,7 @@ public static partial class TurnSequence
             case RollStage.FightRoll:
             {
                 var check = Rolled(run, progress.Actor, PerkRules.Luck(s, dice), progress.BonusDice, progress.PenaltyDice,
-                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee));
+                    risky: Scenarios.DragonHunt.RiskyAttack(s, actor.Id, Reducer.AttackProfile(s, progress), AttackKind.Melee)) with { Lowered = GearRules.Lowers(s, progress) };
                 run.Emit(new MeleeSuccessRolled(progress.Actor, progress.Target!.Value, check));
                 if (check.RiskyFailure)
                 {
@@ -1706,7 +1726,7 @@ public static partial class TurnSequence
                 // Rules 1.1 (U159): a roll already shown for Oracle Beast Cloak keeps its dice.
                 var injury = s.Foreseen?.Injury ?? InjuryRoll.Roll(PerkRules.SplitsArmour(s, progress) ? new FirstSix(dice) : dice, progress.BonusDice, progress.PenaltyDice, modifiers, target.Status == ModelStatus.Down,
                     deadly: (weapon.AttackKeywords(progress.Kind) & WeaponKeywords.Deadly) != 0, allFour: progress.Martyrdom && target.Id == actor.Id,
-                    bloodbath: progress.Bloodbath);
+                    bloodbath: progress.Bloodbath, single: weapon.AttackKeywords(progress.Kind).HasFlag(WeaponKeywords.Tortures));
                 if (s.Foreseen is null && injury.Outcome != InjuryOutcome.NoEffect && Reducer.CloakReady(s, target.Id))
                 {
                     run.Emit(new InjuryForeseen(target.Id, injury));

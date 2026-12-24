@@ -18,8 +18,8 @@ public sealed record InjuryRollResult
         ArgumentNullException.ThrowIfNull(dice);
         // DEADLY (p. 54, U104): three dice kept instead of two; a Martyrdom Device's bearer (U115): 4D6 added together.
         // A Bloodbath Roll (U123) keeps one more (3, or 4 with DEADLY). The count kept says which roll it was, together with
-        // InjuryRolled.Bloodbath.
-        dice.EnsureKeptFor(dice.Kept.Count is InjuryRoll.DeadlyKeptDice or InjuryRoll.AllFourDice ? dice.Kept.Count : InjuryRoll.KeptDice, netDice, nameof(dice));
+        // InjuryRolled.Bloodbath. A Torture Instrument (U210) keeps one die.
+        dice.EnsureKeptFor(dice.Kept.Count is InjuryRoll.SingleDie or InjuryRoll.DeadlyKeptDice or InjuryRoll.AllFourDice ? dice.Kept.Count : InjuryRoll.KeptDice, netDice, nameof(dice));
         // Combined modifiers can't be below the floor: negatives are floored, positives only add.
         ArgumentOutOfRangeException.ThrowIfLessThan(modifier, InjuryRoll.NegativeModifierFloor);
         Dice = dice;
@@ -45,6 +45,7 @@ public sealed record InjuryRollResult
 // the attack that causes the roll (M4); this class only takes the totals.
 public static class InjuryRoll
 {
+    public const int SingleDie = 1;
     public const int KeptDice = 2;
     public const int DeadlyKeptDice = 3;
     public const int AllFourDice = 4;
@@ -58,17 +59,19 @@ public static class InjuryRoll
         bool targetAlreadyDown = false,
         bool deadly = false,
         bool allFour = false,
-        bool bloodbath = false)
+        bool bloodbath = false,
+        bool single = false)
     {
         var net = RollRecord.NetDice(bonusDice, penaltyDice);
-        var record = RollRecord.RollAndKeep(dice, KeptFor(deadly, allFour, bloodbath), net);
+        var record = RollRecord.RollAndKeep(dice, KeptFor(deadly, allFour, bloodbath, single), net);
         return new InjuryRollResult(record, net, CombineModifiers(modifiers ?? []), targetAlreadyDown);
     }
 
     // The dice an Injury Roll keeps: 2, 3 with DEADLY (p. 54), one more for a Bloodbath Roll (p. 47, U123), and a Martyrdom
     // Device's bearer 4D6 (U115).
-    public static int KeptFor(bool deadly, bool allFour, bool bloodbath) =>
-        allFour ? AllFourDice : KeptDice + (deadly ? 1 : 0) + (bloodbath ? 1 : 0);
+    // A Torture Instrument's roll (single, U210) keeps one die fewer.
+    public static int KeptFor(bool deadly, bool allFour, bool bloodbath, bool single = false) =>
+        allFour ? AllFourDice : (single ? SingleDie : KeptDice) + (deadly ? 1 : 0) + (bloodbath ? 1 : 0);
 
     // All the modifiers are added up, and the total counts for no less than -3 (rules 1.1, U128: in 1.0.2 only the negative
     // ones were floored before the positive ones were added). Positive totals are not capped.

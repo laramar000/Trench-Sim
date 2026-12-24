@@ -58,6 +58,7 @@ public static class EventModels
             DiveRolled d => [d.Model],
             HatredRolled h => [h.Model],
             GearTested g => [g.Model],
+            GearUsed g => g.Target is { } on ? [g.Model, on] : [g.Model],
             CharmUsed c => [c.Model],
             ShrinePlaced p => [p.Owner],
             CannonPushed c => [c.Model],

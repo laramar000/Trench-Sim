@@ -41,6 +41,9 @@ public sealed record ModelState(
     public KitUses KitSpent { get; init; }
     public int LuckSpent { get; init; }
 
+    // Rules 1.1 (U209): its Gear that is under way or spent in this match.
+    public Gear GearOn { get; init; }
+
     // Under a bridge, not on its deck (U197); false anywhere else.
     public bool Under { get; init; }
 }

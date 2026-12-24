@@ -41,6 +41,7 @@ public enum DecisionKind
     SplitPlace,                // a Temporal Assassin's first Fight is over: where it reappears by its second target (rules 1.1, U149)
     TooProud,                  // a model with Too Proud to Fall is about to be taken Down: cast it to stay standing (rules 1.1, U181)
     ForbiddenPleasures,        // before deployment, a model with Forbidden Pleasures picks a non-DEMONIC friend for 3 BLOOD MARKERS (rules 1.1, U185)
+    Gear,                      // battlekit or an ability asks its player whether, where or on whom it is used (rules 1.1, U209)
     PlaceShrine,               // a model with a Field Shrine has deployed: where its shrine goes, if anywhere (rules 1.1, U189)
     PlaceCrater,               // Hunt for Heroes Deep Craters: where this seat places the next Crater Marker (U191)
     PlaceTerrain,              // before the match: this seat places a piece of the terrain, or stops (U199)
@@ -138,6 +139,7 @@ public enum ActionsTaken : long
     BlessedPsalm = 1L << 48,
     BreakVessel = 1L << 49,
     Word = 1L << 50,
+    TriggerMine = 1L << 51,  // U211
 }
 
 public enum RollStage
@@ -198,6 +200,8 @@ public enum SelfActionKind
     Arise,
     AwaySerpents,
     GoeticGaze,
+    Torture,           // rules 1.1 (U210): instead of a Fight, on a friend within 1"
+    TriggerMine,       // rules 1.1 (U211): the Sarcophagus Mine, with no Target
 }
 
 public enum AttackKind
@@ -543,6 +547,13 @@ public sealed record MatchState
 
     // Rules 1.1 (U208): the rolls battlekit still asks for, in order.
     public ImmutableArray<GearCheck> GearChecks { get; init; } = [];
+
+    // Rules 1.1 (U215): the shot that waits for its target's Plague Shield roll. Hashed when set.
+    public RollInProgress? HeldShot { get; init; }
+
+    // Rules 1.1 (U209): the questions it still asks, in order; and the ones asked once a match that have been.
+    public ImmutableArray<GearChoice> GearChoices { get; init; } = [];
+    public ImmutableArray<GearCheck> GearAsked { get; init; } = [];
 
     public LedgeFall? LedgeFall { get; init; }
 

@@ -31,6 +31,10 @@ public enum Rites
     HoldFire = 1 << 13,
     Overdrive = 1 << 14,
     SelfSacrifice = 1 << 15,
+
+    // Rolled too: a Torture Instrument (U210), a Sarcophagus Mine (U211).
+    Torture = 1 << 16,
+    TriggerMine = 1 << 17,
 }
 
 // Rules 1.1 (U204): what the active model's Movement has gained or lost for this activation, and an engine it has fired.

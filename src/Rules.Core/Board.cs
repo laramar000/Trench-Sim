@@ -653,7 +653,8 @@ internal static class Board
 
     // What an attack at a point hits: the Flame Cannon's line (U160), or the blast around the point.
     public static List<ModelId> PointHits(MatchState state, ModelState attacker, Point2 at, int weapon) =>
-        state.Setup!.ProfileOf(attacker.Id)!.Flames(weapon) ? FlameHits(state, attacker, at, weapon) : BlastHitsAt(state, attacker, at, weapon);
+        state.Setup!.ProfileOf(attacker.Id)!.Flames(weapon) ? FlameHits(state, attacker, at, weapon)
+        : GearRules.Clouds(state, attacker.Id, weapon) ? GearRules.CloudHits(state, attacker, weapon) : BlastHitsAt(state, attacker, at, weapon);
 
     // Rules 1.1 (U160): the Flame Cannon's line, aimed at a point: a straight line from the firer's base centre towards
     // the point, reaching the weapon's range beyond the base edge (12"), stopped where it first meets a terrain piece
@@ -851,7 +852,9 @@ internal static class Board
         var profile = owned.Using(AttackKind.Ranged, weapon);
         // Rules 1.1 (U160): the Flame Cannon is aimed at a point too: the point gives the line's direction.
         var flame = owned.Flames(weapon);
-        if (profile.RangedWeaponBlast == 0 && !flame)
+        // Rules 1.1 (U213): a Cloud of Gas is around its own model.
+        var cloud = GearRules.Clouds(state, attacker.Id, weapon);
+        if (profile.RangedWeaponBlast == 0 && !flame && !cloud)
         {
             return Refuse(ReasonCode.NotACandidate, "Only a BLAST weapon (or the Flame Cannon) may be aimed at a point.", RefBlast);
         }
@@ -868,6 +871,12 @@ internal static class Board
         if (!OnBattlefield(battlefield, at))
         {
             return Refuse(ReasonCode.NotACandidate, "The point must be on the battlefield.", RefBlast);
+        }
+        if (cloud)
+        {
+            return at != from.Centre ? Refuse(ReasonCode.NotACandidate, "A Cloud of Gas is around its own model.", RefFlame)
+                : new AttackAssessment(null, "", RefFlame, LongRange: false, InCover: false, CoverTerrainId: null,
+                    AttackerLevel: Elevation.Of(battlefield, from).Level, TargetLevel: ModelLevel.Ground, IntoMelee: false, Elevated: false);
         }
         if (flame)
         {
@@ -1849,6 +1858,8 @@ internal static class Board
         }
         var near = state.Models
             .Where(m => m.Id != bearer.Id && m.Status != ModelStatus.OutOfAction && BodyOf(state, m) is { } to && Measure.IsWithin(from, to, MartyrdomReach))
+            // Rules 1.1 (U211): a Sarcophagus Mine hits only what it can see.
+            .Where(m => !GearRules.Has(state, bearer.Id, Gear.Sarcophagus) || Cover.Of(ScenarioOf(state)!.Battlefield, from, BodyOf(state, m)!).Sight.Visibility != Visibility.None)
             .ToList();
         // Rules 1.1 (U156): a Bursting Gut gives no +1 INJURY DICE within 1".
         var close = state.Setup!.ProfileOf(bearer.Id)!.BurstingGut ? ImmutableArray<ModelId>.Empty

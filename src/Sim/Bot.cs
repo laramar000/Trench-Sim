@@ -78,6 +78,7 @@ public sealed class Bot(Random rng)
             // Rules 1.1 (U158): a claw move that lets it fight again first, then any move, else stay.
             // Rules 1.1 (U164): burst when it would hit more enemies than friends.
             DecisionKind.Burst => legal.OrderBy(c => c is BurstGut == GutPays(state) ? 0 : 1),
+            DecisionKind.Gear => legal.OrderBy(c => c is UseGear { Use: true } && rng.Next(100) < 85 ? rng.Next(100) : 100),
             DecisionKind.DivingCharge => legal.OrderBy(c => c is DiveCharge ? 0 : 1),
             // Rules 1.1 (U149): a Temporal Assassin always splits when it can; it reappears at the first place offered.
             DecisionKind.SplitTarget => legal.OrderBy(c => c is NameSplitTarget ? 0 : 1),
@@ -97,8 +98,17 @@ public sealed class Bot(Random rng)
     // Rules 1.1 (U164): a burst now would hit more enemies than friends (the Thrall itself not counted).
     private static bool GutPays(MatchState state)
     {
-        var thrall = state.FindModel(state.GutsOwed[0])!;
+        return BlastPays(state, state.FindModel(state.GutsOwed[0])!);
+    }
+
+    private static bool BlastPays(MatchState state, ModelState thrall)
+    {
         var (hit, _) = Rules.Core.TurnSequence.MartyrdomHits(state, thrall.Id);
+        return Pays(state, thrall, hit);
+    }
+
+    private static bool Pays(MatchState state, ModelState thrall, IEnumerable<ModelId> hit)
+    {
         var others = hit.Where(h => h != thrall.Id).Select(h => state.FindModel(h)!).ToList();
         return others.Count(m => m.Seat != thrall.Seat) > others.Count(m => m.Seat == thrall.Seat);
     }
@@ -225,7 +235,11 @@ public sealed class Bot(Random rng)
         // only when it can bless again).
         foreach (var rite in Rules.Core.RiteRules.Open(state, seat, model.Id).Where(c => c is not UseRite { Rite: Rites.BlessedPsalm } || profile.Rites.HasFlag(Rites.GodIsWithUs))
             // Hold Your Fire! ends its activation, so only once it has done something else.
-            .Where(c => c is not UseRite { Rite: Rites.HoldFire } || state.Actions != ActionsTaken.None))
+            .Where(c => c is not UseRite { Rite: Rites.HoldFire } || state.Actions != ActionsTaken.None)
+            // Rules 1.1 (U210, U211): a friend is tortured only now and then, a mine triggered when it hits more enemies than friends.
+            .Where(c => c is not TakeSelfAction s || s.Action != SelfActionKind.Torture || rng.Next(100) < 5)
+            .Where(c => c is not ShootPoint cloud || Pays(state, model, Rules.Core.TurnSequence.CloudHits(state, model.Id, cloud.Weapon)))
+            .Where(c => c is not TakeSelfAction { Action: SelfActionKind.TriggerMine } || BlastPays(state, model)))
         {
             yield return rite;
         }

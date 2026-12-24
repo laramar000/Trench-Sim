@@ -591,6 +591,12 @@ public static class MatchReadiness
         ["Levitate"] = ["Levitates"],
     };
 
+    // What other models' battlekit and abilities may do with a unit (U209), by its entry's id.
+    private static readonly Dictionary<string, string[]> EntryPerks = new(StringComparer.Ordinal)
+    {
+        ["wretched"] = ["Fodder"],
+    };
+
     // Rules 1.1 (U204, U205): abilities that are an ACTION of their own, by the ability's name, as Rules.Core Rites.
     private static readonly Dictionary<string, string> AbilityRites = new(StringComparer.Ordinal)
     {
@@ -627,6 +633,13 @@ public static class MatchReadiness
     private const int GrenadeMastersInches = 4;
     private const string LightMachineArmour = "Celtic Machine Armour";
 
+    // An ACTION a weapon or a suit of armour gives, as Rules.Core Rites.
+    private static readonly Dictionary<string, string> KitRites = new(StringComparer.Ordinal)
+    {
+        ["torture-instrument"] = "Torture",
+        ["sarcophagus-mine"] = "TriggerMine",
+    };
+
     private static readonly Dictionary<string, string[]> KitPerks = new(StringComparer.Ordinal)
     {
         ["machine-armour"] = ["Steadfast", "HeavyTread"],
@@ -639,6 +652,14 @@ public static class MatchReadiness
         ["iron-penitent-plate"] = ["Penitent", "Weighed"],
         ["damascus-armour"] = [],
         ["blasphemous-staff"] = ["StaffOfRites"],
+        ["iron-maiden-flail"] = ["IronMaiden"],
+        ["sarcophagus-mine"] = ["Sarcophagus"],
+        ["parasite-grenades"] = ["Parasites"],
+        ["bow-of-the-mountain"] = ["MountainBow"],
+        ["gas-censer"] = ["GasCloud"],
+        ["vivisector"] = ["Vivisects"],
+        ["plague-shield"] = ["PlagueShield"],
+        ["tarnished-armour"] = ["Tarnished"],
     };
 
     // Armour that sets the model's Movement or base.
@@ -663,6 +684,12 @@ public static class MatchReadiness
         ["assassins-dagger"] = ["Covers"],
         ["demonic-aura-grenade"] = ["Doubles"],
         ["tenderiser-maul"] = ["Sweeps"],
+        ["iron-maiden-flail"] = ["Geared"],
+        ["torture-instrument"] = ["Tortures", "Doubles"],
+        ["parasite-grenades"] = ["Geared"],
+        ["bow-of-the-mountain"] = ["Geared"],
+        ["gas-censer"] = ["Geared"],
+        ["vivisector"] = ["Geared"],
         ["tormentor-chain"] = [],
         ["submachine-gun"] = ["Twice"],
         ["misericordia"] = ["PiercesDown"],
@@ -782,6 +809,7 @@ public static class MatchReadiness
             }
             var perks = new HashSet<string>(StringComparer.Ordinal);
             perks.UnionWith(abilities.SelectMany(a => AbilityPerks.GetValueOrDefault(a) ?? []));
+            perks.UnionWith(EntryPerks.GetValueOrDefault(entry.Id) ?? []);
             perks.UnionWith(rules.Where(WarbandPerks.ContainsKey).Select(r => WarbandPerks[r]));
             perks.UnionWith(gains.Perks);
             rites.UnionWith(abilities.Where(AbilityRites.ContainsKey).Select(a => AbilityRites[a]));
@@ -868,6 +896,10 @@ public static class MatchReadiness
             foreach (var piece in kit)
             {
                 perks.UnionWith(KitPerks.GetValueOrDefault(piece.Id) ?? []);
+                if (KitRites.TryGetValue(piece.Id, out var kitRite))
+                {
+                    rites.Add(kitRite);
+                }
                 if (KitFrames.TryGetValue(piece.Id, out var frame))
                 {
                     movement = frame.Movement ?? movement;

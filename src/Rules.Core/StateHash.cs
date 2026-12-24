@@ -143,6 +143,18 @@ public static class StateHash
         {
             Line(sb, "gearChecks", string.Join(";", state.GearChecks.Select(c => $"{c.Model.Value}:{c.What}:{c.By.Value}")));
         }
+        if (state.HeldShot is { } held)
+        {
+            Line(sb, "heldShot", $"{held.Stage}:{held.Actor.Value}:{held.Target?.Value}:{held.Weapon}:{held.BonusDice}:{held.PenaltyDice}:{held.InjuryDiceLater}");
+        }
+        if (!state.GearChoices.IsEmpty)
+        {
+            Line(sb, "gearChoices", string.Join(";", state.GearChoices.Select(c => $"{c.Model.Value}:{c.What}:{c.Subject?.Value ?? "-"}:{c.Reach}")));
+        }
+        if (!state.GearAsked.IsEmpty)
+        {
+            Line(sb, "gearAsked", string.Join(";", state.GearAsked.Select(c => $"{c.Model.Value}:{c.What}")));
+        }
         if (state.InProgress is { Gear: not Gear.None and var testing })
         {
             Line(sb, "gearRoll", testing);
@@ -404,7 +416,7 @@ public static class StateHash
                 $"deployed={Bool(m.Deployed)}",
                 $"activated={Bool(m.ActivatedThisTurn)}",
                 $"at={(m.Position is { } at ? Point(at) : "-")}",
-                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}"));
+                $"markers={m.BloodMarkers}") + (m.ToughSpent ? ",tough=spent" : "") + (m.WardSpent ? ",ward=spent" : "") + (m.DugInAt is { } dug ? $",dugIn={Point(dug)}" : "") + (m.MartyrdomSpent ? ",martyrdom=spent" : "") + (m.TalismansUsed == 0 ? "" : $",talismansUsed={m.TalismansUsed}") + (m.Hidden ? ",hidden=yes" : "") + (m.InfectionMarkers == 0 ? "" : $",infection={m.InfectionMarkers}") + (m.BlessingMarkers == 0 ? "" : $",blessing={m.BlessingMarkers}") + (m.SinMarkers == 0 ? "" : $",sin={m.SinMarkers}") + (m.Element == WeaponKeywords.None ? "" : $",element={m.Element}") + (m.Under ? ",under=yes" : "") + (m.WeaponsSpent == 0 ? "" : $",weaponsSpent={m.WeaponsSpent}") + (m.KitSpent == KitUses.None ? "" : $",kitSpent={m.KitSpent}") + (m.LuckSpent == 0 ? "" : $",luckSpent={m.LuckSpent}") + (m.GearOn == Gear.None ? "" : $",gearOn={m.GearOn}"));
         }
         return sb.ToString();
     }

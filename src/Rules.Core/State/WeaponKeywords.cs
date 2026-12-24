@@ -155,4 +155,10 @@ public enum WeaponKeywords : long
 
     // Tenderiser Maul: one attack at each enemy within 1".
     Sweeps = 1L << 59,
+
+    // The weapon that the model's Gear is about (GearRules.WeaponOf: one for each kind of attack).
+    Geared = 1L << 60,
+
+    // Torture Instrument: its Injury Rolls keep one die (two in a Bloodbath Roll).
+    Tortures = 1L << 61,
 }

@@ -426,6 +426,7 @@ public static class Wire
             (typeof(InjuryRolled), nameof(InjuryRolled.Cloaked)),
             (typeof(InjuryRolled), nameof(InjuryRolled.Proud)),
             (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Automatic)),
+            (typeof(Rules.Core.Dice.SuccessRollResult), nameof(Rules.Core.Dice.SuccessRollResult.Lowered)),
             (typeof(MineExploded), nameof(MineExploded.Spared)),
             (typeof(ModelProfile), nameof(ModelProfile.EnforcesOrthodoxy)),
             (typeof(ModelProfile), nameof(ModelProfile.LaysOnHands)),

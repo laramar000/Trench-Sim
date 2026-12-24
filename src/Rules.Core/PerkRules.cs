@@ -219,11 +219,12 @@ public static class PerkRules
     internal static ModelProfile Situational(MatchState state, RollInProgress progress, ModelProfile armed)
     {
         var keywords = armed.AttackKeywords(progress.Kind);
-        if ((keywords & (ModelProfile.SituationalKeywords | WeaponKeywords.Pistol)) == 0 && !(progress.Kind == AttackKind.Melee && progress.Target is { } bird && Has(state, bird, Perks.BirdWarded)))
+        var geared = keywords.HasFlag(WeaponKeywords.Geared) ? GearRules.Keywords(state, progress) : WeaponKeywords.None;
+        if (geared == WeaponKeywords.None && (keywords & (ModelProfile.SituationalKeywords | WeaponKeywords.Pistol)) == 0 && !(progress.Kind == AttackKind.Melee && progress.Target is { } bird && Has(state, bird, Perks.BirdWarded)))
         {
             return armed;
         }
-        var more = WeaponKeywords.None;
+        var more = geared;
         if (progress.Critical && keywords.HasFlag(WeaponKeywords.CriticalPierces))
         {
             more |= WeaponKeywords.IgnoreArmour;
