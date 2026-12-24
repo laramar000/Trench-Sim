@@ -39,6 +39,8 @@ const READY: Record<string, Ready> = {
   'units/mechanized-heavy-infantry.glb': { big: 1.25, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true }, great: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.42, 0.86, 0.1] }] }, polearm: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.86], way: [0.34, 0.86, 0.2] }] }, flail: { chest: [4, -8, 0], hand: [null, { at: [0.0, -0.62, 0.8], way: [0.4, 0.4, 0.8] }] } } },
   'units/shock-trooper.glb': {}, 'units/yeoman.glb': {}, 'units/combat-engineer.glb': {}, 'units/combat-medic.glb': {}, 'units/trench-cleric.glb': {},
   'units/lieutenant.glb': { drops: (part, c) => /Back|Accent/.test(part) && c.z < -0.05 && c.y < 0.93 },
+  // Pilgrims
+  'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2 },
   // The practice warbands
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
   'units/blind-marksman.glb': { bare: { file: 'units/blind-marksman-bare.glb', height: 1.2 } },
@@ -75,7 +77,7 @@ const WAYS = {
   /** A great weapon in both hands, its head up over the right shoulder, the lower hand by the left hip. */
   great: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.02, -0.4, 0.44], way: [0.34, 0.86, 0.12] }] },
   polearm: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.06, -0.5, 0.44], way: [0.24, 0.86, 0.44] }] },
-  flail: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.0, -0.46, 0.42], way: [0.3, 0.34, 0.85] }] },
+  flail: { chest: [4, -10, 0], head: [2, 8, 0], hand: [null, { at: [0.04, -0.5, 0.82], way: [0.5, 0.68, 0.5] }] },
   claws: { chest: [8, 0, 0], head: [-4, 0, 0], hand: [{ at: [0.26, -0.72, 0.42], way: [0.1, -0.35, 1] }, { at: [0.26, -0.72, 0.42], way: [0.1, -0.35, 1] }] },
 } satisfies Record<string, Stance>;
 export type Way = keyof typeof WAYS;

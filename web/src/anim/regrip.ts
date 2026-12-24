@@ -224,7 +224,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const hinge = source.userData.hinge as Three | undefined;
     if (hinge && side === 1) {   // a chain: it swings from the end of its haft
       const at0 = source.geometry.getAttribute('position'), index = g.getAttribute('skinIndex') as THREE.BufferAttribute, sum = V(), h = V(...hinge).multiplyScalar(metre).applyQuaternion(w.q).add(w.at); let n = 0;
-      for (let i = 0; i < count; i++) if (at0.getY(i) < hinge[1] - 0.012) { sum.add(p.fromBufferAttribute(g.getAttribute('position'), i)); index.setX(i, LOOSE); n++; }
+      for (let i = 0; i < count; i++) if (at0.getY(i) < hinge[1] - 0.012 && (at0.getZ(i) > hinge[2] - 0.04 || at0.getY(i) < hinge[1] - 0.06)) { sum.add(p.fromBufferAttribute(g.getAttribute('position'), i)); index.setX(i, LOOSE); n++; }
       if (n > 0) hung = { hinge: h.toArray(), way: sum.divideScalar(n).sub(h).toArray() };
     }
     const dir = V(0, 0, 1).applyQuaternion(w.q), muzzle = V(...(source.userData.muzzle as Three)).multiplyScalar(metre).applyQuaternion(w.q).add(w.at), at = g.getAttribute('position') as THREE.BufferAttribute;
