@@ -1262,7 +1262,7 @@ public static class Reducer
 
         if (state.Called is not null && state.ActiveModel is { } caller)
         {
-            Require(e is ActivationEnded { Reason: ActivationEndReason.Spell } silent && silent.Model == caller, "Hold Your Fire! ends the activation.");
+            Require(e is ActivationEnded { Reason: ActivationEndReason.Spell } silent && silent.Model == caller, "Hold Your Fire! and Voice of God end the activation.");
             return;
         }
 
@@ -1822,6 +1822,8 @@ public static class Reducer
             Boost = null,
             Struck = null,
             Called = null,
+            CalledNow = false,
+            Together = null,
             ActionsAtCharge = ActionsTaken.None,
             Split = null,
             SpellsCast = [],
@@ -1854,6 +1856,16 @@ public static class Reducer
         if (e.Reason == ActivationEndReason.Reload)
         {
             Require(state.ReloadEnds, "An activation ends for RELOAD only after an attack with a RELOAD weapon.");
+        }
+        // Rules 1.1 (U223): an Ammunition Sacrament lasts until its model's next activation ends.
+        if (state.FindModel(e.Model) is { } blest && (blest.GearOn & GearRules.Sacraments) != 0)
+        {
+            state = TurnRules.WithModel(state, blest with { GearOn = blest.GearOn & ~GearRules.Sacraments });
+        }
+        if (state.Together is { } together)
+        {
+            state = state with { Together = null };
+            state = state.FindModel(together) is { } friend && TurnRules.CanActivate(friend) ? state with { Called = together, CalledNow = true } : state;
         }
         return state with { ActiveModel = null, Actions = ActionsTaken.None, MovementHalved = false, Boost = null, Struck = null, MustEndActivation = false, ReloadEnds = false, ShotWeapon = 0, Pending = null, Aiming = false, CounterCharging = false, MustCharge = null, ActionsAtCharge = ActionsTaken.None, Split = null, SpellsCast = [], ClawsOwed = null };
     }
@@ -3619,7 +3631,7 @@ public static class Reducer
         Require(facts.IntoMelee == e.IntoMelee, "A target within 1\" of a friendly model needs the D6 that decides who is shot, and no other does.");
         // The declared facts with the weapon's keywords and the attacker's own dice (roster stages R1, R2).
         // U205: an ACTION's own Success Roll is no Ranged Attack.
-        var gun = state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon);
+        var gun = GearRules.Blest(state, e.Attacker, state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon));
         var spoken = gun.RangedWeaponKeywords.HasFlag(WeaponKeywords.Spoken);
         var (bonus, penalty, later) = AttackDice.Shot(gun, e.LongRange, e.InCover, e.Elevated, spoken ? null : state.Setup.ProfileOf(e.Target),
             !spoken && Whispers(state, state.FindModel(e.Target)!), spoken ? 0 : AimedDice(state, e.Attacker));
@@ -3690,7 +3702,7 @@ public static class Reducer
         var facts = Board.AssessPoint(state, attacker, e.At, e.Weapon);
         Require(facts.IsLegal, "The attack is not legal here.");
         Require(facts.LongRange == e.LongRange, "The declared Long Range does not match the positions.");
-        var (bonus, penalty, later) = AttackDice.Shot(state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon), e.LongRange, false, false, aim: AimedDice(state, e.Attacker));
+        var (bonus, penalty, later) = AttackDice.Shot(GearRules.Blest(state, e.Attacker, state.Setup!.ProfileOf(e.Attacker)!.Using(AttackKind.Ranged, e.Weapon)), e.LongRange, false, false, aim: AimedDice(state, e.Attacker));
         // Rules 1.1 (U160): the Flame Cannon makes no Success Roll: its line hits next.
         // Rules 1.1 (U213): nor does a Gas Censer's Cloud of Gas.
         var flame = state.Setup!.ProfileOf(e.Attacker)!.Flames(e.Weapon) || GearRules.Clouds(state, e.Attacker, e.Weapon);

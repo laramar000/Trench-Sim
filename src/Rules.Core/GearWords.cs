@@ -18,6 +18,7 @@ public static class GearWords
         Gear.Barricade => "Winged Barricade",
         Gear.Altar => "Golden Calf Altar",
         Gear.Charges => "Explosive Charges",
+        Gear.Portal or Gear.PortalPull => "Goetic Portal",
         _ => what.ToString(),
     };
 
@@ -48,6 +49,8 @@ public static class GearWords
         Gear.Parasites => $"moves {e.Moved} from {e.From} to {e.At} (Parasite Grenades)",
         Gear.Barricade or Gear.Altar => $"sets up its {Name(e.What)} at {e.At}",
         Gear.Charges => e.Terrain is { } piece ? $"plants its Explosive Charges in {piece}" : "secretly plants its Explosive Charges",
+        Gear.Portal => $"steps through its Goetic Portal to {e.At}",
+        Gear.PortalPull => $"drags {e.Moved} through the portal to {e.At}",
         Gear.MountainBow => $"appears at {e.At} beside its target (Bow of the Mountain)",
         _ => $"uses {Name(e.What)}{(e.Target is { } t ? $" on {t}" : "")}",
     };
@@ -59,6 +62,8 @@ public static class GearWords
         Gear.Parasites => "move the model it hit up to 3\" in a straight line, or leave it",
         Gear.Barricade or Gear.Altar => $"set up the {Name(what)}, or not",
         Gear.Charges => "plant the Explosive Charges in a terrain piece, or not",
+        Gear.Portal => "reappear within 6\", or stay",
+        Gear.PortalPull => "take that enemy with it, or leave it",
         Gear.MountainBow => "redeploy the archer within 1\" of the model it hit, or stay",
         _ => $"use {Name(what)}, or not",
     };
@@ -69,6 +74,8 @@ public static class GearWords
         Gear.IronMaiden => "Crush",
         Gear.Parasites => "Move it",
         Gear.MountainBow => "Leap",
+        Gear.Portal => "Reappear",
+        Gear.PortalPull => "Take it",
         Gear.Barricade => "Barricade",
         Gear.Altar => "Altar",
         Gear.Charges => "Charges in",
@@ -77,8 +84,8 @@ public static class GearWords
 
     public static string Decline(Gear what) => what switch
     {
-        Gear.Parasites => "Leave it",
-        Gear.MountainBow => "Stay",
+        Gear.Parasites or Gear.PortalPull => "Leave it",
+        Gear.MountainBow or Gear.Portal => "Stay",
         _ => $"No {Name(what)}",
     };
 
@@ -95,6 +102,7 @@ public static class GearWords
     {
         Rites.PlaceAltar => "sets down its Golden Calf Altar",
         Rites.Detonate => $"sets off its Explosive Charges: {e.Terrain} is brought down",
+        Rites.Together => $"goes together with {e.Target}",
         Rites.Shove => $"pushes {e.Target} to {e.Pushed}{(e.Slammed ? ", into the terrain behind it" : "")}",
         _ => null,
     };
@@ -103,6 +111,7 @@ public static class GearWords
     {
         Rites.PlaceAltar => ("Place Altar", "It stands on its own within 1\"; the ground within 3\" of it stays Difficult for enemies."),
         Rites.Detonate => ("Set off charges", "SHRAPNEL on every model on or touching the piece, which is removed."),
+        Rites.Together => ("Together", "It activates straight after this activation, before the opponent."),
         Rites.Shove => ("Push", "Its Move: straight into that enemy, which is driven on as far as its Movement goes; an Injury Roll if terrain stops it."),
         _ => null,
     };
@@ -114,6 +123,14 @@ public static class GearWords
     {
         SelfActionKind.Torture => new("Torture", "TORTURES", "TAKEN DOWN", "ENDURES", "Success Roll instead of a Fight: it is taken Down and this model gains 1 Sin Marker."),
         SelfActionKind.TriggerMine => new("Trigger Mine", "TRIGGERS ITS MINE", "DETONATES", "MISFIRES", "Risky roll at +1 DICE: a SHRAPNEL hit on every model within 3\" it can see; this model goes Out of Action."),
+        SelfActionKind.SacramentHit => new("Sacrament: +1 DICE", "BLESSES A GUN", "BLESSED", "NO BLESSING", "Risky roll: +1 DICE to its Ranged Attacks until its next activation ends."),
+        SelfActionKind.SacramentBurst => new("Sacrament: BLAST", "BLESSES A GUN", "BLESSED", "NO BLESSING", "Risky roll: BLAST 2\" and SHRAPNEL on its Ranged Attacks until its next activation ends."),
+        SelfActionKind.SacramentWound => new("Sacrament: +1 INJURY", "BLESSES A GUN", "BLESSED", "NO BLESSING", "Risky roll: +1 INJURY DICE to its Ranged Attacks until its next activation ends."),
+        SelfActionKind.Medicine => new("Staunch", "TREATS", "TREATED", "NO HELP", "Success Roll at +1 DICE: 2 Blood Markers come off it."),
+        SelfActionKind.Cure => new("Cure", "TREATS", "CURED", "NO HELP", "Success Roll at +1 DICE: 1 Infection Marker comes off it."),
+        SelfActionKind.Revive => new("Revive", "TREATS", "STANDS UP", "NO HELP", "Success Roll at +1 DICE: it stands up."),
+        SelfActionKind.VoiceOfGod => new("Voice of God", "COMMANDS", "OBEYED", "UNHEARD", "Risky roll: this activation ends and that model activates at once."),
+        SelfActionKind.GoeticPortal => new("Goetic Portal", "OPENS A PORTAL", "OPENS", "STAYS SHUT", "Risky roll at +1 DICE: it reappears within 6\" and may take one enemy within 1\" on a small base with it."),
         SelfActionKind.SetBarricade => new("Combat Deployment", "SETS UP ITS BARRICADE", "READY", "FAILS", "Risky roll at +2 DICE: its Winged Barricade is set up within 1\"."),
         _ => null,
     };
@@ -123,6 +140,14 @@ public static class GearWords
     {
         SelfActionKind.Torture => $"{rolled.Target} is taken Down; {rolled.Model} gains 1 Sin Marker",
         SelfActionKind.SetBarricade => "the barricade goes up",
+        SelfActionKind.SacramentHit => $"{rolled.Target} has +1 DICE to its Ranged Attacks",
+        SelfActionKind.SacramentBurst => $"{rolled.Target}'s Ranged Attacks have BLAST 2\" and SHRAPNEL",
+        SelfActionKind.SacramentWound => $"{rolled.Target} has +1 INJURY DICE to its Ranged Attacks",
+        SelfActionKind.Medicine => $"2 Blood Markers off {rolled.Target}",
+        SelfActionKind.Cure => $"1 Infection Marker off {rolled.Target}",
+        SelfActionKind.Revive => $"{rolled.Target} stands up",
+        SelfActionKind.VoiceOfGod => $"{rolled.Target} activates at once",
+        SelfActionKind.GoeticPortal => "the portal opens",
         SelfActionKind.TriggerMine => "the Sarcophagus Mine detonates",
         _ => null,
     };

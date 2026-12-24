@@ -169,6 +169,9 @@ public static partial class GearRules
             Gear.MountainBow => Around(state, choice.Model, choice.Subject!.Value),
             Gear.Barricade or Gear.Altar => Beside(state, choice.Model, choice.What),
             Gear.Charges => ToPlant(state),
+            Gear.Portal => state.FindModel(choice.Model) is { Position: { } gate }
+                ? new[] { 6, 3 }.SelectMany(r => Ways.Select(d => new GearAnswer(Blast.RayPoint(gate, Length.FromInches(r), d)))) : [],
+            Gear.PortalPull => Around(state, choice.Subject!.Value, choice.Model),
             _ => [],
         };
         return all.Where(a => Refusal(state, choice, a) is null);
@@ -189,6 +192,13 @@ public static partial class GearRules
             case Gear.MountainBow:
                 return a is { At: { } lands, Target: null, Terrain: null } ? PlaceRefusal(state, own, lands) ?? (Board.BodyOf(state, state.FindModel(choice.Subject!.Value)!) is { } prey
                     && Measure.IsWithin(BodyAt(state, own, lands), prey, Length.FromInches(choice.Reach)) ? null : "It must end within 1\" of the model it hit.") : "Pick where it is redeployed.";
+            case Gear.Portal:
+                return a is { At: { } through, Target: null, Terrain: null } && own.Position is { } left && through != left
+                    ? !ExactMath.Near(left, through, Length.FromInches(choice.Reach), strict: false) ? "It reappears within 6\"." : PlaceRefusal(state, own, through) : "Pick where it reappears.";
+            case Gear.PortalPull:
+                return a is { At: { } drawn, Target: null, Terrain: null } && state.FindModel(choice.Subject!.Value) is { Position: not null } taken
+                    ? PlaceRefusal(state, taken, drawn) ?? (Board.BodyOf(state, own) is { } by && Measure.IsWithin(BodyAt(state, taken, drawn), by, Touch) ? null : "It must end within 1\" of the model that opened the portal.")
+                    : "Pick where it is set down.";
             case Gear.Barricade or Gear.Altar:
                 return a is { At: { } stood, Target: null, Terrain: null } && Carried(state, own, choice.What) ? PieceRefusal(state, choice.What, own, stood) : "Pick where it stands.";
             case Gear.Charges:
@@ -212,7 +222,8 @@ public static partial class GearRules
     // The model an answer puts at its point, or null.
     private static ModelId? Moves(GearChoice choice, GearAnswer a) => a.At is null ? null : choice.What switch
     {
-        Gear.Parasites => choice.Subject,
+        Gear.Parasites or Gear.PortalPull => choice.Subject,
+        Gear.Portal => choice.Model,
         Gear.MountainBow => choice.Model,
         _ => null,
     };
@@ -223,6 +234,7 @@ public static partial class GearRules
         {
             return state;
         }
+        var before = state;
         if (e is { Moved: { } moved, At: { } to })
         {
             state = TurnRules.WithModel(state, state.FindModel(moved)! with { Position = to });
@@ -233,6 +245,13 @@ public static partial class GearRules
                 return On(state with { Setup = state.Setup!.Without(e.Target!.Value), Models = state.Models.RemoveAll(m => m.Id == e.Target) }, e.Model, Gear.IronMaiden);
             case Gear.Barricade or Gear.Altar:
                 return On(state with { SetPieces = state.SetPieces.Add(new(PieceId(choice.What, e.Model), choice.What, e.Model, state.FindModel(e.Model)!.Seat, e.At!.Value)) }, e.Model, choice.What);
+            case Gear.Portal:
+                // It may take one enemy on a 32 mm base or smaller that was within 1" of it.
+                var gate = before.FindModel(e.Model)!;
+                return state with { GearChoices = [.. before.Models.Where(m => m.Seat != gate.Seat && m is { Position: not null, Status: not ModelStatus.OutOfAction }
+                    && before.Setup!.ProfileOf(m.Id)!.BaseRadius <= PullRadius && RiteRules.Within(before, gate, m, 1)).Select(m => new GearChoice(e.Model, Gear.PortalPull, m.Id, 1)), .. state.GearChoices] };
+            case Gear.PortalPull:
+                return state with { GearChoices = state.GearChoices.RemoveAll(c => c.What == Gear.PortalPull) };
             case Gear.Charges:
                 return state with { Planted = state.Planted.Add(new(e.Model, e.Terrain)) };
             default:
@@ -263,6 +282,8 @@ public static partial class GearRules
 
     internal static bool DrivesAway(MatchState state, RollInProgress progress, ModelId target) =>
         progress.Critical && Vivisecting(state, progress) && state.Setup!.ProfileOf(target)! is var struck && struck.BaseRadius <= SmallRadius && !struck.Traits.HasFlag(ModelTraits.Artificial);
+
+    private static readonly Length PullRadius = Length.FromThousandths(Length.FromMillimetres(32).Thousandths / 2);
 
     // A base of 40 mm or smaller.
     private static readonly Length SmallRadius = Length.FromThousandths(Length.FromMillimetres(40).Thousandths / 2);
@@ -321,6 +342,49 @@ public static partial class GearRules
     internal static WeaponKeywords Keywords(MatchState state, RollInProgress progress) =>
         WeaponOf(state, progress).HasFlag(Gear.IronMaiden) && state.FindModel(progress.Actor)!.GearOn.HasFlag(Gear.IronMaiden) ? WeaponKeywords.IgnoreArmour : WeaponKeywords.None;
 
+    // ---- Ammunition Sacrament (U223), Goetic Portal (U226), Faithful Followers (U227) ----
+
+    internal const Gear Sacraments = Gear.SacramentHit | Gear.SacramentBurst | Gear.SacramentWound;
+    private const int PortalReach = 6;
+
+    private static Gear GiftOf(SelfActionKind action) => action switch
+    {
+        SelfActionKind.SacramentHit => Gear.SacramentHit,
+        SelfActionKind.SacramentBurst => Gear.SacramentBurst,
+        _ => Gear.SacramentWound,
+    };
+
+    // The ranged weapon as an Ammunition Sacrament leaves it.
+    internal static ModelProfile Blest(MatchState state, ModelId model, ModelProfile armed)
+    {
+        var on = (state.FindModel(model)?.GearOn ?? Gear.None) & Sacraments;
+        if (on == Gear.None || !armed.HasRangedWeapon || armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Spoken) || armed.RangedWeaponKeywords.HasFlag(WeaponKeywords.Merciful))
+        {
+            return armed;
+        }
+        return armed with
+        {
+            RangedWeaponDice = armed.RangedWeaponDice + (on.HasFlag(Gear.SacramentHit) ? 1 : 0),
+            RangedWeaponInjuryDice = armed.RangedWeaponInjuryDice + (on.HasFlag(Gear.SacramentWound) ? 1 : 0),
+            RangedWeaponBlast = on.HasFlag(Gear.SacramentBurst) ? Math.Max(2, armed.RangedWeaponBlast) : armed.RangedWeaponBlast,
+            RangedWeaponKeywords = armed.RangedWeaponKeywords | (on.HasFlag(Gear.SacramentBurst) ? WeaponKeywords.Shrapnel : WeaponKeywords.None),
+        };
+    }
+
+    // Whether a friend within 1" of the model has Faithful Followers.
+    internal static bool Follows(MatchState state, ModelId model) => AnyRite(state, Rites.Together) && state.FindModel(model) is { Position: not null } own
+        && state.Models.Any(m => m.Seat == own.Seat && m.Id != model && m is { Position: not null, Status: not ModelStatus.OutOfAction } && Together(state, m.Id) && RiteRules.Within(state, own, m, 1));
+
+    private static bool Together(MatchState state, ModelId model) => state.Setup!.ProfileOf(model)!.Rites.HasFlag(Rites.Together);
+
+    private static bool AnyRite(MatchState state, Rites rite) => state.Setup is { } setup && setup.Models.Any(m => m.Profile is { } p && (p.Rites & rite) != 0);
+
+    private static string? TogetherRefusal(MatchState state, ModelState model, ModelState? friend) =>
+        state.Together is not null ? "A friend is following already."
+        : friend is null || friend.Seat != model.Seat || friend.Id == model.Id || !TurnRules.CanActivate(friend) ? "The target must be another friendly model that has not activated this Turn."
+        : !Together(state, model.Id) && !Together(state, friend.Id) ? "Neither has Faithful Followers."
+        : RiteRules.Within(state, model, friend, 1) ? null : "The target must be within 1\".";
+
     // ---- ACTIONs (Rites, taken through RiteRules) ----
 
     // The melee weapon with that keyword, or null.
@@ -340,7 +404,7 @@ public static partial class GearRules
     internal static int ActionBonus(ModelProfile profile, SelfActionKind action) => action switch
     {
         SelfActionKind.Torture => Math.Max(0, TortureDice(profile)),
-        SelfActionKind.TriggerMine => 1,
+        SelfActionKind.TriggerMine or SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive or SelfActionKind.GoeticPortal => 1,
         SelfActionKind.SetBarricade => 2,
         _ => 0,
     };
@@ -362,6 +426,21 @@ public static partial class GearRules
                     : model.SinMarkers >= BloodMarkers.Max ? "This model has all the SIN MARKERS it can hold."
                     : ActionLimits.MeleeExcluded(state, model.Id, ActionsTaken.Fight) is { } excluded ? excluded
                     : RiteRules.Within(state, model, target, 1) ? null : "The target must be within 1\".";
+            case SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound:
+                return target.Seat != model.Seat || target.Id == model.Id || !state.Setup!.ProfileOf(target.Id)!.HasRangedWeapon ? "The target must be another friendly model with a Ranged Weapon."
+                    : target.GearOn.HasFlag(GiftOf(action)) ? "That model has that already."
+                    : !RiteRules.Within(state, model, target, 1) ? "The target must be within 1\"."
+                    : RiteRules.Sees(state, model, target) ? null : "The target is not in the model's Line of Sight.";
+            case SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive:
+                return target.Seat != model.Seat ? "The target must be this model or a friendly one."
+                    : !RiteRules.Within(state, model, target, 1) ? "The target must be within 1\"."
+                    : action == SelfActionKind.Revive ? target.Id != model.Id && target.Status == ModelStatus.Down ? null : "Only another friendly model that is Down can be stood up."
+                    : action == SelfActionKind.Cure ? target.InfectionMarkers > 0 ? null : "That model has no INFECTION MARKER."
+                    : target.BloodMarkers == 0 || Reducer.MarkersLocked(state, target, model.Seat) ? "That model has no BLOOD MARKER to remove." : null;
+            case SelfActionKind.VoiceOfGod:
+                return target.Id == model.Id || !TurnRules.CanActivate(target) ? "The target must be a model that has not activated this Turn." : null;
+            case SelfActionKind.GoeticPortal:
+                return Answers(state, new(model.Id, Gear.Portal, Reach: PortalReach)).Any() ? null : "There is no room for it within 6\".";
             case SelfActionKind.TriggerMine:
                 return Reducer.MartyrdomRefusal(state, model);
             case SelfActionKind.SetBarricade:
@@ -383,6 +462,20 @@ public static partial class GearRules
                 return TurnRules.WithModel(state, model with { SinMarkers = Math.Min(BloodMarkers.Max, model.SinMarkers + 1) });
             case SelfActionKind.SetBarricade:
                 return state with { GearChoices = state.GearChoices.Add(new(model.Id, Gear.Barricade)) };
+            case SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound:
+                return On(state, e.Target!.Value, GiftOf(e.Action));
+            case SelfActionKind.Medicine:
+                var bled = state.FindModel(e.Target!.Value)!;
+                return TurnRules.WithModel(state, bled with { BloodMarkers = Math.Max(0, bled.BloodMarkers - 2) });
+            case SelfActionKind.Cure:
+                var sick = state.FindModel(e.Target!.Value)!;
+                return TurnRules.WithModel(state, sick with { InfectionMarkers = Math.Max(0, sick.InfectionMarkers - 1) });
+            case SelfActionKind.Revive:
+                return TurnRules.WithModel(state, state.FindModel(e.Target!.Value)! with { Status = ModelStatus.Standing });
+            case SelfActionKind.VoiceOfGod:
+                return state with { Called = e.Target, CalledNow = true };
+            case SelfActionKind.GoeticPortal:
+                return state with { GearChoices = state.GearChoices.Add(new(model.Id, Gear.Portal, Reach: PortalReach)) };
             case SelfActionKind.TriggerMine:
                 return state with { GutsOwed = [model.Id, .. state.GutsOwed.IsDefault ? [] : state.GutsOwed] };
             default:

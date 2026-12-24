@@ -42,6 +42,14 @@ public enum Rites
     PlaceAltar = 1 << 19,
     Detonate = 1 << 20,
     Shove = 1 << 21,
+
+    // Rolled: Ammunition Sacrament (U223), Medicine (U224), Voice of God (U225), Goetic Portal (U226). Not rolled: Faithful Followers
+    // (U227): a friend within 1" activates straight after it, or it straight after the friend.
+    Sacrament = 1 << 22,
+    Medicine = 1 << 23,
+    VoiceOfGod = 1 << 24,
+    GoeticPortal = 1 << 25,
+    Together = 1 << 26,
 }
 
 // Rules 1.1 (U204): what the active model's Movement has gained or lost for this activation, and an engine it has fired.

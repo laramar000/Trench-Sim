@@ -9,6 +9,9 @@ namespace Client.Tests;
 // match ends, passes the Runner's checks and replays; and each piece's own rule comes up.
 public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
 {
+    // Set on a model or asked about in play, never a unit's own.
+    private const Gear NotOwned = Gear.SacramentHit | Gear.SacramentBurst | Gear.SacramentWound | Gear.Portal | Gear.PortalPull;
+
     // One profile for each Gear flag, by the first unit that can have it.
     internal static Dictionary<string, ModelProfile> Bearers()
     {
@@ -58,6 +61,11 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
         builder.Select(index);
         try
         {
+            // An Alchemist plays only with an element.
+            if (builder.Upgrades.Any(u => u.Id == "mastery-fire"))
+            {
+                builder.ToggleUpgrade("mastery-fire");
+            }
             if (kit is not null)
             {
                 builder.AddKit(kit);
@@ -79,7 +87,7 @@ public class GearSoakTests(Xunit.Abstractions.ITestOutputHelper output)
     public void EveryPieceOfGearPlaysInBotMatches()
     {
         var bearers = Bearers();
-        foreach (var gear in Enum.GetValues<Gear>().Where(g => g != Gear.None))
+        foreach (var gear in Enum.GetValues<Gear>().Where(g => g != Gear.None && !NotOwned.HasFlag(g)))
         {
             Assert.True(bearers.ContainsKey(gear.ToString()), $"no unit has {gear}");
         }

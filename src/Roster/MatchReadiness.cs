@@ -493,7 +493,7 @@ public static class MatchReadiness
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
     private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null,
         // Rules 1.1 (U200): Rules.Core Perks, a Movement or base it sets, INFECTION on its Melee Attacks, or a part not played.
-        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null);
+        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null, string? Rite = null);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
@@ -573,6 +573,7 @@ public static class MatchReadiness
         ["mirage-of-time"] = new(Perks: ["Blurred"]),
         ["thunderbolt"] = new(MoreMovement: 2, Perks: ["Quickened"]),
         ["philosophy-poetry-and-theology"] = new(Perks: ["Steadies"]),
+        ["medicine"] = new(Rite: "Medicine"),
         ["elemental-resistance"] = new(Perks: ["FireProofed", "GasProofed"]),
         ["regenerative-tissue"] = new(),
         ["terrifying-appearance"] = new(),
@@ -634,6 +635,10 @@ public static class MatchReadiness
         ["Day of His Wrath ACTION"] = "DayOfHisWrath",
         ["Vengeful Scripture ACTION"] = "VengefulScripture",
         ["Hold Your Fire! ACTION"] = "HoldFire",
+        ["Ammunition Sacrament ACTION"] = "Sacrament",
+        ["Voice of God ACTION"] = "VoiceOfGod",
+        ["Goetic Portal ACTION"] = "GoeticPortal",
+        ["Faithful Followers"] = "Together",
     };
 
     // Abilities that matter only between games, or add only a Glorious Deed or a limit to the roster.
@@ -899,6 +904,10 @@ public static class MatchReadiness
                     perks.UnionWith(played.Perks ?? []);
                     movement = (played.Movement ?? movement) + played.MoreMovement;
                     infects |= played.Infects;
+                    if (played.Rite is { } rite)
+                    {
+                        rites.Add(rite);
+                    }
                     baseMm = Math.Max(baseMm, played.BaseMm);
                     companion |= upgrade.Id == KnightCompanion;
                     extraArm |= upgrade.Id == AdditionalArm;

@@ -145,6 +145,10 @@ public enum ActionsTaken : long
     Gluttony = 1L << 55,     // U220
     FoughtFirst = 1L << 56,  // U222: an Annihilator's Fight with its first Melee Weapon, with its second
     FoughtSecond = 1L << 57,
+    Sacrament = 1L << 58,    // U223
+    Medicine = 1L << 59,     // U224
+    VoiceOfGod = 1L << 60,   // U225
+    GoeticPortal = 1L << 61, // U226
     SetOff = 1L << 54,       // U218: no ACTION, but something the model has done
 }
 
@@ -209,6 +213,14 @@ public enum SelfActionKind
     Torture,           // rules 1.1 (U210): instead of a Fight, on a friend within 1"
     TriggerMine,       // rules 1.1 (U211): the Sarcophagus Mine, with no Target
     SetBarricade,      // rules 1.1 (U216): a Combat Deployment, with no Target
+    SacramentHit,      // rules 1.1 (U223): Ammunition Sacrament's three gifts to a Target within 1"
+    SacramentBurst,
+    SacramentWound,
+    Medicine,          // rules 1.1 (U224): Medicine's three uses: 2 BLOOD MARKERS off the Target, 1 INFECTION MARKER off it, or it stands up
+    Cure,
+    Revive,
+    VoiceOfGod,        // rules 1.1 (U225): the Target activates next, at once
+    GoeticPortal,      // rules 1.1 (U226), with no Target
 }
 
 public enum AttackKind
@@ -511,6 +523,12 @@ public sealed partial record MatchState
 
     // Hold Your Fire! (U207): the model its player must activate next, while it can be activated.
     public ModelId? Called { get; init; }
+
+    // Voice of God (U225), Faithful Followers (U227): Called activates at once, whoever's turn it would be.
+    public bool CalledNow { get; init; }
+
+    // Faithful Followers (U227): the friend that activates as soon as the active model's activation ends.
+    public ModelId? Together { get; init; }
 
     // Rules 1.1 (U204): the quarters of the battlefield swathed in smoke, bits 1 to 8 (west or east, south or north).
     public int SmokeQuarters { get; init; }

@@ -53,4 +53,114 @@ public class AbilityActionTests
         play.Do(new FightModel(Seat.One, A(1), B(1)), 1, 2);
         Assert.NotNull(play.State.AttacksLeft);
     }
+
+    private static TakeSelfAction Act(SelfActionKind action, ModelId? target = null) => new(Seat.One, A(1), action) { Target = target };
+
+    [Fact]
+    [Trait("Rule", "U223: Ammunition Sacrament: a friend's gun is blessed until its next activation ends")]
+    public void ASacramentBlessesAFriendsGun()
+    {
+        var play = Table(Blade with { Rites = Rites.Sacrament }, Blade, bx: "14", rest: Rifle, before: p => p.Put(A(2), "4", "3.5").Put(B(2), "14.9", "3.9"));
+        play.Do(Act(SelfActionKind.SacramentBurst, A(2)), 4, 4);
+        play.Refused(Act(SelfActionKind.SacramentHit, A(2)), ReasonCode.ActionAlreadyTaken);
+        play.Do(new EndActivation(Seat.One));
+        play.Do(new ActivateModel(Seat.Two, B(3)));
+        play.Do(new EndActivation(Seat.Two));
+        play.Do(new ActivateModel(Seat.One, A(2)));
+        var hit = play.Do(new Shoot(Seat.One, A(2), B(1)), 4, 4, 1, 1, 1, 1);
+        Assert.Contains(B(2), hit.Events.OfType<BlastHit>().Single().Hit);
+        Assert.All(hit.Events.OfType<InjuryRolled>(), i => Assert.True(i.ExtraMarkers > 0));
+        play.Do(new EndActivation(Seat.One));
+        Assert.Equal(Gear.None, play.M(A(2)).GearOn);
+    }
+
+    [Theory]
+    [Trait("Rule", "U223: Ammunition Sacrament: +1 DICE, or +1 INJURY DICE")]
+    [InlineData(SelfActionKind.SacramentHit, 1, 0)]
+    [InlineData(SelfActionKind.SacramentWound, 0, 1)]
+    public void ASacramentGivesDice(SelfActionKind gift, int hit, int injury)
+    {
+        var play = Table(Blade with { Rites = Rites.Sacrament }, Blade, bx: "14", rest: Rifle, before: p => p.Put(A(2), "4", "3.5"));
+        play.Do(Act(gift, A(2)), 4, 4);
+        play.Do(new EndActivation(Seat.One));
+        play.Do(new ActivateModel(Seat.Two, B(3)));
+        play.Do(new EndActivation(Seat.Two));
+        play.Do(new ActivateModel(Seat.One, A(2)));
+        var shot = play.Do(new Shoot(Seat.One, A(2), B(1)), 4, 4, 1, 1, 1).Events;
+        Assert.Equal(hit, shot.OfType<RangedSuccessRolled>().Single().Check.NetDice);
+        Assert.Equal(injury, shot.OfType<InjuryRolled>().Single().Injury.NetDice);
+    }
+
+    [Fact]
+    [Trait("Rule", "U224: Medicine: 2 BLOOD MARKERS or 1 INFECTION MARKER off itself or a friend within 1\", or the friend stands up")]
+    public void MedicineHelps()
+    {
+        BoardPlay Clinic() => Table(Blade with { Rites = Rites.Medicine }, Blade, before: p => p.Put(A(2), "4", "3.5").Mark(A(2), 3).Infect(A(2), 2).SetStatus(A(2), ModelStatus.Down));
+        var play = Clinic();
+        var roll = play.Do(Act(SelfActionKind.Medicine, A(2)), 4, 4, 1).Events.OfType<SelfActionRolled>().Single();
+        Assert.Equal(1, roll.Check.NetDice);
+        Assert.False(roll.Check.Risky);
+        Assert.Equal(1, play.M(A(2)).BloodMarkers);
+        play = Clinic();
+        play.Do(Act(SelfActionKind.Cure, A(2)), 4, 4, 1);
+        Assert.Equal(1, play.M(A(2)).InfectionMarkers);
+        play = Clinic();
+        play.Do(Act(SelfActionKind.Revive, A(2)), 4, 4, 1);
+        Assert.Equal(ModelStatus.Standing, play.M(A(2)).Status);
+        play.Refused(Act(SelfActionKind.Cure, A(2)), ReasonCode.ActionAlreadyTaken);
+        Clinic().Refused(Act(SelfActionKind.Medicine, A(1)), ReasonCode.NotACandidate);
+    }
+
+    [Theory]
+    [Trait("Rule", "U225: Voice of God: its activation ends and a model not yet activated, friend or foe, activates at once")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheVoiceOfGodNamesWhoIsNext(bool friend)
+    {
+        var play = Table(Blade with { Rites = Rites.VoiceOfGod }, Blade);
+        var named = friend ? A(2) : B(2);
+        var seat = friend ? Seat.One : Seat.Two;
+        play.Do(Act(SelfActionKind.VoiceOfGod, named), 4, 4);
+        Assert.Null(play.State.ActiveModel);
+        Assert.Equal(seat, TurnSequence.NextActivator(play.State));
+        play.Refused(new ActivateModel(seat, friend ? A(3) : B(3)), ReasonCode.NotACandidate);
+        play.Do(new ActivateModel(seat, named));
+        play.Do(new EndActivation(seat));
+        Assert.Equal(seat.Opponent(), TurnSequence.NextActivator(play.State));
+    }
+
+    [Fact]
+    [Trait("Rule", "U226: Goetic Portal: it reappears within 6\", with one enemy that was within 1\" of it on a 32 mm base or smaller")]
+    public void APortalTakesAnEnemyAlong()
+    {
+        var play = Table(Blade with { Rites = Rites.GoeticPortal }, Blade, bx: "5.4", before: p => p.Put(B(2), "4", "3.4"));
+        Assert.Equal(1, play.Do(Act(SelfActionKind.GoeticPortal), 4, 4, 1).Events.OfType<SelfActionRolled>().Single().Check.NetDice);
+        play.Refused(new UseGear(Seat.One, true) { At = P("10.1", "2") }, ReasonCode.InvalidChoice);
+        play.Do(new UseGear(Seat.One, true) { At = P("4", "8") });
+        Assert.Equal(P("4", "8"), play.M(A(1)).Position);
+        play.Do(new UseGear(Seat.One, false)); // leaves B1
+        Assert.Equal(B(2), play.State.GearChoices[0].Subject);
+        play.Do(new UseGear(Seat.One, true) { At = P("5.5", "8") });
+        Assert.Equal(P("5.5", "8"), play.M(B(2)).Position);
+        Assert.Null(play.State.Pending);
+        Assert.Equal(A(1), play.State.ActiveModel);
+    }
+
+    [Theory]
+    [Trait("Rule", "U227: Faithful Followers: it and a friend within 1\" activate one straight after the other, in any order")]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void FollowersGoTogether(int follower)
+    {
+        var play = new BoardPlay(3, id => id == A(follower) ? Blade with { Rites = Rites.Together } : Blade).ToActivation();
+        play.Put(A(1), "4", "2").Put(B(1), "12", "2").Put(A(2), "4", "3.5").Put(A(3), "24", "46").Put(B(2), "40", "46").Put(B(3), "44", "46");
+        play.Do(new ActivateModel(Seat.One, A(1)));
+        play.Refused(new UseRite(Seat.One, A(1), Rites.Together) { Target = A(3) }, ReasonCode.NotACandidate);
+        Assert.Contains(new UseRite(Seat.One, A(1), Rites.Together) { Target = A(2) }, RiteRules.Open(play.State, Seat.One, A(1)));
+        play.Do(new UseRite(Seat.One, A(1), Rites.Together) { Target = A(2) });
+        play.Do(new EndActivation(Seat.One));
+        play.Do(new ActivateModel(Seat.One, A(2)));
+        play.Do(new EndActivation(Seat.One));
+        Assert.Equal(Seat.Two, TurnSequence.NextActivator(play.State));
+    }
 }

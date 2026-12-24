@@ -13,7 +13,7 @@ public static class RiteRules
 {
     public const string Ref = "1.1";
 
-    public static bool Has(MatchState state, ModelId model, Rites rite) => state.Setup?.ProfileOf(model) is { } p && (p.Rites & rite) != 0;
+    public static bool Has(MatchState state, ModelId model, Rites rite) => state.Setup?.ProfileOf(model) is { } p && ((p.Rites & rite) != 0 || rite == Rites.Together && GearRules.Follows(state, model));
 
     // ---- Rolled ACTIONs with a target (SelfActionKind) ----
 
@@ -27,6 +27,10 @@ public static class RiteRules
         SelfActionKind.Torture => Rites.Torture,
         SelfActionKind.TriggerMine => Rites.TriggerMine,
         SelfActionKind.SetBarricade => Rites.SetBarricade,
+        SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound => Rites.Sacrament,
+        SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive => Rites.Medicine,
+        SelfActionKind.VoiceOfGod => Rites.VoiceOfGod,
+        SelfActionKind.GoeticPortal => Rites.GoeticPortal,
         _ => Rites.None,
     };
 
@@ -39,10 +43,15 @@ public static class RiteRules
         SelfActionKind.Torture => ActionsTaken.Fight,
         SelfActionKind.TriggerMine => ActionsTaken.TriggerMine,
         SelfActionKind.SetBarricade => ActionsTaken.SetBarricade,
+        SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound => ActionsTaken.Sacrament,
+        SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive => ActionsTaken.Medicine,
+        SelfActionKind.VoiceOfGod => ActionsTaken.VoiceOfGod,
+        SelfActionKind.GoeticPortal => ActionsTaken.GoeticPortal,
         _ => ActionsTaken.GoeticGaze,
     };
 
-    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents or SelfActionKind.TriggerMine or SelfActionKind.SetBarricade;
+    internal static bool IsRisky(SelfActionKind action) => action is SelfActionKind.GodIsWithUs or SelfActionKind.Arise or SelfActionKind.AwaySerpents or SelfActionKind.TriggerMine or SelfActionKind.SetBarricade
+        or SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound or SelfActionKind.VoiceOfGod or SelfActionKind.GoeticPortal;
 
     // Away, Serpents! is harder against a base of 40 mm or larger.
     internal static int Penalty(MatchState state, SelfActionKind action, ModelId? target) =>
@@ -63,7 +72,8 @@ public static class RiteRules
         var self = target.Id == model.Id;
         switch (action)
         {
-            case SelfActionKind.Torture:
+            case SelfActionKind.Torture or SelfActionKind.SacramentHit or SelfActionKind.SacramentBurst or SelfActionKind.SacramentWound
+                or SelfActionKind.Medicine or SelfActionKind.Cure or SelfActionKind.Revive or SelfActionKind.VoiceOfGod:
                 return GearRules.ActionRefusal(state, model, action, target);
             case SelfActionKind.SpeakBlessing or SelfActionKind.GodIsWithUs:
                 var reach = action == SelfActionKind.SpeakBlessing ? 12 : 6;
@@ -86,7 +96,7 @@ public static class RiteRules
         }
     }
 
-    internal static bool Untargeted(SelfActionKind action) => action is SelfActionKind.TriggerMine or SelfActionKind.SetBarricade;
+    internal static bool Untargeted(SelfActionKind action) => action is SelfActionKind.TriggerMine or SelfActionKind.SetBarricade or SelfActionKind.GoeticPortal;
 
     internal static bool Within(MatchState state, ModelState a, ModelState b, int inches) =>
         a.Id == b.Id || Board.BodyOf(state, a) is { } from && Board.BodyOf(state, b) is { } to && Measure.IsWithin(from, to, Length.FromInches(inches));
@@ -129,7 +139,7 @@ public static class RiteRules
     // the bot, and whether an activation has anything left to do).
     public static IEnumerable<Command> Open(MatchState state, Seat seat, ModelId active)
     {
-        if (state.Setup?.ProfileOf(active) is not { } profile || profile is { Rites: Rites.None, Gear: Gear.None } || state.FindModel(active)?.Position is not { } at)
+        if (state.Setup?.ProfileOf(active) is not { } profile || profile is { Rites: Rites.None, Gear: Gear.None } && !GearRules.Follows(state, active) || state.FindModel(active)?.Position is not { } at)
         {
             yield break;
         }
@@ -150,7 +160,7 @@ public static class RiteRules
                 }
             }
         }
-        foreach (var rite in Unrolled.Where(r => profile.Rites.HasFlag(r)))
+        foreach (var rite in Unrolled.Where(r => Has(state, active, r)))
         {
             foreach (var target in Aimed(rite) ? near.Select(m => (ModelId?)m.Id) : [null])
             {
@@ -173,16 +183,17 @@ public static class RiteRules
     }
 
     private static readonly SelfActionKind[] Rolled = [SelfActionKind.SpeakBlessing, SelfActionKind.GodIsWithUs, SelfActionKind.Arise, SelfActionKind.AwaySerpents, SelfActionKind.GoeticGaze,
-        SelfActionKind.Torture, SelfActionKind.TriggerMine, SelfActionKind.SetBarricade];
+        SelfActionKind.Torture, SelfActionKind.TriggerMine, SelfActionKind.SetBarricade, SelfActionKind.SacramentHit, SelfActionKind.SacramentWound, SelfActionKind.SacramentBurst,
+        SelfActionKind.Revive, SelfActionKind.Medicine, SelfActionKind.Cure, SelfActionKind.VoiceOfGod, SelfActionKind.GoeticPortal];
     private static readonly Rites[] Unrolled = [Rites.BlessedPsalm, Rites.BreakVessel, Rites.DieselEngine, Rites.WindAmulet, Rites.Overdrive, Rites.SelfSacrifice, Rites.HoldFire,
-        Rites.PlaceAltar, Rites.Detonate, Rites.Shove];
+        Rites.PlaceAltar, Rites.Detonate, Rites.Shove, Rites.Together];
 
     private static double Away(Point2 a, Point2 b) => Math.Pow(a.X.Thousandths - b.X.Thousandths, 2) + Math.Pow(a.Y.Thousandths - b.Y.Thousandths, 2);
 
     // ---- Not rolled (UseRite) ----
 
     // Whether that use has a target.
-    private static bool Aimed(Rites rite) => rite is Rites.BlessedPsalm or Rites.HoldFire or Rites.Shove;
+    private static bool Aimed(Rites rite) => rite is Rites.BlessedPsalm or Rites.HoldFire or Rites.Shove or Rites.Together;
 
     // Why that use is not possible now, or null.
     public static string? UseRefusal(MatchState state, ModelState model, Rites rite, ModelId? targetId)
@@ -222,7 +233,7 @@ public static class RiteRules
                 return targetId is not { } aimed || state.FindModel(aimed) is not { Position: not null } called || called.Seat == model.Seat ? "The target must be an enemy model on the battlefield."
                     : !TurnRules.CanActivate(called) ? "That model has activated this Turn."
                     : Sees(state, model, called) ? null : "The target is not in the model's Line of Sight.";
-            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove:
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together:
                 return GearRules.UseRefusal(state, model, rite, targetId is { } on ? state.FindModel(on) : null);
             default:
                 return "That is not one of the choices on offer.";
@@ -248,7 +259,7 @@ public static class RiteRules
                 return Reducer.BleedFrom(TurnRules.WithModel(state, victim with { InfectionMarkers = victim.InfectionMarkers + 1 }), model, 1) with { Struck = fed with { Fed = fed.Fed + 1 } };
             case Rites.HoldFire:
                 return state with { Called = e.Target };
-            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove:
+            case Rites.PlaceAltar or Rites.Detonate or Rites.Shove or Rites.Together:
                 return GearRules.Use(state, e);
             default:
                 return state with { Boost = new(e.Model, BoostOf(state, e.Model) | Boosts.Fired) };
@@ -277,6 +288,9 @@ public static class RiteRules
 
     // The weapon as the model fires it in this activation.
     public static ModelProfile Drive(MatchState state, ModelId model, ModelProfile armed) =>
+        Harden(state, model, GearRules.Blest(state, model, armed));
+
+    private static ModelProfile Harden(MatchState state, ModelId model, ModelProfile armed) =>
         !BoostOf(state, model).HasFlag(Boosts.Driven) ? armed
         : (armed.RangedWeaponKeywords & Drivable) switch
         {

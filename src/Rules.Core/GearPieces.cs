@@ -176,6 +176,7 @@ public static partial class GearRules
             : !Carried(state, model, Gear.Altar) ? "The altar is set down already."
             : Answers(state, new(model.Id, Gear.Altar)).Any() ? null : "There is no room for the altar within 1\".",
         Rites.Detonate => ChargesOf(state, model.Id)?.Terrain is null ? "This model has no charges to set off." : null,
+        Rites.Together => TogetherRefusal(state, model, target),
         _ => target is null || target.Seat == model.Seat || target.Status == ModelStatus.OutOfAction || target.Position is null ? "The target must be an enemy model on the battlefield."
             : state.Actions.HasFlag(ActionsTaken.Move) ? "The model has Moved already."
             : state.Setup!.ProfileOf(target.Id)!.BaseRadius > SmallRadius ? "Only a model on a base of 40 mm or less can be pushed."
@@ -198,6 +199,8 @@ public static partial class GearRules
                 var hit = BlownUp(state, e.Terrain!, e.Model);
                 state = state with { Actions = state.Actions | ActionsTaken.SetOff, Planted = state.Planted.RemoveAll(p => p.Owner == e.Model), Razed = state.Razed.Add(e.Terrain!), Mined = state.Mined.RemoveAll(id => id == e.Terrain) };
                 return hit.IsEmpty ? state : state with { InProgress = Reducer.NextBlastRoll(state, new RollInProgress(RollStage.InjuryRoll, e.Model, Martyrdom: true, MartyrClose: [], Gear: Gear.Charges), hit) };
+            case Rites.Together:
+                return state with { Together = e.Target };
             default:
                 state = TurnRules.WithModel(state, model with { Position = e.At });
                 state = TurnRules.WithModel(state, state.FindModel(e.Target!.Value)! with { Position = e.Pushed }) with { Actions = state.Actions | ActionsTaken.Move };

@@ -138,6 +138,11 @@ public static class Words
             ActionsTaken.SetBarricade => "Combat Deployment",
             ActionsTaken.PlaceAltar => "Place Altar",
             ActionsTaken.SetOff => "Explosive Charges",
+            ActionsTaken.Sacrament => "Ammunition Sacrament",
+            ActionsTaken.VoiceOfGod => "Voice of God",
+            ActionsTaken.GoeticPortal => "Goetic Portal",
+            ActionsTaken.FoughtFirst => "Fight (first weapon)",
+            ActionsTaken.FoughtSecond => "Fight (second weapon)",
             _ => a.ToString(),
         }).ToList();
         return done.Count == 0 ? "nothing yet" : string.Join(", ", done);

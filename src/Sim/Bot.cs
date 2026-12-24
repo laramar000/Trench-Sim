@@ -235,7 +235,7 @@ public sealed class Bot(Random rng)
         // only when it can bless again).
         foreach (var rite in Rules.Core.RiteRules.Open(state, seat, model.Id).Where(c => c is not UseRite { Rite: Rites.BlessedPsalm } || profile.Rites.HasFlag(Rites.GodIsWithUs))
             // Hold Your Fire! ends its activation, so only once it has done something else.
-            .Where(c => c is not UseRite { Rite: Rites.HoldFire } || state.Actions != ActionsTaken.None)
+            .Where(c => c is not (UseRite { Rite: Rites.HoldFire } or TakeSelfAction { Action: SelfActionKind.VoiceOfGod }) || state.Actions != ActionsTaken.None)
             // Rules 1.1 (U210, U211): a friend is tortured only now and then, a mine triggered when it hits more enemies than friends.
             .Where(c => c is not TakeSelfAction s || s.Action != SelfActionKind.Torture || rng.Next(100) < 5)
             .Where(c => c is not ShootPoint cloud || Pays(state, model, Rules.Core.TurnSequence.CloudHits(state, model.Id, cloud.Weapon)))

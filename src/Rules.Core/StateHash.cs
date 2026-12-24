@@ -81,6 +81,14 @@ public static class StateHash
         {
             Line(sb, "called", called.Value);
         }
+        if (state.CalledNow)
+        {
+            Line(sb, "calledNow", "1");
+        }
+        if (state.Together is { } together)
+        {
+            Line(sb, "together", together.Value);
+        }
         if (state.Boost is { } boost)
         {
             Line(sb, "boost", $"{boost.Model.Value}:{boost.What}");

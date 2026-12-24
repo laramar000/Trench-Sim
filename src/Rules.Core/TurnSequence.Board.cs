@@ -1483,6 +1483,11 @@ public static partial class TurnSequence
                         : progress.SelfAction == SelfActionKind.Mend ? Math.Min((dice.RollD6() + 1) / 2, s.FindModel(progress.Target!.Value)!.Markers)
                         : progress.SelfAction == SelfActionKind.Arise ? Math.Min((dice.RollD6() + 1) / 2, RiteRules.Removable(s, actor, s.FindModel(progress.Target!.Value)!)) : 0,
                 });
+                // Rules 1.1 (U225): a heard Voice of God ends the activation.
+                if (helped && progress.SelfAction == SelfActionKind.VoiceOfGod)
+                {
+                    run.Emit(new ActivationEnded(progress.Actor, ActivationEndReason.Spell));
+                }
                 if (run.State.MustEndActivation)
                 {
                     EndForRisky(run, progress.Actor);

@@ -49,6 +49,16 @@ public enum Gear : long
     // Explosive Charges: planted in a terrain piece after deployment. Wall-Shard Kalkan: pushes an enemy its bearer Moves into.
     Charges = 1L << 13,
     Kalkan = 1L << 14,
+
+    // An Ammunition Sacrament's gift (ModelState.GearOn), until the model's next activation ends: +1 DICE to its Ranged Attacks, or BLAST
+    // 2" and SHRAPNEL, or +1 INJURY DICE.
+    SacramentHit = 1L << 15,
+    SacramentBurst = 1L << 16,
+    SacramentWound = 1L << 17,
+
+    // A Goetic Portal's questions: where the model reappears, then where an enemy it takes with it does.
+    Portal = 1L << 18,
+    PortalPull = 1L << 19,
 }
 
 // A Success Roll a piece of battlekit makes Model take: By, the model with the piece.

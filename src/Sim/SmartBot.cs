@@ -329,6 +329,9 @@ public sealed class SmartBot
             // Once a match: kept for when it brings something into reach, until the match is half over.
             case UseRite { Rite: Rites.WindAmulet }:
                 return 2 * state.Turn > state.FinalTurn ? 0.04 : -0.06;
+            // Only a friend is told to go at once.
+            case TakeSelfAction { Action: SelfActionKind.VoiceOfGod, Target: { } told } when state.FindModel(told)!.Seat != model.Seat:
+                return -1;
             // Weighed with the Dash it is for (Engine).
             case UseRite { Rite: Rites.DieselEngine }:
                 return -1;

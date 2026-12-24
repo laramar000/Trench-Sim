@@ -77,6 +77,10 @@ internal static class TurnRules
         {
             return null;
         }
+        if (state is { CalledNow: true, Called: { } now } && state.FindModel(now) is { } named && CanActivate(named))
+        {
+            return named.Seat;
+        }
         if (state.LastActivator is not { } last)
         {
             if (state.FirstActivator is not { } first)

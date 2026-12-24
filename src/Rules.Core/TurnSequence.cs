@@ -571,7 +571,7 @@ public static partial class TurnSequence
         }
         return model.ActivatedThisTurn
             ? new(ReasonCode.ModelAlreadyActivated, "That model has already activated this turn.", RefActivation)
-            : TurnRules.MayActivate(state, model) ? null : new(ReasonCode.NotACandidate, $"Hold Your Fire!: {state.Called} must activate next.", RiteRules.Ref);
+            : TurnRules.MayActivate(state, model) ? null : new(ReasonCode.NotACandidate, $"{state.Called} must activate next.", RiteRules.Ref);
     }
 
     // Rules 1.1 (U153): what a commanded Chain Fiend's player may send: the commanded ACTION by the Fiend, or EndActivation
