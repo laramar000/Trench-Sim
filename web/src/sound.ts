@@ -202,11 +202,29 @@ const shot = (crack: number, body: number, thump: number, length: number, loud: 
   s.tone(out, at, { hz: vary(thump), to: thump * 0.35, gain: 0.6 * loud, decay: length * 0.6 });
 };
 
+/** Metal on metal, small: a bolt, a catch. */
+const clack = (s: Sounds, at: number, out: AudioNode, hz: number, gain: number): void => {
+  s.noise(out, at, { filter: 'bandpass', hz: vary(hz), q: 5, gain, decay: 0.035 });
+  s.noise(out, at, { filter: 'bandpass', hz: vary(hz * 0.6), q: 4, gain: gain * 0.6, at: 0.03, decay: 0.03 });
+};
+
 const EFFECTS: Record<string, Voice> = {
   pistol: shot(2600, 3200, 210, 0.11, 0.55),
   rifle: shot(1800, 2600, 160, 0.28, 0.75),
   heavy: shot(1100, 1700, 110, 0.45, 1),
   cannon: shot(700, 1100, 80, 0.8, 1.1),
+  // Three rounds as fast as the figure lets them off (weapons.ts: gap, at the pace of the flash's length).
+  burst: (s, at, out, seconds) => { for (let i = 0; i < 3; i++) EFFECTS.round(s, at + i * seconds * 0.625, out, 0); },
+  round: shot(2000, 2400, 170, 0.12, 0.65),
+  shotgun: shot(1200, 1500, 95, 0.4, 0.95),
+  launcher: (s, at, out) => {
+    s.tone(out, at, { hz: vary(150), to: 55, gain: 0.8, decay: 0.16 });
+    s.noise(out, at, { filter: 'lowpass', hz: 900, to: 200, gain: 0.5, decay: 0.2, reverb: 0.4 });
+    s.noise(out, at, { filter: 'bandpass', hz: 1400, to: 500, q: 1.5, gain: 0.16, at: 0.03, attack: 0.03, decay: 0.3 });
+  },
+  // Opened, a round pressed in, shut (on the frames of the loading, clips/shoot.ts); the stock settled to aim.
+  load: (s, at, out, seconds) => { for (const [when, hz, gain] of [[0.2, 2300, 0.2], [0.72, 1500, 0.22], [0.9, 2800, 0.28]]) clack(s, at + when * seconds, out, hz, gain); },
+  ready: (s, at, out, seconds) => clack(s, at + 0.35 * seconds, out, 1700, 0.12),
   swing: (s, at, out) => s.noise(out, at, { filter: 'bandpass', hz: vary(500), to: 2400, q: 2.5, gain: 0.22, attack: 0.05, decay: 0.1 }),
   blade: (s, at, out) => {
     for (const hz of [1870, 2960, 4420]) s.tone(out, at, { hz: vary(hz), gain: 0.09, decay: 0.16, type: 'triangle', reverb: 0.3 });

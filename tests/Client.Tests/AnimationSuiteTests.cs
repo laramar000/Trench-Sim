@@ -33,7 +33,7 @@ public class AnimationSuiteTests
 
     [Theory]
     [InlineData(ActionStyle.Aim, BeatKind.Brace, Choreography.BraceSeconds)]
-    [InlineData(ActionStyle.Reload, BeatKind.Brace, Choreography.BraceSeconds)]
+    [InlineData(ActionStyle.Reload, BeatKind.Brace, Choreography.ReloadSeconds)]
     [InlineData(ActionStyle.Fortify, BeatKind.DigIn, Choreography.DigInSeconds)]
     [InlineData(ActionStyle.Rally, BeatKind.Rally, Choreography.RallySeconds)]
     public void AnActionOnItselfPlaysItsGestureWithItsLine(ActionStyle style, BeatKind kind, double seconds)

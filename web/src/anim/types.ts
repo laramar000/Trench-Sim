@@ -21,6 +21,8 @@ export interface Live extends BeatIn {
   t0: number; t1: number; spawned: boolean; fx: THREE.Object3D | null;
   /** Where something flung or thrown left the hand. */
   origin?: THREE.Vector3;
+  /** Where a shot ends. */
+  goal?: THREE.Vector3;
 }
 
 /** One drawn model: its group sits at the model's place; the pivot carries its facing, the copy its lying pose. A redraw makes

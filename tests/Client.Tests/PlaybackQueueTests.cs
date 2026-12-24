@@ -37,9 +37,10 @@ public class PlaybackQueueTests
         // Animation suite (2026-11-25): and the shooter's recoil as it fires.
         Assert.Equal([BeatKind.Turn, BeatKind.Recoil, BeatKind.Flinch], moves.Select(m => m.Kind));
         Assert.Equal((A, (ModelId?)B, 100.0), (moves[0].Model, moves[0].Other, moves[0].Start));
-        Assert.Equal((A, 100 + Choreography.TurnSeconds), (moves[1].Model, moves[1].Start));
+        Assert.Equal(A, moves[1].Model);
+        Assert.Equal(100 + Choreography.TurnSeconds + Choreography.SteadySeconds, moves[1].Start, 9);
         var flinch = moves[2];
-        var fire = 100 + Choreography.TurnSeconds;
+        var fire = 100 + Choreography.TurnSeconds + Choreography.SteadySeconds;
         Assert.Equal((B, (ModelId?)A), (flinch.Model, flinch.Other));
         Assert.Equal(fire + Choreography.ImpactAt, flinch.Start, 9);
         var taken = new List<PlaybackQueue.Item>();
@@ -88,7 +89,7 @@ public class PlaybackQueueTests
         Assert.Equal(10 + Choreography.GlideMaxSeconds, start, 9);
         Assert.Equal(start, moves[2].Start, 9);
         Assert.Equal(BeatKind.Recoil, moves[3].Kind);
-        Assert.Equal(start + Choreography.TurnSeconds + Choreography.ImpactAt, moves[4].Start, 9);
+        Assert.Equal(start + Choreography.TurnSeconds + Choreography.SteadySeconds + Choreography.ImpactAt, moves[4].Start, 9);
         var taken = new List<PlaybackQueue.Item>();
         queue.TakeDue(start - 0.001, taken);
         Assert.Equal(["line 1"], taken.Select(Describe));

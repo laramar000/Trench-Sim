@@ -149,8 +149,8 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
         };
     }
     public const double FlashSeconds = 0.08;
-    public const double TracerDelay = 0.04;
-    public const double TracerSeconds = 0.12;
+    public const double TracerDelay = 0.01;
+    public const double TracerSeconds = 0.07;
     public const double ImpactAt = TracerDelay + TracerSeconds;
     public const double HitPuffSeconds = 0.7;
     public const double DirtPuffSeconds = 0.9;
@@ -163,6 +163,10 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
     // already faces that target in this update); a blow lands at the peak of the lunge; a charge glides faster with the
     // charger leaning in, and one that reaches drives into contact with an impact and a flinch.
     public const double TurnSeconds = 0.15;
+
+    // Animation suite, ranged: after the turn a model steadies its aim (or draws back to throw) before the first shot at a
+    // target.
+    public const double SteadySeconds = 0.2;
     public const double LungeSeconds = 0.25;
     public const double LungePeak = 0.12;
     public const double StrikeSeconds = 0.15;
@@ -216,6 +220,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
         return beat.Size >= 1 ? (HitPower)Math.Clamp((int)beat.Size - 1, 0, 3) : HitPower.Firm;
     }
     public const double BraceSeconds = 0.5;
+    public const double ReloadSeconds = 0.7;
     public const double DigInSeconds = 0.7;
     public const double RallySeconds = 0.6;
     public const double ReachSeconds = 0.55;
@@ -362,6 +367,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                         ActionStyle.Rally => (BeatKind.Rally, RallySeconds),
                         ActionStyle.Treat when act.Target is { } tended && tended != act.Model => (BeatKind.Reach, ReachSeconds),
                         ActionStyle.Treat => (BeatKind.Brace, BraceSeconds),
+                        ActionStyle.Reload => (BeatKind.Brace, ReloadSeconds),
                         _ => (BeatKind.Brace, BraceSeconds),
                     };
                     beats.Add(new(line.Seq, kind, go, seconds, act.Model, act.Target is { } other && other != act.Model ? other : null, true));
@@ -385,7 +391,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 // Stage A4: an attack at a point: the attacker turns to it, then fires (flash and tracer) or throws.
                 if (line.Fx.Aim is { } aim)
                 {
-                    var fire = t + TurnSeconds;
+                    var fire = t + TurnSeconds + SteadySeconds;
                     beats.Add(new(line.Seq, BeatKind.Turn, t, TurnSeconds, aim.Attacker, Hit: aim.Hit, At: aim.At));
                     double down;
                     if (line.Fx.Thrown)
@@ -468,6 +474,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
             var hit = puff.Kind == EffectKind.HitPuff;
             var attacker = flash?.At ?? line.Models?.FirstOrDefault(m => m != puff.At);
             var strikeAt = attacker is { } a ? Turn(line.Seq, a, puff.At, t, hit) : t;
+            strikeAt += flash is not null && strikeAt > t ? SteadySeconds : 0;
             double landed;
             if (flash is not null && line.Fx.Thrown)
             {

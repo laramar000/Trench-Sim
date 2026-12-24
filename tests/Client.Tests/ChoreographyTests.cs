@@ -270,10 +270,10 @@ public class ChoreographyTests
         var plan = Choreography.Of([shot, move], _ => null);
         Assert.Empty(plan.Beats);
         Assert.Equal([0.0, 0.0], plan.Lines.Select(c => c.At));
-        // Live, the same shot plays (the shooter turns first), and the move of a model drawn at (0, 0) waits for the hit's pause.
+        // Live, the same shot plays (the shooter turns and steadies first), and the move of a model drawn at (0, 0) waits for the hit's pause.
         var live = Choreography.Of([shot with { Replayed = false }, move], id => id == a ? new TablePoint(0, 0) : null);
         var glide = live.Beats.Single(x => x.Kind == BeatKind.Glide);
-        Assert.Equal(Choreography.TurnSeconds + Choreography.ImpactAt + Choreography.AfterImpact, glide.Start, 9);
+        Assert.Equal(Choreography.TurnSeconds + Choreography.SteadySeconds + Choreography.ImpactAt + Choreography.AfterImpact, glide.Start, 9);
         Assert.Equal(Choreography.GlideMaxSeconds, glide.Seconds, 9);
     }
 

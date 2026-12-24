@@ -23,7 +23,7 @@ const SETTLE = 0.13, seconds = (inches: number, act = 'Move') => (act === 'Climb
 const turn = (start: number, to: { x: number; y: number } | null = null): BeatIn => ({ ...base, kind: 'Turn', start, seconds: 0.15, other: to ? null : 'b', at: to });
 const shot = (start: number, hit = true, size = 2): BeatIn[] => [
   { ...base, kind: 'MuzzleFlash', start, seconds: 0.08, hit, size }, { ...base, kind: 'Recoil', start, seconds: 0.18, hit, size: 0 },
-  { ...base, kind: 'Tracer', start: start + 0.04, seconds: 0.12, hit },
+  { ...base, kind: 'Tracer', start: start + 0.01, seconds: 0.07, hit },
 ];
 // What b does to a: the attack is b's, the reaction a's.
 const hurt = (kind: string, start: number, length: number, size: number): BeatIn => ({ ...base, kind, start, seconds: length, size });
@@ -47,7 +47,7 @@ const charge = (inches: number, reached = true): Staged => {
     ...(reached ? [{ ...base, kind: 'Lunge', start: 0.15 + s, seconds: 0.25 }, { ...base, kind: 'Impact', start: 0.27 + s, seconds: 0.5, model: 'b', other: 'a' }, { ...base, kind: 'Flinch', start: 0.27 + s, seconds: 0.2, model: 'b', other: 'a' }] : [])], length: s + 0.7 };
 };
 
-const fired = (weapon: string, hit: boolean): Staged => ({ b: { y: 5 }, length: 1.3, beats: [turn(0), ...shot(0.35, hit), { ...base, kind: hit ? 'HitPuff' : 'DirtPuff', start: 0.51, seconds: hit ? 0.7 : 0.9, model: 'b', other: 'a', hit }].map((x) => ({ ...x, weapon })) });
+const fired = (weapon: string, hit: boolean): Staged => ({ b: { y: 5 }, length: 1.3, beats: [turn(0), ...shot(0.35, hit), { ...base, kind: hit ? 'HitPuff' : 'DirtPuff', start: 0.43, seconds: hit ? 0.7 : 0.9, model: 'b', other: 'a', hit }].map((x) => ({ ...x, weapon })) });
 
 export const SCENES: Record<string, () => Staged> = {
   idle: () => ({ b: { y: 60 }, beats: [], length: 16 }),

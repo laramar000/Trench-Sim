@@ -111,7 +111,7 @@ export class Mover {
   }
 
   /** The hand that throws, now, in the world. */
-  hand(side: Side = lobSide(this.b)): THREE.Vector3 { const j = side === 0 ? J.HandL : J.HandR; return this.rig.carried(j, this.R(j)); }
+  hand(side: Side = lobSide(this.b)): THREE.Vector3 { return this.pointing(side).at; }   // (at the end of its forearm: a hand's own bone may be off with what it holds)
 
   /** Where what it flings leaves from, now, in the world: the hand, the tip of what it holds, a maw or a shrine. */
   source(): THREE.Vector3 {
@@ -162,6 +162,8 @@ export class Mover {
       const dir = way.clone().normalize(), swing = arc(restWay, way);
       // The elbow or knee keeps to the side it bends at rest, carried round with the limb.
       const bend = re.clone().sub(ra).applyQuaternion(base).applyQuaternion(swing);
+      const wide = p.loose?.[a === J.ShoulderL ? 0 : 1].out ?? 0;
+      if (wide > 0) bend.normalize().lerp(V(a === J.ShoulderL ? 0.8 : -0.8, -0.6, -0.1).applyQuaternion(base), wide);
       bend.addScaledVector(dir, -bend.dot(dir));
       if (bend.lengthSq() < 1e-6) { bend.set(0, 0, h === J.FootL || h === J.FootR ? 1 : -1).addScaledVector(dir, h === J.FootL || h === J.FootR ? -dir.z : dir.z); }
       bend.normalize();
@@ -177,7 +179,7 @@ export class Mover {
       const l = p.loose[i], hip = R(i === 0 ? J.HipL : J.HipR), pouch = byHip(V(hip.x * 1.25, hip.y + this.build.leg * 0.14, hip.z + this.build.leg * 0.2));
       at[i].lerp(from[across(i)], l.to).lerp(pouch, l.belt).add(l.p);
     }
-    const kept = (i: Side) => (p.loose && !b.bare ? from[i] : null);
+    const kept = (i: Side) => (p.loose && !b.bare && (b.two || i === lead) ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
     const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;
     const item = (i: Side) => (b.bare ? null : held[i]);

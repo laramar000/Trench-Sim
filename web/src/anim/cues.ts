@@ -1,4 +1,5 @@
 import type { BeatIn } from './types';
+import { weaponOf } from './weapons';
 
 // What a beat sounds like and how hard it is felt, on the same clock as the figures: a sound or a jolt comes on the frame a
 // blow lands or a shell bursts, never with the wind-up. sound.ts makes the noises, shake.ts moves the camera.
@@ -9,20 +10,21 @@ export interface Planned { at: number; sound: string; seconds: number }
 const weight = (b: Pick<BeatIn, 'size'>) => (b.size >= 1 ? b.size - 1 : 1);
 const SHOTS = ['pistol', 'rifle', 'heavy', 'cannon'];
 
-/** The sounds of an update's beats, in order. The weight of a shot or a blow is the engine's hit power (size - 1; 0 unknown). */
+/** The sounds of an update's beats, in order. A shot sounds like the class of its weapon; else the weight of a shot or a blow is the engine's hit power (size - 1; 0 unknown). */
 export function soundsFor(beats: BeatIn[], k: number): Planned[] {
   const flames = new Set(beats.filter((b) => b.kind === 'Flame').map((b) => `${b.model}@${b.start}`));
   const blows = new Set(beats.filter((b) => b.kind === 'Strike').map((b) => b.start.toFixed(3)));
   const out: Planned[] = [];
   const noise = (b: BeatIn): string | null => {
     switch (b.kind) {
-      case 'MuzzleFlash': return flames.has(`${b.model}@${b.start}`) ? null : SHOTS[Math.min(3, weight(b))];
+      case 'MuzzleFlash': return flames.has(`${b.model}@${b.start}`) ? null : b.weapon ? weaponOf(b.weapon).sound : SHOTS[Math.min(3, weight(b))];
       case 'Flame': return 'flame';
+      case 'Brace': return b.act === 'Reload' ? 'load' : b.act === 'Aim' ? 'ready' : null;
       case 'Lunge': case 'Lob': return 'swing';
       case 'Strike': return !b.hit ? 'parry' : weight(b) >= 2 ? 'club' : 'blade';
       case 'Impact': return 'club';
-      case 'HitPuff': return blows.has(b.start.toFixed(3)) ? null : 'flesh';
-      case 'DirtPuff': return blows.has(b.start.toFixed(3)) ? null : 'ricochet';
+      case 'HitPuff': if (b.weapon === 'Flamethrower' || b.weapon === 'Grenade' || b.weapon === 'Launcher') return null; return blows.has(b.start.toFixed(3)) ? null : 'flesh';
+      case 'DirtPuff': if (b.weapon === 'Flamethrower' || b.weapon === 'Grenade' || b.weapon === 'Launcher') return null; return blows.has(b.start.toFixed(3)) ? null : 'ricochet';
       case 'Explosion': case 'MineBlast': case 'MartyrBlast': return 'blast';
       case 'Glide': return 'steps';
       case 'Fall': return 'fall';

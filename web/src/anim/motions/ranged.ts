@@ -1,6 +1,6 @@
 import { low, toward, type Frame, type Motion, type Playing, type Stage } from '../motion';
 import { clamp01, smooth } from '../maths';
-import { fire, hurl, reloading, shoot as sent, sight, snapshot } from '../clips/shoot';
+import { filled, fire, hurl, reloading, shoot as sent, sight, snapshot } from '../clips/shoot';
 import { aimSide } from '../clips/build';
 import { jolt, sidearm, weaponOf } from '../weapons';
 
@@ -81,5 +81,9 @@ export const aim: Motion = {
 export const reload: Motion = {
   layer: 'act', times: { full: 0.7, land: 1, lead: 0.7, tail: 0.35 },
   whole(f, m, stage) { level(f, m, stage, f.unit.rig?.mover.gun ? lasting(m, f.t) : 0); },
-  lay: (m, f) => (under, body) => (body.gun ? reloading(under, body.build, body.clip('load'), clamp01((f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6)), (f.t - m.hit) / Math.max(m.t1 - m.hit, 1e-6), low(f)) : under),
+  lay: (m, f) => (under, body) => {
+    const q = clamp01((f.t - m.t0) / Math.max(m.hit - m.t0, 1e-6)), y = (f.t - m.hit) / Math.max(m.t1 - m.hit, 1e-6);
+    if (body.gun) return reloading(under, body.build, body.clip('load'), q, y, low(f));
+    return sidearm(body.build.b, m.beat.weapon) !== null ? filled(under, body.clip('draw'), q, y, low(f)) : under;
+  },
 };

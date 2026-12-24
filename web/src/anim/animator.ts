@@ -33,7 +33,7 @@ export class Animator {
   stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0, falls: 0, walks: 0 };
 
   constructor(stage: THREE.Scene, private readonly now: () => number = () => performance.now() / 1000) {
-    this.effects = new Effects(stage, { unit: (id) => this.unit(id), aimed: (id) => !!this.performers.get(id)?.aimed(this.now()), live: () => this.live, now: () => this.now(), timeScale: () => this.timeScale });
+    this.effects = new Effects(stage, { unit: (id) => this.unit(id), units: () => this.units.values(), aimed: (id) => !!this.performers.get(id)?.aimed(this.now()), live: () => this.live, now: () => this.now(), timeScale: () => this.timeScale });
   }
 
   /** How much longer than the engine's plan everything plays (Full is slowed so each step can be followed; Fast is as planned). */

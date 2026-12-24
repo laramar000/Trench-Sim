@@ -20,7 +20,7 @@ function atlas(): THREE.DataTexture {
         const r = Math.hypot(u, v), dither = (x + y) % 2 ? 0.08 : -0.08, noise = roll();
         let alpha = 0, shade = 1;
         if (cell === PUFF) {
-          const lumps = 0.16 * Math.sin(Math.atan2(v, u) * 5 + 1) + (noise - 0.5) * 0.25;
+          const turn = Math.atan2(v, u), lumps = 0.09 * Math.sin(turn * 2 + 1) + 0.07 * Math.sin(turn * 5 + 2.3) + (noise - 0.5) * 0.25;
           alpha = r < 0.55 + lumps ? 1 : r < 0.8 + lumps + dither ? 0.55 : 0;
           shade = 0.82 + 0.18 * Math.max(0, -v - u * 0.4) + (noise - 0.5) * 0.3; // lit from above
         } else if (cell === FLAME) {
@@ -217,6 +217,41 @@ const RECIPES = {
   ] },
   rolling: { additive: false, sprays: [
     { n: 18, cell: PUFF, colours: SMOKE, alpha: 0.34, size: [0.4, 0.7], grow: 1.9, birth: [0.04, 0.22], life: [0.55, 0.78], speed: [0.2, 1.3], up: [0.5, 2], drag: 2.2, spread: [0.4, 0.2, 0.4] },
+  ] },
+  // Guns: +z is the way the barrel points, or the way out of what is struck.
+  shotSparks: { additive: true, sprays: [
+    { n: 9, cell: CHIP, colours: HOT, alpha: 1, size: [0.018, 0.034], grow: 0.4, life: [0.35, 0.9], speed: [0.1, 0.7], up: [-0.3, 0.6], along: [0, 0, 2.6], gravity: 3, drag: 2 },
+  ] },
+  shotSmoke: { additive: false, sprays: [
+    { n: 5, cell: PUFF, colours: [0xb0a898, 0x958c80], alpha: 0.4, size: [0.07, 0.12], grow: 2.6, life: [0.3, 0.55], speed: [0.02, 0.16], up: [0.03, 0.2], along: [0, 0, 1.9], drag: 4.5, spread: [0.05, 0.04, 0.16] },
+    { n: 6, cell: PUFF, colours: [0x9c9488, 0x7c756a], alpha: 0.26, size: [0.09, 0.15], grow: 2.8, birth: [0.03, 0.2], life: [0.55, 0.8], speed: [0.03, 0.18], up: [0.12, 0.34], along: [0, 0, 0.7], drag: 2, spread: [0.04, 0.05, 0.1] },
+  ] },
+  shellTrail: { additive: false, sprays: [
+    { n: 26, cell: PUFF, colours: [0xa29a8c, 0x7a7266], alpha: 0.34, size: [0.07, 0.12], grow: 2.4, birth: [0, 0.8], life: [0.2, 0.4], speed: [0, 0.12], up: [0, 0.2], along: [0, 0, -3.4] },
+  ] },
+  // A bullet into mud: a thin spout, clods that fall back, a low ring of dust.
+  spout: { additive: false, sprays: [
+    { n: 9, cell: PUFF, colours: DIRT, alpha: 0.6, size: [0.07, 0.12], grow: 2, life: [0.4, 0.7], speed: [0.02, 0.2], up: [1.2, 3], drag: 3.2, floor: 0 },
+    { n: 16, cell: CHIP, colours: DIRT, alpha: 0.95, size: [0.025, 0.06], grow: 0.9, life: [0.5, 0.95], speed: [0.15, 0.8], up: [1, 2.9], gravity: 6, floor: 0 },
+    { n: 6, cell: PUFF, colours: DUST, alpha: 0.3, size: [0.12, 0.18], grow: 2.2, birth: [0, 0.08], life: [0.6, 0.9], speed: [0.3, 0.6], up: [0.02, 0.15], drag: 2.4 },
+  ] },
+  // Into a wall or a parapet: dust and splinters thrown back out of it.
+  chips: { additive: false, sprays: [
+    { n: 7, cell: PUFF, colours: DUST, alpha: 0.42, size: [0.08, 0.13], grow: 2.6, life: [0.45, 0.85], speed: [0.05, 0.3], up: [-0.05, 0.3], along: [0, 0, 0.9], drag: 2.4 },
+    { n: 14, cell: CHIP, colours: [0x8a8276, 0x5a5248, 0x6e5a40], alpha: 0.95, size: [0.02, 0.055], grow: 0.9, life: [0.4, 0.9], speed: [0.2, 0.9], up: [0, 1.3], along: [0, 0, 1.1], gravity: 5 },
+  ] },
+  glance: { additive: true, sprays: [
+    { n: 7, cell: CHIP, colours: HOT, alpha: 1, size: [0.015, 0.03], grow: 0.4, life: [0.25, 0.7], speed: [0.3, 1.4], up: [0, 1.4], along: [0, 0, 1], gravity: 5 },
+  ] },
+  // A bullet or a pellet through one: drops thrown on the way it went, and a breath of mist.
+  wounding: { additive: false, sprays: [
+    { n: 18, cell: CHIP, colours: [0x8e1616, 0x5c0c0c, 0xa82420], alpha: 0.85, size: [0.022, 0.055], grow: 0.8, life: [0.45, 0.9], speed: [0.05, 0.55], up: [-0.1, 1], along: [0, 0, 1.3], gravity: 4.5 },
+    { n: 4, cell: PUFF, colours: [0x7a1616], alpha: 0.32, size: [0.09, 0.14], grow: 2, life: [0.3, 0.55], speed: [0.03, 0.15], along: [0, 0, 0.7], drag: 2.5 },
+  ] },
+  // Where a jet of flame ends: it breaks and licks up, and leaves greasy smoke.
+  lick: { additive: true, sprays: [
+    { n: 34, cell: FLAME, colours: FIRE, alpha: 0.6, size: [0.16, 0.32], grow: 0.4, birth: [0, 0.45], life: [0.25, 0.45], speed: [0.2, 0.9], up: [0.6, 2.2], spread: [0.5, 0.3, 0.5] },
+    { n: 10, cell: CHIP, colours: HOT, alpha: 0.9, size: [0.02, 0.04], grow: 0.5, birth: [0, 0.6], life: [0.3, 0.4], speed: [0.2, 0.9], up: [1, 3] },
   ] },
 } satisfies Record<string, Recipe>;
 

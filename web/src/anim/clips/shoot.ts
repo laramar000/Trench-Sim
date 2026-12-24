@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { V, clamp01, smooth, turn, RAD } from '../maths';
-import { across, mix, out, play, rest, type Clip, type Pose, type Side } from '../pose';
+import { across, mix, out, play, rest, type Clip, type Loose, type Pose, type Side } from '../pose';
 import { jolt, type Weapon } from '../weapons';
 import { cast } from './cast';
 import { aimSide, key, keys, lobSide, type Build, type Key, type Timed } from './build';
@@ -23,10 +23,12 @@ const parts = (x: number, y = 0): Parts => ({
 function bent(p: Pose, rise: number, yaw = 0, nod = 0): Pose {
   return { ...p, hipQ: turn(-rise / RAD * 0.15).multiply(p.hipQ), chestQ: turn(-rise / RAD * 0.85 + nod, yaw).multiply(p.chestQ) };
 }
-const loose = (p: Pose, side: Side, by: Partial<{ p: THREE.Vector3; belt: number; to: number }>): Pose => {
-  const none = () => ({ p: V(), belt: 0, to: 0 }), all = p.loose ?? [none(), none()];
+const loose = (p: Pose, side: Side, by: Partial<Loose>): Pose => {
+  const none = () => ({ p: V(), belt: 0, to: 0, out: 0 }), all = p.loose ?? [none(), none()];
   return { ...p, loose: [0, 1].map((i) => (i === side ? { ...all[i], ...by } : all[i])) as NonNullable<Pose['loose']> };
 };
+/** The arm that holds the grip keeps its elbow out from the ribs. */
+const elbowed = (clip: Clip, side: Side): Clip => clip.map(({ at, pose }) => ({ at, pose: loose(pose, side, { out: 0.8 }) }));
 /** The hand that works the bolt: up from the grip, back with it, forward and down again (q 0..1). */
 function bolt(arm: number, way: THREE.Vector3, q: number): THREE.Vector3 {
   const up = smooth(q / 0.2) * (1 - smooth((q - 0.8) / 0.2)), back = smooth((q - 0.18) / 0.27) * (1 - smooth((q - 0.52) / 0.28));
@@ -73,7 +75,8 @@ export function reloading(under: Pose, build: Build, clip: Clip, q: number, y: n
   const push = Math.sin(Math.PI * clamp01((q - 0.66) / 0.14)), shut = Math.sin(Math.PI * clamp01((q - 0.84) / 0.12)), open = Math.sin(Math.PI * clamp01((q - 0.17) / 0.12));
   let pose = mix(clip[0].pose, clip[1].pose, Math.max(push, shut * 0.8, open * 0.6));
   const belt = smooth((q - 0.26) / 0.14) * (1 - smooth((q - 0.46) / 0.14)), to = smooth((q - 0.44) / 0.18) * (1 - smooth((q - 0.82) / 0.13));
-  pose = loose(pose, off, { belt, to: build.b.two ? to * 0.8 : to, p: V(out(side) * -0.03 * to, arm * ((build.b.two ? 0.12 : -0.1) - 0.1 * push) * to, arm * 0.1 * to) });
+  // A hand with a blade, a book or a shield in it stays where it is.
+  if (build.b.two || !build.axis[off] && !build.b.guard) pose = loose(pose, off, { belt, to: build.b.two ? to * 0.8 : to, p: V(out(side) * -0.03 * to, arm * ((build.b.two ? 0.12 : -0.1) - 0.1 * push) * to, arm * 0.1 * to) });
   if (long) pose = loose(pose, side, { p: bolt(arm, way, q < 0.5 ? clamp01((q - 0.12) / 0.2) * 0.5 : 0.5 + clamp01((q - 0.8) / 0.14) * 0.5) });
   return parted(under, pose, parts(q / 0.2, y), low);
 }
@@ -90,7 +93,7 @@ export function aimed(build: Build): Clip {
   const { b } = build, side = aimSide(b), o = out(side), arm = build.arm[side], shot = b.shot ?? 'cast', axis = build.axis[side];
   if (shot === 'none' || shot === 'cast') return cast(build);
   const fwd = V(0, 0.02, 1);
-  const looking = (made: Clip, aim: THREE.Quaternion, kicked: THREE.Quaternion): Clip => { made[0].pose.headQ.copy(aim); made[1].pose.headQ.copy(kicked); return made; };
+  const looking = (made: Clip, aim: THREE.Quaternion, kicked: THREE.Quaternion): Clip => { made[0].pose.headQ.copy(aim); made[1].pose.headQ.copy(kicked); return elbowed(made, side); };
   if (shot === 'shoulder') {
     // The butt to the shoulder: the shoulder turned back, the off hand out along the barrel, the cheek to the stock.
     const z = Math.min(0.72, Math.max(0.42, (0.03 - (axis?.back ?? -0.15)) / arm)), hold = V(-0.24, -0.02, z);
@@ -103,16 +106,22 @@ export function aimed(build: Build): Clip {
       turn(-3, -o * 16), turn(4, -o * 18));
   }
   // One arm out straight: a pistol levelled, that shoulder leading.
-  return looking(keys(build, [key(turn(4, -o * 14), turn(1, -o * 6), V(0, -0.012, 0.022), V(-0.16, 0.02, 0.93), fwd, 0), key(turn(-5, -o * 4), turn(-1, -o * 4), V(0, 0, -0.015), V(-0.12, 0.26, 0.74), V(0, 0.62, 1), 1)], side),
+  return looking(keys(build, [key(turn(4, -o * 14), turn(1, -o * 6), V(0, -0.012, 0.022), V(-0.2, 0.1, 0.93), fwd, 0), key(turn(-5, -o * 4), turn(-1, -o * 4), V(0, 0, -0.015), V(-0.12, 0.26, 0.74), V(0, 0.62, 1), 1)], side),
     turn(0, o * 14), turn(4, o * 8));
 }
 
 /** A small gun drawn by the free hand: at the belt (0), levelled (1), kicked up (2). */
 export function drawn(build: Build): Clip {
   const side = lobSide(build.b), o = out(side);
-  const made = keys(build, [key(turn(8, o * 14), turn(0, o * 5), V(0, -0.015, 0), V(0.12, -0.95, 0.05), null, 0), key(turn(4, -o * 16), turn(1, -o * 7), V(0, -0.012, 0.025), V(-0.14, 0.04, 0.95), null, 1), key(turn(-5, -o * 6), turn(-1, -o * 5), V(0, 0, -0.015), V(-0.1, 0.32, 0.78), null, 2)], side, true);
+  const made = keys(build, [key(turn(8, o * 14), turn(0, o * 5), V(0, -0.015, 0), V(0.12, -0.95, 0.05), null, 0), key(turn(4, -o * 16), turn(1, -o * 7), V(0, -0.012, 0.025), V(-0.14, -0.08, 0.99), null, 1), key(turn(-5, -o * 6), turn(-1, -o * 5), V(0, 0, -0.015), V(-0.12, 0.12, 0.92), null, 2)], side, true);
   made[0].pose.headQ.copy(turn(-2, -o * 8)); made[1].pose.headQ.copy(turn(-2, o * 16)); made[2].pose.headQ.copy(turn(4, o * 10));
   return made;
+}
+/** A small gun drawn, held up before the eyes and loaded, and put away (q 0..1; y: after). */
+export function filled(under: Pose, clip: Clip, q: number, y: number, low: number): Pose {
+  const up = smooth((q - 0.2) / 0.22) * (1 - smooth(y / 0.55)), push = Math.sin(Math.PI * clamp01((q - 0.64) / 0.14)) + 0.7 * Math.sin(Math.PI * clamp01((q - 0.84) / 0.12));
+  const w = smooth(q / 0.2) * (1 - smooth((y - 0.5) / 0.5)), pose = play(clip, up * (0.52 - 0.1 * push));
+  return parted(under, { ...pose, headQ: turn(16 * up + 3 * push).multiply(pose.headQ) }, { eyes: w, hips: w, chest: w, hands: w }, low);
 }
 /** Drawn, fired and put away. */
 export function snapshot(under: Pose, clip: Clip, a: Timed, t: number, low: number, s: Shot): Pose {
@@ -126,10 +135,10 @@ export function snapshot(under: Pose, clip: Clip, a: Timed, t: number, low: numb
 export function load(build: Build): Clip {
   const { b } = build, side = aimSide(b), o = out(side), shot = b.shot ?? 'cast';
   if (shot === 'none' || shot === 'cast') return [{ at: 0, pose: rest() }];
-  const [reach, dir, look] = shot === 'arm' ? [V(-0.3, -0.35, 0.52), V(-0.35, 0.8, 0.6), turn(20, o * 6)] : shot === 'hip' ? [V(-0.05, -0.55, 0.36), V(-0.12, 0.16, 1), turn(16, o * 12)] : [V(-0.05, -0.55, 0.4), V(-0.45, 0.5, 0.75), turn(24, o * 12)];
+  const [reach, dir, look] = shot === 'arm' ? [V(-0.2, -0.2, 0.55), V(-0.3, 0.75, 0.7), turn(20, o * 6)] : shot === 'hip' ? [V(-0.05, -0.55, 0.36), V(-0.12, 0.16, 1), turn(16, o * 12)] : [V(-0.05, -0.55, 0.4), V(-0.45, 0.5, 0.75), turn(24, o * 12)];
   const made = keys(build, [key(turn(7, o * 8), turn(2, o * 4), V(0, -0.02, 0), reach, dir, 0), key(turn(10, o * 11), turn(3, o * 5), V(0, -0.028, 0.005), V(reach.x, reach.y - 0.07, reach.z - 0.02), V(dir.x, dir.y - 0.08, dir.z), 1)], side);
   for (const m of made) m.pose.headQ.copy(look);
-  return made;
+  return elbowed(made, side);
 }
 
 // A grenade: the off hand takes it from the belt (-1), draws back over the shoulder (0), whips over (1) and follows across the
