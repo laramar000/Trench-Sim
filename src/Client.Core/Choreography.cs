@@ -73,6 +73,9 @@ public enum BeatKind
     DigIn,
     Rally,
     Reach,
+
+    // Animation suite, phase 2: a model doing something with no beat of its own that is worth waiting for (StageCues.HoldOf).
+    Act,
 }
 
 // One thing the battlefield draws for an event, Start seconds after the update arrived, for Seconds. Model is the model it
@@ -88,7 +91,7 @@ public sealed record Beat(int Seq, BeatKind Kind, double Start, double Seconds, 
 
     // Beats that move or turn a model for a while (the battlefield poses it each frame) rather than draw an effect once.
     public bool PosesModel => Kind is BeatKind.Glide or BeatKind.Flinch or BeatKind.Turn or BeatKind.Lunge or BeatKind.Lean
-        or BeatKind.Fall or BeatKind.Rise or BeatKind.Casualty or BeatKind.Recoil or BeatKind.Wound or BeatKind.Brace or BeatKind.DigIn or BeatKind.Rally or BeatKind.Reach;
+        or BeatKind.Fall or BeatKind.Rise or BeatKind.Casualty or BeatKind.Recoil or BeatKind.Wound or BeatKind.Brace or BeatKind.DigIn or BeatKind.Rally or BeatKind.Reach or BeatKind.Act;
 
     // Effects drawn once, that fade on their own (an update is not busy while they fade).
     public bool FadesOnItsOwn => Kind is BeatKind.HitPuff or BeatKind.DirtPuff or BeatKind.Strike or BeatKind.Impact
@@ -110,9 +113,41 @@ public sealed record LineCue(LogLine Line, double At);
 // Display only, and timing only: the state the battlefield and every check use is always the server's latest.
 public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Beat> Beats)
 {
-    public const double GlideInchesPerSecond = 24;
-    public const double GlideMinSeconds = 0.25;
-    public const double GlideMaxSeconds = 0.7;
+    // Pace (animation suite, phase 2; the web page plays Full at half this speed, so 13" here is 6.5" a second there). In Full
+    // a model gathers itself, goes at a pace its legs can keep, and pulls up: Settle is what the start and the stop cost.
+    // Fast keeps the quick pace of before (Quick..., halved with everything else).
+    public const double SettleSeconds = 0.13;
+    public const double GlideInchesPerSecond = 13;
+    public const double GlideMinSeconds = 0.3;
+    public const double GlideMaxSeconds = 1.4;
+    public const double DashInchesPerSecond = 19;
+    public const double ClimbInchesPerSecond = 9;
+    public const double ClimbMinSeconds = 0.7;
+    public const double JumpMinSeconds = 0.45;
+    public const double QuickInchesPerSecond = 24;
+    public const double QuickMinSeconds = 0.25;
+    public const double QuickMaxSeconds = 0.7;
+    public const double QuickChargeInchesPerSecond = 36;
+    public const double QuickChargeMaxSeconds = 0.6;
+
+    // How long a model takes over a way of this length, before any fitting to MaxSeconds or halving for Fast.
+    public static double TravelSeconds(double inches, StageAct act, AnimationSpeed speed)
+    {
+        var charge = act == StageAct.Charge;
+        if (speed == AnimationSpeed.Fast)
+        {
+            return charge ? Math.Clamp(inches / QuickChargeInchesPerSecond, QuickMinSeconds, QuickChargeMaxSeconds)
+                : Math.Clamp(inches / QuickInchesPerSecond, QuickMinSeconds, QuickMaxSeconds);
+        }
+        return act switch
+        {
+            StageAct.Charge => Math.Clamp(SettleSeconds / 2 + inches / ChargeInchesPerSecond, ChargeMinSeconds, ChargeMaxSeconds),
+            StageAct.Dash or StageAct.Retreat or StageAct.Flee => Math.Clamp(SettleSeconds + inches / DashInchesPerSecond, GlideMinSeconds, GlideMaxSeconds),
+            StageAct.Climb => Math.Clamp(SettleSeconds + inches / ClimbInchesPerSecond, ClimbMinSeconds, GlideMaxSeconds),
+            StageAct.Jump or StageAct.Dive => Math.Clamp(SettleSeconds + inches / GlideInchesPerSecond, JumpMinSeconds, GlideMaxSeconds),
+            _ => Math.Clamp(SettleSeconds + inches / GlideInchesPerSecond, GlideMinSeconds, GlideMaxSeconds),
+        };
+    }
     public const double FlashSeconds = 0.08;
     public const double TracerDelay = 0.04;
     public const double TracerSeconds = 0.12;
@@ -132,13 +167,14 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
     public const double LungePeak = 0.12;
     public const double StrikeSeconds = 0.15;
     public const double ImpactSeconds = 0.5;
-    public const double ChargeInchesPerSecond = 36;
-    public const double ChargeMinSeconds = 0.25;
-    public const double ChargeMaxSeconds = 0.6;
+    public const double ChargeInchesPerSecond = 20;
+    public const double ChargeMinSeconds = 0.3;
+    public const double ChargeMaxSeconds = 1.1;
 
-    // Animation stage A3: a fall and a rise take FallSeconds; an Out of Action model then sinks and fades for SinkSeconds.
+    // Animation stage A3: a fall takes FallSeconds, a rise RiseSeconds (in Fast a rise is as quick as a fall); an Out of Action model then sinks and fades for SinkSeconds.
     // What follows waits for the fall (not the sink).
     public const double FallSeconds = 0.45;
+    public const double RiseSeconds = 0.75;
     public const double SinkSeconds = 0.5;
 
     // Animation stage A4: a grenade's flight, a scattered attack's flight, the pause after an explosion before the Injury
@@ -190,8 +226,9 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
     // A move's first leg shorter than this does not turn the model (a shuffle, not a march).
     public const double FaceTravelInches = 0.2;
 
-    // One update plays for at most this long; a longer one is played faster to fit.
-    public const double MaxSeconds = 2.5;
+    // One update plays for at most this long; a longer one is played faster to fit. (Fast: before it is halved.)
+    public const double MaxSeconds = 3.5;
+    public const double QuickMaxUpdateSeconds = 2.5;
 
     // Audit item T1: the effects drawn for a set length rather than over their beat (a shot's flash, a hit's red puff, a
     // miss's dirt, a blow's sparks, a charge's impact dust) take that length times EffectScale. Full draws them as long
@@ -272,7 +309,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 }
                 if (motion.Charging is not { } target)
                 {
-                    var seconds = Math.Clamp(length / GlideInchesPerSecond, GlideMinSeconds, GlideMaxSeconds);
+                    var seconds = TravelSeconds(length, line.Stage.FirstOrDefault(c => c.Model == motion.Model)?.Act ?? StageAct.Move, speed);
                     cues.Add(new(line, t));
                     // Stage A5: it turns to face its way as it sets off (no extra time), so it marches rather than slides.
                     if (TravelPoint(from, motion.Path) is { } way)
@@ -286,7 +323,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 }
                 // A charge: turn to the target, glide in leaning forward, and (in contact) drive into it.
                 var go = Turn(line.Seq, motion.Model, target, t, motion.Reached, from);
-                var glide = Math.Clamp(length / ChargeInchesPerSecond, ChargeMinSeconds, ChargeMaxSeconds);
+                var glide = TravelSeconds(length, StageAct.Charge, speed);
                 beats.Add(new(line.Seq, BeatKind.Glide, go, glide, motion.Model, target, motion.Reached, motion, from));
                 var arrive = go + glide;
                 if (motion.Reached)
@@ -334,6 +371,15 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                     }
                     cues.Add(new(line, go));
                     t = go + seconds;
+                    continue;
+                }
+                // Animation suite: something with no beat of its own that is worth waiting for (a spell gathered before its roll).
+                if (!line.Fx.Any && line.Changes.Count == 0 && line.Wounded.Count == 0 && line.Stage.FirstOrDefault(c => StageCues.HoldOf(c.Act) > 0) is { } cue)
+                {
+                    var hold = StageCues.HoldOf(cue.Act);
+                    beats.Add(new(line.Seq, BeatKind.Act, t, hold, cue.Model, cue.Other, true));
+                    cues.Add(new(line, t));
+                    t += hold;
                     continue;
                 }
                 // Stage A4: an attack at a point: the attacker turns to it, then fires (flash and tracer) or throws.
@@ -401,7 +447,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 }
                 if (line.Changes.Count > 0)
                 {
-                    t = Math.Max(t, Falls(line, at, beats));
+                    t = Math.Max(t, Falls(line, at, beats, speed));
                 }
                 // Hit reactions: each model this event wounded reels as its line (its dice) comes up.
                 foreach (var hurt in line.Wounded)
@@ -464,7 +510,8 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
             t = landed + (line.Fx.Thrown ? ThrownSettle : AfterImpact);
         }
         var plan = new Choreography(cues, beats);
-        var scale = (speed == AnimationSpeed.Fast ? 0.5 : 1) * Math.Min(1, MaxSeconds / Math.Max(plan.Length, 1e-9));
+        var fast = speed == AnimationSpeed.Fast;
+        var scale = (fast ? 0.5 : 1) * Math.Min(1, (fast ? QuickMaxUpdateSeconds : MaxSeconds) / Math.Max(plan.Length, 1e-9));
         return scale >= 1 ? plan : new(
             [.. cues.Select(c => c with { At = c.At * scale })],
             [.. beats.Select(b => b with { Start = b.Start * scale, Seconds = b.Seconds * scale })]);
@@ -472,8 +519,9 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
 
     // Animation stage A3: the falls, rises and removals of one event, all starting with its line; returns when what
     // follows may start (after the falls and rises; an Out of Action model goes on sinking meanwhile).
-    private static double Falls(LogLine line, double at, List<Beat> beats)
+    private static double Falls(LogLine line, double at, List<Beat> beats, AnimationSpeed speed)
     {
+        var rise = speed == AnimationSpeed.Fast ? FallSeconds : RiseSeconds;
         var next = at;
         foreach (var change in line.Changes)
         {
@@ -486,8 +534,8 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                     next = Math.Max(next, at + FallSeconds);
                     break;
                 case { From: ModelStatus.Down, To: ModelStatus.Standing }:
-                    beats.Add(new(line.Seq, BeatKind.Rise, at, FallSeconds, change.Model, other));
-                    next = Math.Max(next, at + FallSeconds);
+                    beats.Add(new(line.Seq, BeatKind.Rise, at, rise, change.Model, other));
+                    next = Math.Max(next, at + rise);
                     break;
                 case { To: ModelStatus.OutOfAction }:
                     var falls = change.From == ModelStatus.Standing;

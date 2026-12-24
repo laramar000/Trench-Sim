@@ -25,6 +25,8 @@ const RULES: Record<string, Rule> = {
   // (The engine says whether it still stood: one already Down does not get up to fall again.)
   Casualty: (b) => [b.hit ? 'fall' : 'lieStill'],
   Rise: ['rise'],
+  // A spell is gathered before its roll.
+  'Act:Cast': ['conjure'],
 };
 
 export function motionsFor(b: BeatIn): MotionName[] {

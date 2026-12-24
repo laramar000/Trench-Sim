@@ -146,6 +146,14 @@ public sealed class StageCues
         }
     }
 
+    // Seconds the battlefield waits for something a model does that has no beat of its own (0: it plays beside what follows).
+    // Give an act a hold only together with a motion worth watching: Choreography lays it before the next line.
+    public static double HoldOf(StageAct act) => act switch
+    {
+        StageAct.Cast => 0.4,
+        _ => 0,
+    };
+
     private static List<StageCue> All(MatchState state, Seat seat, StageAct act) =>
         [.. state.Models.Where(m => m.Seat == seat && m.Status == ModelStatus.Standing && m.Position is not null).Select(m => new StageCue(m.Id, act))];
 

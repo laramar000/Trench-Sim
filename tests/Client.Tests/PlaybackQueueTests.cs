@@ -129,20 +129,24 @@ public class PlaybackQueueTests
     }
 
     [Fact]
-    public void FastPlaysTheSameBeatsInHalfTheTime()
+    public void FastPlaysTheSameBeatsInHalfTheTimeAndTheMoveInLess()
     {
         var full = new PlaybackQueue();
         var fast = new PlaybackQueue();
         var moves = new List<Beat>();
         full.Add(Plan(AnimationSpeed.Full, Move(1), Shot(2, hit: true), Injury(3)), 0, moves);
         fast.Add(Plan(AnimationSpeed.Fast, Move(1), Shot(2, hit: true), Injury(3)), 0, moves);
-        Assert.Equal(full.End / 2, fast.End, 9);
+        // Full gives the move more than twice what Fast does; everything after it is half as long.
+        double Move20(AnimationSpeed speed) => Choreography.Of([Move(1)], _ => new TablePoint(0, 0), speed).Length;
+        var saved = Move20(AnimationSpeed.Full) / 2 - Move20(AnimationSpeed.Fast);
+        Assert.True(saved > 0);
+        Assert.Equal(full.End / 2 - saved, fast.End, 9);
         var a = new List<PlaybackQueue.Item>();
         var b = new List<PlaybackQueue.Item>();
         full.TakeAll(0, a);
         fast.TakeAll(0, b);
         Assert.Equal(a.Select(Describe), b.Select(Describe));
-        Assert.All(a.Zip(b), p => Assert.Equal(p.First.At / 2, p.Second.At, 9));
+        Assert.All(a.Zip(b), p => Assert.Equal(p.First.At == 0 ? 0 : p.First.At / 2 - saved, p.Second.At, 9));
     }
 
     [Fact]
