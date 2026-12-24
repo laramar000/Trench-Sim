@@ -1,0 +1,202 @@
+import * as THREE from 'three';
+import { J, type Rig } from '../rig';
+import { Dangle, Skirt, cutSkirt, type Cut, type Hung } from '../cloth';
+import type { Foot } from '../gait';
+import { Q, RAD, V, arc, clamp01, turn } from './maths';
+import { across, type Clip, type Pose, type Side } from './pose';
+import { profileOf, type Carriage, type Fling, type Profile } from './profile';
+import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
+import { aimSide, aimed, blow, breathe, hasGun, lob, lobSide, type Build } from './clips';
+
+// A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
+// IK), so a two-handed weapon stays in both hands whatever pose the figure was sculpted in. It knows nothing of beats or
+// time beyond the swing of what hangs loose. Display only: it never moves the model on the table.
+
+/** The feet now, in the world, and the way from there into the skeleton's space. */
+export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number }
+/** One layer of a figure's pose, laid over what is under it. */
+export type Lay = (under: Pose, body: Mover) => Pose;
+
+interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null }
+const CLIPS = { shoot: aimed, strike: blow, throw: lob } satisfies Record<string, (build: Build) => Clip>;
+
+export class Mover {
+  readonly profile: Profile;
+  readonly build: Build;
+  private readonly b: Carriage;
+  private readonly R: (j: number) => THREE.Vector3;
+  private readonly chest: THREE.Vector3;
+  private readonly arm: [number, number];
+  private readonly clips: Map<string, Clip>;
+  private readonly soles: [Sole, Sole];
+  readonly skirt: Skirt | null;
+  /** What hangs from the weapon on a chain or a cord. */
+  readonly dangle: Dangle | null;
+  private clock = 0;
+
+  constructor(private readonly rig: Rig, figure: THREE.Object3D, file: string, space: THREE.Object3D) {
+    this.profile = profileOf(file);
+    const { name } = this.profile, b = this.b = this.profile.carriage;
+    this.R = (j) => rig.jointRest(j);
+    this.chest = rig.chestRest();
+    const far = (a: number, e: number, h: number) => this.R(a).distanceTo(this.R(e)) + this.R(e).distanceTo(this.R(h));
+    this.arm = [far(J.ShoulderL, J.ElbowL, J.HandL), far(J.ShoulderR, J.ElbowR, J.HandR)];
+    // Worked out once per loaded figure: every redraw makes new clones of it, which share the shapes and this.
+    let shape: Shape | undefined, first: THREE.BufferGeometry | null = null;
+    figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
+    if (!shape) {
+      if (name !== 'mechanized-heavy-infantry') freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
+      const soles = standFeet(figure, this.R, name), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
+      const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
+      shape = { axis: holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: hangLoose(figure, name) };
+      if (first) (first as THREE.BufferGeometry).userData.shape = shape;
+    }
+    this.clips = shape.clips; this.soles = shape.soles;
+    this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
+    this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
+    const leg = (far(J.HipL, J.KneeL, J.FootL) + far(J.HipR, J.KneeR, J.FootR)) / 2;
+    this.build = { R: this.R, chest: this.chest, arm: this.arm, leg, axis: shape.axis, b, style: this.profile.style };
+  }
+
+  /** How it steps, in its own units: whether it does at all, where each foot is set under the body (the hands too, on all
+   *  fours), how far the body passes over a foot that is down, a step's share of the usual, and how high a foot is picked up. */
+  gait(run: number): { floats: boolean; rest: THREE.Vector3[]; under: THREE.Vector3[]; hold: number; step: number; lift: number } {
+    const b = this.b, k = b.stride ?? 1, fours = b.gait === 'fours', L = this.build.leg, rest = [this.soles[0].ankle.clone(), this.soles[1].ankle.clone()];
+    const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.05 * L); });
+    if (fours) { const mid = (rest[0].z + rest[1].z) / 2; under.forEach((u) => { u.z = mid; }); for (const j of [J.HandL, J.HandR]) { const h = this.R(j); rest.push(h); under.push(V(h.x, 0, (this.R(J.HandL).z + this.R(J.HandR).z) / 2)); } }
+    return { floats: b.gait === 'float', rest, under, hold: L * (0.68 + 0.1 * run) * (fours ? 0.7 : Math.pow(k, 0.7)), step: fours ? 1 : Math.pow(k, 0.7), lift: L * (0.2 + 0.1 * run) * Math.pow(k, 1.7) };
+  }
+
+  /** Whether it holds a gun: only then does a shot kick, throw out a case or leave from the weapon's tip. */
+  get gun(): boolean { return hasGun(this.b); }
+  /** What it sends in place of a bullet (null: it holds a gun). */
+  get fling(): Fling | null { return this.gun ? null : this.b.fling ?? 'hurl'; }
+
+  /** The keyed poses of a motion for this figure, worked out once per figure file. */
+  clip(what: keyof typeof CLIPS): Clip {
+    let made = this.clips.get(what);
+    if (!made) this.clips.set(what, made = CLIPS[what](this.build));
+    return made;
+  }
+
+  /** Poses the figure at moment t: breathing (0: it holds still), then each layer over the one before. air: how hard it runs
+   *  into the wind (0..1), for what it wears. */
+  pose(t: number, breath: number, lays: Lay[], ground: Ground | null = null, air = 0): void {
+    this.clock = t;
+    this.solve(lays.reduce((p, lay) => lay(p, this), breathe(this.build, breath)), ground, air);
+  }
+
+  /** Where the aimed gun's muzzle is now, in the world (null: no gun held to aim). */
+  muzzle(): THREE.Vector3 | null {
+    const side = aimSide(this.b), axis = this.build.axis[side];
+    if (!axis || !this.gun) return null;
+    return this.rig.carried(side === 0 ? J.HandL : J.HandR, this.R(side === 0 ? J.HandL : J.HandR).add(axis.dir.clone().multiplyScalar(axis.front)));
+  }
+
+  /** The hand that throws, now, in the world. */
+  hand(side: Side = lobSide(this.b)): THREE.Vector3 { const j = side === 0 ? J.HandL : J.HandR; return this.rig.carried(j, this.R(j)); }
+
+  /** Where what it flings leaves from, now, in the world: the hand, the tip of what it holds, a maw or a shrine. */
+  source(): THREE.Vector3 {
+    const b = this.b, side = aimSide(b), axis = this.build.axis[side];
+    if (this.fling === 'hurl') return this.hand();
+    if (b.shot === 'none' && !b.two) return this.rig.carried(J.Neck, this.R(J.Neck).lerp(this.chest, 0.3).add(V(0, 0, this.arm[side] * 0.5)));
+    if (!axis || b.bare || b.gait === 'float' && b.asIs || Math.max(axis.front, -axis.back) < this.arm[side] * 0.3) return this.hand(side);
+    const j = side === 0 ? J.HandL : J.HandR;
+    return this.rig.carried(j, this.R(j).add(axis.dir.clone().multiplyScalar(axis.front)));
+  }
+
+  // The handles to bones.
+  private solve(p: Pose, ground: Ground | null, air: number): void {
+    const { rig, b, R } = this, pelvis = R(J.Hips);
+    const hipAt = pelvis.clone().add(p.hip), chestQ = p.hipQ.clone().multiply(p.chestQ);
+    const byHip = (x: THREE.Vector3) => x.clone().sub(pelvis).applyQuaternion(p.hipQ).add(hipAt);
+    const chestAt = byHip(this.chest);
+    const byChest = (x: THREE.Vector3) => x.clone().sub(this.chest).applyQuaternion(chestQ).add(chestAt);
+    rig.begin();
+    rig.put(J.Hips, p.hipQ, hipAt);
+    rig.putChest(chestQ, chestAt);
+    const headQ = chestQ.clone().multiply(p.headQ), neck = byChest(R(J.Neck));
+    rig.put(J.Neck, headQ, neck);
+    rig.put(J.HeadTop, headQ, R(J.HeadTop).sub(R(J.Neck)).applyQuaternion(headQ).add(neck));
+
+    // The hands: each where its handle says; with one weapon in both, the off hand goes where the weapon takes it.
+    const fours = b.gait === 'fours', shoulders = [byChest(R(J.ShoulderL)), byChest(R(J.ShoulderR))], hands = [R(J.HandL), R(J.HandR)];
+    const paw = (i: Side) => { const f = ground?.feet[2 + i]; return f && p.hand[i].p.lengthSq() < 1e-8 ? V(f.x, ground!.level + f.lift + hands[i].y * ground!.scale, f.z).applyMatrix4(ground!.into) : null; };
+    const at = ([0, 1] as Side[]).map((i) => paw(i) ?? (fours ? hands[i].clone().add(p.hand[i].p) : byChest(hands[i].clone().add(p.hand[i].p))));
+    const held = ([0, 1] as Side[]).map((i) => (fours ? Q() : chestQ.clone().multiply(p.hand[i].q)));
+    const within = (i: Side) => { const d = at[i].clone().sub(shoulders[i]), most = this.arm[i] * 0.985, n = d.length(); if (n > most) at[i].copy(shoulders[i]).add(d.multiplyScalar(most / n)); };
+    const lead = aimSide(b), off = across(lead);
+    within(lead);
+    if (b.two) {
+      const along = hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]);
+      const grip = V(); let s = 1;
+      // Too far along the weapon to reach: the hand slides back towards the other until it holds.
+      do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.1; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
+      // A throw lets go of it with the off hand (its handle is moved on its own).
+      const loose = clamp01(p.hand[off].p.length() / 0.12);
+      at[off].lerpVectors(grip, at[off], this.throwing(p, off) ? loose : 0);
+      held[off].copy(held[lead]);
+    }
+    within(off);
+    const limb = (a: number, e: number, h: number, from: THREE.Vector3, to: THREE.Vector3, base: THREE.Quaternion, item: THREE.Quaternion | null, itemAt: THREE.Vector3 | null): void => {
+      const ra = R(a), re = R(e), rh = R(h), l1 = ra.distanceTo(re), l2 = re.distanceTo(rh);
+      const restWay = rh.clone().sub(ra).applyQuaternion(base), way = to.clone().sub(from), d = Math.max(1e-4, Math.min(way.length(), (l1 + l2) * 0.999));
+      const dir = way.clone().normalize(), swing = arc(restWay, way);
+      // The elbow or knee keeps to the side it bends at rest, carried round with the limb.
+      const bend = re.clone().sub(ra).applyQuaternion(base).applyQuaternion(swing);
+      bend.addScaledVector(dir, -bend.dot(dir));
+      if (bend.lengthSq() < 1e-6) { bend.set(0, 0, h === J.FootL || h === J.FootR ? 1 : -1).addScaledVector(dir, h === J.FootL || h === J.FootR ? -dir.z : dir.z); }
+      bend.normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      const elbow = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), end = from.clone().addScaledVector(dir, d);
+      const upper = arc(re.clone().sub(ra).applyQuaternion(base), elbow.clone().sub(from)).multiply(base);
+      const lower = arc(rh.clone().sub(re).applyQuaternion(upper), end.clone().sub(elbow)).multiply(upper);
+      rig.put(a, upper, from); rig.put(e, lower, elbow); rig.put(h, item ?? lower, itemAt ?? end);
+    };
+    // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
+    const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(at[lead]) : null;
+    const item = (i: Side) => (b.bare ? null : held[i]);
+    limb(J.ShoulderL, J.ElbowL, J.HandL, shoulders[0], at[0], chestQ, item(0), off === 0 ? other : null);
+    limb(J.ShoulderR, J.ElbowR, J.HandR, shoulders[1], at[1], chestQ, item(1), off === 1 ? other : null);
+    const knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
+    for (const i of [0, 1] as Side[]) {
+      const [h, n, f] = i === 0 ? [J.HipL, J.KneeL, J.FootL] : [J.HipR, J.KneeR, J.FootR], sole = this.soles[i], from = byHip(R(h));
+      const rh = R(h), rn = R(n), l1 = rh.distanceTo(rn), l2 = rn.distanceTo(sole.ankle);
+      const to = sole.ankle.clone(), q = Q();
+      if (ground && ground.feet[i]) this.foot(ground.feet[i], sole, ground, to, q);
+      const way = to.clone().sub(from), d = Math.max(1e-4, Math.min(way.length(), (l1 + l2) * 0.999)), dir = way.clone().normalize();
+      const swing = arc(sole.ankle.clone().sub(rh).applyQuaternion(p.hipQ), way);
+      const bend = rn.clone().sub(rh).applyQuaternion(p.hipQ).applyQuaternion(swing);
+      bend.addScaledVector(dir, -bend.dot(dir));
+      // The knee bends forward, over the toes: as sculpted while the leg is where it was, more so the straighter it stood.
+      if (ground) bend.normalize().multiplyScalar(0.6).add(V(0, 0, 0.5).applyQuaternion(q).addScaledVector(dir, -V(0, 0, 0.5).applyQuaternion(q).dot(dir)).multiplyScalar(ground.feet[i].flat));
+      if (bend.lengthSq() < 1e-8) bend.set(0, 0, 1).addScaledVector(dir, -dir.z);
+      bend.normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      const knee = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), ankle = from.clone().addScaledVector(dir, d);
+      const upper = arc(rn.clone().sub(rh).applyQuaternion(p.hipQ), knee.clone().sub(from)).multiply(p.hipQ);
+      const lower = arc(sole.ankle.clone().sub(rn).applyQuaternion(upper), ankle.clone().sub(knee)).multiply(upper);
+      rig.put(h, upper, from); rig.put(n, lower, knee);
+      rig.put(f, q, R(f).sub(sole.ankle).applyQuaternion(q).add(ankle));
+      knees.push(knee); ankles.push(ankle);
+    }
+    rig.end();
+    this.skirt?.hang(p.hipQ, pelvis, hipAt, knees, ankles, V(0, 0, -air));
+    this.dangle?.swing(this.clock, this.dangle.hung.hinge.clone().sub(hands[1]).applyQuaternion(held[1]).add(at[1]));
+  }
+
+  // One foot: where its ankle is and how the foot is turned, in the skeleton's space.
+  private foot(f: Foot, sole: Sole, g: Ground, to: THREE.Vector3, q: THREE.Quaternion): void {
+    const yaw = turn(0, f.yaw / RAD), side = V(0, 1, 0).cross(sole.toe), tip = Q().setFromAxisAngle(side, f.pitch * RAD);
+    // As sculpted: the ankle over its spot. Flat: rolled over the ball of the foot as the heel comes up.
+    const own = V(0, sole.ankle.y, 0), ball = sole.toe.clone().multiplyScalar(sole.ball);
+    if (f.pitch !== 0 && f.flat < 1) { own.sub(ball).applyQuaternion(tip).add(ball); }
+    const flat = f.pitch > 0 ? ball.clone().add(ball.clone().negate().setY(sole.high).applyQuaternion(tip)) : V(0, sole.high, 0);
+    const local = own.lerp(flat, f.flat).multiplyScalar(g.scale).applyQuaternion(yaw);
+    to.copy(local).add(V(f.x, g.level + f.lift, f.z)).applyMatrix4(g.into);
+    q.copy(tip).slerp(tip.clone().multiply(sole.flat), f.flat).premultiply(yaw).premultiply(g.turn);
+  }
+
+  private throwing(p: Pose, off: Side): boolean { return p.hand[off].p.lengthSq() > p.hand[across(off)].p.lengthSq() * 1.0001; }
+}

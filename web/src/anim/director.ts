@@ -1,0 +1,45 @@
+import type { BeatIn, Live } from './types';
+import type { Playing } from './motion';
+import { MOTIONS, type MotionName } from './motions/index';
+
+// Which motions a beat of the engine starts. The engine says what happened (kind), what the model was really doing (act) and
+// with what (weapon); how a figure carries itself then decides how each looks (profile.ts). A rule is either a list of
+// motions or a choice made from the beat; the most exact key wins: "kind:act:weapon", then "kind:act", then "kind".
+type Rule = MotionName[] | ((b: BeatIn) => MotionName[]);
+const RULES: Record<string, Rule> = {
+  Glide: ['travel'],
+  Turn: ['face'],
+  Lean: ['lean'],
+  Lunge: ['lunge', 'strike'],
+  MuzzleFlash: ['shoot'],
+  Flame: ['flame'],
+  Recoil: ['kick'],
+  Lob: ['throws'],
+  Flinch: ['flinch'],
+  Wound: ['flinch'],
+  Brace: ['brace'],
+  DigIn: ['digIn'],
+  Rally: ['rally'],
+  Reach: ['reach'],
+  Fall: ['fall'],
+  // (The engine says whether it still stood: one already Down does not get up to fall again.)
+  Casualty: (b) => [b.hit ? 'fall' : 'lieStill'],
+  Rise: ['rise'],
+};
+
+export function motionsFor(b: BeatIn): MotionName[] {
+  const rule = RULES[`${b.kind}:${b.act}:${b.weapon}`] ?? RULES[`${b.kind}:${b.act}`] ?? RULES[b.kind];
+  return typeof rule === 'function' ? rule(b) : rule ?? [];
+}
+
+/** The motions a beat starts, on the clock. planned: the beat's length before the page's own slowing; soonest: the first moment
+ *  a wind-up may begin (the update's arrival). */
+export function direct(b: Live, planned: number, soonest: number): Playing[] {
+  return motionsFor(b).map((name) => {
+    const motion = MOTIONS[name] as Playing['motion'], w = motion.times;
+    if (!w) return { motion, beat: b, t0: b.t0, hit: b.t0, t1: b.t1 };
+    // How much shorter than its full length the beat came (Fast, a long update) is how much quicker the rest is.
+    const pace = Math.min(1, Math.max(0.35, planned / w.full)) * (b.seconds / Math.max(planned, 1e-6)), hit = b.t0 + b.seconds * w.land;
+    return { motion, beat: b, hit, t0: Math.max(soonest, hit - w.lead * pace), t1: hit + w.tail * pace };
+  });
+}

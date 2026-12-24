@@ -54,7 +54,7 @@ export interface PlayView {
   /** The unit card: its closed form (the tab) and the lines it opens to. */
   panel: { tab: string; lines: string[]; refusal: string | null; abilities: { name: string; summary: string }[] };
   /** The beats of the new events in this reply (sent once). */
-  anim?: import('./animation').AnimIn;
+  anim?: import('./anim/types').AnimIn;
 }
 
 // The menu's data and the roster builder's view (P4): Client.Core's MenuInfo and RosterPage as JSON.

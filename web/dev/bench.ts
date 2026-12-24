@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { psxMaterial } from '../src/psx';
 import { Rig, J } from '../src/rig';
-import { Animator, type Unit } from '../src/animation';
+import { Animator, type Unit } from '../src/anim/animator';
 import { loadHost } from '../src/host';
 import { SCENES } from './scenes';
 
@@ -43,7 +43,7 @@ async function make(id: string, file: string, height: number, x: number, y: numb
   const group = new THREE.Group(), pivot = new THREE.Group(), copy = cloneSkinned(root);
   group.position.set(x, 0, y); pivot.position.y = 0.06; pivot.rotation.y = yaw; copy.scale.setScalar(k); copy.position.y = -box.min.y * k;
   group.add(pivot); pivot.add(copy); scene.add(group);
-  return { id, group, pivot, copy, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: Rig.of(copy, file), frames: null, fallen: false };
+  return { id, group, pivot, copy, x, y, standing: 0, yaw, lying: false, standY: -box.min.y * k, lyingY: 0.2, lyingZ: tall * 0.45, tall, rig: Rig.of(copy, file), fallen: false };
 }
 
 async function load(file: string, height: number): Promise<{ rigged: boolean; gun: boolean }> {
@@ -65,7 +65,7 @@ function begin(what: string, scale: number): number {
   unit.rig?.reset(); target.rig?.reset();
   const { a, b } = staged;
   unit.x = a?.x ?? 0; unit.y = a?.y ?? 0; unit.yaw = 0; target.x = b?.x ?? 0; target.y = b?.y ?? 5; target.yaw = Math.PI;
-  unit.lying = !!a?.lying; unit.fallen = !!a?.fallen; unit.frames = null;
+  unit.lying = !!a?.lying; unit.fallen = !!a?.fallen;
   shown = (staged.who === 'b' ? target : unit).group;
   animator.timeScale = scale; animator.idle = true;
   animator.schedule({ skip: false, length: staged.length, beats: staged.beats.map((x) => ({ ...x })) });

@@ -1,4 +1,4 @@
-import type { BeatIn } from '../src/animation';
+import type { BeatIn } from '../src/anim/animator';
 
 // The staged motions of the animation bench: for each, where the figure (a) and the other one (b) stand and the beats
 // Client.Core/Choreography.cs would plan for that event (its own lengths, in Fast seconds). One entry a motion, so the audit,
