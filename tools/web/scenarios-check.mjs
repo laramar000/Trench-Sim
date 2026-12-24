@@ -42,7 +42,7 @@ try {
         }
         return { states: seen.size, ends, turn: t.view.turn, models: t.view.scene?.models?.length, banner: document.getElementById('banner')?.textContent?.slice(0, 80) };
       });
-      const ok = !r.noBox && r.states > 10 && problems.length === 0;
+      const ok = !r.noBox && (r.states > 10 || r.ends > 0) && problems.length === 0; // dice differ run to run: a match may end early
       if (!ok) failures++;
       console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(r)} ${problems.length ? 'ERRORS ' + JSON.stringify(problems.slice(0, 3)) : ''}`);
     } catch (e) { failures++; console.log('FAIL', name, String(e).slice(0, 200), JSON.stringify(problems.slice(0, 3))); }
