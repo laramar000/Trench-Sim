@@ -38,6 +38,6 @@ const GUNS = new Set(['Pistol', 'Rifle', 'Automatic', 'Shotgun', 'Heavy', 'Flame
 /** The hand that draws a small gun for a shot, for one whose figure shows none but who really fires one (else null: it holds
  *  its gun, has no hand free, or sends what it sends without). */
 export function sidearm(b: Carriage, weapon: string | null | undefined): Side | null {
-  if (!GUNS.has(weapon ?? '') || b.shot === 'shoulder' || b.shot === 'hip' || b.shot === 'arm' || b.gait || b.shot === 'none' || b.guard) return null;
+  if (!GUNS.has(weapon ?? '') || b.shot === 'shoulder' || b.shot === 'hip' || b.shot === 'arm' || b.gait || b.shot === 'none') return null;
   return b.lob ?? across(b.aim ?? 1);
 }

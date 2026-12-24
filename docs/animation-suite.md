@@ -87,6 +87,30 @@ a real screen, so a grade may drop when it is). "Foot soldiers" are the rifle, p
 So the walk, dash, corner and charge of foot soldiers pass the bar of 8; the rest of the group does not yet. None is taken
 out: without them a figure would jump to its place.
 
+**Ranged combat after phase 2** (2026-12-24, still sheets and numbers only, never watched on a real screen; the sounds were not
+listened to).
+
+| Motion | Was | Now | What still holds it back |
+|---|---|---|---|
+| Taking aim | 1 to 2 | **8** long guns, pistols, hip guns | eyes, hips, chest, hands in turn; one with no gun only stands |
+| Shot from the shoulder | 6 | **8** | the bolt is a hand's movement, no bolt moves |
+| Pistol, gun at the hip | 5 to 6, 5 | **8** | the pistol's free hand still idles |
+| Burst, shotgun, heavy gun | none of their own | **8** | the figure shows the gun it was made with, whatever class it fires |
+| Shot by one whose figure shows no gun | 3 to 4 | 7 | it draws a plain gun; its own weapon stays in the other hand |
+| The same behind a shield | 3 to 4 | 6 | gun and mace share a hand |
+| Cast for a shot; the beast's stone | 3 to 4 | 4 | not made here: casts are work F |
+| Flame jet | 5 | **8** | the figures shown with it carry rifles |
+| Throw | 5 | **8** foot soldiers | heavy armour 7, shield 6 (the mace is in the throwing hand), beast 4 |
+| Loading | none | **8** long guns | pistol 7, hip gun 7, drawn gun 6: no magazine or round is seen |
+| Muzzle flash | 6 | **8** | |
+| Smoke | 6 | 7 | few, large puffs seen close |
+| Tracer, pellets, spent case | 4 | **8** | |
+| Shell in flight | none | 7 | seen for two or three frames only |
+| Blood from a shot | 5 | 7 | small at table distance |
+| Stray shot into the ground | none (dust at the target's chest) | **8** | into a wall or parapet: made, not looked at |
+
+What is under 8 stays: without it a shot, a throw or a loading would show nothing.
+
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 
@@ -182,6 +206,12 @@ picture at once. A performer outlives redraws, so a body, a facing or a blow und
 **Profiles, not units.** A figure is one line in `FIGURES`: a body, a hold and a style. Weapon feel (`WEAPONS`) goes by the
 class the rules give. Never write a unit's name in a motion.
 
+**Guns.** `weapons.ts` says what each class does: kick, climb, rounds, what flies and drops, its sound. `Choreography.SteadySeconds`
+holds the first shot or throw at a target back so that it can be aimed. Flash, smoke and case follow the live muzzle
+(`body.ts`: `muzzle`, `barrel`, `pointing`). `sidearm()` picks the hand that draws a plain gun (`arms.ts`) when the figure shows
+none. `Pose.loose` lets a hand leave a two-handed weapon (bolt, pouch) or hold its elbow out; `Frame.stance` sets the feet flat.
+A shot that misses is followed by a ray to what it strikes, for the look only; the result is the server's.
+
 **Camera.** `shake.ts` turns the camera for the picture only and puts it back after, so clicks and measuring never move. Only
 blasts do it, at most half a degree. Off with the breathing (Fast, or a system set to less motion).
 
@@ -216,7 +246,7 @@ Then in parallel, each with its own files:
 | Work | Owns | Makes |
 |---|---|---|
 | B. Movement (begun: grades in section 2) | `motions/travel.ts`, `motions/way.ts`, `feet.ts`, `gait.ts`, `clips/walk.ts`, `styles.ts` | idle with weight shifts and looks, walk, run, corners, start and stop, retreat, climb, jump, height along the path, faction bearing, floating and wheels |
-| C. Ranged | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
+| C. Ranged (done: grades in section 2) | `motions/ranged.ts`, `clips/shoot.ts`, `weapons.ts`, `fx.ts`, `arms.ts` | aim, breath, shot and recoil a class, reload a class, throw, tracer and case |
 | D. Melee and reactions | `motions/melee.ts`, `motions/reactions.ts`, `clips/strike.ts` | blows by hold, contact distance, recovery, block, turned blow, hit reactions by side and power with feet planted |
 | E. States | `motions/states.ts`, `performer.ts`, `Ragdoll.cs` | deaths by cause, true speed of falls, dropped weapons, stir while Down, getting up properly, jolt of a body, wounded stance |
 | F. Actions, spells, morale | `motions/actions.ts`, `motions/casting.ts` (now one plain cast as a stand-in), `clips/cast.ts`, `StageCues.cs`, new effects in `effects.ts` | aim, hide, dig, treat, mines, prayers, casts by kind, hexed and blessed, shaken, victory, defeat |
@@ -232,7 +262,7 @@ transition, then a last grading and the taking out of what is under 8.
 ## 6. Limits and choices
 
 - **Rig.** Sixteen bones: no fingers, no shoulder blades, one spine joint, a foot without a toe joint. Enough for this look
-  at table distance. It costs: hands cannot open to drop or work a bolt (hide it with the pose), and a deep twist shears the
+  at table distance. It costs: hands cannot open to drop or grip a bolt (the arm mimes it), and a deep twist shears the
   coat. The walking shrine needs bones for its wheels; that needs its `.glb` rebuilt.
 - **Weapons are part of the figure's mesh.** A dropped weapon, a magazine or a bolt needs them as their own part. Until then a
   falling figure keeps what it holds.

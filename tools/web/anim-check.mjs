@@ -124,7 +124,7 @@ try {
     a.finish();
     const shooter = ms.find((m) => m.seat === 'one'), target = ms.find((m) => m.seat === 'two');
     let clock = 500; a.now = () => clock; a.timeScale = 1;
-    const base = { path: null, charging: null, from: null, at: null, size: 1, other: target.id };
+    const base = { path: null, charging: null, from: null, at: null, size: 1, other: target.id, weapon: 'Rifle' };
     const run = (hit) => {
       a.finish(); clock += 10;
       a.schedule({ skip: false, length: 0.8, beats: [
@@ -133,12 +133,12 @@ try {
         { ...base, hit, kind: 'Recoil', start: 0, seconds: 0.4, model: shooter.id },
       ] });
       const out = {}; const t0 = clock;
-      clock = t0 + 0.04; a.frame(); out.flash = a.fx.children.length; out.light = a.glow.intensity;
+      clock = t0 + 0.04; a.frame(); out.flash = a.fx.children.length; out.light = a.glow.intensity; out.kickLean = a.units.get(shooter.id).pivot.rotation.x;
       const isStreak = (c) => c.type === 'Mesh' && c.geometry.type === 'CylinderGeometry' && c.geometry.parameters.radiusTop === 0.022;
       const streaks = a.fx.children.filter(isStreak);
       out.streak = streaks.length === 1 && streaks[0].visible;
       clock = t0 + 0.2; a.frame(); const s2 = a.fx.children.find(isStreak);
-      out.end = s2 ? s2.position.toArray() : null; out.kickLean = a.units.get(shooter.id).pivot.rotation.x;
+      out.end = s2 ? s2.position.toArray() : null;
       out.stayed = Math.hypot(a.units.get(shooter.id).group.position.x - shooter.x, a.units.get(shooter.id).group.position.z - shooter.y);
       clock = t0 + 0.30; a.frame(); out.smoke = a.fx.children.length;
       clock = t0 + 5; a.frame(); a.frame(); out.after = a.fx.children.length; out.lightAfter = a.glow.intensity;
