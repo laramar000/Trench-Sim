@@ -872,29 +872,29 @@ def great_sword_axe():
 
 def polearm():
     # A bill for keeping men away: a long point, a hooked blade below it and a fluke behind, langets riveted down the pole.
-    haft(-0.80, 0.80, 0.0165)
+    haft(-0.52, 0.80, 0.0165)   # (held near its foot: a longer one goes through the shoulder in a cut)
     wrap(-0.085, 0.085, 0.0200)
-    wrap(-0.470, -0.330, 0.0200)
+    wrap(-0.410, -0.270, 0.0200)
     loft([(0.770, 0, 0.0200, 0.0200), (0.880, 0, 0.0230, 0.0230), (0.900, 0, 0.0160, 0.0160)], "iron", n=8)
     blade([(0.890, 0.016, -0.016), (0.930, 0.030, -0.030), (1.20, 0.001, -0.001)], "blade", 0.0110)
     profile([(0.800, -0.014), (0.880, -0.014), (0.905, -0.070), (0.960, -0.120), (0.965, -0.150), (0.900, -0.140), (0.830, -0.150), (0.770, -0.120), (0.800, -0.070)], 0.0060, "blade")
     profile([(0.825, 0.014), (0.870, 0.014), (0.860, 0.070), (0.830, 0.125), (0.826, 0.070)], 0.0070, "blade")
     for s in (-1, 1):
         box((s * 0.0185, 0, 0.690), (0.0050, 0.018, 0.200), "iron")
-    return dict(off=(0, 0, -0.400), muzzle=(0, 0, 1.20), slung=(0, 0, 0.0))
+    return dict(off=(0, 0, -0.340), muzzle=(0, 0, 1.20), slung=(0, 0, 0.0))
 
 
 def lochaber_axe():
     # A long cleaver's blade, taller than it is deep, hung on two sockets, a hook at the top to pull a rider down.
-    haft(-0.72, 0.80, 0.0175)
+    haft(-0.52, 0.80, 0.0175)
     wrap(-0.085, 0.085, 0.0210)
-    wrap(-0.450, -0.320, 0.0210)
+    wrap(-0.410, -0.280, 0.0210)
     profile([(0.420, -0.045), (0.500, -0.050), (0.800, -0.050), (0.930, -0.036), (0.985, -0.070), (0.930, -0.140), (0.760, -0.172), (0.560, -0.160), (0.440, -0.110)], 0.0065, "blade")
     for z in (0.535, 0.765):
         box((0, -0.030, z), (0.024, 0.055, 0.048), "iron")
         band(z, 0, 0.0225, 0.0225, "iron", w=0.026, square=0)
     _curved([(0.79, 0.000, 0.0140), (0.87, 0.004, 0.0120), (0.930, 0.030, 0.0110), (0.945, 0.075, 0.0100), (0.915, 0.115, 0.0080), (0.870, 0.120, 0.0010)], 0.0080, "iron")
-    return dict(off=(0, 0, -0.385), muzzle=(0, -0.06, 0.985), slung=(0, 0, 0.0))
+    return dict(off=(0, 0, -0.340), muzzle=(0, -0.06, 0.985), slung=(0, 0, 0.0))
 
 
 def tank_splitter_sword():

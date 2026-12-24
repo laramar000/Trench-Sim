@@ -276,7 +276,7 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
 3. `web/src/anim/regrip.ts` takes the weapon out of the figure's hands, bends arms and trunk into the stance and puts the new one in. An
    arm or a haft that would pass through the body goes round it, and the second hand must reach the weapon.
 4. The weapons are three files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown), built by
-   `tools/art/make_weapons.py [others]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+   `tools/art/make_weapons.py [guns|blades|others]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
    at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
 5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
    file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.

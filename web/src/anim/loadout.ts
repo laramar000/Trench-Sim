@@ -91,7 +91,7 @@ export type Way = keyof typeof WAYS;
 
 const GUN_TWO = new Set<Class>(['sniper', 'rifle', 'hip', 'tube']), GUN_ONE = new Set<Class>(['pistol', 'chain', 'bomb']);
 const TWO = new Set<Class>(['greatsword', 'maul', 'greataxe', 'polearm', 'greatflail']), ONE = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff']);
-const BLOW: Partial<Record<Class, Carriage['blow']>> = { sword: 'slash', club: 'chop', knife: 'stab', flail: 'lash', staff: 'chop', greatsword: 'slash', maul: 'heave', greataxe: 'chop', polearm: 'stab', greatflail: 'lash', claws: 'claw' };
+const BLOW: Partial<Record<Class, Carriage['blow']>> = { sword: 'slash', club: 'chop', knife: 'stab', flail: 'lash', staff: 'chop', greatsword: 'slash', maul: 'heave', greataxe: 'chop', polearm: 'chop', greatflail: 'lash', claws: 'claw' };
 const HANGING = new Set<Class>(['flail', 'greatflail', 'chain']);
 
 /** What a figure is given for its kit; null: it is drawn as its file has it (not gone over, or a weapon with no model). With no weapon its hands are empty. */
