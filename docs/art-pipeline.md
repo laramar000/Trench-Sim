@@ -119,6 +119,20 @@ Blender's own size); the full build runs it by itself, after a single `--figure`
 A script figure sets these with `BODY_BUDGET` and `TEX_SIZES` (texture size by module name). `render_turnaround.py`
 takes the catalog height as an optional last argument, so a large figure is shown at its drawn size on its base.
 
+Low-resolution pass (2026-12-25, the owner: "Do level A. Milder textures. Make sure every model has this"): the last step
+for every figure file, textures and samplers only (no mesh, skeleton or UV changes). After any build by
+`make_figures.py` or `make_dragon.py` run
+
+    python3 tools/art/psx_textures.py <the rebuilt .glb files>      # no argument: every figure
+
+It spreads each picture's paint into the unused black round it, shrinks it with nearest sampling to 114 texels to an inch
+of the figure as drawn (what the Hell Knight has at 0.18, the approved look), dithers it to 128 colours (a texel the palette would change noticeably keeps its own, so lenses, crosses and markings
+stay), keeps the alpha
+(0.5 marks glowing texels) and sets nearest samplers. It never enlarges, leaves pictures of 64 px or less, and marks each
+file it has done, so a second run changes nothing. A figure that needs its own scale has it in the tool's `SCALES` (or
+`file.glb=0.2` once); `--from <commit>` redoes a done file from that commit's full-size one. The texture
+sizes and densities above are what the builders bake, before this pass; terrain is not passed.
+
 Figure height (built 2026-11-03): a catalog entry may give its figure's standing height in inches, for example
 `"unit:Sanctified Giant": {"file": "units/sanctified-giant.glb", "height": 1.6}` (0.5" to 6"; `VisualCatalog.HeightFor`).
 Without one a figure stands 1.2", the plain body's height. The client scales the whole figure to that height and, if it is
