@@ -10252,6 +10252,7 @@ for name, o in OBJS.items():
     area = sum(p_.area for p_ in o.data.polygons) or 1e-9
     size = 64 if os.environ.get("FIG_FAST") else (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)
     if size > 64 and tris(o) > 2500: size = max(size, 1024)
+    if os.environ.get("FIG_DRAFT"): size = 512   # a quick look, painted
     for try_ in range(4):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=6 / size, shape_method='CONCAVE')
@@ -10260,15 +10261,15 @@ for name, o in OBJS.items():
         for p_ in o.data.polygons:
             a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
         dense = size * math.sqrt(filled / area) / SCALE_DRAWN
-        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048: print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048 or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
         size = min(2048, math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn
     def pixels():
         a_ = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a_); return a_
-    scn.cycles.samples = 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = pixels()
-    scn.cycles.samples = 32; bpy.ops.object.bake(type='AO'); ao = pixels()
+    scn.cycles.samples = 1 if role in COURT else 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = pixels()
+    scn.cycles.samples = 12 if role in COURT else 32; bpy.ops.object.bake(type='AO'); ao = pixels()
     px = (np.round((col * (0.55 + 0.45 * ao)) ** (1 / 2.2) * 31) / 31) ** 2.2   # 15-bit colour
     px[3::4] = 1.0
     ao = ao.astype(float)[::4].tolist()   # the painters read one value a texel, as plain numbers
@@ -10553,7 +10554,7 @@ def rig_figure(k, low):
                     on_ = RIG_BONES[r_ - 1].split("+")
                     for n in on_: groups[n].add([v.index], 1 / len(on_), 'REPLACE')
                     continue
-                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items())
+                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not (role in COURT and name in ("Accent", "Robe") and "arm" in n))   # (hanging cloth is not the arm's that rests by it)
                 (d0, n0), (d1, n1) = d[0], d[1]
                 # the nearer bone has it alone unless the second is nearly as close (a joint): then a smooth blend
                 w1 = max(0.0, 1 - (d1 - d0) / max(0.02, d0 * 0.6)) * 0.5

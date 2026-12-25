@@ -10,7 +10,7 @@ CT_C = {}       # the figure's palette
 CT_HEX = dict(iron="26262a", irond="121215", ironl="4a4a50", bare="8a8a8c", bared="4c4b4c", rust="4a2a1c", rustd="2c1a14", gold="835628", goldd="432a14", goldl="c89458",
               ember="ff6a1c", emberl="ffd070", emberd="8a1c08", bone="b8aa88", boned="6e6148", bonel="e2d6b4", skin="8a7f80", skind="4a4048", skinl="b0a49e", hide="4a3a2e", hided="261c17", hidel="6e5844",
               cloth="2c2228", clothd="151014", clothl="463840", horn="2a2422", hornd="100e0d", hornl="6a5c4c", soot="0e0c0c", ink="0a0808", mud="2e261e", blood="5a100c", bloodd="300806",
-              web="4e2a26", webd="24110f", webl="7c4a3a", leather="34241a", leatherd="1c130e", leatherl="543c2a", marble="b4aca0", marbled="6c645e", marblel="e0d8c8", steel="5a5b5e", ghost="8fd0e4")
+              web="4e2a26", webd="24110f", webl="7c4a3a", leather="34241a", leatherd="1c130e", leatherl="543c2a", marble="b4aca0", marbled="6c645e", marblel="e0d8c8", steel="5a5b5e", ghost="8fd0e4", ghostl="e6f8ff", ghostd="3a6c80")
 
 
 def ct_begin(tex=1024, body=60000, **colours):
@@ -151,12 +151,14 @@ def ct_sheet(P, nu, nv, m, bone=None, thick=0.012, sharp=50, worn=True, inward=N
 
 def ct_horn(pts, r0, m=None, bone=None, sides=8, ribs=26, sub=5, tip=0.001, flat=1.0, colour="horn", power=0.8):
     # a horn or a claw: ringed near its root, polished at the point
-    n = len(pts); line = ct_line(pts, 4); long = [0.0]
+    from mathutils.kdtree import KDTree
+    n = len(pts); line = ct_line(pts, 24); long = [0.0]; near = KDTree(len(line))
     for a, b in zip(line, line[1:]): long.append(long[-1] + (b - a).length)
+    for i, q in enumerate(line): near.insert(q, i)
+    near.balance()
 
     def paint(p, nn, ao, e):
-        best = min(range(len(line) - 1), key=lambda i: (p - line[i].lerp(line[i + 1], 0.5)).length_squared); d_, t = segd(p, line[best], line[best + 1])
-        s = (long[best] + t * (long[best + 1] - long[best])) / long[-1]; C = CT_C
+        s = long[near.find(p)[1]] / long[-1]; C = CT_C
         w = math.sin(s * ribs * 2 * math.pi + 1.5 * _nz.noise(p * 40))
         if s < 0.75 and w < -0.6: return psx_lit(C[colour + "d"], nn, ao, p=p)
         c = C[colour].lerp(C[colour + "l"], sstep(s * 1.3 - 0.3)) if nn.dot(PSX_LIGHT) > -0.1 else C[colour + "d"].lerp(C[colour], s)
@@ -191,10 +193,10 @@ def ct_chain(pts, r, m, bone=None, step=None):   # links of round iron, every ot
     vs, fs = [], []
     for i, (a, b) in enumerate(zip(at, at[1:])):
         d = (b - a).normalized(); u = (d.cross(Z3) if abs(d.z) < 0.9 else d.cross(_V((1, 0, 0)))).normalized(); w = d.cross(u); side = u if i % 2 else w; other = d.cross(side); c = (a + b) / 2; L = step * 0.72; k = len(vs)
-        for j in range(8):
-            q = 2 * math.pi * j / 8; o = d * math.cos(q) * L + side * math.sin(q) * r * 1.75; out = (d * math.cos(q) + side * math.sin(q)).normalized()
-            vs += [c + o + out * r * 0.62, c + o + other * r * 0.62, c + o - out * r * 0.62, c + o - other * r * 0.62]
-        fs += [(k + j * 4 + h, k + j * 4 + (h + 1) % 4, k + ((j + 1) % 8) * 4 + (h + 1) % 4, k + ((j + 1) % 8) * 4 + h) for j in range(8) for h in range(4)]
+        for j in range(7):
+            q = 2 * math.pi * j / 7; o = d * math.cos(q) * L + side * math.sin(q) * r * 1.75; out = (d * math.cos(q) + side * math.sin(q)).normalized()
+            vs += [c + o + (out * math.cos(h) + other * math.sin(h)) * r * 0.70 for h in (0.5, 2.594, 4.689)]
+        fs += [(k + j * 3 + h, k + j * 3 + (h + 1) % 3, k + ((j + 1) % 7) * 3 + (h + 1) % 3, k + ((j + 1) % 7) * 3 + h) for j in range(7) for h in range(3)]
     return ct_solid(vs, fs, m, bone, 80, worn=False)
 
 
@@ -282,7 +284,7 @@ def ct_flesh(tone="skin", blood=0.0, veins=1.0, marks=None):   # dead skin over 
             if b > 0.58 - blood: return psx_lit(C["blood"] if _nz.noise(p * 70) > 0 else C["bloodd"], n, ao, p=p)
         v = abs(_nz.noise(_V((p.x * 11, p.y * 11, p.z * 6)) + _V((1, 5, 9))))
         c = C[tone + "l"] if s > 0.62 else (C[tone] if s > -0.05 else C[tone].lerp(C[tone + "d"], 0.75))
-        if ao < 0.72: c = c.lerp(C[tone + "d"], min(1.0, (0.72 - ao) * 2.6))
+        if ao < 0.6: c = c.lerp(C[tone + "d"], min(0.85, (0.6 - ao) * 2.2))
         if veins and v < 0.014 * veins and _nz.noise(p * 4) > 0.0: c = c.lerp(C[tone + "d"], 0.55)
         if _nz.noise(p * 8 + _V((4, 4, 1))) > 0.35: c = c.lerp(C[tone + "d"], 0.3)
         return psx_lit(c, n, max(ao, 0.55), p=p)
@@ -320,7 +322,7 @@ def ct_bone(tone="bone"):
 def ct_web(p, n, ao, e):   # a wing's skin: veined, paler toward its torn edge
     C = CT_C; s = n.dot(PSX_LIGHT); v = abs(_nz.noise(p * 7) + 0.4 * _nz.noise(p * 19))
     if e < 0.004: return C["webd"]
-    if v < 0.03: return psx_lit(C["webd"], n, 1, p=p)
+    if v < 0.012: return psx_lit(C["webd"], n, 1, p=p)
     c = C["web"].lerp(C["webl"], 0.55 * max(0.0, 1 - e / 0.10)) if s > -0.3 else C["webd"].lerp(C["web"], 0.6)
     if _nz.noise(p * 5 + _V((2, 7, 7))) > 0.2: c = c.lerp(C["webd"], 0.45)
     return psx_lit(c, n, max(ao, 0.6), p=p)
@@ -366,6 +368,104 @@ def ct_sabaton(an, toe, m, bone, claw=None, w=0.062, long=0.23, high=0.13, m2=No
         for i in (-1, 0, 1):
             b = o + toe * (long - 0.045 - 0.018 * abs(i)) + tr * (i * w * 0.62) + Z3 * 0.022; d = (toe + tr * i * 0.28).normalized()
             ct_horn([b, b + d * 0.05 + Z3 * 0.014, b + d * 0.095 - Z3 * 0.018], 0.018, claw, bone, 6, 4, 3)
+
+
+# ---- figures with a body under their clothes ----
+CT_BODY = {}
+
+
+def ct_man(pose, shape, tris, dress, reshape=None, feet=False, neck=None):
+    # MakeHuman's body in a pose, without its head and hands (ct_fist makes those; feet=False: no feet either); reshape(p, n, part) -> a
+    # new place for a vertex, part being "arm", "leg" or "trunk"
+    from mathutils.bvhtree import BVHTree
+    M.setdefault("ct_gone", mat("ct_gone", "ff00ff"))
+    _, hp, top = human_body(pose, coat=False, head=None, mitts="ct_gone", shape=shape, tris=tris, dress=dress)
+    for o in [o for o in MODULES["Body"] if o.data.materials and o.data.materials[0].name.startswith("ct_gone")]: MODULES["Body"].remove(o); bpy.data.objects.remove(o)
+    b = bpy.data.objects["human"]
+    if reshape:
+        new = []
+        for v in b.data.vertices:
+            part = "arm" if psx_arm(v.co)[2] < 0.10 and psx_arm(v.co)[1] > 0.12 else ("leg" if v.co.z < HIPS.z - 0.03 else "trunk"); new.append(reshape(v.co.copy(), v.normal.copy(), part))
+        for v, q in zip(b.data.vertices, new): v.co = q
+        b.data.update()
+    if not feet:
+        bm = bmesh.new(); bm.from_mesh(b.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < GROUND + 0.075], context='FACES'); bm.to_mesh(b.data); bm.free()
+    bpy.context.view_layer.update(); CT_BODY["tree"] = BVHTree.FromObject(b, bpy.context.evaluated_depsgraph_get())
+    return b, hp, top
+
+
+def ct_reach(o, d, most=0.4):   # how far the skin is from o (inside the body) along d
+    hit = CT_BODY["tree"].ray_cast(o, d.normalized(), most); return hit[3] if hit[0] is not None else None
+
+
+def ct_fitted(a, b, ts, off, n=22, front=_V((0, -1, 0)), most=0.25, arc=None, smooth=2):
+    # rings round a limb or the trunk from a to b that lie on the skin: ts = [(0..1 along, metres off the skin)]
+    d, s, f = ct_frame(a, b, front); L = (b - a).length; rings = []
+    for t, up in ts:
+        o = a + d * (L * t); dirs = [s * math.sin(q) + f * math.cos(q) for q in (2 * math.pi * i / n for i in range(n))]
+        r = [ct_reach(o, u, most) for u in dirs]; ok = sorted(x for x in r if x is not None); mid = ok[len(ok) // 2] if ok else 0.06
+        r = [min(x, mid * 1.9) if x is not None else mid for x in r]
+        for _ in range(smooth): r = [max(r[i] * 0.85, (r[i - 1] + 2 * r[i] + r[(i + 1) % n]) / 4) for i in range(n)]
+        rings.append([o + u * (x + up + off) for u, x in zip(dirs, r)])
+    return rings
+
+
+def ct_outer(q, z, c, room=0.0, turn_=0.5):   # how far out the body is at a height, about c, looking q round from the front (a little either way too: cloth bridges)
+    best = 0.0
+    for dq in (-0.30, -0.15, 0, 0.15, 0.30):
+        u = _V((math.sin(q + dq), -math.cos(q + dq), 0)); hit = CT_BODY["tree"].ray_cast(_V((c[0], c[1], z)) + u * 0.6, -u, 0.6)
+        if hit[0] is not None: best = max(best, (0.6 - hit[3]) * math.cos(dq))
+    return best + room
+
+
+def ct_cowl(c, ax, rolls, m, bone="chest", seed=0.0, n=20):   # cloth wound round a neck: rolls = (along ax, radius across, front to back, thickness, tilt)
+    d, sd, f = ct_frame(c, c + ax)
+    for i_, (z, rx, ry, r_, tilt) in enumerate(rolls):
+        loop = [c + d * (z + tilt * math.sin(q) - 0.030 * math.cos(q)) + sd * (rx * math.sin(q)) + f * (ry * math.cos(q)) for q in (2 * math.pi * i / n for i in range(n))]
+        ct_tube(loop + loop[:1], [r_ * (1 + 0.16 * math.sin(i * 2.3 + seed + i_)) for i in range(n)] + [r_ * (1 + 0.16 * math.sin(seed + i_))], m, bone, 10, 3, flat=1.25, bumps=lambda j, q: 1 + 0.13 * math.sin(q * 3 + j * 0.22))
+
+
+def ct_neck(m, r=0.055, to=0.06):   # the neck, from inside the collar to inside the head
+    fb = FACE_BOX; ct_tube([NECK - _V((0, 0, 0.07)), NECK + (fb["mid"] - NECK) * 0.5, fb["mid"] - fb["up"] * to], [r * 1.45, r * 1.05, r], m, "chest+head", 12, 3)
+
+
+def ct_head():   # (middle, right, up, forward) of the head
+    fb = FACE_BOX; f = fb["fwd"].normalized(); u = fb["up"].normalized(); x = u.cross(f).normalized(); return fb["mid"], (x if x.x > 0 else -x), u, f
+
+
+def ct_skull(hc, X, U, F, rows, m, bone="head", n=22, sharp=60):   # a head turned about its own axis: rows = (up, half width, front, back, how far forward)
+    rings = []
+    for z, w, fr, bk, y in rows: rings.append([hc + U * z + X * (w * math.sin(q)) + F * (y + (fr if math.cos(q) > 0 else bk) * math.copysign(abs(math.cos(q)) ** 0.9, math.cos(q))) for q in (2 * math.pi * i / n for i in range(n))])
+    return ct_loft(rings, m, bone, sharp=sharp)
+
+
+def ct_tufts(at, long, w, m, bone, droop=0.6, seed=1):   # fur: flat locks lying over one another; at = [(point, outward, the way it falls)]
+    vs, fs = [], []
+    for i, (p, o, d) in enumerate(at):
+        o = o.normalized(); L = long * (1 + 0.45 * _nz.noise(p * 31 + _V((seed, 0, 0)))); t = o.cross(d).normalized(); k = len(vs); j = 0.35 * _nz.noise(p * 57)
+        root = p - o * 0.006; mid = p + o * 0.020 + d * L * 0.5 + t * j * L * 0.3; tip = p + o * 0.012 * (1 - droop) + d * L + t * j * L
+        vs += [root + t * w * 0.5, root - t * w * 0.5, root + o * w * 0.5, mid + t * w * 0.55, mid - t * w * 0.55, mid + o * w * 0.45, tip]
+        fs += [(k, k + 1, k + 4, k + 3), (k + 1, k + 2, k + 5, k + 4), (k + 2, k, k + 3, k + 5), (k + 3, k + 4, k + 6), (k + 4, k + 5, k + 6), (k + 5, k + 3, k + 6)]
+    return ct_solid(vs, fs, m, bone, 80, worn=False)
+
+
+def ct_fur(tone="hide"):
+    def f(p, n, ao, e):
+        C = CT_C; g = _nz.noise(_V((p.x * 90, p.y * 90, p.z * 14))); s = n.dot(PSX_LIGHT)
+        return psx_lit(C[tone + "d"] if g < -0.15 or ao < 0.45 else (C[tone + "l"] if g > 0.3 and s > -0.1 else C[tone]), n, max(ao, 0.5), p=p)
+    return f
+
+
+def ct_ghost(p, n, ao, e): return (*(CT_C["ghostl"] if _nz.noise(p * 40) > 0 else CT_C["ghost"]), 1.0)
+
+
+def ct_wound(a, b, turns, out, n=16, phase=0.0, sway=0.0):   # points of a spiral round the trunk or a limb, lying on the skin
+    d, s, f = ct_frame(a, b); pts = []; N = int(turns * n)
+    for i in range(N + 1):
+        q = phase + 2 * math.pi * i / n; o = a.lerp(b, i / N); u = s * math.sin(q) + f * math.cos(q); r = min(ct_reach(o, u, 0.3) or 0.1, 0.19)
+        pts.append(o + u * (r + out) + d * sway * math.sin(q))
+    return pts
 
 
 exec(compile(open(os.path.join(HERE, "figures_court_units.py")).read(), os.path.join(HERE, "figures_court_units.py"), "exec"), globals())

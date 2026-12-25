@@ -6,6 +6,7 @@ import { out, type Side } from './pose';
 import { LOOSE, freeArms, type Axis } from './skin';
 import { KIND, sizeOf, type Load, type Ready } from './loadout';
 import { weld, type Hung } from '../cloth';
+import { PLATED } from './plated';
 import type { Carriage } from './profile';
 
 // A figure given other weapons than its file has. Its own are taken off, it is bent once into a stance that holds the new ones
@@ -90,7 +91,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const from = bare(root, load.ready.drops), made = bare(root, load.ready.drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
-  if (mover.profile.name !== 'mechanized-heavy-infantry') freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
+  if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
   for (const o of [from, made]) hooded(o, mover.profile.name, R(J.Neck).y, metre);
 
   for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
@@ -130,6 +131,8 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
     if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
+  const more = load.ready.third;
+  if (held.third && more) placed.push({ model: held.third, bone: 'chest', at: byChest(V(...more.at)), q: chestQ.clone().multiply(facing(more.way, 0)), name: 'Weapon3' });
   if (stance.sculpted) {   // (the hand on the fore-end, not over the barrel or under it)
     const w = placed[0], off = armoury.get(w.model)?.userData.off as Three | undefined;
     if (off) { const l = arms[0], to = byChest(l.fist), need = V(...off).multiplyScalar(metre * sized(w.model)), along = Math.min(need.z, Math.max(need.z * 0.5, to.clone().sub(w.at).length())), turnTo = arc(V(need.x, need.y, along).applyQuaternion(w.q), to.clone().sub(w.at)); w.q = turnTo.multiply(w.q); fists[0] = V(need.x, need.y, along).applyQuaternion(w.q).add(w.at); }

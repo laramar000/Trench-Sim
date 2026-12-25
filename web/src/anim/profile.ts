@@ -115,6 +115,13 @@ const FIGURES: Record<string, Entry> = {
   // The Cult and the Court
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
+  praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
+  sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
+  'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },
+  'hell-knight': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'fire', stride: 0.9 } },
+  'pit-locust': { body: 'floating', hold: 'claws', style: 'court', also: { blow: 'stab', shot: 'none' } },
+  'chain-fiend': { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stride: 0.8 } },
+  'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl' } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
