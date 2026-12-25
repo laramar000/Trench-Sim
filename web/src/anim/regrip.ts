@@ -177,14 +177,14 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   } else if (!stance.sculpted) for (const i of [0, 1] as Side[]) {
     // A hand with its own weapon or none: it moves out or ahead until its arm is clear.
     const fist = fists[i], item = placed.find((x) => x.bone === (i === 0 ? 'hand.L' : 'hand.R')); if (!fist || bend[i].cost < 1) continue;
-    const start = fist.clone(), held0 = item?.at.clone(), L = arms[i].l1 + arms[i].l2, put = (across: number, ahead: number) => { const by = V(across * L * out(i), 0, ahead * L); fist.copy(start).add(by); if (item) item.at.copy(held0!).add(by); };
-    let best = { cost: bend[i].cost, across: 0, ahead: 0, bend: bend[i] };
-    for (const across of [0, 0.08, 0.16, 0.24, 0.32]) for (const ahead of [0, 0.08, 0.16, 0.24, 0.32, 0.4]) {
-      const move = 2 * Math.hypot(across, ahead); if (move >= best.cost) continue;
-      put(across, ahead); if (far(i) > 0.97) continue;
-      const now = pole(i, reaches(i)), sum = now.cost + move; if (sum < best.cost) best = { cost: sum, across, ahead, bend: now };
+    const start = fist.clone(), held0 = item?.at.clone(), L = arms[i].l1 + arms[i].l2, put = (across: number, ahead: number, up: number) => { const by = V(across * L * out(i), up * L, ahead * L); fist.copy(start).add(by); if (item) item.at.copy(held0!).add(by); };
+    let best = { cost: bend[i].cost, across: 0, ahead: 0, up: 0, bend: bend[i] };
+    for (const up of item ? [0] : [0, 0.12, 0.24, 0.36]) for (const across of [0, 0.08, 0.16, 0.24, 0.32]) for (const ahead of [0, 0.08, 0.16, 0.24, 0.32, 0.4]) {   // (an empty one up too)
+      const move = 2 * Math.hypot(across, ahead, up); if (move >= best.cost) continue;
+      put(across, ahead, up); if (far(i) > 0.97) continue;
+      const now = pole(i, reaches(i)), sum = now.cost + move; if (sum < best.cost) best = { cost: sum, across, ahead, up, bend: now };
     }
-    put(best.across, best.ahead); bend[i] = best.bend;
+    put(best.across, best.ahead, best.up); bend[i] = best.bend;
   }
   rig.begin();
   rig.put(J.Hips, Q(), hip); rig.putChest(chestQ, chest);
