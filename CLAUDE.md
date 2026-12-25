@@ -186,7 +186,7 @@ expansions; a fan companion app is a cross-check only.
   in `figures_sultanate.py`, not approved, no files), and some mercenaries.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table.
 - An unknown `?scenario=` name leaves the page loading.
-- The page's figure download has grown to about 70 MB plus the new figures (about 55 MB of figures and weapons added; fetched only as a match needs them).
+- The page's figure download has grown to about 70 MB plus the new figures (about 63 MB of figures and weapons added; fetched only as a match needs them).
 - Not checked on a real GPU, phone or Windows.
 - `README.md` "Status" is far out of date.
 
