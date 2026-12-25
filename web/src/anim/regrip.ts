@@ -5,6 +5,7 @@ import { Q, V, arc, smooth, turn } from './maths';
 import { out, type Side } from './pose';
 import { LOOSE, freeArms, type Axis } from './skin';
 import { KIND, sizeOf, wornIn, type Load, type Ready } from './loadout';
+import { Shell } from './shell';
 import { weld, type Hung } from '../cloth';
 import type { Carriage } from './profile';
 
@@ -14,7 +15,7 @@ import type { Carriage } from './profile';
 
 /** What a figure made here tells the body that moves it (body.ts), carried on its root. */
 export interface Armed {
-  carriage: Carriage; axis: ([number[], number, number, number[]] | null)[];
+  carriage: Carriage; /** How long a metre is in its space. */ metre: number; axis: ([number[], number, number, number[]] | null)[];
   /** How each bone (by name) was turned from the file's rest into this one, so that it can pass from one of its holds to the other (rig.ts). */
   turned: Record<string, number[]>;
   /** What hangs from the weapon in its right hand (cloth.ts). */
@@ -133,22 +134,9 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     if (off) { const l = arms[0], to = byChest(l.fist), need = V(...off).multiplyScalar(metre * sized(w.model)), along = Math.min(need.z, Math.max(need.z * 0.5, to.clone().sub(w.at).length())), turnTo = arc(V(need.x, need.y, along).applyQuaternion(w.q), to.clone().sub(w.at)); w.q = turnTo.multiply(w.q); fists[0] = V(need.x, need.y, along).applyQuaternion(w.q).add(w.at); }
   }
   // How much of an arm bent so would lie within the body: between the foremost and the hindmost of it there, the chest with what it wears as it
-  // turns and the hips with their skirts as they stay (each a grid of depths, seen from the front).
-  const CELL = 0.016 * metre, chestwards = new Map<number, [number, number]>(), hipwards = new Map<number, [number, number]>(), key = (x: number, y: number) => Math.round(x / CELL) * 4096 + Math.round(y / CELL);
-  if (!stance.sculpted) for (const m of skins(from)) {
-    const at = m.geometry.getAttribute('position'), index = m.geometry.getIndex(), bone = m.geometry.getAttribute('skinIndex'), kind = m.skeleton.bones.map((b) => (/arm|hand|head|neck|shin|foot|lowerleg/.test(b.name) ? null : /chest/.test(b.name) ? chestwards : hipwards)), count = index ? index.count : at.count, p = V();
-    for (let i = 0; i < count; i += 3) {
-      const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)), grids = t.map((v) => kind[bone.getX(v)] ?? null); if (grids.some((g) => !g)) continue;
-      const [a, b, c] = t.map((v) => V().fromBufferAttribute(at, v)), n = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / CELL));
-      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { p.copy(a).multiplyScalar(n - u - v).addScaledVector(b, u).addScaledVector(c, v).divideScalar(n); const k = key(p.x, p.y), g = grids[0]!, had = g.get(k); if (!had) g.set(k, [p.z, p.z]); else { had[0] = Math.min(had[0], p.z); had[1] = Math.max(had[1], p.z); } }
-    }
-  }
-  const q0 = V(), q1 = Q(), q2 = V();
-  const within = (v: THREE.Vector3, room: number): boolean => {
-    const r = room * metre, deep = (d: [number, number] | undefined, z: number) => !!d && z > d[0] && z < d[1] + r;
-    q0.copy(v).sub(chest).applyQuaternion(q1.copy(chestQ).invert()).add(chestRest); if (deep(chestwards.get(key(q0.x, q0.y)), q0.z)) return true;
-    q0.copy(v).sub(hip).add(pelvis); return deep(hipwards.get(key(q0.x, q0.y)), q0.z);
-  };
+  // turns and the hips with their skirts as they stay (shell.ts).
+  const shell = stance.sculpted ? null : new Shell(skins(from), metre), q0 = V(), q1 = Q(), q2 = V();
+  const within = (v: THREE.Vector3, room: number): boolean => !!shell && (shell.within('chest', q0.copy(v).sub(chest).applyQuaternion(q1.copy(chestQ).invert()).add(chestRest), room) || shell.within('hips', q0.copy(v).sub(hip).add(pelvis), room));
   const buried = (i: Side, to: THREE.Vector3, pole: THREE.Vector3): number => {
     const a = arms[i], way = to.clone().sub(a.shoulder), d = Math.min(way.length(), (a.l1 + a.l2) * 0.999), dir = way.normalize(), side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), x = (a.l1 * a.l1 - a.l2 * a.l2 + d * d) / (2 * d);
     const mid = a.shoulder.clone().addScaledVector(dir, x).addScaledVector(side, Math.sqrt(Math.max(0, a.l1 * a.l1 - x * x))), at = a.shoulder.clone().addScaledVector(dir, d);
@@ -392,7 +380,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     axis[side] = [dir.toArray(), back, front, muzzle.toArray()];
     if (held.carriage.two) axis[1 - side] = [dir.toArray(), back + hands[side].clone().sub(hands[1 - side]).dot(dir), front + hands[side].clone().sub(hands[1 - side]).dot(dir), muzzle.toArray()];
   }
-  made.userData = { ...root.userData, armed: { carriage: held.carriage, axis, turned, hung } satisfies Armed };
+  made.userData = { ...root.userData, armed: { carriage: held.carriage, metre, axis, turned, hung } satisfies Armed };
   return made;
 }
 
