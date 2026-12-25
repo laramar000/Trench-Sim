@@ -22,12 +22,12 @@ def cl_sinew(pts, radii, m, bone, strands=5, twist=1.6, sub=3, sides=7, seed=0.0
         a0 = 2 * math.pi * k / strands + seed; tw = twist * (1 + 0.5 * math.sin(k * 2.1 + seed)); path = []
         for i, p in enumerate(line):
             a = a0 + tw * i / N; u, w = fr[i]; path.append(p + (u * math.cos(a) + w * math.sin(a)) * rs[i].x * (0.80 + 0.10 * math.sin(i * 1.3 + k)))
-        ct_tube(path, [rs[i].x * thick * (0.75 + 0.35 * math.sin(math.pi * i / N)) for i in range(N + 1)], m, bone, 4, 1)
+        ct_tube(path, [rs[i].x * thick * (0.75 + 0.35 * math.sin(math.pi * i / N)) for i in range(N + 1)], m, bone, 4, 1, sharp=100)
     return line
 
 
 def cl_limb(a, b, m, bone, n=5, r=0.015, turns=0.35, out=0.002, seed=0.0):   # strands lying along a limb of the body
-    for k in range(n): p = ct_wound(a, b, turns, out, n=12, phase=2 * math.pi * k / n + seed); ct_tube(p, [r * (0.5 + 0.7 * math.sin(math.pi * i / (len(p) - 1))) for i in range(len(p))], m, bone, 5, 1)
+    for k in range(n): p = ct_wound(a, b, turns, out, n=12, phase=2 * math.pi * k / n + seed); ct_tube(p, [r * (0.5 + 0.7 * math.sin(math.pi * i / (len(p) - 1))) for i in range(len(p))], m, bone, 5, 1, sharp=85)
 
 
 def cl_front(x, z, back=False, y0=0.12):   # where the skin is, seen from the front (or the back)
@@ -54,13 +54,30 @@ def cl_skull(c, r, F, m, bone=None, U=Z3, n=12):
     ct_skull(c, X, U, F, [(z * r, w * r, a * r, b * r, y * r) for z, w, a, b, y in ((-0.92, 0.26, 0.30, 0.10, 0.45), (-0.74, 0.40, 0.42, 0.22, 0.42), (-0.42, 0.50, 0.55, 0.42, 0.30), (-0.22, 0.68, 0.80, 0.72, 0.06), (0.08, 0.74, 0.84, 0.90, 0), (0.42, 0.78, 0.86, 0.98, -0.02), (0.78, 0.55, 0.58, 0.72, -0.05), (0.98, 0.20, 0.2, 0.25, -0.05))], m, bone, n)
 
 
+CL_DEAD = []
+
+
+def cl_deadskin(tone="pale"):   # skin over bare ribs, hollow bellies
+    base = ct_flesh(tone, blood=0.25, veins=0.6)
+    def f(p, n, ao, e):
+        c, h, F = min(CL_DEAD, key=lambda k: (k[0] - p - Z3 * k[1] * 0.5).length_squared); q = (p - c) / h; x = abs(q.dot(Z3.cross(F))); C = CT_C
+        if x < 0.088 and -0.33 < q.z < -0.125:
+            if x < 0.010: return psx_lit(C[tone + "l"] if (q.z * 55) % 1 > 0.4 else C[tone + "d"], n, ao, p=p)
+            if ((q.z + x * 0.55) * 34) % 1.0 < 0.42: return C["ink"].lerp(C[tone + "d"], 0.45)
+        if x < 0.06 and -0.41 < q.z < -0.33 and q.dot(F) > 0: return C[tone + "d"].lerp(C["ink"], 0.35)
+        if q.z < -0.93 or abs(q.z + 0.70) < 0.018: return psx_lit(C[tone + "d"], n, ao, p=p)
+        return base(p, n, ao, e)
+    return f
+
+
 def cl_corpse(p, h, F, m, bone, seed=0):   # a small gaunt body, hung by the neck
+    CL_DEAD.append((p.copy(), h, F.copy()))
     X = _V((0, 0, 1)).cross(F).normalized(); at = lambda x, z, f=0.0: p + X * (x * h) + Z3 * (z * h) + F * (f * h); w = lambda k: _nz.noise(_V((seed * 3.7, k * 1.9, 0.4)))
     cl_skull(at(0.02 * w(1), -0.02, 0.04) , 0.062 * h, (F + X * w(2) * 1.2 - Z3 * 0.5).normalized(), SK_[0], bone, n=9)
-    ct_tube([at(0, -0.06), at(0, -0.13, 0.01), at(0, -0.24, 0.03), at(0, -0.35, 0.0), at(0, -0.42, 0.0), at(0, -0.47)], [0.024 * h, 0.075 * h, 0.092 * h, 0.055 * h, 0.075 * h, 0.03 * h], m, bone, 8, 2, up=F, flat=1.0)
+    ct_tube([at(0, -0.06), at(0, -0.13, 0.01), at(0, -0.24, 0.03), at(0, -0.35, 0.0), at(0, -0.42, 0.0), at(0, -0.47)], [0.022 * h, 0.072 * h, 0.088 * h, 0.040 * h, 0.066 * h, 0.03 * h], m, bone, 8, 2, up=F, flat=0.8, sharp=70)
     for s in (-1, 1):
-        b = 0.02 * w(3 + s); ct_tube([at(0.07 * s, -0.13), at(0.125 * s, -0.17), at((0.135 + b) * s, -0.31, 0.02), at((0.12 + 2 * b) * s, -0.45, 0.05), at((0.115 + 2 * b) * s, -0.52, 0.05)], [0.022 * h, 0.030 * h, 0.020 * h, 0.017 * h, 0.010 * h], m, bone, 5, 2)
-        k = 0.05 * w(7 + s); ct_tube([at(0.04 * s, -0.44), at(0.055 * s, -0.55, 0.03 + k), at((0.05 + k) * s, -0.70, 0.05 + k), at((0.045 + k) * s, -0.86, 0.0), at((0.045 + k) * s, -0.97, 0.03), at((0.05 + k) * s, -1.0, 0.06)], [0.045 * h, 0.040 * h, 0.030 * h, 0.022 * h, 0.018 * h, 0.010 * h], m, bone, 6, 2)
+        b = 0.02 * w(3 + s); ct_tube([at(0.07 * s, -0.13), at(0.125 * s, -0.17), at((0.135 + b) * s, -0.31, 0.02), at((0.12 + 2 * b) * s, -0.45, 0.05), at((0.115 + 2 * b) * s, -0.52, 0.05)], [0.022 * h, 0.030 * h, 0.020 * h, 0.017 * h, 0.010 * h], m, bone, 5, 2, sharp=85)
+        k = 0.05 * w(7 + s); ct_tube([at(0.04 * s, -0.44), at(0.055 * s, -0.55, 0.03 + k), at((0.05 + k) * s, -0.70, 0.05 + k), at((0.045 + k) * s, -0.86, 0.0), at((0.045 + k) * s, -0.97, 0.03), at((0.05 + k) * s, -1.0, 0.06)], [0.040 * h, 0.031 * h, 0.030 * h, 0.019 * h, 0.017 * h, 0.010 * h], m, bone, 5, 2, sharp=85)
 
 
 SK_ = [None]
@@ -90,7 +107,7 @@ def fallen_saint():
     TEX_SIZES["density"] = 480; TEX_SIZES["most"] = {"Robe": 1024, "Limbs": 1408, "Back": 1536, "Body": 1792, "Accent": 1024, "Chest": 1792, "Helmet": 896}
     RAW, PLATE, IRON, GOLD, CHAIN, STRAP = ct_mat(cl_raw()), ct_mat(ct_plate(trim_="gold", etch=1.0, rust=0.2)), ct_mat(ct_plate(rust=0.32)), ct_mat(ct_metal()), ct_mat(ct_metal("chain")), ct_mat(ct_strap)
     SHROUD, PALE, INK, SKULL, WOOD, FIRE = ct_mat(ct_cloth(dirt=0.8, low=0.9, fold=52)), ct_mat(ct_flesh("pale", blood=0.10)), ct_mat(ct_dark), ct_mat(cl_skullmat()), ct_mat(ct_bone("wood")), ct_mat(ct_glow())
-    CL_SKULLS.clear(); SK_[0] = SKULL
+    CL_SKULLS.clear(); CL_DEAD.clear(); SK_[0] = SKULL; DEAD = ct_mat(cl_deadskin())
     def pose(r):
         legs(r, L=(0.20, -0.14, 20), R=(-0.21, 0.12, 28), drop=0.03)
         human.aim(r, "spine03", P(0.0, -0.10, 1.4)); human.aim(r, "neck01", P(0.0, -0.17, 1.58))
@@ -207,7 +224,7 @@ def fallen_saint():
     YC = lambda x, z: MY + 0.13 - 0.55 * x * x + 0.05 * sstep((N.z - z) / 0.4)
     hang = [(-0.32, -0.02), (-0.165, 0.045), (0.0, -0.01), (0.165, 0.05), (0.32, 0.0)]; zt = N.z - 0.20
     for i, (x, dz) in enumerate(hang):   # five gaunt dead on a chain across its back
-        cl_corpse(_V((x, YC(x, zt) + 0.050, zt + dz)), 0.50 + 0.04 * math.sin(i * 2), _V((x * 0.9, 1, 0)).normalized(), PALE, "chest", i + 1)
+        cl_corpse(_V((x, YC(x, zt) + 0.050, zt + dz)), 0.50 + 0.04 * math.sin(i * 2), _V((x * 0.9, 1, 0)).normalized(), DEAD, "chest", i + 1)
         ct_chain([_V((x + 0.05 * s_, YC(x, zt) + 0.075 + 0.015 * (s_ == 0), zt + dz - 0.13 - 0.035 * abs(s_))) for s_ in (-1.6, -0.8, 0, 0.8, 1.6)], 0.0085, CHAIN, "chest", n=5)
     for a, b, sag in ((-0.42, 0.0, 0.10), (0.0, 0.42, 0.10), (-0.42, -0.14, 0.05), (0.14, 0.42, 0.05), (-0.30, 0.30, 0.16)):
         pts = [_V((a + (b - a) * t, YC(a + (b - a) * t, N.z) + 0.022, (N.z + 0.10 if abs(a + (b - a) * t) > 0.3 else N.z + 0.03) - sag * 4 * t * (1 - t) - 0.03)) for t in (k / 8 for k in range(9))]; ct_chain(pts, 0.0125, CHAIN, "chest", n=5)
@@ -226,4 +243,4 @@ def fallen_saint():
     for i in range(30):
         t = (i % 15 + 0.5) / 15; row = i // 15; q = math.radians(76 + 208 * t + 5 * row); w = lambda k: _nz.noise(_V((i * 1.7, k * 2.3, 0.7))); u = _V((math.sin(q), -math.cos(q), 0)); side = _V((-u.y, u.x, 0)); r0 = 0.20 + 0.05 * row; low = G + 0.03 + 0.20 * abs(w(9)) + (0.10 if row else 0.0); zt_ = H.z + 0.20 - 0.05 * row
         pts = [u * (r0 + (0.17 + 0.10 * abs(w(k))) * (k / 6) ** 0.7) + side * (0.09 * w(k + 20) * min(1, k / 2)) + Z3 * (zt_ + (low - zt_) * k / 6) for k in range(6)]; pts.append(pts[-1] + u * 0.07 + side * 0.10 * (1 if w(3) > 0 else -1) + Z3 * 0.035)
-        ct_tube(pts, [0.040, 0.044, 0.040, 0.034, 0.027, 0.018, 0.003], RAW, None, 5, 2)
+        ct_tube(pts, [0.040, 0.044, 0.040, 0.034, 0.027, 0.018, 0.003], RAW, None, 5, 2, sharp=85)

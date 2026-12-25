@@ -33,7 +33,7 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
   const k = f.unit.copy.scale.x, L = lands(mover.build, clip), hinge = mover.build.chest.y * k, high = L.y * k - hinge, reach = Math.hypot(L.z * k, high);
   const aim = other.standing - f.unit.standing + (down ? 0.12 : 0.6) * other.tall - hinge, low = Math.max(-reach * 0.75, Math.min(reach * 0.6, aim));
   // (The hinge is the middle of the back; the arms do some of it too.)
-  if (mover.build.b.gait !== 'fours') bout.drop = Math.max(-22, Math.min(46, (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9));
+  if (mover.build.b.gait !== 'fours') bout.drop = Math.max(-22, Math.min(mover.build.b.stoop ?? 46, (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9));
   const ahead = Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
   const least = mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
   bout.far = Math.max(least, Math.min(most, room - ahead));

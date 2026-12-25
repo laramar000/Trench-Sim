@@ -40,6 +40,8 @@ export interface Carriage {
   guard?: boolean;
   /** How far its trunk and its head can bend, where they are one hull (1, as anyone, unless said). */
   bend?: [number, number];
+  /** How far it leans down to a shorter foe, at most, in degrees (46). */
+  stoop?: number;
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
   stout?: boolean;
   /** Shows every weapon it has (loadout.ts), so none is drawn from nowhere. */
@@ -121,7 +123,7 @@ const FIGURES: Record<string, Entry> = {
   'hell-knight': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'fire', stride: 0.9 } },
   'pit-locust': { body: 'floating', hold: 'claws', style: 'court', also: { blow: 'stab', shot: 'none' } },
   'chain-fiend': { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stride: 0.8 } },
-  'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl' } },
+  'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stoop: 14 } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
@@ -130,7 +132,7 @@ const FIGURES: Record<string, Entry> = {
 };
 
 /** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
-const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling'));
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop'));
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 
