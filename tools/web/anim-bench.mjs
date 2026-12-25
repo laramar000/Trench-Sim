@@ -5,6 +5,7 @@
 //   node tools/web/anim-bench.mjs audit   [--figures ..] [--motions ..]          seams, feet that hover or sink, twinned hands, all in step
 //   node tools/web/anim-bench.mjs record  <file.json> [--figures ..] [--motions ..]   every bone of every frame
 //   node tools/web/anim-bench.mjs compare <file.json> [--within 0.002]            the same again, against that recording
+//   node tools/web/anim-bench.mjs kit     --pairs <file> [--motions ..]           arms sunk in the body, and what it carries that cannot be seen or floats
 //   node tools/web/anim-bench.mjs cost    [--figures ..] [--motions ..]           milliseconds a posed figure costs a frame
 // --arms sniper-rifle+trench-club gives the figure that kit instead of its file's weapon (web/src/anim/loadout.ts).
 // sheet writes one contact sheet a motion (a row a figure). web/public must be filled (web/scripts/prepare.mjs); the falls need its host.
@@ -94,6 +95,16 @@ try {
     console.log(failures ? `${failures} motions differ` : `every motion is the same within ${within}`);
   } else if (mode === 'cost') {
     for (const f of figures) { await load(f); console.log(f.padEnd(26), (await page.evaluate((ms) => ms.map((m) => `${m} ${window.bench.cost(m).toFixed(3)}`), motions)).join('  ')); }
+  } else if (mode === 'kit') {
+    // Marked: an arm or a thing it carries of which no view shows enough, a thing that hangs off the body, a second hand off its weapon.
+    let faults = 0;
+    for (const [f, arms] of pairs) { try { await load(f, arms); } catch (e) { console.log(`${f} ${arms}: ${e.message}`); continue; } for (const m of options.motions ? motions : ['']) {
+      const list = await page.evaluate((m) => window.bench.kit(m), m), names = await page.evaluate(() => window.bench.unit.holds?.load.holds.map((h) => [...h.held.filter(Boolean), ...h.belt, ...h.back].join(' ')) ?? []);
+      const bad = (s) => (/arm/.test(s.part) ? s.share < 0.85 || (s.off ?? 0) > 45 : s.share < 0.55 || s.size < 2 || (s.off ?? 0) > 9);
+      const said = list.filter((s) => options.all || bad(s)); faults += said.length;
+      if (said.length) console.log(`${f} ${arms ?? ''} ${m} [${names.join(' | ')}] ${said.map((s) => `${s.part} ${Math.round(s.share * 100)}% of ${s.size.toFixed(1)}${s.off === null ? '' : ` off ${s.off.toFixed(0)}`}${m ? ` @${s.at.toFixed(2)}` : ''}`).join(', ')}`);
+    } }
+    console.log(`${faults} to look at`);
   } else { console.error('sheet, measure, audit, snap, record, compare or cost'); failures++; }
   await browser.close();
 } finally { vite.kill(); }

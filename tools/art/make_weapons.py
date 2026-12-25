@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
-the guns, one for the blades, one for shields and grenades; one mesh node a weapon, in the figures' painted PSX look.
+the guns, one for the blades, one for shields and grenades, one for the straps and holsters they are worn in; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -26,9 +26,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 FOLDER = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "client", "assets", "weapons")
 OUT = os.path.join(FOLDER, GROUPS[asked[0]] + ".glb")
-PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else (1024 if asked[0] == "others" else 2048)
+PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256}.get(asked[0], 2048)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
+import weapon_straps  # noqa: E402
 import weapon_shapes as ws  # noqa: E402  (after the scene is empty: it draws into it)
 
 BIG = ws.BIG
@@ -44,7 +45,7 @@ C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -96,6 +97,9 @@ def paint(m, p, n, ao, edge):
         return C["emberl"] if g > 0.22 else (C["ember"] if g > -0.28 else C["emberd"])
     if m == "black":
         return C["black"]
+    if m in ("hide", "hided"):   # plain leather, rubbed pale where it bends
+        c = C["leatherl"] if m == "hide" else C["leather"]
+        return lit(c.lerp(C["woodl"], 0.4) if edge < 0.003 else (C["leather"] if noise.noise(p * 60) > 0.35 else c), n, ao, p=p, grime=0.12)
     if m == "blood":
         return C["blood"]
     if m == "blade":   # ground bright along the edge, dull and marked behind it
