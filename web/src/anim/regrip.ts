@@ -334,7 +334,8 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   held.belt.forEach((model, k) => {
     const kind = KIND(model), thrown = kind === 'grenade' || kind === 'bomb', a = thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98, bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
     const down = !thrown && kind !== 'club' && kind !== 'flail' && kind !== 'bomb';
-    const how = (way: THREE.Vector3) => { const z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize(); return basis(x, z); };
+    const how = (way: THREE.Vector3) => { if (kind === 'chain') return basis(way.clone(), way.clone().cross(V(0, 1, 0)));   // (its handle level, the chain hanging)
+      const z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize(); return basis(x, z); };
     lay(model, 'pelvis', `Gear${k}`, round(a, thrown ? 0.02 : 0.05, how), slungOf(model), 0.6 * metre, 0.05);
     const worn = wornIn(model), w = placed[placed.length - 1];
     if (worn && armoury.has(worn.in)) placed.push({ ...w, with: w.at, model: worn.in, name: 'Strap', at: worn.in === 'frog' ? slungOf(model).applyQuaternion(w.q).add(w.at) : w.at, size: V(...worn.size).multiplyScalar(metre * sized(model)) });

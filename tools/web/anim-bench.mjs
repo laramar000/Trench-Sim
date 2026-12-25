@@ -43,7 +43,7 @@ try {
   const all = await page.evaluate(() => window.bench.scenes);
   const motions = !options.motions || options.motions === 'all' ? all : options.motions.split(',');
   // --pairs <file>: a line each, a figure and its kit (none: its usual one; 'none': nothing; 'file': what its own file has it hold); --views 0,90,180: each of them seen from every side.
-  const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => l.trim().split(/\s+/)) : figures.map((f) => [f, options.arms ?? '']);
+  const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => { const [f, arms = ''] = l.trim().split(/\s+/); return [f, arms]; }) : figures.map((f) => [f, options.arms ?? '']);
   const load = (name, arms = options.arms ?? '') => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, arms === 'none' ? [] : arms ? arms.split('+') : undefined]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
