@@ -272,8 +272,9 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   built this way there). Loose cloth names none, so the page can hang it.
 - `ct_fitted`, `ct_wound` and `ct_outer` lay plates, chains and robes on the body by casting rays at it, so they sit flush.
 - Painters are functions (`ct_plate`, `ct_flesh`, `ct_cloth` ...) that know how far the nearest hard edge is: worn edges and gilt borders.
-- The Fallen Saint's third arm rides its chest. The builder prints where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the
-  other two hands do not hold goes in it.
+- The Fallen Saint is built in `figures_court_fallen_saint.py`. Two of its five arms always hold their own things (censers, broken blades); the
+  roster's weapons go in the other three. The third of these rides its chest. The builder prints
+  where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the other two hands do not hold goes in it.
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn

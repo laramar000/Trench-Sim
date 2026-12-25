@@ -136,7 +136,8 @@ public class UnitFiguresTests
     // Mechanized Heavy Infantry 24,000 (class C, 40 mm, rebuilt 2026-12-23, the owner: "significantly bulkier"): drawn 1.6", all
     // solid hull plates with rolled rims and rivets, no man's body inside.
     // The Court (2026-12-25): solid plates, chains, wings and robes, as the Mechanized Heavy Infantry was built. The Fallen
-    // Saint is drawn 2.45", so 1.15 is 2.35" on its 60 mm base; the Pit Locust's wings reach out over the sides of its oval base.
+    // Saint is drawn 2.7" to the tips of its horns: its shoulders stand on its 60 mm base, two hands reach out to 2.9"; five arms, chains
+    // and the dead on its back take 49,000; the Pit Locust's wings reach out over the sides of its oval base.
     public static TheoryData<string, int, int, float> Figures => new()
     {
         { "units/rifleman.glb", 1900, 2048, 0.9f }, { "units/skirmisher.glb", 1600, 2048, 0.9f }, { "units/shield.glb", 7000, 2048, 0.9f },
@@ -157,7 +158,7 @@ public class UnitFiguresTests
         { "units/chorister.glb", 4200, 2048, 0.9f },
         { "units/bombard-witch.glb", 6500, 2048, 0.9f }, { "units/goetic-warlock.glb", 17500, 2048, 0.9f }, { "units/sin-eater.glb", 11500, 2048, 1.5f }, { "units/scripture-guardian.glb", 6700, 2048, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 2048, 1.6f },
         { "units/hell-knight.glb", 21000, 2048, 0.9f }, { "units/praetor.glb", 29000, 2048, 1.2f }, { "units/sorcerer.glb", 32000, 2048, 0.9f }, { "units/shadow-hunter.glb", 20500, 2048, 0.9f },
-        { "units/chain-fiend.glb", 27500, 2048, 0.9f }, { "units/fallen-saint.glb", 27000, 2048, 1.15f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
+        { "units/chain-fiend.glb", 27500, 2048, 0.9f }, { "units/fallen-saint.glb", 50000, 2048, 1.3f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

@@ -36,7 +36,7 @@
     "unit:Hell Knight": { "file": "units/hell-knight.glb", "height": 1.7 },
     "unit:Pit Locust": { "file": "units/pit-locust.glb", "height": 1.6 },
     "unit:Chain Fiend": { "file": "units/chain-fiend.glb", "height": 1.2 },
-    "unit:Fallen Saint": { "file": "units/fallen-saint.glb", "height": 2.45 },
+    "unit:Fallen Saint": { "file": "units/fallen-saint.glb", "height": 2.7 },
     "unit:Wretched of the Legions": { "file": "units/wretched.glb", "height": 1.11 },
     "unit:Night Commando": { "file": "units/night-commando.glb", "height": 1.4 },
     "unit:Chorister": { "file": "units/chorister.glb", "height": 1.24 },

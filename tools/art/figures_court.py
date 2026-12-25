@@ -186,17 +186,17 @@ def ct_fist(s, m, bone, k=1.0, grip=_V((0, -1, 0)), claws=None, seg=6, colour="h
     if claws: ct_horn([at(0.074, -0.049, 0.026), at(0.076, -0.056, 0.004), at(0.070, -0.054, -0.014)], 0.0085 * k, claws, bone, 5, 3, 2, colour=colour)
 
 
-def ct_chain(pts, r, m, bone=None, step=None):   # links of round iron, every other turned
+def ct_chain(pts, r, m, bone=None, step=None, n=7):   # links of round iron, every other turned
     line = ct_line(pts, 6); step = step or r * 5.2; at = [line[0]]
     for q in line[1:]:
         while (q - at[-1]).length >= step: at.append(at[-1] + (q - at[-1]).normalized() * step)
     vs, fs = [], []
     for i, (a, b) in enumerate(zip(at, at[1:])):
         d = (b - a).normalized(); u = (d.cross(Z3) if abs(d.z) < 0.9 else d.cross(_V((1, 0, 0)))).normalized(); w = d.cross(u); side = u if i % 2 else w; other = d.cross(side); c = (a + b) / 2; L = step * 0.72; k = len(vs)
-        for j in range(7):
-            q = 2 * math.pi * j / 7; o = d * math.cos(q) * L + side * math.sin(q) * r * 1.75; out = (d * math.cos(q) + side * math.sin(q)).normalized()
+        for j in range(n):
+            q = 2 * math.pi * j / n; o = d * math.cos(q) * L + side * math.sin(q) * r * 1.75; out = (d * math.cos(q) + side * math.sin(q)).normalized()
             vs += [c + o + (out * math.cos(h) + other * math.sin(h)) * r * 0.70 for h in (0.5, 2.594, 4.689)]
-        fs += [(k + j * 3 + h, k + j * 3 + (h + 1) % 3, k + ((j + 1) % 7) * 3 + (h + 1) % 3, k + ((j + 1) % 7) * 3 + h) for j in range(7) for h in range(3)]
+        fs += [(k + j * 3 + h, k + j * 3 + (h + 1) % 3, k + ((j + 1) % n) * 3 + (h + 1) % 3, k + ((j + 1) % n) * 3 + h) for j in range(n) for h in range(3)]
     return ct_solid(vs, fs, m, bone, 80, worn=False)
 
 

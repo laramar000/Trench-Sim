@@ -50,7 +50,7 @@ const READY: Record<string, Ready> = {
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { small: 1.4, drops: (part) => /Accent/.test(part) },
   // The Court
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true }, 'units/sorcerer.glb': { big: 1.05, small: 1.3 }, 'units/shadow-hunter.glb': {},
-  'units/chain-fiend.glb': {}, 'units/fallen-saint.glb': { big: 1.5, small: 1.6, strong: true, third: { at: [-0.424, 0.707, 0.079], way: [-0.349, 0.436, 0.829] } },
+  'units/chain-fiend.glb': {}, 'units/fallen-saint.glb': { big: 1.5, small: 1.6, strong: true, third: { at: [0.436, 0.565, 0.195], way: [0.3, 0.42, 0.86] } },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },

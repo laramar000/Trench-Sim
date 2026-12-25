@@ -450,114 +450,6 @@ def chain_fiend():
         ct_sheet(rag, 14, 9, "accentcloth", None, thick=0.008, inward=(0, 0, HIPS.z - 0.3), sharp=60)
 
 
-def fallen_saint():
-    # Fallen Saint (60 mm; three arms): a colossus thrown down from a cathedral's front and got up again. Pale stone skin split
-    # over fire, a smooth stone face bound across the eyes with a nailed gilt band, the ring that stood behind its head broken and hung
-    # with a wing's charred stumps; one great pauldron, a harness of iron, a long torn robe with the seat colour over it. The third arm
-    # stands out from under its right shoulder.
-    ct_begin(skin="a89f92", skind="4e4640", skinl="d4ccbc", cloth="3a2c28", clothd="1a1312", clothl="5a463e")
-    def cracks(p, n):
-        v = abs(_nz.noise(p * 4.6 + _V((2, 8, 5))) + 0.4 * _nz.noise(p * 13)); w = _nz.noise(p * 2.2 + _V((5, 5, 1))); C = CT_C
-        if w > -0.10:
-            if v < 0.011: return (*C["emberl"], 1.0)
-            if v < 0.022: return (*C["ember"], 1.0)
-            if v < 0.040: return C["emberd"].lerp(C["ink"], 0.6)
-        elif v < 0.010: return C["skind"].lerp(C["ink"], 0.5)
-        return None
-    SKIN, PLATE, GOLD, STRAP, IRON = ct_mat(ct_flesh(veins=0, marks=cracks)), ct_mat(ct_plate(trim_="gold", etch=0.8)), ct_mat(ct_metal()), ct_mat(ct_strap), ct_mat(ct_plate(rust=0.25))
-    ROBE, FEATHER, FIRE = ct_mat(ct_cloth(border="gold", dirt=0.9, low=0.15, fold=44)), ct_mat(ct_fur("char")), ct_mat(ct_glow())
-    CT_C.update(psx_palette(char="2a2422", chard="0f0c0c", charl="5a4a40", chain="55524e", chaind="241f1d", chainl="78736c")); CHAIN = ct_mat(ct_metal("chain"))
-    def pose(r):
-        legs(r, L=(0.21, -0.12, 20), R=(-0.21, 0.14, 30), drop=0.03)
-        human.aim(r, "spine03", P(0.0, -0.08, 1.4)); human.aim(r, "neck01", P(0.0, -0.13, 1.60))
-        human.reach(r, "L", P(0.42, -0.02, 1.14), P(0.46, -0.24, 0.95)); human.reach(r, "R", P(-0.42, -0.02, 1.16), P(-0.46, -0.24, 1.02))
-    def giant(p, n, part):
-        if part == "arm": return p + n * 0.026
-        if part == "leg": return p + n * 0.020
-        k = sstep((p.z - 1.08) / 0.24); return _V((p.x * (1 + 0.20 * k), p.y * (1 + 0.22 * k), p.z)) + n * 0.010
-    ct_man(pose, "male-young-maxmuscle-maxweight", 9000, {"foot": SKIN, "shin": SKIN, "thigh": SKIN, "torso": SKIN, "hand": SKIN}, giant)
-    J = JOINTS; G = GROUND; TOE = {"L": _V((0.34, -1, 0)).normalized(), "R": _V((-0.5, -1, 0)).normalized()}
-    module("Body")
-    for s, x in (("L", 1), ("R", -1)):
-        kn, an = J[f"lowerleg01.{s}"], J[f"foot.{s}"]; el, wr = J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; toe = TOE[s]
-        ct_sabaton(_V((an.x, an.y, 0)), toe, SKIN, f"lowerleg.{s}", claw=False, w=0.070, long=0.215, high=0.120, lift=G)
-        ct_loft(ct_fitted(kn, an, [(0.72, -0.004), (0.72, 0.020), (0.76, 0.022), (0.78, 0.014), (0.92, 0.014), (0.94, 0.022), (0.98, 0.020), (0.98, -0.004)], 0.002, front=toe), IRON, f"lowerleg.{s}")
-        ct_loft(ct_fitted(el, wr, [(0.42, -0.004), (0.42, 0.016), (0.47, 0.018), (0.49, 0.010), (0.86, 0.010), (0.88, 0.020), (0.95, 0.020), (0.95, -0.004)], 0.002, front=_V((x, 0.3, 0))), PLATE if s == "L" else IRON, f"lowerarm.{s}")
-        ct_fist(s, SKIN, f"lowerarm.{s}", 1.12)
-        q = wr.lerp(el, 0.25) + _V((x * 0.055, 0, -0.02)); ct_chain([q, q - Z3 * 0.10, q - Z3 * 0.22], 0.011, CHAIN, f"lowerarm.{s}")
-    # the third arm: from the ribs behind and below the right shoulder
-    module("Limbs")
-    S, E, W = _V((-0.17, 0.10, NECK.z - 0.27)), _V((-0.520, 0.200, NECK.z - 0.42)), _V((-0.640, -0.085, NECK.z - 0.27)); fd = (W - E).normalized()
-    ct_tube([S + _V((0.08, -0.02, 0.02)), S.lerp(E, 0.12), S.lerp(E, 0.42) + Z3 * 0.012, S.lerp(E, 0.72), E - (E - S).normalized() * 0.012], [0.105, 0.098, 0.082, 0.070, 0.058], SKIN, "chest", 16, 5, bumps=lambda j, q: 1 + 0.09 * max(0, math.sin(q)) * math.sin(min(1, j / 14) * math.pi) + 0.05 * math.cos(3 * q))
-    ct_tube([E + (E - W).normalized() * 0.03, E.lerp(W, 0.08), E.lerp(W, 0.35), E.lerp(W, 0.72), W + fd * 0.01], [0.045, 0.062, 0.070, 0.052, 0.041], SKIN, "chest", 16, 5, bumps=lambda j, q: 1 + 0.06 * math.cos(2 * q))
-    d, sd, f = ct_frame(E, W, _V((-1, 0.2, 0))); L = (W - E).length
-    ct_turned(E, W, [(0.50 * L, 0.05), (0.50 * L, 0.078), (0.55 * L, 0.080), (0.57 * L, 0.069), (0.86 * L, 0.060), (0.88 * L, 0.072), (0.95 * L, 0.070), (0.95 * L, 0.04)], IRON, "chest", 18, _V((-1, 0.2, 0)))
-    JOINTS["wrist.T"] = W; FISTS["T"] = (W + fd * 0.045, fd); ct_fist("T", SKIN, "chest", 1.12); del FISTS["T"]; del JOINTS["wrist.T"]
-    print("THIRD hand", tuple(W + fd * 0.045), "way", tuple(fd), "ground", G)     # (loadout.ts: where it holds what it holds)
-    ct_loft([[S + _V((0.055, -0.01, 0.01)) - ((E - S).normalized() * t) * -1 + (ct_frame(S, E)[1] * math.sin(q) + ct_frame(S, E)[2] * math.cos(q)) * r for q in (2 * math.pi * i / 18 for i in range(18))] for t, r in ((0.0, 0.118), (0.02, 0.132), (0.055, 0.128), (0.06, 0.10))], IRON, "chest")     # an iron collar where it was let in
-    # ---- the harness, the pauldron ----
-    module("Chest"); ct_neck(SKIN, 0.082, 0.05)
-    a, b = _V((0, 0.0, HIPS.z + 0.10)), NECK - _V((0, 0, 0.05))
-    for ph in (2.45, -0.70):   # two straps crossing over the breast and the back
-        pts = [p for p in ct_wound(a, b, 0.5, 0.012, n=36, phase=ph)]; ct_tube(pts, [0.030] * len(pts), STRAP, "chest", 6, 1, flat=0.30, up=None)
-        ct_studs([(p + (p - _V((0, 0, p.z))).normalized() * 0.010, p - _V((0, 0, p.z))) for p in pts[1::2]], GOLD, "chest", 0.012)
-    f_ = ct_fitted(_V((0, 0, HIPS.z - 0.01)), _V((0, 0, HIPS.z + 0.16)), [(0.20, 0.0), (0.20, 0.026), (0.32, 0.030), (0.68, 0.030), (0.80, 0.026), (0.80, 0.0)], 0.006, n=34, smooth=4); ct_loft(f_, PLATE, "pelvis")
-    ct_studs([(f_[2][i].lerp(f_[3][i], 0.5) + (f_[2][i] - _V((0, 0, f_[2][i].z))).normalized() * 0.002, f_[2][i] - _V((0, 0, f_[2][i].z))) for i in range(0, 34, 2)], GOLD, "pelvis", 0.013)
-    c = J["upperarm01.L"] + _V((0.004, 0, -0.015))
-    for R, a0, a1, drop in ((0.140, 50, 142, 0.075), (0.152, 28, 122, 0.045), (0.164, 6, 102, 0.020), (0.180, -48, 78, 0.0)):
-        def P_(u, v, R=R, a0=a0, a1=a1, drop=drop):
-            a = math.radians(a0 + (a1 - a0) * v); y = (u * 2 - 1) * 1.34; r = R * (1 + 0.22 * max(0, v - 0.6)) + 0.016 * (1 - abs(2 * u - 1)) ** 2; return c + _V((math.sin(a) * math.cos(y) * r, math.sin(y) * R * 1.05, math.cos(a) * math.cos(y) * r - drop))
-        _, _, g = ct_sheet(P_, 14, 5, PLATE, "chest+upperarm.L", thick=0.013, inward=c)
-    q = g[1][7]; o = (q - c).normalized()                                                                # a little stone saint's niche: a gilt spire on the pauldron
-    for k_, (dx, h_) in enumerate(((0, 0.20), (-0.045, 0.12), (0.045, 0.12))):
-        b0 = g[1][7 + (3 if dx > 0 else (-3 if dx < 0 else 0))]; o0 = (b0 - c).normalized(); ct_turned(b0 - o0 * 0.02, b0 + Z3 * h_, [(0, 0.028), (0.03, 0.028), (0.035, 0.020), (h_ * 0.55, 0.017), (h_ * 0.58, 0.024), (h_ * 0.64, 0.020), (h_ + 0.015, 0.002)], GOLD, "chest+upperarm.L", 8)
-    ct_loft(ct_fitted(J["upperarm01.R"], J["lowerarm01.R"], [(0.45, -0.004), (0.45, 0.014), (0.56, 0.014), (0.56, -0.004)], 0.002), IRON, "upperarm.R")
-    # ---- the head ----
-    module("Helmet"); hc, X, U, F = ct_head(); hc = hc + U * 0.012
-    def face(p, n, ao, e, base=ct_flesh(veins=0, marks=cracks)):
-        q = p - hc; a_, u, f = q.dot(X), q.dot(U), q.dot(F); az = abs(a_); C = CT_C
-        if f > 0.02 and u < 0.0 and abs(az - 0.032 - 0.004 * math.sin(u * 90)) < 0.0055 * (1 + 0.5 * math.sin(u * 60)) and u > -0.105: return psx_lit(C["goldl"] if n.dot(PSX_LIGHT) > 0.1 else C["gold"], n, ao, metal=True, p=p)     # gilt run down from under the band
-        return base(p, n, ao, e)
-    ct_skull(hc, X, U, F, [(-0.125, 0.030, 0.076, 0.03, 0.006), (-0.108, 0.050, 0.092, 0.060, 0), (-0.06, 0.070, 0.100, 0.090, 0), (0.0, 0.080, 0.100, 0.106, 0), (0.05, 0.083, 0.098, 0.110, 0), (0.095, 0.070, 0.082, 0.096, -0.004), (0.122, 0.044, 0.052, 0.060, -0.008), (0.132, 0.016, 0.018, 0.02, -0.01)], ct_mat(face), None)
-    ct_tube([hc + F * 0.094 + U * 0.030, hc + F * 0.116 - U * 0.026, hc + F * 0.104 - U * 0.040], [0.008, 0.015, 0.006], SKIN, None, 7, 3)
-    band = [[hc + U * (u_ + 0.004 * math.cos(q)) + X * (r * 0.086 * math.sin(q)) + F * (r * (0.106 if math.cos(q) > 0 else 0.116) * math.cos(q)) for q in (2 * math.pi * i / 26 for i in range(26))] for u_, r in ((0.002, 0.95), (0.002, 1.05), (0.012, 1.08), (0.040, 1.08), (0.050, 1.05), (0.050, 0.95))]
-    ct_loft(band, GOLD, None)
-    for i in (0, 3, 6, 9, 13, 17, 20, 23): p0 = band[2][i].lerp(band[3][i], 0.5); o = (p0 - hc - U * 0.026).normalized(); ct_turned(p0 - o * 0.01, p0 + o, [(0, 0.007), (0.026, 0.006), (0.027, 0.013), (0.034, 0.011), (0.036, 0.003)], IRON, None, 7)      # nails through it
-    # ---- the broken ring, and what is left of its wings ----
-    module("Back")
-    zc = hc.z + 0.03; yb = NECK.y + 0.235; ring = lambda r, y=0.0: [_V((math.sin(math.radians(t)) * r, yb + y, zc + math.cos(math.radians(t)) * r)) for t in range(-150, 101, 8)]
-    for r, th, m in ((0.300, 0.021, GOLD), (0.232, 0.012, GOLD)): ct_tube(ring(r), [th * 0.6] + [th] * (len(ring(r)) - 2) + [th * 0.5], m, None, 8, 1)
-    for t in range(-140, 100, 20):
-        d_ = _V((math.sin(math.radians(t)), 0, math.cos(math.radians(t)))); o = _V((0, yb, zc)); ct_tube([o + d_ * 0.226, o + d_ * 0.305], [0.009, 0.009], GOLD, None, 6, 1); L_ = 0.115 if (t // 20) % 2 else 0.065
-        ct_turned(o + d_ * 0.300, o + d_ * 0.5, [(0, 0.020), (0.02, 0.022), (L_, 0.002)], GOLD, None, 6)
-    for x in (-0.09, 0.09): ct_tube([_V((x, NECK.y + 0.13, NECK.z - 0.10)), _V((x * 1.3, yb - 0.01, NECK.z - 0.02)), _V((x * 2.1, yb, zc - 0.215))], [0.020, 0.018, 0.016], IRON, None, 8, 4)     # two iron stays let into its back
-    for x, k_ in ((1, 1.0), (-1, 0.62)):
-        S_ = _V((0.085 * x, NECK.y + 0.13, NECK.z - 0.20)); E_ = S_ + _V((0.30 * x, 0.20, 0.20)) * k_; W_ = E_ + _V((0.30 * x, 0.06, -0.05)) * k_
-        ct_tube([S_ - _V((0, 0.05, 0)), S_.lerp(E_, 0.5) + Z3 * 0.02, E_], [0.050, 0.042, 0.034], SKIN, None, 10, 4); ct_tube([E_ - (W_ - E_) * 0.08, E_.lerp(W_, 0.5), W_], [0.036, 0.028, 0.012], SKIN, None, 9, 4)
-        n_ = 15 if x > 0 else 9
-        for i in range(n_):   # charred quills, some snapped off
-            t = (i + 0.5) / n_; b0 = S_.lerp(E_, 0.25 + 0.75 * t * 2) if t < 0.5 else E_.lerp(W_, (t - 0.5) * 2); L_ = (0.26 + 0.30 * math.sin(math.pi * (0.25 + 0.6 * t))) * (0.45 if i in (3, 8, 11) else 1.0) * (0.75 + 0.25 * k_); dn = (_V((x * (0.10 + 0.75 * t), 0.10, -1.0))).normalized(); sd_ = _V((0.95, 0.30 * x, x * 0.1 * t)).normalized(); w = 0.040
-            ct_sheet(lambda u, v: b0 + dn * (L_ * v) + sd_ * ((u * 2 - 1) * w * (0.55 + 0.75 * math.sin(math.pi * min(1, v * 0.9 + 0.05))) * (1 - 0.55 * v ** 4)) + _V((0, 0.018 * (1 - (2 * u - 1) ** 2) + 0.010 * (i % 3) + 0.05 * v * v, -0.02 * (1 - abs(2 * u - 1)) * (v > 0.99))), 2, 5, FEATHER, None, thick=0.006, sharp=70, inward=None)
-    # ---- the robe, and the seat colour over it ----
-    module("Robe")
-    AR = [[0.0] * 53 for _ in range(13)]
-    for j in range(13):
-        for i in range(53): q_ = math.radians(34 + 292 * i / 52); AR[j][i] = max(ct_outer(q_, HIPS.z + 0.075 - (HIPS.z - G - 0.10) * j / 12, (0, 0), 0.026), (AR[j - 1][i] + 0.007) if j else 0.0)
-    for _ in range(3): AR = [[max(r_[i] * 0.97, (r_[max(i - 1, 0)] + 2 * r_[i] + r_[min(i + 1, 52)]) / 4) for i in range(53)] for r_ in AR]
-    def robe(u, v):
-        q = math.radians(34 + 292 * u); r = AR[int(round(v * 12))][int(round(u * 52))] + 0.017 * (1 + math.sin(u * 52)) * min(1, v * 1.5 + 0.1)
-        z = HIPS.z + 0.075 - (HIPS.z - G - 0.10) * v
-        if v > 0.99: z += 0.20 * abs(_nz.noise(_V((u * 9, 1.5, 7))))
-        return (math.sin(q) * r, -math.cos(q) * r, z)
-    ct_sheet(robe, 52, 12, ROBE, None, thick=0.012, inward=(0, 0, HIPS.z - 0.3), sharp=60)
-    module("Accent")
-    fy = -(ct_reach(_V((0, 0, HIPS.z + 0.05)), _V((0, -1, 0)), 0.35) or 0.16)
-    def tab(u, v): return ((u * 2 - 1) * (0.115 + 0.03 * v), fy - 0.048 - 0.075 * min(1, v * 2) + 0.014 * math.sin(u * 15) * min(1, v * 2) + 0.05 * (2 * u - 1) ** 2, HIPS.z + 0.03 - 0.74 * v + (0.14 * abs(_nz.noise(_V((u * 5, 9, 2)))) if v > 0.99 else 0))
-    ct_sheet(tab, 14, 10, "accentcloth", None, thick=0.011, inward=(0, 0, HIPS.z - 0.3), sharp=60)
-    base_ = ct_wound(a, b - Z3 * 0.02, 0.5, 0.030, n=40, phase=-0.65)         # a sash from the left hip over the right shoulder, falling behind
-    d2 = _V((0, 0, 1)); ct_sheet(lambda u, v: base_[min(20, int(round(v * 20)))] + d2 * ((u - 0.5) * 0.15) + (base_[min(20, int(round(v * 20)))] - _V((0, 0, base_[min(20, int(round(v * 20)))].z))).normalized() * (0.010 * math.sin(u * 13)), 7, 20, "accentcloth", "chest", thick=0.011, inward=(0, 0, HIPS.z + 0.3), sharp=60)
-
-
 def sorcerer():
     # Sorcerer (50 mm; flies): the Court's voice. Nothing stands under its robes: they end in rags over empty air. A tall fan of
     # a collar ribbed with bone, a hood with only embers in it, a crown of horns with candles burning on them, sleeves like bells, long
@@ -767,6 +659,8 @@ def pit_locust():
     module("Chest")
     for v in (0.0, 1.0): ct_tube([_V(cap(i / 26, v)) + (_V(cap(i / 26, v)) - _V((0, cap(0, v)[1], 0.69))).normalized() * 0.012 for i in range(27)], [0.011] * 27, GOLD, "pelvis+chest", 6, 1)
 
+
+exec(compile(open(os.path.join(HERE, "figures_court_fallen_saint.py")).read(), os.path.join(HERE, "figures_court_fallen_saint.py"), "exec"), globals())
 
 COURT = {"hell-knight": hell_knight, "praetor": praetor, "shadow-hunter": shadow_hunter, "chain-fiend": chain_fiend, "sorcerer": sorcerer, "pit-locust": pit_locust, "fallen-saint": fallen_saint}
 RAGDOLL.update(COURT)
