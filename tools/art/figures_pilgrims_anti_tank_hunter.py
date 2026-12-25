@@ -98,11 +98,11 @@ def anti_tank_hunter():
             pts = []
             for k in range(7):   # from beside the breastbone out and down round the side
                 a = math.radians(16 + 15.5 * k); z = 1.405 - 0.040 * i - 0.052 * math.sin(math.radians(90) * k / 6); u = V_((math.sin(a) * sx, -math.cos(a), 0)); c = V_((0, -0.03, z))
-                at = surf(c + u * 0.5, -u, -0.0035)
+                at = surf(c + u * 0.5, -u, 0.0025)
                 if at is not None and abs(at.x) < 0.185: pts.append(at)
-            if len(pts) > 3: RIBS.append(pts); hose(pts, 0.0105, "rib", sides=4)
+            if len(pts) > 3: RIBS.append(pts); hose(pts, 0.0100, "rib", sides=4)
         n0, s0 = V_((0.022 * sx, 0, 0)), J["upperarm01.L" if sx > 0 else "upperarm01.R"]
-        pts = [surf(V_((x_ * sx, -0.6, 1.455 + 0.02 * t)), V_((0, 1, 0)), -0.002) for t, x_ in ((0, 0.025), (0.5, 0.075), (1, 0.13))]
+        pts = [surf(V_((x_ * sx, -0.6, 1.455 + 0.02 * t)), V_((0, 1, 0)), 0.002) for t, x_ in ((0, 0.025), (0.5, 0.075), (1, 0.13))]
         if all(pts): RIBS.append(pts); hose(pts, 0.012, "rib", sides=4)
     for i in range(9):
         at = surf(V_((0, 0.7, 1.05 + 0.050 * i)), V_((0, -1, 0)), -0.004)
@@ -172,17 +172,20 @@ def anti_tank_hunter():
     vs = []; K, R_ = 6, 6
     for j in range(R_ + 1):
         for i in range(K + 1):
-            xx, yy = -0.075 - 0.105 * i / K, J["upperarm01.R"].y - 0.095 + 0.19 * j / R_; at = surf(V_((xx, yy, 2.2)), V_((0, 0, -1)), 0.010); vs.append(at if at is not None and at.z > 1.30 else V_((xx, yy, 1.36)))
-    lo = max(v.z for v in vs) - 0.115; vs = [V_((v.x, v.y, max(v.z, lo))) for v in vs]
+            xx, yy = -0.075 - 0.105 * i / K, J["upperarm01.R"].y - 0.070 + 0.145 * j / R_; at = surf(V_((xx, yy, 2.2)), V_((0, 0, -1)), 0.010); vs.append(at if at is not None and at.z > 1.30 else V_((xx, yy, 1.36)))
+    lo = max(v.z for v in vs) - 0.150; vs = [V_((v.x, v.y, max(v.z, lo))) for v in vs]
     PAD = ath_mesh(vs, [(j * (K + 1) + i, j * (K + 1) + i + 1, (j + 1) * (K + 1) + i + 1, (j + 1) * (K + 1) + i) for j in range(R_) for i in range(K)], "pad", 0.022); ride(PAD, "chest")
     PC = sum(vs, V_()) / len(vs)
     rim = [vs[i] for i in range(K + 1)] + [vs[j * (K + 1) + K] for j in range(1, R_ + 1)] + [vs[R_ * (K + 1) + i] for i in range(K - 1, -1, -1)] + [vs[j * (K + 1)] for j in range(R_ - 1, 0, -1)]
     for p_, q_ in zip(rim, rim[1:] + rim[:1]): ride(bar(p_ + Z * 0.016, q_ + Z * 0.016, 0.0095, "straps", 4), "chest")
     for a0, a1 in ((-46, 52), (-134, -232)):   # the strap: over the breast and the back, to the left side of the belt
-        pts = [waist(math.radians(a0 + (a1 - a0) * i / 10), 1.455 - 0.445 * i / 10, 0.009) for i in range(11)]; b = []
+        pts, b = [], []
+        for i in range(11):
+            q = math.radians(a0 + (a1 - a0) * i / 10); u = V_((math.sin(q), -math.cos(q), 0)); z = 1.40 - 0.39 * i / 10; fr, bk = (surf(V_((0, 0.8 * k, z)), V_((0, -k, 0))) for k in (-1, 1)); at = surf(V_((0, (fr.y + bk.y) / 2, z)) + u * 0.6, -u, 0.009)
+            if at is not None and abs(at.x) < 0.19 and (not pts or (at - pts[-1]).length < 0.12): pts.append(at)
         for i, p_ in enumerate(pts):
-            d = (pts[min(10, i + 1)] - pts[max(0, i - 1)]).normalized(); w_ = d.cross(V_((p_.x, p_.y + 0.02, 0)).normalized()).normalized() * 0.018; b += [p_ - w_, p_ + w_]
-        ride(ath_mesh(b, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(10)], "straps", 0.010), "chest")
+            d = (pts[min(len(pts) - 1, i + 1)] - pts[max(0, i - 1)]).normalized(); w_ = d.cross(V_((p_.x, p_.y + 0.02, 0)).normalized()).normalized() * 0.018; b += [p_ - w_, p_ + w_]
+        ride(ath_mesh(b, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(pts) - 1)], "straps", 0.010), "chest")
     # ---- the helm ----
     module("Helmet")
     n_ = 12; hc2 = hc - fw * 0.065
