@@ -271,12 +271,12 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), middle = box.getCenter(V()), a = 72 * Math.PI / 180;
     g.translate(-middle.x, -box.max.y, -middle.z).scale(1 / metre, 1 / metre, 1 / metre);
     armoury = new Map(armoury).set('kept', new THREE.Mesh(g, kept.m.material));
-    lay('kept', 'pelvis', 'Kept', hip.clone().setY(hip.y + 0.07 * metre), V(Math.sin(a), 0, Math.cos(a)), Q().setFromAxisAngle(V(0, 1, 0), a * 0.8), V(), 0.34 * metre, 0.08);
+    lay('kept', 'pelvis', 'Kept', hip.clone().setY(hip.y + 0.07 * metre), V(Math.sin(a), 0, Math.cos(a)), Q().setFromAxisAngle(V(0, 1, 0), a * 0.8), V(), (load.ready.girth ?? 0.34) * metre, 0.08);
   }
   held.belt.forEach((model, k) => {
     const kind = KIND(model), thrown = kind === 'grenade' || kind === 'bomb', a = (thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98) * Math.PI / 180, way = V(Math.sin(a), 0, Math.cos(a)), bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
     const down = !thrown && kind !== 'club' && kind !== 'flail' && kind !== 'bomb', z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize();
-    lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), 0.34 * metre, 0.08);
+    lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), (load.ready.girth ?? 0.34) * metre, 0.08);
   });
   // The long things across the back: the first from the left hip to over the right shoulder, the next the other way, a shield flat over them.
   held.back.forEach((model, k) => {

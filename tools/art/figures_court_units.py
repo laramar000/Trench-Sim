@@ -770,3 +770,4 @@ def pit_locust():
 
 COURT = {"hell-knight": hell_knight, "praetor": praetor, "shadow-hunter": shadow_hunter, "chain-fiend": chain_fiend, "sorcerer": sorcerer, "pit-locust": pit_locust, "fallen-saint": fallen_saint}
 RAGDOLL.update(COURT)
+exec(compile(open(os.path.join(HERE, "figures_court_sorcerer.py")).read(), os.path.join(HERE, "figures_court_sorcerer.py"), "exec"), globals())   # the Sorcerer, made again
