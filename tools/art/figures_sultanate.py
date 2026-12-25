@@ -11,10 +11,10 @@ SGC = psx_palette(**{**WW1, **KIT, **dict(
     linen="93866a", linend="655b46", linenl="b8ab8a", sand="75653f", sandd="4c4128", sandl="968458",
     olive="4a4b34", olived="2f3022", olivel="686a4c", black="26262b", blackd="17171b", blackl="40404a",
     plum="46303e", plumd="2b1d27", pluml="64485a", verd="3f5c52", verdd="293d37", verdl="5f8274",
-    bronze="77552c", bronzed="4a331a", bronzel="b08a48", steel="565a5c", steeld="35383a", steell="74787a",
+    bronze="77552c", bronzed="4a331a", bronzel="8f6e3c", steel="565a5c", steeld="35383a", steell="74787a",
     dsteel="3a3d42", dsteeld="24262a", dsteell="62676e", mail="3e4143", maild="1e2022", maill="6c7174",
     hide="4a3222", hided="2e1e14", hidel="6a4a34", rubber="2a2a28", rubberd="191918", rubberl="474743", fur="4a3a2c", furd="2c2119", furl="6e5842",
-    flesh="8c7a62", fleshd="5e4e40", fleshl="b09c80", glassg="7fd05a", glassgl="d6ff9a", glassgd="356a2c", ember="d8641c", emberl="ffc05a", emberd="7a2210",
+    flesh="8c7a62", fleshd="5e4e40", fleshl="b09c80", glassg="7fd05a", glassgl="d6ff9a", glassgd="356a2c", gilt="826729", giltd="4e3c17", giltl="aa8c48", brass="705c2e", brassd="42341a", brassl="9c8449", ember="d8641c", emberl="ffc05a", emberd="7a2210",
     violet="8a5ad0", soot="1c1a17", cream="b8a988", creamd="857757", creaml="d2c6a6")})
 for k_, v_ in SGC.items():   # worn and dusty: a little darker and greyer than the names say
     if not k_.startswith(("glass", "ember", "violet")): g_ = sum(v_) / 3; SGC[k_] = v_.lerp(Vector((g_, g_, g_ * 0.96)), 0.12) * 0.86
@@ -101,7 +101,7 @@ def s_metal(k, edge=None, inlay=None, wear=0.5, lames=None):   # plate: worn bri
             if i == 1: return sl("brassl" if s > 0.1 else "brass", p, n, ao, metal=True)
             if i == 2: return sl(k + "d", p, n, ao)
         run = _nzs.noise(Vector((p.x * 34, p.y * 34, p.z * 3.2))) + 0.3 * fine
-        if run > 0.62 and _nzs.noise(p * 5.3) > 0.12 - 0.3 * (wear - 0.5): return sl("rust" if run > 0.72 else SGC["rustd"].lerp(SGC[k], 0.35), p, n, ao)
+        if run > 0.62 and _nzs.noise(p * 5.3) > 0.12 - 0.3 * (wear - 0.5): return sl(("verdl" if run > 0.8 else SGC["verd"].lerp(SGC[k], 0.3)) if k in ("bronze", "gilt", "brass") else ("rust" if run > 0.72 else SGC["rustd"].lerp(SGC[k], 0.35)), p, n, ao)   # (bronze weeps green)
         if _nzs.noise(p * 50 + Vector((8, 8, 1))) + 0.3 * fine > 0.7: return sl(k + "l", p, n, ao, metal=True)
         if abs(_nzs.noise(Vector((p.x * 9 + p.z * 30, p.y * 9, p.z * 7)))) < 0.008: return sl(k + "l", p, n, ao, metal=True)
         c = SGC[k + "l"] if s > 0.74 else (SGC[k] if s > -0.25 else SGC[k + "d"])
@@ -692,7 +692,7 @@ def sg_mantle(mt="accentcloth", low=0.0, edge=None):   # a short mantle over bot
         r = []
         for i in range(26):
             q = 2 * math.pi * i / 26; d = Vector((math.sin(q) * rx, -math.cos(q) * ry, 0)); c = Vector((0, y + 0.012, z - dz * max(0, -math.cos(q)) + (0.03 * max(0, math.cos(q)) if j < 2 else 0.0) - (0.025 * j / 5) * (0.5 + 0.5 * math.sin(q * 6 + 1))))
-            at = _cast([hb], c + d.normalized() * 0.6, -d.normalized(), 0.018 + 0.004 * j) if j > 1 else None; ln = d.length * (1 + 0.03 * j / 5 * math.sin(q * 6))
+            at = _cast([hb], c + d.normalized() * 0.6, -d.normalized(), 0.03 + 0.004 * j) if j > 1 else None; ln = d.length * (1 + 0.03 * j / 5 * math.sin(q * 6))
             if at is not None: ln = max(ln, min((at - c).length, 0.29))
             r.append(c + d.normalized() * ln)
         rs.append(r)
@@ -741,8 +741,8 @@ def dervish():
     sg_man("averagemuscle-minweight", 1, 1100, {k: sk for k in ("foot", "shin", "thigh", "torso", "hand")}, fc, sgm(s_hide("flesh"), "8c7a62"), arms_out=0.05, lean=0.0)
     toeless_feet(sk); H = SgHead(); module("Chest"); sh = sgm(s_wool("cream", folds=1), "b8a988"); jk = sgm(s_wool("madder", stripe=("gilt", 0.028, 0.12)), "5c3024")
     sg_shell([(1.0, 0.012), (1.12, 0.01), (1.24, 0.01), (1.33, 0.01)], sh)
-    for s in ("L", "R"): sg_sleeve(s, sh, 0.05, 1.8, 0.078, 0.092, 0.08, cuff=br, drop=0.07); sg_sleeve(s, jk, -0.06, 0.4, 0.088, 0.09, 0.02, cuff=br)
-    sg_shell([(1.05, 0.02), (1.14, 0.021), (1.24, 0.022), (1.33, 0.02), (1.375, 0.014)], jk, arc=(30, 330), n=20, thick=0.008, rim=br, bead=0.0065)
+    for s in ("L", "R"): sg_sleeve(s, sh, 0.05, 1.8, 0.078, 0.092, 0.08, cuff=br, drop=0.07); sg_sleeve(s, jk, -0.5, 0.34, 0.082, 0.094, 0.02, cuff=br)
+    sg_shell([(1.05, 0.02), (1.14, 0.021), (1.24, 0.022), (1.33, 0.022), (1.38, 0.022), (1.42, 0.014)], jk, arc=(30, 330), n=20, thick=0.008, rim=br, bead=0.0065)
     prev = CUR; module("Coat"); n = 48; y = sg_mid(1.0).y; rs = []; base = sg_ring(1.0, n, 0.02)   # the skirt: pleats flaring out, caught in the turn
     for j in range(8):
         t = j / 7; rr = []
@@ -763,7 +763,7 @@ def dervish():
     H.turn([(0.03, 0.102), (0.1, 0.1), (0.2, 0.092), (0.29, 0.083), (0.335, 0.078), (0.35, 0.066), (0.353, 0.01)], ft, 18, 1.08)
     for i in range(3): g_bead(H.ring(0.052 + 0.018 * i, 0.104, 18, tilt=0.012, ph=2.1 * i), 0.024, "accentcloth", "head", closed=True, sides=6)
     vs = [H((0.02 + 0.012 * j / 5) * x + 0.03 + 0.004 * j, 0.05 - 0.062 * j, -0.128 - 0.012 * j) for j in range(6) for x in (-1, 0, 1)]; g_mesh(vs, [(j * 3 + i, j * 3 + i + 1, j * 3 + i + 4, j * 3 + i + 3) for j in range(5) for i in range(2)], "accentcloth", "head", 80, thick=0.008)
-    H.turn([(-0.004, 0.09), (-0.04, 0.097), (-0.08, 0.093), (-0.12, 0.084), (-0.16, 0.086), (-0.2, 0.1)], sh, 16, 1.12, cap=False)
+    H.turn([(-0.004, 0.09), (-0.04, 0.097), (-0.08, 0.093), (-0.12, 0.084), (-0.16, 0.086), (-0.2, 0.1)], sgm(s_wool("madder", folds=1), "5c3024"), 16, 1.12, cap=False)
     module("Body")
 _once = {}
 def sgm_once(k):
@@ -970,7 +970,7 @@ def alchemical_lion():
         if w < -0.38: return sl(SGC["emberd"] * 0.42, p, n, ao)
         if w > 0.42 and f > 0: return sl("flesh", p, n, ao)
         if p.z < 0.2 and _nzs.noise(p * 13) > 0.0: return sl("mud", p, n, ao)
-        c = SGC["emberd"].lerp(SGC["hide"], 0.45); return sl(c * (1.15 if f > 0.2 else 0.85 if f < -0.25 else 1.0), p, n, ao)
+        c = SGC["emberd"].lerp(SGC["hide"], 0.62); return sl(c * (1.15 if f > 0.2 else 0.85 if f < -0.25 else 1.0), p, n, ao)
     fl = sgm(sinew, "5c3024"); X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
     sg_joints({"upperarm01": (0.2, -0.36, 0.86), "lowerarm01": (0.235, -0.3, 0.5), "wrist": (0.22, -0.4, 0.12), "upperleg01": (0.17, 0.48, 0.84), "lowerleg01": (0.225, 0.36, 0.48), "foot": (0.2, 0.62, 0.2)}, (0, -0.52, 1.0), (0, -0.75, 0.45), (0, -0.86, 1.24))
     J = JOINTS; J["wrist.L"].y -= 0.16; J["lowerarm01.L"].y -= 0.05; J["wrist.R"].y += 0.1; J["foot.L"].y += 0.08; J["foot.R"].y -= 0.12; J["lowerleg01.R"].y -= 0.05
@@ -1026,8 +1026,8 @@ def alchemical_lion():
     for x in (1, -1):
         for f, L_ in ((0.31, 0.075), (0.27, 0.035), (0.235, 0.032), (0.2, 0.03)): b = at(0.058 * x, -0.072, f); g_bead([b, b - U * L_ * 0.6 + F * 0.004, b - U * L_], [0.013, 0.009, 0.001], ir, "head")
         for f, L_ in ((0.275, 0.06), (0.24, 0.03), (0.205, 0.028)): b = at(0.052 * x, -0.17 + (0.275 - f) * 0.3, f); g_bead([b, b + U * L_ * 0.6, b + U * L_], [0.012, 0.008, 0.001], ir, "head")
-        ec = at(0.078 * x, 0.045, 0.142); g_ball(ec, 0.027, E_, "head", (1, 0.7, 0.75), 8, 5)
-        g_loft([[at((0.03 + 0.09 * t) * x, 0.078 + 0.028 * math.sin(math.pi * t * 0.8) + dz, 0.165 - 0.06 * t + df) for dz, df in ((0, 0.012), (0.024, 0.0), (0.014, -0.03), (-0.008, -0.02))] for t in (0, 0.35, 0.7, 1.0)], gd, "head", sharp=30)
+        ec = at(0.076 * x, 0.04, 0.168); g_ball(ec, 0.029, E_, "head", (1, 0.7, 0.75), 8, 5)
+        g_loft([[at((0.03 + 0.09 * t) * x, 0.08 + 0.028 * math.sin(math.pi * t * 0.8) + dz, 0.178 - 0.062 * t + df) for dz, df in ((0, 0.012), (0.024, 0.0), (0.014, -0.03), (-0.008, -0.02))] for t in (0, 0.35, 0.7, 1.0)], gd, "head", sharp=30)
         c = at(0.105 * x, 0.125, 0.03); g_turn(c, c + U * 0.8 + X * 0.55 * x, [(-0.02, 0.048), (0.02, 0.05), (0.055, 0.034), (0.08, 0.004)], br, "head", 8, F)
         for k in range(3): b = at(0.066 * x, -0.035 - 0.014 * k, 0.29); g_bead([b, b + X * 0.075 * x + U * (0.012 - 0.014 * k) - F * 0.02, b + X * 0.13 * x + U * (0.004 - 0.024 * k) - F * 0.05], [0.0055, 0.0045, 0.0015], ir, "head", sides=4)
     g_ball(at(0, 0.018, 0.345), 0.028, ir, "head", (1.2, 0.7, 0.8), 8, 5)
