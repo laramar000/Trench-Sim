@@ -3,6 +3,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { J, Rig } from '../rig';
 import { Q, V, arc, smooth, turn } from './maths';
 import { out, type Side } from './pose';
+import { PLATED } from './plated';
 import { LOOSE, freeArms, type Axis } from './skin';
 import { KIND, sizeOf, wornIn, type Load, type Ready } from './loadout';
 import { Shell } from './shell';
@@ -91,7 +92,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const from = bare(root, load.ready.drops), made = bare(root, load.ready.drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
-  if (mover.profile.name !== 'mechanized-heavy-infantry') freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
+  if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
   for (const o of [from, made]) hooded(o, mover.profile.name, R(J.Neck).y, metre);
 
   for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
@@ -126,7 +127,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
-    const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
+    const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.by ?? (g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined);
     if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
   if (stance.sculpted) {   // (the hand on the fore-end, not over the barrel or under it)

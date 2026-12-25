@@ -6,6 +6,7 @@ import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { armedOf, axesOf, hungOf } from './regrip';
+import { PLATED } from './plated';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
@@ -59,7 +60,7 @@ export class Mover {
     if (!shape) {
       // (As its file binds it, for one that is given other weapons from the same file: regrip.ts.)
       figure.traverse((o) => { const g = (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry; if (g) g.userData.bound = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()]; });
-      if (name !== 'mechanized-heavy-infantry' && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
+      if (!PLATED.has(name) && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       if (cut) hangOn(cut, meshes);
@@ -151,6 +152,7 @@ export class Mover {
   // The handles to bones.
   private solve(p: Pose, ground: Ground | null, air: number): void {
     const { rig, b, R } = this, pelvis = R(J.Hips);
+    if (b.slung) p = { ...p, loose: undefined, hand: [0, 1].map((i) => (i === aimSide(b) ? { p: V(), q: Q() } : p.hand[i])) as Pose['hand'] };
     const hipAt = pelvis.clone().add(p.hip), chestQ = p.hipQ.clone().multiply(p.chestQ);
     const byHip = (x: THREE.Vector3) => x.clone().sub(pelvis).applyQuaternion(p.hipQ).add(hipAt);
     const chestAt = byHip(this.chest);

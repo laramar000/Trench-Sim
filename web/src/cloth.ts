@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PLATED } from './anim/plated';
 
 // Skirts, robes and long coats. The files bind every point to its nearest leg, so a stride used to pull a robe apart between
 // the legs. Here a skirt hangs on a ring of eight strips (sixteen when it reaches below the knee) that are swung out only as
@@ -79,7 +80,7 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
       const body = /Body/.test(part) && low < 0.05 && high > legs.hip[0].y + 0.1;   // the man himself
       if (body && UNSEEN.has(name)) slim(g, w, piece, legs);
       // Cloth goes round both legs; a greave, a boot or a pouch is on one.
-      const cloth = !body && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
+      const cloth = !body && !(PLATED.has(name) && /Body/.test(part)) && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
       if (cloth) skirts.push(piece); else if (name === 'reliquary-walker' || !/Body/.test(part)) rest.push(piece);
     }
     parts.push({ mesh, w, skirts, rest });
