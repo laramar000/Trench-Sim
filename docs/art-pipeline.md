@@ -275,6 +275,8 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Fallen Saint is built in `figures_court_fallen_saint.py`. Two of its five arms always hold their own things (censers, broken blades); the
   roster's weapons go in the other three. The third of these rides its chest. The builder prints
   where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the other two hands do not hold goes in it.
+- The Shadow Hunter's left arm is its bow (`figures_court_shadow_hunter.py`): the file's own `Weapon` part, arrow and all. `grown` in `READY` says so: the page
+  gives it no other bow, binds that part to the hand so that it aims, shoots from the arrow's point, and never lets it fall. Its height in the catalogue is to the bow's tip.
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn

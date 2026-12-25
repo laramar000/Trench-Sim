@@ -32,7 +32,7 @@
     "unit:Wretched of the Court": { "file": "units/wretched.glb", "height": 1.11 },
     "unit:Praetor": { "file": "units/praetor.glb", "height": 1.95 },
     "unit:Sorcerer": { "file": "units/sorcerer.glb", "height": 1.95 },
-    "unit:Shadow Hunter": { "file": "units/shadow-hunter.glb", "height": 1.35 },
+    "unit:Shadow Hunter": { "file": "units/shadow-hunter.glb", "height": 1.54 },
     "unit:Hell Knight": { "file": "units/hell-knight.glb", "height": 1.7 },
     "unit:Pit Locust": { "file": "units/pit-locust.glb", "height": 1.6 },
     "unit:Chain Fiend": { "file": "units/chain-fiend.glb", "height": 1.2 },

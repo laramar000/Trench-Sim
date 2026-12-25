@@ -10213,7 +10213,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
-DENSITY = (TEX_SIZES or {}).get("density", 900)   # (a large figure asks for less)
+DENSITY = globals().get("DENSITY_OF") or (TEX_SIZES or {}).get("density", 900)   # (a figure may ask for less)
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1

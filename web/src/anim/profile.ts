@@ -32,6 +32,8 @@ export interface Carriage {
   /** A shot. A gun: a long one to the shoulder, a heavy one from the hip, a pistol with that arm alone. No gun: a cast (the
    *  arm, or both, winds up and is flung forward and up, with no kick), or only a heave of the body. */
   shot?: Shot;
+  /** It shoots a bow: no flash, smoke or spent case. */
+  bow?: boolean;
   /** What a shot is for one that holds no gun: fire or light sent from what it holds, or a stone hurled by the free hand. */
   fling?: Fling;
   /** In a cast, what is held keeps its own way up (else it is swung upright, never levelled at the target). */
