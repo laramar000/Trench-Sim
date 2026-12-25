@@ -10153,7 +10153,8 @@ def pilgrim():
     bar(hl - Vector((0, 0, 0.1)), hl + Vector((0, 0, 0.3)), 0.022, "iron", sides=4)
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
-{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
+exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
+{**COURT, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o
@@ -10563,7 +10564,7 @@ def rig_figure(k, low):
     print(f"RIG {role} bones={len(bones)} " + " ".join(f"{n}=({h.x:.2f},{h.y:.2f},{h.z:.2f})" for n, (h, _, _) in bones.items()))
     # The skeleton fits the figure: every weighted bone runs through the body (its middle within 0.08 of a body vertex, on
     # the figure 1.2 tall; 0.12 for the pelvis and chest, inside the trunk) and has body vertices of its own.
-    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
+    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" or role in COURT else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
     bv = [v.co.copy() for o in hulls for v in o.data.vertices]
     owned = {n: 0 for n in bones}
     for o in hulls:
