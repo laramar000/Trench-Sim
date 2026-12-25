@@ -121,7 +121,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   // The arms: each fist to its place, what it holds laid through it.
   const arms = ([0, 1] as Side[]).map((i) => { const [s, e, h] = i === 0 ? [J.ShoulderL, J.ElbowL, J.HandL] : [J.ShoulderR, J.ElbowR, J.HandR], l1 = R(s).distanceTo(R(e)), l2 = R(e).distanceTo(R(h)) - FIST * metre; return { s, e, h, l1, l2, shoulder: byChest(R(s)), fist: R(h).lerp(R(e), FIST * metre / R(e).distanceTo(R(h))) }; });
   const spot = (i: Side, g: { at: number[] }) => arms[i].shoulder.clone().add(V(g.at[0] * out(i), g.at[1], g.at[2]).multiplyScalar(arms[i].l1 + arms[i].l2));
-  const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
+  const facing = (way: number[], i: Side, flat = false) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = flat ? V(out(i), 0, 0) : Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
   const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
   const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
@@ -129,7 +129,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
-    const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
+    const at = fists[i] = own ? own[1] : g.still ? byChest(arms[i].fist) : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i, g.still), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
     if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
   const more = load.ready.third;
@@ -183,6 +183,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     put(best.across, best.ahead, best.tilt); bend = best.bend;
   }
   for (const i of [0, 1] as Side[]) {
+    if (stance.hand[i]?.still) { for (const j of [arms[i].s, arms[i].e, arms[i].h]) rig.put(j, chestQ, byChest(R(j))); continue; }
     const a = arms[i], { lower, at, mid } = limb(a.s, a.e, a.shoulder, reaches(i), a.l1, a.l2, bend[i].v, chestQ, a.fist);
     rig.put(a.h, lower, at.clone().addScaledVector(at.clone().sub(mid).normalize(), FIST * metre));
   }

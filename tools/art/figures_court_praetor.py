@@ -4,7 +4,7 @@
 # crescent round a burning keyhole. A helm that is all horns and spikes; chains and a skull at its belt; a heavy ringed tail.
 PR_C = dict(skin="744a42", skind="32191a", skinl="9c6e5e", hoof="3a2f2a", hoofd="171210", hoofl="6a5a4a", wing="6c585c", wingd="2c1d24", wingl="94807e", raw="661812", rawd="260808", rawl="963222",
             bone="c2ac80", boned="6a5236", bonel="ecdcb0", horn="4a3e36", hornd="1c1614", hornl="b09a78", hide="33231e", hided="150e0c", hidel="5c4234",
-            chain="5a5650", chaind="25211e", chainl="8c867c", bare="a4a29e", ironl="565660")
+            chain="5a5650", chaind="25211e", chainl="8c867c", bare="a4a29e", ironl="565660", ember="f0601a", emberl="f0a83c")
 
 
 def pr_hand(wr, d, n, g, k, m, bone, loose=False, claws=None, seg=6):
@@ -45,7 +45,7 @@ def pr_fused(make, m, bone, tris_, voxel=0.013, smooth=4, both=True):
 
 def praetor():
     global UV_ANGLE, TEX_MOST
-    ct_begin(**PR_C); UV_ANGLE = 76; TEX_MOST = {"Chest": 1024, "Hip": 1024, "Helmet": 1024, "Back2": 1280, "Accent": 1024, "Flame": 256}; TEX_SIZES.update(Back2=1024, Flame=256)
+    ct_begin(**PR_C); UV_ANGLE = 76; TEX_MOST = {"Body": 1664, "Back": 1792, "Chest": 1024, "Hip": 1024, "Helmet": 1024, "Back2": 1280, "Accent": 1024, "Flame": 256}; TEX_SIZES.update(Back2=1024, Flame=256)
     IRON, SKIN, GOLD, CHAIN = ct_mat(ct_plate(rust=0.16, wear=1.2)), ct_mat(ct_flesh(veins=1.6)), ct_mat(ct_metal("gold")), ct_mat(ct_metal("chain"))
     BONE, HOOF, FUR, STRAP = ct_mat(ct_bone()), ct_mat(ct_metal("hoof")), ct_mat(ct_fur()), ct_mat(ct_strap)
 
@@ -58,7 +58,7 @@ def praetor():
         if part == "arm": return p + n * (0.012 if p.x > 0 else 0.014 + 0.026 * math.sin(math.pi * min(1.0, psx_arm(p)[1] * 0.5 + 0.18)) ** 2)
         if part == "leg": return p + n * 0.014
         k = sstep((p.z - 1.12) / 0.25); return _V((p.x * (1 + 0.20 * k), p.y * (1 + 0.16 * k), p.z)) + n * 0.006
-    b, _, _ = ct_man(pose, "male-young-maxmuscle-averageweight", 8000, {"foot": SKIN, "shin": SKIN, "thigh": SKIN, "torso": SKIN, "hand": SKIN}, big)
+    b, _, _ = ct_man(pose, "male-young-maxmuscle-averageweight", 6500, {"foot": SKIN, "shin": SKIN, "thigh": SKIN, "torso": SKIN, "hand": SKIN}, big)
     J = JOINTS; G = GROUND; X, Y = _V((1, 0, 0)), _V((0, 1, 0))
     KZ = min(J["lowerleg01.L"].z, J["lowerleg01.R"].z) - 0.03
     bm = bmesh.new(); bm.from_mesh(b.data); bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.calc_center_median().z < KZ], context='FACES'); bm.to_mesh(b.data); bm.free()
@@ -161,8 +161,8 @@ def praetor():
     for dz, sw, up in ((0.012, 0.020, 0.018), (-0.020, -0.026, 0.024)):
         loop = [bl[1][i].lerp(bl[2][i], 0.5) for i in range(32)]; loop = [q + (_V((q.x, q.y, 0))).normalized() * up + Z3 * (dz + sw * math.sin(2 * math.pi * i / 32 * 2 + 0.6)) for i, q in enumerate(loop)]; ct_chain(loop + loop[:1], 0.0125, CHAIN, "pelvis")
     fy = min(q.y for q in bl[1]) - 0.018
-    for i in range(9):   # the curtain
-        x = -0.075 + 0.0185 * i; L = 0.40 + 0.09 * math.sin(i * 2.1) + 0.03 * math.sin(i * 5.0)
+    for i in range(7):   # the curtain
+        x = -0.072 + 0.0240 * i; L = 0.40 + 0.09 * math.sin(i * 2.1) + 0.03 * math.sin(i * 5.0)
         ct_chain([_V((x, fy + 0.004, HIPS.z + 0.045)), _V((x * 1.05, fy - 0.030, HIPS.z - 0.10)), _V((x * 1.15, fy - 0.034, HIPS.z - 0.26)), _V((x * 1.2, fy - 0.026, HIPS.z + 0.02 - L))], 0.0092, CHAIN, "pelvis")
     pr_skull(_V((0.045, fy - 0.040, HIPS.z + 0.040)), _V((0.15, -1, -0.12)), 1.0, "pelvis")
     pr_skull(_V((-0.185, -0.155, HIPS.z - 0.035)), _V((-0.8, -0.8, -0.1)), 0.72, "pelvis")
@@ -210,9 +210,9 @@ def praetor():
                 f = i / 9; k = 0.13 * math.sin(i * 1.9 + sd); a, b2 = fold(f), fold(max(0, min(1, f + 0.10 + k))); lift_ = Y * (sd * 0.050)
                 ct_tube([a[0] + lift_ * 0.5, a[1] + lift_ * 1.2, b2[2] + lift_ * 1.5, a[3] + lift_ * 1.35, b2[4] + lift_ * 0.6], [0.016, 0.034, 0.041, 0.034, 0.014], WING, None, 7, 6, bumps=lambda j, q, i=i: 1 + 0.18 * math.sin(j * 0.7 + i))
         ct_sheet(lambda u, w_: ct_line(fold(u), 3)[min(12, int(w_ * 12 + 0.5))], 14, 12, WING, None, thick=0.022, inward=v(0.5, -2, 0))
-        ct_tube([v(0.050, -0.11, -0.14), v(0.13, 0.01, -0.07), v(0.27, 0.075, 0.02), v(0.42, 0.08, 0.10)], [0.085, 0.092, 0.080, 0.05], WING, None, 10, 4); ct_tube([v(0.06, -0.13, -0.24), v(0.15, 0.00, -0.28), v(0.27, 0.05, -0.28)], [0.06, 0.065, 0.045], WING, None, 10, 4)
+        ct_tube([v(-0.01, -0.035, -0.17), v(0.11, 0.01, -0.08), v(0.27, 0.075, 0.02), v(0.42, 0.08, 0.10)], [0.060, 0.080, 0.080, 0.05], WING, None, 10, 4); ct_tube([v(-0.01, -0.050, -0.25), v(0.13, 0.00, -0.28), v(0.27, 0.05, -0.28)], [0.050, 0.060, 0.045], WING, None, 10, 4)
         ct_tube([e + _V((0, 0.0, -0.004)) for e in EDGE], [0.030, 0.038, 0.040, 0.040, 0.038, 0.034, 0.024], WING, None, 8, 6, bumps=lambda j, q: 1 + 0.12 * math.sin(j * 1.3))   # the gum
-    pr_fused(flesh, WING, "chest", 4400, voxel=0.012, smooth=3)
+    pr_fused(flesh, WING, "chest", 3900, voxel=0.012, smooth=3)
     # under the toothed lip the wing goes on: a ribbed curtain of flesh, its hem in long points
     HEM_ = [v(1.00, -0.06, -0.50), v(0.86, 0.02, -0.66), v(0.73, 0.06, -0.86), v(0.58, 0.07, -0.72), v(0.47, 0.09, -0.98), v(0.36, 0.08, -0.72), v(0.27, 0.09, -0.84), v(0.14, 0.05, -0.50)]
     top_ = ct_line([e + _V((0, 0.045, 0.05)) for e in EDGE] + [v(0.13, 0.06, -0.34)], 6); hem = [HEM_[min(6, int(t * 7))].lerp(HEM_[min(7, int(t * 7) + 1)], t * 7 - int(t * 7)) for t in (i / 28 for i in range(29))]
@@ -223,7 +223,7 @@ def praetor():
         for i in (0, 2, 4, 6):
             u = i / 7 if i else 0.02; ct_tube([S_(u, t) - Y * 0.004 for t in (0.0, 0.3, 0.6, 0.85, 1.0)], [0.034, 0.030, 0.024, 0.018, 0.007], WING, None, 7, 4)
         for i in range(24): u = (i + 0.5) / 24; ct_tube([S_(u, t) - Y * 0.012 for t in (0.05, 0.25, 0.48)], [0.016, 0.014, 0.004], WING, None, 5, 3)
-    pr_fused(under, ct_mat(pr_raw), "chest", 2200, voxel=0.012, smooth=3)
+    pr_fused(under, ct_mat(pr_raw), "chest", 1900, voxel=0.012, smooth=3)
     module("Back2")
     for x in (-1, 1):
         mir = lambda p: _V((p.x * x, p.y, p.z))
@@ -286,15 +286,16 @@ def pr_wing(p, n, ao, e):   # thick dead flesh, ashen, bruised in its folds, goi
     v = abs(_nz.noise(p * 13 + _V((2, 8, 3)))); c = C["wingl"] if s > 0.60 else (C["wing"] if s > -0.05 else C["wing"].lerp(C["wingd"], 0.6))
     if ao < 0.66: c = c.lerp(C["wingd"], min(0.9, (0.66 - ao) * 2.6))
     if far > 0.25: c = c.lerp(C["rawl"] if s > 0.6 else (C["raw"] if ao > 0.45 else C["rawd"]), min(0.92, (far - 0.25) * 1.7))
-    if v < 0.020 and _nz.noise(p * 4) > -0.1: c = c.lerp(C["raw"], 0.55)
+    if v < 0.012 and _nz.noise(p * 4) > 0.05: c = c.lerp(C["raw"], 0.32)
     if _nz.noise(p * 7 + _V((4, 4, 1))) > 0.3: c = c.lerp(C["wingd"], 0.3)
     return psx_lit(c, n, max(ao, 0.5), p=p)
 
 
-def pr_raw(p, n, ao, e):   # its inside
-    C = CT_C; s = n.dot(PSX_LIGHT); w = _nz.noise(_V((p.x * 34, p.y * 10, p.z * 5)))
-    c = C["rawd"] if ao < 0.5 or w < -0.3 else (C["rawl"] if s > 0.45 and w > 0.1 else C["raw"])
-    if p.z < GROUND + 0.95: c = c.lerp(C["wingd"], min(0.75, (GROUND + 0.95 - p.z) * 2.2))
+def pr_raw(p, n, ao, e):   # its inside: wet red before, going to dead flesh behind, at its root and down its points
+    C = CT_C; s = n.dot(PSX_LIGHT); w = _nz.noise(_V((p.x * 42, p.y * 8, p.z * 2.6))) + 0.35 * _nz.noise(_V((p.x * 95, p.y * 20, p.z * 7))); g = _nz.noise(p * 8)
+    c = C["rawd"] if ao < 0.5 or w < -0.32 else (C["rawl"].lerp(C["raw"], 0.4) if s > 0.45 and w > 0.16 else C["raw"].lerp(C["rawd"], 0.35 if w < 0.0 else 0.0))
+    old = min(0.85, max(0.0, (GROUND + 1.02 - p.z) * 2.0) + 0.25 * g + (0.40 + 0.9 * max(0.0, p.z - GROUND - 1.02) if n.y > 0.1 else 0.0))
+    if old > 0.05: c = c.lerp(C["wing"] if s > 0.5 and w > 0.0 else C["wing"].lerp(C["wingd"], 0.65), old)
     return psx_lit(c, n, max(ao, 0.5), p=p)
 
 

@@ -49,7 +49,7 @@ const READY: Record<string, Ready> = {
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { small: 1.4, drops: (part) => /Accent/.test(part) },
   // The Court
-  'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1] }, raises: { at: [0.72, 0.08, 0.32], way: [0.12, 1, 0.12] } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3 }, 'units/shadow-hunter.glb': {},
+  'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3 }, 'units/shadow-hunter.glb': {},
   'units/chain-fiend.glb': {}, 'units/fallen-saint.glb': { big: 1.5, small: 1.6, strong: true, third: { at: [-0.424, 0.707, 0.079], way: [-0.349, 0.436, 0.829] } },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
@@ -60,7 +60,7 @@ const READY: Record<string, Ready> = {
 type Three = [number, number, number];
 /** A fist: where it is, from its shoulder (outward, up, ahead, in arm's lengths), and which way what it holds points (outward, up, ahead). fore: it
  *  holds a long gun by its fore-end. */
-export interface Grip { at: Three; way: Three; fore?: boolean }
+export interface Grip { at: Three; way: Three; fore?: boolean; /** This arm stays as its file has it; what it holds is turned with its flat to the front. */ still?: boolean }
 /** How it stands with it: on its feet or down on its right knee, the turn of chest and head (degrees of pitch, yaw to its left, roll), the fists. A hand
  *  with no grip of its own (null) is on the same weapon, where that says its other hand goes. */
 export interface Stance { kneels?: boolean; /** Both hands stay where its file has them on its own weapon, and the new one is laid through them. */ sculpted?: boolean; chest: Three; head: Three; hand: [Grip | null, Grip | null] }
