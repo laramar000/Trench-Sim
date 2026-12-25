@@ -5,7 +5,7 @@ import { feetOf } from './feet';
 import type { Ground } from './body';
 import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
 import { easy, type Mood } from './clips/stand';
-import { Body, between, downed, lies, rising, stir, type Fallen, type Lying } from './clips/lying';
+import { Body, between, downed, lies, prop, rising, stir, type Fallen, type Lying } from './clips/lying';
 import { Rig, J, JOINTS, type Bodily } from '../rig';
 import { hide } from './motions/actions';
 import { drawnFor } from './loadout';
@@ -279,8 +279,8 @@ export class Performer {
   }
 
   /** What it makes of a fall: how it lies, and what falls from its hands. */
-  private laid(frames: number[], f: Frame, dead: boolean, since: number | null, rate: number, was: Lie | null): Lie {
-    const u = this.unit, rig = u.rig!, body = new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, rig.mover.build.b);
+  private laid(solved: number[], f: Frame, dead: boolean, since: number | null, rate: number, was: Lie | null, raised = false): Lie {
+    const u = this.unit, rig = u.rig!, frames = raised ? solved : prop(solved, u.tall, rig.mover.build.b), body = new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, rig.mover.build.b);
     const count = frames.length / (JOINTS * 3), end = Rig.at(frames, 1), how = lies(body, end), pose = dead ? how.end : downed(body, how), scale = u.copy.scale.x, trunk: [THREE.Vector3, THREE.Vector3] = [V(end[0], 0, end[2]), V(end[3], 0, end[5])];
     const drops = was?.drops ?? thingsOf(u.copy, (j) => rig.jointRest(j), body.b).map((thing) => {
       if (!thing) return null;
@@ -319,7 +319,7 @@ export class Performer {
     if (f.limp >= 1 && Math.abs(dx) + Math.abs(dy) + Math.abs(up) > 0.005) {
       const place = { ...this.unit, standing: u.standing + f.up };
       u.group.updateWorldMatrix(true, true);
-      this.lie = { ...this.laid(l.frames.map((v, i) => v + [dx, up, dy][i % 3]), f, l.dead, null, 1, null), standing: place.standing };
+      this.lie = { ...this.laid(l.frames.map((v, i) => v + [dx, up, dy][i % 3]), f, l.dead, null, 1, null, true), standing: place.standing };
       this.shown = '';
     }
     if (f.limp < 1) {
