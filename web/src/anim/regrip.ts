@@ -249,6 +249,18 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) { tris.push(t.map((v) => V().fromBufferAttribute(at, v))); small.push(/Hip|Accent/.test(partOf(m))); } }
     return tris;
   }).flat();
+  // (A ball round each triangle: most are passed over without a closer look.)
+  const balls = solid.map(([a, b, c]) => { const m = V().add(a).add(b).add(c).divideScalar(3); return [m.x, m.y, m.z, Math.max(m.distanceToSquared(a), m.distanceToSquared(b), m.distanceToSquared(c))]; }), struck = V();
+  /** How far along a ray the last (or, for `any`, some) triangle is that it meets within `most`; -1: none. */
+  const along = (ray: THREE.Ray, most: number, any: boolean): number => {
+    const { origin: o, direction: d } = ray; let far = -1;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i], x = b[0] - o.x, y = b[1] - o.y, z = b[2] - o.z, t = x * d.x + y * d.y + z * d.z;
+      if (x * x + y * y + z * z - t * t > b[3] * 1.0001 + 1e-12) continue;
+      if (ray.intersectTriangle(solid[i][0], solid[i][1], solid[i][2], false, struck)) { const n = struck.distanceTo(o); if (n < most) { if (any) return n; far = Math.max(far, n); } }
+    }
+    return far;
+  };
   const local = (model: string) => { const size = metre * sized(model), at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(size)); return all; };
   /** Laid against the body: turned so (q), its `slung` point out from a point within the body, just far enough to clear what is under it all along. Of the
    *  places to try, the first where it is seen: not under a cloak, a flap or a plate, nor behind what already hangs there. `sink`: the share of it that may
@@ -256,16 +268,13 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   interface Place { centre: THREE.Vector3; way: THREE.Vector3; q: THREE.Quaternion }
   const hangs: THREE.Vector3[][] = [];
   const lay = (model: string, bone: string, name: string, places: Place[], slung: THREE.Vector3, reach: number, sink: number): void => {
-    const shape = local(model), ray = new THREE.Ray(), hit = V(); let found: { cost: number; at: THREE.Vector3; q: THREE.Quaternion; all: THREE.Vector3[] } | null = null;
+    const shape = local(model), ray = new THREE.Ray(); let found: { cost: number; at: THREE.Vector3; q: THREE.Quaternion; all: THREE.Vector3[] } | null = null;
     for (const [n, { centre, way, q }] of places.entries()) {
       if (found && found.cost <= n * 0.12) break;
-      const points = shape.map((v) => v.clone().sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), up = way.clone().cross(side), flat = (v: THREE.Vector3) => [v.dot(side), v.dot(up)];
-      const at = points.map(flat), lo = [0, 1].map((k) => Math.min(...at.map((v) => v[k]))), hi = [0, 1].map((k) => Math.max(...at.map((v) => v[k]))), c = flat(centre);
-      const near = solid.filter((t) => { const f = t.map(flat); return [0, 1].every((k) => Math.max(f[0][k], f[1][k], f[2][k]) >= c[k] + lo[k] && Math.min(f[0][k], f[1][k], f[2][k]) <= c[k] + hi[k]); }), under: { v: THREE.Vector3; far: number }[] = [];
+      const points = shape.map((v) => v.clone().sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), under: { v: THREE.Vector3; far: number }[] = [];
       for (const v of points) {
-        let far = -1;
         ray.set(centre.clone().add(v).addScaledVector(way, -v.dot(way)), way);
-        for (const [a, b, c] of near) if (ray.intersectTriangle(a, b, c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < reach) far = Math.max(far, d); }
+        const far = along(ray, reach, false);
         if (far >= 0) under.push({ v, far });
       }
       // Leaning in or out as the body under it does, so that it lies on it along its length.
@@ -277,7 +286,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
       const turned = best.lean.clone().multiply(q), from = centre.clone().addScaledVector(way, best.push + 0.002 * metre).sub(slung.clone().applyQuaternion(turned)), all = shape.map((v) => v.clone().applyQuaternion(turned).add(from));
       // How much of it cannot be seen from where it faces: nearly level and from above.
       let hidden = 0; const few = all.filter((_, i) => i % 6 === 0);
-      for (const v of few) for (const y of [0.25, 0.9]) { ray.set(v, V(way.x, y, way.z).normalize()); ray.origin.addScaledVector(ray.direction, 0.03 * metre); if (solid.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))) hidden++; }
+      for (const v of few) for (const y of [0.25, 0.9]) { ray.set(v, V(way.x, y, way.z).normalize()); ray.origin.addScaledVector(ray.direction, 0.03 * metre); if (along(ray, Infinity, true) >= 0) hidden++; }
       const crowded = few.filter((v) => hangs.some((h) => h.some((o) => o.distanceToSquared(v) < (0.045 * metre) ** 2))).length / few.length;
       const cost = n * 0.12 + 1.5 * hidden / (few.length * 2) + 2 * crowded + (under.length === 0 ? 3 : Math.max(0, best.gap / metre - 0.015) * 12);
       if (!found || cost < found.cost) found = { cost, at: from, q: turned, all };
