@@ -51,7 +51,7 @@ def s_wool(k, folds=0.0, stripe=None, hem=None, mud=0.55):   # woven cloth: fold
                 if 0.029 < h: return SGC[k + "d"]
                 return sl(stripe[0] if stripe else k + "l", p, n, ao, grime=0.25)
         if _nzs.noise(p * 10 + Vector((3, 8, 2))) > 0.55: c = c.lerp(SGC[k + "d"], 0.35)
-        lo = max(0.0, (mud - p.z) / mud)
+        lo = max(0.0, (mud - p.z) / max(mud, 1e-6))
         if lo > 0 and _nzs.noise(p * 12) + 0.4 * _nzs.noise(p * 45) > 0.62 - lo * 0.7: c = c.lerp(SGC["mud"], 0.65)
         k_ = 1.0 + 0.05 * (((p.z * 260) % 1.0 < 0.5) - 0.5)
         return sl(c * k_, p, n, ao)
@@ -76,6 +76,13 @@ def s_mail(p, n, ao):   # rows of rings, each lit on its top
     if d > 0.54 or d < 0.2: return SGC["maild"]
     if _nzs.noise(p * 12) + 0.5 * _nzs.noise(p * 50) > 0.7: return sl("rust", p, n, ao)
     return sl("maill" if h > 0.1 and n.dot(PSX_LIGHT) > -0.3 else "mail", p, n, ao, metal=True)
+def s_mail_arm(p, n, ao):   # the same on a sleeve, its rows round the arm
+    x = "L" if p.x > 0 else "R"; e, w, h = JOINTS[f"lowerarm01.{x}"], JOINTS[f"wrist.{x}"], JOINTS[f"upperarm01.{x}"]; best = None
+    for a, b, o in ((h, e, 0.0), (e, w, (e - h).length)):
+        d = (b - a).normalized(); t = min(max((p - a).dot(d), -0.1 if o == 0 else 0.0), (b - a).length); q = p - a - d * t
+        if best is None or q.length < best[0]: best = (q.length, o + t, d, q)
+    _, t, d, q = best; f = (Vector((0, -1, 0)) - d * -d.y).normalized(); s = f.cross(d); g = math.atan2(q.dot(s), q.dot(f)) * 0.075
+    return s_mail(Vector((math.sin(g / 0.17), -math.cos(g / 0.17), t)), n, ao)
 def s_scale(k, w=0.027, h=0.036, lace="madder"):   # lamellar: rows of laced plates, each lapping the row under it
     def f(p, n, ao):
         a = math.atan2(p.x, -p.y) * 0.17; j = p.z / h; r = math.floor(j); t = j - r; q = ((a / w) + 0.5 * (r % 2)) % 1.0
@@ -454,38 +461,77 @@ def sg_front(z, a=0.0, out=0.0, objs=()):   # the point on the trunk (and objs) 
 def sg_back(z): return sg_front(z, 180)[0].y
 
 def azeb():
-    # Azeb (class A, 25 mm): the Sultanate's light foot. A turban of the seat colour wound on an iron skullcap, a scarf over the
-    # mouth, a padded waistcoat over a loose shirt, a broad sash, baggy trousers gathered into puttees; a bandolier of
-    # cartridge loops, a rolled blanket slung across the back, a water skin and a pouch. Lean, the left foot ahead.
-    global BODY_BUDGET, PAINT, TEX_SIZES; BODY_BUDGET = 1100; PAINT = sg_paint; TEX_SIZES = {"Body": 1024, "Chest": 512, "Helmet": 512}
-    sk = sgm(sg_body(s_wool("linen"), s_wool("linen"), s_wool("indigo"), s_wrap("sand"), s_hide("flesh"), None, s_wool("linen")), "8a7d60"); fc = sgm(s_face, "cfc4b0")
-    sg_man("averagemuscle-minweight", 1, 1000, {k: sk for k in ("foot", "shin", "thigh", "torso", "hand")}, fc, sgm(s_hide("flesh"), "8c7a62"))
-    toeless_feet(sk)
-    pants = sg_salvar(sgm(s_wool("indigo"), "39435a"), 1.05)
-    H = SgHead(); module("Chest")
-    hm = {}; vest = sgm(s_quilt("madder", hem=None), "5c3024"); trimm = sgm(s_wool("sand"), "75653f")
-    for s in ("L", "R"): sg_sleeve(s, vest, -0.12, 0.36, 0.09, 0.077, 0.015, cuff=trimm)
-    _, vr = sg_shell([(1.0, 0.016), (1.08, 0.014), (1.16, 0.014), (1.25, 0.013), (1.33, 0.012), (1.39, 0.01)], vest, arc=(14, 346), rim=trimm, thick=0.008, bead=0.008)
-    sk1 = sg_coat(sgm(s_quilt("madder", hem=hm), "5c3024"), 0.79, 0.215, 26, 1.0, pants, 80, 0.0, r_top=0.17)
-    module("Chest"); lea = sgm(s_hide(), "4a3222"); br = sgm(s_metal("brass"), "7a6533")
-    path = sg_baldric(lea, 1, 0.99, 0.021, 0.024)
-    for p, d, nrm in path[2:12]:   # cartridge loops across the chest
-        ax = nrm; g_box(p + d * 0.011, (0.044, 0.014, 0.02), br, "chest", (ax, d, ax.cross(d)), 0.004)
-    module("Back")
-    roll = sgm(s_wool("olive"), "4a4b34"); hb = bpy.data.objects["human"]; pts = []
-    for i in range(9):   # the blanket roll, across the back from the right shoulder to the left hip
-        t = i / 8; q = Vector((-0.17 + 0.34 * t, 1.0, 1.4 - 0.36 * t)); at = _cast([hb], q, Vector((0, -1, 0))) or Vector((q.x, 0.1, q.z)); pts.append(at + Vector((0, 0.045 if 0 < i < 8 else 0.02, 0)))
-    g_bead(g_curve(pts, 2), [0.034, 0.047] + [0.049] * 13 + [0.047, 0.034], roll, None, sides=9)
-    for i in (2, 6): g_bead([pts[i] + (pts[i + 1] - pts[i - 1]).normalized().cross(Vector((math.cos(a) * 0.0, 1, 0))).normalized() * (0.053 * math.sin(a)) + Vector((0, 0.053 * math.cos(a), 0)) for a in (2 * math.pi * k / 10 for k in range(10))], 0.008, lea, None, closed=True)
-    module("Hip")
-    sg_hipbag(-62, 0.93, (0.085, 0.045, 0.1), lea, sgm(s_hide("hide"), "5a4030"), off=0.045)
-    q, d = sg_hipbag(150, 0.9, (0.02, 0.02, 0.02), lea, None, off=0.05); g_ball(q + d * 0.01, 0.062, sgm(s_hide("sand"), "75653f"), "pelvis", (0.9, 0.62, 1.15), 10, 7); g_turn(q + Vector((0, 0, 0.06)), q + Vector((0, 0, 0.12)), [(0, 0.022), (0.03, 0.016), (0.05, 0.02)], "wood", "pelvis", 8)
-    module("Body"); sg_sash(z0=0.945, z1=1.065, out=0.034, tails=1, skirts=[sk1, *pants])
+    # Azeb (class A, 25 mm): the Sultanate's light foot, on the owner's references as cues only. A turban of the seat colour wound
+    # round a small brass cap, two barred feathers, a hide gas mask with round goggles and a slatted filter box, a scarf of the
+    # seat colour; a pale coat under a short shoulder cape, mail sleeves, a riveted boss on the right shoulder, cartridge pouches over
+    # a broad sash, powder tubes, brass tokens and flasks on cords, soft slouched boots, a canvas pack with a blanket roll.
+    global BODY_BUDGET, PAINT, TEX_SIZES; BODY_BUDGET = 1000; PAINT = sg_paint; TEX_SIZES = {"Body": 512, "Chest": 1024, "Helmet": 512, "Coat": 1024, "Back": 512}
+    lea = sgm(s_hide(), "4a3222"); dk = sgm(s_hide("rubber"), "2a2a28"); br = sgm(s_metal("brass", wear=0.5), "7a6533"); fc = sgm(s_face, "cfc4b0"); irn = sgm(s_metal("dsteel", wear=0.6), "3a3d42"); Z = Vector((0, 0, 1))
+    sk = sgm(sg_body(s_wool("cream"), s_mail_arm, s_wool("sand"), s_hide(), s_hide(), s_hide(), s_wool("cream")), "b8a988")
+    sg_man("averagemuscle-averageweight", 1, 1000, {k: sk for k in ("foot", "shin", "thigh", "torso", "hand")}, fc, lea)
+    toeless_feet(sk); pants = sg_salvar(sgm(s_wool("sand"), "75653f"), 1.0)
+    module("Greave")
+    for s in ("L", "R"):   # soft boots, slouched in folds
+        k, a = JOINTS[f"lowerleg01.{s}"], JOINTS[f"foot.{s}"]; L = (k - a).length
+        g_turn(a - Z * 0.03, k, [(0.0, 0.056), (0.05, 0.062), (0.085, 0.056), (0.13, 0.071), (0.165, 0.062), (0.21, 0.078), (0.25, 0.069), (0.295, 0.083), (0.3, 0.09), (0.33, 0.088)], lea, f"lowerleg.{s}", 14, caps=(False, False), thick=0.007, sharp=80, lump=lambda j_, q: 0.05 * math.sin(2 * q + 1.7 * j_))
+        _, u1, u2 = g_frame(a - Z * 0.03, k); m0 = (a - Z * 0.03).lerp(k, 0.4); g_bead([m0 + (u1 * math.sin(q) + u2 * math.cos(q)) * 0.071 for q in (2 * math.pi * i / 12 for i in range(12))], 0.0085, dk, f"lowerleg.{s}", closed=True)
+    H = SgHead(); module("Chest"); hm = {}; ct = sgm(s_wool("cream", folds=1), "b8a988"); mail = sgm(s_mail_arm, "3e4143")
+    for s in ("L", "R"): sg_sleeve(s, mail, 0.1, 1.42, 0.074, 0.071, 0.05); sg_bracer(s, lea, dk, 0.5, 0.98, 0.054, 0.05)
+    sg_shell([(0.99, 0.014), (1.08, 0.014), (1.18, 0.014), (1.28, 0.013), (1.37, 0.01)], ct)
+    sk1 = sg_coat(sgm(s_wool("cream", folds=1, stripe=("madder", 1.0, 0.0), hem=hm), "b8a988"), 0.4, 0.25, 22, 1.0, pants, 190, 0.015, r_top=0.16)
+    module("Chest"); cp = sg_mantle(sgm(s_wool("cream", folds=1), "b8a988"), 0.03, sgm(s_wool("sand"), "75653f"), back=0.62)
+    module("Hip"); sg_shell([(1.0, 0.038), (1.012, 0.045), (1.048, 0.045), (1.06, 0.036)], lea, "pelvis", rim=dk, bead=0.004)
+    for a in (-46, -23, 0, 23, 46):   # cartridge pouches along the belt
+        p, d = sg_front(1.03, a, 0.066); sd = Z.cross(d).normalized(); g_box(p, (0.058, 0.038, 0.074), lea, "pelvis", (sd, d, Z), 0.008); g_box(p + d * 0.004 + Z * 0.022, (0.062, 0.042, 0.032), dk, "pelvis", (sd, d, Z), 0.007); g_studs([(p + d * 0.026 + Z * 0.01, d)], br, "pelvis", 0.007)
+    module("Body"); sash = sg_sash(z0=0.915, z1=1.015, out=0.056, tails=2, skirts=[sk1, *pants]); module("Hip")
+    def cord(a, z0, z1, out=0.02):   # hung from the sash over the coat
+        p1, d = sg_front(z1, a, out, [sk1]); p0 = sg_front(z0, a, 0.062)[0]; g_bead([p0, p0.lerp(p1, 0.5) + d * 0.004, p1], 0.0045, dk, "pelvis", sides=4); return p1, d
+    for a, z, r in ((-40, 0.83, 0.04), (-52, 0.8, 0.032), (-63, 0.845, 0.028)): p, d = cord(a, 0.95, z + r * 0.9); sg_disc(p - Z * r * 0.9 - d * 0.006, d, r, br, br, "pelvis", boss=0.012, seg=12)
+    for a, z, k in ((68, 0.82, "verd"), (80, 0.845, "madder")):
+        p, d = cord(a, 0.95, z + 0.045, 0.034); gl = sgm(s_metal(k, wear=0.2), "3f5c52"); g_turn(p - Z * 0.09, p, [(0, 0.016), (0.008, 0.024), (0.055, 0.024), (0.07, 0.012), (0.088, 0.012)], gl, "pelvis", 9, d); g_turn(p - Z * 0.012, p + Z, [(0, 0.015), (0.02, 0.015), (0.024, 0.004)], lea, "pelvis", 8, d)
+    sg_hipbag(-82, 0.92, (0.09, 0.05, 0.11), lea, dk, off=0.05); q, d = sg_hipbag(128, 0.92, (0.02, 0.02, 0.02), lea, None, off=0.055)   # and a water flask
+    g_ball(q, 0.064, sgm(s_hide("sand"), "75653f"), "pelvis", (0.95, 0.6, 1.1), 10, 7); g_turn(q + Z * 0.062, q + Z, [(0, 0.02), (0.025, 0.015), (0.045, 0.019), (0.05, 0.004)], lea, "pelvis", 8)
+    module("Back"); cv = sgm(s_wool("sand", mud=0.1), "75653f"); yb = max(sg_front(z, 180, 0.055)[0].y for z in (1.1, 1.2, 1.3))
+    c = Vector((0, yb + 0.05, 1.2)); g_box(c, (0.25, 0.1, 0.26), cv, "chest", bevel=0.028); g_box(c + Vector((0, 0.012, 0.075)), (0.262, 0.1, 0.125), lea, "chest", bevel=0.02)
+    for x in (-0.07, 0.07): g_box(c + Vector((x, 0.064, 0.0)), (0.022, 0.008, 0.18), dk, "chest", bevel=0.002); g_box(c + Vector((x, 0.07, -0.02)), (0.032, 0.01, 0.026), br, "chest", bevel=0.003)
+    rl = c + Vector((0, 0.005, 0.18)); wl = s_wool("olive"); X = Vector((1, 0, 0))   # the blanket roll, coiled at its ends
+    def coil(p, n, ao): q_ = p - rl; return sl("olived", p, n, ao) if abs(n.x) > 0.7 and ((math.hypot(q_.y, q_.z) - 0.0025 * math.atan2(q_.z, q_.y)) / 0.0157) % 1.0 < 0.35 else wl(p, n, ao)
+    g_turn(rl - X * 0.175, rl + X, [(0, 0.05), (0.006, 0.056), (0.1, 0.054), (0.175, 0.057), (0.25, 0.054), (0.344, 0.056), (0.35, 0.05)], sgm(coil, "4a4b34"), "chest", 12, lump=lambda j_, q: 0.03 * math.sin(3 * q + j_))
+    for x in (-0.09, 0.09): g_bead([rl + Vector((x, 0.058 * math.sin(q), 0.058 * math.cos(q))) for q in (2 * math.pi * i / 12 for i in range(12))], 0.008, dk, "chest", closed=True)
+    for x in (1, -1):   # its straps over the shoulders and down to the belt, three powder tubes on each
+        sh = JOINTS["upperarm01." + ("L" if x > 0 else "R")]; pts = [sg_front(z, a * x, 0.013, [cp])[0] for z, a in ((1.07, 40), (1.16, 38), (1.25, 36), (1.33, 40))]
+        for y_ in (-0.05, 0.02, 0.08, 0.12):
+            at = _cast([bpy.data.objects["human"], cp], Vector((sh.x * 0.6, sg_mid(1.38).y + y_, 1.9)), Vector((0, 0, -1)), 0.012)
+            if at is not None: pts.append(at)
+        pts.append(Vector((0.1 * x, yb + 0.04, 1.4))); g_bead(g_curve(pts, 3), 0.0135, lea, "chest", sides=6)
+        g_box(pts[2] + sg_front(1.25, 36 * x)[1] * 0.008, (0.036, 0.014, 0.03), br, "chest", (Z.cross(sg_front(1.25, 36 * x)[1]).normalized(), sg_front(1.25, 36 * x)[1], Z), 0.004)
+    for a in (-13, 0, 13):   # turned wooden powder tubes on cords, from the scarf
+        p, d = sg_front(1.215 - 0.012 * (a == 0), a, 0.024, [cp]); p0 = sg_front(1.36, a * 0.6, 0.02, [cp])[0]; g_bead([p0, p + Z * 0.05], 0.004, dk, "chest", sides=4)
+        g_turn(p - Z * 0.05, p, [(0, 0.008), (0.008, 0.016), (0.02, 0.013), (0.07, 0.014), (0.08, 0.018), (0.09, 0.012), (0.108, 0.009)], sgm(s_hide("madder"), "5c3024"), "chest", 8, d)
+    sh = JOINTS["upperarm01.R"]; d = Vector((-0.86, -0.36, 0.36)).normalized(); c = _cast([bpy.data.objects["human"], cp], sh + d * 0.6 - Z * 0.02, -d, 0.004) or sh + d * 0.09   # the boss on the shoulder
+    C = {"c": c}; b_ = s_metal("brass", wear=0.6); u1 = Z.cross(d).normalized(); u2 = d.cross(u1)
+    def boss(p, n, ao): h = math.hypot((p - c).dot(u1), (p - c).dot(u2)) / 0.098; return SGC["ink"] if 0.8 < h < 0.84 or 0.38 < h < 0.42 else b_(p, n, ao)
+    module("Pauldrons"); g_turn(c, c + d, [(-0.02, 0.1), (-0.004, 0.098), (0.012, 0.082), (0.02, 0.05), (0.024, 0.04), (0.044, 0.03), (0.052, 0.004)], sgm(boss, "7a6533"), "upperarm.R", 18, Z); g_bead([c - d * 0.014 + (u1 * math.sin(q) + u2 * math.cos(q)) * 0.1 for q in (2 * math.pi * i / 18 for i in range(18))], 0.008, br, "upperarm.R", closed=True)
+    g_studs([(c + d * 0.017 + (u1 * math.sin(q) + u2 * math.cos(q)) * 0.066, d) for q in (2 * math.pi * i / 8 for i in range(8))], br, "upperarm.R", 0.0095)
     module("Helmet")
-    H.turn([(0.03, 0.098), (0.075, 0.1), (0.12, 0.086), (0.155, 0.056), (0.172, 0.018), (0.2, 0.012), (0.215, 0.004)], sgm(s_metal("steel"), "565a5c"), 16)
-    sg_turban(H, u=0.06, r=0.1, fat=0.031, turns=5, spread=0.028)
-    sg_scarf(H, sgm(s_wool("black"), "26262b"), u=-0.062, r=0.084, turns=4, fat=0.028)
+    H.turn([(0.07, 0.092), (0.03, 0.097), (-0.02, 0.098), (-0.06, 0.092), (-0.1, 0.08), (-0.125, 0.066)], dk, 18, 1.1, cap=False)
+    H.turn([(0.05, 0.104), (-0.03, 0.106), (-0.09, 0.1), (-0.14, 0.1), (-0.18, 0.106)], "accentcloth", 14, arc=(82, 278), thick=0.008, cap=False)
+    def lens(p, n, ao): q_ = H.of(p); return SGC["giltl"] if 0.012 < q_[1] < 0.021 else (SGC["emberd"].lerp(SGC["ink"], 0.55) if q_[1] > -0.006 else SGC["emberd"].lerp(SGC["gilt"], 0.35))
+    for x in (1, -1):
+        cc = H(0.041 * x, 0.006, 0.09); d = (H.f + H.a * 0.3 * x).normalized(); g_turn(cc, cc + d, [(0, 0.036), (0.02, 0.035), (0.025, 0.029)], br, "head", 12, H.u); g_turn(cc + d * 0.015, cc + d, [(0, 0.028), (0.01, 0.023), (0.013, 0.003)], sgm(lens, "9a7a32"), "head", 10, H.u)
+    a, b = H(0, -0.03, 0.095), H(0, -0.09, 0.15); g_turn(a, b, [(0, 0.036), (0.03, 0.034), (0.055, 0.026), (0.075, 0.024)], dk, "head", 10, H.a); g_bead(H.ring(-0.035, 0.1, 12, 1.12, arc=(-76, 76)), 0.0065, lea, "head")
+    fw = (H.f * 0.96 - H.u * 0.28).normalized(); up = H.a.cross(fw).normalized(); up = up if up.z > 0 else -up; fb = b + fw * 0.022 - up * 0.038; bb = s_metal("brass", wear=0.7)
+    def slats(p, n, ao): v = (p - fb).dot(up); return SGC["ink"] if n.dot(fw) > 0.7 and abs((p - fb).dot(H.a)) < 0.026 and abs(v) < 0.036 and (v / 0.0165) % 1.0 < 0.36 else bb(p, n, ao)
+    g_box(fb, (0.074, 0.052, 0.104), sgm(slats, "7a6533"), "head", (H.a, fw, up), 0.007)
+    for t in (-0.05, 0.05): g_box(fb + up * t, (0.082, 0.06, 0.012), irn, "head", (H.a, fw, up), 0.003)
+    H.turn([(0.07, 0.092), (0.12, 0.084), (0.15, 0.062), (0.168, 0.032), (0.178, 0.013), (0.2, 0.011), (0.212, 0.004)], br, 16)
+    sg_turban(H, u=0.082, r=0.104, fat=0.034, turns=5, spread=0.032, tail=False)
+    q0 = [H(-0.05, 0.085, 0.142), H(0.0, 0.11, 0.15), H(0.05, 0.082, 0.14)]; g_disc = H(0.0, 0.092, 0.142); sg_disc(g_disc, H.f, 0.024, br, br, "head", H.u, 0.01, 10)
+    fe = s_wool("cream", mud=0.0); Q = H(-0.1, 0.1, -0.03); fu = (H.u * 0.93 - H.a * 0.3 - H.f * 0.2).normalized(); fb_ = (-H.f * 0.9 - H.a * 0.35).normalized()
+    def feather(p, n, ao): t = (p - Q).dot(fu); return SGC["ink"] if t > 0.215 or 0.13 < t < 0.143 or 0.17 < t < 0.183 else fe(p, n, ao)
+    fm = sgm(feather, "b8a988"); sg_plume(Q, fu, fb_, fm, 0.27, 1, 0.029); sg_plume(Q + H.f * 0.02 - H.a * 0.006, (fu - H.f * 0.35).normalized(), fb_, fm, 0.22, 1, 0.026)
     module("Body")
+    for i in range(3): g_bead(H.ring(-0.15 - 0.028 * i, 0.096 + 0.011 * i, 16, tilt=0.012, ph=1.9 * i, fw=-0.004), 0.027, "accentcloth", "head" if i == 0 else "chest", closed=True, sides=6)
 
 def sapper():
     # Sapper (class A, 25 mm): a stocky siege worker. A brimmed iron siege hat with lames down the nape and cloth of the seat
@@ -685,19 +731,20 @@ def sg_hood(H, hd, cowl=True):   # a hood drawn forward round the face, its fold
     g_loft(rs, hd, "head", caps=(False, True), sharp=80); g_bead(rs[0], 0.0135, hd, "head", closed=True, sides=6)
     if cowl:
         for i in range(3): g_bead(H.ring(-0.135 - 0.026 * i, 0.088 + 0.016 * i, 16, tilt=0.012, ph=1.9 * i, fw=0.0), 0.028, hd, "head", closed=True, sides=6)
-def sg_mantle(mt="accentcloth", low=0.0, edge=None):   # a short mantle over both shoulders, longer behind
+def sg_mantle(mt="accentcloth", low=0.0, edge=None, back=1.0):   # a short mantle over both shoulders, longer behind
     y = sg_mid(1.4).y; rs = []   # the mantle: over both shoulders, longer behind
     hb = bpy.data.objects["human"]
     for j, (rx, ry, z, dz) in enumerate(((0.075, 0.075, 1.475, 0.0), (0.12, 0.1, 1.46, 0.01), (0.175, 0.125, 1.43, 0.02), (0.215, 0.145, 1.385, 0.04), (0.232, 0.158, 1.325, 0.06), (0.238, 0.165, 1.27 - low, 0.07))):
         r = []
         for i in range(26):
-            q = 2 * math.pi * i / 26; d = Vector((math.sin(q) * rx, -math.cos(q) * ry, 0)); c = Vector((0, y + 0.012, z - dz * max(0, -math.cos(q)) + (0.03 * max(0, math.cos(q)) if j < 2 else 0.0) - (0.025 * j / 5) * (0.5 + 0.5 * math.sin(q * 6 + 1))))
+            q = 2 * math.pi * i / 26; d = Vector((math.sin(q) * rx, -math.cos(q) * ry * (back if math.cos(q) < 0 else 1.0), 0)); c = Vector((0, y + 0.012, z - dz * max(0, -math.cos(q)) + (0.03 * max(0, math.cos(q)) if j < 2 else 0.0) - (0.025 * j / 5) * (0.5 + 0.5 * math.sin(q * 6 + 1))))
             at = _cast([hb], c + d.normalized() * 0.6, -d.normalized(), 0.03 + 0.004 * j) if j > 1 else None; ln = d.length * (1 + 0.03 * j / 5 * math.sin(q * 6))
             if at is not None: ln = max(ln, min((at - c).length, 0.29))
             r.append(c + d.normalized() * ln)
         rs.append(r)
-    g_loft(rs, mt, "chest", caps=(False, False), sharp=80, thick=0.008)
+    o = g_loft(rs, mt, "chest", caps=(False, False), sharp=80, thick=0.008)
     if edge: g_bead(rs[-1], 0.007, edge, "chest", closed=True)
+    bpy.context.view_layer.update(); return o
 
 def assassin(master=False):
     # Assassin (class A, 32 mm): a lean shadow in a deep hood, dark cloth over the mouth, a mantle of the seat colour on the
