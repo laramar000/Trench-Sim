@@ -131,6 +131,8 @@ A push to the working branch can publish. Both workflows also run by hand once o
 
 ## Art rules
 
+- Get the owner's reference pictures before building or redesigning a figure; do not build a faction without them
+  (the owner, 2026-12-25: tokens were wasted on the first Court models made with none).
 - Ask before committing figure or model changes. One model at a time, shown for approval before the next. (A batch needs
   the owner's yes.)
 - Style: PS2/PSX-era painted textures; solid shapes for silhouette only. `docs/art-pipeline.md` is the standard.
