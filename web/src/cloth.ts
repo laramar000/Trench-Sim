@@ -233,6 +233,17 @@ function trunk(parts: { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; re
   }
 }
 
+/** What hangs at the belt over a skirt goes out with the cloth it lies on, whole. */
+export function hangOn(cut: Cut, meshes: THREE.SkinnedMesh[]): void {
+  for (const { geometry: g } of meshes) {
+    const at = g.userData.sways as number[] | undefined; if (!at) continue;
+    const a = (Math.atan2(at[0] - cut.middle.x, at[2] - cut.middle.z) / (Math.PI * 2) * WAYS + WAYS) % WAYS, j = Math.floor(a) % WAYS, f = a - Math.floor(a);
+    const index = g.getAttribute('skinIndex') as THREE.BufferAttribute, weight = g.getAttribute('skinWeight') as THREE.BufferAttribute;
+    for (let i = 0; i < index.count; i++) { index.setXYZW(i, cut.first + j, cut.first + (j + 1) % WAYS, 0, 0); weight.setXYZW(i, 1 - f, f, 0, 0); }
+    index.needsUpdate = weight.needsUpdate = true;
+  }
+}
+
 /** The strips of one drawn figure. */
 export class Skirt {
   private readonly bones: THREE.Bone[] = [];

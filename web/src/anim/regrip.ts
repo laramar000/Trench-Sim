@@ -4,7 +4,8 @@ import { J, Rig } from '../rig';
 import { Q, V, arc, smooth, turn } from './maths';
 import { out, type Side } from './pose';
 import { LOOSE, freeArms, type Axis } from './skin';
-import { KIND, sizeOf, type Load, type Ready } from './loadout';
+import { KIND, sizeOf, wornIn, type Load, type Ready } from './loadout';
+import { Shell } from './shell';
 import { weld, type Hung } from '../cloth';
 import { HULLED, type Carriage } from './profile';
 
@@ -14,7 +15,7 @@ import { HULLED, type Carriage } from './profile';
 
 /** What a figure made here tells the body that moves it (body.ts), carried on its root. */
 export interface Armed {
-  carriage: Carriage; axis: ([number[], number, number, number[]] | null)[];
+  carriage: Carriage; /** How long a metre is in its space. */ metre: number; axis: ([number[], number, number, number[]] | null)[];
   /** How each bone (by name) was turned from the file's rest into this one, so that it can pass from one of its holds to the other (rig.ts). */
   turned: Record<string, number[]>;
   /** What hangs from the weapon in its right hand (cloth.ts). */
@@ -96,16 +97,11 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
 
   // ---- the pose ----
-  const hip = pelvis.clone(), chestQ = turn(...stance.chest), knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
+  const hip = pelvis.clone(), chestQ = Q(), knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
   const legs = ([0, 1] as Side[]).map((i) => { const [h, k] = i === 0 ? [J.HipL, J.KneeL] : [J.HipR, J.KneeR], sole = mover.soles[i], rh = R(h), rk = R(k); return { h, k, f: i === 0 ? J.FootL : J.FootR, sole, rh, rk, l1: rh.distanceTo(rk), l2: rk.distanceTo(sole.ankle) }; });
   if (own) { /* as its file has it */ } else if (stance.kneels) hip.y += legs[1].l1 * 0.985 + 0.055 * metre - legs[1].rh.y;
   else hip.y += Math.min(...legs.map((l) => (l.l1 + l.l2) * 0.965 + l.sole.high - l.rh.y));
-  rig.begin();
-  rig.put(J.Hips, Q(), hip);
   const chest = chestRest.clone().sub(pelvis).add(hip), byChest = (p: THREE.Vector3) => p.clone().sub(chestRest).applyQuaternion(chestQ).add(chest);
-  rig.putChest(chestQ, chest);
-  const headQ = chestQ.clone().multiply(turn(...stance.head)), neck = byChest(R(J.Neck));
-  rig.put(J.Neck, headQ, neck); rig.put(J.HeadTop, headQ, R(J.HeadTop).sub(R(J.Neck)).applyQuaternion(headQ).add(neck));
 
   /** Two bones from a point to a point, the middle joint towards a pole. */
   const limb = (a: number, m: number, start: THREE.Vector3, to: THREE.Vector3, l1: number, l2: number, pole: THREE.Vector3, base: THREE.Quaternion, end: THREE.Vector3): { mid: THREE.Vector3; at: THREE.Vector3; lower: THREE.Quaternion } => {
@@ -117,10 +113,13 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   };
 
   // The arms: each fist to its place, what it holds laid through it.
-  const arms = ([0, 1] as Side[]).map((i) => { const [s, e, h] = i === 0 ? [J.ShoulderL, J.ElbowL, J.HandL] : [J.ShoulderR, J.ElbowR, J.HandR], l1 = R(s).distanceTo(R(e)), l2 = R(e).distanceTo(R(h)) - FIST * metre; return { s, e, h, l1, l2, shoulder: byChest(R(s)), fist: R(h).lerp(R(e), FIST * metre / R(e).distanceTo(R(h))) }; });
+  const arms = ([0, 1] as Side[]).map((i) => { const [s, e, h] = i === 0 ? [J.ShoulderL, J.ElbowL, J.HandL] : [J.ShoulderR, J.ElbowR, J.HandR], l1 = R(s).distanceTo(R(e)), l2 = R(e).distanceTo(R(h)) - FIST * metre; return { s, e, h, l1, l2, shoulder: V(), fist: R(h).lerp(R(e), FIST * metre / R(e).distanceTo(R(h))) }; });
+  /** Turned to its stance's side, or only a part of the way. */
+  const twist = (k: number): void => { chestQ.copy(turn(stance.chest[0], stance.chest[1] * k, stance.chest[2])); for (const a of arms) a.shoulder.copy(byChest(R(a.s))); };
+  twist(1); let twisted = 1;
   const spot = (i: Side, g: { at: number[] }) => arms[i].shoulder.clone().add(V(g.at[0] * out(i), g.at[1], g.at[2]).multiplyScalar(arms[i].l1 + arms[i].l2));
   const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
-  const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string }[] = [];
+  const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string; size?: THREE.Vector3; /** (Of a holster: where what it holds hangs.) */ with?: THREE.Vector3 }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
   const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
   for (const i of [1, 0] as Side[]) {
@@ -134,50 +133,63 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const w = placed[0], off = armoury.get(w.model)?.userData.off as Three | undefined;
     if (off) { const l = arms[0], to = byChest(l.fist), need = V(...off).multiplyScalar(metre * sized(w.model)), along = Math.min(need.z, Math.max(need.z * 0.5, to.clone().sub(w.at).length())), turnTo = arc(V(need.x, need.y, along).applyQuaternion(w.q), to.clone().sub(w.at)); w.q = turnTo.multiply(w.q); fists[0] = V(need.x, need.y, along).applyQuaternion(w.q).add(w.at); }
   }
-  // How much of an arm bent so would lie within the trunk: there is some of it both before and behind.
-  const trunk = stance.sculpted ? [] : skins(from).flatMap((m) => {
-    const at = m.geometry.getAttribute('position'), index = m.geometry.getIndex(), bone = m.geometry.getAttribute('skinIndex'), is = m.skeleton.bones.map((b) => !/arm|hand|head|neck|shin|foot/.test(b.name)), count = index ? index.count : at.count, out: THREE.Vector3[][] = [];
-    for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (t.every((v) => is[bone.getX(v)])) out.push(t.map((v) => V().fromBufferAttribute(at, v))); }
-    return out;
-  }).map((t) => ({ t, x0: Math.min(t[0].x, t[1].x, t[2].x), x1: Math.max(t[0].x, t[1].x, t[2].x), y0: Math.min(t[0].y, t[1].y, t[2].y), y1: Math.max(t[0].y, t[1].y, t[2].y) }));
-  const back = chestQ.clone().invert(), ray = new THREE.Ray(), spotted = V();
-  const within = (v: THREE.Vector3, room: number): boolean => {
-    const q = v.clone().sub(chest).applyQuaternion(back).add(chestRest); let fore = false, aft = false;
-    ray.set(V(q.x, q.y, q.z - 10), V(0, 0, 1));
-    for (const { t, x0, x1, y0, y1 } of trunk) if (q.x >= x0 && q.x <= x1 && q.y >= y0 && q.y <= y1 && ray.intersectTriangle(t[0], t[1], t[2], false, spotted)) { if (spotted.z > q.z - room * metre) fore = true; if (spotted.z < q.z) aft = true; if (fore && aft) return true; }
-    return false;
-  };
+  // How much of an arm bent so would lie within the body: between the foremost and the hindmost of it there, the chest with what it wears as it
+  // turns and the hips with their skirts as they stay (shell.ts).
+  const shell = stance.sculpted ? null : new Shell(skins(from), metre), q0 = V(), q1 = Q(), q2 = V();
+  const within = (v: THREE.Vector3, room: number): boolean => !!shell && (shell.within('chest', q0.copy(v).sub(chest).applyQuaternion(q1.copy(chestQ).invert()).add(chestRest), room) || shell.within('hips', q0.copy(v).sub(hip).add(pelvis), room));
   const buried = (i: Side, to: THREE.Vector3, pole: THREE.Vector3): number => {
     const a = arms[i], way = to.clone().sub(a.shoulder), d = Math.min(way.length(), (a.l1 + a.l2) * 0.999), dir = way.normalize(), side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), x = (a.l1 * a.l1 - a.l2 * a.l2 + d * d) / (2 * d);
     const mid = a.shoulder.clone().addScaledVector(dir, x).addScaledVector(side, Math.sqrt(Math.max(0, a.l1 * a.l1 - x * x))), at = a.shoulder.clone().addScaledVector(dir, d);
-    return [0.55, 0.75, 1].filter((k) => within(a.shoulder.clone().lerp(mid, k), 0.03)).length + [0.2, 0.4, 0.6, 0.8, 1].filter((k) => within(mid.clone().lerp(at, k), 0.03)).length;
+    // (Its middle, and its skin on either side, over and under.)
+    const deep = (p: THREE.Vector3) => [[0, 0], [0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03]].reduce((n, [x, y]) => n + (within(q2.set(p.x + x * metre, p.y + y * metre, p.z), 0.03) ? 0.2 : 0), 0);
+    return [0.55, 0.75].reduce((sum, k) => sum + deep(a.shoulder.clone().lerp(mid, k)) * 0.7, 0) + [0, 0.2, 0.4, 0.6, 0.8, 1, 1.12].reduce((sum, k) => sum + deep(mid.clone().lerp(at, k)) * (k > 0.9 ? 1.4 : 1), 0);
   };
-  // The elbow is down and out; where that would put the arm through the trunk it comes round to the front, and a weapon in both hands is held further off.
-  const POLES = [[0.55, -0.8, -0.25], [0.8, -0.7, 0.1], [0.9, -0.5, 0.5], [0.7, -0.4, 0.9], [1, 0, 0.4]], reaches = (i: Side): THREE.Vector3 => {
+  // The elbow is down and out; where that would put the arm through the body it comes round to the front.
+  const POLES = [[0.55, -0.8, -0.25], [0.8, -0.7, 0.1], [0.9, -0.5, 0.5], [0.7, -0.4, 0.9], [1, 0, 0.4], [1, -0.3, -0.3], [1, 0.25, 0]];
+  let slid = 1, short = 0;   // how far along the weapon the second hand is, of where it goes; and how much nearer still it had to come to reach
+  const reaches = (i: Side): THREE.Vector3 => {
     const other = placed[0], off = other && armoury.get(other.model)?.userData.off as Three | undefined, a = arms[i];
     let to = fists[i] ?? a.fist;
     // (Too far along the weapon to reach: the hand holds it nearer.)
-    if (!fists[i] && off) for (let s = 1; s > 0.4; s -= 0.05) { to = V(...off).multiplyScalar(metre * s).applyQuaternion(other.q).add(other.at); if (to.distanceTo(a.shoulder) < (a.l1 + a.l2) * 0.97) break; }
+    if (!fists[i] && off) for (let s = slid; s > 0.4; s -= 0.05) { short = slid - s; to = V(...off).multiplyScalar(metre * s).applyQuaternion(other.q).add(other.at); if (to.distanceTo(a.shoulder) < (a.l1 + a.l2) * 0.97) break; }
     return to;
   };
-  const pole = (i: Side, to: THREE.Vector3) => POLES.map((p, k) => ({ v: V(p[0] * out(i), p[1], p[2]), cost: buried(i, to, V(p[0] * out(i), p[1], p[2])) + k * 0.3 })).reduce((a, b) => (b.cost < a.cost ? b : a));
+  const pole = (i: Side, to: THREE.Vector3) => { let best = { v: V(), cost: Infinity }; for (let k = 0; k < POLES.length && k * 0.3 < best.cost; k++) { const p = POLES[k], v = V(p[0] * out(i), p[1], p[2]), cost = buried(i, to, v) + k * 0.3; if (cost < best.cost) best = { v, cost }; } return best; };
   // (The foot of a long haft goes by the body, not into it.)
   const tail = (): number => { const w = placed[0], g = w && armoury.get(w.model)?.geometry; if (!g || stance.sculpted) return 0; if (!g.boundingBox) g.computeBoundingBox(); const end = g.boundingBox!.min.z * metre; return [0.4, 0.6, 0.8, 1].filter((k) => within(V(0, 0, end * k).applyQuaternion(w.q).add(w.at), 0.06)).length * 0.6 + (KIND(w.model) === 'hip' ? [0, 0.08, 0.16, 0.24].filter((z) => within(V(0, 0, z * metre).applyQuaternion(w.q).add(w.at), 0.05)).length : 0); };
-  const bends = () => ([0, 1] as Side[]).map((i) => pole(i, reaches(i))), far = (i: Side) => reaches(i).distanceTo(arms[i].shoulder) / (arms[i].l1 + arms[i].l2), cost = (b: { cost: number }[]) => b[0].cost + b[1].cost + 60 * Math.max(0, far(0) - 0.97) + tail();
+  const bends = () => ([0, 1] as Side[]).map((i) => pole(i, reaches(i))), far = (i: Side) => reaches(i).distanceTo(arms[i].shoulder) / (arms[i].l1 + arms[i].l2), cost = (b: { cost: number }[]) => b[0].cost + b[1].cost + 60 * Math.max(0, far(0) - 0.97) + short * 5 + tail();
   let bend = bends();
   const both = placed.length === 1 && !stance.sculpted && !fists[0] && armoury.get(placed[0].model)?.userData.off;
   if (both && cost(bend) >= 1) {
-    const w = placed[0], start = w.at.clone(), q = w.q.clone(), L = arms[1].l1 + arms[1].l2;
-    const put = (across: number, ahead: number, tilt: number) => { w.at.copy(start).add(V(across * L, 0, ahead * L)); w.q.copy(turn(tilt).multiply(q)); fists[1]!.copy(w.at); };
-    let best = { cost: cost(bend), across: 0, ahead: 0, tilt: 0, bend };
-    for (const tilt of KIND(w.model) === 'polearm' || KIND(w.model) === 'greataxe' || KIND(w.model) === 'maul' || KIND(w.model) === 'greatsword' ? [0, -12, -24] : [0]) for (const across of [0, 0.08, 0.16, 0.24, -0.1, -0.2]) for (let ahead = -0.3; ahead < 0.41; ahead += 0.05) {
-      const move = 2 * Math.hypot(across, ahead) - tilt / 60; put(across, ahead, tilt);
-      if (move >= best.cost || far(1) > 0.97) continue;
-      const now = bends(), sum = cost(now) + move;
-      if (sum < best.cost) best = { cost: sum, across, ahead, tilt, bend: now };
+    // A weapon in both hands is held further off, further over, higher or steeper, the hands closer together, the chest less turned: whatever of that
+    // clears the body with the least change.
+    const w = placed[0], q = w.q.clone(), g = stance.hand[1]!, L = arms[1].l1 + arms[1].l2, long = /^(polearm|greataxe|maul|greatsword)$/.test(KIND(w.model));
+    const put = (o: typeof best) => { twist(twisted = o.turned); slid = o.slide; w.at.copy(spot(1, g)).add(V(o.across * L, o.up * L, o.ahead * L)); w.q.copy(turn(o.tilt).multiply(q)); fists[1]!.copy(w.at); };
+    let best = { cost: cost(bend), across: 0, ahead: 0, up: 0, tilt: 0, turned: 1, slide: 1, bend };
+    for (const turned of [1, 0.65, 0.3]) for (const slide of long ? [1, 0.8, 0.62] : KIND(w.model) === 'rifle' || KIND(w.model) === 'sniper' ? [1, 0.85] : [1]) for (const tilt of long ? [0, -12, -24] : [0]) for (const up of [0, 0.09, -0.09]) for (const across of [0, 0.08, 0.16, 0.24, 0.32, -0.1, -0.2]) for (let ahead = -0.35; ahead < 0.41; ahead += 0.05) {
+      const move = 2 * Math.hypot(across, up, ahead) - tilt / 60 + (1 - turned) * 1.2 + (1 - slide) * 1.5; if (move >= best.cost) continue;
+      const now = { cost: 0, across, ahead, up, tilt, turned, slide, bend }; put(now);
+      if (far(1) > 0.97) continue;
+      now.bend = bends(); now.cost = cost(now.bend) + move;
+      if (now.cost < best.cost) best = now;
     }
-    put(best.across, best.ahead, best.tilt); bend = best.bend;
+    put(best); bend = best.bend;
+  } else if (!stance.sculpted) for (const i of [0, 1] as Side[]) {
+    // A hand with its own weapon or none: it moves out or ahead until its arm is clear.
+    const fist = fists[i], item = placed.find((x) => x.bone === (i === 0 ? 'hand.L' : 'hand.R')); if (!fist || bend[i].cost < 1) continue;
+    const start = fist.clone(), held0 = item?.at.clone(), L = arms[i].l1 + arms[i].l2, put = (across: number, ahead: number, up: number) => { const by = V(across * L * out(i), up * L, ahead * L); fist.copy(start).add(by); if (item) item.at.copy(held0!).add(by); };
+    let best = { cost: bend[i].cost, across: 0, ahead: 0, up: 0, bend: bend[i] };
+    for (const up of item ? [0] : [0, 0.12, 0.24, 0.36]) for (const across of [0, 0.08, 0.16, 0.24, 0.32]) for (const ahead of [0, 0.08, 0.16, 0.24, 0.32, 0.4]) {   // (an empty one up too)
+      const move = 2 * Math.hypot(across, ahead, up); if (move >= best.cost) continue;
+      put(across, ahead, up); if (far(i) > 0.97) continue;
+      const now = pole(i, reaches(i)), sum = now.cost + move; if (sum < best.cost) best = { cost: sum, across, ahead, up, bend: now };
+    }
+    put(best.across, best.ahead, best.up); bend[i] = best.bend;
   }
+  rig.begin();
+  rig.put(J.Hips, Q(), hip); rig.putChest(chestQ, chest);
+  const headQ = chestQ.clone().multiply(turn(stance.head[0], stance.head[1] * twisted, stance.head[2])), neck = byChest(R(J.Neck));
+  rig.put(J.Neck, headQ, neck); rig.put(J.HeadTop, headQ, R(J.HeadTop).sub(R(J.Neck)).applyQuaternion(headQ).add(neck));
   for (const i of [0, 1] as Side[]) {
     const a = arms[i], { lower, at, mid } = limb(a.s, a.e, a.shoulder, reaches(i), a.l1, a.l2, bend[i].v, chestQ, a.fist);
     rig.put(a.h, lower, at.clone().addScaledVector(at.clone().sub(mid).normalize(), FIST * metre));
@@ -231,70 +243,139 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   // ---- the weapons ----
   const body = skins(made).find((m) => /Body/.test(partOf(m))) ?? skins(made)[0];
   // What the body is made of where things hang on it (the arms are not in the way).
+  const small: boolean[] = [];   // (of what hangs at its belt or is trimmed on it already)
   const solid = held.belt.length + held.back.length === 0 && !load.ready.keeps ? [] : skins(made).map((m) => {
     const at = m.geometry.getAttribute('position'), index = m.geometry.getIndex(), bone = m.geometry.getAttribute('skinIndex'), arm = m.skeleton.bones.map((b) => /arm|hand/.test(b.name)), count = index ? index.count : at.count, tris: THREE.Vector3[][] = [];
-    for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) tris.push(t.map((v) => V().fromBufferAttribute(at, v))); }
+    for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) { tris.push(t.map((v) => V().fromBufferAttribute(at, v))); small.push(/Hip|Accent/.test(partOf(m))); } }
     return tris;
   }).flat();
-  const local = (model: string) => { const size = metre * sized(model), at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(size)); return all; };
-  /** Laid against the body: turned so (q), its `slung` point out from a point within the body, just far enough to clear what is under it all along. */
-  const lay = (model: string, bone: string, name: string, centre: THREE.Vector3, way: THREE.Vector3, q: THREE.Quaternion, slung: THREE.Vector3, reach: number, sink: number): void => {
-    const points = local(model).map((v) => v.sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), up = way.clone().cross(side), flat = (v: THREE.Vector3) => [v.dot(side), v.dot(up)];
-    const at = points.map(flat), lo = [0, 1].map((k) => Math.min(...at.map((v) => v[k]))), hi = [0, 1].map((k) => Math.max(...at.map((v) => v[k]))), c = flat(centre);
-    const near = solid.filter((t) => { const f = t.map(flat); return [0, 1].every((k) => Math.max(f[0][k], f[1][k], f[2][k]) >= c[k] + lo[k] && Math.min(f[0][k], f[1][k], f[2][k]) <= c[k] + hi[k]); });
-    const ray = new THREE.Ray(), hit = V(), under: { v: THREE.Vector3; far: number }[] = [];
-    for (const v of points) {
-      let far = -1;
-      ray.set(centre.clone().add(v).addScaledVector(way, -v.dot(way)), way);
-      for (const [a, b, c] of near) if (ray.intersectTriangle(a, b, c, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < reach) far = Math.max(far, d); }
-      if (far >= 0) under.push({ v, far });
+  // (A ball round each triangle: most are passed over without a closer look.)
+  const balls = solid.map(([a, b, c]) => { const m = V().add(a).add(b).add(c).divideScalar(3); return [m.x, m.y, m.z, Math.max(m.distanceToSquared(a), m.distanceToSquared(b), m.distanceToSquared(c))]; }), struck = V();
+  /** How far along a ray the last (or, for `any`, some) triangle is that it meets within `most`; -1: none. */
+  const along = (ray: THREE.Ray, most: number, any: boolean): number => {
+    const { origin: o, direction: d } = ray; let far = -1;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i], x = b[0] - o.x, y = b[1] - o.y, z = b[2] - o.z, t = x * d.x + y * d.y + z * d.z;
+      if (x * x + y * y + z * z - t * t > b[3] * 1.0001 + 1e-12) continue;
+      if (ray.intersectTriangle(solid[i][0], solid[i][1], solid[i][2], false, struck)) { const n = struck.distanceTo(o); if (n < most) { if (any) return n; far = Math.max(far, n); } }
     }
-    // Leaning in or out as the body under it does, so that it lies on it along its length (a little may sink into a pouch or a fold: sink).
-    let best = { push: 0, gap: Infinity, lean: Q() };
-    if (under.length > 0) for (let d = -14; d <= 30; d += 4) {
-      const lean = Q().setFromAxisAngle(side, d * Math.PI / 180), out = under.map(({ v, far }) => far - v.clone().applyQuaternion(lean).dot(way)).sort((a, b) => b - a), push = out[Math.floor(out.length * sink)], gap = out.reduce((sum, o) => sum + Math.abs(push - o), 0) / out.length + Math.abs(d) * 0.0002 * metre;
-      if (gap < best.gap) best = { push, gap, lean };
-    }
-    const turn = best.lean.multiply(q);
-    placed.push({ model, bone, at: centre.clone().addScaledVector(way, best.push + 0.002 * metre).sub(slung.clone().applyQuaternion(turn)), q: turn, name });
+    return far;
   };
+  const local = (model: string) => { const size = metre * sized(model), at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(size)); return all; };
+  /** Laid against the body: turned so (q), its `slung` point out from a point within the body, just far enough to clear what is under it all along. Of the
+   *  places to try, the first where it is seen: not under a cloak, a flap or a plate, nor behind what already hangs there. `sink`: the share of it that may
+   *  sink into a fold. */
+  interface Place { centre: THREE.Vector3; way: THREE.Vector3; q: THREE.Quaternion }
+  const hangs: THREE.Vector3[][] = [];
+  const lay = (model: string, bone: string, name: string, places: Place[], slung: THREE.Vector3, reach: number, sink: number): void => {
+    const shape = local(model), ray = new THREE.Ray(); let found: { cost: number; at: THREE.Vector3; q: THREE.Quaternion; all: THREE.Vector3[] } | null = null;
+    for (const [n, { centre, way, q }] of places.entries()) {
+      if (found && found.cost <= n * 0.12) break;
+      const points = shape.map((v) => v.clone().sub(slung).applyQuaternion(q)), side = V(0, 1, 0).cross(way).normalize(), under: { v: THREE.Vector3; far: number }[] = [];
+      for (const v of points) {
+        ray.set(centre.clone().add(v).addScaledVector(way, -v.dot(way)), way);
+        const far = along(ray, reach, false);
+        if (far >= 0) under.push({ v, far });
+      }
+      // Leaning in or out as the body under it does, so that it lies on it along its length.
+      let best = { push: 0, gap: Infinity, lean: Q() };
+      if (under.length > 0) for (let d = -14; d <= 30; d += 4) {
+        const lean = Q().setFromAxisAngle(side, d * Math.PI / 180), out = under.map(({ v, far }) => far - v.clone().applyQuaternion(lean).dot(way)).sort((a, b) => b - a), push = out[Math.floor(out.length * sink)], gap = out.reduce((sum, o) => sum + Math.abs(push - o), 0) / out.length + Math.abs(d) * 0.0002 * metre;
+        if (gap < best.gap) best = { push, gap, lean };
+      }
+      const turned = best.lean.clone().multiply(q), from = centre.clone().addScaledVector(way, best.push + 0.002 * metre).sub(slung.clone().applyQuaternion(turned)), all = shape.map((v) => v.clone().applyQuaternion(turned).add(from));
+      // How much of it cannot be seen from where it faces: nearly level and from above.
+      let hidden = 0; const few = all.filter((_, i) => i % 6 === 0);
+      for (const v of few) for (const y of [0.25, 0.9]) { ray.set(v, V(way.x, y, way.z).normalize()); ray.origin.addScaledVector(ray.direction, 0.03 * metre); if (along(ray, Infinity, true) >= 0) hidden++; }
+      const crowded = few.filter((v) => hangs.some((h) => h.some((o) => o.distanceToSquared(v) < (0.045 * metre) ** 2))).length / few.length;
+      const cost = n * 0.12 + 1.5 * hidden / (few.length * 2) + 2 * crowded + (under.length === 0 ? 3 : Math.max(0, best.gap / metre - 0.015) * 12);
+      if (!found || cost < found.cost) found = { cost, at: from, q: turned, all };
+    }
+    hangs.push(found!.all.filter((_, i) => i % 3 === 0));
+    placed.push({ model, bone, at: found!.at, q: found!.q, name });
+  };
+  /** A strap drawn tight round the body: over what stands out, across the hollows. centre, and the way of its plane (x across, y up). */
+  const strap = (bone: string, name: string, centre: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3, most: number, wide: number): void => {
+    const leather = armoury.get('strap'), worn = solid.filter((_, i) => !small[i]); if (!leather) return;   // (under a pouch or a bottle, not over it)
+    const N = 40, ray = new THREE.Ray(), hit = V(), normal = x.clone().cross(y).normalize(), found: [number, number][] = [];
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2, dir = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); let far = -1;
+      for (const o of [-0.4, 0.4]) { ray.set(centre.clone().addScaledVector(normal, o * wide), dir); for (const [p, q, r] of worn) if (ray.intersectTriangle(p, q, r, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < most) far = Math.max(far, d); } }
+      if (far > 0) { far += 0.007 * metre; found.push([Math.cos(a) * far, Math.sin(a) * far]); }
+    }
+    // (What only sticks out, a wire or a pole, is passed under.)
+    const reach = (p: [number, number]) => Math.hypot(...p), kept = found.filter((p, i) => { const by = [-6, -5, -4, 4, 5, 6].map((o) => reach(found[(i + o + found.length) % found.length])).sort((a, b) => a - b); return reach(p) < by[3] * 1.3; });
+    if (kept.length < 8) return;
+    // Its outline: the hull of those points.
+    const sorted = kept.sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); };
+    const ring = [...half(sorted), ...half([...sorted].reverse())], source = leather.geometry, P = source.getAttribute('position'), T = source.getAttribute('uv'), up = source.getAttribute('normal');
+    // (Its leather: the broad face of the length of strap in the file.)
+    const face = Array.from({ length: P.count }, (_, i) => i).filter((i) => up.getY(i) > 0.9), pick = (sx: number, sz: number) => face.reduce((a, b) => (P.getX(b) * sx * 5 + P.getZ(b) * sz > P.getX(a) * sx * 5 + P.getZ(a) * sz ? b : a)), uv = (i: number) => [T.getX(i), T.getY(i)], u00 = uv(pick(-1, -1)), u10 = uv(pick(1, -1)), u01 = uv(pick(-1, 1));
+    const pos: number[] = [], tex: number[] = [], index: number[] = [], long = 0.3; let run = 0;
+    const put = (p: [number, number], side: number, deep: number, along: number) => { const n = Math.hypot(...p), k = (n - deep) / n; pos.push(...centre.clone().addScaledVector(x, p[0] * k).addScaledVector(y, p[1] * k).addScaledVector(normal, side * wide / 2).toArray()); const f = 0.08 + 0.84 * (side + 1) / 2, g = 0.05 + 0.9 * along; tex.push(u00[0] + (u10[0] - u00[0]) * f + (u01[0] - u00[0]) * g, u00[1] + (u10[1] - u00[1]) * f + (u01[1] - u00[1]) * g); };
+    ring.forEach((p, i) => {
+      const next = ring[(i + 1) % ring.length], d = Math.hypot(next[0] - p[0], next[1] - p[1]) / metre, a0 = run % long / long, a1 = Math.min(1, a0 + d / long); run += d;
+      const deep = 0.012 * metre, base = pos.length / 3;
+      for (const [q, a] of [[p, a0], [next, a1]] as [[number, number], number][]) { put(q, -1, deep, a); put(q, -1, 0, a); put(q, 1, 0, a); put(q, 1, deep, a); }
+      for (const k of [0, 1, 2]) index.push(base + k, base + k + 4, base + k + 1, base + k + 1, base + k + 4, base + k + 5);
+    });
+    let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(tex, 2)); g.setIndex(index); g = g.toNonIndexed(); g.computeVertexNormals();
+    for (const k of Object.keys(source.attributes)) if (!g.getAttribute(k)) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(g.getAttribute('position').count * source.getAttribute(k).itemSize).fill(1), source.getAttribute(k).itemSize));
+    straps.push({ g, bone, name, material: leather.material });
+  };
+  const straps: { g: THREE.BufferGeometry; bone: string; name: string; material: THREE.Material | THREE.Material[] }[] = [];
   const slungOf = (model: string) => V(...(armoury.get(model)?.userData.slung as Three | undefined ?? [0, 0, 0])).multiplyScalar(metre * sized(model)), basis = (x: THREE.Vector3, z: THREE.Vector3) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z));
   // What is thrown hangs at the front of the left hip; a weapon for one hand at the right one, then the left, its flat to the body, a gun's muzzle down.
   let hips = 0;
   // What it keeps from its file hangs at the left hip.
-  const kept = load.ready.keeps && skins(root).map((m) => ({ m, its: told(m, load.ready.keeps!) })).find((k) => k.its.size > 0);
+  const kept = load.ready.keeps && skins(root).map((m) => ({ m, its: told(m, load.ready.keeps!) })).find((k) => k.its.size > 0), DEG = Math.PI / 180;
+  /** The places round the hips to try, the one it is for first: near it, then further round (never the front), a little higher or lower. */
+  const round = (a: number, y: number, turnOf: (way: THREE.Vector3) => THREE.Quaternion): Place[] => [[0, 0], [14, 0], [-14, 0], [0, -0.05], [28, 0], [-28, 0], [14, -0.05], [-14, -0.05], [0, 0.05], [42, 0], [-42, 0], [0, -0.1], [56, 0], [56, -0.05]].map(([d, h]) => {
+    const to = (a + Math.sign(a) * d) * DEG, way = V(Math.sin(to), 0, Math.cos(to)); return { centre: hip.clone().setY(hip.y + (y + h) * metre), way, q: turnOf(way) };
+  });
   if (kept) {
     const whole = kept.m.geometry.clone().setIndex(corners(kept.m.geometry, (v) => kept.its.has(v))), g = whole.toNonIndexed();
-    const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), middle = box.getCenter(V()), a = 72 * Math.PI / 180;
+    const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), middle = box.getCenter(V());
     g.translate(-middle.x, -box.max.y, -middle.z).scale(1 / metre, 1 / metre, 1 / metre);
     armoury = new Map(armoury).set('kept', new THREE.Mesh(g, kept.m.material));
-    lay('kept', 'pelvis', 'Kept', hip.clone().setY(hip.y + 0.07 * metre), V(Math.sin(a), 0, Math.cos(a)), Q().setFromAxisAngle(V(0, 1, 0), a * 0.8), V(), 0.34 * metre, 0.08);
+    lay('kept', 'pelvis', 'Kept', round(72, 0.07, (way) => Q().setFromAxisAngle(V(0, 1, 0), Math.atan2(way.x, way.z) * 0.8)), V(), 0.6 * metre, 0.06);
   }
   held.belt.forEach((model, k) => {
-    const kind = KIND(model), thrown = kind === 'grenade' || kind === 'bomb', a = (thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98) * Math.PI / 180, way = V(Math.sin(a), 0, Math.cos(a)), bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
-    const down = !thrown && kind !== 'club' && kind !== 'flail' && kind !== 'bomb', z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize();
-    lay(model, 'pelvis', `Gear${k}`, hip.clone().setY(hip.y + (thrown ? 0.02 : 0.05) * metre), way, basis(x, z), slungOf(model), 0.34 * metre, 0.08);
+    const kind = KIND(model), thrown = kind === 'grenade' || kind === 'bomb', a = thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98, bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
+    const down = !thrown && kind !== 'club' && kind !== 'flail' && kind !== 'bomb';
+    const how = (way: THREE.Vector3) => { if (kind === 'chain') return basis(way.clone(), way.clone().cross(V(0, 1, 0)));   // (its handle level, the chain hanging)
+      const z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize(); return basis(x, z); };
+    lay(model, 'pelvis', `Gear${k}`, round(a, thrown ? 0.02 : 0.05, how), slungOf(model), 0.6 * metre, 0.05);
+    const worn = wornIn(model), w = placed[placed.length - 1];
+    if (worn && armoury.has(worn.in)) placed.push({ ...w, with: w.at, model: worn.in, name: 'Strap', at: worn.in === 'frog' ? slungOf(model).applyQuaternion(w.q).add(w.at) : w.at, size: V(...worn.size).multiplyScalar(metre * sized(model)) });
   });
+  if (load.ready.girdle && held.belt.length > 0) strap('pelvis', 'Strap', hip.clone().setY(hip.y + 0.1 * metre), V(1, 0, 0), V(0, 0, -1), 0.6 * metre, 0.045 * metre);
   // The long things across the back: the first from the left hip to over the right shoulder, the next the other way, a shield flat over them.
   held.back.forEach((model, k) => {
     const way = V(0, 0, -1), kind = KIND(model), all = local(model), lo = Math.min(...all.map((v) => v.z)), hi = Math.max(...all.map((v) => v.z)), s = k % 2 === 0 ? -1 : 1;
-    const q = kind === 'shield' ? Q().setFromAxisAngle(V(0, 1, 0), Math.PI) : basis(V(0, 0, -1), V(s * 0.42, 0.9, 0).normalize()), middle = kind === 'shield' ? V() : V(0, 0, (lo + hi) / 2);
-    lay(model, 'chest', `Gear${held.belt.length + k}`, chest.clone().lerp(neck, 0.3), way, q, middle, 0.6 * metre, 0.12);
+    const q = kind === 'shield' ? Q().setFromAxisAngle(V(0, 1, 0), Math.PI) : basis(V(0, 0, -1), V(s * 0.42, 0.9, 0).normalize()), middle = kind === 'shield' ? V() : V(0, 0, (lo + hi) / 2), centre = chest.clone().lerp(neck, 0.3);
+    if (k === 0) strap('chest', 'Strap', centre.clone().setZ(chest.z), V(0, 0, 1), V(s * 0.6, 0.8, 0), 0.42 * metre, 0.04 * metre);
+    lay(model, 'chest', `Gear${held.belt.length + k}`, [{ centre, way, q }], middle, 0.6 * metre, 0.12);
   });
   if (held.bayonet) { const gun = placed.find((w) => armoury.get(w.model)?.userData.lug), lug = gun && armoury.get(gun.model)!.userData.lug as Three; if (gun) placed.push({ model: 'bayonet', bone: gun.bone, at: V(...lug!).multiplyScalar(metre).applyQuaternion(gun.q).add(gun.at), q: gun.q, name: 'Weapon3' }); }
+  /** Hung on one bone. */
+  const fix = (g: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], name: string, to: string): THREE.SkinnedMesh => {
+    const count = g.getAttribute('position').count, bone = body.skeleton.bones.findIndex((b) => same(b.name, to));
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4).map((_, i) => (i % 4 === 0 ? bone : 0)), 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
+    const mesh = new THREE.SkinnedMesh(g, material); mesh.name = name; mesh.castShadow = mesh.receiveShadow = body.castShadow; mesh.frustumCulled = false; mesh.userData.shared = true;
+    body.parent!.add(mesh); mesh.updateMatrixWorld(true); mesh.bind(body.skeleton, body.bindMatrix);
+    return mesh;
+  };
+  for (const w of straps) fix(w.g, w.material, w.name, w.bone);
   let hung: Armed['hung'] = null;
   const axis: Armed['axis'] = [null, null], hands = [J.HandL, J.HandR].map((j) => V().setFromMatrixPosition(ends.find((e) => same(e.name, j === J.HandL ? 'hand.L' : 'hand.R'))!.matrixWorld));
   for (const w of placed) {
     const size = metre * sized(w.model);
-    const source = armoury.get(w.model)!, g = source.geometry.clone(), count = g.getAttribute('position').count, bone = body.skeleton.bones.findIndex((b) => same(b.name, w.bone));
-    g.userData = {};
-    g.applyMatrix4(new THREE.Matrix4().compose(w.at, w.q, V(size, size, size)));
-    g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(count * 4).map((_, i) => (i % 4 === 0 ? bone : 0)), 4));
-    g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(count * 4).map((_, i) => (i % 4 === 0 ? 1 : 0)), 4));
-    const mesh = new THREE.SkinnedMesh(g, source.material);
-    mesh.name = w.name; mesh.castShadow = source.castShadow; mesh.receiveShadow = source.receiveShadow; mesh.frustumCulled = false; mesh.userData.shared = true;
-    body.parent!.add(mesh); mesh.updateMatrixWorld(true);
-    mesh.bind(body.skeleton, body.bindMatrix);
+    const source = armoury.get(w.model)!, g = source.geometry.clone(), count = g.getAttribute('position').count;
+    g.userData = w.bone === 'pelvis' ? { sways: (w.with ?? w.at).toArray() } : {};   // (on a skirt it swings with it: cloth.ts)
+    g.applyMatrix4(new THREE.Matrix4().compose(w.at, w.q, w.size ?? V(size, size, size)));
+    const mesh = fix(g, source.material, w.name, w.bone); mesh.castShadow = source.castShadow; mesh.receiveShadow = source.receiveShadow;
     const side = w.bone === 'hand.L' ? 0 : w.bone === 'hand.R' ? 1 : -1;
     if (w.name === 'Weapon3' || side < 0) continue;
     const hinge = source.userData.hinge as Three | undefined;
@@ -309,7 +390,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     axis[side] = [dir.toArray(), back, front, muzzle.toArray()];
     if (held.carriage.two) axis[1 - side] = [dir.toArray(), back + hands[side].clone().sub(hands[1 - side]).dot(dir), front + hands[side].clone().sub(hands[1 - side]).dot(dir), muzzle.toArray()];
   }
-  made.userData = { ...root.userData, armed: { carriage: held.carriage, axis, turned, hung } satisfies Armed };
+  made.userData = { ...root.userData, armed: { carriage: held.carriage, metre, axis, turned, hung } satisfies Armed };
   return made;
 }
 

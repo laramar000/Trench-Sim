@@ -29,14 +29,15 @@ const BAYONET = 'bayonet';
 /** What it can be fixed to (each has a lug); with none of them it is held like a knife. */
 const FIXES = new Set(['bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'shotgun', 'automatic-shotgun', 'musket']);
 /** Which file a model is in, for the page to fetch only what a match needs. */
+const STRAPS = new Set(['holster', 'scabbard', 'frog', 'strap']);
 const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'greatsword', 'maul', 'greataxe', 'polearm', 'greatflail', 'claws', 'spade']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
  *  stand as their file has them and only their arms and trunk are moved. Figures not here are drawn as their file has them. */
-export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** A pistol is made this much bigger again, to be seen in its fist, and what else is small (a knife, a grenade) half as much more. */ small?: number; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
+export interface Ready { /** It has no belt of its own: what hangs at its hips hangs from a strap round them. */ girdle?: boolean; /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** A pistol is made this much bigger again, to be seen in its fist, and what else is small (a knife, a grenade) half as much more. */ small?: number; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
 const READY: Record<string, Ready> = {
   // The Principality
   'units/mechanized-heavy-infantry.glb': { big: 1.25, small: 2, strong: true, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true } } },
@@ -46,7 +47,7 @@ const READY: Record<string, Ready> = {
   'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2, small: 1.4 },
   // Heretics
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
-  'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { small: 1.4, drops: (part) => /Accent/.test(part) },
+  'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { girdle: true, small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { girdle: true, small: 1.4, drops: (part) => /Accent/.test(part) },
   // The Sultanate, and those who hire out
   'units/azeb.glb': {}, 'units/sapper.glb': {}, 'units/janissary.glb': { strong: true }, 'units/yuzbasi.glb': { strong: true }, 'units/alchemist.glb': {}, 'units/assassin.glb': {}, 'units/master-assassin.glb': {}, 'units/dervish.glb': {},
   'units/mamluk-faris.glb': {}, 'units/faris.glb': { strong: true }, 'units/silahdar.glb': { strong: true }, 'units/homunculus.glb': {}, 'units/combat-biologist.glb': {}, 'units/brazen-bull.glb': { big: 1.5, small: 1.2, strong: true },
@@ -69,7 +70,18 @@ export interface Held { held: [string | null, string | null]; belt: string[]; ba
 export interface Load { key: string; file: string; height: number; ready: Ready; holds: Held[]; gun: number; melee: number; throws: string | null; /** The bomb it hurls for its shots. */ hurls: string | null }
 
 /** Every model a load shows. */
-export const modelsOf = (load: Load): string[] => [...new Set([...load.holds.flatMap((h) => [...h.held, ...h.belt, ...h.back, h.bayonet ? BAYONET : null]), load.throws].filter((m) => m !== null))];
+export const modelsOf = (load: Load): string[] => [...new Set([...load.holds.flatMap((h) => [...h.held, ...h.belt, ...h.back, h.bayonet ? BAYONET : null, ...h.belt.map((m) => wornIn(m)?.in ?? null), h.back.length > 0 || (load.ready.girdle && h.belt.length > 0) ? 'strap' : null]), load.throws].filter((m) => m !== null))];
+
+/** What a weapon at the belt is worn in (tools/art/weapon_straps.py), and how wide, high and long that is made for it; null: it hangs by itself. */
+export function wornIn(model: string): { in: string; size: Three } | null {
+  switch (KIT.get(model)) {
+    case 'pistol': return { in: 'holster', size: [1, 1, model === 'pistol' ? 1 : 1.35] };
+    case 'sword': return { in: 'scabbard', size: [1, 0.8, 1] };
+    case 'knife': return { in: 'scabbard', size: [0.9, 0.55, 0.6] };
+    case 'club': case 'flail': return { in: 'frog', size: [1, 1, 1] };
+    default: return null;
+  }
+}
 
 const free: Grip = { at: [0.24, -0.92, 0.12], way: [0, 0, 1] }, board: Grip = { at: [0.12, -0.52, 0.5], way: [0.22, 0, 1] };
 const blade: Grip = { at: [0.12, -0.56, 0.5], way: [0.15, 0.9, 0.42] }, level: Grip = { at: [-0.04, -0.52, 0.56], way: [-0.1, 0.04, 1] }, hanging: Grip = { at: [0.12, -0.6, 0.5], way: [0.1, 0.12, 1] };
@@ -155,7 +167,7 @@ const SMALL = new Set<Class>(['chain', 'knife', 'grenade']);
 export const sizeOf = (load: Load, model: string): number => {
   const c = KIT.get(model)!, r = load.ready, small = r.small ?? 1;
   // (A gun at the hip, for one that grips it as sculpted: its fore grip comes to where that hand is.)
-  return (r.big ?? 1) * (c === 'pistol' ? small : SMALL.has(c) || (r.strong && model === 'submachine-gun') ? (1 + small) / 2 : c === 'hip' && r.stances?.hip?.sculpted ? 1.3 : 1);
+  return (r.big ?? 1) * (c === 'grenade' ? 1.2 : 1) * (c === 'pistol' ? small : SMALL.has(c) || (r.strong && model === 'submachine-gun') ? (1 + small) / 2 : c === 'hip' && r.stances?.hip?.sculpted ? 1.3 : c === 'rifle' && r.stances?.rifle?.sculpted ? 1.25 : 1);
 };
 
 /** Which of its holds a beat is done from, 'throw' for what it throws; null: whichever it is in. */

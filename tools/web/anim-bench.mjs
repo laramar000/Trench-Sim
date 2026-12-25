@@ -5,6 +5,7 @@
 //   node tools/web/anim-bench.mjs audit   [--figures ..] [--motions ..]          seams, feet that hover or sink, twinned hands, all in step
 //   node tools/web/anim-bench.mjs record  <file.json> [--figures ..] [--motions ..]   every bone of every frame
 //   node tools/web/anim-bench.mjs compare <file.json> [--within 0.002]            the same again, against that recording
+//   node tools/web/anim-bench.mjs kit     --pairs <file> [--motions ..]           arms sunk in the body, and what it carries that cannot be seen or floats
 //   node tools/web/anim-bench.mjs cost    [--figures ..] [--motions ..]           milliseconds a posed figure costs a frame
 // --arms sniper-rifle+trench-club gives the figure that kit instead of its file's weapon (web/src/anim/loadout.ts).
 // sheet writes one contact sheet a motion (a row a figure). web/public must be filled (web/scripts/prepare.mjs); the falls need its host.
@@ -42,7 +43,7 @@ try {
   const all = await page.evaluate(() => window.bench.scenes);
   const motions = !options.motions || options.motions === 'all' ? all : options.motions.split(',');
   // --pairs <file>: a line each, a figure and its kit (none: its usual one; 'none': nothing; 'file': what its own file has it hold); --views 0,90,180: each of them seen from every side.
-  const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => l.trim().split(/\s+/)) : figures.map((f) => [f, options.arms ?? '']);
+  const pairs = options.pairs ? fs.readFileSync(options.pairs === '/dev/stdin' ? 0 : options.pairs, 'utf8').trim().split('\n').map((l) => { const [f, arms = ''] = l.trim().split(/\s+/); return [f, arms]; }) : figures.map((f) => [f, options.arms ?? '']);
   const load = (name, arms = options.arms ?? '') => { const e = files.get(name); if (!e) throw new Error(`No figure called ${name}.`); return page.evaluate(([f, h, a]) => window.bench.load(f, h, a), [e.file, e.height, arms === 'none' ? [] : arms ? arms.split('+') : undefined]); };
   if (mode === 'sheet') {
     const out = path.resolve(plain[0] ?? 'sheets'); fs.mkdirSync(out, { recursive: true });
@@ -61,7 +62,7 @@ try {
       fs.writeFileSync(file, Buffer.from(png.split(',')[1], 'base64')); console.log(file);
     }
   } else if (mode === 'snap') {
-    for (const m of motions) for (const f of figures) { await load(f); const r = await page.evaluate((m) => window.bench.snap(m), m); console.log(`${m.padEnd(13)} ${f.padEnd(26)} ${r.by.toFixed(2)}" ${r.bone} at ${r.at.toFixed(2)}`); }
+    for (const [f, arms] of pairs) { await load(f, arms); for (const m of motions) { const r = await page.evaluate((m) => window.bench.snap(m), m); console.log(`${m.padEnd(13)} ${`${f} ${arms ?? ''}`.trim().padEnd(26)} ${r.by.toFixed(2)}" ${r.bone} at ${r.at.toFixed(2)}`); } }
   } else if (mode === 'measure') {
     for (const f of figures) { await load(f); for (const m of motions) { const r = await page.evaluate((m) => window.bench.measure(m), m); console.log(`${f.padEnd(26)} ${m.padEnd(13)} ${r.down ? `slide ${r.slide.toFixed(3)} worst ${r.worst.toFixed(3)}"` : 'slide: no sole down '} sink ${r.sink.toFixed(3)}" torn ${String(r.torn).padStart(3)} pull ${r.pull.toFixed(2)}" ${r.where}`); } }
   } else if (mode === 'audit') {
@@ -94,6 +95,16 @@ try {
     console.log(failures ? `${failures} motions differ` : `every motion is the same within ${within}`);
   } else if (mode === 'cost') {
     for (const f of figures) { await load(f); console.log(f.padEnd(26), (await page.evaluate((ms) => ms.map((m) => `${m} ${window.bench.cost(m).toFixed(3)}`), motions)).join('  ')); }
+  } else if (mode === 'kit') {
+    // Marked: an arm or a thing it carries of which no view shows enough, a thing that hangs off the body, a second hand off its weapon.
+    let faults = 0;
+    for (const [f, arms] of pairs) { try { await load(f, arms); } catch (e) { console.log(`${f} ${arms}: ${e.message}`); continue; } for (const m of options.motions ? motions : ['']) {
+      const list = await page.evaluate((m) => window.bench.kit(m), m), names = await page.evaluate(() => window.bench.unit.holds?.load.holds.map((h) => [...h.held.filter(Boolean), ...h.belt, ...h.back].join(' ')) ?? []);
+      const bad = (s) => (/arm/.test(s.part) ? s.share < 0.85 || (s.off ?? 0) > 45 : s.share < 0.55 || s.size < 2 || (s.off ?? 0) > 9);
+      const said = list.filter((s) => options.all || bad(s)); faults += said.length;
+      if (said.length) console.log(`${f} ${arms ?? ''} ${m} [${names.join(' | ')}] ${said.map((s) => `${s.part} ${Math.round(s.share * 100)}% of ${s.size.toFixed(1)}${s.off === null ? '' : ` off ${s.off.toFixed(0)}`}${m ? ` @${s.at.toFixed(2)}` : ''}`).join(', ')}`);
+    } }
+    console.log(`${faults} to look at`);
   } else { console.error('sheet, measure, audit, snap, record, compare or cost'); failures++; }
   await browser.close();
 } finally { vite.kill(); }

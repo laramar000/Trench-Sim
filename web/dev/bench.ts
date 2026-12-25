@@ -273,6 +273,62 @@ function clear(what: string): { rest: number; least: number; at: number } | null
   return r;
 }
 
+/** What can be seen of a figure's arms and of each thing it carries, standing (what '') or over a motion, from all round and from above:
+ *  the best view's share of its outline that nothing covers, and how large that is (thousandths of the figure's height squared); how far
+ *  off the body what is hung on it is, and off the weapon a second hand is (thousandths of its height). Of a motion: the worst moment. */
+interface Seen { part: string; share: number; size: number; off: number | null; at: number }
+function kit(what = '', step = 0.12): Seen[] {
+  const worst = new Map<string, Seen>(), holds = unit.holds ? unit.holds.load.holds.length : 1;
+  const take = (tag: string, at: number, only?: RegExp) => { for (const s of seen(unit.copy, what ? 90 : 45)) { if (only && !only.test(s.part)) continue; const k = tag + s.part, w = worst.get(k); if (!w || s.share < w.share) worst.set(k, { ...s, part: k, at }); } };
+  if (!what) {
+    for (let i = 0; i < holds; i++) { const b = unit.holds ? unit.holds.body(i) : unit; b.rig!.reset(); const was = unit.copy, rig = unit.rig, now = unit.holds?.now ?? 0; was.visible = false; b.copy.visible = true; unit.copy = b.copy; unit.rig = b.rig; if (unit.holds) unit.holds.now = i; unit.group.updateMatrixWorld(true); take(`${i}:`, 0); b.copy.visible = false; was.visible = true; unit.copy = was; unit.rig = rig; if (unit.holds) unit.holds.now = now; }
+    return [...worst.values()];
+  }
+  const length = begin(what, 2), t0 = clock; let next = 0;
+  for (let t = 0; t <= length; t += 1 / 60) { tick(t0 + t); if (t < next) continue; next += step; unit.group.updateMatrixWorld(true); take('', t / length); }
+  return [...worst.values()];
+}
+const SIDE = 220, target2 = new THREE.WebGLRenderTarget(SIDE, SIDE), pixels = new Uint8Array(SIDE * SIDE * 4), flat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
+function seen(copy: THREE.Object3D, apart: number): Seen[] {
+  const stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(), all: THREE.SkinnedMesh[] = [], things: string[] = [], out: Seen[] = [], T = unit.tall;
+  copy.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && o.visible && o.name !== 'Strap') all.push(o as THREE.SkinnedMesh); });
+  // Everything as it stands now, flat: red the left arm, green the right (bright below the elbow), blue the things it carries.
+  const trunk: THREE.Vector3[][] = [], held: THREE.Vector3[][] = [], own = new Map<string, THREE.Vector3[]>(), whole: THREE.Mesh[] = [], alone = new Map<string, THREE.Mesh[]>();
+  const put = (k: string, m: THREE.Mesh) => { (alone.get(k) ?? alone.set(k, []).get(k)!).push(m); };
+  for (const m of all) {
+    m.skeleton.update();
+    const g = m.geometry, n = g.getAttribute('position').count, at = place(m, Array.from({ length: n }, () => new THREE.Vector3())), colour = new Float32Array(n * 3), I = g.getAttribute('skinIndex'), W = g.getAttribute('skinWeight'), thing = /^(Weapon|Shield|Gear|Kept)/.exec(m.name)?.[0] ? m.name : null, idx = g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i);
+    const kind = at.map((_, i) => { let c = 0; for (let k = 1; k < 4; k++) if (W.getComponent(i, k) > W.getComponent(i, c)) c = k; const b = m.skeleton.bones[I.getComponent(i, c)]?.name ?? ''; return /^(lowerarm|hand)/.test(b) ? (/L$/.test(b) ? 1 : 2) : /^upperarm/.test(b) ? 3 : 0; });
+    if (thing) { things.push(thing); own.set(thing, at); }
+    for (let i = 0; i < n; i++) if (thing) colour[i * 3 + 2] = things.length * 24 / 255; else if (kind[i] === 1) colour[i * 3] = 1; else if (kind[i] === 2) colour[i * 3 + 1] = 1;
+    const shape = new THREE.BufferGeometry(); shape.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(at.flatMap((p) => p.toArray())), 3)); shape.setAttribute('color', new THREE.BufferAttribute(colour, 3)); shape.setIndex(idx);
+    whole.push(new THREE.Mesh(shape, flat));
+    if (thing) put(thing, new THREE.Mesh(shape, flat));
+    for (let i = 0; i < idx.length; i += 3) { const t = [idx[i], idx[i + 1], idx[i + 2]]; if (thing) { if (/^(Weapon|Shield)/.test(thing)) held.push(t.map((v) => at[v])); } else if (t.every((v) => kind[v] === 0)) trunk.push(t.map((v) => at[v])); }
+    if (!thing) for (const s of [1, 2]) { const part = idx.filter((_, i) => { const t = i - i % 3; return [0, 1, 2].every((o) => kind[idx[t + o]] === s); }); if (part.length > 0) { const only = shape.clone(); only.setIndex(part); put(s === 1 ? 'armL' : 'armR', new THREE.Mesh(only, flat)); } }
+  }
+  const best = new Map<string, { share: number; size: number }>(), mid = unit.group.position.clone().setY(unit.group.position.y + 0.06 + T * 0.55), r = T * 1.05;
+  Object.assign(eye, { left: -r, right: r, top: r, bottom: -r, near: 0.1, far: 40 }); eye.updateProjectionMatrix();
+  const count = (): Map<string, number> => {
+    renderer.setRenderTarget(target2); renderer.setScissorTest(false); renderer.setViewport(0, 0, SIDE, SIDE); renderer.clear(); renderer.render(stage, eye); renderer.readRenderTargetPixels(target2, 0, 0, SIDE, SIDE, pixels); renderer.setRenderTarget(null);
+    const c = new Map<string, number>(), add = (k: string) => c.set(k, (c.get(k) ?? 0) + 1);
+    for (let i = 0; i < pixels.length; i += 4) { if (pixels[i + 2] > 12) add(things[Math.round(pixels[i + 2] / 24) - 1]); else if (pixels[i] > 128) add('armL'); else if (pixels[i + 1] > 128) add('armR'); }
+    return c;
+  };
+  for (const pitch of [12, 48]) for (let yaw = 0; yaw < 360; yaw += apart) {
+    const a = yaw * Math.PI / 180 + unit.pivot.rotation.y, p = pitch * Math.PI / 180;
+    eye.position.set(mid.x + Math.sin(a) * Math.cos(p) * 15, mid.y + Math.sin(p) * 15, mid.z + Math.cos(a) * Math.cos(p) * 15); eye.lookAt(mid);
+    stage.clear(); stage.add(...whole); const shown = count();
+    for (const [k, meshes] of alone) { stage.clear(); stage.add(...meshes); const full = count().get(k) ?? 0, part = shown.get(k) ?? 0, size = part * (2 * r / SIDE) ** 2 / (T * T) * 1000, had = best.get(k); if (full > 3) { const share = Math.min(1, part / full); if (!had || share * Math.sqrt(size) > had.share * Math.sqrt(had.size)) best.set(k, { share, size }); } }
+  }
+  const near = (points: THREE.Vector3[], tris: THREE.Vector3[][]): number => { const tri = new THREE.Triangle(), q = new THREE.Vector3(); let d = Infinity; const step = Math.max(1, Math.floor(points.length / 400)); for (let i = 0; i < points.length; i += step) for (const [a, b, c] of tris) { if (a.distanceTo(points[i]) > d + 0.3) continue; tri.set(a, b, c).closestPointToPoint(points[i], q); d = Math.min(d, q.distanceTo(points[i])); } return d / T * 1000; };
+  for (const [k, b] of best) out.push({ part: k, ...b, off: /^(Gear|Kept)/.test(k) ? near(own.get(k)!, trunk) : null, at: 0 });
+  // The off hand on a weapon in both.
+  if (unit.rig!.mover.profile.carriage.two && held.length > 0) for (const k of ['armL', 'armR']) { const o = out.find((x) => x.part === k), tips = alone.get(k); if (o && tips) { const j = unit.rig!.mover.pointing(k === 'armL' ? 0 : 1).at; o.off = near([j], held); } }
+  for (const m of whole) m.geometry.dispose(); for (const l of alone.values()) for (const m of l) m.geometry.dispose();
+  return out;
+}
+
 const bonesOf = (u: Unit): THREE.Object3D[] => { const all: THREE.Object3D[] = []; u.copy.traverse((o) => { if ((o as THREE.Bone).isBone) all.push(o); }); return all; };
 
 /** The worst jump of a motion: how far (inches) a bone is from where the frames on either side of it would have it, at 60 a
@@ -374,4 +430,4 @@ function cost(what: string): number {
   return (performance.now() - start) / n;
 }
 
-Object.assign(window, { bench: { clear, worst, load, sheet, measure, audit, snap, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });
+Object.assign(window, { bench: { kit, clear, worst, load, sheet, measure, audit, snap, record, host, cost, animator, scenes: Object.keys(SCENES), get unit() { return unit; }, png: () => renderer.domElement.toDataURL('image/png') } });

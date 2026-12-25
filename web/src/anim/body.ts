@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { J, type Rig } from '../rig';
-import { Dangle, Skirt, cutSkirt, type Cut, type Hung } from '../cloth';
+import { Dangle, Skirt, cutSkirt, hangOn, type Cut, type Hung } from '../cloth';
 import type { Foot } from '../gait';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
@@ -11,6 +11,7 @@ import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
 import { barge, blow, butt } from './clips/strike';
 import { ward } from './clips/ward';
+import { Shell } from './shell';
 import { easy, stand } from './clips/stand';
 
 // A figure's body: it takes a pose (pose.ts) and sets the bones, the arms and legs reaching for the hands and feet (two-bone
@@ -22,7 +23,7 @@ export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn
 /** One layer of a figure's pose, laid over what is under it. */
 export type Lay = (under: Pose, body: Mover) => Pose;
 
-interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null }
+interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null; shell: Shell | null }
 const CLIPS = { shoot: aimed, strike: (b) => blow(b), heavy: (b) => blow(b, 1.35), butt, barge, ward, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
 
 export class Mover {
@@ -35,6 +36,8 @@ export class Mover {
   private readonly clips: Map<string, Clip>;
   readonly soles: [Sole, Sole];
   readonly skirt: Skirt | null;
+  /** Its body, for one given its weapons here: its arms are kept before it (shell.ts). */
+  private readonly shell: Shell | null;
   /** What hangs from the weapon on a chain or a cord. */
   readonly dangle: Dangle | null;
   /** What it stands with: its wounds and its spirits (clips/stand.ts). */
@@ -50,18 +53,20 @@ export class Mover {
     const far = (a: number, e: number, h: number) => this.R(a).distanceTo(this.R(e)) + this.R(e).distanceTo(this.R(h));
     this.arm = [far(J.ShoulderL, J.ElbowL, J.HandL), far(J.ShoulderR, J.ElbowR, J.HandR)];
     // Worked out once per loaded figure: every redraw makes new clones of it, which share the shapes and this.
+    const meshes: THREE.SkinnedMesh[] = [];
     let shape: Shape | undefined, first: THREE.BufferGeometry | null = null;
-    figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
+    figure.traverse((o) => { const mesh = o as THREE.SkinnedMesh; if (mesh.isSkinnedMesh) meshes.push(mesh); if (!first && mesh.isSkinnedMesh) { first = mesh.geometry; shape = mesh.geometry.userData.shape as Shape | undefined; } });
     if (!shape) {
       // (As its file binds it, for one that is given other weapons from the same file: regrip.ts.)
       figure.traverse((o) => { const g = (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry; if (g) g.userData.bound = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()]; });
       if (!HULLED.has(name) && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
-      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name) };
+      if (cut) hangOn(cut, meshes);
+      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
-    this.clips = shape.clips; this.soles = shape.soles;
+    this.clips = shape.clips; this.soles = shape.soles; this.shell = shape.shell;
     this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
     this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
     const leg = (far(J.HipL, J.KneeL, J.FootL) + far(J.HipR, J.KneeR, J.FootR)) / 2;
@@ -136,6 +141,13 @@ export class Mover {
     return this.rig.carried(j, this.R(j).add(axis.dir.clone().multiplyScalar(axis.front)));
   }
 
+  /** How deep a hand or the middle of a forearm is by its stance alone: that much is as it should be. */
+  private standing(i: Side, fore = false): number {
+    const { R } = this, h = R(i === 0 ? J.HandL : J.HandR), p = fore ? R(i === 0 ? J.ElbowL : J.ElbowR).lerp(h, 0.45) : h, k = i + (fore ? 2 : 0);
+    return this.stood[k] ??= Math.max(this.shell!.forward('chest', p, 0.035), this.shell!.forward('hips', p, 0.035));
+  }
+  private readonly stood: number[] = [];
+
   // The handles to bones.
   private solve(p: Pose, ground: Ground | null, air: number): void {
     const { rig, b, R } = this, pelvis = R(J.Hips);
@@ -163,6 +175,12 @@ export class Mover {
       const dir = this.build.axis[lead]!.dir.clone().applyQuaternion(held[lead]).normalize(), low = -0.32 - dir.y;
       if (low > 0) { const y = -0.32 - 0.22 * (1 - Math.exp(-low / 0.22)), flat = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - y * y) / flat; held[lead].premultiply(arc(dir, flat < 0.15 ? V(0, y, 1) : V(dir.x * k, y, dir.z * k))); }
     }
+    // How far a point must come forward to be clear of its body, as that is turned now; and on that way.
+    const { shell } = this, toChest = chestQ.clone().invert(), toHip = p.hipQ.clone().invert(), ahead = V(0, 0, 1).applyQuaternion(chestQ);
+    const deep = (x: THREE.Vector3): number => (shell ? Math.max(shell.forward('chest', x.clone().sub(chestAt).applyQuaternion(toChest).add(this.chest), 0.035), shell.forward('hips', x.clone().sub(hipAt).applyQuaternion(toHip).add(pelvis), 0.035)) : 0);
+    const clear = (i: Side, x: THREE.Vector3): number => (shell ? Math.max(0, deep(x) - this.standing(i)) : 0);
+    if (shell && b.two) at[lead].addScaledVector(ahead, Math.max(clear(lead, at[lead]), clear(off, hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(at[lead]))));
+    else if (shell) at[lead].addScaledVector(ahead, clear(lead, at[lead]));
     within(lead);
     if (b.two) {
       const along = hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]);
@@ -174,6 +192,9 @@ export class Mover {
       at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
       held[off].copy(held[lead]);
     }
+    // (An arm that swings to throw goes its own way.)
+    const swung = b.two && this.throwing(p, off) ? 1 - clamp01(p.hand[off].p.length() / 0.12) : 1;
+    if (shell) at[off].addScaledVector(ahead, clear(off, at[off]) * swung);
     within(off);
     const limb = (a: number, e: number, h: number, from: THREE.Vector3, to: THREE.Vector3, base: THREE.Quaternion, item: THREE.Quaternion | null, itemAt: THREE.Vector3 | null): void => {
       const ra = R(a), re = R(e), rh = R(h), l1 = ra.distanceTo(re), l2 = re.distanceTo(rh);
@@ -190,6 +211,14 @@ export class Mover {
       if (bend.lengthSq() < 1e-6) { bend.set(0, 0, h === J.FootL || h === J.FootR ? 1 : -1).addScaledVector(dir, h === J.FootL || h === J.FootR ? -dir.z : dir.z); }
       bend.normalize();
       const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+      // (A forearm that would lie in the body: its elbow goes out and forward.)
+      if (shell && !fours) {
+        const i: Side = a === J.ShoulderL ? 0 : 1, mid = from.clone().addScaledVector(dir, x).addScaledVector(bend, y).lerp(to, 0.45), sunk = smooth(Math.max(0, deep(mid) - this.standing(i, true)) / (0.11 * this.arm[i])) * (i === off ? swung : 1);
+        if (sunk > 0) {   // (round the line from shoulder to hand, less the further round it would have to go: it never swaps sides)
+          const to = V(i === 0 ? 0.9 : -0.9, -0.15, 0.45).applyQuaternion(base), flat = to.addScaledVector(dir, -to.dot(dir)), by = Math.atan2(dir.dot(bend.clone().cross(flat)), bend.dot(flat));
+          bend.applyAxisAngle(dir, by * sunk * smooth((Math.PI - Math.abs(by)) / 1.4) * smooth(flat.length() / 0.4));
+        }
+      }
       const elbow = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), end = from.clone().addScaledVector(dir, d);
       const upper = arc(re.clone().sub(ra).applyQuaternion(base), elbow.clone().sub(from)).multiply(base);
       const lower = arc(rh.clone().sub(re).applyQuaternion(upper), end.clone().sub(elbow)).multiply(upper);
