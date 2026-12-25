@@ -110,6 +110,12 @@ hands; a belt of rounds out of the casket, rounds and shells at the rope and a g
 shoulder cape. No man's body is in him. In a file of its own, `figures_pilgrims_ammunition_monk.py`. He has no weapon in the lists, so no line in
 `loadout.ts`; his arms and the casket ride his chest whole (`ride`), so his hands stay on it in every motion, falls included (the build's `RIGCHECK`
 says BAD for the four arm bones: nothing is bound to them, on purpose).
+Observer (2026-12-25, class B 32 mm, 11,987 triangles, drawn 1.64" to the tip of its rod, 1.4" to the crown): on the owner's references, cues only:
+a wide iron rangefinder for a head (one great lens, three small ones, an eyepiece at either end), rusted riveted plate, lamed hip plates over a long mail
+skirt, a tattered cloak, an oblong shield strapped on the right upper arm (an open eye over three rays), a listening set on its back with a thin rod, its medical
+kit at the left hip. The seat colour is the cloak and the shield's field. In a file of its own, `figures_pilgrims_observer.py`; no man's body in it. Its Polearm
+is drawn as a barbed spear of its own (`weapons_observer.py`, `make_weapons.py observer`, `own` in `READY`), held low in one hand, and it thrusts (`blow`). `fists`
+keeps its hands on its arms when it drops the spear; `pack` in `profile.ts` lays it on its set when it falls on its back, not through the ground.
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
