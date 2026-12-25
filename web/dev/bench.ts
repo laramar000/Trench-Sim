@@ -277,9 +277,9 @@ function clear(what: string): { rest: number; least: number; at: number } | null
  *  the best view's share of its outline that nothing covers, and how large that is (thousandths of the figure's height squared); how far
  *  off the body what is hung on it is, and off the weapon a second hand is (thousandths of its height). Of a motion: the worst moment. */
 interface Seen { part: string; share: number; size: number; off: number | null; at: number }
-function kit(what = '', step = 0.1): Seen[] {
+function kit(what = '', step = 0.12): Seen[] {
   const worst = new Map<string, Seen>(), holds = unit.holds ? unit.holds.load.holds.length : 1;
-  const take = (tag: string, at: number, only?: RegExp) => { for (const s of seen(unit.copy)) { if (only && !only.test(s.part)) continue; const k = tag + s.part, w = worst.get(k); if (!w || s.share < w.share) worst.set(k, { ...s, part: k, at }); } };
+  const take = (tag: string, at: number, only?: RegExp) => { for (const s of seen(unit.copy, what ? 90 : 45)) { if (only && !only.test(s.part)) continue; const k = tag + s.part, w = worst.get(k); if (!w || s.share < w.share) worst.set(k, { ...s, part: k, at }); } };
   if (!what) {
     for (let i = 0; i < holds; i++) { const b = unit.holds ? unit.holds.body(i) : unit; b.rig!.reset(); const was = unit.copy, rig = unit.rig, now = unit.holds?.now ?? 0; was.visible = false; b.copy.visible = true; unit.copy = b.copy; unit.rig = b.rig; if (unit.holds) unit.holds.now = i; unit.group.updateMatrixWorld(true); take(`${i}:`, 0); b.copy.visible = false; was.visible = true; unit.copy = was; unit.rig = rig; if (unit.holds) unit.holds.now = now; }
     return [...worst.values()];
@@ -289,7 +289,7 @@ function kit(what = '', step = 0.1): Seen[] {
   return [...worst.values()];
 }
 const SIDE = 220, target2 = new THREE.WebGLRenderTarget(SIDE, SIDE), pixels = new Uint8Array(SIDE * SIDE * 4), flat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false });
-function seen(copy: THREE.Object3D): Seen[] {
+function seen(copy: THREE.Object3D, apart: number): Seen[] {
   const stage = new THREE.Scene(), eye = new THREE.OrthographicCamera(), all: THREE.SkinnedMesh[] = [], things: string[] = [], out: Seen[] = [], T = unit.tall;
   copy.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh && o.visible && o.name !== 'Strap') all.push(o as THREE.SkinnedMesh); });
   // Everything as it stands now, flat: red the left arm, green the right (bright below the elbow), blue the things it carries.
@@ -315,7 +315,7 @@ function seen(copy: THREE.Object3D): Seen[] {
     for (let i = 0; i < pixels.length; i += 4) { if (pixels[i + 2] > 12) add(things[Math.round(pixels[i + 2] / 24) - 1]); else if (pixels[i] > 128) add('armL'); else if (pixels[i + 1] > 128) add('armR'); }
     return c;
   };
-  for (const pitch of [12, 48]) for (let yaw = 0; yaw < 360; yaw += 45) {
+  for (const pitch of [12, 48]) for (let yaw = 0; yaw < 360; yaw += apart) {
     const a = yaw * Math.PI / 180 + unit.pivot.rotation.y, p = pitch * Math.PI / 180;
     eye.position.set(mid.x + Math.sin(a) * Math.cos(p) * 15, mid.y + Math.sin(p) * 15, mid.z + Math.cos(a) * Math.cos(p) * 15); eye.lookAt(mid);
     stage.clear(); stage.add(...whole); const shown = count();
