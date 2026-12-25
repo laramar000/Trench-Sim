@@ -2,7 +2,7 @@
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
 the guns, one for the blades, one for shields and grenades, one for the straps and holsters they are worn in; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -31,6 +31,7 @@ PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"othe
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import weapon_straps  # noqa: E402
 import weapon_shapes as ws  # noqa: E402  (after the scene is empty: it draws into it)
+import weapons_court  # noqa: E402
 
 BIG = ws.BIG
 
@@ -40,12 +41,13 @@ HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell
            leatherd="261b12", canvas="7e7250", canvasl="a09369", canvasd="4e4632", glass="1a2630", glassl="6f93a3", ink="14120e", mud="3a3125",
            blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", bone="b7a985", bonel="d8cca8", boned="7c6f52",
            ember="d8641c", emberl="ffc05a", emberd="7a2210", plate="4d5238", platel="6f7552", plated="2f3322", bottle="33452e", bottlel="6e8a5c", bottled="1c2919", black="100e0c", sack="7e7250",
+           scale="2c3430", scalel="55665a", scaled="141816", venom="4c7a24", venoml="b4e04a", venomd="24400f", ghost="8fc4d8", ghostl="e2f6ff", horn="2a2426", hornl="5a4c4a", hornd="141012",
            blade="6c6f6e", bladel="a9aba6", bladed="464948")
 C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 4))) for k, h in HEX.items()}
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -100,6 +102,24 @@ def paint(m, p, n, ao, edge):
     if m in ("hide", "hided"):   # plain leather, rubbed pale where it bends
         c = C["leatherl"] if m == "hide" else C["leather"]
         return lit(c.lerp(C["woodl"], 0.4) if edge < 0.003 else (C["leather"] if noise.noise(p * 60) > 0.35 else c), n, ao, p=p, grime=0.12)
+    if m == "ghost":   # a cold light
+        return C["ghostl"] if noise.noise(p * 90) > -0.1 else C["ghost"]
+    if m == "venom":   # lit from within, bubbles in it
+        g = noise.noise(p * 55) + 0.4 * noise.noise(p * 160)
+        return C["venoml"] if g > 0.25 or n.dot(Vector((-0.5, -0.2, 0.84))) > 0.9 else (C["venom"] if g > -0.3 else C["venomd"])
+    if m == "scale":   # rows of scales, each lit on its upper edge, brass flecks in a diamond down the back
+        u, v = along / 0.0085, math.atan2(p.z - 0.05, p.x) * 3.4
+        r = math.floor(u)
+        q = (v + 0.5 * (r % 2)) % 1.0 - 0.5
+        h = u - r
+        if abs(q) > 0.40 - 0.25 * h or h < 0.14:
+            return C["scaled"]
+        if abs(((along / 0.075) % 1.0) - 0.5) + abs(q) * 0.25 < 0.17:
+            return lit(C["brass"], n, ao, True, p)
+        return lit(C["scalel"] if h > 0.62 and s > -0.3 else C["scale"], n, ao, True, p)
+    if m == "horn":   # ridged across, polished along the middle
+        g = math.sin(p.z * 520 + 2.5 * noise.noise(p * 30))
+        return lit(C["hornd"] if g < -0.55 else (C["hornl"] if s > 0.35 and g > 0 else C["horn"]), n, ao, True, p)
     if m == "blood":
         return C["blood"]
     if m == "blade":   # ground bright along the edge, dull and marked behind it
@@ -113,7 +133,7 @@ def paint(m, p, n, ao, edge):
     if m == "sack":
         c = C["canvasl"] if s > 0.6 else (C["canvas"] if s > -0.4 else C["canvasd"])
         return lit(c * (0.90 if (int(p.x * 700) + int(p.y * 700) + int(p.z * 700)) % 2 else 1.0), n, ao, p=p, grime=0.20)
-    if edge < 0.0011 and m not in ("glass", "canvas", "cloth"):   # a worn edge catches the light on top, an ink line under
+    if edge < 0.0011 and m not in ("glass", "canvas", "cloth", "scale", "horn"):   # a worn edge catches the light on top, an ink line under
         return lit(C[{"woodd": "wood", "irond": "iron", "plate": "steell"}.get(m, m + "l")], n, 1.0, True, p) if s > -0.1 else C["ink"]
     if m in ("wood", "woodd"):
         g = math.sin(noise.noise(Vector((p.x * 60, p.y * 7, p.z * 60))) * 8.0 + p.z * 90)

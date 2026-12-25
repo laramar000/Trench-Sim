@@ -263,6 +263,20 @@ about 2 minutes, `FAST=1` for a quick look) and drawn by `web/src/dragon.ts`. It
 16-bone ragdoll skeleton, its own skeleton with the motions `idle` and `down`. Its iron platform stands 3" up as drawn,
 over the middle of its 120 mm base; a model on the Dragon elsewhere stands on whatever part of it is under its base.
 
+## The Court's figures
+
+Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_units.py` from shared parts in `figures_court.py`, both run inside
+`make_figures.py` (`--figure praetor|sorcerer|shadow-hunter|hell-knight|pit-locust|chain-fiend|fallen-saint`). All have empty hands.
+
+- Every plate, chain and horn names the bone it rides (`bone=`), and the page binds none of it anew (`web/src/anim/plated.ts`: add a figure
+  built this way there). Loose cloth names none, so the page can hang it.
+- `ct_fitted`, `ct_wound` and `ct_outer` lay plates, chains and robes on the body by casting rays at it, so they sit flush.
+- Painters are functions (`ct_plate`, `ct_flesh`, `ct_cloth` ...) that know how far the nearest hard edge is: worn edges and gilt borders.
+- The Fallen Saint is built in `figures_court_fallen_saint.py`. Two of its five arms always hold their own things (censers, broken blades); the
+  roster's weapons go in the other three. The third of these rides its chest. The builder prints
+  where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the other two hands do not hold goes in it.
+- `FIG_DRAFT=1` paints small textures for a quick look.
+
 ## Weapons: what a model carries is what is drawn
 
 Every figure whose loadout can change is armed at run time. Left as their files have them: the standard bearer, the walking shrine, the
@@ -281,8 +295,8 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
    already, and lies on the cloth. On a skirt it swings with the cloth (`hangOn` in `cloth.ts`). A pistol hangs in a holster, a blade in a
    scabbard loop, a club or flail in a frog; the first thing on the back has a strap across the chest. `girdle` in `READY` gives a belt to a
    figure with none.
-4. The weapons are four files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown, `straps`), built by
-   `tools/art/make_weapons.py [guns|blades|others|straps]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+4. The weapons are five files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown, `straps`, and `court`, the Court's own, from `weapons_court.py`), built by
+   `tools/art/make_weapons.py [guns|blades|others|straps|court]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
    at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
 5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
    file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.

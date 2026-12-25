@@ -73,9 +73,16 @@ public class UnitFiguresTests
         Assert.Contains("Sin Eater", known);
         Assert.Contains("Scripture Guardian", known);
         Assert.Contains("Barbed Wire Banshee", known);
+        Assert.Contains("Praetor", known);   // the Court's
+        Assert.Contains("Sorcerer", known);
+        Assert.Contains("Shadow Hunter", known);
+        Assert.Contains("Hell Knight", known);
+        Assert.Contains("Pit Locust", known);
+        Assert.Contains("Chain Fiend", known);
+        Assert.Contains("Fallen Saint", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(32, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(39, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -128,6 +135,9 @@ public class UnitFiguresTests
     // The Assault Beast and the Wretched were built with the rimmed, riveted plates the other figures already had.
     // Mechanized Heavy Infantry 24,000 (class C, 40 mm, rebuilt 2026-12-23, the owner: "significantly bulkier"): drawn 1.6", all
     // solid hull plates with rolled rims and rivets, no man's body inside.
+    // The Court (2026-12-25): solid plates, chains, wings and robes, as the Mechanized Heavy Infantry was built. The Fallen
+    // Saint is drawn 2.7" to the tips of its horns: its shoulders stand on its 60 mm base, two hands reach out to 2.9"; five arms, chains
+    // and the dead on its back take 49,000; the Pit Locust's wings reach out over the sides of its oval base.
     public static TheoryData<string, int, int, float> Figures => new()
     {
         { "units/rifleman.glb", 1900, 2048, 0.9f }, { "units/skirmisher.glb", 1600, 2048, 0.9f }, { "units/shield.glb", 7000, 2048, 0.9f },
@@ -147,6 +157,8 @@ public class UnitFiguresTests
         { "units/wretched.glb", 6000, 2048, 0.9f }, { "units/night-commando.glb", 14600, 2048, 0.9f },
         { "units/chorister.glb", 4200, 2048, 0.9f },
         { "units/bombard-witch.glb", 6500, 2048, 0.9f }, { "units/goetic-warlock.glb", 17500, 2048, 0.9f }, { "units/sin-eater.glb", 11500, 2048, 1.5f }, { "units/scripture-guardian.glb", 6700, 2048, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 2048, 1.6f },
+        { "units/hell-knight.glb", 21000, 2048, 0.9f }, { "units/praetor.glb", 29000, 2048, 1.2f }, { "units/sorcerer.glb", 32000, 2048, 0.9f }, { "units/shadow-hunter.glb", 20500, 2048, 0.9f },
+        { "units/chain-fiend.glb", 27500, 2048, 0.9f }, { "units/fallen-saint.glb", 50000, 2048, 1.3f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

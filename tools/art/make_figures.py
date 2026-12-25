@@ -10154,7 +10154,8 @@ def pilgrim():
     bar(hl - Vector((0, 0, 0.1)), hl + Vector((0, 0, 0.3)), 0.022, "iron", sides=4)
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
-{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
+exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
+{**COURT, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o
@@ -10212,7 +10213,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
-DENSITY = 900
+DENSITY = (TEX_SIZES or {}).get("density", 900)   # (a large figure asks for less)
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
@@ -10252,6 +10253,8 @@ for name, o in OBJS.items():
     area = sum(p_.area for p_ in o.data.polygons) or 1e-9
     size = 64 if os.environ.get("FIG_FAST") else (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)
     if size > 64 and tris(o) > 2500: size = max(size, 1024)
+    if os.environ.get("FIG_DRAFT"): size = 512   # a quick look, painted
+    most_ = (TEX_SIZES or {}).get("most", {}).get(name, 2048)   # (a module may ask for less)
     for try_ in range(4):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=6 / size, shape_method='CONCAVE')
@@ -10260,15 +10263,15 @@ for name, o in OBJS.items():
         for p_ in o.data.polygons:
             a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
         dense = size * math.sqrt(filled / area) / SCALE_DRAWN
-        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048: print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
-        size = min(2048, math.ceil(size * DENSITY / dense / 128) * 128)
+        if size == 64 or dense >= DENSITY * 0.97 or size >= most_ or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        size = min(most_, math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn
     def pixels():
         a_ = np.empty(size * size * 4, np.float32); img.pixels.foreach_get(a_); return a_
-    scn.cycles.samples = 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = pixels()
-    scn.cycles.samples = 32; bpy.ops.object.bake(type='AO'); ao = pixels()
+    scn.cycles.samples = 1 if role in COURT else 8; bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}); col = pixels()
+    scn.cycles.samples = 12 if role in COURT else 32; bpy.ops.object.bake(type='AO'); ao = pixels()
     px = (np.round((col * (0.55 + 0.45 * ao)) ** (1 / 2.2) * 31) / 31) ** 2.2   # 15-bit colour
     px[3::4] = 1.0
     ao = ao.astype(float)[::4].tolist()   # the painters read one value a texel, as plain numbers
@@ -10553,7 +10556,7 @@ def rig_figure(k, low):
                     on_ = RIG_BONES[r_ - 1].split("+")
                     for n in on_: groups[n].add([v.index], 1 / len(on_), 'REPLACE')
                     continue
-                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items())
+                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not (role in COURT and name in ("Accent", "Robe") and "arm" in n))   # (hanging cloth is not the arm's that rests by it)
                 (d0, n0), (d1, n1) = d[0], d[1]
                 # the nearer bone has it alone unless the second is nearly as close (a joint): then a smooth blend
                 w1 = max(0.0, 1 - (d1 - d0) / max(0.02, d0 * 0.6)) * 0.5
@@ -10564,7 +10567,7 @@ def rig_figure(k, low):
     print(f"RIG {role} bones={len(bones)} " + " ".join(f"{n}=({h.x:.2f},{h.y:.2f},{h.z:.2f})" for n, (h, _, _) in bones.items()))
     # The skeleton fits the figure: every weighted bone runs through the body (its middle within 0.08 of a body vertex, on
     # the figure 1.2 tall; 0.12 for the pelvis and chest, inside the trunk) and has body vertices of its own.
-    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
+    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" or role in COURT else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
     bv = [v.co.copy() for o in hulls for v in o.data.vertices]
     owned = {n: 0 for n in bones}
     for o in hulls:
