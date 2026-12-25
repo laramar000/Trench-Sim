@@ -198,7 +198,7 @@ def praetor():
             def P_(a, v, u=u, t=t, r=r, w=w, z0=z0, z1=z1): return u * (r + 0.075 * v ** 0.8 * (1.0 if row == 0 else 0.72)) + t * ((a * 2 - 1) * w * (1 + 0.1 * v)) + Z3 * (z0 + (z1 - z0) * v - (0.022 * (1 - abs(2 * a - 1)) if v > 0.99 else 0))
             side = "L" if u.x > 0 else "R"; ct_sheet(P_, 2, 4, STRAP, f"pelvis+upperleg.{side}", thick=0.007, inward=(0, 0, z0 - 0.1))
             studs += [(_V(P_(0.5, v)) + u * 0.009, u) for v in ((0.45, 0.72, 0.95) if row == 0 else (0.5, 0.9))]
-    ct_studs(studs, GOLD, "pelvis", 0.0085)
+    ct_studs(studs, GOLD, None, 0.0085)   # (bound as the straps under them are)
     fy = -(ct_reach(_V((0, 0, HIPS.z + 0.045)), _V((0, -1, 0)), 0.3) or 0.14); bc = _V((0, fy - 0.026, HIPS.z + 0.052))
     ct_turned(bc, bc + _V((0, -1, 0)), [(-0.012, 0.040), (0.010, 0.040), (0.016, 0.032), (0.008, 0.022)], GOLD, "pelvis", 14, Z3); ct_turned(bc, bc + _V((0, -1, 0)), [(0, 0.023), (0.012, 0.016), (0.015, 0.004)], FIRE, "pelvis", 10, Z3)
     # low pauldrons of three lames, each with a gilt border
