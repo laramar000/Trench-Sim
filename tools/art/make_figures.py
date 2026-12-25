@@ -9256,14 +9256,15 @@ def goetic_warlock():
             cd = (Vector((sx * 0.5, sd_ * 0.2 - 0.12 + (0.0 if sd_ < 0.3 else 0.5), 1.0))).normalized()
             _cone(b0 - cd * 0.01, b0 + cd * ln, 0.022, 0.0, "spike", sides=5); REG.append((b0, [b0, b0 + cd * ln]))
         # four long fingers and a thumb: three joints each, curling down and in at the tip
-        sdv = fd.cross(Vector((0, 0, 1))).normalized() * sx
+        sdv = fd.cross(Vector((0, 0, 1))).normalized() * -sx   # across the hand, out from the body: the thumb inside, the little finger out
+        inw = Vector((-sx, -0.15, -0.2)).normalized()   # palms face the body: the tips hook in (the owner, 2026-12-25: they were flipped outwards)
         for k in range(5):
             f_ = (k - 1.5) / 1.5 if k < 4 else -2.0                 # across the hand (the thumb on the inside)
             ln = (0.38, 0.42, 0.4, 0.34, 0.26)[k]
             b0 = fc + fd * 0.03 + sdv * (0.03 * f_) - Vector((0, 0.012, 0.0))
-            dn = Vector((0, -0.12, -1.0)).normalized(); fw = (fd * 0.6 + dn * 0.4 + Vector((0, -0.35, 0.0)) + sdv * (-0.8 * f_)).normalized()
-            p1 = b0 + fw * (ln * 0.38); p2 = p1 + (fw * 0.6 + dn * 0.75 + sdv * (-0.3 * f_)).normalized() * (ln * 0.34)
-            p3 = p2 + (fw * 0.1 + dn * 0.15 + Vector((0, -0.9, 0.15))).normalized() * (ln * 0.34)
+            dn = Vector((0, -0.12, -1.0)).normalized(); fw = (fd * 0.6 + dn * 0.6 + Vector((0, -0.2, 0.0)) + sdv * (-0.4 * f_)).normalized()
+            p1 = b0 + fw * (ln * 0.38); p2 = p1 + (fw * 0.6 + dn * 0.6 + inw * 0.45 + sdv * (-0.15 * f_)).normalized() * (ln * 0.34)
+            p3 = p2 + (dn * 0.35 + inw).normalized() * (ln * 0.34)
             _tube([b0, p1, p2, p3], 0.019 if k < 4 else 0.022, 0.002, "finger", sides=3, sub=2); REG.append((b0, [b0, p1, p2, p3]))
     TOES = []
     for s, sx in (("L", 1), ("R", -1)):
