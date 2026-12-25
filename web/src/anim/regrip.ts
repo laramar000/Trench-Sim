@@ -48,12 +48,17 @@ function corners(g: THREE.BufferGeometry, has: (v: number) => boolean): number[]
 }
 
 /** A copy without its own weapons, its shapes its own. */
-function bare(root: THREE.Object3D, drops: Ready['drops']): THREE.Object3D {
+function bare(root: THREE.Object3D, { drops, grown }: Ready): THREE.Object3D {
   const copy = cloneSkinned(root);
-  for (const m of skins(copy)) if (HELD.test(partOf(m))) m.removeFromParent(); else {
+  for (const m of skins(copy)) if (HELD.test(partOf(m)) && !grown) m.removeFromParent(); else {
     const bound = m.geometry.userData.bound as THREE.BufferAttribute[] | undefined;
     m.geometry = m.geometry.clone(); m.geometry.userData = {};
     if (bound) { m.geometry.setAttribute('skinIndex', bound[0].clone()); m.geometry.setAttribute('skinWeight', bound[1].clone()); }
+    if (grown && HELD.test(partOf(m))) {   // (it aims as a hand does, all of it)
+      const bone = m.skeleton.bones.findIndex((b) => same(b.name, 'hand.L')), index = m.geometry.getAttribute('skinIndex'), weight = m.geometry.getAttribute('skinWeight');
+      for (let i = 0; i < index.count; i++) { index.setXYZW(i, bone, 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); }
+      m.name = 'Weapon2'; m.userData.grown = true; continue;
+    }
     if (!drops) continue;
     // Whole pieces of it that belong to what its file has it hold.
     const gone = told(m, drops);
@@ -88,7 +93,7 @@ function hooded(figure: THREE.Object3D, name: string, neck: number, metre: numbe
 export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: Map<string, THREE.Mesh>): THREE.Group {
   const { file } = load, held = load.holds[hold], { stance } = held, own = !load.ready.bare;   // own: it stands as its file has it
   const metre = 0.7 * (load.ready.big ?? 1) * (root.userData.box as { sizeY: number }).sizeY / load.height;   // a man is drawn 0.7 inches to the metre
-  const from = bare(root, load.ready.drops), made = bare(root, load.ready.drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
+  const from = bare(root, load.ready), made = bare(root, load.ready) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
@@ -125,6 +130,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const fists: (THREE.Vector3 | null)[] = [null, null];
   const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
   for (const i of [1, 0] as Side[]) {
+    if (i === 0 && load.ready.grown) { fists[0] = byChest(arms[0].fist); continue; }   // (as it grew)
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
@@ -163,7 +169,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     if (!fists[i] && off) for (let s = 1; s > 0.4; s -= 0.05) { to = V(...off).multiplyScalar(metre * s).applyQuaternion(other.q).add(other.at); if (to.distanceTo(a.shoulder) < (a.l1 + a.l2) * 0.97) break; }
     return to;
   };
-  const pole = (i: Side, to: THREE.Vector3) => POLES.map((p, k) => ({ v: V(p[0] * out(i), p[1], p[2]), cost: buried(i, to, V(p[0] * out(i), p[1], p[2])) + k * 0.3 })).reduce((a, b) => (b.cost < a.cost ? b : a));
+  const pole = (i: Side, to: THREE.Vector3) => i === 0 && load.ready.grown ? { v: R(J.ElbowL).sub(R(J.ShoulderL).lerp(arms[0].fist, 0.5)).applyQuaternion(chestQ), cost: 0 } : POLES.map((p, k) => ({ v: V(p[0] * out(i), p[1], p[2]), cost: buried(i, to, V(p[0] * out(i), p[1], p[2])) + k * 0.3 })).reduce((a, b) => (b.cost < a.cost ? b : a));
   // (The foot of a long haft goes by the body, not into it.)
   const tail = (): number => { const w = placed[0], g = w && armoury.get(w.model)?.geometry; if (!g || stance.sculpted) return 0; if (!g.boundingBox) g.computeBoundingBox(); const end = g.boundingBox!.min.z * metre; return [0.4, 0.6, 0.8, 1].filter((k) => within(V(0, 0, end * k).applyQuaternion(w.q).add(w.at), 0.06)).length * 0.6 + (KIND(w.model) === 'hip' ? [0, 0.08, 0.16, 0.24].filter((z) => within(V(0, 0, z * metre).applyQuaternion(w.q).add(w.at), 0.05)).length : 0); };
   const bends = () => ([0, 1] as Side[]).map((i) => pole(i, reaches(i))), far = (i: Side) => reaches(i).distanceTo(arms[i].shoulder) / (arms[i].l1 + arms[i].l2), cost = (b: { cost: number }[]) => b[0].cost + b[1].cost + 60 * Math.max(0, far(0) - 0.97) + tail();
@@ -311,6 +317,13 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     for (let i = 0; i < count; i++) { const d = p.fromBufferAttribute(at, i).sub(hands[side]).dot(dir); back = Math.min(back, d); front = Math.max(front, d); }
     axis[side] = [dir.toArray(), back, front, muzzle.toArray()];
     if (held.carriage.two) axis[1 - side] = [dir.toArray(), back + hands[side].clone().sub(hands[1 - side]).dot(dir), front + hands[side].clone().sub(hands[1 - side]).dot(dir), muzzle.toArray()];
+  }
+  const limbed = load.ready.grown ? skins(made).find((m) => m.userData.grown) : undefined;
+  if (limbed) {   // it points as its forearm does, and shoots from the point of its arrow
+    const at = limbed.geometry.getAttribute('position'), elbow = V().setFromMatrixPosition(ends.find((e) => same(e.name, 'lowerarm.L'))!.matrixWorld), dir = hands[0].clone().sub(elbow).normalize(), tip = V();
+    let back = Infinity, front = -Infinity;
+    for (let i = 0; i < at.count; i++) { const d = p.fromBufferAttribute(at, i).sub(hands[0]).dot(dir); back = Math.min(back, d); if (d > front) { front = d; tip.fromBufferAttribute(at, i); } }
+    axis[0] = [dir.toArray(), back, front, tip.toArray()];
   }
   made.userData = { ...root.userData, armed: { carriage: held.carriage, axis, turned, hung } satisfies Armed };
   return made;

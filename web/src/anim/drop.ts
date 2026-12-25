@@ -31,7 +31,7 @@ function thing(figure: THREE.Object3D, side: Side, grip: THREE.Vector3): Thing |
   const all: THREE.Vector3[] = [], name = side === 0 ? 'handL' : 'handR';
   figure.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
-    if (!mesh.isSkinnedMesh) return;
+    if (!mesh.isSkinnedMesh || mesh.userData.grown) return;   // (an arm is not let go of)
     const at = mesh.geometry.getAttribute('position') as THREE.BufferAttribute, index = mesh.geometry.getAttribute('skinIndex'), weight = mesh.geometry.getAttribute('skinWeight');
     for (let i = 0; i < at.count; i++) if (weight.getX(i) > 0.9 && mesh.skeleton.bones[index.getX(i)]?.name === name) all.push(V().fromBufferAttribute(at, i));
   });

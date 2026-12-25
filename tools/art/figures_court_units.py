@@ -255,119 +255,6 @@ def praetor():
     ct_sheet(tail, 8, 8, "accentcloth", "chest", thick=0.009, inward=(0, 0, NECK.z - 0.2), sharp=60)
 
 
-def shadow_hunter():
-    # Shadow Hunter (32 mm; infiltrator): what stalks for the Court. Lean, in black leather bound close with straps; a beast's
-    # long skull over its hood for a face, two cold lights in the sockets, branching antlers; a pelt over the shoulders; a cloak in the
-    # seat colour that falls in two tails; a quiver of cold arrows on its back.
-    ct_begin(hide="4a3e34", hided="1c1612", hidel="7a6a56", leather="2a211c", leatherd="120d0b", leatherl="4a3a2e", bone="b4a68a")
-    LEATHER = None; STRAP, BONE, FUR, GHOST, IRON, DARK = ct_mat(ct_strap), ct_mat(ct_bone()), ct_mat(ct_fur()), ct_mat(ct_ghost), ct_mat(ct_plate()), ct_mat(ct_dark)
-    def suit(p, n, ao, e):   # black leather: panels sewn down the limbs, bindings round shin and forearm, a laced breast
-        C = CT_C; s = n.dot(PSX_LIGHT); sd, al, ad = psx_arm(p)
-        c = C["leatherl"] if s > 0.68 else (C["leather"] if s > -0.1 else C["leatherd"]); arm = ad < 0.09 and al > 0.2
-        if not arm and p.z > HIPS.z + 0.06 and p.y < 0:
-            if abs(p.x) < 0.004: return C["ink"]
-            if abs(p.x) < 0.030 and abs(abs(p.x) - 0.5 * ((p.z * 34) % 1.0) * 0.06) < 0.004: return psx_lit(C["hidel"], n, ao, p=p)
-        z = al * 9 if arm else p.z * 24
-        if (arm and al > 1.05) or p.z < HIPS.z - 0.46:
-            q = (z + 0.35 * math.sin(p.x * 60 + p.y * 40)) % 1.0
-            if q < 0.16: return C["ink"]
-            return psx_lit(C["hide"] if q > 0.75 and s > 0 else C["hided"].lerp(C["hide"], 0.45), n, ao, p=p)
-        if _nz.noise(p * 14) > 0.4: c = c.lerp(C["leatherd"], 0.6)
-        if ao < 0.6: c = c.lerp(C["leatherd"], 0.6)
-        return psx_lit(c, n, max(ao, 0.6), metal=True, p=p)
-    LEATHER = ct_mat(suit)
-    def pose(r):
-        legs(r, L=(0.15, -0.20, 12), R=(-0.15, 0.17, 30), drop=0.05, heel={"R": 0.05})
-        human.aim(r, "spine03", P(0.0, -0.10, 1.4)); human.aim(r, "neck01", P(0.0, -0.19, 1.60))
-        human.reach(r, "L", P(0.33, 0.02, 1.12), P(0.35, -0.20, 0.96)); human.reach(r, "R", P(-0.33, 0.06, 1.12), P(-0.35, -0.12, 0.92))
-    ct_man(pose, "male-young-averagemuscle-minweight", 7000, {"foot": LEATHER, "shin": LEATHER, "thigh": LEATHER, "torso": LEATHER, "hand": LEATHER}, lambda p, n, part: p + n * 0.006)
-    J = JOINTS; G = GROUND; TOE = {"L": _V((0.2, -1, 0)).normalized(), "R": _V((-0.5, -1, 0)).normalized()}
-    module("Body")
-    for s, x in (("L", 1), ("R", -1)):
-        kn, an, hip = J[f"lowerleg01.{s}"], J[f"foot.{s}"], J[f"upperleg01.{s}"]; el, wr = J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; toe = TOE[s]; lift_ = an.z - (0.085 if s == "L" else 0.085)
-        ct_sabaton(_V((an.x, an.y, 0)), toe, LEATHER, f"lowerleg.{s}", w=0.045, long=0.18, high=0.095, lift=max(G, lift_) if s == "R" else G)
-        ct_loft(ct_fitted(kn, an, [(0.80, -0.004), (0.80, 0.012), (0.90, 0.014), (0.90, -0.004)], 0.002, front=toe), STRAP, f"lowerleg.{s}")
-        ct_loft(ct_fitted(kn, an, [(0.02, -0.01), (0.02, 0.012), (0.12, 0.014), (0.13, -0.004)], 0.002, front=toe), STRAP, f"lowerleg.{s}")
-        d_, sd_, f_ = ct_frame(kn, an, toe); L_ = (an - kn).length
-        def shin(u, v):   # a shin plate cut from a blade bone, bound on by the straps
-            o = kn + d_ * (L_ * (-0.10 + 0.72 * v)); q = (u * 2 - 1) * 0.95 * (1 - 0.55 * v ** 2); w = sd_ * math.sin(q) + f_ * math.cos(q); return o + w * ((ct_reach(kn + d_ * max(0.02, L_ * (-0.10 + 0.72 * v)), w, 0.2) or 0.05) + 0.015)
-        ct_sheet(shin, 6, 6, BONE, f"lowerleg.{s}", thick=0.009, inward=tuple(kn.lerp(an, 0.3)))
-        ct_loft(ct_fitted(el, wr, [(0.35, -0.006), (0.35, 0.010), (0.60, 0.009), (0.92, 0.009), (0.93, -0.004)], 0.002, front=_V((x, 0.3, 0))), STRAP, f"lowerarm.{s}")
-        ct_fist(s, LEATHER, f"lowerarm.{s}", 0.80, claws=ct_mat(ct_metal("horn")))
-    module("Hip")   # two crossed belts, pouches, leather tails over the thighs
-    for t0, tilt in ((0.055, 0.045), (0.075, -0.05)):
-        ring = ct_fitted(_V((0, 0, HIPS.z - 0.02)), _V((0, 0, HIPS.z + 0.13)), [(t0 / 0.15, 0.002), (t0 / 0.15, 0.014), (t0 / 0.15 + 0.20, 0.014), (t0 / 0.15 + 0.20, 0.002)], 0.002, n=28)
-        ct_loft([[p + Z3 * tilt * math.sin(2 * math.pi * i / 28) for i, p in enumerate(r)] for r in ring], STRAP, "pelvis")
-    for a_, w, L in ((0, 0.075, 0.42), (32, 0.048, 0.25), (-32, 0.048, 0.28), (62, 0.052, 0.30), (98, 0.052, 0.36), (-62, 0.052, 0.34), (-98, 0.052, 0.28), (134, 0.052, 0.38), (-134, 0.052, 0.33), (180, 0.060, 0.40)):
-        q = math.radians(a_); u_ = _V((math.sin(q), -math.cos(q), 0)); r = (ct_reach(_V((0, 0, HIPS.z + 0.02)), u_, 0.3) or 0.14) + 0.012; t = _V((-u_.y, u_.x, 0))
-        ct_sheet(lambda u, v: u_ * (r + 0.050 * v ** 0.7) + t * ((u * 2 - 1) * w * (1.1 - 0.35 * v)) + Z3 * (HIPS.z + 0.045 - L * v * (1 - 0.18 * abs(2 * u - 1))), 4, 5, LEATHER, "pelvis" if abs(a_) > 150 or a_ == 0 else f"pelvis+upperleg.{'L' if a_ > 0 else 'R'}", thick=0.007, inward=(0, 0, HIPS.z - 0.2))
-    for x, y in ((0.135, -0.075), (-0.150, 0.02)):
-        u_ = _V((x, y, 0)).normalized(); r = (ct_reach(_V((0, 0, HIPS.z + 0.06)), u_, 0.3) or 0.14) + 0.036
-        ct_block(u_ * r + Z3 * (HIPS.z + 0.035), (0.065, 0.036, 0.075), STRAP, "pelvis", ax=(_V((-u_.y, u_.x, 0)), u_, Z3)); ct_studs([(u_ * (r + 0.019) + Z3 * (HIPS.z + 0.045), u_)], BONE, "pelvis", 0.008)
-    module("Chest")
-    ct_neck(LEATHER, 0.050)
-    ct_loft(ct_fitted(_V((0, 0.0, HIPS.z + 0.07)), NECK - _V((0, 0, 0.03)), [(0.0, 0.0), (0.0, 0.012), (0.25, 0.012), (0.5, 0.012), (0.75, 0.010), (0.95, 0.006)], 0.003, n=30, most=0.19, smooth=6), LEATHER, "chest")      # a jerkin
-    ct_tube(ct_wound(_V((0, 0.0, HIPS.z + 0.14)), NECK - _V((0, 0, 0.06)), 0.5, 0.026, phase=2.2, n=20), [0.013] * 11, STRAP, "chest", 6, 2, flat=0.55)      # the quiver's strap, over the breast
-    pts = []
-    for j, (z, lean) in enumerate(((-0.105, 0.03), (-0.065, 0.02), (-0.025, 0.0), (0.012, -0.02))):   # the pelt: rows of locks from the shoulders to the neck
-        k_ = 40 - 5 * j; c = _V((0, NECK.y + 0.02 - 0.0 * j, NECK.z + z))
-        for i in range(k_):
-            q = 2 * math.pi * (i + 0.5 * (j % 2)) / k_; u_ = _V((math.sin(q), -math.cos(q) * 0.9, 0)); r = min(ct_reach(c, u_, 0.3) or 0.12, 0.205 - 0.035 * j) + 0.012
-            pts.append((c + u_ * r, (u_ + Z3 * 0.5).normalized(), (u_ * (0.5 - 0.1 * j) - Z3 * 0.85).normalized()))
-    ct_tufts(pts, 0.085, 0.036, FUR, "chest")
-    # ---- the head: a hood, and a stag's skull worn over it ----
-    module("Helmet"); hc, X, U, F = ct_head(); F2 = (F * 0.86 - U * 0.5).normalized(); U2 = X.cross(F2); U2 = U2 if U2.dot(U) > 0 else -U2
-    at = lambda f, u, a=0.0: hc + F2 * f + U2 * u + X * a
-    ES = [(at(0.066, 0.048, x * 0.052), x) for x in (-1, 1)]
-    def skull(p, n, ao, e, base=ct_bone()):
-        C = CT_C
-        for c, x in ES:
-            q = p - c; r = math.sqrt((q.dot(F2) / 0.027) ** 2 + (q.dot(U2) / 0.020) ** 2)
-            if q.dot(X) * x > -0.03:
-                if r < 0.36: return (*(C["ghostl"] if r < 0.2 else C["ghost"]), 1.0)
-                if r < 1.0: return C["ink"]
-                if r < 1.22: return psx_lit(C["boned"], n, ao, p=p)
-        q = p - hc; f, u, a = q.dot(F2), q.dot(U2), q.dot(X)
-        if f > 0.162 and abs(abs(a) - 0.009) < 0.006 and u > -0.02: return C["ink"]                                  # the nostrils
-        if abs(a) < 0.0016 and f > 0.02 or abs(u - 0.004 - 0.1 * abs(a)) < 0.0016 and f > 0.10: return C["boned"]       # its seams
-        if f > 0.09 and u < -0.022 and (f * 85) % 1.0 < 0.25: return C["ink"]                                          # the teeth
-        return base(p, n, ao, e)
-    def ring(f, w, top_, bot, n=16): return [at(f, (top_ if math.sin(q) > 0 else bot) * abs(math.sin(q)) ** 0.8 * (1 if math.sin(q) > 0 else -1), w * math.copysign(abs(math.cos(q)) ** 0.8, math.cos(q))) for q in (2 * math.pi * i / n for i in range(n))]
-    ct_loft([ring(-0.030, 0.060, 0.090, -0.01), ring(0.010, 0.077, 0.096, 0.012), ring(0.050, 0.071, 0.078, 0.022), ring(0.082, 0.052, 0.056, 0.030), ring(0.115, 0.039, 0.043, 0.032), ring(0.150, 0.031, 0.032, 0.030), ring(0.176, 0.027, 0.020, 0.024), ring(0.188, 0.014, 0.010, 0.012)], ct_mat(skull), None, sharp=55)
-    ct_horn_ = lambda pts, r: ct_horn(pts, r, None, None, 7, 14, 3, colour="hide", power=0.65)
-    for x in (-1, 1):   # antlers
-        r0 = at(-0.005, 0.088, x * 0.045); v = lambda a, u, f, x=x, r0=r0: r0 + X * (x * a) + U * u + F * f
-        beam = [v(0, -0.01, 0), v(0.045, 0.060, -0.045), v(0.115, 0.130, -0.075), v(0.150, 0.225, -0.040), v(0.130, 0.315, 0.020)]
-        ct_horn_(beam, 0.021); ct_horn_([v(0.020, 0.030, -0.02), v(0.045, 0.050, 0.05), v(0.050, 0.110, 0.095)], 0.014)
-        ct_horn_([v(0.100, 0.118, -0.070), v(0.175, 0.150, -0.055), v(0.215, 0.225, -0.030)], 0.0135); ct_horn_([v(0.146, 0.205, -0.050), v(0.200, 0.262, -0.055), v(0.215, 0.325, -0.030)], 0.0115)
-        ct_tube([v(-0.004, -0.012, 0), v(0.004, 0.006, -0.004)], [0.028, 0.023], BONE, None, 8, 1)
-    # ---- the quiver ----
-    module("Back")
-    y0 = NECK.y + 0.02 + (ct_reach(_V((0, NECK.y + 0.02, NECK.z - 0.16)), _V((0, 1, 0)), 0.3) or 0.11); qa, qb = _V((0.11, NECK.y + 0.300, NECK.z - 0.42)), _V((-0.085, NECK.y + 0.215, NECK.z + 0.02)); qd = (qb - qa).normalized()
-    ct_turned(qa, qb, [(0, 0.030), (0.01, 0.040), (0.10, 0.045), (0.11, 0.049), (0.13, 0.049), (0.14, 0.046), ((qb - qa).length - 0.05, 0.053), ((qb - qa).length - 0.04, 0.060), ((qb - qa).length, 0.060), ((qb - qa).length - 0.002, 0.050), ((qb - qa).length - 0.05, 0.046)], STRAP, None, 14)
-    for i, (a_, b_) in enumerate(((0.0, 0.0), (0.024, 0.012), (-0.022, 0.014), (0.010, -0.024), (-0.016, -0.018))):
-        side = qd.cross(_V((0, 1, 0))).normalized(); o = qb + side * a_ + _V((0, 1, 0)) * b_; tip = o + qd * (0.115 + 0.02 * _nz.noise(_V((i * 1.7, 2, 2)))) + side * a_ * 0.5
-        ct_tube([o - qd * 0.06, tip], [0.0045, 0.0045], GHOST, None, 5, 1)
-        for h in range(3):
-            w = (side * math.cos(h * 2.094 + i) + _V((0, 1, 0)) * math.sin(h * 2.094 + i)); ct_solid([tip - qd * 0.070, tip - qd * 0.058 + w * 0.020, tip - qd * 0.012 + w * 0.020, tip - qd * 0.004, tip - qd * 0.035 + side.cross(qd) * 0.002], [(0, 1, 2, 3), (0, 3, 2, 1)], GHOST, None, worn=False, flat=True)
-    for t in (0.10, 0.34): o = qa + qd * t; ct_tube([o - _V((0, 0.03, 0)), o - _V((0, 0.115, 0))], [0.016, 0.022], STRAP, None, 6, 1)          # what holds it to the back
-    # ---- the cloak and the hood, in the seat colour ----
-    module("Accent")
-    def cloak(sx):
-        def P_(u, v):   # u from the outer edge to the middle of the back, where the two halves meet at the top; two tails
-            q = math.radians(sx * (70 + (110 - 2.2 * min(1, v * 6)) * u)); c = _V((0, NECK.y + 0.015, 0)); z = NECK.z - 0.045 - v * (0.86 + 0.16 * math.sin(math.pi * u)) * (0.62 + 0.38 * u ** 0.7 if u < 0.6 else 0.94 - 0.55 * max(0, u - 0.75))
-            if v > 0.99: z += 0.10 * abs(_nz.noise(_V((u * 6.1, sx * 3.0, 2))))
-            r = 0.150 + 0.020 * v + 0.115 * v ** 1.3 + 0.013 * math.sin((1 - u) * 19) * min(1.0, v * 2 + 0.2); back = 0.10 * v
-            return c + _V((math.sin(q) * r * 1.22, -math.cos(q) * r * 1.0 + back + 0.012, z))
-        ct_sheet(P_, 14, 12, "accentcloth", None, thick=0.009, inward=(0, NECK.y, NECK.z - 0.3), sharp=60)
-    cloak(1); cloak(-1)
-    def hood(u, v):   # hoops from ear to ear, from over the brow round to the nape
-        b_ = math.pi * u; ph = math.radians(52 - 172 * v); R = 0.152 - 0.012 * math.cos(2 * ph) + 0.006 * math.sin(v * 14); w = 0.106 + 0.010 * v
-        return hc - U * 0.040 - F * 0.025 + X * (w * math.cos(b_)) + (U * math.cos(ph) + F * math.sin(ph) * 0.92) * (R * math.sin(b_) ** 0.8) - U * (0.055 * abs(math.cos(b_)) ** 3)
-    ct_sheet(hood, 18, 12, "accentcloth", "head", thick=0.010, inward=tuple(hc - F * 0.03), sharp=60)
-    ct_cowl(_V((0, NECK.y - 0.005, NECK.z)), (hc - NECK) * 1.0, [(0.035, 0.125, 0.120, 0.032, 0.012), (0.078, 0.104, 0.108, 0.026, -0.010)], "accentcloth")
-
-
 def chain_fiend():
     # Chain Fiend (32 mm): a soul sold down the river, still in its irons. Gaunt and bent, wound in the chains that hold it: hooks
     # stand in its back, a spiked collar, shackles with their links hanging, an iron cage for a head with teeth of iron; rags in the seat colour.
@@ -768,5 +655,5 @@ def pit_locust():
     for v in (0.0, 1.0): ct_tube([_V(cap(i / 26, v)) + (_V(cap(i / 26, v)) - _V((0, cap(0, v)[1], 0.69))).normalized() * 0.012 for i in range(27)], [0.011] * 27, GOLD, "pelvis+chest", 6, 1)
 
 
-COURT = {"hell-knight": hell_knight, "praetor": praetor, "shadow-hunter": shadow_hunter, "chain-fiend": chain_fiend, "sorcerer": sorcerer, "pit-locust": pit_locust, "fallen-saint": fallen_saint}
+COURT = {"hell-knight": hell_knight, "praetor": praetor, "chain-fiend": chain_fiend, "sorcerer": sorcerer, "pit-locust": pit_locust, "fallen-saint": fallen_saint}
 RAGDOLL.update(COURT)
