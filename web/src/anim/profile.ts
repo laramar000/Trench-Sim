@@ -127,6 +127,8 @@ const FIGURES: Record<string, Entry> = {
   'pit-locust': { body: 'beast', hold: 'none', style: 'court', also: { fling: 'fire', blow: 'claw', low: true, stout: true } },
   'chain-fiend': { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stride: 0.8 } },
   'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stoop: 14 } },
+  // The Sultanate
+  azeb: { body: 'soldier', hold: 'none', style: 'sultanate' },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },

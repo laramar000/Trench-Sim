@@ -25,6 +25,7 @@ public class UnitFiguresTests
     // The faction lists' unit names (content/roster/factions), which roster matches use as model types.
     private static IEnumerable<string> RosterUnitNames =>
         Directory.GetFiles(Path.Combine(Repository.Root, "content", "roster", "factions"), "*.json")
+            .Append(Path.Combine(Repository.Root, "content", "roster", "practice-faction.json"))
             .SelectMany(f => Units(JsonDocument.Parse(File.ReadAllText(f)).RootElement))
             .Distinct();
 
@@ -159,6 +160,8 @@ public class UnitFiguresTests
         { "units/bombard-witch.glb", 6500, 2048, 0.9f }, { "units/goetic-warlock.glb", 17500, 2048, 0.9f }, { "units/sin-eater.glb", 11500, 2048, 1.5f }, { "units/scripture-guardian.glb", 6700, 2048, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 2048, 1.6f },
         { "units/hell-knight.glb", 45000, 2048, 0.9f }, { "units/praetor.glb", 51000, 2048, 1.2f }, { "units/sorcerer.glb", 32000, 2048, 0.9f }, { "units/shadow-hunter.glb", 20500, 2048, 0.9f },
         { "units/chain-fiend.glb", 34500, 2048, 0.9f }, { "units/fallen-saint.glb", 50000, 2048, 1.3f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
+        // The Sultanate's Azeb (2026-12-25).
+        { "units/azeb.glb", 14700, 2048, 0.9f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

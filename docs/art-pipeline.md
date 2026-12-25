@@ -283,6 +283,9 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Hell Knight, redesigned from the owner's references, is in `figures_court_hell_knight.py`. Its cloak's chains are links of under 25 points in
   `Robe` that name no bone, so they hang with the lining. `TEX_CAP` holds a module's texture down.
 - `FIG_DRAFT=1` paints small textures for a quick look.
+- The Sultanate: only the Azeb has a figure (`figures_sultanate.py`, approved 2026-12-25); that file also holds builders for figures not yet
+  approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
+  (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
 
 ## Weapons: what a model carries is what is drawn
 

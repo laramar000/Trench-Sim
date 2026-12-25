@@ -12,14 +12,14 @@ const list = (as: Class, ...ids: string[]): [string, Class][] => ids.map((id) =>
 /** The kit that has a model (its id in the roster is the model's name) and its class. Kit that is not a weapon is not here. */
 const KIT = new Map<string, Class>([
   ...list('sniper', 'sniper-rifle'),
-  ...list('rifle', 'bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'submachine-gun', 'shotgun', 'automatic-shotgun', 'heavy-shotgun', 'jezzail', 'masterwork-jezzail', 'siege-jezzail', 'musket', 'arquebus', 'blunderbuss', 'punt-gun', 'halberd-gun', 'grenade-launcher', 'ophidian-rifle'),
+  ...list('rifle', 'bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'submachine-gun', 'shotgun', 'automatic-shotgun', 'heavy-shotgun', 'jezzail', 'masterwork-jezzail', 'siege-jezzail', 'musket', 'arquebus', 'blunderbuss', 'punt-gun', 'halberd-gun', 'grenade-launcher', 'ophidian-rifle', 'alaybozan', 'bow-of-the-mountain'),
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
-  ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
-  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
-  ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
-  ...list('polearm', 'polearm'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel'),
-  ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield'),
+  ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
+  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
+  ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
+  ...list('polearm', 'polearm'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
+  ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan'),
   ...list('grenade', 'frag-grenades', 'gas-grenades', 'incendiary-grenades', 'holy-grenade', 'molotov-cocktail', 'satchel-charge', 'demonic-aura-grenade', 'warcross'),
 ]);
 /** The class of a model. */
@@ -33,7 +33,8 @@ const STRAPS = new Set(['holster', 'scabbard', 'frog', 'strap']);
 const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'greatsword', 'maul', 'greataxe', 'polearm', 'greatflail', 'claws', 'spade']);
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : COURT.has(model) ? 'court' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
@@ -52,6 +53,8 @@ const READY: Record<string, Ready> = {
   // The Court
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3, girth: 0.62, keeps: (part) => /Weapon2/.test(part) }, 'units/shadow-hunter.glb': { grown: 'bow-of-lethe', stances: { bow: { chest: [0, 0, 0], head: [0, 0, 0] } } },
   'units/chain-fiend.glb': { big: 1.15, small: 1.6, strong: true }, 'units/fallen-saint.glb': { big: 1.9, small: 2, strong: true, third: { at: [0.436, 0.565, 0.195], way: [0.5, 0.6, 0.62] } },
+  // The Sultanate
+  'units/azeb.glb': {},
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
@@ -113,10 +116,14 @@ const TWO = new Set<Class>(['greatsword', 'maul', 'greataxe', 'polearm', 'greatf
 const BLOW: Partial<Record<Class, Carriage['blow']>> = { sword: 'slash', club: 'chop', knife: 'stab', flail: 'lash', staff: 'chop', greatsword: 'slash', maul: 'heave', greataxe: 'chop', polearm: 'chop', greatflail: 'lash', claws: 'claw' };
 const HANGING = new Set<Class>(['flail', 'greatflail', 'chain']);
 
+/** The practice list's kit, drawn as the common kit it stands for. */
+const PRACTICE: Record<string, string> = { 'practice-rifle': 'bolt-action-rifle', 'practice-pistol': 'pistol', 'practice-carbine': 'semi-automatic-rifle', 'practice-bayonet': 'bayonet',
+  'practice-club': 'trench-club', 'practice-maul': 'great-hammer-maul', 'practice-grenade': 'frag-grenades', 'practice-shield': 'trench-shield' };
+
 /** What a figure is given for its kit; null: it is drawn as its file has it (not gone over, or a weapon with no model). With no weapon its hands are empty. */
 export function loadOf(file: string, height: number, arms: readonly string[] | null | undefined): Load | null {
   const ready = READY[file];
-  arms ??= ready?.usual;
+  arms = (arms ?? ready?.usual)?.map((id) => PRACTICE[id] ?? id);
   if (!ready || !arms || arms.some((id) => !KIT.has(id))) return null;
   arms = arms.map((id) => ready.own?.[id] ?? id);
   const bayonet = arms.includes(BAYONET) && arms.some((id) => FIXES.has(id)), all = arms.filter((id) => id !== ready.grown && (!bayonet || id !== BAYONET)), as = (id: string | undefined) => (!id ? undefined : ready.strong && id === 'submachine-gun' ? 'pistol' : KIT.get(id)!), of = (set: Set<Class>) => all.filter((id) => set.has(as(id)!));
