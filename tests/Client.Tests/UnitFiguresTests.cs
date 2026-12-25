@@ -60,6 +60,7 @@ public class UnitFiguresTests
         Assert.Contains("Mechanized Heavy Infantry", known);
         Assert.Contains("Combat Medic", known);
         Assert.Contains("Holy Warrior", known);
+        Assert.Contains("Anti-Tank Hunter", known);
         Assert.Contains("Heretic Trooper", known);
         Assert.Contains("Heretic Priest", known);
         Assert.Contains("Brand-Sworn Heavy Infantry", known);
@@ -83,7 +84,7 @@ public class UnitFiguresTests
         Assert.Contains("Fallen Saint", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(40, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(41, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -152,6 +153,7 @@ public class UnitFiguresTests
         { "units/combat-engineer.glb", 5000, 2048, 0.9f },
         { "units/mechanized-heavy-infantry.glb", 24000, 2048, 1.1f }, { "units/combat-medic.glb", 1600, 2048, 0.9f },
         { "units/holy-warrior.glb", 8300, 2048, 0.9f },
+        { "units/anti-tank-hunter.glb", 9600, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/heretic-trooper.glb", 7600, 2048, 0.9f }, { "units/heretic-priest.glb", 8700, 2048, 0.9f },
         { "units/brand-sworn-heavy-infantry.glb", 8500, 2048, 0.9f },
         { "units/assault-beast.glb", 9900, 2048, 1.8f },

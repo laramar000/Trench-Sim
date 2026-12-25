@@ -47,6 +47,8 @@ export interface Carriage {
   stoop?: number;
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
   stout?: boolean;
+  /** What it holds lies on its shoulder: the leading hand keeps to it, and both go with the chest. */
+  slung?: boolean;
   /** Shows every weapon it has (loadout.ts), so none is drawn from nowhere. */
   armed?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
@@ -90,6 +92,7 @@ interface Entry { body: keyof typeof BODIES; hold: keyof typeof HOLDS; style: ke
 const FIGURES: Record<string, Entry> = {
   // The Principality
   yeoman: { body: 'soldier', hold: 'rifle', style: 'principality' },
+  'anti-tank-hunter': { body: 'soldier', hold: 'rifle', style: 'pilgrims' },   // (for hire: the Pilgrims' too)
   'blind-marksman': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-engineer': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-medic': { body: 'soldier', hold: 'pistol', style: 'principality' },

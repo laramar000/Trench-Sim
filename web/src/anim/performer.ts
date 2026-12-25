@@ -125,7 +125,7 @@ export class Performer {
     return (under, body): Pose => {
       const { R, leg, b } = body.build, hand = [...under.hand] as Pose['hand'], none = () => ({ p: V(), belt: 0, to: 0, out: 0 }), loose = (under.loose ?? [none(), none()]).map((l) => ({ ...l })) as NonNullable<Pose['loose']>;
       for (const i of [1, 0] as Side[]) {
-        if (i === 0 && !(next[0] && next[0] === next[1])) continue;
+        if ((i === 0 && !(next[0] && next[0] === next[1])) || (next[i] && next[i] === now.held[i])) continue;
         const h = R(i === 0 ? J.HipL : J.HipR), s = R(i === 0 ? J.ShoulderL : J.ShoulderR), at = back ? V(s.x * 0.9, s.y + 0.1 * leg, s.z - 0.06 * leg) : V(h.x * 1.45, h.y + 0.12 * leg, h.z + 0.05 * leg), by = at.sub(R(i === 0 ? J.HandL : J.HandR)).multiplyScalar(w);
         if (b.two) loose[i] = { ...loose[i], p: by.add(loose[i].p), out: Math.max(loose[i].out, w) };
         else hand[i] = { p: under.hand[i].p.clone().lerp(by.divideScalar(Math.max(w, 1e-6)), w), q: under.hand[i].q };

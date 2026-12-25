@@ -3,11 +3,11 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { J, Rig } from '../rig';
 import { Q, V, arc, smooth, turn } from './maths';
 import { out, type Side } from './pose';
+import { PLATED } from './plated';
 import { LOOSE, freeArms, type Axis } from './skin';
 import { KIND, sizeOf, wornIn, type Load, type Ready } from './loadout';
 import { Shell } from './shell';
 import { weld, type Hung } from '../cloth';
-import { PLATED } from './plated';
 import type { Carriage } from './profile';
 
 // A figure given other weapons than its file has. Its own are taken off, it is bent once into a stance that holds the new ones
@@ -135,7 +135,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
-    const at = fists[i] = own ? own[1] : g.still ? byChest(arms[i].fist) : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i, g.still), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
+    const at = fists[i] = own ? own[1] : g.still ? byChest(arms[i].fist) : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i, g.still), fore = g.by ?? (g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined);
     if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
   const more = load.ready.third;

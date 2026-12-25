@@ -166,7 +166,8 @@ expansions; a fan companion app is a cross-check only.
   "Play against the computer"); more gear and abilities played (U204-U207); phone speed, sounds and a first-game guide;
   online matches survive a server restart; play-test fixes; saved `.blend` files removed.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
-  and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons.
+  and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons, and the Anti-Tank
+  Hunter. The owner wants the new figures brought to the older low-res PSX look in a later pass.
 
 ## Open items
 

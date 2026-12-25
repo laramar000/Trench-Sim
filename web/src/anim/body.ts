@@ -153,6 +153,7 @@ export class Mover {
   // The handles to bones.
   private solve(p: Pose, ground: Ground | null, air: number): void {
     const { rig, b, R } = this, pelvis = R(J.Hips);
+    if (b.slung) p = { ...p, loose: undefined, hand: [0, 1].map((i) => (i === aimSide(b) ? { p: V(), q: Q() } : p.hand[i])) as Pose['hand'] };
     const hipAt = pelvis.clone().add(p.hip), chestQ = p.hipQ.clone().multiply(p.chestQ);
     const byHip = (x: THREE.Vector3) => x.clone().sub(pelvis).applyQuaternion(p.hipQ).add(hipAt);
     const chestAt = byHip(this.chest);
