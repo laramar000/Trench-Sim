@@ -8,6 +8,7 @@ def pit_locust():
     # saddle-cloth in the seat colour. Built in inches as drawn, the muzzle toward -y, the feet about the middle of the base.
     ct_begin(skin="b07468", skind="5c2422", skinl="dcb0a0", iron="35333a", irond="19171b", ironl="645f64", bare="aca6a0", bared="625d5c", hide="2c2523", hided="100d0d", hidel="62554e",
              horn="4a4440", hornd="201c1a", hornl="b4aca0", gold="7e5628", goldd="3c2612", goldl="c09250", blood="7c1410", bloodd="3a0806", bone="c4b48c", boned="6a4c34", bonel="ece0c0", gum="8a2a28", gumd="2c0808")
+    TEX_MOST.update(Body=1024, Tail=1152, Limbs=1408, Pauldrons=1280, Chest=1152, Helmet=1536, HelmetMane=1152, Back=1408, Accent=768)   # (much of it is hidden, and it is downloaded)
     J = ct_joints((0.250, -0.36, 0.700), (0.400, -0.235, 0.440), (0.365, -0.565, 0.135), (0.170, 0.46, 0.620), (0.330, 0.300, 0.400), (0.330, 0.560, 0.09), (0, -0.60, 0.800), (0, -0.98, 0.98),
                   right={"lowerarm01": (-0.410, -0.110, 0.445), "wrist": (-0.385, -0.375, 0.135), "lowerleg01": (-0.325, 0.350, 0.385), "foot": (-0.330, 0.640, 0.09)})
     global HIPS, WARP; HIPS = _V((0, 0.42, 0.62)); RIG_PTS["hips"] = HIPS.copy()
@@ -57,7 +58,7 @@ def pit_locust():
     path = ct_line([_V((0, 0.60, 0.675)), _V((0.01, 0.78, 0.690)), _V((0.035, 0.96, 0.735)), _V((0.045, 1.13, 0.825)), _V((0.03, 1.26, 0.945))], 3)
     for i, (a, b) in enumerate(zip(path, path[1:])):
         k = 1 - i / (len(path) - 1); r = 0.062 + 0.090 * k; L = (b - a).length
-        ct_turned(a, b, [(-0.015, r * 0.66), (-0.005, r * 0.84), (L * 0.5, r * 0.96), (L * 1.02, r * 1.13), (L * 1.14, r * 1.12), (L * 1.10, r * 0.80)], IRON, "pelvis", 18, _V((0, 0, 1)), sharp=32, wide=1.06, beak=0.08)
+        ct_turned(a, b, [(-0.015, r * 0.66), (-0.005, r * 0.84), (L * 0.5, r * 0.96), (L * 1.02, r * 1.13), (L * 1.14, r * 1.12), (L * 1.10, r * 0.80)], IRON, "pelvis", 14, _V((0, 0, 1)), sharp=32, wide=1.06, beak=0.08)
         d, s_, f_ = ct_frame(a, b, Z3); q = a + d * L * 0.7 + f_ * r * 1.0
         ct_horn([q - f_ * 0.015, q + f_ * 0.030 + d * 0.012, q + f_ * (0.040 + 0.025 * k) + d * 0.055], 0.020, None, "pelvis", 6, 3, 3, flat=0.6)
         for x in (-1, 1): q = a + d * L * 0.8 + s_ * x * r * 1.05 - f_ * r * 0.3; ct_horn([q - s_ * x * 0.015, q + s_ * x * 0.025 + d * 0.02, q + s_ * x * 0.035 + d * 0.06], 0.015, None, "pelvis", 5, 3, 2)
@@ -81,19 +82,19 @@ def pit_locust():
         for i in range(4):
             j = i - 1.5; o = (fwd + tr * j * 0.24).normalized(); b = w + (fwd * (0.035 - 0.006 * j * j) + tr * j * 0.043) * k; h = 0.030 * k
             at = lambda y, z: b + o * y * k + Z3 * z * k
-            ct_tube([at(-0.01, 0.050), at(0.030, 0.062), at(0.060, 0.045)], [h * 0.85, h * 0.98, h * 0.80], m, bone, 7, 2, worn=True, sharp=45)
-            ct_tube([at(0.045, 0.042), at(0.080, 0.040), at(0.100, 0.026)], [h * 0.70, h * 0.82, h * 0.60], m, bone, 7, 2, worn=True, sharp=45)
-            ct_horn([at(0.090, 0.034), at(0.128, 0.040), at(0.160, 0.022), at(0.172, 0.003)], 0.0175 * k, CLAW, bone, 6, 4, 2)
+            ct_tube([at(-0.01, 0.050), at(0.030, 0.062), at(0.060, 0.045)], [h * 0.85, h * 0.98, h * 0.80], m, bone, 6, 1, worn=True, sharp=45)
+            ct_tube([at(0.045, 0.042), at(0.080, 0.040), at(0.100, 0.026)], [h * 0.70, h * 0.82, h * 0.60], m, bone, 6, 1, worn=True, sharp=45)
+            ct_horn([at(0.090, 0.034), at(0.128, 0.040), at(0.160, 0.022), at(0.172, 0.003)], 0.0175 * k, CLAW, bone, 5, 4, 1)
     for s, x in (("L", 1), ("R", -1)):
         module("Limbs")
         sh, el, wr = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; ua, la = f"upperarm.{s}", f"lowerarm.{s}"
         U, F = (el - sh).length, (wr - el).length; front = _V((x * 0.8, -0.6, 0.2))
         ct_turned(sh, el, [(-0.05, 0.08), (0.03, 0.135), (U * 0.6, 0.112), (U, 0.080)], MEAT, ua, 14)
-        ct_turned(sh, el, [(0.05, 0.150), (0.07, 0.166), (0.15, 0.158), (0.165, 0.150), (0.16, 0.12)], IRON, ua, 22, front, beak=0.10, sharp=30)
-        ct_turned(sh, el, [(0.13, 0.128), (0.15, 0.142), (0.225, 0.128), (0.24, 0.132), (0.235, 0.09)], IRON, ua, 22, front, beak=0.12, sharp=30)
+        ct_turned(sh, el, [(0.05, 0.150), (0.07, 0.166), (0.15, 0.158), (0.165, 0.150), (0.16, 0.12)], IRON, ua, 18, front, beak=0.10, sharp=30)
+        ct_turned(sh, el, [(0.13, 0.128), (0.15, 0.142), (0.225, 0.128), (0.24, 0.132), (0.235, 0.09)], IRON, ua, 18, front, beak=0.12, sharp=30)
         ct_turned(el, wr, [(-0.02, 0.06), (0.05, 0.085), (F * 0.6, 0.066), (F, 0.055)], MEAT, la, 12)
         d, sd, f = ct_frame(el, wr, _V((x * 0.9, -0.35, 0.2)))
-        ct_turned(el, wr, [(0.015, 0.095), (0.030, 0.118), (0.060, 0.112), (0.13, 0.100), (0.14, 0.104), (0.145, 0.092), (F - 0.12, 0.080), (F - 0.115, 0.088), (F - 0.105, 0.080), (F - 0.03, 0.078), (F + 0.01, 0.094), (F + 0.025, 0.092), (F + 0.01, 0.06)], ARMS, la, 22, f, beak=0.22, sharp=30)
+        ct_turned(el, wr, [(0.015, 0.095), (0.030, 0.118), (0.060, 0.112), (0.13, 0.100), (0.14, 0.104), (0.145, 0.092), (F - 0.12, 0.080), (F - 0.115, 0.088), (F - 0.105, 0.080), (F - 0.03, 0.078), (F + 0.01, 0.094), (F + 0.025, 0.092), (F + 0.01, 0.06)], ARMS, la, 18, f, beak=0.22, sharp=30)
         for t, r in ((0.09, 0.030), (0.165, 0.026), (0.235, 0.022)):   # barbs up the ridge of the bracer
             b = el + d * t + f * (0.112 - 0.10 * t); ct_horn([b - f * 0.02, b + f * 0.028 - d * 0.020, b + f * 0.040 - d * 0.070], r, None, la, 6, 3, 3, flat=0.5)
         out = _V((x * 0.55, 0.75, 0.25)).normalized(); c = el + out * 0.030                                      # the elbow: a cop, a fan of three blades
@@ -122,12 +123,12 @@ def pit_locust():
         ho = an + _V((0, 0.105, 0.155))                                                                       # the hock, behind and above the paw
         ct_tube([kn, kn.lerp(ho, 0.5) + _V((0, 0.012, -0.012)), ho], [0.070, 0.070, 0.045], MEAT, ll, 12, 3); ct_tube([ho, ho.lerp(an, 0.6), an], [0.045, 0.045, 0.045], MEAT, ll, 10, 3)
         fr = _V((x * 0.6, -0.5, 0.6)); T_ = (kn - hip).length
-        ct_turned(hip, kn, [(0.09, 0.130), (0.105, 0.150), (0.19, 0.128), (0.205, 0.132), (0.20, 0.09)], IRON, ul, 22, fr, beak=0.15, sharp=30)
-        ct_turned(hip, kn, [(0.18, 0.108), (0.195, 0.120), (T_ - 0.01, 0.098), (T_ + 0.01, 0.102), (T_ + 0.0, 0.07)], IRON, ul, 20, fr, beak=0.18, sharp=30)
+        ct_turned(hip, kn, [(0.09, 0.130), (0.105, 0.150), (0.19, 0.128), (0.205, 0.132), (0.20, 0.09)], IRON, ul, 18, fr, beak=0.15, sharp=30)
+        ct_turned(hip, kn, [(0.18, 0.108), (0.195, 0.120), (T_ - 0.01, 0.098), (T_ + 0.01, 0.102), (T_ + 0.0, 0.07)], IRON, ul, 18, fr, beak=0.18, sharp=30)
         kf = _V((x * 0.35, -0.9, 0.15)).normalized(); c = kn + kf * 0.030                                         # the knee, drawn to a prow
         ct_turned(c, c + kf, [(-0.05, 0.098), (-0.02, 0.112), (0.03, 0.092), (0.075, 0.045), (0.105, 0.006)], IRON, f"{ul}+{ll}", 14, Z3, beak=0.45, sharp=30)
         S = (ho - kn).length; bk = _V((x * 0.9, -0.3, -0.2))
-        ct_turned(kn, ho, [(0.03, 0.080), (0.045, 0.096), (0.13, 0.094), (0.14, 0.100), (0.145, 0.086), (S - 0.07, 0.068), (S - 0.045, 0.076), (S - 0.05, 0.05)], IRON, ll, 20, bk, beak=0.22, sharp=30)
+        ct_turned(kn, ho, [(0.03, 0.080), (0.045, 0.096), (0.13, 0.094), (0.14, 0.100), (0.145, 0.086), (S - 0.07, 0.068), (S - 0.045, 0.076), (S - 0.05, 0.05)], IRON, ll, 18, bk, beak=0.22, sharp=30)
         o_ = _V((0, 0.8, 0.45)).normalized(); ct_turned(ho - o_ * 0.03, ho + o_, [(-0.02, 0.060), (0.0, 0.068), (0.04, 0.052), (0.06, 0.02)], IRON, ll, 12, Z3, sharp=30); ct_horn([ho + o_ * 0.02, ho + o_ * 0.075 + Z3 * 0.02, ho + o_ * 0.11 + Z3 * 0.075], 0.030, None, ll, 7, 4, 3)
         G = (an - ho).length; ct_turned(ho, an, [(0.02, 0.050), (0.035, 0.062), (G * 0.5, 0.058), (G * 0.52, 0.066), (G - 0.02, 0.060), (G, 0.066), (G, 0.04)], IRON, ll, 16, _V((0, -1, 0)), beak=0.2, sharp=30)
         paw(_V((an.x, an.y - 0.02, 0)), _V((x * 0.14, -1, 0)), ll, IRON, 1.02)
@@ -158,24 +159,31 @@ def pit_locust():
             q = 2 * math.pi * i / n; s, c = math.sin(q), math.cos(q)
             r.append(at(w * math.copysign(abs(s) ** sq, s), (h if c > 0 else lo) * math.copysign(abs(c) ** sq, c) + brow * max(0.0, 1 - abs(abs(q if q < math.pi else 2 * math.pi - q) - 0.85) / 0.45), f_))
         return r
-    eyes = [at(x * 0.092, 0.066, 0.086) for x in (-1, 1)]
+    eyes = [at(x * 0.074, 0.058, 0.113) for x in (-1, 1)]
     def face(p, n, ao, e, base=ct_flesh("skin", blood=0.02)):
         q = p - hc; a, u, f_ = q.x / K, q.dot(U) / K, q.dot(F) / K; C = CT_C; az = abs(a)
         de = min((p - y).length for y in eyes)
-        if de < 0.030: return C["gumd"]
+        if de < 0.036: return C["gumd"]
         if u < -0.030 and n.dot(U) < -0.45: return psx_lit(C["gum"] if abs(math.sin(f_ * 70)) > 0.35 else C["gumd"], n, ao, p=p)       # the ridged palate
-        if f_ > 0.250 and math.hypot((az - 0.030) / 0.015, (u - 0.042) / 0.013) < 1.0: return C["gumd"]                               # nostrils
-        if f_ > 0.268 and u > 0.012 and az < 0.062: return psx_lit(C["skind"].lerp(C["gum"], 0.4), n, ao, metal=True, p=p)
         lip = u + 0.040 + 0.006 * _nz.noise(p * 40)
         if lip < 0.016: return psx_lit(C["gum"].lerp(C["skind"], 0.3), n, ao, metal=True, p=p)                                       # raw lips
-        if 0.10 < f_ < 0.255 and u > 0 and math.sin(f_ * 125 + az * 38 + 1.2 * _nz.noise(p * 14)) < -0.62: return psx_lit(C["skind"].lerp(C["gum"], 0.35), n, ao, p=p)   # the snarl's folds
+        if 0.10 < f_ < 0.255 and u > 0 and math.sin(f_ * 125 + az * 38 + 1.2 * _nz.noise(p * 14)) < -0.80 and az > 0.022: return psx_lit(C["skind"].lerp(C["gum"], 0.35), n, ao, p=p)   # the snarl's folds
         k = _nz.noise(p * 13 + _V((3, 3, 9)))
-        if de < 0.055 + 0.02 * k or k > 0.30: return psx_lit(C["skind"].lerp(C["gum"], 0.55), n, ao, metal=True, p=p)                        # flayed patches
+        if de < 0.062 + 0.02 * k or k > 0.30: return psx_lit(C["skind"].lerp(C["gum"], 0.55), n, ao, metal=True, p=p)                        # flayed patches
         return base(p, n, ao, e)
     FACE = ct_mat(face)
     ct_loft([skull_row(*r) for r in ((-0.170, 0.070, 0.070, 0.06), (-0.140, 0.120, 0.120, 0.09), (-0.06, 0.142, 0.145, 0.085), (0.02, 0.140, 0.145, 0.060, 0.012), (0.060, 0.134, 0.120, 0.048, 0.036), (0.085, 0.120, 0.090, 0.046, 0.014), (0.110, 0.110, 0.084, 0.046), (0.135, 0.107, 0.094, 0.047),
              (0.152, 0.103, 0.083, 0.047), (0.178, 0.104, 0.093, 0.049), (0.194, 0.099, 0.081, 0.049), (0.222, 0.099, 0.090, 0.049), (0.240, 0.093, 0.079, 0.048), (0.262, 0.087, 0.086, 0.046), (0.288, 0.070, 0.074, 0.038), (0.302, 0.040, 0.046, 0.020))], FACE, None, sharp=70, worn=False)
-    for x, y in zip((-1, 1), eyes): sphere(tuple(y + X * x * 0.006), 0.0175 * K, ct_mat(lambda p, n, ao, e: (*(CT_C["emberl"] if _nz.noise(p * 60) > -0.1 else CT_C["ember"]), 1.0), f"cteye{x}"), seg=8, rings=6)
+    for x, y in zip((-1, 1), eyes): sphere(tuple(y + X * x * 0.003), 0.0205 * K, ct_mat(lambda p, n, ao, e: (*(CT_C["emberl"] if _nz.noise(p * 60) > -0.1 else CT_C["ember"]), 1.0), f"cteye{x}"), seg=8, rings=6)
+    for x in (-1, 1):
+        ct_tube([at(x * 0.022, 0.080, 0.150), at(x * 0.052, 0.094, 0.122), at(x * 0.092, 0.100, 0.092), at(x * 0.128, 0.086, 0.046)], [0.014, 0.030, 0.034, 0.014], FACE, None, 8, 3)       # the brow, knotted down over the eye
+        ct_tube([at(x * 0.030, -0.030, 0.150), at(x * 0.050, 0.000, 0.215), at(x * 0.040, 0.004, 0.275), at(x * 0.018, -0.004, 0.306)], [0.020, 0.062, 0.058, 0.026], FACE, None, 10, 3)       # the heavy cloven lip
+        ct_tube([at(x * 0.118, -0.028, 0.110), at(x * 0.128, 0.004, 0.060), at(x * 0.134, 0.030, 0.000)], [0.014, 0.036, 0.022], FACE, None, 8, 3)                                            # the cheekbone
+    def muzzle(p, n, ao, e):   # a cat's nose: a black wedge, a slit curling up each side
+        q = p - hc; az, u = abs(q.x / K), q.dot(U) / K; C = CT_C
+        if abs(az - 0.026 - 0.35 * (u - 0.045)) < 0.0075 and 0.024 < u < 0.060 and n.dot(F) > 0.05 or az < 0.0030 and u < 0.045: return C["ink"]
+        return psx_lit(C["skind"].lerp(C["ink"], 0.55 if _nz.noise(p * 60) > -0.1 else 0.8), n, ao, metal=True, p=p)
+    ct_loft([[at(w * a, u, f_) for a, u in ((-1, hi), (-0.55, hi + 0.010), (0, hi + 0.004), (0.55, hi + 0.010), (1, hi), (0.80, hi - 0.024), (0.34, lo_), (0, lo_ - 0.006), (-0.34, lo_), (-0.80, hi - 0.024))] for f_, w, hi, lo_ in ((0.225, 0.034, 0.060, 0.030), (0.285, 0.052, 0.068, 0.008), (0.314, 0.050, 0.060, 0.006), (0.328, 0.036, 0.050, 0.014))], ct_mat(muzzle), None, sharp=60, worn=False)
     TOOTH = ct_mat(lambda p, n, ao, e: psx_lit(CT_C["boned"] if ao < 0.45 or _nz.noise(p * 60) > 0.42 else (CT_C["bonel"] if n.dot(PSX_LIGHT) > 0.3 else CT_C["bone"]), n, ao, metal=True, p=p))
     def teeth(place, way, sizes):   # place(t) -> (root, outward), t -1..1 round the mouth from corner to corner; sizes = [(t, length, thickness, how far out)]
         for t, L, r, o_ in sizes:
@@ -223,11 +231,11 @@ def pit_locust():
         ct_sheet(lambda u, v, x=x: at(x * (0.112 - 0.012 * u), -0.03, -0.05 + 0.085 * u).lerp(g2(x * (0.112 - 0.01 * u), -0.01, -0.015 + 0.075 * u), v) - F * (0.030 * math.sin(math.pi * v) * u), 4, 6, FACE, None, thick=0.008, inward=tuple(at(0, -0.06, 0)))
     ct_tube([at(0, -0.06, -0.09), at(0, -0.085, -0.01), at(0, -0.10, 0.03)], [0.095, 0.085, 0.02], ct_mat(lambda p, n, ao, e: CT_C["gumd"]), None, 12, 3)       # the gullet, dark
     # ---- the crown, crooked on its brow ----
-    cu = (U + X * 0.13 - F * 0.10).normalized(); cx = (X - cu * X.dot(cu)).normalized(); cf = cu.cross(cx) * -1; cf = cf if cf.dot(F) > 0 else -cf; cc = at(0, 0.100, -0.005)
-    ring = [[cc + cu * u + (cx * math.sin(q) * 0.148 + cf * math.cos(q) * 0.140) * r * K for q in (2 * math.pi * i / 30 for i in range(30))] for u, r in ((-0.022, 0.97), (-0.024, 1.05), (-0.010, 1.08), (0.014, 1.06), (0.026, 1.09), (0.028, 0.98))]
+    cu = (U + X * 0.13 - F * 0.26).normalized(); cx = (X - cu * X.dot(cu)).normalized(); cf = cu.cross(cx) * -1; cf = cf if cf.dot(F) > 0 else -cf; cc = at(0, 0.122, -0.030)
+    ring = [[cc + cu * u + (cx * math.sin(q) * 0.136 + cf * math.cos(q) * 0.128) * r * K for q in (2 * math.pi * i / 30 for i in range(30))] for u, r in ((-0.022, 0.97), (-0.024, 1.05), (-0.010, 1.08), (0.014, 1.06), (0.026, 1.09), (0.028, 0.98))]
     ct_loft(ring + ring[:1], GOLD, None, caps=(False, False), sharp=30)
     for i in range(10):   # thorns, no two alike; one is broken
-        q = 2 * math.pi * i / 10; o = (cx * math.sin(q) + cf * math.cos(q)).normalized(); b = cc + (cx * math.sin(q) * 0.148 + cf * math.cos(q) * 0.140) * 1.03 * K + cu * 0.012; h = (0.110 if i % 2 == 0 else 0.062) * (0.45 if i == 8 else 1.0)
+        q = 2 * math.pi * i / 10; o = (cx * math.sin(q) + cf * math.cos(q)).normalized(); b = cc + (cx * math.sin(q) * 0.136 + cf * math.cos(q) * 0.128) * 1.03 * K + cu * 0.012; h = (0.110 if i % 2 == 0 else 0.062) * (0.45 if i == 8 else 1.0)
         ct_tube([b, b + cu * h * 0.5 + o * 0.018, b + cu * h + o * 0.012 - F * 0.01], [0.021, 0.013, 0.001 if i != 8 else 0.009], GOLD, None, 5, 3, worn=True, sharp=30)
         if i % 2 == 0: ct_studs([(b - cu * 0.008 + o * 0.008, o)], ct_mat(lambda p, n, ao, e: psx_lit(CT_C["blood"], n, 1, metal=True, p=p), "ctgem"), None, 0.015)
     # ---- the mane of fire ----
@@ -250,7 +258,7 @@ def pit_locust():
     FIRE = ct_mat(fire)
     def tongue(b, d, L, r, curl, side):
         pts = [b - d * 0.03, b + d * L * 0.28 + side * L * 0.05, b + d * L * 0.58 - side * L * 0.06 + curl * L * 0.10, b + d * L * 0.84 + side * L * 0.05 + curl * L * 0.26, b + d * L + side * L * 0.14 + curl * L * 0.46]
-        l_ = ct_tube(pts, [r * 0.85, r * 1.15, r * 0.95, r * 0.52, 0.0015], FIRE, None, 7, 3, up=side, flat=0.55)
+        l_ = ct_tube(pts, [r * 0.85, r * 1.15, r * 0.95, r * 0.52, 0.0015], FIRE, None, 6, 3, up=side, flat=0.55)
         for i, q in enumerate(l_): roots.append(q); tongues.append(i / (len(l_) - 1))
     back = -F * 0.62 + U * 0.78
     for row, (f_, cnt, L, r, lean) in enumerate(((0.070, 5, 0.23, 0.036, 0.15), (0.015, 7, 0.32, 0.044, 0.35), (-0.055, 7, 0.38, 0.050, 0.60), (-0.120, 7, 0.36, 0.050, 0.90), (-0.175, 6, 0.30, 0.046, 1.20))):
@@ -265,17 +273,17 @@ def pit_locust():
             q = math.radians(-128 + 256 * i / 12 + 8 * (row % 2)); q = math.pi + q * 0.78; o = X * math.sin(q) + Z3 * math.cos(q); y = -0.700 + 0.050 * row
             b = _V((0, y, 0.835 + 0.010 * row)) + _V((o.x * (0.150 + 0.012 * row), 0, o.z * (0.140 + 0.012 * row))); L = 0.23 + 0.10 * abs(math.sin(k * 1.7)); k += 1; sw = 0.05 * math.sin(k * 2.3)
             if abs(o.x) > 0.8: L *= 1.15
-            ct_tube([b - o * 0.012, b + o * 0.030 - Z3 * L * 0.30 + _V((0, sw * 0.4, 0)), b + o * 0.030 - Z3 * L * 0.68 + _V((sw * 0.5, sw, 0)), b + o * 0.012 - Z3 * L + _V((sw, 0.02 + sw, 0))], [0.026, 0.028, 0.019, 0.002], HAIR, None, 5, 2, flat=0.6)
+            ct_tube([b - o * 0.012, b + o * 0.030 - Z3 * L * 0.30 + _V((0, sw * 0.4, 0)), b + o * 0.030 - Z3 * L * 0.68 + _V((sw * 0.5, sw, 0)), b + o * 0.012 - Z3 * L + _V((sw, 0.02 + sw, 0))], [0.026, 0.028, 0.019, 0.002], HAIR, None, 4, 2, flat=0.6)
     # ---- the bells at its throat, on a collar of chain ----
     module("Chest")
     BELL = ct_mat(ct_metal())
     loop = [_V((0.205 * math.sin(q), -0.665 + 0.055 * math.cos(q) - 0.02 * (1 - math.cos(q)) * 0.5, 0.735 + 0.20 * math.cos(q) * (1 if math.cos(q) > 0 else 1.15))) for q in (2 * math.pi * i / 28 for i in range(29))]
-    ct_chain(loop, 0.0145, CLAW, "chest+head")
+    ct_chain(loop, 0.0155, CLAW, "chest+head")
     for bx, by, bz, k in ((0.0, -0.775, 0.462, 1.30), (0.118, -0.752, 0.500, 1.05), (-0.122, -0.752, 0.492, 1.12)):
         a = _V((bx, by, bz)); ax = _V((bx * 0.8, -0.16, -1)).normalized()
         ct_tube([a - ax * 0.065, a + ax * 0.01], [0.012, 0.012], CLAW, "chest+head", 6, 1)
         ct_turned(a, a + ax, [(0.0, 0.018 * k), (0.008 * k, 0.034 * k), (0.030 * k, 0.045 * k), (0.075 * k, 0.052 * k), (0.092 * k, 0.062 * k), (0.108 * k, 0.074 * k), (0.114 * k, 0.073 * k), (0.105 * k, 0.055 * k), (0.03 * k, 0.03 * k)], BELL, "chest+head", 16, sharp=35)
-        sphere(tuple(a + ax * 0.118 * k), 0.018 * k, CLAW, seg=8, rings=6); ride(bpy.context.object, "chest+head")
+        ct_turned(a, a + ax, [(0.020 * k, 0.006), (0.100 * k, 0.006), (0.106 * k, 0.015 * k), (0.120 * k, 0.019 * k), (0.133 * k, 0.012 * k)], CLAW, "chest+head", 7, sharp=80)   # its clapper, on a stem
 
     # ---- the wings ----
     module("Back")
@@ -285,7 +293,7 @@ def pit_locust():
         return base(p, n, ao, e)
     QUILL = ct_mat(quill)
     def feather(b, d, L, w, nn):
-        side = nn.cross(d).normalized(); vs = []; rows = ((0, 0.55), (0.35, 1.0), (0.80, 0.94), (0.94, 0.55), (1.0, 0.04))
+        side = nn.cross(d).normalized(); vs = []; rows = ((0, 0.60), (0.40, 1.0), (0.86, 0.86), (1.0, 0.06))
         for t, k in rows:
             o = b + d * L * t + nn * (0.030 * L * math.sin(math.pi * t) - 0.05 * L * t * t); q = w * k / 2; h = 0.0075 * (1 - 0.6 * t); vs += [o + side * q, o + nn * h, o - side * q, o - nn * h]
         R = len(rows); ct_solid(vs, [(j * 4 + i, j * 4 + (i + 1) % 4, j * 4 + 4 + (i + 1) % 4, j * 4 + 4 + i) for j in range(R - 1) for i in range(4)] + [(3, 2, 1, 0), tuple(R * 4 - 4 + i for i in range(4))], QUILL, None, 24)
@@ -319,6 +327,6 @@ def pit_locust():
         x_, z_ = r * math.sin(q), z0 + r * 0.98 * math.cos(q)
         if fall > 0: x_ += sx * (0.010 + 0.022 * fall + 0.012 * math.sin(v * 15) * fall); z_ -= 0.250 * fall * (0.86 + 0.28 * abs(math.sin(v * 7.3 + sx)))
         return (x_ + sx * 0.008 * math.sin(v * 15) * side, y, z_)
-    ct_sheet(cap, 38, 12, "accentcloth", "pelvis", thick=0.010, inward=(0, 0.2, 0.60), sharp=60)
+    ct_sheet(cap, 34, 8, "accentcloth", "pelvis", thick=0.010, inward=(0, 0.2, 0.60), sharp=60)
     module("Chest")
     for v_ in (0.0, 1.0): ct_tube([_V(cap(0.08 + 0.84 * i / 32, v_, 0.012)) for i in range(33)], [0.0095] * 33, GOLD, "pelvis", 6, 1)

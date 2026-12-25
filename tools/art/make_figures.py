@@ -295,6 +295,7 @@ WEAPON_PER_VERTEX = {"goetic-warlock"}   # a figure whose Weapon module is its o
 GROUND = 0.0   # how far legs() raised the ground to the feet (the pelvis stays where the painters expect it)
 TWIST = 0.0
 LOOK = 0.0
+TEX_MOST = {}   # a figure's own ceiling for a module's texture (2,048 px unless said)
 WARP = None   # a figure's own warp(module name, point) -> point of the finished, painted figure, before TWIST and LOOK
 HIPS = None; HEAD_AXIS = None
 def sstep(t): t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
@@ -10261,8 +10262,8 @@ for name, o in OBJS.items():
         for p_ in o.data.polygons:
             a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
         dense = size * math.sqrt(filled / area) / SCALE_DRAWN
-        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048 or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
-        size = min(2048, math.ceil(size * DENSITY / dense / 128) * 128)
+        if size == 64 or dense >= DENSITY * 0.97 or size >= TEX_MOST.get(name, 2048) or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        size = min(TEX_MOST.get(name, 2048), math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn
