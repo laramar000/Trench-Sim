@@ -280,6 +280,8 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Praetor (rebuilt from the owner's pictures) is `figures_court_praetor.py`, which takes the place of the first one in `COURT`. Its wings are tubes
   and sheets melted into one body of flesh (`pr_fused`). The flame in its left hand is a part of its own that the page takes away when that hand is
   needed (`palm` in `READY`); `cups` and `raises` keep its arms as sculpted, and `own` gives it its own sword (`make_weapons.py praetor`).
+- The Hell Knight, redesigned from the owner's references, is in `figures_court_hell_knight.py`. Its cloak's chains are links of under 25 points in
+  `Robe` that name no bone, so they hang with the lining. `TEX_CAP` holds a module's texture down.
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn

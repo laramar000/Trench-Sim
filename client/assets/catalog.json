@@ -33,7 +33,7 @@
     "unit:Praetor": { "file": "units/praetor.glb", "height": 2.32 },
     "unit:Sorcerer": { "file": "units/sorcerer.glb", "height": 2.24 },
     "unit:Shadow Hunter": { "file": "units/shadow-hunter.glb", "height": 1.54 },
-    "unit:Hell Knight": { "file": "units/hell-knight.glb", "height": 1.7 },
+    "unit:Hell Knight": { "file": "units/hell-knight.glb", "height": 1.85 },
     "unit:Pit Locust": { "file": "units/pit-locust.glb", "height": 1.8 },
     "unit:Chain Fiend": { "file": "units/chain-fiend.glb", "height": 1.36 },
     "unit:Fallen Saint": { "file": "units/fallen-saint.glb", "height": 2.7 },

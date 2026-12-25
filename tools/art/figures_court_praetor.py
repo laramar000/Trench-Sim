@@ -303,4 +303,4 @@ def pr_gore(p, n, ao, e):   # wet and red
     C = CT_C; s = n.dot(PSX_LIGHT); return psx_lit(C["rawl"] if s > 0.55 else (C["raw"] if _nz.noise(p * 30) > -0.25 else C["rawd"]), n, max(ao, 0.5), metal=True, p=p)
 
 
-COURT["praetor"] = praetor
+COURT["praetor"] = praetor; RAGDOLL.add("praetor")

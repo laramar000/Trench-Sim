@@ -318,4 +318,4 @@ if os.environ.get("SC_LOOK"):   # the shapes alone, in seconds (no textures, no 
 def ct_at(line, f): i = min(len(line) - 2, int(f)); return line[i].lerp(line[i + 1], f - i)
 
 
-COURT["sorcerer"] = sorcerer
+COURT["sorcerer"] = sorcerer; RAGDOLL.add("sorcerer")
