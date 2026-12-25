@@ -350,14 +350,14 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const box = new THREE.Box3().setFromBufferAttribute(g.getAttribute('position') as THREE.BufferAttribute), middle = box.getCenter(V());
     g.translate(-middle.x, -box.max.y, -middle.z).scale(1 / metre, 1 / metre, 1 / metre);
     armoury = new Map(armoury).set('kept', new THREE.Mesh(g, kept.m.material));
-    lay('kept', 'pelvis', 'Kept', round(72, 0.07, (way) => Q().setFromAxisAngle(V(0, 1, 0), Math.atan2(way.x, way.z) * 0.8)), V(), 0.6 * metre, 0.06);
+    lay('kept', 'pelvis', 'Kept', round(72, 0.07, (way) => Q().setFromAxisAngle(V(0, 1, 0), Math.atan2(way.x, way.z) * 0.8)), V(), (load.ready.girth ?? 0.6) * metre, 0.06);
   }
   held.belt.forEach((model, k) => {
     const kind = KIND(model), thrown = kind === 'grenade' || kind === 'bomb', a = thrown ? (load.ready.keeps ? 30 : 52) : hips++ === 0 ? -98 : 98, bag = model === 'satchel-charge' || model === 'demonic-aura-grenade';
     const down = !thrown && kind !== 'club' && kind !== 'flail' && kind !== 'bomb';
     const how = (way: THREE.Vector3) => { if (kind === 'chain') return basis(way.clone(), way.clone().cross(V(0, 1, 0)));   // (its handle level, the chain hanging)
       const z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize(); return basis(x, z); };
-    lay(model, 'pelvis', `Gear${k}`, round(a, thrown ? 0.02 : 0.05, how), slungOf(model), 0.6 * metre, 0.05);
+    lay(model, 'pelvis', `Gear${k}`, round(a, thrown ? 0.02 : 0.05, how), slungOf(model), (load.ready.girth ?? 0.6) * metre, 0.05);
     const worn = wornIn(model), w = placed[placed.length - 1];
     if (worn && armoury.has(worn.in)) placed.push({ ...w, with: w.at, model: worn.in, name: 'Strap', at: worn.in === 'frog' ? slungOf(model).applyQuaternion(w.q).add(w.at) : w.at, size: V(...worn.size).multiplyScalar(metre * sized(model)) });
   });

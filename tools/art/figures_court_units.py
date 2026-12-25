@@ -441,3 +441,4 @@ exec(compile(open(os.path.join(HERE, "figures_court_fallen_saint.py")).read(), o
 
 COURT = {"hell-knight": hell_knight, "praetor": praetor, "chain-fiend": chain_fiend, "sorcerer": sorcerer, "pit-locust": pit_locust, "fallen-saint": fallen_saint}
 RAGDOLL.update(COURT)
+exec(compile(open(os.path.join(HERE, "figures_court_sorcerer.py")).read(), os.path.join(HERE, "figures_court_sorcerer.py"), "exec"), globals())   # the Sorcerer, made again

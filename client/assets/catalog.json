@@ -31,7 +31,7 @@
     "unit:Assault Beast": { "file": "units/assault-beast.glb", "height": 1.25 },
     "unit:Wretched of the Court": { "file": "units/wretched.glb", "height": 1.11 },
     "unit:Praetor": { "file": "units/praetor.glb", "height": 2.32 },
-    "unit:Sorcerer": { "file": "units/sorcerer.glb", "height": 1.95 },
+    "unit:Sorcerer": { "file": "units/sorcerer.glb", "height": 2.24 },
     "unit:Shadow Hunter": { "file": "units/shadow-hunter.glb", "height": 1.54 },
     "unit:Hell Knight": { "file": "units/hell-knight.glb", "height": 1.7 },
     "unit:Pit Locust": { "file": "units/pit-locust.glb", "height": 1.8 },
