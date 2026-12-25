@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "sultanate": "sultanate"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "sultanate": "sultanate", "gavel": "gavel"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -26,13 +26,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 FOLDER = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "client", "assets", "weapons")
 OUT = os.path.join(FOLDER, GROUPS[asked[0]] + ".glb")
-PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512}.get(asked[0], 2048)
+PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512, "gavel": 512}.get(asked[0], 2048)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import weapon_straps  # noqa: E402
 import weapon_shapes as ws  # noqa: E402  (after the scene is empty: it draws into it)
 import weapons_court  # noqa: E402
 import weapons_sultanate  # noqa: E402
+import weapons_pilgrims_gavel  # noqa: E402
 
 BIG = ws.BIG
 
@@ -48,7 +49,7 @@ C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "sultanate": weapons_sultanate.SHAPES}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "sultanate": weapons_sultanate.SHAPES, "gavel": weapons_pilgrims_gavel.GAVEL}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')

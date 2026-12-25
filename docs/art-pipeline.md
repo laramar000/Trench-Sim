@@ -110,6 +110,12 @@ hands; a belt of rounds out of the casket, rounds and shells at the rope and a g
 shoulder cape. No man's body is in him. In a file of its own, `figures_pilgrims_ammunition_monk.py`. He has no weapon in the lists, so no line in
 `loadout.ts`; his arms and the casket ride his chest whole (`ride`), so his hands stay on it in every motion, falls included (the build's `RIGCHECK`
 says BAD for the four arm bones: nothing is bound to them, on purpose).
+Witchburner (2026-12-25, class B 32 mm, 11,878 triangles, drawn 1.66" to the helm's tip): on the owner's references, cues only: a judge and
+executioner, broad, in a great cloak, pleated bands at the throat, lamed pauldrons with plaques, one armoured leg forward with a skull at the knee.
+Ours: the helm, a faceted spire of riveted bronze lames over an iron face plate, plainly metal; his device, three tongues of fire in a broken ring over a
+bar; the singed hems. The seat colour is his shoulder cape, the cloak's lining and the sash. No man's body is in him. In a file of its own,
+`figures_pilgrims_witchburner.py`; his Gavel of Justice, as long as a cane, is `weapons_pilgrims_gavel.py` (`make_weapons.py gavel`). `leans` in
+`loadout.ts`: he rests its head on the ground, and takes it up to go, to strike or to pronounce a rite.
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
