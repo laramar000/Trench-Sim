@@ -110,6 +110,7 @@ export class Effects {
   /** A shot at its muzzle: for each round a flash that stays with the barrel as it jumps, sparks, smoke and a spent case. */
   private report(b: Live): void {
     const w = weaponOf(b.weapon), k = rate(b, 0.08), rig = this.scene.unit(b.model)?.rig;
+    if (rig?.mover.build.b.bow) return;
     for (let i = 0; i < w.rounds; i++) {
       const t0 = b.t0 + i * w.gap * k, size = w.flash * (0.5 + 0.12 * ((i * 7 + b.model.length) % 3));
       this.later(t0, 0.05 * k, () => {

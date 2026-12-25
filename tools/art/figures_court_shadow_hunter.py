@@ -75,7 +75,8 @@ def shadow_hunter():
     # Shadow Hunter (32 mm): it hides its face from everyone. A tall smooth hood of flesh, shut; a pale ridged mantle with thorns; a cloak that is
     # alive, eyes open in its lining; black armour cast as muscle; mail and chains from the belt. Its left arm has grown into a bow, the arrow
     # with it, a barbed bone on a string of sinew: that is the weapon it always has, so the page draws no other bow in that hand (loadout.ts, grown).
-    ct_begin(tex=1024, steell="8c8e92", steeld="2c2d30", raw="5c1a19", rawd="260a0b", rawl="8a322d", rawp="c08472", pale="b08a80", paled="5e3a38", palel="d8bcae", ivoryk="6a5c4c", ivorykd="2a221c", ivorykl="b8a888", chain="55504a", chaind="1f1c1a", chainl="8c867c")
+    global DENSITY_OF; DENSITY_OF = 720   # (its cloak alone is as big as a man: a file for a phone to fetch)
+    ct_begin(tex=640, steell="8c8e92", steeld="2c2d30", raw="5c1a19", rawd="260a0b", rawl="8a322d", rawp="c08472", pale="b08a80", paled="5e3a38", palel="d8bcae", ivoryk="6a5c4c", ivorykd="2a221c", ivorykl="b8a888", chain="55504a", chaind="1f1c1a", chainl="8c867c")
     RAW, PALE, PLATE, IRON, GOLD, CHAIN, STRAP, DARK, BONE = ct_mat(sh_raw()), ct_mat(ct_flesh("pale", blood=0.10, veins=0.9)), ct_mat(ct_plate(rust=0.05, wear=1.2)), ct_mat(ct_metal("steel")), ct_mat(ct_metal()), ct_mat(ct_metal("chain")), ct_mat(ct_strap), ct_mat(ct_dark), ct_mat(ct_bone())
     SH_SKULLS.clear(); SH_EYES.clear(); SKULL, EYE = ct_mat(sh_skullmat()), ct_mat(sh_eye())
     def pose(r):
@@ -83,7 +84,7 @@ def shadow_hunter():
         human.aim(r, "spine03", P(0.0, -0.02, 1.4)); human.aim(r, "neck01", P(0.02, -0.06, 1.60))
         human.reach(r, "L", P(0.40, -0.17, 1.43), P(0.58, -0.36, 1.45)); human.reach(r, "R", P(-0.31, 0.05, 1.14), P(-0.36, -0.12, 0.93))
     def thew(p, n, part): return p + n * (0.004 if part != "torso" else 0.007)
-    ct_man(pose, "male-young-maxmuscle-minweight", 7500, {"foot": RAW, "shin": PLATE, "thigh": PLATE, "torso": PLATE, "hand": RAW}, thew)
+    ct_man(pose, "male-young-maxmuscle-minweight", 3600, {"foot": RAW, "shin": PLATE, "thigh": PLATE, "torso": PLATE, "hand": RAW}, thew)
     J = JOINTS; G = GROUND; N = NECK; H = HIPS; TOE = {"L": _V((0.37, -1, 0)).normalized(), "R": _V((-0.48, -1, 0)).normalized()}
     module("Body")
     for s, x in (("L", 1), ("R", -1)):
@@ -141,8 +142,8 @@ def shadow_hunter():
         if h > 0.0125 and n.dot(PSX_LIGHT) > 0.35: return psx_lit(C["bared"].lerp(C["ironl"], 0.5), n, ao, metal=True, p=p)
         return base(p, n, ao, e)
     CAST = ct_mat(castmat); rows = []
-    for j in range(38):
-        z = Z0 + (Z1 - Z0) * j / 37; o = _V((0, N.y * 0.4, z)); m_ = 72; rg = [min(ct_reach(o, _V((math.sin(2 * math.pi * i / m_), -math.cos(2 * math.pi * i / m_), 0)), 0.21) or 0.17, 0.185) for i in range(m_)]
+    for j in range(31):
+        z = Z0 + (Z1 - Z0) * j / 30; o = _V((0, N.y * 0.4, z)); m_ = 60; rg = [min(ct_reach(o, _V((math.sin(2 * math.pi * i / m_), -math.cos(2 * math.pi * i / m_), 0)), 0.21) or 0.17, 0.185) for i in range(m_)]
         for _ in range(3): rg = [(rg[i - 1] + 2 * rg[i] + rg[(i + 1) % m_]) / 4 for i in range(m_)]
         rows.append([o + _V((math.sin(q), -math.cos(q), 0)) * (r_ + 0.006 + (cast(math.sin(q) * r_, z) if math.cos(q) > 0.05 else 0)) for r_, q in ((rg[i], 2 * math.pi * i / m_) for i in range(m_))])
     ct_loft(rows, CAST, "chest", sharp=80, worn=False)
@@ -159,13 +160,13 @@ def shadow_hunter():
             for i in range(n_):
                 q = math.radians((q0 + q1) / 2 + lean * j + ((i + 0.5 * (j % 2) - n_ / 2 + 0.25)) * 9); u = _V((math.sin(q), -math.cos(q), 0)); t = _V((math.cos(q), math.sin(q), 0)); z = top - 0.031 * j; o = u * (max(R(q, z), R(q, top)) + 0.030 + 0.0012 * j) + Z3 * z
                 scale(o, u, t, 0.0175, GOLD if _nz.noise(o * 23) < 0.32 else IRON, None)
-    scales(-62, 66, 5, H.z + 0.020, 0.45, 2.0); scales(-6, 52, 10, H.z + 0.020, 0.75, 0.5)
-    for i in range(17):   # the chains, in two depths, longest over the left leg
-        q = math.radians(-20 + 5.0 * i); r = max(R(q, H.z - 0.05), R(q, H.z - 0.15), 0.12) + 0.006 + 0.011 * (i % 2); u = _V((math.sin(q), -math.cos(q), 0)); z0 = H.z - 0.03; L_ = 0.50 + 0.09 * math.sin(i * 2.1) - 0.012 * abs(i - 9); ct_chain([u * r + Z3 * z0, u * (r + 0.035) + Z3 * (z0 - L_ * 0.5), u * (r + 0.045) + Z3 * (z0 - L_)], 0.0070, CHAIN, None)
+    scales(-62, 88, 5, H.z + 0.024, 0.45, 1.0); scales(-6, 52, 10, H.z + 0.020, 0.75, 0.5)
+    for i in range(14):   # the chains, in two depths, longest over the left leg
+        q = math.radians(-20 + 6.1 * i); r = max(R(q, H.z - 0.05), R(q, H.z - 0.15), 0.12) + 0.006 + 0.011 * (i % 2); u = _V((math.sin(q), -math.cos(q), 0)); z0 = H.z - 0.03; L_ = 0.50 + 0.09 * math.sin(i * 2.1) - 0.012 * abs(i - 7); ct_chain([u * r + Z3 * z0, u * (r + 0.035) + Z3 * (z0 - L_ * 0.5), u * (r + 0.045) + Z3 * (z0 - L_)], 0.0078, CHAIN, None)
     module("Accent")   # the seat colour: a cloth under the chains, before and behind
     for sg in (0, math.pi):
         def cloth(u, v, sg=sg):
-            q = sg + (0.20 if sg == 0 else 0) + (u - 0.5) * (1.45 - 0.55 * v); z = H.z + 0.02 - (0.62 - 0.16 * abs(2 * u - 1)) * v; r = max(R(q, H.z - 0.05), R(q, H.z - 0.15)) + 0.002 + 0.024 * v + 0.007 * math.sin(u * 22) * v
+            q = sg + (0.20 if sg == 0 else 0) + (u - 0.5) * (1.45 - 0.55 * v); z = H.z + 0.04 - (0.64 - 0.16 * abs(2 * u - 1)) * v; r = max(R(q, H.z - 0.05), R(q, H.z - 0.15)) + 0.002 + 0.024 * v + 0.007 * math.sin(u * 22) * v
             if v > 0.99: z += 0.07 * abs(_nz.noise(_V((u * 7, sg, 3))))
             return _V((math.sin(q) * r, -math.cos(q) * r, z))
         ct_sheet(cloth, 10, 8, "accentcloth", None, thick=0.007, inward=(0, 0, H.z - 0.3), sharp=60)
@@ -186,10 +187,10 @@ def shadow_hunter():
         for a_, r_, z, h in ((0.200, 0.03, -0.045, 0.115), (0.232, -0.06, -0.085, 0.085), (0.225, 0.095, -0.085, 0.090), (0.165, 0.10, -0.030, 0.075)): o = _V((x * a_, N.y + r_, N.z + z + (0.02 if x > 0 else 0))); ct_horn([o, o + _V((x * h * 0.5, r_ * 0.2, h * 0.45)), o + _V((x * h * 0.62, r_ * 0.3, h * 1.1))], 0.019, None, "chest", 6, 5, 3, colour="ivoryk")
     module("Helmet"); hc, X, U, F = ct_head()
     HD = [(-0.245, 0.088, 0.066, 0.100), (-0.225, 0.108, 0.094, 0.116), (-0.185, 0.120, 0.112, 0.120), (-0.150, 0.112, 0.116, 0.116), (-0.10, 0.099, 0.114, 0.111), (-0.045, 0.093, 0.115, 0.110), (0.010, 0.091, 0.115, 0.112), (0.060, 0.085, 0.108, 0.108), (0.105, 0.074, 0.092, 0.098), (0.145, 0.060, 0.070, 0.084), (0.180, 0.043, 0.044, 0.066), (0.205, 0.026, 0.020, 0.046), (0.218, 0.010, 0.002, 0.026)]
-    HL = ct_line([(a, b, c) for a, b, c, _ in HD], 3); HB = ct_line([(d, 0, 0) for *_, d in HD], 3); rings = []; NH = 56
+    HL = ct_line([(a, b, c) for a, b, c, _ in HD], 2); HB = ct_line([(d, 0, 0) for *_, d in HD], 2); rings = []; NH = 46
     def shut(s_, z):   # two lapels of skin drawn together over where a face would be: a ridge either side of a black slit
-        b_ = sstep((0.105 - z) / 0.10); w_ = 0.30 + 0.22 * sstep((-z - 0.02) / 0.13); g = lambda v, k: math.exp(-(v / k) ** 2)
-        return b_ * (0.020 * g(abs(s_) - w_, 0.17) + 0.012 * g(s_ - w_ * 0.5, 0.10) - 0.046 * g(s_ + 0.02, 0.105)) + 0.006 * g(abs(s_) - 0.86, 0.12) * sstep((0.02 - z) / 0.1)
+        b_ = sstep((0.062 - z) / 0.09); gap = 0.05 + 0.24 * sstep((0.02 - z) / 0.20); w_ = gap + 0.20; g = lambda v, k: math.exp(-(v / k) ** 2)
+        return b_ * (0.020 * g(abs(s_) - w_, 0.17) + 0.012 * g(s_ - w_ * 0.5, 0.10) - 0.050 * (1 - sstep((abs(s_ + 0.02) - gap * 0.55) / (gap * 0.7)))) + 0.006 * g(abs(s_) - 0.86, 0.12) * sstep((0.02 - z) / 0.1)
     for (z, w, f_), b_ in zip(HL, HB):
         rg = []
         for i in range(NH):
@@ -199,11 +200,13 @@ def shadow_hunter():
         rings.append(rg)
     def hoodmat(p, n, ao, e, base=ct_flesh("pale", blood=0.0, veins=0.7)):
         q = p - hc; s_, z = q.dot(X) / 0.092, q.dot(U)
-        if q.dot(F) > 0.02 and z < 0.085 and abs(s_ + 0.02) < 0.085 * sstep((0.10 - z) / 0.06): return CT_C["ink"] if abs(s_ + 0.02) < 0.05 else psx_lit(CT_C["rawd"], n, ao, p=p)
-        if q.dot(F) > 0.02 and z < 0.07 and abs(s_ + 0.02) < 0.17 and _nz.noise(p * 30) > -0.3: return psx_lit(CT_C["raw"].lerp(CT_C["paled"], 0.5), n, ao, p=p)
+        gap = 0.05 + 0.24 * sstep((0.02 - z) / 0.20); d_ = abs(s_ + 0.02) - gap * sstep((0.055 - z) / 0.05)
+        if q.dot(F) > 0.02 and z < 0.055:   # nothing is seen within; its lips are raw
+            if d_ < -0.02: return CT_C["ink"]
+            if d_ < 0.035 + 0.03 * _nz.noise(p * 40): return psx_lit(CT_C["raw"].lerp(CT_C["paled"], 0.4), n, ao, p=p)
         return base(p, n, ao, e)
     ct_loft(rings, ct_mat(hoodmat), "head", sharp=80, worn=False)
-    ct_cowl(_V((0, N.y + 0.002, N.z)), (hc - N) * 1.0, [(0.022, 0.118, 0.118, 0.027, 0.010), (0.056, 0.108, 0.110, 0.022, -0.012)], PALE)
+    ct_cowl(_V((0, N.y + 0.002, N.z)), (hc - N) * 1.0, [(0.022, 0.116, 0.104, 0.030, 0.010), (0.056, 0.106, 0.092, 0.025, -0.012)], PALE)
     # ---- the living cloak ----
     module("Robe"); g_ = lambda v, k: math.exp(-(v / k) ** 2)
     def cloak(u, v, off=0.0):   # u from its left edge round the back to its right one; the edges swing open below, so that its lining shows
@@ -217,14 +220,15 @@ def shadow_hunter():
     HIDEM = ct_mat(cloth_); ct_sheet(cloak, 46, 14, HIDEM, None, thick=0.020, inward=(0, N.y, N.z - 0.5), sharp=70, worn=False)
     for i in range(17):   # its folds, thick as gut, and what swells in them
         u0 = 0.05 + 0.90 * (i + 0.5) / 17; w = lambda k: _nz.noise(_V((i * 2.3, k * 0.9, 4.0))); K = 9; pts = [cloak(min(0.985, max(0.015, u0 + 0.045 * w(k))), 0.05 + 0.92 * k / K, 0.006) for k in range(K + 1)]
-        ct_tube(pts, [0.010] + [0.017 + 0.028 * max(0, w(k + 30) + 0.25) for k in range(1, K)] + [0.012], HIDEM, None, 7, 3)
+        ct_tube(pts, [0.010] + [0.017 + 0.028 * max(0, w(k + 30) + 0.25) for k in range(1, K)] + [0.012], HIDEM, None, 6, 2)
     for i in range(26):
         u0 = (0.09 + 0.618034 * i) % 0.92 + 0.04; v0 = 0.20 + 0.74 * ((0.37 + 0.754878 * i) % 1.0); o = cloak(u0, v0, 0.004); r_ = 0.030 + 0.042 * abs(_nz.noise(_V((i * 1.7, 3, 3)))); n_ = _V((o.x, o.y - N.y - 0.05, 0)).normalized()
-        ct_tube([o + Z3 * r_ * 2.2 - n_ * 0.012, o + n_ * r_ * 0.10 + Z3 * r_ * 0.9, o + n_ * r_ * 0.22 - Z3 * r_ * 0.4, o - Z3 * r_ * 1.9 - n_ * 0.012], [r_ * 0.35, r_ * 0.85, r_, r_ * 0.35], HIDEM, None, 9, 3)
+        if abs(u0 - 0.5) < 0.09 and v0 < 0.42: continue   # (the reliquary hangs there)
+        ct_tube([o + Z3 * r_ * 2.2 - n_ * 0.012, o + n_ * r_ * 0.10 + Z3 * r_ * 0.9, o + n_ * r_ * 0.22 - Z3 * r_ * 0.4, o - Z3 * r_ * 1.9 - n_ * 0.012], [r_ * 0.35, r_ * 0.85, r_, r_ * 0.35], HIDEM, None, 8, 2)
     for i, (ua, ub, va, vb) in enumerate(((0.01, 0.20, 0.36, 0.30), (0.02, 0.24, 0.47, 0.52), (0.01, 0.22, 0.60, 0.55), (0.02, 0.24, 0.70, 0.76), (0.01, 0.22, 0.83, 0.80), (0.03, 0.22, 0.92, 0.94), (0.99, 0.84, 0.42, 0.46), (0.99, 0.82, 0.58, 0.55), (0.98, 0.83, 0.70, 0.74), (0.99, 0.84, 0.86, 0.84))):   # coils of gut in its lining
         pts = []
         for k in range(8): t = k / 7; o = cloak(ua + (ub - ua) * t, va + (vb - va) * t + 0.022 * math.sin(k * 1.9 + i)); pts.append(o + _V((-o.x, N.y + 0.05 - o.y, 0)).normalized() * 0.012)
-        ct_tube(pts, [0.008] + [0.018 + 0.006 * math.sin(k * 2.3 + i) for k in range(1, 7)] + [0.008], RAW, None, 7, 3)
+        ct_tube(pts, [0.008] + [0.018 + 0.006 * math.sin(k * 2.3 + i) for k in range(1, 7)] + [0.008], RAW, None, 6, 2)
     for u0, sgn in ((0.0, 1), (1.0, -1)):   # its edges, rolled
         ct_tube([cloak(u0, 0.03 + 0.95 * k / 9, 0.004) for k in range(10)], [0.013 + 0.010 * abs(_nz.noise(_V((k * 1.1, u0 * 5, 1)))) for k in range(10)], RAW, None, 6, 3)
         for v0, hh in ((0.55, 0.10), (0.80, 0.13), (0.97, 0.11)): o = cloak(u0, v0); t = (cloak(abs(u0 - 0.03), v0) - o).normalized(); ct_tube([o + t * 0.02, o - t * hh * 0.5 + Z3 * -0.01, o - t * hh * 0.8 + Z3 * 0.03, o - t * hh * 0.7 + Z3 * 0.075], [0.022, 0.018, 0.012, 0.003], RAW, None, 6, 3)
@@ -232,11 +236,11 @@ def shadow_hunter():
         o = cloak(u0, v0); du = cloak(u0 + 0.02, v0) - cloak(u0 - 0.02, v0); dv = cloak(u0, v0 + 0.03) - cloak(u0, v0 - 0.03); n_ = du.cross(dv).normalized(); n_ = n_ if n_.dot(_V((-o.x, N.y - o.y, 0))) > 0 else -n_
         sh_set_eye(o + n_ * 0.018, (n_ + _V((0, -0.7, 0.1))).normalized(), r, EYE, RAW)
     # ---- the skull it carries on its back ----
-    c = cloak(0.5, 0.12); c.y += 0.030
-    ct_block(c + _V((0, -0.012, 0)), (0.150, 0.030, 0.190), DARK, "chest"); sh_skull(c + _V((0, 0.026, 0.005)), 0.054, _V((0, 1, -0.12)), SKULL, "chest", n=12)
-    for x in (-1, 1): ct_turned(c + _V((x * 0.078, 0.012, -0.10)), c + _V((x * 0.078, 0.012, 0.115)), [(0, 0.004), (0.004, 0.016), (0.02, 0.011), (0.10, 0.009), (0.18, 0.011), (0.195, 0.017), (0.215, 0.002)], GOLD, "chest", 8)
-    ct_tube([c + _V((-0.090, 0.012, 0.095)), c + _V((-0.045, 0.014, 0.125)), c + _V((0, 0.014, 0.165)), c + _V((0.045, 0.014, 0.125)), c + _V((0.090, 0.012, 0.095))], [0.010] * 5, GOLD, "chest", 6, 3); ct_tube([c + _V((-0.088, 0.012, -0.095)), c + _V((0.088, 0.012, -0.095))], [0.011, 0.011], GOLD, "chest", 6, 1)
-    for x in (-0.045, 0.0, 0.045): ct_chain([c + _V((x, 0.018, -0.10)), c + _V((x, 0.030, -0.19 - 0.03 * (x == 0)))], 0.0075, CHAIN, None)
+    c = cloak(0.5, 0.12); c.y += 0.034; lean = lambda x, y, z: c + _V((x, y - 0.30 * z, z))   # it leans as the cloak under it does
+    ct_block(lean(0, -0.020, 0), (0.150, 0.044, 0.190), DARK, "chest", ax=(_V((1, 0, 0)), _V((0, 1, 0.30)).normalized(), _V((0, -0.30, 1)).normalized())); sh_skull(lean(0, 0.026, 0.005), 0.054, _V((0, 1, -0.12)), SKULL, "chest", n=12)
+    for x in (-1, 1): ct_turned(lean(x * 0.078, 0.012, -0.10), lean(x * 0.078, 0.012, 0.115), [(0, 0.004), (0.004, 0.016), (0.02, 0.011), (0.10, 0.009), (0.18, 0.011), (0.195, 0.017), (0.215, 0.002)], GOLD, "chest", 8)
+    ct_tube([lean(-0.090, 0.012, 0.095), lean(-0.045, 0.014, 0.125), lean(0, 0.014, 0.165), lean(0.045, 0.014, 0.125), lean(0.090, 0.012, 0.095)], [0.010] * 5, GOLD, "chest", 6, 3); ct_tube([lean(-0.088, 0.012, -0.095), lean(0.088, 0.012, -0.095)], [0.011, 0.011], GOLD, "chest", 6, 1)
+    for x in (-0.045, 0.0, 0.045): ct_chain([lean(x, 0.018, -0.10), lean(x, 0.030, -0.19 - 0.03 * (x == 0))], 0.0075, CHAIN, None)
 
 
 COURT["shadow-hunter"] = shadow_hunter; RAGDOLL.update(COURT)

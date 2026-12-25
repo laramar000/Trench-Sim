@@ -132,7 +132,7 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   const melee = (): Held | null => (claws ? { ...hold(claws, claws, stand('claws'), { blow: 'claw', shot: 'cast' }) } : great[0] ? heavy(great[0]) : one[0] ? close(one[0], one[1] ?? null) : null);
 
   const [bow] = of(new Set(['bow'])), grown = !!ready.grown && arms.includes(ready.grown);
-  if (bow || grown) return load([hold(grown ? null : bow, one[0] ?? null, hands('bow', (WAYS.bow as Stance).hand[0], one[0] ? at(one[0]) : grown ? free : (WAYS.bow as Stance).hand[1]), { shot: 'arm', aim: 0, strike: 1, lob: 1, blow: one[0] ? BLOW[as(one[0])!] : 'claw' })], 0, 0);
+  if (bow || grown) return load([hold(grown ? null : bow, one[0] ?? null, hands('bow', (WAYS.bow as Stance).hand[0], one[0] ? at(one[0]) : grown ? free : (WAYS.bow as Stance).hand[1]), { shot: 'arm', bow: true, aim: 0, strike: 1, lob: 1, blow: one[0] ? BLOW[as(one[0])!] : 'claw' })], 0, 0);
   if (long) {
     const way = as(long) as 'sniper' | 'rifle' | 'hip' | 'tube', stabs: Carriage = { blow: 'stab', ...(way === 'hip' && { low: true }) };
     const gun = shield ? hold(shield, long, { ...hands('rifle', board), sculpted: false }, { ...guarded, ...stabs, shot: 'arm' })
