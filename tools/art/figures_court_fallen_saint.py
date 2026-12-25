@@ -2,12 +2,12 @@
 # with its parts at hand. No emblem, face or heraldry here is taken from anywhere.
 
 
-def cl_raw(tone="raw", tendon=0.5, wet=1.0):   # flayed muscle: strands along it, pale tendons, black between them
+def cl_raw(tone="raw", tendon=0.5, wet=1.0):   # flayed muscle: strands along it, pale tendons, black between them (little shade: an arm built in the lee of a shield is lifted out of it)
     def f(p, n, ao, e):
         C = CT_C; s = n.dot(PSX_LIGHT) + 0.1 * _nz.noise(p * 22); g = _nz.noise(_V((p.x * 30, p.y * 30, p.z * 6.5))); h = _nz.noise(_V((p.x * 44, p.y * 44, p.z * 9)) + _V((4, 1, 7)))
-        if abs(g) < 0.045 or ao < 0.36: return psx_lit(C[tone + "d"].lerp(C["ink"], 0.35), n, max(ao, 0.5), p=p)
-        if h > 0.62 - 0.22 * tendon: return psx_lit(C[tone + "p"] if s > 0.1 else C[tone + "l"], n, ao, metal=wet > 0.5 and s > 0.4, p=p)
-        return psx_lit(C[tone + "l"] if s > 0.55 else (C[tone] if s > -0.15 else C[tone + "d"]), n, max(ao, 0.5), metal=wet > 0.5 and s > 0.62, p=p)
+        if abs(g) < 0.045: return psx_lit(C[tone + "d"].lerp(C["ink"], 0.35), n, max(ao, 0.7), p=p)
+        if h > 0.62 - 0.22 * tendon: return psx_lit(C[tone + "p"] if s > 0.1 else C[tone + "l"], n, max(ao, 0.7), metal=wet > 0.5 and s > 0.4, p=p)
+        return psx_lit(C[tone + "l"] if s > 0.55 else (C[tone] if s > -0.15 else C[tone + "d"]), n, max(ao, 0.7), metal=wet > 0.5 and s > 0.62, p=p)
     return f
 
 
