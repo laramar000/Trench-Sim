@@ -143,7 +143,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
       for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) { p.copy(a).multiplyScalar(n - u - v).addScaledVector(b, u).addScaledVector(c, v).divideScalar(n); const k = key(p.x, p.y), g = grids[0]!, had = g.get(k); if (!had) g.set(k, [p.z, p.z]); else { had[0] = Math.min(had[0], p.z); had[1] = Math.max(had[1], p.z); } }
     }
   }
-  const q0 = V(), q1 = Q();
+  const q0 = V(), q1 = Q(), q2 = V();
   const within = (v: THREE.Vector3, room: number): boolean => {
     const r = room * metre, deep = (d: [number, number] | undefined, z: number) => !!d && z > d[0] && z < d[1] + r;
     q0.copy(v).sub(chest).applyQuaternion(q1.copy(chestQ).invert()).add(chestRest); if (deep(chestwards.get(key(q0.x, q0.y)), q0.z)) return true;
@@ -152,7 +152,9 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const buried = (i: Side, to: THREE.Vector3, pole: THREE.Vector3): number => {
     const a = arms[i], way = to.clone().sub(a.shoulder), d = Math.min(way.length(), (a.l1 + a.l2) * 0.999), dir = way.normalize(), side = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize(), x = (a.l1 * a.l1 - a.l2 * a.l2 + d * d) / (2 * d);
     const mid = a.shoulder.clone().addScaledVector(dir, x).addScaledVector(side, Math.sqrt(Math.max(0, a.l1 * a.l1 - x * x))), at = a.shoulder.clone().addScaledVector(dir, d);
-    return [0.55, 0.75].filter((k) => within(a.shoulder.clone().lerp(mid, k), 0.03)).length * 0.7 + [0, 0.2, 0.4, 0.6, 0.8, 1, 1.12].reduce((sum, k) => sum + (within(mid.clone().lerp(at, k), 0.035) ? (k < 0.7 ? 1 : 1.8) : 0), 0);
+    // (Its middle, and its skin on either side, over and under.)
+    const deep = (p: THREE.Vector3) => [[0, 0], [0.03, 0], [-0.03, 0], [0, 0.03], [0, -0.03]].reduce((n, [x, y]) => n + (within(q2.set(p.x + x * metre, p.y + y * metre, p.z), 0.03) ? 0.2 : 0), 0);
+    return [0.55, 0.75].reduce((sum, k) => sum + deep(a.shoulder.clone().lerp(mid, k)) * 0.7, 0) + [0, 0.2, 0.4, 0.6, 0.8, 1, 1.12].reduce((sum, k) => sum + deep(mid.clone().lerp(at, k)) * (k > 0.9 ? 1.4 : 1), 0);
   };
   // The elbow is down and out; where that would put the arm through the body it comes round to the front.
   const POLES = [[0.55, -0.8, -0.25], [0.8, -0.7, 0.1], [0.9, -0.5, 0.5], [0.7, -0.4, 0.9], [1, 0, 0.4], [1, -0.3, -0.3], [1, 0.25, 0]];
@@ -253,9 +255,10 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   // ---- the weapons ----
   const body = skins(made).find((m) => /Body/.test(partOf(m))) ?? skins(made)[0];
   // What the body is made of where things hang on it (the arms are not in the way).
+  const small: boolean[] = [];   // (of what hangs at its belt or is trimmed on it already)
   const solid = held.belt.length + held.back.length === 0 && !load.ready.keeps ? [] : skins(made).map((m) => {
     const at = m.geometry.getAttribute('position'), index = m.geometry.getIndex(), bone = m.geometry.getAttribute('skinIndex'), arm = m.skeleton.bones.map((b) => /arm|hand/.test(b.name)), count = index ? index.count : at.count, tris: THREE.Vector3[][] = [];
-    for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) tris.push(t.map((v) => V().fromBufferAttribute(at, v))); }
+    for (let i = 0; i < count; i += 3) { const t = [0, 1, 2].map((o) => (index ? index.getX(i + o) : i + o)); if (!t.some((v) => arm[bone.getX(v)])) { tris.push(t.map((v) => V().fromBufferAttribute(at, v))); small.push(/Hip|Accent/.test(partOf(m))); } }
     return tris;
   }).flat();
   const local = (model: string) => { const size = metre * sized(model), at = armoury.get(model)!.geometry.getAttribute('position'), step = Math.max(1, Math.floor(at.count / 260)), all: THREE.Vector3[] = []; for (let i = 0; i < at.count; i += step) all.push(V().fromBufferAttribute(at, i).multiplyScalar(size)); return all; };
@@ -288,7 +291,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
       let hidden = 0; const few = all.filter((_, i) => i % 6 === 0);
       for (const v of few) for (const y of [0.25, 0.9]) { ray.set(v, V(way.x, y, way.z).normalize()); ray.origin.addScaledVector(ray.direction, 0.03 * metre); if (solid.some(([a, b, c]) => ray.intersectTriangle(a, b, c, false, hit))) hidden++; }
       const crowded = few.filter((v) => hangs.some((h) => h.some((o) => o.distanceToSquared(v) < (0.045 * metre) ** 2))).length / few.length;
-      const cost = n * 0.12 + 1.5 * hidden / (few.length * 2) + 2 * crowded + (under.length === 0 ? 3 : Math.max(0, best.gap / metre - 0.03) * 6);
+      const cost = n * 0.12 + 1.5 * hidden / (few.length * 2) + 2 * crowded + (under.length === 0 ? 3 : Math.max(0, best.gap / metre - 0.015) * 12);
       if (!found || cost < found.cost) found = { cost, at: from, q: turned, all };
     }
     hangs.push(found!.all.filter((_, i) => i % 3 === 0));
@@ -296,16 +299,18 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   };
   /** A strap drawn tight round the body: over what stands out, across the hollows. centre, and the way of its plane (x across, y up). */
   const strap = (bone: string, name: string, centre: THREE.Vector3, x: THREE.Vector3, y: THREE.Vector3, most: number, wide: number): void => {
-    const leather = armoury.get('strap'); if (!leather) return;
+    const leather = armoury.get('strap'), worn = solid.filter((_, i) => !small[i]); if (!leather) return;   // (under a pouch or a bottle, not over it)
     const N = 40, ray = new THREE.Ray(), hit = V(), normal = x.clone().cross(y).normalize(), found: [number, number][] = [];
     for (let i = 0; i < N; i++) {
       const a = i / N * Math.PI * 2, dir = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)); let far = -1;
-      for (const o of [-0.4, 0.4]) { ray.set(centre.clone().addScaledVector(normal, o * wide), dir); for (const [p, q, r] of solid) if (ray.intersectTriangle(p, q, r, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < most) far = Math.max(far, d); } }
+      for (const o of [-0.4, 0.4]) { ray.set(centre.clone().addScaledVector(normal, o * wide), dir); for (const [p, q, r] of worn) if (ray.intersectTriangle(p, q, r, false, hit)) { const d = hit.distanceTo(ray.origin); if (d < most) far = Math.max(far, d); } }
       if (far > 0) { far += 0.007 * metre; found.push([Math.cos(a) * far, Math.sin(a) * far]); }
     }
-    if (found.length < 8) return;
+    // (What only sticks out, a wire or a pole, is passed under.)
+    const reach = (p: [number, number]) => Math.hypot(...p), kept = found.filter((p, i) => { const by = [-6, -5, -4, 4, 5, 6].map((o) => reach(found[(i + o + found.length) % found.length])).sort((a, b) => a - b); return reach(p) < by[3] * 1.3; });
+    if (kept.length < 8) return;
     // Its outline: the hull of those points.
-    const sorted = found.sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); };
+    const sorted = kept.sort((a, b) => a[0] - b[0] || a[1] - b[1]), half = (list: [number, number][]) => { const h: [number, number][] = []; for (const p of list) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } return h.slice(0, -1); };
     const ring = [...half(sorted), ...half([...sorted].reverse())], source = leather.geometry, P = source.getAttribute('position'), T = source.getAttribute('uv'), up = source.getAttribute('normal');
     // (Its leather: the broad face of the length of strap in the file.)
     const face = Array.from({ length: P.count }, (_, i) => i).filter((i) => up.getY(i) > 0.9), pick = (sx: number, sz: number) => face.reduce((a, b) => (P.getX(b) * sx * 5 + P.getZ(b) * sz > P.getX(a) * sx * 5 + P.getZ(a) * sz ? b : a)), uv = (i: number) => [T.getX(i), T.getY(i)], u00 = uv(pick(-1, -1)), u10 = uv(pick(1, -1)), u01 = uv(pick(-1, 1));

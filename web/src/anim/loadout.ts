@@ -159,7 +159,7 @@ const SMALL = new Set<Class>(['chain', 'knife', 'grenade']);
 export const sizeOf = (load: Load, model: string): number => {
   const c = KIT.get(model)!, r = load.ready, small = r.small ?? 1;
   // (A gun at the hip, for one that grips it as sculpted: its fore grip comes to where that hand is.)
-  return (r.big ?? 1) * (c === 'grenade' ? 1.2 : 1) * (c === 'pistol' ? small : SMALL.has(c) || (r.strong && model === 'submachine-gun') ? (1 + small) / 2 : c === 'hip' && r.stances?.hip?.sculpted ? 1.3 : 1);
+  return (r.big ?? 1) * (c === 'grenade' ? 1.2 : 1) * (c === 'pistol' ? small : SMALL.has(c) || (r.strong && model === 'submachine-gun') ? (1 + small) / 2 : c === 'hip' && r.stances?.hip?.sculpted ? 1.3 : c === 'rifle' && r.stances?.rifle?.sculpted ? 1.25 : 1);
 };
 
 /** Which of its holds a beat is done from, 'throw' for what it throws; null: whichever it is in. */
