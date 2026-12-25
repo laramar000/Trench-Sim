@@ -1,3 +1,4 @@
+import { PLATED } from './anim/plated';
 import * as THREE from 'three';
 
 // Skirts, robes and long coats. The files bind every point to its nearest leg, so a stride used to pull a robe apart between
@@ -52,7 +53,7 @@ export interface Cut {
 
 /** Finds the skirts of a figure and hangs them on the ring (null: it wears none). `first`: the ring's first bone number. */
 export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first: number): Cut | null {
-  if (name === 'barbed-wire-banshee' || name === 'assault-beast') return null;   // one hangs in the air as one piece, the other goes on all fours
+  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust') return null;   // one hangs in the air as one piece, the others go on all fours
   interface Part { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; rest: number[][] }
   const parts: Part[] = [];
   figure.traverse((o) => {
@@ -79,8 +80,14 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
       const body = /Body/.test(part) && low < 0.05 && high > legs.hip[0].y + 0.1;   // the man himself
       if (body && UNSEEN.has(name)) slim(g, w, piece, legs);
       // Cloth goes round both legs; a greave, a boot or a pouch is on one.
-      const cloth = !body && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
+      const cloth = !body && !(PLATED.has(name) && /Body/.test(part)) && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
       if (cloth) skirts.push(piece); else if (name === 'reliquary-walker' || !/Body/.test(part)) rest.push(piece);
+    }
+    // A stud on a strap that hangs, hangs with it.
+    const hanging = [...skirts];
+    if (PLATED.has(name)) for (const piece of w.pieces) {
+      if (piece.length > 24 || skirts.includes(piece) || /Body/.test(part)) continue;
+      if (hanging.some((k) => k.length > piece.length && k.some((n) => w.place[n].distanceToSquared(w.place[piece[0]]) < 0.04 * 0.04))) { skirts.push(piece); if (rest.includes(piece)) rest.splice(rest.indexOf(piece), 1); }
     }
     parts.push({ mesh, w, skirts, rest });
   });
