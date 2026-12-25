@@ -10213,6 +10213,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
 DENSITY = 900
+TEX_CAP = globals().get("TEX_CAP") or {}   # a module's largest sheet, where a figure sets one
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
@@ -10261,8 +10262,8 @@ for name, o in OBJS.items():
         for p_ in o.data.polygons:
             a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
         dense = size * math.sqrt(filled / area) / SCALE_DRAWN
-        if size == 64 or dense >= DENSITY * 0.97 or size >= 2048 or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
-        size = min(2048, math.ceil(size * DENSITY / dense / 128) * 128)
+        if size == 64 or dense >= DENSITY * 0.97 or size >= TEX_CAP.get(name, 2048) or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        size = min(TEX_CAP.get(name, 2048), math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn

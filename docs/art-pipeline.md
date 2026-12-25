@@ -274,6 +274,8 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - Painters are functions (`ct_plate`, `ct_flesh`, `ct_cloth` ...) that know how far the nearest hard edge is: worn edges and gilt borders.
 - The Fallen Saint's third arm rides its chest. The builder prints where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the
   other two hands do not hold goes in it.
+- The Hell Knight, redesigned from the owner's references, is in `figures_court_hell_knight.py`. Its cloak's chains are links of under 25 points in
+  `Robe` that name no bone, so they hang with the lining. `TEX_CAP` holds a module's texture down.
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn
