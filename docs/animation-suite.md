@@ -18,6 +18,7 @@ The scenes are in `web/dev/scenes.ts`. It needs `web/public` filled (`node web/s
 |---|---|
 | `sheet <folder>` | a contact sheet a motion: a row a figure, frames left to right |
 | `measure` | how far planted feet slide, how far soles sink, how far the mesh is pulled apart |
+| `kit` | arms and carried weapons that cannot be seen, or hang off the body (`--pairs`) |
 | `snap` | the worst jump of a joint between two frames (a pose that pops) |
 | `record <file>`, `compare <file>` | every bone at 30 frames a second, and the same again after a change |
 | `cost` | milliseconds a figure costs a frame |
