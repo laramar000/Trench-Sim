@@ -191,7 +191,9 @@ export class Mover {
       at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
       held[off].copy(held[lead]);
     }
-    if (shell) at[off].addScaledVector(ahead, clear(off, at[off]));
+    // (An arm that swings to throw goes its own way.)
+    const swung = b.two && this.throwing(p, off) ? 1 - clamp01(p.hand[off].p.length() / 0.12) : 1;
+    if (shell) at[off].addScaledVector(ahead, clear(off, at[off]) * swung);
     within(off);
     const limb = (a: number, e: number, h: number, from: THREE.Vector3, to: THREE.Vector3, base: THREE.Quaternion, item: THREE.Quaternion | null, itemAt: THREE.Vector3 | null): void => {
       const ra = R(a), re = R(e), rh = R(h), l1 = ra.distanceTo(re), l2 = re.distanceTo(rh);
@@ -210,8 +212,11 @@ export class Mover {
       const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
       // (A forearm that would lie in the body: its elbow goes out and forward.)
       if (shell && !fours) {
-        const i: Side = a === J.ShoulderL ? 0 : 1, mid = from.clone().addScaledVector(dir, x).addScaledVector(bend, y).lerp(to, 0.45), sunk = smooth(Math.max(0, deep(mid) - this.standing(i, true)) / (0.07 * this.arm[i]));
-        if (sunk > 0) { bend.lerp(V(i === 0 ? 0.9 : -0.9, -0.15, 0.45).applyQuaternion(base), sunk); bend.addScaledVector(dir, -bend.dot(dir)).normalize(); }
+        const i: Side = a === J.ShoulderL ? 0 : 1, mid = from.clone().addScaledVector(dir, x).addScaledVector(bend, y).lerp(to, 0.45), sunk = smooth(Math.max(0, deep(mid) - this.standing(i, true)) / (0.11 * this.arm[i])) * (i === off ? swung : 1);
+        if (sunk > 0) {   // (round the line from shoulder to hand, less the further round it would have to go: it never swaps sides)
+          const to = V(i === 0 ? 0.9 : -0.9, -0.15, 0.45).applyQuaternion(base), flat = to.addScaledVector(dir, -to.dot(dir)), by = Math.atan2(dir.dot(bend.clone().cross(flat)), bend.dot(flat));
+          bend.applyAxisAngle(dir, by * sunk * smooth((Math.PI - Math.abs(by)) / 1.4) * smooth(flat.length() / 0.4));
+        }
       }
       const elbow = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), end = from.clone().addScaledVector(dir, d);
       const upper = arc(re.clone().sub(ra).applyQuaternion(base), elbow.clone().sub(from)).multiply(base);
