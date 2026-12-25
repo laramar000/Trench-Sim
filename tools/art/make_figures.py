@@ -3864,13 +3864,30 @@ def stigmatic_nun():
                                 mitts="gauntlet", shape="female-young-averagemuscle-minweight")
     import random; rnd = random.Random(1917)
     toeless_feet()
+    for o_ in MODULES["Body"]:   # blunt toes: the hull of a bare foot ends in a spike
+        if not o_.name.startswith("boot"): continue
+        vs_ = o_.data.vertices; J_ = JOINTS["foot.L" if sum(v.co.x for v in vs_) > 0 else "foot.R"]
+        tip = max((v.co for v in vs_), key=lambda q: (q - J_).length).copy(); u_ = tip - J_; L_ = u_.length; u_.normalize()
+        for v in vs_:
+            t = (v.co - J_).dot(u_)
+            if t > 0.72 * L_: v.co -= u_ * (t - 0.72 * L_) * 0.75
+        o_.data.update()
     # the habit: long, falling to the feet, its hem dragged in the mud
     skirt = cloth_cone(0, 0, 0.98, 0.08, 0.15, 0.21, "habit", sy=0.85, ragged=0.03, rnd=rnd, tris=130, thick=0.01)
     hem = min(v.co.z for v in skirt.data.vertices)
-    # shoulder tabs in the seat colour, seen from above
-    for x in (-0.17, 0.17):
-        box((x, -0.02, 1.43), (0.09, 0.12, 0.012), "accentcloth", rot=(0, 0.35 if x > 0 else -0.35, 0))
-        box((x * 1.06, -0.075, 1.38), (0.085, 0.012, 0.1), "accentcloth")
+    bpy.context.view_layer.update()
+    for v in skirt.data.vertices:   # gathered in at the waist after it has hung: its top stood off the body like a tub's rim
+        if v.co.z > 0.86:
+            ax = Vector((0, 0, v.co.z)); q = v.co - ax; u_ = q.normalized(); t = min(1.0, (v.co.z - 0.86) / 0.1)
+            ok, at, *_ = bpy.data.objects["human"].ray_cast(ax + u_ * 0.24, -u_, distance=0.24)
+            if ok: v.co = ax + u_ * (q.length + (min(q.length, (at - ax).length + 0.008) - q.length) * t * t * (3 - 2 * t))
+    skirt.data.update()
+    for v in bpy.data.objects["human"].data.vertices:   # the legs under it are drawn in to the bone: thighs came through its flat facets
+        if not 0.2 < v.co.z < 0.92: continue
+        sd = "L" if v.co.x > 0 else "R"; H_, K_, F_ = (JOINTS[f"{b_}.{sd}"] for b_ in ("upperleg01", "lowerleg01", "foot"))
+        A_, B_ = (H_, K_) if v.co.z > K_.z else (K_, F_); at = A_.lerp(B_, min(1.0, max(0.0, (A_.z - v.co.z) / max(1e-4, A_.z - B_.z)))); at.z = v.co.z
+        v.co = v.co.lerp(at, 0.45 * min(1.0, (0.92 - v.co.z) / 0.1) * min(1.0, (v.co.z - 0.2) / 0.15))
+    bpy.data.objects["human"].data.update()
     module("Helmet")
     head_ = next(o for o in MODULES["Body"] if o.name.startswith("Sphere") and o.data.materials[0].name == "mannequin")
     MODULES["Body"].remove(head_); MODULES["Helmet"].append(head_)   # the masked head alone: its own texture, room for the mask
@@ -3891,11 +3908,41 @@ def stigmatic_nun():
     for i, q_ in enumerate(edge_pts): vkd.insert(q_, i)
     vkd.balance()
     fb = FACE_BOX; centre = fb["mid"] - fb["fwd"] * 0.06 - fb["up"] * 0.02   # about the middle of the head
+    # (2026-12-25, quality check) what is worn is laid on what it lies on: rays from outside find the surface, and each piece is a
+    # closed sheet or ring over it. The shoulder tabs lie over the veil (under it they came through as dark splinters), a belt
+    # covers the skirt's open top, and the book, the rosary and the scabbard hang from the belt against the habit.
+    bpy.context.view_layer.update(); human_ = bpy.data.objects["human"]
+    def skin(ax, a_, on, far=0.32):   # how far from the upright axis the outermost of `on` is, in the direction a_ (0 the front, +90 her left)
+        u_ = Vector((math.sin(math.radians(a_)), -math.cos(math.radians(a_)), 0)); best = 0.0
+        for ob in on:
+            ok, at, nn, *_ = ob.ray_cast(ax + u_ * far, -u_, distance=far)
+            if ok: best = max(best, (at - ax).length)
+        return best, u_
+    def solid(rows, m, thick, ring=False):   # rows of points over a surface, given thickness inward; ring: each row closes on itself, no inside
+        k_ = len(rows[0]); vs = [p for r_ in rows for p in r_]; n_ = len(rows); fs = []
+        for j in range(n_ - 1):
+            for i in range(k_ if ring else k_ - 1): i2 = (i + 1) % k_; fs.append((j * k_ + i, (j + 1) * k_ + i, (j + 1) * k_ + i2, j * k_ + i2))
+        me = bpy.data.meshes.new("worn"); me.from_pydata([tuple(p) for p in vs], [], fs); me.update()
+        o_ = bpy.data.objects.new("worn", me); scn.collection.objects.link(o_)
+        if thick: sol = o_.modifiers.new("sol", "SOLIDIFY"); sol.thickness = thick; sol.offset = -1.0
+        for p_ in me.polygons: p_.use_smooth = True
+        return add(o_, m)
+    for s_ in (1, -1):
+        rows = []
+        for q in range(5):
+            z_ = c.z - 0.19 - q * 0.042; ax = Vector((c.x, c.y + 0.01, z_)); row = []
+            for da in (-24, -8, 8, 24):
+                r_, u_ = skin(ax, s_ * 88 + da, (veil_, human_), 0.27)
+                row.append((max(r_, skin(ax, s_ * 88 + da - 8, (veil_, human_), 0.27)[0], skin(ax, s_ * 88 + da + 8, (veil_, human_), 0.27)[0]), u_, ax))
+            top_ = max(t_[0] for t_ in row)
+            rows.append([ax_ + u_ * (max(r_, top_ - 0.02) + 0.018) for r_, u_, ax_ in row])
+        solid(rows, "accentcloth", 0.012)
     module("Weapon")
     # pistol in the right fist: the grip through the fist, the barrel above it pointing along the raised forearm
     fr, d = FISTS["R"]; up_g = (Vector((0, 0, 1)) - d * d.z).normalized()
     bar(fr - up_g * 0.04, fr + up_g * 0.03, 0.016, "wood", sides=4)
-    bar(fr + up_g * 0.04 - d * 0.03, fr + up_g * 0.04 + d * 0.15, 0.014, "metal", sides=5)
+    bar(fr + up_g * 0.04 - d * 0.045, fr + up_g * 0.04 + d * 0.09, 0.02, "metal", sides=4)
+    bar(fr + up_g * 0.044 + d * 0.09, fr + up_g * 0.044 + d * 0.15, 0.011, "metal", sides=5)
     module("Weapon2")
     # a long blade held low, its point forward and up: a flat blade broad at the guard and tapering to a point, its back
     # edge sawn into teeth, blood dried on the steel; a crossguard, a wrapped grip and a round pommel
@@ -3920,26 +3967,56 @@ def stigmatic_nun():
     THORN = c + Vector((0, 0.01, -0.02))
     bpy.ops.mesh.primitive_torus_add(major_radius=0.109, minor_radius=0.007, major_segments=12, minor_segments=3, location=tuple(THORN))
     bpy.context.object.scale = (1, 1.1, 1); add(bpy.context.object, "iron")
+    for k_ in range(9):   # its thorns, leaning by turns up and down
+        a_ = 2 * math.pi * (k_ + 0.5) / 9; u_ = Vector((math.sin(a_), -math.cos(a_) * 1.1, 0)); t_ = Vector((math.cos(a_), math.sin(a_), 0))
+        p0 = THORN + u_ * 0.108; v_ = u_.normalized() * 0.8 + Vector((0, 0, 0.7 if k_ % 2 else -0.35)) + t_ * 0.35
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.008, radius2=0.0, depth=0.036, location=tuple(p0 + v_.normalized() * 0.014))
+        o_ = bpy.context.object; o_.rotation_mode = 'QUATERNION'; o_.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(v_); add(o_, "iron")
     module("Hip")
     skirt.data.update(); bpy.context.view_layer.update()
-    human_ = bpy.data.objects["human"]
+    N_ = 16; prof = []   # the belt: from the corset down over the skirt's open top, buckled in front
+    for z_, on, out in ((1.02, (human_,), 0.0), (1.016, (human_,), 0.011), (0.978, (skirt, human_), 0.012), (0.95, (skirt, human_), 0.015), (0.944, (skirt, human_), 0.0)):
+        ax = Vector((0, 0, z_)); rs = [(max(skin(ax + Vector((0, 0, h_)), 360 * (i + e_) / N_, on, 0.24)[0] for e_ in (-0.5, -0.25, 0, 0.25, 0.5) for h_ in ((0,) if z_ > 1 else (-0.012, 0, 0.012))), skin(ax, 360 * i / N_, on)[1]) for i in range(N_)]
+        rs = [(t_[0] or max(rs[i - 1][0], rs[(i + 1) % N_][0]), t_[1]) for i, t_ in enumerate(rs)]
+        prof.append([ax + u_ * (max(r_, (rs[i - 1][0] + rs[(i + 1) % N_][0]) / 2) + out) for i, (r_, u_) in enumerate(rs)])
+    M["nunbelt"] = mat("nunbelt", "2c2018", 0.3, 18); solid(prof, "nunbelt", 0.0, ring=True)
     def surf(o_, d_, out=0.012):   # the outermost point of the body or the habit seen from o_ along d_
         best = None
         for ob in (human_, skirt):
             ok, at, *_ = ob.ray_cast(o_, d_)
             if ok and (best is None or (at - o_).length < (best - o_).length): best = at
         return (best if best is not None else o_ + d_ * 0.9) - d_ * out
-    R0 = surf(Vector((0.055, -1.0, 0.97)), Vector((0, 1, 0)))                       # a rosary of bone beads down the front, a cross at its end
-    RX = surf(Vector((0.07, -1.0, 0.7)), Vector((0, 1, 0)), 0.018)
-    BEADS = [R0 + (RX - R0) * (k / 6) for k in range(6)]
-    for b0, b1 in zip(BEADS, BEADS[1:] + [RX + Vector((0, 0, 0.03))]): bar(b0, b1, 0.0085, "bone", sides=3)
-    bar(RX + Vector((0, 0, 0.03)), RX - Vector((0, 0, 0.045)), 0.0075, "bone", sides=4)
-    bar(RX - Vector((0.024, 0, 0.0)), RX + Vector((0.024, 0, 0.0)), 0.0075, "bone", sides=4)
-    BOOK = surf(Vector((1.0, 0.045, 0.85)), Vector((-1, 0, 0))) + Vector((0.016, 0, 0))   # a prayer book chained to the left hip
-    box(tuple(BOOK), (0.03, 0.065, 0.085), "leather")
-    bar(BOOK + Vector((0, 0, 0.043)), surf(Vector((1.0, 0.03, 0.99)), Vector((-1, 0, 0))), 0.004, "iron", sides=3)
-    SC0, SC1 = surf(Vector((1.0, 0.1, 0.93)), Vector((-1, 0, 0)), 0.03), surf(Vector((1.0, 0.16, 0.5)), Vector((-1, 0, 0)), 0.03)   # the blade's scabbard, behind it
-    bar(SC0, SC1, 0.016, "leather", sides=4)
+    RZ = [0.94 - 0.0235 * k for k in range(8)]   # a rosary of bone beads down the front between the tassets, a cross at its end
+    BEADS = [surf(Vector((0.0, -1.0, z_)), Vector((0, 1, 0)), 0.008) for z_ in RZ]; R0, RX = BEADS[0], BEADS[-1]
+    for b0, b1 in zip(BEADS, BEADS[1:]): bar(b0, b1, 0.0095, "bone", sides=4)
+    bar(RX + Vector((0, 0, 0.006)), RX - Vector((0, 0.002, 0.05)), 0.0095, "bone", sides=4)
+    bar(RX - Vector((0.028, 0.003, 0.012)), RX + Vector((0.028, -0.003, -0.012)), 0.0095, "bone", sides=4)
+    def lie(a0, a1, z0, long_, tries, tips=range(-24, 25, 4)):   # where a straight thing `long_` long lies closest along the skirt, hung at z0: (gap, top, end, outward)
+        best = None
+        for q in range(tries + 1):
+            a_ = a0 + (a1 - a0) * q / tries
+            for tip in tips:
+                P_ = []
+                for t in range(7):
+                    ax = Vector((0, 0, z0 - long_ * t / 6)); r_, u_ = skin(ax, a_ + tip * t / 6, (skirt,), 0.4); P_.append(ax + u_ * r_)
+                n_ = (P_[0] + P_[-1]) / 2; n_ = Vector((n_.x, n_.y, 0)).normalized(); d_ = [p.dot(n_) for p in P_]
+                m_, b_ = (d_[-1] - d_[0]) / 6, d_[0]
+                for lean in range(-6, 7):   # any lean: the line outside every point, its worst gap least
+                    g_ = m_ + lean * 0.002; up_ = max(d - (b_ + g_ * t) for t, d in enumerate(d_)); gap = max(b_ + g_ * t + up_ - d for t, d in enumerate(d_))
+                    if best is None or gap < best[0]:
+                        A_, B_ = P_[0] + n_ * up_, P_[-1] + n_ * (b_ + g_ * 6 + up_ - d_[-1]); best = (gap, A_, B_, n_)
+        return best
+    gap, SC0, SC1, sn = lie(112, 150, 0.90, 0.36, 8)   # the blade's scabbard, behind the left hip
+    SC0 = SC0 + sn * 0.010; SC1 = SC1 + sn * 0.010; print("NUN scabbard gap", round(gap, 4))
+    bar(SC0, SC1, 0.018, "leather", sides=4)
+    def strap(z_, p_):   # a hanger from the belt to what hangs on it
+        ax = Vector((0, 0, z_)); a_ = math.degrees(math.atan2(p_.x, -p_.y)); r_, u_ = skin(ax, a_, (skirt,), 0.4); return ax + u_ * (r_ + 0.008)
+    bar(strap(0.95, SC0), SC0 + (SC1 - SC0) * 0.06, 0.009, "nunbelt", sides=4)
+    gap, B0, B1, bn = lie(76, 94, 0.893, 0.085, 4, (0,)); BOOK = (B0 + B1) / 2 + bn * 0.013; bu = (B0 - B1).normalized(); bs = bu.cross(bn).normalized()   # a prayer book on the left hip, flat on the habit
+    from mathutils import Matrix
+    o_ = box((0, 0, 0), (0.032, 0.066, 0.088), "leather"); o_.rotation_mode = 'QUATERNION'
+    bn = bs.cross(bu).normalized() * (1 if bs.cross(bu).dot(bn) > 0 else -1); o_.rotation_quaternion = Matrix((bn, bu.cross(bn), bu)).transposed().to_quaternion(); o_.location = BOOK
+    print("NUN book gap", round(gap, 4)); bar(strap(0.95, BOOK), BOOK + bu * 0.042, 0.008, "nunbelt", sides=4)
     module("Body")
 
     # ---- the paint ----
@@ -3952,7 +4029,7 @@ def stigmatic_nun():
     def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
     def blood(p, dense=0.0):   # coherent blots and runs dripping down from them (detail pass 2026-11-10: no single-texel spray)
         if _nz.noise(p * 12) > 0.6 - dense: return C["bloodd"] if _nz.noise(p * 30) > 0.35 else C["blood"]
-        if _nz.noise(Vector((p.x * 30, p.y * 30, 0))) > 0.6 and _nz.noise(Vector((p.x * 12, p.y * 12, p.z * 3.5))) > 0.42 - dense: return C["blood"]
+        if _nz.noise(Vector((p.x * 22, p.y * 22, 0))) > 0.52 and _nz.noise(Vector((p.x * 12, p.y * 12, p.z * 3.5))) > 0.42 - dense: return C["blood"]
         return None
     def dot(p, pts, r=0.0065): return psx_dot(p, pts, C, r)
     def detail(base, p, n, ao):   # detail pass (2026-11-10): the new kit (None: not one of these)
@@ -3970,20 +4047,28 @@ def stigmatic_nun():
             if p.y > c.y + 0.02 and abs(p.x - c.x) < 0.006: return C["habitd"]
             b_ = blood(p * 0.9)
             if b_ is not None: return b_
-            return lit(C["habitl"] if s_ > 0.62 else C["habit"], n, ao, p=p)
+            f = (math.degrees(math.atan2(p.x - c.x, p.y - c.y)) / 27.0 + 0.3 * _nz.noise(p * 5)) % 1.0
+            if f < 0.2 and p.z < c.z - 0.1: return lit(C["habitd"].lerp(C["habit"], 0.4), n, ao, p=p)
+            return lit(C["habitl"] if s_ > 0.62 or 0.2 < f < 0.34 else C["habit"], n, ao, p=p)
         if base == "bone":   # the rosary: beads with ink between, the cross
-            t = (p - R0).dot((RX - R0).normalized()) / (RX - R0).length
-            if (p - RX).length > 0.05 and (t * 6) % 1.0 < 0.14: return C["ink"]
+            t = (R0.z - p.z) / (R0.z - RX.z)
+            if t < 0.99 and (t * 7) % 1.0 < 0.34: return C["ink"]
             return C["bone"] if s_ > 0.3 else C["boned"]
         if base == "leather" and (p - BOOK).length < 0.08:   # the prayer book: a gilt-edged leather cover, a clasp, a cross on it
-            q = p - BOOK
-            if abs(n.x) > 0.6:
+            q = p - BOOK; q = Vector((q.dot(bn), q.dot(bu.cross(bn)), q.dot(bu)))
+            if n.dot(bn) > 0.6:
                 if abs(q.y) > 0.026 or abs(q.z) > 0.036: return C["ink"]
                 if abs(q.y) > 0.02 or abs(q.z) > 0.03: return C["brass"]
-                if (abs(q.y) < 0.004 and abs(q.z) < 0.022) or (abs(q.z - 0.008) < 0.004 and abs(q.y) < 0.013): return C["brassl"]
+                if (abs(q.y) < 0.005 and abs(q.z) < 0.023) or (abs(q.z - 0.008) < 0.005 and abs(q.y) < 0.014): return C["brassl"]
                 return lit(C["leather"], n, ao, p=p)
             if abs(q.x) < 0.011 and n.y < 0.5: return C["habitl"] if (q.x * 400) % 1.0 < 0.5 else C["habitd"]   # the page edges
             return lit(C["leatherl"] if s_ > 0.5 else C["leather"], n, ao, p=p)
+        if base == "nunbelt":   # the belt: a dark edge above and below, a brass buckle in front; the hangers from it
+            if p.z > 0.936 and p.to_2d().length > 0.05 and p.y < 0 and abs(p.x) < 0.036:
+                if abs(p.x) > 0.027 or not 0.957 < p.z < 1.01: return C["ink"]
+                return C["dark"] if abs(p.x) < 0.013 and 0.970 < p.z < 0.997 else C["brassl"] if s_ > 0.2 else C["brass"]
+            if p.z > 1.013 or 0.94 < p.z < 0.955: return C["ink"]
+            return lit(C["leather"].lerp(C["ink"], 0.3), n, max(ao, 0.8), p=p)
         if base == "leather" and segd(p, SC0, SC1)[0] < 0.03:   # the scabbard: a brass throat and chape
             t = segd(p, SC0, SC1)[1]
             if t < 0.08 or t > 0.93: return C["brassl"] if s_ > 0.4 else C["brass"]
@@ -4005,7 +4090,7 @@ def stigmatic_nun():
             if (abs(a) < 0.0055 and -0.066 < uu < 0.066) or (abs(uu - 0.03) < 0.0055 and abs(a) < 0.041): return C["dark"]   # the slit
             if (abs(a) < 0.0085 and -0.069 < uu < 0.069) or (abs(uu - 0.03) < 0.0085 and abs(a) < 0.044): return C["boned"]
             for tx_ in (-0.03, 0.03):   # blood tears from the cross's arms
-                if abs(a - tx_ - math.sin(uu * 90) * 0.002) < 0.003 and -0.012 + abs(tx_) * 0.3 < uu < 0.024: return C["blood"]
+                if abs(a - tx_ - math.sin(uu * 90) * 0.002) < 0.005 and -0.012 + abs(tx_) * 0.3 < uu < 0.024: return C["blood"]
             return lit(C["bone"] if n.dot(PSX_LIGHT) < 0.75 else C["habitl"], n, ao, p=p)
         if base == "gauntlet":   # plate gauntlets, red with blood: knuckle lames, a flared cuff
             s = "L" if (p - FISTS["L"][0]).length < (p - FISTS["R"][0]).length else "R"; fc, fd = FISTS[s]
@@ -4025,8 +4110,12 @@ def stigmatic_nun():
         side_, along, ad = psx_arm(p)
         on_arm = ad < 0.07 and (abs(x) > 0.15 or y < -0.15 or z > 1.41) and 1.0 < z < 1.6
         hq = p - c
+        if y < 0 and abs(x) < 0.02 and 1.153 < z < NECK.z + 0.005 and hq.z < -0.2:   # the strap up to the throat, its brass buckle
+            if abs(x) > 0.0125: return C["ink"]
+            if abs(z - 1.27) < 0.02: return C["brassl"] if abs(z - 1.27) < 0.012 else C["ink"]
+            return lit(C["leatherl"] if abs(x) < 0.004 else C["leather"], n, ao, p=p)
         if z > NECK.z + 0.02 or hq.to_2d().length < 0.13 and z > NECK.z - 0.1:   # the hood and veil: the blood cross on the crown
-            if hq.y < -0.04 and ((abs(hq.x) < 0.0075 and -0.005 < hq.z < 0.06) or (abs(hq.x) < 0.024 and abs(hq.z - 0.036) < 0.007)): return C["blood"]
+            if hq.y < -0.012 and ((abs(hq.x) < 0.009 and -0.008 < hq.z < 0.048) or (abs(hq.x) < 0.03 and abs(hq.z - 0.026) < 0.0075)): return C["blood"]
             return lit(C["habitl"] if n.dot(PSX_LIGHT) > 0.62 else C["habit"], n, ao, p=p)
         if on_arm:   # sleeves: wide cuffs, blood thickest at the forearm
             if along > 1.68:
@@ -4042,7 +4131,7 @@ def stigmatic_nun():
         front = y < 0
         if 1.0 < z < 1.16 and not on_arm:   # the plate corset: lames, rivets at the sides
             if z < 1.007 or z > 1.153: return C["ink"]
-            r_ = dot(p, [Vector((sx * 0.1, y, rz)) for sx in (-1, 1) for rz in (1.03, 1.08, 1.13)] if front else [])
+            r_ = dot(p, [Vector((sx * 0.1, y, rz)) for sx in (-1, 1) for rz in (1.045, 1.085, 1.135)] if front else [], 0.009)
             if r_ is not None: return r_
             if not front and abs(x) < 0.03:   # laced up the back: eyelet edges, leather rungs between
                 if abs(x) > 0.022: return C["ink"] if abs(x) > 0.026 else lit(C["platel"], n, ao, metal=True, p=p)
@@ -4051,25 +4140,22 @@ def stigmatic_nun():
                 if abs(z - L_) < 0.0045: return C["ink"]
                 if 0 < L_ - z < 0.012: return lit(C["plated"], n, ao, metal=True, p=p)
             return lit(C["platel"] if n.dot(PSX_LIGHT) > 0.55 else C["plate"], n, ao, metal=True, p=p)
-        if front and abs(x) < 0.014 and 1.16 < z < NECK.z:   # the strap up to the throat, its brass buckle
-            if abs(x) > 0.01: return C["ink"]
-            if abs(z - 1.3) < 0.015: return C["brassl"] if abs(z - 1.3) < 0.01 else C["ink"]
-            return lit(C["leatherl"] if abs(x) < 0.003 else C["leather"], n, ao, p=p)
         if z < 1.0:   # the skirt: tassets over the front, the medical case on the right hip
+            ao = max(ao, 0.6)   # its deep folds bake as black splinters
             if front:
                 for tx_ in (-0.09, 0.09):
-                    for z0, z1 in ((0.84, 0.965), (0.72, 0.85)):
+                    for z0, z1 in ((0.815, 0.945), (0.695, 0.82)):
                         if abs(x - tx_) < 0.052 and z0 < z < z1:
                             if abs(x - tx_) > 0.046 or z < z0 + 0.006 or z > z1 - 0.004: return C["ink"]
-                            r_ = dot(p, [Vector((tx_ + sx * 0.032, y, z1 - 0.018)) for sx in (-1, 1)], 0.006)
+                            r_ = dot(p, [Vector((tx_ + sx * 0.032, y, z1 - 0.018)) for sx in (-1, 1)], 0.009)
                             if r_ is not None: return r_
                             c_ = C["platel"] if z > z1 - 0.022 else (C["plated"] if z < z0 + 0.02 else C["plate"])
-                            return lit(c_, n, ao, metal=True, grime=0.2, p=p)
-            if x < -0.12 and n.x < -0.3 and -0.08 < y < 0.08 and 0.815 < z < 0.945:
-                if abs(y) > 0.074 or z < 0.821 or z > 0.94: return C["ink"]
-                if abs(z - 0.905) < 0.003: return C["ink"]
-                if abs(y) < 0.016 and abs(z - 0.888) < 0.012: return C["metall"]
-                return lit(C["leatherl"] if z > 0.905 else C["leather"], n, ao, p=p)
+                            return lit(c_, n, max(ao, 0.8), metal=True, p=p)
+            if x < -0.12 and n.x < -0.3 and -0.08 < y < 0.08 and 0.79 < z < 0.925:
+                if abs(y) > 0.074 or z < 0.798 or z > 0.917: return C["ink"]
+                if abs(z - 0.882) < 0.005: return C["ink"]
+                if abs(y) < 0.016 and abs(z - 0.862) < 0.014: return C["metall"]
+                return lit(C["leatherl"] if z > 0.882 else C["leatherl"].lerp(C["leather"], 0.5), n, max(ao, 0.8), p=p)
             if z < hem + 0.01: return C["ink"]
             a = math.degrees(math.atan2(x, -y))
             if z < hem + 0.05 + 0.025 * _nz.noise(Vector((a * 0.08, 0, 0))): return lit(C["habitd"].lerp(C["mud"], 0.6), n, ao, p=p)   # the hem dragged in the mud

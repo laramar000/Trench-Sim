@@ -99,7 +99,7 @@ public class UnitFiguresTests
     // and 256 px, the owner's exception, 2026-11-03) is drawn 2.4" tall, so 1.1 is 2.2" on its 60 mm (2.36") base; the
     // Sanctified Giant (5,200, the owner allows larger units more) is drawn 1.6", so 1.1 is 1.47" on its 40 mm (1.57") base.
     // Painted figures (PSX look, clothes painted on a 256 px body texture, 2026-11-10) take their own count rounded up to
-    // the next 100 (after the detail pass, 2026-11-10, up to ~25% more each): the Trench Pilgrim 1,300, Stigmatic Nun 1,400,
+    // the next 100 (after the detail pass, 2026-11-10, up to ~25% more each): the Trench Pilgrim 1,300, Stigmatic Nun 1,700 (belt, shoulder tabs and thorns, 2026-12-25),
     // Ecclesiastic Prisoner 1,600, Combat Engineer 3,300 (class A, its pauldrons, pack and kit solid), Yeoman 1,500, Shock
     // Trooper 2,000, Lieutenant 2,900 (class B, its sallet, shield and long coat stay solid), Blind Marksman 2,300 (class B,
     // kneeling, drawn 1.25" with the rifle upright above him), Trench Cleric 2,000 (class B, drawn 1.65" with the cross
@@ -145,7 +145,7 @@ public class UnitFiguresTests
     {
         { "units/rifleman.glb", 1900, 2048, 0.9f }, { "units/skirmisher.glb", 1600, 2048, 0.9f }, { "units/shield.glb", 7000, 2048, 0.9f },
         { "units/standard.glb", 2000, 2048, 0.9f }, { "units/trench-pilgrim.glb", 1300, 2048, 0.9f },
-        { "units/stigmatic-nun.glb", 1400, 2048, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1800, 2048, 0.9f },
+        { "units/stigmatic-nun.glb", 1700, 2048, 0.9f }, { "units/ecclesiastic-prisoner.glb", 1800, 2048, 0.9f },
         { "units/war-prophet.glb", 5900, 2048, 0.9f }, { "units/castigator.glb", 4500, 2048, 0.9f },
         { "units/reliquary-walker.glb", 7600, 2048, 1.1f }, { "units/sanctified-giant.glb", 4900, 2048, 1.1f },
         { "units/yeoman.glb", 3000, 2048, 0.9f }, { "units/shock-trooper.glb", 6400, 2048, 0.9f },
