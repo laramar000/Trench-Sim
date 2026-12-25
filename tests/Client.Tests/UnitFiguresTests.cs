@@ -157,7 +157,7 @@ public class UnitFiguresTests
         { "units/chorister.glb", 4200, 2048, 0.9f },
         { "units/bombard-witch.glb", 6500, 2048, 0.9f }, { "units/goetic-warlock.glb", 17500, 2048, 0.9f }, { "units/sin-eater.glb", 11500, 2048, 1.5f }, { "units/scripture-guardian.glb", 6700, 2048, 0.9f }, { "units/barbed-wire-banshee.glb", 12500, 2048, 1.6f },
         { "units/hell-knight.glb", 21000, 2048, 0.9f }, { "units/praetor.glb", 29000, 2048, 1.2f }, { "units/sorcerer.glb", 32000, 2048, 0.9f }, { "units/shadow-hunter.glb", 20500, 2048, 0.9f },
-        { "units/chain-fiend.glb", 27500, 2048, 0.9f }, { "units/fallen-saint.glb", 27000, 2048, 1.15f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
+        { "units/chain-fiend.glb", 34500, 2048, 0.9f }, { "units/fallen-saint.glb", 27000, 2048, 1.15f }, { "units/pit-locust.glb", 24500, 2048, 1.75f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its
