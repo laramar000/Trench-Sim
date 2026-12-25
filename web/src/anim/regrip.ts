@@ -94,7 +94,9 @@ function hooded(figure: THREE.Object3D, name: string, neck: number, metre: numbe
 export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: Map<string, THREE.Mesh>): THREE.Group {
   const { file } = load, held = load.holds[hold], { stance } = held, own = !load.ready.bare;   // own: it stands as its file has it
   const metre = 0.7 * (load.ready.big ?? 1) * (root.userData.box as { sizeY: number }).sizeY / load.height;   // a man is drawn 0.7 inches to the metre
-  const from = bare(root, load.ready), made = bare(root, load.ready) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
+  // (What is in its left hand goes when that hand holds something.)
+  const { palm } = load.ready, ready: Ready = palm && (held.held[0] || held.carriage.two) ? { ...load.ready, drops: (part, c) => palm.test(part) || !!load.ready.drops?.(part, c) } : load.ready;
+  const from = bare(root, ready), made = bare(root, ready) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
@@ -124,7 +126,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const twist = (k: number): void => { chestQ.copy(turn(stance.chest[0], stance.chest[1] * k, stance.chest[2])); for (const a of arms) a.shoulder.copy(byChest(R(a.s))); };
   twist(1); let twisted = 1;
   const spot = (i: Side, g: { at: number[] }) => arms[i].shoulder.clone().add(V(g.at[0] * out(i), g.at[1], g.at[2]).multiplyScalar(arms[i].l1 + arms[i].l2));
-  const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
+  const facing = (way: number[], i: Side, flat = false) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = flat ? V(out(i), 0, 0) : Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
   const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string; size?: THREE.Vector3; /** (Of a holster: where what it holds hangs.) */ with?: THREE.Vector3 }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
   const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
@@ -133,7 +135,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const g = stance.hand[i], model = held.held[i];
     if (!g) continue;
     const own = stance.sculpted ? arms.map((a) => byChest(a.fist)) : null, line = own && own[0].clone().sub(own[1]).normalize();
-    const at = fists[i] = own ? own[1] : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
+    const at = fists[i] = own ? own[1] : g.still ? byChest(arms[i].fist) : spot(i, g), q = line ? facing([-line.x, line.y, line.z], 1) : facing(g.way, i, g.still), fore = g.fore && model ? armoury.get(model)?.userData.off as Three | undefined : undefined;
     if (model) placed.push({ model, bone: i === 0 ? 'hand.L' : 'hand.R', at: fore ? at.clone().sub(V(...fore).multiplyScalar(metre * sized(model!)).applyQuaternion(q)) : at, q, name: KIND(model) === 'shield' ? 'Shield' : placed.some((w) => w.name === 'Weapon') ? 'Weapon2' : 'Weapon' });
   }
   const more = load.ready.third;
@@ -200,6 +202,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const headQ = chestQ.clone().multiply(turn(stance.head[0], stance.head[1] * twisted, stance.head[2])), neck = byChest(R(J.Neck));
   rig.put(J.Neck, headQ, neck); rig.put(J.HeadTop, headQ, R(J.HeadTop).sub(R(J.Neck)).applyQuaternion(headQ).add(neck));
   for (const i of [0, 1] as Side[]) {
+    if (stance.hand[i]?.still) { for (const j of [arms[i].s, arms[i].e, arms[i].h]) rig.put(j, chestQ, byChest(R(j))); continue; }
     const a = arms[i], { lower, at, mid } = limb(a.s, a.e, a.shoulder, reaches(i), a.l1, a.l2, bend[i].v, chestQ, a.fist);
     rig.put(a.h, lower, at.clone().addScaledVector(at.clone().sub(mid).normalize(), FIST * metre));
   }

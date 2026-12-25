@@ -10155,6 +10155,7 @@ def pilgrim():
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
+exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
 {**COURT, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
@@ -10247,14 +10248,15 @@ for name, o in OBJS.items():
             HEM.balance()
         bpy.ops.object.mode_set(mode='EDIT')
     # packed tight (2026-11-12): the default packing left half the texture empty, so painted lines fell under a texel
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.03)
+    bpy.ops.uv.smart_project(angle_limit=math.radians(globals().get("UV_ANGLE", 60)), island_margin=0.03)
     # The sheet's size follows what it covers (2026-12-23): at least DENSITY texels to an inch of the figure as drawn, so a
     # sleeve is as crisp as a buckle (before, one size a module: from 200 to 6,000 texels an inch); never under the old size.
     area = sum(p_.area for p_ in o.data.polygons) or 1e-9
+    # (a figure's own say on its largest sheets)
+    most = globals().get("TEX_CAP", {}).get(name) or globals().get("TEX_MOST", {}).get(name) or (TEX_SIZES or {}).get("most", {}).get(name, 2048)
     size = 64 if os.environ.get("FIG_FAST") else (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)
-    if size > 64 and tris(o) > 2500: size = max(size, 1024)
+    if size > 64 and tris(o) > 2500: size = max(size, min(globals().get("TEX_MOST", {}).get(name, 2048), 1024))
     if os.environ.get("FIG_DRAFT"): size = 512   # a quick look, painted
-    most_ = (TEX_SIZES or {}).get("most", {}).get(name, 2048)   # (a module may ask for less)
     for try_ in range(4):
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.pack_islands(rotate=True, margin_method='FRACTION', margin=6 / size, shape_method='CONCAVE')
@@ -10263,8 +10265,8 @@ for name, o in OBJS.items():
         for p_ in o.data.polygons:
             a_, b_, c_ = [uv_[l_].uv for l_ in p_.loop_indices][:3]; filled += abs((b_ - a_).cross(c_ - a_)) / 2
         dense = size * math.sqrt(filled / area) / SCALE_DRAWN
-        if size == 64 or dense >= DENSITY * 0.97 or size >= most_ or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
-        size = min(most_, math.ceil(size * DENSITY / dense / 128) * 128)
+        if size == 64 or dense >= DENSITY * 0.97 or size >= most or os.environ.get("FIG_DRAFT"): print(f"TEXTURE {role} {name} {size} px, {dense:.0f} texels an inch", flush=True); break
+        size = min(most, math.ceil(size * DENSITY / dense / 128) * 128)
     img = bpy.data.images.new(f"{role}-{name}", size, size, alpha=True); img.generated_color = (0, 0, 0, 0)   # alpha 0 marks unbaked texels
     for m in o.data.materials:
         tn = m.node_tree.nodes.new("ShaderNodeTexImage"); tn.image = img; m.node_tree.nodes.active = tn

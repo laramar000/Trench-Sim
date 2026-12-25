@@ -277,6 +277,9 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the other two hands do not hold goes in it.
 - The Shadow Hunter's left arm is its bow (`figures_court_shadow_hunter.py`): the file's own `Weapon` part, arrow and all. `grown` in `READY` says so: the page
   gives it no other bow, binds that part to the hand so that it aims, shoots from the arrow's point, and never lets it fall. Its height in the catalogue is to the bow's tip.
+- The Praetor (rebuilt from the owner's pictures) is `figures_court_praetor.py`, which takes the place of the first one in `COURT`. Its wings are tubes
+  and sheets melted into one body of flesh (`pr_fused`). The flame in its left hand is a part of its own that the page takes away when that hand is
+  needed (`palm` in `READY`); `cups` and `raises` keep its arms as sculpted, and `own` gives it its own sword (`make_weapons.py praetor`).
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn
