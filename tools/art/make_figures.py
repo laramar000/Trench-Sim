@@ -295,6 +295,8 @@ WEAPON_PER_VERTEX = {"goetic-warlock"}   # a figure whose Weapon module is its o
 GROUND = 0.0   # how far legs() raised the ground to the feet (the pelvis stays where the painters expect it)
 TWIST = 0.0
 LOOK = 0.0
+TEX_MOST = {}   # a figure's own ceiling for a module's texture (2,048 px unless said)
+TEX_CAP = {}    # the same, without lifting its floor of 1,024 px
 WARP = None   # a figure's own warp(module name, point) -> point of the finished, painted figure, before TWIST and LOOK
 HIPS = None; HEAD_AXIS = None
 def sstep(t): t = max(0.0, min(1.0, t)); return t * t * (3 - 2 * t)
@@ -10253,9 +10255,9 @@ for name, o in OBJS.items():
     # sleeve is as crisp as a buckle (before, one size a module: from 200 to 6,000 texels an inch); never under the old size.
     area = sum(p_.area for p_ in o.data.polygons) or 1e-9
     # (a figure's own say on its largest sheets)
-    most = globals().get("TEX_CAP", {}).get(name) or globals().get("TEX_MOST", {}).get(name) or (TEX_SIZES or {}).get("most", {}).get(name, 2048)
+    most = TEX_CAP.get(name) or TEX_MOST.get(name) or (TEX_SIZES or {}).get("most", {}).get(name, 2048)
     size = 64 if os.environ.get("FIG_FAST") else (TEX_SIZES or {}).get(name, 512 if name in ("Body", "Accent") else 256)
-    if size > 64 and tris(o) > 2500: size = max(size, min(globals().get("TEX_MOST", {}).get(name, 2048), 1024))
+    if size > 64 and tris(o) > 2500: size = max(size, min(TEX_MOST.get(name, 2048), 1024))
     if os.environ.get("FIG_DRAFT"): size = 512   # a quick look, painted
     for try_ in range(4):
         bpy.ops.object.mode_set(mode='EDIT')

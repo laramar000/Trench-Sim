@@ -27,7 +27,8 @@ export interface Carriage {
   /** One weapon in both hands: the other hand stays on it. */
   two?: boolean;
   /** A blow: swung overhead, cut across with an edge, whipped round (a flail), heaved over the shoulder (a head too broad to
-   *  swing over), thrust, or clawed. low: a thrust that comes down on smaller folk. */
+   *  swing over), thrust, or clawed. low: a thrust that comes down on smaller folk;
+   *  on all fours, a long head that hangs low already, kept out of the ground, over paws that tread level. */
   blow?: Blow; low?: boolean;
   /** A shot. A gun: a long one to the shoulder, a heavy one from the hip, a pistol with that arm alone. No gun: a cast (the
    *  arm, or both, winds up and is flung forward and up, with no kick), or only a heave of the body. */
@@ -123,7 +124,7 @@ const FIGURES: Record<string, Entry> = {
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },
   'hell-knight': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'fire', stride: 0.9 } },
-  'pit-locust': { body: 'floating', hold: 'claws', style: 'court', also: { blow: 'stab', shot: 'none' } },
+  'pit-locust': { body: 'beast', hold: 'none', style: 'court', also: { fling: 'fire', blow: 'claw', low: true, stout: true } },
   'chain-fiend': { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stride: 0.8 } },
   'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stoop: 14 } },
   // The practice warbands

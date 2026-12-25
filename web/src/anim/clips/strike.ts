@@ -74,7 +74,8 @@ export function blow(build: Build, heft = 1): Clip {
     ({ at, chest: turn(chest[0] * n * heft, y(chest[1]) * Math.sqrt(heft)), hipQ: turn(hip[0] * n * heft, y(hip[1]) * Math.sqrt(heft)), hip: V(0, shift[0] * build.leg * heft, shift[1] * build.leg * n), reach: V(...reach), dir: dir ? V(...dir) : null });
   if (b.gait === 'fours') {
     // Rears up on its hind legs, comes down with the leading claw and tears back.
-    const made = keys(build, [k(0, [-24, 20], [-18, 8], [0.08, -0.16], [0.3, 0.2, 0.5], null), k(1, [13, -16], [5, -8], [-0.06, 0.2], [-0.15, -0.3, 0.9], null), k(2, [18, -26], [7, -11], [-0.12, 0.16], [-0.4, -0.75, 0.5], null), k(3, [2, -6], [0, -3], [-0.03, 0.02], [0.05, -0.8, 0.6], null)], side);
+    const dip = b.low ? 0.15 : 1, up = b.low ? 0.16 : 0;   // up: the paw set down flat, not through the ground
+    const made = keys(build, [k(0, [-24, 20], [-18, 8], [0.08, -0.16], [0.3, 0.2, 0.5], null), k(1, [13 * dip, -16], [5 * dip, -8], [-0.06 * dip, 0.2], [-0.15, -0.3, 0.9], null), k(2, [18 * dip, -26], [7 * dip, -11], [-0.12 * dip, 0.16], [-0.4, -0.75 + up, 0.5], null), k(3, [2, -6], [0, -3], [-0.03, 0.02], [0.05, -0.8 + up, 0.6], null)], side);
     const other = (side === 0 ? 1 : 0) as Side;
     made[0].pose.hand[other].p.set(0, 0.2, 0.05); made[1].pose.hand[other].p.set(0, 0.04, 0.08);
     made[0].pose.headQ.copy(turn(14, y(-14))); made[1].pose.headQ.copy(turn(-6, y(10))); made[2].pose.headQ.copy(turn(4, y(22))); made[3].pose.headQ.copy(turn(-2, y(4)));

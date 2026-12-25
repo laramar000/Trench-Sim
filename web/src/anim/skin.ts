@@ -108,6 +108,25 @@ export function freeArms(figure: THREE.Object3D, R: (j: number) => THREE.Vector3
 /** The file's bones (the skirt's ring is numbered after them). */
 export const BONES = 16;
 
+/** The same for a beast's forepaws: bound to the forearm in the file, given here to the hand's own bone, so they tread level. */
+export function standPaws(figure: THREE.Object3D, R: (j: number) => THREE.Vector3): void {
+  const hands = [R(J.HandL), R(J.HandR)];
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const at = mesh.geometry.getAttribute('position'), index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+    const bone = (n: string) => mesh.skeleton.bones.findIndex((x) => x.name === n || x.name === n.replace('.', ''));
+    const pairs = [[bone('lowerarm.L'), bone('hand.L')], [bone('lowerarm.R'), bone('hand.R')]];
+    for (let i = 0; i < at.count; i++) for (const s of [0, 1] as Side[]) {
+      if (index.getX(i) !== pairs[s][0] || weight.getX(i) < 0.99) continue;
+      const p = V().fromBufferAttribute(at, i), share = 1 - smooth((p.y - 0.05) / 0.04);
+      if (share <= 0 || Math.hypot(p.x - hands[s].x, p.z - hands[s].z) > 0.17) continue;
+      index.setY(i, pairs[s][1]); weight.setXY(i, 1 - share, share);
+    }
+    index.needsUpdate = weight.needsUpdate = true;
+  });
+}
+
 /** The files bind a foot to its shin, so it could only slope with it. Here it goes to the foot's own bone (which carries
  *  nothing else). Done once per loaded figure; returns how each foot was sculpted. */
 export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name: string, stout = false): [Sole, Sole] {
@@ -135,7 +154,7 @@ export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector
     // The toes' way over the ground (a kneeling foot points back: it turns under, not round).
     const ahead = tip.z > 0 ? V(tip.x, 0, tip.z).normalize() : V(0, 0, 1), along = tip.dot(ahead);
     const now = Math.atan2(-tip.y, along), flat = Math.asin(clamp01((high - 0.012) / Math.max(tip.length(), high)));
-    const by = walker || name === 'assault-beast' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
+    const by = walker || name === 'assault-beast' || name === 'pit-locust' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
     return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: stout ? Math.min(high * 3, Math.max(high * 1.5, 0.8 * Math.max(0, ...points[s].filter((p) => p.y < high * 0.5).map((p) => p.clone().sub(ankle).dot(ahead))))) : high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
   }) as [Sole, Sole];
   const up = soles.map((o) => V(0, 1, 0).applyQuaternion(o.flat.clone().invert()));

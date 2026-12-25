@@ -7,7 +7,7 @@ import { across, type Clip, type Pose, type Side } from './pose';
 import { PLATED } from './plated';
 import { profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { armedOf, axesOf, hungOf } from './regrip';
-import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
+import { BONES, freeArms, hangLoose, holdWeapons, standFeet, standPaws, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
 import { aimed, drawn, load, lob } from './clips/shoot';
 import { barge, blow, butt } from './clips/strike';
@@ -61,6 +61,7 @@ export class Mover {
       // (As its file binds it, for one that is given other weapons from the same file: regrip.ts.)
       figure.traverse((o) => { const g = (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry; if (g) g.userData.bound = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()]; });
       if (!PLATED.has(name) && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
+      if (b.gait === 'fours' && b.low) standPaws(figure, this.R);
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       if (cut) hangOn(cut, meshes);
@@ -234,7 +235,7 @@ export class Mover {
     const kept = (i: Side) => (p.loose && !b.bare && (b.two || i === lead) ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
     const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;
-    const item = (i: Side) => (b.bare ? null : held[i]);
+    const item = (i: Side) => (b.bare && !(fours && b.low) ? null : held[i]);
     limb(J.ShoulderL, J.ElbowL, J.HandL, shoulders[0], at[0], chestQ, item(0), off === 0 ? other ?? kept(0) : kept(0));
     limb(J.ShoulderR, J.ElbowR, J.HandR, shoulders[1], at[1], chestQ, item(1), off === 1 ? other ?? kept(1) : kept(1));
     const knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];
