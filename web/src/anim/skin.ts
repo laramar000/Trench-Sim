@@ -135,7 +135,7 @@ export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector
     // The toes' way over the ground (a kneeling foot points back: it turns under, not round).
     const ahead = tip.z > 0 ? V(tip.x, 0, tip.z).normalize() : V(0, 0, 1), along = tip.dot(ahead);
     const now = Math.atan2(-tip.y, along), flat = Math.asin(clamp01((high - 0.012) / Math.max(tip.length(), high)));
-    const by = walker || name === 'assault-beast' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
+    const by = walker || name === 'assault-beast' || name === 'pit-locust' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
     return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: stout ? Math.min(high * 3, Math.max(high * 1.5, 0.8 * Math.max(0, ...points[s].filter((p) => p.y < high * 0.5).map((p) => p.clone().sub(ankle).dot(ahead))))) : high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
   }) as [Sole, Sole];
   const up = soles.map((o) => V(0, 1, 0).applyQuaternion(o.flat.clone().invert()));
