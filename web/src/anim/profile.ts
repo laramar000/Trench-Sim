@@ -93,6 +93,7 @@ const FIGURES: Record<string, Entry> = {
   // The Principality
   yeoman: { body: 'soldier', hold: 'rifle', style: 'principality' },
   'anti-tank-hunter': { body: 'soldier', hold: 'rifle', style: 'pilgrims' },   // (for hire: the Pilgrims' too)
+  'ammunition-monk': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { two: true, bare: true, stride: 0.55 } },   // (for hire too: both hands on his casket, which rides his chest; no weapon)
   'blind-marksman': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-engineer': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-medic': { body: 'soldier', hold: 'pistol', style: 'principality' },

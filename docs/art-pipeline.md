@@ -104,6 +104,12 @@ Anti-Tank Hunter (2026-12-25, class C 40 mm, 9,238 triangles, drawn 1.85"): on t
 out by scaling the pose bones, ribs a little proud and painted, an eyeless keeled helm sunk forward, belts of rounds, shield-shaped thigh plates, leg armour;
 the seat colour is his neck rag and hip cloth. In a file of its own, `figures_pilgrims_anti_tank_hunter.py`. `porter` in `loadout.ts` gives him three
 holds: the gun across his shoulder, at the shoulder to fire, and on his back while he fights with his fists. His plates stay bound as filed (`plated.ts`).
+Ammunition Monk (2026-12-25, class A 25 mm, 11,868 triangles, drawn 0.92", shorter than any trooper): on the owner's references, cues only: a
+pointed hood over a round-lensed breathing mask, a brass collar, a pleated robe with a knotted rope, a long cloak, a heavy casket clasped in both
+hands; a belt of rounds out of the casket, rounds and shells at the rope and a great shell in a harness on his back. The seat colour is his hood and
+shoulder cape. No man's body is in him. In a file of its own, `figures_pilgrims_ammunition_monk.py`. He has no weapon in the lists, so no line in
+`loadout.ts`; his arms and the casket ride his chest whole (`ride`), so his hands stay on it in every motion, falls included (the build's `RIGCHECK`
+says BAD for the four arm bones: nothing is bound to them, on purpose).
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
