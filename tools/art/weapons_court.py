@@ -256,5 +256,25 @@ def bow_of_lethe():
     return dict(muzzle=(0, 0.030, 0.470), slung=(0, 0, 0))
 
 
+def barbed_sword():
+    # The Praetor's own sword: a yard of black iron eaten into barbs along both edges, a star of spikes for its cross, its grip bound in chain.
+    loft([(-0.150, 0, 0.0040, 0.0040), (-0.118, 0, 0.0230, 0.0230), (-0.098, 0, 0.0250, 0.0250), (-0.080, 0, 0.0130, 0.0130)], "iron", n=6, smooth=False)
+    loft([(-0.085, 0, 0.0145, 0.0165), (0.0, 0, 0.0170, 0.0190), (0.056, 0, 0.0145, 0.0165)], "leather", n=8)
+    for z in (-0.062, -0.030, 0.002, 0.034):
+        band(z, 0, 0.0195, 0.0215, "iron", w=0.0045, square=0)
+    ball((0, 0, 0.070), 0.0230, "iron", n=6)
+    for s in (-1, 1):
+        ws.blade([(0.050, s * 0.020 + 0.012, s * 0.020 - 0.012), (0.064, s * 0.075 + 0.008, s * 0.075 - 0.008), (0.100, s * 0.128 + 0.001, s * 0.128 - 0.001)], "iron", 0.0100)
+        ws.blade([(0.082, s * 0.012 + 0.010, s * 0.012 - 0.010), (0.130, s * 0.052 + 0.006, s * 0.052 - 0.006), (0.175, s * 0.075 + 0.001, s * 0.075 - 0.001)], "iron", 0.0080)
+        tube((s * 0.012, 0, 0.070), (s * 0.062, 0, 0.082), 0.0100, "iron", n=5, r1=0.0010)
+    ws.blade([(0.080, 0.020, -0.020), (0.160, 0.027, -0.025), (0.300, 0.025, -0.028), (0.480, 0.026, -0.024), (0.680, 0.021, -0.023), (0.860, 0.017, -0.016), (1.000, 0.001, -0.001)], "blade", 0.0095)
+    for z, s, k in ((0.215, 1, 1.0), (0.270, -1, 1.1), (0.355, 1, 1.15), (0.430, -1, 1.0), (0.515, 1, 1.05), (0.595, -1, 1.0), (0.675, 1, 0.9), (0.750, -1, 0.85), (0.825, 1, 0.7)):
+        profile([(z + 0.052 * k, s * 0.012), (z + 0.020 * k, s * 0.030), (z - 0.026 * k, s * (0.030 + 0.027 * k)), (z - 0.006 * k, s * 0.026), (z - 0.010 * k, s * 0.012)], 0.0050, "blade")   # barbs, swept back
+    for s in (-1, 1):
+        box((s * 0.0088, 0, 0.360), (0.0030, 0.008, 0.440), "ember")
+    return dict(muzzle=(0, 0, 1.000), slung=(0, 0, 0.10))
+
+
+PRAETOR = {"barbed-sword": barbed_sword}
 COURT = {"ophidian-rifle": ophidian_rifle, "serpent-assault-gun": serpent_assault_gun, "bound-gatling-gun": bound_gatling_gun, "torture-instrument": torture_instrument,
          "iron-maiden-flail": iron_maiden_flail, "jaws-of-iron": jaws_of_iron, "bow-of-lethe": bow_of_lethe}

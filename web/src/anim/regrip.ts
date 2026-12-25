@@ -88,7 +88,8 @@ function hooded(figure: THREE.Object3D, name: string, neck: number, metre: numbe
 export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: Map<string, THREE.Mesh>): THREE.Group {
   const { file } = load, held = load.holds[hold], { stance } = held, own = !load.ready.bare;   // own: it stands as its file has it
   const metre = 0.7 * (load.ready.big ?? 1) * (root.userData.box as { sizeY: number }).sizeY / load.height;   // a man is drawn 0.7 inches to the metre
-  const from = bare(root, load.ready.drops), made = bare(root, load.ready.drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
+  const { palm } = load.ready, drops: Ready['drops'] = palm && (held.held[0] || held.carriage.two) ? (part, c) => palm.test(part) || !!load.ready.drops?.(part, c) : load.ready.drops;
+  const from = bare(root, drops), made = bare(root, drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)

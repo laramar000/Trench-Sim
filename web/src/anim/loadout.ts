@@ -16,7 +16,7 @@ const KIT = new Map<string, Class>([
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
   ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
-  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
+  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
   ...list('polearm', 'polearm'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel'),
   ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield'),
@@ -32,12 +32,12 @@ const FIXES = new Set(['bolt-action-rifle', 'semi-automatic-rifle', 'automatic-r
 const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'greatsword', 'maul', 'greataxe', 'polearm', 'greatflail', 'claws', 'spade']);
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${COURT.has(model) ? 'court' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${model === 'barbed-sword' ? 'praetor' : COURT.has(model) ? 'court' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
  *  stand as their file has them and only their arms and trunk are moved. Figures not here are drawn as their file has them. */
-export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** A pistol is made this much bigger again, to be seen in its fist, and what else is small (a knife, a grenade) half as much more. */ small?: number; /** It has a third hand, on its trunk, that holds what the other two do not: where that fist is in its file, and which way what it holds points. */ third?: { at: Three; way: Three }; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
+export interface Ready { /** What its file has in its hands that is no weapon (as `drops` tells): it hangs that at its belt. */ keeps?: (part: string, c: { x: number; y: number; z: number }) => boolean; /** Its own make of a weapon, drawn for the one it carries. */ own?: Record<string, string>; /** What is in its file's left hand (by mesh), gone when it holds something there. */ palm?: RegExp; /** Where its left fist is with nothing in it. */ cups?: Grip; /** Where it holds a blade for one hand. */ raises?: Grip; /** What it carries when nothing says (the practice warbands). */ usual?: string[]; bare?: { file: string; height: number }; /** Its weapons are made this much bigger, for one that is no ordinary man. */ big?: number; /** A pistol is made this much bigger again, to be seen in its fist, and what else is small (a knife, a grenade) half as much more. */ small?: number; /** It has a third hand, on its trunk, that holds what the other two do not: where that fist is in its file, and which way what it holds points. */ third?: { at: Three; way: Three }; /** It wields a great weapon, or a short gun, in one hand. */ strong?: boolean; /** What more of its file is part of what it held (by mesh and place). */ drops?: (part: string, c: { x: number; y: number; z: number }) => boolean; stances?: Partial<Record<Way, Partial<Stance>>> }
 const READY: Record<string, Ready> = {
   // The Principality
   'units/mechanized-heavy-infantry.glb': { big: 1.25, small: 2, strong: true, stances: { hip: { sculpted: true }, rifle: { sculpted: true }, tube: { sculpted: true } } },
@@ -49,7 +49,7 @@ const READY: Record<string, Ready> = {
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { small: 1.4, drops: (part) => /Accent/.test(part) },
   // The Court
-  'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true }, 'units/sorcerer.glb': { big: 1.05, small: 1.3 }, 'units/shadow-hunter.glb': {},
+  'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1] }, raises: { at: [0.72, 0.08, 0.32], way: [0.12, 1, 0.12] } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3 }, 'units/shadow-hunter.glb': {},
   'units/chain-fiend.glb': {}, 'units/fallen-saint.glb': { big: 1.5, small: 1.6, strong: true, third: { at: [-0.424, 0.707, 0.079], way: [-0.349, 0.436, 0.829] } },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
@@ -106,12 +106,13 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   const ready = READY[file];
   arms ??= ready?.usual;
   if (!ready || !arms || arms.some((id) => !KIT.has(id))) return null;
+  arms = arms.map((id) => ready.own?.[id] ?? id);
   const bayonet = arms.includes(BAYONET) && arms.some((id) => FIXES.has(id)), all = arms.filter((id) => !bayonet || id !== BAYONET), as = (id: string | undefined) => (!id ? undefined : ready.strong && id === 'submachine-gun' ? 'pistol' : KIT.get(id)!), of = (set: Set<Class>) => all.filter((id) => set.has(as(id)!));
   const [long] = of(GUN_TWO), small = of(GUN_ONE), great = ready.strong ? [] : of(TWO), one = of(ready.strong ? new Set([...TWO, ...ONE]) : ONE), [claws] = of(new Set(['claws'])), [shield] = of(new Set(['shield'])), [throws] = of(new Set(['grenade'])), [spade] = of(new Set(['spade']));
   const kneels = !!ready.bare;
   const stand = (way: Way, over: Partial<Stance> = {}): Stance => ({ ...(WAYS[way] as Stance), ...over, ...ready.stances?.[way] });
   const hands = (way: Way, left: Grip | null, right: Grip | null = (WAYS[way] as Stance).hand[1]) => stand(way, { hand: ready.stances?.[way]?.hand ?? [left, right] });
-  const at = (id: string): Grip => (HANGING.has(as(id)!) ? hanging : as(id) === 'pistol' ? level : as(id) === 'bomb' ? aloft : blade);
+  const at = (id: string): Grip => (HANGING.has(as(id)!) ? hanging : as(id) === 'pistol' ? level : as(id) === 'bomb' ? aloft : ready.raises ?? blade);
   /** The rest goes on the belt, what is too long for that on the back. */
   const hold = (left: string | null, right: string | null, stance: Stance, carriage: Carriage): Held => {
     const spare = [...all];
@@ -125,9 +126,9 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   const guarded: Carriage = shield ? { guard: true, lob: 1 } : {}, left = shield ?? null;
   /** With a weapon for one hand in the right, and in the left a shield, a second one, or (trailing) the long gun. */
   const close = (right: string, other: string | null): Held => hold(left ?? other, right,
-    hands('oneHand', shield ? board : !other ? (WAYS.oneHand as Stance).hand[0] : other === long ? trailed : HANGING.has(as(other)!) ? hanging : second, at(right)), { ...guarded, blow: BLOW[as(right)!], shot: 'cast' });
+    hands('oneHand', shield ? board : !other ? ready.cups ?? (WAYS.oneHand as Stance).hand[0] : other === long ? trailed : HANGING.has(as(other)!) ? hanging : second, at(right)), { ...guarded, blow: BLOW[as(right)!], shot: 'cast' });
   /** Both hands on a great weapon (one, with a shield: only the strong carry both). */
-  const heavy = (m: string): Held => (shield ? hold(shield, m, hands('oneHand', board, as(m) === 'greatflail' ? hanging : blade), { ...guarded, blow: BLOW[as(m)!], shot: 'cast' })
+  const heavy = (m: string): Held => (shield ? hold(shield, m, hands('oneHand', board, at(m)), { ...guarded, blow: BLOW[as(m)!], shot: 'cast' })
     : hold(null, m, stand(as(m) === 'polearm' ? 'polearm' : as(m) === 'greatflail' ? 'flail' : 'great'), { two: true, blow: BLOW[as(m)!], shot: 'cast' }));
   const melee = (): Held | null => (claws ? { ...hold(claws, claws, stand('claws'), { blow: 'claw', shot: 'cast' }) } : great[0] ? heavy(great[0]) : one[0] ? close(one[0], one[1] ?? null) : null);
 
@@ -142,14 +143,14 @@ export function loadOf(file: string, height: number, arms: readonly string[] | n
   }
   if (small[0]) {
     const shot: Carriage = as(small[0]) === 'chain' ? { shot: 'cast', fling: 'chain', lob: 1 } : as(small[0]) === 'bomb' ? { shot: 'cast', fling: 'hurl', lob: 1 } : { shot: 'arm' }, right = at(small[0]);
-    const gun = (l: string | null, strike?: 0): Held => hold(left ?? l, small[0], hands(l || shield ? 'pair' : 'pistol', shield ? board : l ? (HANGING.has(as(l)!) ? hanging : as(l) === 'pistol' ? level : second) : free, right), { ...guarded, ...shot, blow: strike === 0 ? BLOW[as(l!)!] : 'chop', ...(strike === 0 && { strike }) });
+    const gun = (l: string | null, strike?: 0): Held => hold(left ?? l, small[0], hands(l || shield ? 'pair' : 'pistol', shield ? board : l ? (HANGING.has(as(l)!) ? hanging : as(l) === 'pistol' ? level : second) : ready.cups ?? free, right), { ...guarded, ...shot, blow: strike === 0 ? BLOW[as(l!)!] : 'chop', ...(strike === 0 && { strike }) });
     const other = claws || great[0] || (shield && one[0]) ? melee() : null;
     if (other && as(small[0]) === 'bomb') return load([gun(null), other], 0, 1);
     if (other) return load([other, gun(null)], 1, 0);   // (it is known by its great weapon, or by its blade and shield)
     if (one[0] && !shield) return load([gun(one[0], 0)], 0, 0);
     return load([gun(shield ? null : small[1] ?? null)], 0, 0);
   }
-  const only = melee() ?? (shield ? hold(shield, null, hands('oneHand', board, free), { ...guarded, shot: 'cast' }) : hold(null, null, hands('oneHand', free, free), { shot: 'cast', bare: true }));
+  const only = melee() ?? (shield ? hold(shield, null, hands('oneHand', board, free), { ...guarded, shot: 'cast' }) : hold(null, null, hands('oneHand', ready.cups ?? free, free), { shot: 'cast', bare: true }));
   return load([only], 0, 0);
 }
 
