@@ -2,7 +2,7 @@
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
 the guns, one for the blades, one for shields and grenades; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|sultanate ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "sultanate": "sultanate"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -30,6 +30,7 @@ PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else (1024 
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import weapon_shapes as ws  # noqa: E402  (after the scene is empty: it draws into it)
+import weapons_sultanate  # noqa: E402
 
 BIG = ws.BIG
 
@@ -39,12 +40,12 @@ HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell
            leatherd="261b12", canvas="7e7250", canvasl="a09369", canvasd="4e4632", glass="1a2630", glassl="6f93a3", ink="14120e", mud="3a3125",
            blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", bone="b7a985", bonel="d8cca8", boned="7c6f52",
            ember="d8641c", emberl="ffc05a", emberd="7a2210", plate="4d5238", platel="6f7552", plated="2f3322", bottle="33452e", bottlel="6e8a5c", bottled="1c2919", black="100e0c", sack="7e7250",
-           blade="6c6f6e", bladel="a9aba6", bladed="464948")
+           stone="6e6756", stonel="8f8872", stoned="4a4539", blade="6c6f6e", bladel="a9aba6", bladed="464948")
 C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 4))) for k, h in HEX.items()}
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "sultanate": weapons_sultanate.SHAPES}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -125,6 +126,15 @@ def paint(m, p, n, ao, edge):
         if noise.noise(Vector((p.x * 80, p.y * 80, p.z * 5))) > 0.50:
             return lit(C["rustd"].lerp(C["plate"], 0.45), n, ao, p=p)
         return lit(C["platel"] if s > 0.6 else (C["plate"] if s > -0.35 else C["plated"]), n, ao, p=p, grime=0.14)
+    if m == "stone":   # dressed blocks, mortar between, chipped and mossy
+        r = math.floor(p.z / 0.085)
+        u, v = (p.x / 0.13 + 0.5 * (r % 2)) % 1.0, (p.z / 0.085) % 1.0
+        if u < 0.05 or v < 0.07:
+            return lit(C["stoned"] * 0.6, n, ao, p=p)
+        g = noise.noise(p * 38) + 0.5 * noise.noise(p * 120)
+        if edge < 0.004 and s > -0.2:
+            return lit(C["stonel"], n, 1.0, p=p)
+        return lit(C["stoned"] if g > 0.42 else (C["bottle"].lerp(C["stone"], 0.55) if noise.noise(p * 14) > 0.4 else (C["stonel"] if s > 0.6 or g < -0.45 else C["stone"])), n, ao, p=p, grime=0.10)
     if m == "bone":
         g = noise.noise(Vector((p.x * 50, p.y * 16, p.z * 50)))
         return lit(C["boned"] if g > 0.34 or ao < 0.5 else (C["bonel"] if s > 0.5 else C["bone"]), n, ao, p=p)

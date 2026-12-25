@@ -10153,7 +10153,8 @@ def pilgrim():
     bar(hl - Vector((0, 0, 0.1)), hl + Vector((0, 0, 0.3)), 0.022, "iron", sides=4)
     bar(hl + Vector((-0.12, 0, 0.17)), hl + Vector((0.12, 0, 0.17)), 0.022, "iron", sides=4)
 
-{"rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
+for f_ in ("figures_sultanate.py",): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+{**FIG_SULTANATE, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o
@@ -10211,7 +10212,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
     g = max(0.3, min(1.0, g)); return (g, g, g)
-DENSITY = 900
+DENSITY = int(os.environ.get("FIG_DENSITY", 900))   # (less for a quick look at the paint)
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
     zs = [v_.co.z for o_ in OBJS.values() for v_ in o_.data.vertices]; tall = 1.1
@@ -10490,6 +10491,7 @@ allp = [(o.matrix_world @ v.co) for o in ALL for v in o.data.vertices]
 w = max(max(p.x for p in allp)-min(p.x for p in allp), max(p.y for p in allp)-min(p.y for p in allp))
 # feet: how far the body's lowest point stands above the figure's (0: the feet are on the ground, not held up by a part hanging lower)
 print(f"FIG {role} " + " ".join(f"{n}={tris(o)}" for n, o in OBJS.items()) + f" total={sum(tris(o) for o in ALL)} height={max(p.z for p in allp):.3f} raw={top:.3f} width={w:.3f} feet={min(v.co.z for v in B.data.vertices):.3f}")
+HULLED = ("mechanized-heavy-infantry", "brazen-bull", "alchemical-lion")   # no man's body in them: hulls over joints set by hand
 def rig_figure(k, low):
     # Ragdoll skeleton: eleven bones on the main body's posed joints, carried through the same warps, turn and scaling as
     # every vertex (WARP, TWIST/LOOK on the body, the floor and the 1.2 scale), so the finished figure is unchanged at
@@ -10563,7 +10565,7 @@ def rig_figure(k, low):
     print(f"RIG {role} bones={len(bones)} " + " ".join(f"{n}=({h.x:.2f},{h.y:.2f},{h.z:.2f})" for n, (h, _, _) in bones.items()))
     # The skeleton fits the figure: every weighted bone runs through the body (its middle within 0.08 of a body vertex, on
     # the figure 1.2 tall; 0.12 for the pelvis and chest, inside the trunk) and has body vertices of its own.
-    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role == "mechanized-heavy-infantry" else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
+    hulls = [o for n, o in OBJS.items() if not n.startswith(("Weapon", "Shield", "Back"))] if role in HULLED else [B]   # (it is all hulls, its trunk and helm in nodes of their own)
     bv = [v.co.copy() for o in hulls for v in o.data.vertices]
     owned = {n: 0 for n in bones}
     for o in hulls:
@@ -10572,7 +10574,7 @@ def rig_figure(k, low):
     for n, (h, t, _) in bones.items():
         if n in ("headtip", "hand.L", "hand.R", "foot.L", "foot.R"): continue
         # (the pelvis and chest run through the middle of the trunk, so the surface is up to its half-depth away)
-        m = (h + t) / 2; near = min((m - v).length for v in bv); most = (0.24 if role == "mechanized-heavy-infantry" else 0.12) if n in ("pelvis", "chest") else (0.115 if role in ("sin-eater", "mechanized-heavy-infantry") else 0.08)   # (the Sin Eater's thighs are as thick as a man is wide)
+        m = (h + t) / 2; near = min((m - v).length for v in bv); most = (0.24 if role in HULLED else 0.12) if n in ("pelvis", "chest") else (0.115 if role in ("sin-eater", *HULLED) else 0.08)   # (the Sin Eater's thighs are as thick as a man is wide)
         print(f"RIGCHECK {role} {n} near={near:.3f} owned={owned[n]} {'OK' if near < most and owned[n] > 0 else 'BAD'}")
 if role in RAGDOLL and RIG_PTS:
     rig_figure(1.2 / top, low)

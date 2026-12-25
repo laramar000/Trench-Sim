@@ -3,7 +3,7 @@ import { J } from '../rig';
 import { weld, type Hung } from '../cloth';
 import { Q, RAD, V, clamp01, smooth } from './maths';
 import type { Side } from './pose';
-import type { Carriage } from './profile';
+import { HULLED, type Carriage } from './profile';
 
 // What is put right in a figure's file once, when it is first loaded, so that it can be posed: which bone each patch of skin
 // follows, how each foot was sculpted, which way each weapon points and what hangs from it. At rest it is drawn as before.
@@ -111,7 +111,7 @@ export const BONES = 16;
 /** The files bind a foot to its shin, so it could only slope with it. Here it goes to the foot's own bone (which carries
  *  nothing else). Done once per loaded figure; returns how each foot was sculpted. */
 export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name: string, stout = false): [Sole, Sole] {
-  const walker = name === 'reliquary-walker' || name === 'mechanized-heavy-infantry';   // an iron boot: a high ankle, its sole flat in the file
+  const walker = name === 'reliquary-walker' || HULLED.has(name);   // an iron boot: a high ankle, its sole flat in the file
   const legs = [[J.HipL, J.KneeL, J.FootL], [J.HipR, J.KneeR, J.FootR]].map(([h, k, f]) => ({ thigh: R(h).distanceTo(R(k)), knee: R(k), foot: R(f) }));
   const high = walker ? 0.09 : legs[0].thigh * 0.2;
   // The file gives the ground under each ankle, not the ankle: both shins are as long as the one that stands flat.
@@ -135,7 +135,7 @@ export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector
     // The toes' way over the ground (a kneeling foot points back: it turns under, not round).
     const ahead = tip.z > 0 ? V(tip.x, 0, tip.z).normalize() : V(0, 0, 1), along = tip.dot(ahead);
     const now = Math.atan2(-tip.y, along), flat = Math.asin(clamp01((high - 0.012) / Math.max(tip.length(), high)));
-    const by = walker || name === 'assault-beast' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
+    const by = walker || name === 'assault-beast' || name === 'alchemical-lion' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
     return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: stout ? Math.min(high * 3, Math.max(high * 1.5, 0.8 * Math.max(0, ...points[s].filter((p) => p.y < high * 0.5).map((p) => p.clone().sub(ankle).dot(ahead))))) : high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
   }) as [Sole, Sole];
   const up = soles.map((o) => V(0, 1, 0).applyQuaternion(o.flat.clone().invert()));

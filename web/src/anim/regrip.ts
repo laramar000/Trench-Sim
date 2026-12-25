@@ -6,7 +6,7 @@ import { out, type Side } from './pose';
 import { LOOSE, freeArms, type Axis } from './skin';
 import { KIND, sizeOf, type Load, type Ready } from './loadout';
 import { weld, type Hung } from '../cloth';
-import type { Carriage } from './profile';
+import { HULLED, type Carriage } from './profile';
 
 // A figure given other weapons than its file has. Its own are taken off, it is bent once into a stance that holds the new ones
 // (its skin moved, its skeleton's rest moved with it), and they are put in its hands and on its belt. What comes out is a figure
@@ -90,7 +90,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const from = bare(root, load.ready.drops), made = bare(root, load.ready.drops) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
-  if (mover.profile.name !== 'mechanized-heavy-infantry') freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
+  if (!HULLED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
   for (const o of [from, made]) hooded(o, mover.profile.name, R(J.Neck).y, metre);
 
   for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);

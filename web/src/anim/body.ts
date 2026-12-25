@@ -4,7 +4,7 @@ import { Dangle, Skirt, cutSkirt, type Cut, type Hung } from '../cloth';
 import type { Foot } from '../gait';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
-import { profileOf, type Carriage, type Fling, type Profile } from './profile';
+import { HULLED, profileOf, type Carriage, type Fling, type Profile } from './profile';
 import { armedOf, axesOf, hungOf } from './regrip';
 import { BONES, freeArms, hangLoose, holdWeapons, standFeet, type Axis, type Sole } from './skin';
 import { aimSide, hasGun, lobSide, type Build } from './clips/build';
@@ -55,7 +55,7 @@ export class Mover {
     if (!shape) {
       // (As its file binds it, for one that is given other weapons from the same file: regrip.ts.)
       figure.traverse((o) => { const g = (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry; if (g) g.userData.bound = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()]; });
-      if (name !== 'mechanized-heavy-infantry' && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
+      if (!HULLED.has(name) && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name) };

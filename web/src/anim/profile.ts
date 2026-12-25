@@ -50,6 +50,9 @@ export interface Carriage {
   flip?: boolean; dir?: [number, number, number];
 }
 
+/** Figures whose file binds each plate whole to its bone: hulls, no man's body in them. */
+export const HULLED = new Set(['mechanized-heavy-infantry', 'brazen-bull']);
+
 const BODIES = {
   soldier: {},
   heavy: { stride: 0.8, stout: true },
@@ -115,6 +118,22 @@ const FIGURES: Record<string, Entry> = {
   // The Cult and the Court
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
+  // The Sultanate, and those who hire out
+  azeb: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  sapper: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  janissary: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  alchemist: { body: 'robed', hold: 'none', style: 'sultanate' },
+  assassin: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  'master-assassin': { body: 'soldier', hold: 'none', style: 'sultanate' },
+  dervish: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  'mamluk-faris': { body: 'soldier', hold: 'none', style: 'sultanate' },
+  faris: { body: 'heavy', hold: 'none', style: 'sultanate' },
+  silahdar: { body: 'heavy', hold: 'none', style: 'sultanate' },
+  homunculus: { body: 'shuffling', hold: 'none', style: 'none', also: { fling: 'hurl', blow: 'claw' } },
+  'combat-biologist': { body: 'soldier', hold: 'none', style: 'none' },
+  'alchemical-lion': { body: 'beast', hold: 'none', style: 'sultanate', also: { fling: 'hurl', blow: 'claw' } },
+  'brazen-bull': { body: 'heavy', hold: 'none', style: 'sultanate', also: { stride: 0.7, blow: 'chop' } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
