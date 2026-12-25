@@ -58,11 +58,11 @@ export class Sounds {
   }
 
   /** The battlefield's sounds for an update, laid after whatever is still sounding (as the animation queues its beats). */
-  schedule(anim: { skip: boolean; length: number; beats: BeatIn[] } | undefined, k: number, swayed?: (model: string) => boolean): void {
+  schedule(anim: { skip: boolean; length: number; beats: BeatIn[] } | undefined, k: number, swayed?: (model: string) => boolean, bow?: (model: string) => boolean): void {
     if (!anim) return;
     if (anim.skip) { this.stop(); return; }
     if (!this.on) return;
-    const planned = soundsFor(anim.beats, k, swayed);
+    const planned = soundsFor(anim.beats, k, swayed, bow);
     for (const p of planned) this.played.push(p.sound);
     const ctx = this.context;
     if (!ctx) return;
@@ -243,6 +243,12 @@ const EFFECTS: Record<string, Voice> = {
   // A shout with no word in it.
   call: (s, at, out, seconds) => { for (const [t, hz] of [[0.3, 190], [0.62, 230]]) s.tone(out, at, { type: 'sawtooth', hz: vary(hz), to: hz * 0.75, cut: 900, gain: 0.16, at: t * Math.max(0.4, seconds), attack: 0.03, decay: 0.2, reverb: 0.6 }); },
   stumble: (s, at, out) => { s.noise(out, at, { filter: 'lowpass', hz: 480, gain: 0.32, at: 0.1, attack: 0.01, decay: 0.12 }); },
+  // A bow: the string let go (a low twang that dies fast) and the arrow's hiss away.
+  bow: (s, at, out) => {
+    s.tone(out, at, { type: 'triangle', hz: vary(196), to: 150, cut: 1400, gain: 0.45, decay: 0.16 });
+    s.tone(out, at, { type: 'sawtooth', hz: vary(392), to: 300, cut: 900, gain: 0.1, decay: 0.07 });
+    s.noise(out, at, { filter: 'bandpass', hz: vary(1700), to: 4200, q: 2, gain: 0.14, at: 0.02, attack: 0.03, decay: 0.16 });
+  },
   pistol: shot(2600, 3200, 210, 0.11, 0.55),
   rifle: shot(1800, 2600, 160, 0.28, 0.75),
   heavy: shot(1100, 1700, 110, 0.45, 1),

@@ -81,7 +81,7 @@ async function main(): Promise<void> {
     wasMyMove = mine;
     // The new events' beats, before the redraw: the redraw poses models from them at once.
     board.animator.schedule(v.anim);
-    sounds.schedule(v.anim, board.animator.timeScale, (id) => board.animator.sways(id));
+    sounds.schedule(v.anim, board.animator.timeScale, (id) => board.animator.sways(id), (id) => board.animator.shootsBow(id));
     if (v.scene) {
       const key = JSON.stringify(v.scene);
       if (key !== sceneKey) {

@@ -48,6 +48,9 @@ export class Animator {
   /** Whether a model that is missed goes out of the way of a blow, so that nothing is struck (for the sounds). */
   sways(id: string): boolean { const met = wards(this.unit(id)); return met === null || met === 'sway'; }
 
+  /** Whether a model shoots with a bow (for the sounds). */
+  shootsBow(id: string): boolean { return !!this.unit(id)?.rig?.mover.build.b.bow; }
+
   get busy(): boolean { return this.live.length > 0 && this.now() < this.end; }
 
   /** Anything on the table still changing (for the High graphics, which redraw shadows and motion only then). */

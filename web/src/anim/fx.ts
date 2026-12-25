@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { burst, flameJet, setAge, type RecipeName } from '../effects';
-import { dart, fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from './arms';
+import { arrow, dart, fade, flash, grenade, GUN, sideGun, shell, spent, stone, streak } from './arms';
 import { BOLT } from './clips/shoot';
 import { contact } from './contact';
 import { clamp01, V } from './maths';
@@ -307,6 +307,7 @@ export class Effects {
           if (b.hit) this.linger(fling === 'fire' ? 'castFire' : 'castLight', to.at, 0.4, 1.2, b.seconds / this.scene.timeScale());
           return burst(fling === 'fire' ? 'boltFire' : 'boltLight', from);
         }
+        if (this.scene.unit(b.model)?.rig?.mover.build.b.bow) return arrow();
         if (w.flies === 'shell') { this.trail(b, from, to.at); return shell(); }
         // The rest of a burst follows the first round; pellets go together and spread.
         const pellets = w.flies === 'pellets', more = pellets ? 6 : w.rounds - 1, k = rate(b, SHOT.fly), long = from.distanceTo(to.at);
@@ -361,6 +362,7 @@ export class Effects {
         if (!a || !z) break;
         if (o instanceof THREE.Mesh && o.userData.thin === undefined && o.geometry.type !== 'CylinderGeometry') { o.position.copy(a).lerp(z, p); o.position.y += Math.sin(Math.PI * p) * Math.min(0.8, a.distanceTo(z) * 0.08); o.rotation.set(p * 11, p * 4, 0); }   // a stone goes over in a low arc
         else if (o instanceof THREE.Points) { o.position.copy(a).lerp(z, p); o.lookAt(z.clone().add(z).sub(a)); setAge(o, p); }   // fire and light fly straight with their trail behind
+        else if (o.userData.arrow) { o.position.copy(a).lerp(z, p); o.lookAt(z.clone().add(z).sub(a)); }   // point first, without a spin
         else if (o instanceof THREE.Group) { o.position.copy(a).lerp(z, p); o.lookAt(z.clone().add(z).sub(a)); o.rotateZ(p * 9); }
         else this.bolt(a, z, p, o);
         break;

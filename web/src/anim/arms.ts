@@ -69,6 +69,16 @@ export function dart(): THREE.Group {
   for (let i = 0; i < 14; i++) { const l = new THREE.Mesh(shape('link', () => new THREE.BoxGeometry(0.03, 0.012, 0.05)), plain(0x44474a)); l.position.z = -0.03 - i * 0.055; l.rotation.z = (i % 2) * Math.PI / 2; g.add(l); }
   return g;
 }
+/** An arrow in flight, its point along +z: shaft, barbed head and two crossed flights. */
+export function arrow(): THREE.Group {
+  const g = new THREE.Group(), part = (name: string, make: () => THREE.BufferGeometry, colour: number, z: number): THREE.Mesh => { const m = new THREE.Mesh(shape(name, make), plain(colour)); m.position.z = z; g.add(m); return m; };
+  part('shaft', () => new THREE.BoxGeometry(0.018, 0.018, 0.5), 0x8a7048, 0);
+  part('head', () => new THREE.ConeGeometry(0.035, 0.11, 4).rotateX(Math.PI / 2), 0xb9b6ac, 0.3);
+  part('flight', () => new THREE.BoxGeometry(0.07, 0.006, 0.12), 0x7a2a20, -0.21);
+  part('flight-up', () => new THREE.BoxGeometry(0.006, 0.07, 0.12), 0x7a2a20, -0.21);
+  g.userData.arrow = true;
+  return g;
+}
 export const stone = (): THREE.Object3D => new THREE.Mesh(shape('stone', () => new THREE.DodecahedronGeometry(0.07)), plain(0x57504a));
 
 /** How long the plain guns are, from the hand to the muzzle. */

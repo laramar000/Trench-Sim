@@ -17,8 +17,8 @@ const STAGED = new Set(['Act', 'DigIn', 'Rally', 'Reach']);
 const SHOTS = ['pistol', 'rifle', 'heavy', 'cannon'];
 
 /** The sounds of an update's beats, in order. A shot sounds like the class of its weapon; else the weight of a shot or a blow is the
- *  engine's hit power (size - 1; 0 unknown). swayed: whether a model that is missed goes out of the way of a blow (then nothing is struck). */
-export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) => boolean = () => false): Planned[] {
+ *  engine's hit power (size - 1; 0 unknown). A bow (bow) is its string, not a report. swayed: whether a model that is missed goes out of the way of a blow (then nothing is struck). */
+export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) => boolean = () => false, bow: (model: string) => boolean = () => false): Planned[] {
   const flames = new Set(beats.filter((b) => b.kind === 'Flame').map((b) => `${b.model}@${b.start}`));
   const blows = new Set(beats.filter((b) => b.kind === 'Strike').map((b) => b.start.toFixed(3)));
   const out: Planned[] = [];
@@ -26,7 +26,7 @@ export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) =>
     if (STAGED.has(b.kind)) return ACTS[b.act ?? ''] ?? null;
     if (['Wound', 'Fall', 'Casualty'].includes(b.kind) && (b.act === 'Hexed' || b.act === 'Bled' || b.act === 'Scorched')) return ACTS[b.act];
     switch (b.kind) {
-      case 'MuzzleFlash': if (b.weapon === 'Rite') return 'utter'; return flames.has(`${b.model}@${b.start}`) ? null : b.weapon ? weaponOf(b.weapon).sound : SHOTS[Math.min(3, weight(b))];
+      case 'MuzzleFlash': if (b.weapon === 'Rite') return 'utter'; if (bow(b.model)) return 'bow'; return flames.has(`${b.model}@${b.start}`) ? null : b.weapon ? weaponOf(b.weapon).sound : SHOTS[Math.min(3, weight(b))];
       case 'Flame': return 'flame';
       case 'Brace': return b.act === 'Reload' ? 'load' : b.act === 'Aim' ? 'ready' : ACTS[b.act ?? ''] ?? null;
       case 'Lunge': case 'Lob': return 'swing';

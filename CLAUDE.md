@@ -165,6 +165,8 @@ expansions; a fan companion app is a cross-check only.
   banks and bridge, jumps and hills, placing terrain; campaign mode; a stronger computer opponent (`src/Sim/SmartBot.cs`,
   "Play against the computer"); more gear and abilities played (U204-U207); phone speed, sounds and a first-game guide;
   online matches survive a server restart; play-test fixes; saved `.blend` files removed.
+- Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
+  and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons.
 
 ## Open items
 
@@ -175,14 +177,15 @@ expansions; a fan companion app is a cross-check only.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a
   step (bot thinking on the page seems the likely cause; not confirmed). Also seen before split movement.
 - Weapons: every model is drawn with what it carries (`docs/art-pipeline.md`, "Weapons"). A drawn weapon changes in one frame (the owner
-  accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the 29 weapons only they can have are not modelled.
+  accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
+  are not modelled (the Court's and the Sultanate's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
-- Many units have no figure and draw as plain cylinders: most of the Cult and the Sultanate, and some
-  mercenaries.
+- Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate apart from the Azeb (builders for the others are
+  in `figures_sultanate.py`, not approved, no files), and some mercenaries.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table.
 - An unknown `?scenario=` name leaves the page loading.
-- The page's figure download has grown to about 70 MB.
+- The page's figure download has grown to about 70 MB plus the new figures (about 55 MB of figures and weapons added; fetched only as a match needs them).
 - Not checked on a real GPU, phone or Windows.
 - `README.md` "Status" is far out of date.
 
