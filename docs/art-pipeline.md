@@ -125,7 +125,7 @@ for every figure file, textures and samplers only (no mesh, skeleton or UV chang
 
     python3 tools/art/psx_textures.py <the rebuilt .glb files>      # no argument: every figure
 
-It spreads each picture's paint into the unused black round it, shrinks it with nearest sampling to 114 texels to an inch
+It spreads each picture's paint into the unused black round it, shrinks it by averaging (the owner: "soften the speckle") to 114 texels to an inch
 of the figure as drawn (what the Hell Knight has at 0.18, the approved look), dithers it to 128 colours (a texel the palette would change noticeably keeps its own, so lenses, crosses and markings
 stay), keeps the alpha
 (0.5 marks glowing texels) and sets nearest samplers. It never enlarges, leaves pictures of 64 px or less, and marks each

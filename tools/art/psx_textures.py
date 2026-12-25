@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The low-resolution PSX look for the textures of every finished unit figure (docs/art-pipeline.md, "Low-resolution
 pass"). Textures and samplers only: no mesh, skeleton or UV changes. Each PNG inside has its painted texels spread into
-the unused black round them, is shrunk with nearest sampling, dithered to 128 colours of its own where
+the unused black round them, is shrunk by averaging, dithered to 128 colours of its own where
 that changes no colour noticeably, its alpha kept as it is (0.5 marks glowing texels), and the samplers set to nearest. Terrain and scenery are not touched.
 
 The scale is chosen per file, so everything ends up with about the same texels to an inch as drawn (TARGET: what the
@@ -141,9 +141,11 @@ def shrink(data: bytes, scale: float) -> bytes:
         was = picture(doc, blob, image)
         if scale >= 1 or max(was.size) <= SWATCH:
             continue
-        small = padded(was.convert("RGBA"), corners[index], math.ceil(2 / scale)).resize(tuple(max(min(SWATCH, side), round(side * scale)) for side in was.size), Image.NEAREST)
-        alpha = small.getchannel("A")
-        small = fewer_colours(small.convert("RGB")).convert("RGBA")
+        full = padded(was.convert("RGBA"), corners[index], math.ceil(2 / scale))
+        size = tuple(max(min(SWATCH, side), round(side * scale)) for side in was.size)
+        # colour is averaged (nearest left dark speckle); alpha is picked, so a glow texel stays exactly 0.5
+        alpha = full.getchannel("A").resize(size, Image.NEAREST)
+        small = fewer_colours(full.convert("RGB").resize(size, Image.BOX)).convert("RGBA")
         small.putalpha(alpha)
         out = io.BytesIO()
         small.save(out, "PNG", optimize=True)
