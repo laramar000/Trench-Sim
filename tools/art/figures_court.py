@@ -468,5 +468,6 @@ def ct_wound(a, b, turns, out, n=16, phase=0.0, sway=0.0):   # points of a spira
     return pts
 
 
+exec(compile(open(os.path.join(HERE, "figures_court_chain_fiend.py")).read(), os.path.join(HERE, "figures_court_chain_fiend.py"), "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_court_units.py")).read(), os.path.join(HERE, "figures_court_units.py"), "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_court_shadow_hunter.py")).read(), os.path.join(HERE, "figures_court_shadow_hunter.py"), "exec"), globals())
