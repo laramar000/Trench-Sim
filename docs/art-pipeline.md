@@ -274,6 +274,9 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - Painters are functions (`ct_plate`, `ct_flesh`, `ct_cloth` ...) that know how far the nearest hard edge is: worn edges and gilt borders.
 - The Fallen Saint's third arm rides its chest. The builder prints where its fist is (`THIRD hand`); `third` in `READY` holds that, and what the
   other two hands do not hold goes in it.
+- The Praetor (rebuilt from the owner's pictures) is `figures_court_praetor.py`, which takes the place of the first one in `COURT`. Its wings are tubes
+  and sheets melted into one body of flesh (`pr_fused`). The flame in its left hand is a part of its own that the page takes away when that hand is
+  needed (`palm` in `READY`); `cups` and `raises` keep its arms as sculpted, and `own` gives it its own sword (`make_weapons.py praetor`).
 - `FIG_DRAFT=1` paints small textures for a quick look.
 
 ## Weapons: what a model carries is what is drawn
