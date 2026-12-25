@@ -119,7 +119,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   twist(1); let twisted = 1;
   const spot = (i: Side, g: { at: number[] }) => arms[i].shoulder.clone().add(V(g.at[0] * out(i), g.at[1], g.at[2]).multiplyScalar(arms[i].l1 + arms[i].l2));
   const facing = (way: number[], i: Side) => { const z = V(way[0] * out(i), way[1], way[2]).normalize(), up = Math.abs(z.y) > 0.8 ? V(0, 0, -1) : V(0, 1, 0), x = up.cross(z).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); };
-  const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string; size?: THREE.Vector3 }[] = [];
+  const placed: { model: string; bone: string; at: THREE.Vector3; q: THREE.Quaternion; name: string; size?: THREE.Vector3; /** (Of a holster: where what it holds hangs.) */ with?: THREE.Vector3 }[] = [];
   const fists: (THREE.Vector3 | null)[] = [null, null];
   const sized = (model: string): number => sizeOf(load, model) / (load.ready.big ?? 1);
   for (const i of [1, 0] as Side[]) {
@@ -337,7 +337,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     const how = (way: THREE.Vector3) => { const z = bag ? way : V(way.x * (down ? -0.1 : 0.06), down ? -1 : 1, down ? -0.2 : -0.16).normalize(), x = bag ? V(0, 1, 0).cross(way).normalize() : way.clone().addScaledVector(z, -way.dot(z)).normalize(); return basis(x, z); };
     lay(model, 'pelvis', `Gear${k}`, round(a, thrown ? 0.02 : 0.05, how), slungOf(model), 0.6 * metre, 0.05);
     const worn = wornIn(model), w = placed[placed.length - 1];
-    if (worn && armoury.has(worn.in)) placed.push({ ...w, model: worn.in, name: 'Strap', at: worn.in === 'frog' ? slungOf(model).applyQuaternion(w.q).add(w.at) : w.at, size: V(...worn.size).multiplyScalar(metre * sized(model)) });
+    if (worn && armoury.has(worn.in)) placed.push({ ...w, with: w.at, model: worn.in, name: 'Strap', at: worn.in === 'frog' ? slungOf(model).applyQuaternion(w.q).add(w.at) : w.at, size: V(...worn.size).multiplyScalar(metre * sized(model)) });
   });
   if (load.ready.girdle && held.belt.length > 0) strap('pelvis', 'Strap', hip.clone().setY(hip.y + 0.1 * metre), V(1, 0, 0), V(0, 0, -1), 0.6 * metre, 0.045 * metre);
   // The long things across the back: the first from the left hip to over the right shoulder, the next the other way, a shield flat over them.
@@ -363,7 +363,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   for (const w of placed) {
     const size = metre * sized(w.model);
     const source = armoury.get(w.model)!, g = source.geometry.clone(), count = g.getAttribute('position').count;
-    g.userData = {};
+    g.userData = w.bone === 'pelvis' ? { sways: (w.with ?? w.at).toArray() } : {};   // (on a skirt it swings with it: cloth.ts)
     g.applyMatrix4(new THREE.Matrix4().compose(w.at, w.q, w.size ?? V(size, size, size)));
     const mesh = fix(g, source.material, w.name, w.bone); mesh.castShadow = source.castShadow; mesh.receiveShadow = source.receiveShadow;
     const side = w.bone === 'hand.L' ? 0 : w.bone === 'hand.R' ? 1 : -1;

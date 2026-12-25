@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { J, type Rig } from '../rig';
-import { Dangle, Skirt, cutSkirt, type Cut, type Hung } from '../cloth';
+import { Dangle, Skirt, cutSkirt, hangOn, type Cut, type Hung } from '../cloth';
 import type { Foot } from '../gait';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
@@ -62,6 +62,7 @@ export class Mover {
       if (name !== 'mechanized-heavy-infantry' && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
+      if (cut) hangOn(cut, meshes);
       shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
