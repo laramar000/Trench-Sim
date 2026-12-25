@@ -35,7 +35,10 @@ FAR = 20       # the furthest a texel's channel may be moved by the palette (of 
 SWATCH = 64    # pictures this small are left as they are, and none is shrunk below it
 MARK = "psxTexels"
 NEAREST = 9728
-SCALES: dict[str, float] = {}   # a figure's own scale, by file name ("trench-cleric.glb": 0.2), in place of TARGET's
+# A figure's own scale in place of TARGET's: these lose their painted detail at the usual one (about 1.5 times it).
+SCALES = {"goetic-warlock.glb": 0.16, "war-prophet.glb": 0.164, "brand-sworn-heavy-infantry.glb": 0.155,
+          "lieutenant.glb": 0.16, "blind-marksman.glb": 0.143, "blind-marksman-bare.glb": 0.144,
+          "heretic-priest.glb": 0.169, "sin-eater.glb": 0.184}
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 

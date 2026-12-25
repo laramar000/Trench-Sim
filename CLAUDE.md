@@ -168,7 +168,7 @@ expansions; a fan companion app is a cross-check only.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
   and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons, and the Anti-Tank
   Hunter.
-- Low-resolution textures on every figure (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
+- Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
 ## Open items
@@ -188,7 +188,7 @@ expansions; a fan companion app is a cross-check only.
   in `figures_sultanate.py`, not approved, no files), and some mercenaries.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table.
 - An unknown `?scenario=` name leaves the page loading.
-- Figure files are about 49 MB together since the low-resolution pass (about 150 MB before); fetched only as a match needs them.
+- Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 - Not checked on a real GPU, phone or Windows.
 - `README.md` "Status" is far out of date.
 
