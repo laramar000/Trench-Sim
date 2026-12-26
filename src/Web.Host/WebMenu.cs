@@ -24,6 +24,7 @@ internal static class WebMenu
         public List<CreditInfo> Credits { get; set; } = [];
         public string DefaultMap { get; set; } = "";
         public string Version { get; set; } = "";
+        public int FullSize { get; set; }
     }
 
     public static string InfoJson() => JsonSerializer.Serialize(new MenuData
@@ -36,6 +37,7 @@ internal static class WebMenu
         })],
         Credits = [.. Credits.Entries.Select(e => new CreditInfo { Heading = e.Heading, Text = e.Text })],
         DefaultMap = MapChoices.DefaultLabel,
+        FullSize = ScenarioCatalog.FromContent()["melee"].Models.Count(m => m.Seat == Rules.Core.State.Seat.One),
         Version = $"Trenches in the browser. Rules version {Rules.Core.Scenarios.ClaimNoMansLand.RulesVersion}.",
     }, WebGame.Options);
 

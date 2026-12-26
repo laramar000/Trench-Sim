@@ -32,7 +32,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 240000 });
   await page.click('[data-do=go-play]');
   if (pictures) await page.screenshot({ path: path.join(pictures, 'play-page.png') });
-  await page.selectOption('[data-field=scenario]', 'melee');
+  await page.selectOption('[data-field=game]', 'melee');
   await page.click('[data-do=start-computer]');
   await page.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.phase, null, { timeout: 120000 });
   const seat = await page.evaluate(() => window.trenches.view.seat);

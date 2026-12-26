@@ -56,10 +56,10 @@ try {
   const own = await chosen(a);
   check('the scenario\'s own map is shown from above', own.map === '' && own.rects > 5, String(own.name));
   check('one obvious button', (await a.textContent('[data-do=random-map]')) === 'Random battlefield');
-  const scenarios = await a.evaluate(() => [...document.querySelectorAll('[data-field=scenario] option')].map((o) => o.value).filter((v) => !/-\dv\d/.test(v))); // the small test sizes share their maps
+  const scenarios = await a.evaluate(() => [...document.querySelectorAll('[data-field=game] option')].map((o) => o.value)); // every size shares its game's maps
   const slow = [];
   for (const scenario of scenarios) {
-    await a.selectOption('[data-field=scenario]', scenario);
+    await a.selectOption('[data-field=game]', scenario);
     const t0 = Date.now();
     await a.click('[data-do=random-map]');
     const one = await chosen(a);
@@ -73,7 +73,7 @@ try {
   check('the scenario\'s own map can be picked again', (await chosen(a)).map === '');
 
   // Hot-seat, on the map shown; the choice survives a reload.
-  await a.selectOption('[data-field=scenario]', 'melee-trench-warfare');
+  await a.selectOption('[data-field=game]', 'melee-trench-warfare');
   await a.click('[data-do=random-map]');
   const shown = await chosen(a);
   await ready(a, () => a.reload());
@@ -90,7 +90,7 @@ try {
   const b = await open('two');
   await a.click('[data-do=go-play]');
   await a.click('[data-do=go-online]');
-  await a.selectOption('[data-field=scenario]', 'melee');
+  await a.selectOption('[data-field=game]', 'melee');
   await a.click('[data-do=random-map]');
   const hosted = await chosen(a);
   await a.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
