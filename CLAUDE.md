@@ -80,6 +80,7 @@ once.** Do not leave Vite servers running.
 | `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
 | `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`); page checks take `PORT` |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
+| `trench-check` | moves, shots and fights in and across a trench (`docs/rendering.md`, Trenches); no publish folder, as `terrain-check` |
 | `release-check` | takes the folder made by `node web/scripts/release.mjs` |
 
 Known flaky tests (timing under load): AJournalThatCannotBeUsed*, AMatchThatWasOnlyJustJoined*, CancellingARun*, ARejoinWhile*, AnAborted*, ALocalServerThatCannotStart*,

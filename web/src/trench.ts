@@ -301,7 +301,9 @@ export function works(net: Dug[], scene: Scene, theme: Theme, into: Laid): strin
         for (let c = 0; c < courses; c++) {
           if (-deep + (c + 1) * high < -here) continue;
           const odd = c % 2 === 1, m = Math.max(1, Math.round(each / 0.52));
-          for (let k = 0; k < m; k++) bag(e, a - each / 2 + (k + 0.5) * each / m + (odd ? each / m * 0.22 : -each / m * 0.22) * (n > 1 ? 1 : 0), -0.17, -deep + (c + 0.5) * high, each / m * 1.04, high * 1.08, 0.24);
+          // (Laid in bond, but none past a corner of the ground into the trench round it.)
+          const half = each / m * 0.52, lo = e.start > 0 ? half - e.len / 2 : -99, hi = e.end > 0 ? e.len / 2 - half : 99;
+          for (let k = 0; k < m; k++) bag(e, Math.max(lo, Math.min(hi, a - each / 2 + (k + 0.5) * each / m + (odd ? each / m * 0.22 : -each / m * 0.22) * (n > 1 ? 1 : 0))), -0.17, -deep + (c + 0.5) * high, each / m * 1.04, high * 1.08, 0.24);
         }
       } else if (!bare || way || i === mouth) {
         const [x, z] = e.at(a, -0.045), lean = chance(0.12) ? between(roll, -0.03, 0.03) : 0;
@@ -313,15 +315,15 @@ export function works(net: Dug[], scene: Scene, theme: Theme, into: Laid): strin
       }
       if (way) { const [x, z] = e.at(a, -0.02); g.put('ladder', x, -here, z, { yaw: e.yaw, scale: [1.15, here + 0.03, 1], tint: 1.2 }); }
       if (i === mouth && here === deep) { const [x, z] = e.at(a, -0.13); g.put('dugout', x, -deep, z, { yaw: e.yaw + Math.PI, scale: [Math.min(1, each * 0.96), deep * 0.94, 1], tint: 1.1 }); }
-      // A post where one panel meets the next.
-      if (!sacks && i !== mouth && (i > 0 || e.start !== 0) && chance(0.85)) { const [x, z] = e.at(a - each / 2 + (i === 0 ? 0.06 : 0), -0.075); g.put('prop', x, -deep, z, { yaw: e.yaw + Math.PI, scale: [1, deep * between(roll, 0.95, 1.02), 1], roll: between(roll, -0.03, 0.03), tint: shade(0.9, 1.15) }); }
+      // A post where one panel meets the next; the first stands back from a corner, so it never leans out into the trench round it.
+      if (!sacks && i !== mouth && (i > 0 || e.start !== 0) && chance(0.85)) { const [x, z] = e.at(a - each / 2 + (i > 0 ? 0 : e.start > 0 ? 0.18 : 0.06), -0.075); g.put('prop', x, -deep, z, { yaw: e.yaw + Math.PI, scale: [1, deep * between(roll, 0.95, 1.02), 1], roll: between(roll, -0.03, 0.03) * (i > 0 ? 1 : 0.3), tint: shade(0.9, 1.15) }); }
       if (!sacks && !bare && !way && chance(kind.beam)) { const [x, z] = e.at(a, -0.09); g.put(chance(0.12) ? 'beam_torn' : 'beam', x, -0.06, z, { yaw: e.yaw, scale: [each * 1.01, 0.9, 0.9], tint: shade(0.9, 1.15) }); }
     }
     // The lip: unbroken where it is held in force, in stretches elsewhere, trodden down where the ladder is.
     for (let i = 0; i < n; i++) if (lip[i]) { let to = i; while (to + 1 < n && lip[to + 1]) to++; lipBags(e, run.a + i * each, run.a + (to + 1) * each, end || firing ? 2 : 1); i = to; }
     // Clods, splinters and stones thrown out, trodden into the spoil.
     for (let i = 0; i < e.len * 1.1; i++) {
-      const [x, z] = e.at(between(roll, -0.5, 0.5) * e.len, -between(roll, 0.45, 1.5));
+      const [x, z] = e.at(between(roll, -0.5, 0.5) * e.len, -between(roll, 0.45, 1.35));
       if (!free(x, z, 0.2) || !dry(x, z, 0.45)) continue;
       if (chance(0.1)) g.put('plank_torn', x, 0.018, z, { yaw: roll() * 6.28, scale: [between(roll, 0.5, 0.9), 0.9, 1], tint: shade(0.8, 1.05) });
       else { const s = between(roll, 0.08, 0.24); g.put(`stone_${Math.floor(roll() * 3)}`, x, 0, z, { yaw: roll() * 6.28, scale: [s, Math.min(s, FLUSH / 0.56), s], tint: shade(0.8, 1.15) }); }
