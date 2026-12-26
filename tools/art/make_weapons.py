@@ -2,7 +2,7 @@
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
 the guns, one for the blades, one for shields and grenades, one for the straps and holsters they are worn in; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel|yuzbasi|sapper|janissary ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel", "yuzbasi": "yuzbasi", "sapper": "sapper", "janissary": "round-shield"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 FOLDER = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "client", "assets", "weapons")
 OUT = os.path.join(FOLDER, GROUPS[asked[0]] + ".glb")
-PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512, "sister": 256, "observer": 256, "gavel": 512}.get(asked[0], 2048)
+PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512, "sister": 256, "observer": 256, "gavel": 512, "yuzbasi": 512, "sapper": 512, "janissary": 512}.get(asked[0], 2048)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import weapon_straps  # noqa: E402
@@ -36,6 +36,7 @@ import weapons_observer  # noqa: E402
 import weapons_sultanate  # noqa: E402
 import weapons_pilgrims  # noqa: E402
 import weapons_pilgrims_gavel  # noqa: E402
+import weapons_yuzbasi  # noqa: E402
 
 BIG = ws.BIG
 
@@ -43,7 +44,7 @@ BIG = ws.BIG
 HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell="6b6e6d", steeld="232424", iron="4b4c4d", ironl="7a7c7c",
            irond="2c2d2e", rust="5e3a22", rustd="3e2617", brass="7a6533", brassl="b89d58", brassd="4a3b1c", leather="3e2d1f", leatherl="5e4632",
            leatherd="261b12", canvas="7e7250", canvasl="a09369", canvasd="4e4632", glass="1a2630", glassl="6f93a3", ink="14120e", mud="3a3125",
-           blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", bone="b7a985", bonel="d8cca8", boned="7c6f52",
+           blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", field="22463f", fieldl="3a6a5e", fieldd="12262a", bone="b7a985", bonel="d8cca8", boned="7c6f52",
            ember="d8641c", emberl="ffc05a", emberd="7a2210", plate="4d5238", platel="6f7552", plated="2f3322", bottle="33452e", bottlel="6e8a5c", bottled="1c2919", black="100e0c", sack="7e7250",
            scale="2c3430", scalel="55665a", scaled="141816", venom="4c7a24", venoml="b4e04a", venomd="24400f", stone="6e6756", stonel="8f8872", stoned="4a4539", ghost="8fc4d8", ghostl="e2f6ff", horn="2a2426", hornl="5a4c4a", hornd="141012",
            blade="6c6f6e", bladel="a9aba6", bladed="464948")
@@ -51,7 +52,7 @@ C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL, "yuzbasi": weapons_yuzbasi.SHAPES, "sapper": weapons_sultanate.SAPPER, "janissary": weapons_sultanate.JANISSARY}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -165,6 +166,8 @@ def paint(m, p, n, ao, edge):
     if m == "bone":
         g = noise.noise(Vector((p.x * 50, p.y * 16, p.z * 50)))
         return lit(C["boned"] if g > 0.34 or ao < 0.5 else (C["bonel"] if s > 0.5 else C["bone"]), n, ao, p=p)
+    if m == "field":
+        return lit(C["fieldd"] if noise.noise(p * Vector((60, 22, 14))) > 0.52 else (C["fieldl"] if s > 0.7 else (C["field"] if s > -0.3 else C["fieldd"])), n, ao, p=p)
     if m == "cloth":   # paint or dyed cloth: flat colour, dulled and stained
         g = noise.noise(p * 40)
         return lit(C["clothd"] if g > 0.42 else (C["clothl"] if s > 0.6 and g < 0.1 else C["cloth"]), n, ao, p=p, grime=0.10)

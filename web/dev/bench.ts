@@ -251,15 +251,15 @@ function worst(what: string, at: number, o: { scale?: number; n?: number } = {})
   return found.sort((a, b) => b[0] - a[0]).slice(0, o.n ?? 12).map((f) => f[1]);
 }
 
-/** The least room (inches) between what is held (the Weapon parts) and the head, at rest and over a motion, and when. */
-function clear(what: string): { rest: number; least: number; at: number } | null {
+/** The least room (inches) between what is held (the Weapon parts; perched: what sits on it, as an owl) and the head, at rest and over a motion, and when. */
+function clear(what: string, perched = false): { rest: number; least: number; at: number } | null {
   const list = skins(), head: [Skin, number][] = [], held: [Skin, number][] = [];
   for (const s of list) {
     const I = s.mesh.geometry.getAttribute('skinIndex'), W = s.mesh.geometry.getAttribute('skinWeight');
     for (let i = 0; i < s.at.length; i++) {
       let most = 0; for (let c = 1; c < 4; c++) if (W.getComponent(i, c) > W.getComponent(i, most)) most = c;
       const bone = s.mesh.skeleton.bones[I.getComponent(i, most)].name;
-      if (/^head/.test(bone)) head.push([s, i]); else if (/Weapon/.test(s.name) && /^hand/.test(bone)) held.push([s, i]);
+      if (/^head/.test(bone)) head.push([s, i]); else if (perched ? bone === 'perched' : /Weapon/.test(s.name) && /^hand/.test(bone)) held.push([s, i]);
     }
   }
   if (head.length === 0 || held.length === 0) return null;

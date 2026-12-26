@@ -228,5 +228,60 @@ def bronze_shovel():
     return dict(muzzle=(0, 0, 0.790), slung=(0, 0, 0.10))
 
 
+def sapper_shield():
+    # The Sapper's own: a dished round of planks bound in steel, a brass boss, a ring of heavy studs round it.
+    n = 20
+    dish = lambda q: 0.100 - 0.055 * q * q   # its face, q from the middle to the rim
+    loft([(dish(q) - (0.010 if k == 0 else 0), 0, 0.265 * q, 0.265 * q) for k, q in ((0, 0.02), (0, 0.5), (0, 0.97), (1, 0.97), (1, 0.7), (1, 0.4), (1, 0.05))], "wood", n=n)
+    loft([(0.028, 0, 0.268, 0.268), (0.030, 0, 0.283, 0.283), (0.050, 0, 0.287, 0.287), (0.062, 0, 0.270, 0.270), (0.064, 0, 0.236, 0.236), (0.056, 0, 0.234, 0.234)], "steel", n=n)
+    loft([(0.086, 0, 0.098, 0.098), (0.100, 0, 0.096, 0.096), (0.104, 0, 0.070, 0.070)], "steel", n=14)
+    loft([(0.098, 0, 0.068, 0.068), (0.118, 0, 0.058, 0.058), (0.134, 0, 0.034, 0.034), (0.142, 0, 0.012, 0.012), (0.160, 0, 0.001, 0.001)], "brass", n=12)
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        ball((0.168 * math.cos(a), 0.168 * math.sin(a), dish(0.63)), 0.0190, "brass", n=7)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        ball((0.258 * math.cos(a), 0.258 * math.sin(a), 0.0635), 0.0120, "iron", n=6)
+    loft([(0.021, 0, 0.250, 0.250), (0.030, 0, 0.262, 0.262)], "wood", n=n)   # its back: boards, two battens
+    for x in (-0.120, 0.120):
+        box((x, 0, 0.018), (0.030, 0.400, 0.012), "iron")
+    straps(0.024)
+    return dict(muzzle=(0, 0.287, 0.05), slung=(0, 0, 0.0))
+
+
+SAPPER = {"studded-shield": sapper_shield}   # weapons/sapper.glb: only he carries it (web/src/anim/loadout.ts, `own`)
+
+
 SHAPES = {"alaybozan": alaybozan, "assassins-dagger": assassins_dagger, "golden-khanjar": golden_khanjar, "bow-of-the-mountain": bow_of_the_mountain, "vivisector": vivisector, "flame-cannon": flame_cannon,
           "thunder-bombard": thunder_bombard, "titan-twin-blade": titan_twin_blade, "grand-cannon": grand_cannon, "mobile-grand-cannon": mobile_grand_cannon, "wall-shard-kalkan": wall_shard_kalkan, "bronze-shovel": bronze_shovel}
+
+
+def round_shield():
+    # The Janissary's shield, drawn for the plain one he carries: a domed round of eight leaves, dyed and steel by turns, brass seams between them, a rolled
+    # brass rim, a great fluted boss.
+    R, dome = 0.300, 0.062
+    def at(r, q, off=0.0):
+        return (r * math.sin(q), r * math.cos(q), 0.046 + dome * (1 - (r / R) ** 2) + off)
+    rs = (0.085, 0.160, 0.235, 0.292)
+    for k in range(8):   # the leaves: two faces wide, a hand's breadth of back behind them
+        a, vs, n = math.pi / 4 * (k - 0.5), [], 3
+        for off in (0.0, -0.012):
+            vs += [at(r, a + math.pi / 4 * i / (n - 1), off) for r in rs for i in range(n)]
+        m_ = len(rs) * n
+        fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(rs) - 1) for i in range(n - 1)]
+        rim = [0, 1, 2, 5, 8, 11, 10, 9, 6, 3]
+        mesh(vs, fs + [tuple(m_ + i for i in reversed(f)) for f in fs] + [(a_, b_, m_ + b_, m_ + a_) for a_, b_ in zip(rim, rim[1:] + rim[:1])], "cloth" if k % 2 else "steel")
+        for r0, r1 in zip(rs, rs[1:]):
+            tube(at(r0, a, 0.002), at(r1, a, 0.002), 0.0085, "brass", n=4)
+        ball(at(0.205, a + math.pi / 8, 0.002), 0.0170, "brass", n=6)
+    n = 24
+    vs = [at(R + dr, 2 * math.pi * i / n, dz) for dr, dz in ((-0.020, 0.008), (0.002, 0.012), (0.012, -0.004), (-0.004, -0.018), (-0.022, -0.012)) for i in range(n)]
+    mesh(vs, [(j * n + i, j * n + (i + 1) % n, ((j + 1) % 5) * n + (i + 1) % n, ((j + 1) % 5) * n + i) for j in range(5) for i in range(n)], "brass")
+    loft([(0.078, 0, 0.104, 0.104), (0.090, 0, 0.104, 0.104)], "wood", n=16)
+    loft([(0.090, 0, 0.098, 0.098), (0.112, 0, 0.092, 0.092), (0.118, 0, 0.070, 0.070)], "brass", n=16)
+    loft([(0.110, 0, 0.066, 0.066), (0.142, 0, 0.056, 0.056), (0.162, 0, 0.026, 0.026), (0.200, 0, 0.003, 0.003)], "steel", n=8, smooth=False)
+    straps()
+    return dict(muzzle=(0, 0.30, 0.055), slung=(0, 0, 0.0))
+
+
+JANISSARY = {"round-shield": round_shield}

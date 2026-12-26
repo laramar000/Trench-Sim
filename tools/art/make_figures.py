@@ -108,6 +108,7 @@ FISTS = {}   # with mitts: each gloved fist's centre and its forearm's direction
 BODY_BUDGET = None   # a figure of a larger class sets its body's triangle budget (docs/art-pipeline.md section 3)
 TEX_SIZES = None   # and its texture sizes by module name; else 128 for the body and 64 for each module
 ACCENT_PAINT = None   # a figure's marks on its Accent parts: f(point) -> a factor on the baked grey shading (dirt, folds, wrap lines)
+ACCENT_LIFT = None   # how far the dirt and folds painted on a figure's seat-colour cloth are lifted: f(point) -> 0 (as painted) .. 1 (the plain colour)
 PAINT = None   # a figure painted by hand (PSX style, the Combat Engineer 2026-11-10): paint(material, point, normal, ao, tx, ty) -> sRGB, per texel
 HEAD_SEGS, HEAD_RINGS = 14, 11   # the low-poly head: about 280 triangles
 def head_frame(eyes, headp, headtop):
@@ -10244,12 +10245,13 @@ def pilgrim():
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
 exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
-for f_ in ("figures_sultanate.py",): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_anti_tank_hunter.py")).read(), "figures_pilgrims_anti_tank_hunter.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_ammunition_monk.py")).read(), "figures_pilgrims_ammunition_monk.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).read(), "figures_pilgrims_battlefield_sister.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_observer.py")).read(), "figures_pilgrims_observer.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_witchburner.py")).read(), "figures_pilgrims_witchburner.py", "exec"), globals())
+exec(compile(open(os.path.join(HERE, "figures_sultanate_yuzbasi.py")).read(), "figures_sultanate_yuzbasi.py", "exec"), globals())
 {**COURT, **FIG_SULTANATE, "anti-tank-hunter": anti_tank_hunter, "ammunition-monk": ammunition_monk, "battlefield-sister": battlefield_sister, "observer": observer, "witchburner": witchburner, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
@@ -10307,7 +10309,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     if nz.noise(p * 45) > 0.62: g *= 0.55                                                # blood
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
-    g = max(0.3, min(1.0, g)); return (g, g, g)
+    g = max(0.3, min(1.0, g)); g += (1 - g) * (ACCENT_LIFT(p) if ACCENT_LIFT is not None else 0.0); return (g, g, g)
 DENSITY = int(os.environ.get("FIG_DENSITY") or globals().get("DENSITY_OF") or (TEX_SIZES or {}).get("density", 900))   # (a figure may ask for less, and a quick look at the paint)
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json
@@ -10590,7 +10592,7 @@ allp = [(o.matrix_world @ v.co) for o in ALL for v in o.data.vertices]
 w = max(max(p.x for p in allp)-min(p.x for p in allp), max(p.y for p in allp)-min(p.y for p in allp))
 # feet: how far the body's lowest point stands above the figure's (0: the feet are on the ground, not held up by a part hanging lower)
 print(f"FIG {role} " + " ".join(f"{n}={tris(o)}" for n, o in OBJS.items()) + f" total={sum(tris(o) for o in ALL)} height={max(p.z for p in allp):.3f} raw={top:.3f} width={w:.3f} feet={min(v.co.z for v in B.data.vertices):.3f}")
-HULLED = ("mechanized-heavy-infantry", "ammunition-monk", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion")   # no man's body in them: hulls over joints set by hand
+HULLED = ("mechanized-heavy-infantry", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion")   # no man's body in them: hulls over joints set by hand
 def rig_figure(k, low):
     # Ragdoll skeleton: eleven bones on the main body's posed joints, carried through the same warps, turn and scaling as
     # every vertex (WARP, TWIST/LOOK on the body, the floor and the 1.2 scale), so the finished figure is unchanged at

@@ -6,6 +6,7 @@
 //   node tools/web/anim-bench.mjs record  <file.json> [--figures ..] [--motions ..]   every bone of every frame
 //   node tools/web/anim-bench.mjs compare <file.json> [--within 0.002]            the same again, against that recording
 //   node tools/web/anim-bench.mjs kit     --pairs <file> [--motions ..]           arms sunk in the body, and what it carries that cannot be seen or floats
+//   node tools/web/anim-bench.mjs clear   --pairs <file> [--motions ..] [--perched yes]   inches between the head and what is held (or perched)
 //   node tools/web/anim-bench.mjs cost    [--figures ..] [--motions ..]           milliseconds a posed figure costs a frame
 // --arms sniper-rifle+trench-club gives the figure that kit instead of its file's weapon (web/src/anim/loadout.ts).
 // sheet writes one contact sheet a motion (a row a figure). web/public must be filled (web/scripts/prepare.mjs); the falls need its host.
@@ -95,6 +96,8 @@ try {
     console.log(failures ? `${failures} motions differ` : `every motion is the same within ${within}`);
   } else if (mode === 'cost') {
     for (const f of figures) { await load(f); console.log(f.padEnd(26), (await page.evaluate((ms) => ms.map((m) => `${m} ${window.bench.cost(m).toFixed(3)}`), motions)).join('  ')); }
+  } else if (mode === 'clear') {
+    for (const [f, arms] of pairs) { await load(f, arms); for (const m of motions) { const r = await page.evaluate(([m, p]) => window.bench.clear(m, p), [m, !!options.perched]); if (r) console.log(`${f} ${arms} ${m} ${r.rest.toFixed(3)} at rest, ${r.least.toFixed(3)} at ${r.at.toFixed(2)}`); } }
   } else if (mode === 'kit') {
     // Marked: an arm or a thing it carries of which no view shows enough, a thing that hangs off the body, a second hand off its weapon.
     let faults = 0;

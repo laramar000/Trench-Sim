@@ -41,6 +41,8 @@ export interface Carriage {
   asIs?: boolean;
   /** Carries a shield or board in the left hand: held out clear of the legs. */
   guard?: boolean;
+  /** What it holds out so is a living thing: it wards nothing off with it. */
+  perch?: boolean;
   /** How far its trunk and its head can bend, where they are one hull (1, as anyone, unless said). */
   bend?: [number, number];
   /** How far it leans down to a shorter foe, at most, in degrees (46). */
@@ -141,6 +143,9 @@ const FIGURES: Record<string, Entry> = {
   'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stoop: 14 } },
   // The Sultanate
   azeb: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.8 } },
+  sapper: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  janissary: { body: 'soldier', hold: 'none', style: 'sultanate' },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
