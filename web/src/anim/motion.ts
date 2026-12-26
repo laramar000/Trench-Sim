@@ -71,8 +71,8 @@ export interface Frame {
   grip: [Grip | null, Grip | null];
   /** How far a fighter has stepped up the side before it (inches). */
   raised: number;
-  /** How far aside of a place on the table the figure stands there, clear of a trench's side (brink.ts); and of where it is now. */
-  clear(x: number, y: number): Point; aside: Point;
+  /** How far aside of a place on the table the figure stands there (h: how high that is; as it is now), clear of a trench's side (brink.ts); and of where it is now. */
+  clear(x: number, y: number, h?: number): Point; aside: Point;
   /** Its base stays where it is while it is off its place. */
   still: boolean;
   /** How firmly its feet are set to fire or throw (0..1). */

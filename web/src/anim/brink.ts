@@ -8,10 +8,16 @@ import type { Brink } from '../trench';
 export const roomOf = (tall: number): number => Math.min(0.6, Math.max(0.3, 0.27 * tall));
 export const steepOf = (tall: number): number => Math.min(0.4 * tall, 0.9);
 
-/** How far aside of a place a figure stands on it. Changes little from one place to the next one, but for across an edge. */
-export function aside(brinks: readonly Brink[], x: number, y: number, tall: number): Point {
+const AROUND: readonly Point[] = [0, 2, 4, 6, 1, 3, 5, 7].map((i) => ({ x: Math.cos(i * Math.PI / 4), y: Math.sin(i * Math.PI / 4) }));
+
+/** How far aside of a place a figure stands on it. h: how high it stands there, for a middle right on the line belongs to either side. Changes little from one place to the next one, but for across an edge. */
+export function aside(brinks: readonly Brink[], x: number, y: number, tall: number, h: number, level: (x: number, y: number) => number): Point {
   const room = roomOf(tall), steep = steepOf(tall);
   let px = x, py = y;
+  if (Math.abs(level(x, y) - h) > steep) {
+    const NEAR = 0.06, side = AROUND.find((a) => Math.abs(level(x + a.x * NEAR, y + a.y * NEAR) - h) <= steep);
+    if (side) { px += side.x * NEAR; py += side.y * NEAR; }
+  }
   for (let k = 0; k < 4; k++) {
     let best = room - 1e-3, nx = 0, ny = 0;
     for (const b of brinks) {

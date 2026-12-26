@@ -114,19 +114,21 @@ const install = () => {
     const u = b.units.get(w.id), tall = u?.tall ?? 1.5;
     // Earth: no joint under the ground where it stands on none of the trench's floors; lowest: how far a foot is off what is under it, away from any edge.
     const edges = dug(), nearEdge = (x, y, by) => edges.some((r) => Math.abs(level(x + by, y) - level(x - by, y)) > 0.2 || Math.abs(level(x, y + by) - level(x, y - by)) > 0.2);
+    /** How far a point in the earth is from the nearest air. */
+    const into = (x, y, z) => { const up = level(x, z) - y; if (up <= 0) return 0; for (let r = 0.04; r < up; r += 0.04) for (let i = 0; i < 16; i++) if (level(x + r * Math.cos(i * Math.PI / 8), z + r * Math.sin(i * Math.PI / 8)) < y) return r; return up; };
     let snap = { by: 0 }, sunk = { by: 0 }, air = 0, longest = 0;
     rows.forEach((r, i) => {
       for (const [n, [x, y, z]] of Object.entries(r.joints)) {
         const p = rows[i - 1]?.joints[n];
         if (p) { const by = Math.hypot(x - p[0], y - p[1], z - p[2]); if (by > snap.by) snap = { by, n, i }; }
-        const under = level(x, z) - y;
+        const under = into(x, y, z);
         if (under > sunk.by) sunk = { by: under, n, i };
       }
       const feet = ['FootL', 'FootR'].map((n) => r.joints[n][1] - level(r.joints[n][0], r.joints[n][2])), [hx, , hz] = r.joints.Hips;
       if (Math.min(...feet) > 0.12 * tall + 0.12 && !nearEdge(hx, hz, 0.75)) longest = Math.max(longest, ++air); else air = 0;
     });
     const last = rows[rows.length - 1];
-    return { sent: true, seconds: g?.seconds ?? 0, heights: g?.heights?.map((h) => [+h.x.toFixed(1), h.y]) ?? null, rows: rows.length, playing: rows.filter((r) => r.busy).length, snap, sunk, air: longest / 60, tall,
+    return { sent: true, seconds: g?.seconds ?? 0, heights: g?.heights?.map((h) => [+h.x.toFixed(1), h.y]) ?? null, rows: rows.length, playing: rows.filter((r) => r.busy).length, snap, sunk, air: longest / 60, tall, data: rows.map((r) => ({ ...r, ground: Object.fromEntries(Object.entries(r.joints).map(([n, [x, , z]]) => [n, level(x, z)])) })),
       gait: u?.rig?.mover.build.b.gait ?? 'walk', end: m && last ? Math.hypot(last.base[0] - m.x, last.base[2] - m.y) + Math.abs(last.base[1] - m.standing) : null, status: m?.status ?? 'gone', pictures, beats: planned.beats.map((q) => q.kind).join(' '), left: start };
   };
 };
@@ -160,6 +162,7 @@ try {
             got[w.kind] = true; done[w.kind] = (done[w.kind] ?? 0) + 1;
             const hurt = /Fall|Casualty|Wound|Blast/.test(r.beats), say = `${(r.seconds * 2).toFixed(2)} s, snap ${r.snap.by.toFixed(2)}" ${r.snap.n} at ${r.snap.i}/${r.rows}, in the earth ${r.sunk.by.toFixed(2)}" ${r.sunk.n ?? ''} at ${r.sunk.i ?? '-'}, in the air ${r.air.toFixed(2)} s, off its place ${r.end?.toFixed(3)}" ${r.status} [${r.beats}] ${JSON.stringify(r.heights)}`;
             check(name, (hurt || r.snap.by < 0.3 * Math.max(1, r.tall / 1.55)) && r.sunk.by < 0.16 && (r.gait === 'float' || hurt || r.air < 0.2) && (r.end === null || r.end < 0.02), say);
+            if (shots) fs.writeFileSync(path.join(shots, `${map}-${w.kind}.json`), JSON.stringify({ ...r, pictures: undefined, way: w }));
             if (shots) r.pictures.forEach((q, i) => fs.writeFileSync(path.join(shots, `${map}-${w.kind}-${String(i).padStart(3, '0')}.jpg`), Buffer.from(q.split(',')[1], 'base64')));
           }
         }

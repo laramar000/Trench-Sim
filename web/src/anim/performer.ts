@@ -178,15 +178,15 @@ export class Performer {
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y) => aside(stage.brinks, x, y, u.tall), stance: 0,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y, h = u.standing + f.up) => aside(stage.brinks, x, y, u.tall, h, (a, b) => stage.level(a, b)), stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null,
     };
     for (const layer of LAYERS) for (const m of this.playing) if (m.motion.layer === layer) m.motion.whole?.(f, m, stage);
     if (stage.brinks.length > 0 && !u.rig?.mover.floats) {
       // (Over an edge it goes from where it stood clear of it to where it will.)
-      const { feat } = f, at = (d: number) => { const p = pointAlong(feat!.w.way, clamp01(d / feat!.w.length)); return f.clear(p.x, p.y); };
-      if (feat) { const p = at(feat.s.d0), q = at(feat.s.d1), k = smooth(feat.q); f.aside = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } else f.aside = f.clear(f.x, f.y);
+      const { feat } = f, at = (d: number, h: number) => { const p = pointAlong(feat!.w.way, clamp01(d / feat!.w.length)); return f.clear(p.x, p.y, u.standing + h); };
+      if (feat) { const p = at(feat.s.d0, feat.s.h0), q = at(feat.s.d1, feat.s.h1), k = smooth(feat.q); f.aside = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } else f.aside = f.clear(f.x, f.y);
     }
     // However many blows land at once, it is knocked no further than a little more than the hardest would.
     const k = f.knock, far = Math.hypot(k.x, k.y), held = k.held = far > k.most * 1.2 ? k.most * 1.2 / far : 1;
