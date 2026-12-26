@@ -88,17 +88,20 @@ a real screen, so a grade may drop when it is). "Foot soldiers" are the rifle, p
 So the walk, dash, corner and charge of foot soldiers pass the bar of 8; the rest of the group does not yet. None is taken
 out: without them a figure would jump to its place.
 
-**In and out of trenches** (2026-12-26, still frames from `trench-check` only, three foot soldiers and the Praetor; never watched
-on a real screen). No new clips: the climb, the drop and the blows above, fitted to a trench.
+**In and out of trenches** (2026-12-26, still frames from `trench-check` only, close from both sides; never watched on a real
+screen). `Stretch.low` marks a climb no higher than the figure and a drop into a trench; `Frame.grip` holds a hand at a point in the world.
 
 | Motion | Now | What still holds it back |
 |---|---|---|
-| Climbing out | 7 | the hands do not hold the edge (as in every climb) |
-| Dropping in | 7 | a step off the edge now, at half the speed it fell before; still quick in Fast |
+| Climbing out (`vault`) | 8 | a free hand on the lip, a toe on the side, a knee over; the base still goes through the edge with it |
+| Dropping in (`stepDown`) | 8 | one foot out, the other last, a hand reaching back to the lip; quick in Fast |
 | Up on a fire step | 8 | |
 | Shooting over the edge | 8 | from the floor the barrel is laid over the lip; nothing rests on it |
 | Blow down into a trench | 8 | |
-| Blow up out of one | 6 | the feet stay off the side now; a short weapon reaches the other's legs only |
+| Blow up out of one | 8 | it steps up on the side (`Bout.side`) and strikes the body; its base stays on the floor, empty for that moment |
+
+Beasts and those that float keep the older climb and drop; one as tall as the Praetor strides out without its hands. Any climb now
+ends with the free hand on the edge.
 
 **Ranged combat after phase 2** (2026-12-24, still sheets and numbers only, never watched on a real screen; the sounds were not
 listened to).
