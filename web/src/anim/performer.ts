@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { Q, V, clamp01, smooth } from './maths';
+import { Q, V, clamp01, pointAlong, smooth } from './maths';
+import { aside } from './brink';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
 import type { Ground } from './body';
@@ -59,7 +60,7 @@ interface Lie {
 // from one redraw of the table to the next (a redraw makes a new Unit). It is always in one of three states: up, going down
 // or getting up, or lying. The state layer decides that and outranks the rest; a body goes on lying just as it fell.
 export class Performer {
-  constructor(private readonly level: Stage['level']) {}
+  constructor(private readonly table: () => Pick<Stage, 'level' | 'brinks'>) {}
   unit!: Unit;
   playing: Playing[] = [];
   /** The way it faces, once it is known: it goes on facing where its last motion left it, whatever the board would guess. */
@@ -153,7 +154,7 @@ export class Performer {
 
   /** Everything over at once: it is where the server has it, standing or lying. */
   stop(stage: Stage['unit']): void {
-    if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing, level: this.level }).yaw;
+    if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing, ...this.table() }).yaw;
     this.playing = []; this.grip = null; this.trail = null; this.change = this.was = null;
     if (this.hold !== 0 && this.unit && !this.unit.lying) this.into(0);
     this.unit?.copy.traverse((o) => { if (/^Weapon/.test(o.name)) o.visible = true; });
@@ -177,11 +178,16 @@ export class Performer {
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, still: false, stance: 0,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y) => aside(stage.brinks, x, y, u.tall), stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null,
     };
     for (const layer of LAYERS) for (const m of this.playing) if (m.motion.layer === layer) m.motion.whole?.(f, m, stage);
+    if (stage.brinks.length > 0 && !u.rig?.mover.floats) {
+      // (Over an edge it goes from where it stood clear of it to where it will.)
+      const { feat } = f, at = (d: number) => { const p = pointAlong(feat!.w.way, clamp01(d / feat!.w.length)); return f.clear(p.x, p.y); };
+      if (feat) { const p = at(feat.s.d0), q = at(feat.s.d1), k = smooth(feat.q); f.aside = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } else f.aside = f.clear(f.x, f.y);
+    }
     // However many blows land at once, it is knocked no further than a little more than the hardest would.
     const k = f.knock, far = Math.hypot(k.x, k.y), held = k.held = far > k.most * 1.2 ? k.most * 1.2 / far : 1;
     f.shift.x += k.x * held; f.shift.y += k.y * held;
@@ -192,7 +198,7 @@ export class Performer {
   /** Draws the model at moment t. breath: where it is in its breath (0: it holds still). Returns whether it walked. */
   frame(t: number, unit: Stage['unit'], breath: number, fallOf: FallOf): boolean {
     this.others = unit;
-    const u = this.unit, f = this.compose(t, { unit, playing: this.playing, level: this.level });
+    const u = this.unit, f = this.compose(t, { unit, playing: this.playing, ...this.table() });
     // Caught by a fall in the middle of something, it goes down from the pose it is in, as fast as it was going.
     let caught: number[] | null = null;
     if (u.rig && f.body && f.body.frames === undefined && this.shown !== '') {
@@ -207,7 +213,7 @@ export class Performer {
     // (One that steps up on a trench's side leaves its base where it is, or that would go into the earth.)
     const own = f.still ? 0 : 1;
     u.group.position.set(f.x + f.shift.x * own, u.standing + f.up, f.y + f.shift.y * own);
-    u.pivot.position.x = f.shift.x * (1 - own); u.pivot.position.z = f.shift.y * (1 - own);
+    u.pivot.position.x = f.aside.x + f.shift.x * (1 - own); u.pivot.position.z = f.aside.y + f.shift.y * (1 - own);
     // An oval base turns only with a move, so it goes with the figure until the walk is done and then lies as the rules say.
     if (u.base) u.base.rotation.y = this.playing.some((m) => m.beat.kind === 'Glide' && t < m.beat.t1) ? f.yaw : u.yaw;
     u.pivot.rotation.order = 'YXZ';
@@ -287,7 +293,7 @@ export class Performer {
     const rig = this.unit.rig;
     if (this.lie && this.unit.lying) { this.lies(t, breath !== 0, 0); return; }
     if (rig) this.carry(t, breath, false);
-    if (rig && (breath !== 0 || this.bearing.crouch > 0)) rig.mover.pose(t, breath, [], this.ground(this.compose(t, { unit: this.others, playing: this.playing, level: this.level }))); else rig?.reset();
+    if (rig && (breath !== 0 || this.bearing.crouch > 0)) rig.mover.pose(t, breath, [], this.ground(this.compose(t, { unit: this.others, playing: this.playing, ...this.table() }))); else rig?.reset();
     this.shown = breath !== 0 ? 'breath' : 'rest';
   }
 

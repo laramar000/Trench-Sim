@@ -17,7 +17,7 @@ function holdEdge(f: Frame, w: Way, s: Stretch, q: number): void {
   const keeps: Side | null = b.two ? aimSide(b) : b.guard ? 0 : null, reach = 1 - (top - (s.h0 + (s.h1 - s.h0) * (s.low ? 0 : climbing(s, q).up))) / (0.95 * u.tall);
   for (const i of [0, 1] as Side[]) {
     // (Down off it one hand steadies it, the one it need not carry with.)
-    if (i === keeps || s.low === 'down' && keeps === null && i !== 0) continue;
+    if (i === keeps || s.low === 'up' && s.h1 - s.h0 < 0.55 * u.tall || s.low === 'down' && keeps === null && i !== 0) continue;
     const late = i === 0 ? 0 : 0.05, held = s.low === 'up' ? smooth((p - 0.04 - late) / 0.13) * (1 - smooth((p - 0.62 - late) / 0.15)) : s.low === 'down' ? smooth((p - 0.16) / 0.18) * (1 - smooth((p - 0.55) / 0.14)) : smooth(reach / 0.3) * smooth((p - 0.06) / 0.26) * (1 - smooth((p - 0.7 - late) / 0.14));
     if (held <= 0) continue;
     const side = Math.abs(R(i === 0 ? J.ShoulderL : J.ShoulderR).x) * k * (s.low === 'down' ? 1.25 : 1.1) * (i === 0 ? 1 : -1), on = (s.low === 'down' ? -0.09 : 0.1) * u.tall;

@@ -7,6 +7,7 @@ import { wards } from './contact';
 import { causeOf } from './motions/states';
 import { MOODS, notices } from './notice';
 import { Shake } from './shake';
+import type { Brink } from '../trench';
 import type { AnimIn, Live, Unit } from './types';
 export type { AnimIn, BeatIn, Impact, Unit } from './types';
 
@@ -32,6 +33,8 @@ export class Animator {
   }
   /** How high the ground is at a place (a trench's floor below 0). Set by the board with each table. */
   level: (x: number, y: number) => number = () => 0;
+  /** Where that jumps (the sides of its trenches). Set with it. */
+  brinks: readonly Brink[] = [];
   private breathing = false;
   private turnOf = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
@@ -62,7 +65,7 @@ export class Animator {
   private unit(id: string | null): Unit | undefined { return id ? this.units.get(id) : undefined; }
   private performer(id: string): Performer {
     let p = this.performers.get(id);
-    if (!p) this.performers.set(id, p = new Performer((x, y) => this.level(x, y)));
+    if (!p) this.performers.set(id, p = new Performer(() => this));
     return p;
   }
 

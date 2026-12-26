@@ -1,6 +1,7 @@
 import { clamp01, pointAlong, smooth, wayLength, type Point } from '../maths';
 import { through, type Frame, type Playing } from '../motion';
 import { between, overlap } from '../../gait';
+import { steepOf } from '../brink';
 import type { footing } from '../clips/stand';
 
 // How a move is made: its path cut into stretches (going, climbing, leaping), each with its share of the time, its steps and
@@ -61,7 +62,7 @@ function plan(f: Frame, m: Playing): Way {
   const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); const g = ground(far), near = Math.min(far, length - far) / Math.min(0.5, length / 2); return g + (sum / 7 - g) * smooth(near); };   // (it starts and ends on the ground it stands on)
 
   // Where the ground jumps by more than a man steps: up it climbs, down it drops (or climbs down), over a gap it leaps.
-  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = Math.min(0.55 * tall, 0.9), inside = (d: number) => Math.min(length, Math.max(0, d));
+  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = steepOf(tall), inside = (d: number) => Math.min(length, Math.max(0, d));
   const add = (kind: Kind, d0: number, d1: number, wall: number) => { const s = Math.max(cuts[cuts.length - 1]?.d1 ?? 0, inside(d0)), e = Math.max(s, inside(d1)); cuts.push({ kind, d0: s, d1: e, h0: ground(s), h1: ground(e), wall }); };
   const rises = at.slice(1).map((p, i) => ({ d: (at[i].x + p.x) / 2, by: p.y - at[i].y, over: p.x - at[i].x })).filter((s) => Math.abs(s.by) > 0.2 && Math.abs(s.by) > s.over * 1.5);
   if (b.act === 'Jump' && !float) {

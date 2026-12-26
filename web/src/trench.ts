@@ -71,6 +71,21 @@ const within = (r: Rect, x: number, z: number, by = 0) => x > r.x0 - by && x < r
 const depthAt = (dug: Dug[], x: number, z: number) => Math.max(0, ...dug.filter((d) => within(d.r, x, z)).map((d) => d.depth));
 const away = (r: Rect, x: number, z: number) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - z, 0, z - r.y1));
 
+/** Where the ground's height jumps: each side of a trench and each riser of a step, as a line and how much it is. */
+export interface Brink { x0: number; y0: number; x1: number; y1: number; by: number }
+export function brinks(scene: Scene): Brink[] {
+  const out: Brink[] = [];
+  for (const net of networks(digs(scene))) {
+    const p = new Plan(net), { xs, zs } = p;
+    for (let i = 0; i < xs.length; i++) for (let j = 0; j < zs.length; j++) {
+      const here = p.at(i, j), west = Math.abs(here - p.at(i - 1, j)), north = Math.abs(here - p.at(i, j - 1));
+      if (west > 0.1 && j + 1 < zs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i], y1: zs[j + 1], by: west });
+      if (north > 0.1 && i + 1 < xs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i + 1], y1: zs[j], by: north });
+    }
+  }
+  return out;
+}
+
 /** The stretch a side covers `out` beyond it: its ends run on round an outer corner and stop short in an inner one, so what is
  *  drawn there meets what the next side has in one mitre. */
 const reach = (e: Edge, out: number) => { const a = -e.len / 2 + e.start * out, b = e.len / 2 - e.end * out; return a < b ? { a, b } : { a: (a + b) / 2, b: (a + b) / 2 }; };
