@@ -87,12 +87,35 @@ try {
   check('loading brings the roster back', (await page.textContent('#menu')).includes('Loaded Iron Line') && (await page.inputValue('[data-field=name]')) === 'Iron Line');
   await click('[data-do=go-home]');
 
+  // The picker: a size and a game, mixed warbands only, and an older guns-only choice carries over.
+  await click('[data-do=go-play]');
+  await page.evaluate(() => localStorage.setItem('trenches.play', JSON.stringify({ scenario: 'ranged-2v2-towers', map: '', one: '', two: '' })));
+  await click('[data-do=go-home]');
+  await click('[data-do=go-play]');
+  const picked = async () => [await page.inputValue('[data-field=size]'), await page.inputValue('[data-field=game]')].join();
+  check('a kept guns-only choice becomes the mixed one', (await picked()) === '2,melee-towers', await picked());
+  const sizes = await page.locator('[data-field=size] option').allTextContents();
+  const games = await page.locator('[data-field=game] option').evaluateAll((o) => o.map((x) => x.value));
+  check('four sizes and every game once, all mixed', sizes.join() === '1 v 1,2 v 2,3 v 3,4 v 4' && games.length === 13 && games.every((v) => /^melee(-[a-z][a-z-]*)?$/.test(v)), `${sizes.join()} | ${games.join()}`);
+  await page.selectOption('[data-field=game]', 'melee-great-war');
+  await page.selectOption('[data-field=size]', '3');
+  await click('[data-do=go-home]');
+  await click('[data-do=go-play]');
+  check('size and game are remembered', (await picked()) === '3,melee-great-war' && (await page.evaluate(() => JSON.parse(localStorage.getItem('trenches.play')).scenario)) === 'melee-3v3-great-war', await picked());
+  await click('[data-do=start]');
+  await page.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.phase, null, { timeout: 60000 });
+  const three = await page.evaluate(() => window.trenches.view.log.map(l => l.text).join(' | '));
+  check('the picked size is the size played', /, 6 models/.test(three), three.slice(-160));
+  await click('#menubtn');
+  await click('#tomenu');
+
   // Play: one seat with a roster and one without is refused in words; both with rosters starts the match.
   await click('[data-do=go-play]');
   await page.selectOption('[data-field=one]', 'Iron Line');
   check('one roster only is refused', (await page.textContent('[data-id=play-note]')).includes('both seats') && await page.locator('[data-do=start]').isDisabled());
   await page.selectOption('[data-field=two]', 'Mud Saints');
-  await page.selectOption('[data-field=scenario]', 'ranged');
+  check('two saved rosters leave no size to pick', (await page.locator('[data-field=size]').count()) === 0);
+  await page.selectOption('[data-field=game]', 'melee');
   await click('[data-do=start]');
   await page.waitForFunction(() => window.trenches?.view?.scene?.models?.length !== undefined && document.body.classList.contains('playing'), null, { timeout: 60000 });
   const created = await page.evaluate(() => window.trenches.view.log.map(l => l.text).join(' | '));

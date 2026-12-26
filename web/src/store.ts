@@ -30,7 +30,12 @@ export function deleteRoster(name: string): void {
 export interface PlayChoices { scenario: string; map: string; one: string; two: string }
 
 export function playChoices(): PlayChoices {
-  try { return { scenario: 'melee', map: '', one: '', two: '', ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) }; } catch { return { scenario: 'melee', map: '', one: '', two: '' }; }
+  try {
+    const kept = { scenario: 'melee', map: '', one: '', two: '', ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) };
+    // Guns-only games are no longer offered: the same size and game with mixed warbands.
+    kept.scenario = kept.scenario.replace(/^ranged(?=-|$)/, 'melee');
+    return kept;
+  } catch { return { scenario: 'melee', map: '', one: '', two: '' }; }
 }
 
 export function savePlayChoices(choices: PlayChoices): void {

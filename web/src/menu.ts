@@ -11,6 +11,13 @@ const named = (label: string): string => {
   const m = /^(ranged|melee)(?:, ([^(]+?))?( with towers)? \((?:normal roster|shooting and close combat)\)$/.exec(label);
   return m ? `${m[2] ?? "Claim No Man's Land"}${m[3] ? ', towers' : ''} · ${m[1] === 'melee' ? 'guns and blades' : 'guns only'}` : label;
 };
+// The picker offers the guns-and-blades setups only ("melee", "melee-2v2-towers"; guns only stays for old links and
+// records): a size ('' is the whole practice warband) and a game make the scenario id.
+const SIZED = /^melee(?:-(\d)v\1)?(?=-|$)/;
+const sizeOf = (id: string): string => SIZED.exec(id)?.[1] ?? '';
+const gameOf = (id: string): string => id.replace(SIZED, 'melee');
+const sizedId = (game: string, size: string): string => (size ? game.replace(/^melee/, `melee-${size}v${size}`) : game);
+const gameName = (label: string): string => named(label).replace(/ · guns and blades$/, '');
 // The published page cannot reach a server on the player's own computer: offer the hosted one instead.
 const HOSTED = 'wss://trenches-match.fly.dev/match';
 const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
@@ -141,7 +148,21 @@ export class Menu {
 
   private scenario(): MenuInfo['scenarios'][number] {
     const { scenario } = playChoices();
-    return this.info.scenarios.find((s) => s.id === scenario) ?? this.info.scenarios.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
+    const offered = this.info.scenarios.filter((s) => SIZED.test(s.id));
+    return offered.find((s) => s.id === scenario) ?? offered.find((s) => s.id === 'melee') ?? this.info.scenarios[0];
+  }
+
+  // The size and the game. A match with saved rosters takes its models from them, so it has no size to pick.
+  private scenarioFields(id: string, sized: boolean, waiting: boolean): string {
+    const [size, game] = [sizeOf(id), gameOf(id)];
+    const games = this.info.scenarios.filter((s) => SIZED.test(s.id) && gameOf(s.id) === s.id);
+    const sizes = this.info.scenarios.filter((s) => SIZED.test(s.id) && gameOf(s.id) === game).map((s) => sizeOf(s.id))
+      .sort((a, b) => Number(a || this.info.fullSize) - Number(b || this.info.fullSize));
+    const field = (label: string, name: string, options: string) =>
+      `<div class="field"><label>${label}</label><select data-field="${name}" ${waiting ? 'disabled' : ''}>${options}</select></div>`;
+    const option = (value: string, text: string, on: boolean) => `<option value="${esc(value)}" ${on ? 'selected' : ''}>${esc(text)}</option>`;
+    return (sized ? field('Size', 'size', sizes.map((n) => option(n, `${n || this.info.fullSize} v ${n || this.info.fullSize}`, n === size)).join('')) : '') +
+      field('Game', 'game', games.map((s) => option(s.id, gameName(s.label), s.id === game)).join(''));
   }
 
   // The map a match would be on: the picker, the random battlefield button and the table from above. A map kept from an
@@ -181,7 +202,7 @@ export class Menu {
     const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
     return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
-      <div class="field"><label>Scenario</label><select data-field="scenario">${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
+      ${this.scenarioFields(scenario.id, !(choices.one && choices.two), false)}
       ${this.mapField(scenario, false)}
       <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
       <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
@@ -199,7 +220,7 @@ export class Menu {
     return `<div class="top">${Menu.b('Back', 'go-play')}</div><h2>Online</h2>
       <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
       <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
-      <div class="field"><label>Scenario</label><select data-field="scenario" ${waiting ? 'disabled' : ''}>${this.info.scenarios.map((s) => `<option value="${esc(s.id)}" ${s.id === scenario.id ? 'selected' : ''}>${esc(named(s.label))}</option>`).join('')}</select></div>
+      ${this.scenarioFields(scenario.id, !mine.roster, waiting)}
       ${this.mapField(scenario, waiting)}
       ${Menu.b('Host a match', 'host', '', 'big primary', !waiting)}
       ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Waiting for your opponent.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
@@ -236,7 +257,7 @@ export class Menu {
     this.onlineNote = host ? 'Contacting the server…' : 'Joining…';
     this.draw();
     const problem = await this.start({
-      scenario: choices.scenario, map: choices.map, rosterOne: '', rosterTwo: '',
+      scenario: this.scenario().id, map: choices.map, rosterOne: '', rosterTwo: '',
       online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
     });
     if (problem) { this.onlineNote = problem; this.waiting = null; this.draw(); }
@@ -377,10 +398,13 @@ export class Menu {
     }
     const choices = playChoices();
     // Another scenario needs another map: a new random one when a random one was chosen.
-    if (field === 'scenario') {
-      const random = choices.map !== '' && !this.scenario().maps.some((m) => m.id === choices.map);
-      choices.scenario = el.value;
-      choices.map = random ? this.host.RandomMap(el.value) : '';
+    if (field === 'size' || field === 'game') {
+      const was = this.scenario();
+      const random = choices.map !== '' && !was.maps.some((m) => m.id === choices.map);
+      const wanted = field === 'size' ? sizedId(gameOf(was.id), el.value) : sizedId(el.value, sizeOf(was.id));
+      choices.scenario = this.info.scenarios.some((s) => s.id === wanted) ? wanted : el.value;
+      // A new size is the same table; another game needs another map.
+      if (field === 'game') choices.map = random ? this.host.RandomMap(choices.scenario) : '';
     }
     else if (field === 'map') choices.map = el.value;
     else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
@@ -417,7 +441,7 @@ export class Menu {
     }
     this.playNote = 'Starting the match…';
     this.draw();
-    const problem = await this.start({ scenario: choices.scenario, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two), computer });
+    const problem = await this.start({ scenario: this.scenario().id, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two), computer });
     if (problem) { this.playNote = problem; this.draw(); }
   }
 }

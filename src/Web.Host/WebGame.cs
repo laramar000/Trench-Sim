@@ -38,7 +38,7 @@ internal sealed class WebGame
                 ? await (roster is null ? controller.JoinAsync(code, CancellationToken.None) : controller.JoinAsync(code, roster, CancellationToken.None))
                 : roster is null
                     ? await controller.CreateAsync(scenario, map, CancellationToken.None)
-                    : await controller.CreateWithRosterAsync(roster, map, CancellationToken.None);
+                    : await controller.CreateWithRosterAsync(roster, MapChoices.RosterMap(scenario, map), CancellationToken.None);
             if (answer is not Welcome welcome)
             {
                 throw new LocalServerException(answer is Rejected no ? no.Text : "The server did not take the request.");

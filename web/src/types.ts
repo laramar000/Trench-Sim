@@ -66,6 +66,8 @@ export interface MenuInfo {
   credits: { heading: string; text: string }[];
   defaultMap: string;
   version: string;
+  /** Models a side in the whole practice warband. */
+  fullSize: number;
 }
 
 /** A map seen from above, in inches with y north; every rectangle is [x1, y1, x2, y2]. */

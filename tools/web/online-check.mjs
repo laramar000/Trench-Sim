@@ -72,7 +72,7 @@ try {
   await b.waitForFunction(() => /Could not reach/.test(document.querySelector('[data-id=online-note]')?.textContent ?? ''), null, { timeout: 30000 });
   check('an unreachable server is said in words', true);
   await b.fill('[data-field=url]', `ws://localhost:${proxyPort}/match`);
-  await a.selectOption('[data-field=scenario]', 'melee');
+  await a.selectOption('[data-field=game]', 'melee');
   await a.click('[data-do=host]');
   await a.waitForSelector('[data-id=online-waiting]', { timeout: 30000 });
   const code = (await a.textContent('[data-id=online-waiting]')).replace(/^.*:\s*/, '').trim();
