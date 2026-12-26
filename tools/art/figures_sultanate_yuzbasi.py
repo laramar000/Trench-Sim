@@ -41,10 +41,17 @@ def yuzbasi():
         at = o.data.attributes.new("fold", 'FLOAT', 'POINT')
         for d, v in zip(at.data, f): d.value = v
         return o
-    def skin(grid, folds, m, close=False):   # rows of points, one side (all are drawn from both)
+    def skin(grid, folds, m, close=False, both=False):   # rows of points, one side; both: its back too (Classic graphics draw no backs)
         R_, C_ = len(grid), len(grid[0]); w = C_ if close else C_ - 1
         o = fold(ath_mesh([p for r in grid for p in r], [(j * C_ + i, j * C_ + (i + 1) % C_, (j + 1) * C_ + (i + 1) % C_, (j + 1) * C_ + i) for j in range(R_ - 1) for i in range(w)], m), folds)
         if sum(f.normal.dot(V_((f.center.x, f.center.y, 0))) * f.area for f in o.data.polygons) < 0: o.data.flip_normals()   # (outward: its light is baked by them)
+        if both:
+            import bmesh as _bm
+            bm = _bm.new(); bm.from_mesh(o.data); new = _bm.ops.duplicate(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces))["geom"]
+            back = [f for f in new if isinstance(f, _bm.types.BMFace)]; bm.normal_update(); _bm.ops.reverse_faces(bm, faces=back)
+            bm.normal_update()
+            for v in {v for f in back for v in f.verts}: v.co += v.normal * 0.0015
+            bm.to_mesh(o.data); bm.free()
         return o
     def sheet(grid, folds, m, thick, inner=None):   # the same with its thickness inward, one closed piece
         R_, C_ = len(grid), len(grid[0]); P_ = [p for r in grid for p in r]; N_ = []
@@ -94,7 +101,7 @@ def yuzbasi():
     for z in LAMES: prof += [(z + 0.004, 0.012), (z - 0.004, -0.004)]
     prof += [(1.00, -0.004)]
     ride(ath_loft([[trunk(2 * math.pi * i / N, z, o_) for i in range(N)] for z, o_ in prof], "ysteel"), "chest")
-    ride(ath_turned(V_((0, 0.004, 1.545)), V_((0, -0.004, 1.665)), [(0.0, 0.150), (0.0, 0.172), (0.030, 0.160), (0.085, 0.146), (0.105, 0.152), (0.116, 0.146), (0.116, 0.120)], "ybrass", FR, 14, caps=(False, False)), "chest")   # the gorget
+    ride(ath_turned(V_((0, 0.004, 1.545)), V_((0, -0.004, 1.665)), [(0.0, 0.150), (0.0, 0.172), (0.030, 0.160), (0.085, 0.146), (0.105, 0.152), (0.116, 0.146), (0.116, 0.120)], "ybrass", FR, 12, caps=(False, False)), "chest")   # the gorget
     # the strap of the shield, over his right shoulder and across, under the cords
     pts, ac = [], []
     for i in range(10): t = i / 9; q = rad(-62 + 118 * t); z = 1.545 - 0.40 * t; pts.append(trunk(q, z, 0.012)); ac.append(V_((0.6, 0, 1)) if abs(t - 0.5) < 9 else Z)
@@ -107,7 +114,7 @@ def yuzbasi():
     # ================ the coat of scales ================
     SK = [(1.03, 0.236, 0.206), (0.90, 0.262, 0.234), (0.70, 0.302, 0.276), (0.50, 0.336, 0.312), (0.34, 0.360, 0.336), (0.20, 0.374, 0.350)]
     def skirt(q, z, out=0.0): _, rx, ry = between(SK, z); w = 0.012 * sn(q * 5 + 0.6) * max(0.0, min(1.0, (1.0 - z) / 0.5)); return V_((sn(q) * (rx + w + out), -cs(q) * (ry + w + out), z))
-    module("Robe"); NS = 18; TH = 0.134; TIERS = [1.045 - 0.110 * k for k in range(7)]   # each tier's top
+    module("Robe"); NS = 16; TH = 0.134; TIERS = [1.045 - 0.110 * k for k in range(7)]   # each tier's top
     for k, zt in enumerate(TIERS):
         ph = 0.5 * (k % 2); C_ = NS * 4; rows, fo = [], []
         for j in (0, 2):
@@ -118,8 +125,8 @@ def yuzbasi():
                 else: r_.append(skirt(q, zt - TH + 0.054 * e ** 1.6, 0.022 + 0.006 * (1 - e) - 0.010 * (e > 0.9))); fo.append(0.8 - 1.7 * (e > 0.9))
             rows.append(r_)
         bones(skin(rows, fo, "yscale", True), lambda p: "pelvis" if p.z > 0.92 else leg(p))
-    NR = 24; hem = [[skirt(2 * math.pi * i / NR, z, o_) for i in range(NR)] for z, o_ in ((0.33, -0.004), (0.275, 0.006), (0.270, 0.016), (0.222, 0.020), (0.215, 0.008), (0.225, -0.030), (0.45, -0.09))]   # its hem and the dark within
-    bones(fold(ath_loft(hem[:5], "ytrim", (False, False)), [0.0] * NR * 5), leg); bones(ath_loft(hem[4:], "yunder", (False, True)), leg)
+    NR = 20; hem = [[skirt(2 * math.pi * i / NR, z, o_) for i in range(NR)] for z, o_ in ((0.33, -0.004), (0.275, 0.006), (0.270, 0.016), (0.222, 0.020), (0.215, 0.008), (0.225, -0.030), (0.45, -0.09), (0.215, -0.004), (0.60, -0.012), (1.00, -0.012))]   # its hem and the dark within
+    bones(fold(ath_loft(hem[:5], "ytrim", (False, False)), [0.0] * NR * 5), leg); bones(ath_loft(hem[4:7], "yunder", (False, True)), leg); bones(skin(hem[7:], [0.0] * NR * 3, "yunder", True), lambda p: "pelvis" if p.z > 0.92 else leg(p))   # (and dark behind the scales, when they part)
     for x in (-1, 1):   # the two edges it opens at
         pts = [skirt(rad(5.2 * x), z, 0.034) for z in (1.02, 0.90, 0.78, 0.66, 0.54, 0.42, 0.30, 0.225)]; bones(ribbon(pts, V_((1, 0, 0)), 0.052, 0.016, "ytrim"), lambda p: "pelvis" if p.z > 0.92 else leg(p))
 
@@ -166,7 +173,7 @@ def yuzbasi():
         module("Body")
         ax = V_((x * 0.78, 0, 0.63)).normalized(); c = sh - ax * 0.004   # the shoulder: a steel cop with a brass rim, two tiers of scales under it
         for t0, r in ((0.105, 0.112), (0.045, 0.118)):
-            C_ = 28; rows, fo = [], []
+            C_ = 24; rows, fo = [], []
             for j in range(2):
                 r_ = []
                 for i in range(C_):
@@ -191,7 +198,7 @@ def yuzbasi():
     # ---- the crescents before his shoulders ----
     module("Chest"); CRES = []
     for x in (1, -1):
-        n = V_((0.42 * x, -1, 0.10)).normalized(); a_ = n.cross(Z).normalized(); a_ = a_ if a_.x > 0 else -a_; b_ = (Z - n * n.z).normalized(); c = V_((0.226 * x, -0.200, 1.475)); CRES.append((c, a_, b_, n)); R_ = 0.112; K_ = 11; vs = []
+        n = V_((0.42 * x, -1, 0.10)).normalized(); a_ = n.cross(Z).normalized(); a_ = a_ if a_.x > 0 else -a_; b_ = (Z - n * n.z).normalized(); c = V_((0.226 * x, -0.200, 1.475)); CRES.append((c, a_, b_, n)); R_ = 0.112; K_ = 9; vs = []
         for i in range(K_ + 1):   # open above, horns up and a little inward
             q = rad(-146 + 292 * i / K_); wd = 0.074 * (cs(q / 1.66) ** 0.8) + 0.003; tilt = 0.22 * x
             for r, h in ((R_, 0.0), (R_ - wd * 0.14, 0.024), (R_ - wd * 0.86, 0.024), (R_ - wd, 0.0)): p = q + tilt; vs.append(c + (a_ * sn(p) - b_ * cs(p)) * r + n * h)
@@ -202,7 +209,7 @@ def yuzbasi():
     PR = [(1.56, 0.255, 0.185, 100), (1.44, 0.330, 0.226, 106), (1.25, 0.372, 0.258, 102), (1.05, 0.400, 0.288, 94), (0.85, 0.424, 0.322, 85), (0.62, 0.448, 0.360, 77), (0.40, 0.470, 0.392, 71), (0.10, 0.492, 0.420, 66)]
     def pelt(t, z, out=0.0):   # t: 0 at its left front edge, 1 at its right
         _, rx, ry, gap = between(PR, z); q = rad(gap + (360 - 2 * gap) * t); w = 0.020 * sn(t * 19 + 0.7) * min(1.0, (1.56 - z) / 0.5); return V_((sn(q) * (rx + w + out), -cs(q) * (ry + w + out), z))
-    module("Coat"); rnd = lambda a, b: 0.5 + 0.5 * max(-1.0, min(1.0, _nz.noise(V_((a * 7.31 + 0.37, b * 3.77 + 0.71, 2.13))) * 1.9)); NL = 18; PT = 7; TUFT = []
+    module("Coat"); rnd = lambda a, b: 0.5 + 0.5 * max(-1.0, min(1.0, _nz.noise(V_((a * 7.31 + 0.37, b * 3.77 + 0.71, 2.13))) * 1.9)); NL = 16; PT = 7; TUFT = []
     for k in range(PT):
         zt = 1.55 - 0.156 * k; rows, fo = [], []; C_ = NL * 2 + 1; slip = 0.5 * (k % 2)
         for j in range(3):
@@ -220,7 +227,7 @@ def yuzbasi():
         for a, b in zip(RF, RF[1:]):
             if t <= b[0] or b is RF[-1]: u = (t - a[0]) / (b[0] - a[0]); rx, ry, z = [a[i] + (b[i] - a[i]) * u for i in (1, 2, 3)]; return V_((sn(q) * (rx + out), -cs(q) * (ry + out), z + out * 0.7 - 0.05 * max(0.0, cs(q))))
     for k, (t0, t1, gap) in enumerate(((0.42, 0.92, 44), (0.0, 0.50, 34))):
-        rows, fo = [], []; C_ = 35
+        rows, fo = [], []; C_ = 31
         for j in range(3):
             r_ = []
             for i in range(C_):
@@ -241,19 +248,19 @@ def yuzbasi():
             u = (i - 1.5) * 0.040; p = cc + ac * u + o_ * (0.036 - 0.006 * abs(i - 1.5)) - Z * (0.030 - 0.010 * abs(i - 1.5)); bones(tube([p + Z * 0.022, p + o_ * 0.018 - Z * 0.010, p + o_ * 0.004 - Z * 0.040], [0.022, 0.023, 0.016], "ypaw", 5, 1), hung)
             q_ = p + o_ * 0.010 - Z * 0.030; bones(tube([q_, q_ - Z * 0.066], [0.015, 0.002], "yclaw", 4, 1), hung)
     # ---- the cloth it is sewn on, long below it: the seat colour ----
-    module("Accent"); NC = 31; grid, fo = [], []
+    module("Accent"); NC = 25; grid, fo = [], []
     for j, z in enumerate((1.50, 1.22, 0.94, 0.66, 0.40, 0.115)):
         row = []; amp = 0.018 * min(1.0, j / 4)
         for i in range(NC): t = i / (NC - 1); w = cs(i * math.pi) * amp; row.append(pelt(-0.012 + 1.024 * t, z + (0.018 * sn(t * 37) if j == 5 else 0), -0.012 + w)); fo.append(cs(i * math.pi) * 0.5 if amp else 0)
         grid.append(row)
-    bones(skin(grid, fo, "accentcloth"), hung)
+    bones(skin(grid, fo, "accentcloth", False, True), hung)
 
     # ================ the shield on his back, a bite out of it ================
     module("Slung"); SN = V_((0.0, 1, 0.13)).normalized(); SA = V_((-1, 0, 0)); SU = SN.cross(SA).normalized(); SU = SU if SU.z > 0 else -SU; SC = V_((0.0, 0.352, 1.175)); SR = 0.262
     yb_shield(lambda x, y, z: SC + SA * x + SU * y + SN * z, SR, lambda o: ride(o, "chest"), dict(field="yfield", rim="ybrass", boss="ybrass", back="yleather"), SN)
 
     # ================ the head ================
-    module("Helmet"); HX = V_((0, -0.020, 0)); NH = 14
+    module("Helmet"); HX = V_((0, -0.020, 0)); NH = 12
     ath_turned(HX + Z * 1.60, HX + Z * 1.80, [(0.0, 0.085), (0.20, 0.110)], "ymail", FR, 8, caps=(False, False))
     ath_turned(HX + Z * 1.795, HX + Z * 2.2, [(0.0, 0.126), (-0.002, 0.146), (0.040, 0.148), (0.046, 0.138), (0.085, 0.137), (0.135, 0.118), (0.185, 0.082), (0.230, 0.047), (0.270, 0.026), (0.300, 0.019), (0.306, 0.031), (0.328, 0.031), (0.338, 0.018), (0.390, 0.004)], "ybrass", FR, NH)
     gr = [[HX + V_((sn(q) * (0.136 + o_), -cs(q) * (0.142 + o_), z)) for q in (rad(-64 + 128 * i / 8) for i in range(9))] for z, o_ in ((1.835, 0.004), (1.822, 0.034), (1.808, 0.052))]; sheet(gr, [0.0] * 27, "ybrass", 0.010)   # a short peak
@@ -278,7 +285,7 @@ def yuzbasi():
     OWL = []
     def feather(a, b, w, n, m, bone):   # a broad blade from its root to its tip
         d = (b - a).normalized(); s_ = d.cross(n).normalized(); n = s_.cross(d).normalized(); L = (b - a).length; h = 0.007
-        o = skin([[a + d * (L * t) + s_ * (w * k), a + d * (L * t) + n * (h * (t < 1)), a + d * (L * t) - s_ * (w * k)] for t, k in ((0.0, 0.35), (0.78, 1.05), (1.0, 0.12))], [0.0] * 9, m)
+        o = skin([[a + d * (L * t) + s_ * (w * k), a + d * (L * t) + n * (h * (t < 1)), a + d * (L * t) - s_ * (w * k)] for t, k in ((0.0, 0.35), (0.78, 1.05), (1.0, 0.12))], [0.0] * 9, m, False, True)
         for f in o.data.polygons: f.use_smooth = False
         return ride(o, bone)
     def owl(P, yaw, bone, spread):   # P: what it stands on
@@ -293,14 +300,14 @@ def yuzbasi():
             for k in ((-1, 0, 1) if spread else (0,)): ride(tube([A(0.040 * x, 0.0, 0.012), A((0.040 + 0.012 * k) * x + 0.010 * k, -0.034, 0.012), A((0.040 + 0.016 * k) * x + 0.010 * k, -0.050, -0.016)], [0.013, 0.012, 0.003], "ybeak", 4, 1), bone)
         ride(tube([H + R3 @ V_((0, -0.062, 0.006)), H + R3 @ V_((0, -0.090, -0.008)), H + R3 @ V_((0, -0.088, -0.040))], [0.017, 0.014, 0.002], "ybeak", 6, 1), bone)
         ride(ath_turned(A(0, -0.004, 0.244), A(0, -0.010, 0.268), [(0.0, 0.064), (0.0, 0.076), (0.024, 0.074), (0.024, 0.060)], "ybrass", D(0, -1, 0), 9, caps=(False, False)), bone)   # its collar
-        for k in (-1.5, -0.5, 0.5, 1.5): feather(A(0.012 * k, 0.050, 0.060), A(0.038 * k, 0.115, -0.120), 0.026, D(0, 1, 0.35), "ywing", bone)
+        for k in (-1, 0, 1): feather(A(0.016 * k, 0.050, 0.060), A(0.050 * k, 0.115, -0.120), 0.034, D(0, 1, 0.35), "ywing", bone)
         for x in (1, -1):
             if spread:
                 s0, w0 = A(0.070 * x, 0.012, 0.205), A(0.190 * x, 0.055, 0.330)
                 ride(tube([s0, s0.lerp(w0, 0.55) + Z * 0.004, w0, w0 + R3 @ V_((0.02 * x, 0, 0.012))], [0.044, 0.042, 0.034, 0.012], "yfeather", 6, 1), bone)
-                for k in range(6): a_ = rad(72 - 25 * k); l_ = 0.255 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.030, D(0.12 * x, -1, 0.1), "ywing", bone)
+                for k in range(5): a_ = rad(72 - 29 * k); l_ = 0.255 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.036, D(0.12 * x, -1, 0.1), "ywing", bone)
                 for k in range(3): p = w0.lerp(s0, 0.22 + 0.32 * k); feather(p, p + R3 @ V_(((0.105 - 0.030 * k) * x, 0.070, -0.205 + 0.012 * k)), 0.033, D(0.12 * x, -1, 0.1), "ywing", bone)
-                for k in range(4): p = s0.lerp(w0, 0.15 + 0.28 * k) - R3 @ V_((0, 0.022, 0)); feather(p, p + R3 @ V_(((0.030 + 0.034 * k) * x, 0.014, -0.105 + 0.010 * k)), 0.030, D(0.12 * x, -1, 0.15), "yfeather", bone)
+                for k in range(3): p = s0.lerp(w0, 0.20 + 0.34 * k) - R3 @ V_((0, 0.022, 0)); feather(p, p + R3 @ V_(((0.030 + 0.044 * k) * x, 0.014, -0.105 + 0.010 * k)), 0.036, D(0.12 * x, -1, 0.15), "yfeather", bone)
             else:
                 ride(tube([A(0.066 * x, -0.022, 0.225), A(0.098 * x, 0.012, 0.165), A(0.092 * x, 0.050, 0.080), A(0.060 * x, 0.086, 0.0)], [0.030, 0.052, 0.046, 0.016], "yfeather", 7, 1, (D(1, 0, 0), 0.5)), bone)
                 for k in range(3): feather(A(0.094 * x, 0.044 + 0.016 * k, 0.120 - 0.02 * k), A((0.050 - 0.012 * k) * x, 0.110 + 0.010 * k, -0.110 + 0.016 * k), 0.026, D(x, 0.4, 0), "ywing", bone)
@@ -322,7 +329,7 @@ def yuzbasi():
         if muddy(p, 0.13): return lit(C["mud"], n, ao, p=p)
         q = p - HX; r = math.hypot(q.x, q.y); a = math.degrees(math.atan2(q.x, -q.y))
         if p.z > 1.845 and r < 0.16 and p.z < 2.07:   # the helm: flutes to its point, a band under them
-            u = abs((a * 14 / 360) % 1.0 - 0.5)
+            u = abs((a * 12 / 360) % 1.0 - 0.5)
             return C["ink"] if u < 0.055 or p.z < 1.850 else tone("brass", n, ao, p, True, hi=0.35 if u > 0.30 else 0.62)
         if 1.79 < p.z < 1.845 and 0.140 < r < 0.153: return C["ink"] if (a / 24) % 1.0 < 0.10 or abs((a / 24) % 1.0 - 0.55) < 0.17 and abs(p.z - 1.817) < 0.009 else tone("brass", n, ao, p, True)   # its band of pierced panels
         if abs(p.x) > 0.36 and p.z > 1.0 and p.z < 1.52:   # the vambraces: engraved lines
@@ -376,8 +383,8 @@ def yuzbasi():
         if n.dot(SN) < 0: return lit(C["leather"], n, ao, p=p)
         if r < 0.100: return C["ink"] if r > 0.092 else tone("field", n, ao, p)
         if r < 0.205:   # rays, long and short, on a dark field
-            u = abs((a / 30) % 1.0 - 0.5); w = 0.30 * (1 - (r - 0.10) / 0.105)
-            if u < w: return tone("brass", n, ao, p, True) if u < w - 0.05 else C["ink"]
+            u = abs((a / 30) % 1.0 - 0.5); w = 0.40 * (1 - (r - 0.10) / 0.105)
+            if u < w: return tone("brass", n, ao, p, True) if u < w - 0.04 else C["ink"]
         if 0.212 < r < 0.220: return tone("brass", n, ao, p)
         if _nz.noise(p * V_((60, 14, 22))) > 0.52: return lit(C["fieldd"], n, ao, p=p)
         return tone("field", n, ao, p, hi=0.7)
@@ -429,7 +436,7 @@ def yb_shield(at, R_, done, m, front):   # a round shield with a round bite out 
     for i, p in enumerate(P_):
         d = (P_[(i + 1) % N_] - P_[i - 1]).normalized(); s = d.cross(n).normalized(); rings.append([p + (s * cs(q) + n * sn(q)) * 0.0175 for q in (2 * math.pi * k / 4 for k in range(4))])
     done(ath_loft(rings + rings[:1], m["rim"], (False, False)))
-    for i in range(0, N_, 2):   # studs just within it
+    for i in range(0, N_ - 1, 3):   # studs just within it
         x, y = line[i]; k = 0.905; x, y = c0[0] + (x - c0[0]) * k, c0[1] + (y - c0[1]) * k; p = at(x, y, dome(x, y)); done(ath_turned(p - n * 0.004, p + n, [(0.0, 0.0145), (0.015, 0.0060)], m["rim"], Vector((0.3, 0.1, 1)), 5, caps=(False, True)))
     p = at(0, 0, dome(0, 0)); done(ath_turned(p - n * 0.01, p + n, [(0.0, 0.070), (0.010, 0.070), (0.022, 0.052), (0.050, 0.040), (0.072, 0.010)], m["boss"], Vector((0.3, 0.1, 1)), 9))
 
