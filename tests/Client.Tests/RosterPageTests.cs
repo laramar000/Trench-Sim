@@ -137,7 +137,10 @@ public sealed class RosterPageTests
         await using var hot = await HotSeat.StartWithRostersAsync(() => Controller(server), one, two, MapChoices.RosterMap("ranged", null), token);
 
         var started = DateTime.UtcNow;
-        while (hot.One.Session?.Mirror.State.Setup is null && DateTime.UtcNow - started < TimeSpan.FromSeconds(20))
+        // Until Seat Two's roster reaches it, Seat One's copy holds the placeholder setup (its own roster on both sides),
+        // so wait until both seats hold the same history, not just until there is a setup.
+        bool InStep() => hot.Two.Session?.Mirror is { State.Setup: not null } two && hot.One.Session?.Mirror.Hash == two.Hash;
+        while (!InStep() && DateTime.UtcNow - started < TimeSpan.FromSeconds(20))
         {
             await Task.Delay(50, token);
         }
