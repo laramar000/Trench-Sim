@@ -283,11 +283,17 @@ public sealed record Battlefield
             }
         }
         // Trenches (trench-maps stage S3, U80): one depth for all, so a network of sections that touch has one floor; and
-        // nothing overlaps a trench (pieces may touch it), so the ground around it is plain.
+        // nothing overlaps a trench (pieces may touch it), so the ground around it is plain. The one other floor allowed is a
+        // fire step (U237): 1/2" deep, joined along an edge to a deeper section.
         var trenches = Terrain.Where(t => t.IsTrench).ToList();
-        if (trenches.Select(t => t.Depth!.Value).Distinct().Count() > 1)
+        TrenchDepth = trenches.Count > 0 ? trenches.Max(t => t.Depth!.Value) : null;
+        if (trenches.Any(t => t.Depth != TrenchDepth && t.Depth != TerrainBlock.MinTrenchDepth))
         {
             throw new ArgumentException("All trenches on a battlefield must have the same depth.");
+        }
+        if (trenches.FirstOrDefault(t => IsFireStep(t) && !trenches.Any(o => !IsFireStep(o) && MapLayout.Joined(o.Footprint, t.Footprint))) is { } loose)
+        {
+            throw new ArgumentException($"Fire step '{loose.Id}' must be joined to a deeper trench section.");
         }
         foreach (var trench in trenches)
         {
@@ -296,8 +302,7 @@ public sealed record Battlefield
                 throw new ArgumentException($"Terrain '{other.Id}' overlaps trench '{trench.Id}'.");
             }
         }
-        TrenchDepth = trenches.Count > 0 ? trenches[0].Depth!.Value : null;
-        TrenchParts = [.. trenches.SelectMany(t => t.Footprint.Parts.Select(p => (t.Id, p)))];
+        TrenchParts = [.. trenches.SelectMany(t => t.Footprint.Parts.Select(p => (t.Id, p, t.Depth!.Value)))];
     }
 
     public Length Width { get; }
@@ -335,10 +340,18 @@ public sealed record Battlefield
 
     public ImmutableArray<DeploymentZone> Zones { get; }
 
-    // The trenches' one depth (null with no trench), and every part of every trench with its piece's id, in id order.
+    // The depth of the trenches' floor (null with no trench), and every part of every trench with its piece's id and its own
+    // depth, in id order.
     public Length? TrenchDepth { get; }
 
-    internal ImmutableArray<(string Id, Rect Part)> TrenchParts { get; }
+    internal ImmutableArray<(string Id, Rect Part, Length Depth)> TrenchParts { get; }
+
+    // A fire step (U237): a trench piece whose floor is above that of the trench it opens off.
+    public bool IsFireStep(TerrainBlock piece)
+    {
+        ArgumentNullException.ThrowIfNull(piece);
+        return piece.Depth is { } depth && depth < TrenchDepth;
+    }
 
     public DeploymentZone? Zone(string zoneId) => Zones.FirstOrDefault(z => z.ZoneId == zoneId);
 

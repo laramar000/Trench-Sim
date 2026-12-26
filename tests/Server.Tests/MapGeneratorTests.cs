@@ -37,11 +37,11 @@ public class MapGeneratorTests
         Assert.Equal((MapGenerator.TrenchLines, 42), (kind, seed));
         Assert.True(MapGenerator.TryParse("generated-trench-lines-v1-2147483647", out _, out seed));
         Assert.Equal(int.MaxValue, seed);
-        // Generator version 2 makes the random battlefields, one kind per scenario; Trench Warfare's id with either version is known.
-        Assert.Equal("generated-trench-warfare-v2-42", MapGenerator.IdOf(MapGenerator.TrenchWarfare, 42));
+        // Generator versions 2 and 3 make the random battlefields, one kind per scenario; Trench Warfare's id with any version is known.
+        Assert.Equal("generated-trench-warfare-v3-42", MapGenerator.IdOf(MapGenerator.TrenchWarfare, 42));
         Assert.True(MapGenerator.TryParse("generated-trench-warfare-v1-42", out _, out _, out var version));
         Assert.Equal(1, version);
-        foreach (var bad in new[] { "generated-trench-lines-v2-42", "generated-dragon-hunt-v1-42", "generated-dragon-hunt-v3-42", "generated-trench-lines-v1-042", "generated-trench-lines-v1--1", "generated-trench-lines-v1-+1",
+        foreach (var bad in new[] { "generated-trench-lines-v2-42", "generated-dragon-hunt-v1-42", "generated-dragon-hunt-v4-42", "generated-trench-lines-v1-042", "generated-trench-lines-v1--1", "generated-trench-lines-v1-+1",
             "generated-trench-lines-v1-", "generated-trench-lines-v1-1a", "generated-trench-lines-v1-2147483648", "generated-ruins-v1-1", "trench-warfare" })
         {
             Assert.False(MapGenerator.TryParse(bad, out _, out _), bad);
@@ -240,7 +240,7 @@ public class MapGeneratorTests
         Assert.Equal(RecordFormat.MapHash(made.ToScenario()), RecordFormat.MapHash(created.Setup.Scenario!));
         Play.ToEnd(one, two, 1);
         var record = Assert.Single(recorder.Closed);
-        Assert.Equal("generated-claim-no-mans-land-v2-4242", record.Map);
+        Assert.Equal("generated-claim-no-mans-land-v3-4242", record.Map);
         Assert.Equal(RecordFormat.MapHash(made.ToScenario()), record.MapHash);
         // Trench Warfare takes its own random map and not Claim's.
         var three = harness.Connect();

@@ -110,7 +110,7 @@ public static class MapLayout
     }
 
     // Two pieces join when they share an edge of positive length (a corner is not enough for a base to pass).
-    private static bool Joined(Footprint a, Footprint b)
+    internal static bool Joined(Footprint a, Footprint b)
     {
         foreach (var p in a.Parts)
         {

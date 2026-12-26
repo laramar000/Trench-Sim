@@ -4,8 +4,8 @@ using Rules.Core.Geometry;
 
 namespace Sim;
 
-// Random battlefields for every scenario are generator version 2 (MapBattlefields); this file keeps the ids for both and
-// version 1 exactly as it was, so an old id still makes its map.
+// Random battlefields for every scenario are generator versions 2 (MapBattlefields) and 3 (with trench networks,
+// MapTrenches); this file keeps the ids for all and version 1 exactly as it was, so an old id still makes its map.
 //
 // Trench-maps stage S8: maps made from a seed. A generated map's id names what it is, the generator version and the
 // seed ("generated-trench-lines-v1-42"), so a match record that names the map also says how to make it again; the
@@ -27,7 +27,7 @@ public static class MapGenerator
     public const int Version = 1;
 
     // The version a new map is made with, for the kinds it knows (one per scenario, MapBattlefields.Kinds).
-    public const int LatestVersion = 2;
+    public const int LatestVersion = 3;
 
     public const string Prefix = "generated-";
     public const string TrenchLines = "trench-lines";
@@ -56,7 +56,7 @@ public static class MapGenerator
             : throw new ArgumentException($"No generator for '{kind}'.", nameof(kind));
     }
 
-    private static ImmutableArray<string> KindsOf(int version) => version switch { Version => Kinds, LatestVersion => MapBattlefields.Kinds, _ => [] };
+    private static ImmutableArray<string> KindsOf(int version) => version switch { Version => Kinds, 2 or LatestVersion => MapBattlefields.Kinds, _ => [] };
 
     // The kind, seed and generator version in a generated map's id; false for any other id, a version this build does not
     // have, or a seed written in any but the plain way (no sign, no leading zeros), so each map has one id.
@@ -120,7 +120,7 @@ public static class MapGenerator
     public static MapDefinition Generate(string kind, int seed, int? version = null)
     {
         var id = IdOf(kind, seed, version);
-        return TryParse(id, out _, out _, out var made) && made == LatestVersion ? MapBattlefields.Generate(kind, id, seed) : GenerateFirst(kind, id, seed);
+        return TryParse(id, out _, out _, out var made) && made > Version ? MapBattlefields.Generate(kind, id, seed, made) : GenerateFirst(kind, id, seed);
     }
 
     private static MapDefinition GenerateFirst(string kind, string id, int seed)

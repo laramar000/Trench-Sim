@@ -7,7 +7,8 @@ namespace Sim;
 
 // Random battlefields, generator version 2 ("Random battlefield" on the web page): a map from a seed for every scenario
 // this build plays, in one of several layout styles. Version 1 (MapGenerator) stays as it was, so its ids still make the
-// same maps; a change that moves any version 2 map must raise MapGenerator.LatestVersion.
+// same maps. Version 3 (MapTrenches.cs) shares everything here but the trenches; a change that moves any version 2 or 3
+// map must come with a new version.
 //
 // How a map is made, always from the seed alone (MapRandom, whole half inches, integer sums):
 //   1. The scenario's own pieces and places first (Objectives, towers, pits, wagons, Bunkers, the defender's trenches,
@@ -19,7 +20,7 @@ namespace Sim;
 //   4. The checks (Fits): no open lane, not too many clear lines of sight between the zones, a big base can get everywhere
 //      on the ground, and the rules' own set-up checks (MapLayout.Check). A try that fails is thrown away and the next,
 //      from the same seed, is made; after some tries the next style is used, so the number of tries is fixed too.
-public static class MapBattlefields
+public static partial class MapBattlefields
 {
     public const string TrenchLines = "Trench lines";
     public const string Village = "Ruined village";
@@ -54,8 +55,12 @@ public static class MapBattlefields
     private const int LeastGround = 14;
     private const int MostGround = 48;
 
-    public static MapDefinition Generate(string kind, string id, int seed)
+    public static MapDefinition Generate(string kind, string id, int seed, int version)
     {
+        if (version > 2)
+        {
+            return GenerateDug(kind, id, seed);
+        }
         // The seed's own numbers choose the style and which way the sides match, so they stay the same from try to try.
         var fate = new MapRandom(0x7472656E63686573UL ^ ((ulong)(uint)seed << 32) ^ Salt(kind));
         var style = fate.Below(Styles.Length);
@@ -85,6 +90,8 @@ public static class MapBattlefields
         Trench,
         Tower,
         Smoke,
+        Step,       // a fire step: a trench piece with a higher floor (version 3)
+        Parapet,    // a low lip of sandbags along a trench's edge (version 3)
     }
 
     // A rectangle in half inches.
@@ -115,7 +122,7 @@ public static class MapBattlefields
 
     private static Length H(int halves) => Length.FromThousandths(halves * 500L);
 
-    private sealed class Field
+    private sealed partial class Field
     {
         private readonly string _kind;
         private readonly string _style;
@@ -140,8 +147,9 @@ public static class MapBattlefields
         private readonly int _longest;
         private bool _across;
 
-        public Field(string kind, string style, MapRandom random)
+        public Field(string kind, string style, MapRandom random, bool dug = false)
         {
+            _dug = dug;
             _kind = kind;
             _style = style;
             _random = random;
@@ -157,6 +165,11 @@ public static class MapBattlefields
             // A trench line right across is the same from both sides only when turned.
             _across = kind == FieldsOfGlory.ScenarioId || (kind == GreatWar.ScenarioId && style == TrenchLines);
             _turn = _across || random.OneIn(2);
+            if (dug)
+            {
+                _across = false; // version 3 digs its own line across
+            }
+            _cells = dug ? new bool[_w, _h] : new bool[0, 0];
         }
 
         private bool DefendedTrenches => _kind is TrenchWarfare.ScenarioId or DontBreathe.ScenarioId;
@@ -357,6 +370,10 @@ public static class MapBattlefields
                     break;
                 case TrenchWarfare.ScenarioId:
                     DefendersTrenches();
+                    if (_dug)
+                    {
+                        JoinDefenders();
+                    }
                     break;
                 case DontBreathe.ScenarioId:
                     if (!BunkerLine())
@@ -413,12 +430,13 @@ public static class MapBattlefields
         {
             var x0 = _random.OneIn(2) ? 0 : _x2;
             var lengths = new[] { _random.Between(16, 20), _random.Between(16, 20), _random.Between(16, 19) };
-            var spare = _h - lengths.Sum() - 2 * 4;
+            var least = _dug ? 5 : 4; // room for the passages that join them
+            var spare = _h - lengths.Sum() - 2 * least;
             var cuts = new[] { _random.Between(0, spare), _random.Between(0, spare), _random.Between(0, spare) }.Order().ToArray();
             var y = cuts[0];
             for (var i = 0; i < 3; i++)
             {
-                var width = _random.Between(5, 6);
+                var width = _dug ? 6 : _random.Between(5, 6);
                 var x = _random.Between(x0, x0 + 12 - width);
                 var boxes = new List<Box> { new(x, y, x + width, y + lengths[i]) };
                 // A short arm off one end, toward the zone's edge that has the room.
@@ -429,7 +447,7 @@ public static class MapBattlefields
                     boxes.Add(left > right ? new Box(x0, foot, x, foot + 5) : new Box(x + width, foot, x0 + 12, foot + 5));
                 }
                 Add(new Piece("trench", Sort.Trench, [.. boxes]));
-                y += lengths[i] + 4 + (i < 2 ? cuts[i + 1] - cuts[i] : 0);
+                y += lengths[i] + least + (i < 2 ? cuts[i + 1] - cuts[i] : 0);
             }
         }
 
@@ -564,6 +582,11 @@ public static class MapBattlefields
             {
                 Dugouts();
             }
+            StylePieces();
+        }
+
+        private void StylePieces()
+        {
             switch (_style)
             {
                 case TrenchLines:
@@ -969,7 +992,7 @@ public static class MapBattlefields
 
         // ---- the finished map ----
 
-        private static TerrainBlock Block(Piece p)
+        private TerrainBlock Block(Piece p)
         {
             var id = p.Id!;
             var footprint = p.Boxes.Length == 1 ? Footprint.Of(p.Boxes[0].Rect) : Footprint.Join(p.Boxes.Select(b => b.Rect));
@@ -979,7 +1002,9 @@ public static class MapBattlefields
                 Sort.Cover or Sort.Ruin => new TerrainBlock(id, footprint, TerrainProfile.Cover),
                 Sort.Rough => new TerrainBlock(id, footprint, TerrainProfile.Low, TerrainKind.Difficult),
                 Sort.Hollow => new TerrainBlock(id, footprint, TerrainProfile.Low),
-                Sort.Trench => new TerrainBlock(id, footprint, TerrainProfile.Low) { Depth = Length.Inch },
+                Sort.Step => new TerrainBlock(id, footprint, TerrainProfile.Low) { Depth = TerrainBlock.MinTrenchDepth },
+                Sort.Parapet => new TerrainBlock(id, footprint, TerrainProfile.Low),
+                Sort.Trench => new TerrainBlock(id, footprint, TerrainProfile.Low) { Depth = _dug ? DugDepth : Length.Inch },
                 Sort.Smoke => new TerrainBlock(id, footprint, TerrainProfile.Low) { Smoke = true },
                 _ => new TerrainBlock(id, footprint, TerrainProfile.Wall, surface: SurfaceLevel.High, walkable: true) { Climb = new Climb(H(p.Tall), Ladders(id, p)) },
             };
