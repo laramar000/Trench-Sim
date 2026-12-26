@@ -17,7 +17,7 @@ def yuzbasi():
     V_ = Vector; Z = V_((0, 0, 1)); FR = V_((0, -1, 0)); cs, sn, rad = math.cos, math.sin, math.radians
     for k_, c_ in dict(ybrass="9a7430", yscale="9a7430", ysteel="3c4048", ymail="33363c", ytrim="4a1f1c", yleather="4a2e1c", yglove="33241a", yrope="c8b684", ypelt="8a8072", ypaw="8a8072", yclaw="2a2420", yfield="24443e", ypale="a8adb2", ymask="2e3036",
                        yfeather="4a3526", ywing="3c2b20", ydisc="d8c8a4", yeye="f0a020", ybeak="2a2420", yunder="1c1816").items(): M[k_] = mat(k_, c_, 0.3, 18)
-    ACCENT_PAINT = lambda p: 1.32 if p.z < 1.16 or abs(p.x) > 0.3 else 1.15   # (sash, sleeves and cloak lie in others' shade)
+    ACCENT_PAINT = lambda p: 1.6 if p.z < 1.16 else 1.32 if abs(p.x) > 0.3 else 1.15   # (sash, sleeves and cloak lie in others' shade)
     M.setdefault("accent", mat("accent", "808080"))
     JOINTS = {}   # ---- the joints: a wide stance, the left fist raised ----
     JOINTS.update({"upperarm01.L": V_((0.300, 0.0, 1.500)), "lowerarm01.L": V_((0.520, -0.010, 1.320)), "wrist.L": V_((0.565, -0.190, 1.530)),
@@ -254,7 +254,7 @@ def yuzbasi():
 
     # ================ the head ================
     module("Helmet"); HX = V_((0, -0.020, 0)); NH = 14
-    ath_turned(HX + Z * 1.60, HX + Z * 1.80, [(0.0, 0.085), (0.10, 0.105), (0.20, 0.110)], "ymail", FR, 10)
+    ath_turned(HX + Z * 1.60, HX + Z * 1.80, [(0.0, 0.085), (0.20, 0.110)], "ymail", FR, 8, caps=(False, False))
     ath_turned(HX + Z * 1.795, HX + Z * 2.2, [(0.0, 0.126), (-0.002, 0.146), (0.040, 0.148), (0.046, 0.138), (0.085, 0.137), (0.135, 0.118), (0.185, 0.082), (0.230, 0.047), (0.270, 0.026), (0.300, 0.019), (0.306, 0.031), (0.328, 0.031), (0.338, 0.018), (0.390, 0.004)], "ybrass", FR, NH)
     gr = [[HX + V_((sn(q) * (0.136 + o_), -cs(q) * (0.142 + o_), z)) for q in (rad(-64 + 128 * i / 8) for i in range(9))] for z, o_ in ((1.835, 0.004), (1.822, 0.034), (1.808, 0.052))]; sheet(gr, [0.0] * 27, "ybrass", 0.010)   # a short peak
     rows, fo = [], []   # mail behind and at the sides
@@ -311,7 +311,7 @@ def yuzbasi():
     print("OWL feet", tuple(round(q, 3) for q in FT))
 
     # ================ the paint ================
-    C = psx_palette(ink="0c0a0a", brass="84602a", brassd="4a3214", brassl="aa8238", steel="33373f", steeld="1a1c22", steell="4c525c", mail="34373d", maild="17181c", maill="6c7078", trim="5a2320", trimd="30100f", triml="84403a", leather="4a2e1c", leatherd="28170e", leatherl="74502f",
+    C = psx_palette(ink="0c0a0a", brass="7c5c2a", brassd="463218", brassl="9e7c3a", steel="33373f", steeld="1a1c22", steell="4c525c", mail="34373d", maild="17181c", maill="6c7078", trim="5a2320", trimd="30100f", triml="84403a", leather="4a2e1c", leatherd="28170e", leatherl="74502f",
                     glove="33241a", gloved="1c130e", glovel="554030", rope="a8925c", roped="5c4826", ropel="c8b27a", pelt="8c8274", peltd="463e36", peltl="cfc6b4", claw="2c2622", clawd="14110f", clawl="75695a", field="22463f", fieldd="12262a", fieldl="3a6a5e",
                     pale="858b92", paled="484d54", palel="b8bec4", mask="2c2e34", maskd="141519", maskl="565b66", feather="5a402c", featherd="2e1f15", featherl="8a6a48", wing="3e2c20", wingd="1e1510", wingl="6c5038", disc="d6c6a2", discd="8c7452", discl="efe4c6", beak="2c2622", beakd="14110f", beakl="6c6052",
                     eye="f0a020", under="141110", mud="3e3024", rust="6a3a1c")
@@ -413,7 +413,7 @@ def yuzbasi():
 
 
 def yb_shield(at, R_, done, m, front):   # a round shield with a round bite out of its upper edge; at: its own (across, up, out) to the figure's
-    cs, sn = math.cos, math.sin; bx, by, br = R_ * 0.62, R_ * 0.74, R_ * 0.47; N_ = 28
+    cs, sn = math.cos, math.sin; bx, by, br = R_ * 0.62, R_ * 0.74, R_ * 0.47; N_ = 26
     c0 = (-0.12 * R_, -0.16 * R_); line = []
     for i in range(N_):   # from a point inside it out to its edge, or to the bite's
         q = 2 * math.pi * i / N_; dx, dy = sn(q), cs(q); b = c0[0] * dx + c0[1] * dy; r = -b + math.sqrt(b * b - (c0[0] ** 2 + c0[1] ** 2) + R_ * R_)
