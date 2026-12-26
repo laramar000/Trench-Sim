@@ -306,7 +306,7 @@ def yuzbasi():
             if spread:
                 s0, w0 = A(0.070 * x, 0.012, 0.205), A(0.165 * x, 0.060, 0.330)
                 ride(tube([s0, s0.lerp(w0, 0.55) + Z * 0.004, w0, w0 + R3 @ V_((0.02 * x, 0, 0.012))], [0.044, 0.042, 0.034, 0.012], "yfeather", 6, 1), bone)
-                for k in range(5): a_ = rad(84 - 29 * k); l_ = 0.255 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.036, D(0.12 * x, -1, 0.1), "ywing", bone)
+                for k in range(5): a_ = rad(84 - 29 * k); l_ = 0.215 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.036, D(0.12 * x, -1, 0.1), "ywing", bone)
                 for k in range(3): p = w0.lerp(s0, 0.22 + 0.32 * k); feather(p, p + R3 @ V_(((0.105 - 0.030 * k) * x, 0.070, -0.205 + 0.012 * k)), 0.033, D(0.12 * x, -1, 0.1), "ywing", bone)
                 for k in range(3): p = s0.lerp(w0, 0.20 + 0.34 * k) - R3 @ V_((0, 0.022, 0)); feather(p, p + R3 @ V_(((0.030 + 0.044 * k) * x, 0.014, -0.105 + 0.010 * k)), 0.036, D(0.12 * x, -1, 0.15), "yfeather", bone)
             else:
