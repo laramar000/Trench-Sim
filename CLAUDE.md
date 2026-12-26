@@ -159,7 +159,7 @@ expansions; a fan companion app is a cross-check only.
 
 ## Current state (2026-12-26)
 
-- Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server redeployed for it.
+- Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
 
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
   (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
@@ -180,8 +180,7 @@ expansions; a fan companion app is a cross-check only.
 
 ## Open items
 
-- The match server was last redeployed with the gear and oval-base rules (4aefa11, 2026-12-24); whether it answers cannot
-  be checked from a cloud session.
+- Match server: fly.io refuses deploys until the owner adds a card (2026-12-26); it lacks everything after 4aefa11.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a
