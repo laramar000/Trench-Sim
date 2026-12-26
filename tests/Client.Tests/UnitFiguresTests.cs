@@ -88,9 +88,10 @@ public class UnitFiguresTests
         Assert.Contains("Pit Locust", known);
         Assert.Contains("Chain Fiend", known);
         Assert.Contains("Fallen Saint", known);
+        Assert.Contains("Janissary", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(47, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(48, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -175,6 +176,7 @@ public class UnitFiguresTests
         // The Sultanate's Azeb (2026-12-25).
         { "units/azeb.glb", 14700, 2048, 0.9f }, { "units/yuzbasi.glb", 12000, 2048, 0.9f },
         { "units/sapper.glb", 12000, 2048, 0.9f },   // (2026-12-26)
+        { "units/janissary.glb", 12000, 2048, 0.9f },
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

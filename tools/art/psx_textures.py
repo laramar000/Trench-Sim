@@ -38,7 +38,7 @@ NEAREST = 9728
 # A figure's own scale in place of TARGET's: these lose their painted detail at the usual one (about 1.5 times it).
 SCALES = {"goetic-warlock.glb": 0.16, "war-prophet.glb": 0.164, "brand-sworn-heavy-infantry.glb": 0.155,
           "lieutenant.glb": 0.16, "blind-marksman.glb": 0.143, "blind-marksman-bare.glb": 0.144,
-          "heretic-priest.glb": 0.169, "sin-eater.glb": 0.184, "stigmatic-nun.glb": 0.16, "witchburner.glb": 0.16}
+          "heretic-priest.glb": 0.169, "sin-eater.glb": 0.184, "stigmatic-nun.glb": 0.16, "witchburner.glb": 0.16, "janissary.glb": 0.14}
 KINDS = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}
 WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 
