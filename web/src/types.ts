@@ -4,7 +4,7 @@ export interface Rect { x0: number; y0: number; x1: number; y1: number; width: n
 export interface Zone { id: string; area: Rect; label: string; seatLetter: string | null; short: string }
 export interface Terrain {
   id: string; area: Rect; profile: 'low' | 'cover' | 'wall'; height: number; platform: boolean; objective: boolean; label: string;
-  parts: Rect[]; depth: number; smoke: boolean; ladders: { id: string; at: { x: number; y: number }; side: string }[];
+  parts: Rect[]; depth: number; fireStep?: boolean; smoke: boolean; ladders: { id: string; at: { x: number; y: number }; side: string }[];
   controller: string | null; trench?: boolean; tower?: boolean;
   /** Raised ground (U197), a bridge between two pieces of it, and how high the ground under a piece is. */
   raised?: boolean; bridge?: boolean; northSouth?: boolean; flatSides?: string[]; base?: number; sheer?: boolean;
