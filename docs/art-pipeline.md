@@ -110,6 +110,14 @@ hands; a belt of rounds out of the casket, rounds and shells at the rope and a g
 shoulder cape. No man's body is in him. In a file of its own, `figures_pilgrims_ammunition_monk.py`. He has no weapon in the lists, so no line in
 `loadout.ts`; his arms and the casket ride his chest whole (`ride`), so his hands stay on it in every motion, falls included (the build's `RIGCHECK`
 says BAD for the four arm bones: nothing is bound to them, on purpose).
+Yuzbasi (2026-12-25, class B 32 mm, 11,947 triangles, drawn 1.55" to the top of his plume; built, not yet approved): on the owner's references, cues
+only: a broad commander in a brass scale coat to the shins over dark lamed steel, a pointed helm with a hooked mask, crescents before the shoulders,
+cords, a curved dagger in his sash, a shaggy pelt with its paws on, curled boots; this project's own are the owl (feathers all over, a brass collar), the
+rayed shield and the colours. The seat colour is his sash, sleeves, plume and the cloth of the cloak. No man's body is in him. In a file of its own,
+`figures_sultanate_yuzbasi.py` (it takes the place of the older builder of that name in `figures_sultanate.py`). `shows` in `loadout.ts` picks the parts of his
+file seen in each hold: the owl on his fist while that hand is free, else a second one with folded wings on his shoulder; the shield on his back unless it
+is on his arm (`weapons/yuzbasi.glb`, drawn for a trench shield). The owl and the shield are on him whether or not that kit was bought. He wields great
+weapons in one hand (`strong`). Classic graphics draw no backs of faces: a single sheet that is seen from both sides needs its back too (`both`).
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
@@ -308,7 +316,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Hell Knight, redesigned from the owner's references, is in `figures_court_hell_knight.py`. Its cloak's chains are links of under 25 points in
   `Robe` that name no bone, so they hang with the lining. `TEX_CAP` holds a module's texture down.
 - `FIG_DRAFT=1` paints small textures for a quick look.
-- The Sultanate: only the Azeb has a figure (`figures_sultanate.py`, approved 2026-12-25); that file also holds builders for figures not yet
+- The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25) and the Yuzbasi (not yet approved) have figures; the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
 
