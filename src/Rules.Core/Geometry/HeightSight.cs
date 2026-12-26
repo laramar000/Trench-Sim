@@ -77,9 +77,9 @@ public static class SightHeights
         {
             return mount.Height;
         }
-        if (body.Elevation == Length.Zero && Trenches.Of(battlefield, body) is not null)
+        if (body.Elevation == Length.Zero && Trenches.Of(battlefield, body) is { } trench)
         {
-            return Length.Zero - battlefield.TrenchDepth!.Value;
+            return Length.Zero - trench.Depth!.Value;
         }
         return body.Elevation;
     }
@@ -175,7 +175,7 @@ public static class HeightSight
             .Select(t => t.Id)
             .ToArray();
         obstructing = WithRaised(battlefield, obstructing, attacker.Centre, eye, eye - SightHeights.Eye, point, point, top, foot);
-        if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, attacker.Centre, eye, point, top, attackerTrench, targetTrench) is { } ground)
+        if (battlefield.TrenchDepth is not null && GroundBlock(battlefield, attacker.Centre, eye, point, top, attackerTrench, targetTrench) is { } ground)
         {
             obstructing = [.. obstructing.Append(ground).Order(StringComparer.Ordinal)];
         }
@@ -311,7 +311,7 @@ public static class HeightSight
             .Select(t => t.Id)
             .ToArray();
         obstructing = WithRaised(battlefield, obstructing, eyeAt, eye, eye - SightHeights.Eye, targetAt, point, top, foot);
-        if (battlefield.TrenchDepth is { } depth && GroundBlock(battlefield, depth, eyeAt, eye, point, top, attackerTrench, targetTrench) is { } ground)
+        if (battlefield.TrenchDepth is not null && GroundBlock(battlefield, eyeAt, eye, point, top, attackerTrench, targetTrench) is { } ground)
         {
             obstructing = [.. obstructing.Append(ground).Order(StringComparer.Ordinal)];
         }
@@ -385,9 +385,9 @@ public static class HeightSight
     // blocks it, or GroundId. The ray is below the ground on one stretch (its height is a straight line). There the
     // points where it enters or leaves a trench part, and where it meets the floor, cut it into pieces; each piece is
     // wholly in the open trench (inside a part, not under the floor) or wholly in the ground, and its middle decides.
-    private static string? GroundBlock(Battlefield battlefield, Length floorDepth, Point2 a, Length za, Point2 b, Length zb, string? attackerTrench, string? targetTrench)
+    private static string? GroundBlock(Battlefield battlefield, Point2 a, Length za, Point2 b, Length zb, string? attackerTrench, string? targetTrench)
     {
-        long zA = za.Thousandths, zB = zb.Thousandths, floor = -floorDepth.Thousandths;
+        long zA = za.Thousandths, zB = zb.Thousandths;
         if (zA >= 0 && zB >= 0)
         {
             return null;
@@ -399,8 +399,8 @@ public static class HeightSight
         {
             return null;
         }
-        var spans = new List<(ExactMath.Ratio Lo, ExactMath.Ratio Hi)>();
-        foreach (var (_, part) in battlefield.TrenchParts)
+        var spans = new List<(ExactMath.Ratio Lo, ExactMath.Ratio Hi, long Floor)>();
+        foreach (var (_, part, depth) in battlefield.TrenchParts)
         {
             var s = ExactMath.Ratio.Of(0, 1);
             var e = ExactMath.Ratio.Of(1, 1);
@@ -408,7 +408,7 @@ public static class HeightSight
                 && ExactMath.Slab(a.Y.Thousandths, b.Y.Thousandths - a.Y.Thousandths, part.Min.Y.Thousandths, part.Max.Y.Thousandths, false, ref s, ref e)
                 && s.CompareTo(e) < 0)
             {
-                spans.Add((s, e));
+                spans.Add((s, e, -depth.Thousandths));
             }
         }
         var cuts = new List<ExactMath.Ratio> { lo, hi };
@@ -419,14 +419,14 @@ public static class HeightSight
                 cuts.Add(r);
             }
         }
-        foreach (var (s, e) in spans)
+        foreach (var (s, e, floor) in spans)
         {
             Cut(s);
             Cut(e);
-        }
-        if (zB != zA)
-        {
-            Cut(ExactMath.Ratio.Of(floor - zA, zB - zA));
+            if (zB != zA)
+            {
+                Cut(ExactMath.Ratio.Of(floor - zA, zB - zA));
+            }
         }
         cuts.Sort((x, y) => x.CompareTo(y));
         // Each piece: (start, end, inside a trench part, solid ground).
@@ -438,12 +438,14 @@ public static class HeightSight
             {
                 continue;
             }
-            var inTrench = spans.Any(span => span.Lo.CompareTo(s) <= 0 && span.Hi.CompareTo(e) >= 0);
-            // The middle m = num / den; its height za + m (zb - za) against the floor.
+            // Where two parts meet along the ray, the deeper floor is the open one.
+            var over = spans.Where(span => span.Lo.CompareTo(s) <= 0 && span.Hi.CompareTo(e) >= 0).Select(span => span.Floor).ToList();
+            var inTrench = over.Count > 0;
+            // The middle m = num / den; its height za + m (zb - za) against the floor there (a fire step's is higher, U237).
             var num = s.Num * e.Den + e.Num * s.Den;
             var den = 2 * s.Den * e.Den;
-            var aboveFloor = zA * den + num * (zB - zA) >= floor * den;
-            pieces.Add((s, e, inTrench, !(inTrench && aboveFloor)));
+            var aboveFloor = inTrench && zA * den + num * (zB - zA) >= over.Min() * den;
+            pieces.Add((s, e, inTrench, !aboveFloor));
         }
         var first = pieces.FindIndex(p => p.Solid);
         if (first < 0)

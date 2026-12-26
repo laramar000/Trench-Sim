@@ -71,6 +71,9 @@ public sealed record TerrainShape(string Id, TableRect Area, TerrainProfile Prof
 
     public bool Trench => Depth > 0;
 
+    // A fire step (U237): a trench piece whose floor is above that of the trench it opens off.
+    public bool FireStep { get; init; }
+
     // Rules 1.1 (U133): Smoke blocks sight at any height and does nothing to movement. It is drawn as a see-through cloud
     // (decoration only; the rules' height is a Low piece's).
     public bool Smoke { get; init; }
@@ -342,7 +345,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
         var standing = Mounts.At(now, at) is { } mount ? TableRect.Inches(mount.Height)
             : tower?.Climb is { } climb ? TableRect.Inches(climb.Height)
             : level.Level == ModelLevel.High && field.Terrain.FirstOrDefault(t => t.Id == level.PlatformId) is { } platform ? DisplayHeight.Of(platform.Profile)
-            : Trenches.Of(field, body) is not null ? -TableRect.Inches(field.TrenchDepth!.Value)
+            : Trenches.Of(field, body) is { Depth: { } deep } ? -TableRect.Inches(deep)
             : 0;
         return standing + (under ? 0 : TableRect.Inches(RaisedGrounds.HeightAt(field, at)));
     }
@@ -369,11 +372,12 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             var objective = scenario.ObjectiveIds.Contains(t.Id);
             // A tower is drawn at its own height, with its ladders (towers proposal, stage T4).
             return new TerrainShape(t.Id, TableRect.Of(t.Footprint.Bounds), t.Profile, t.Climb is { } climb ? TableRect.Inches(climb.Height) : t.IsTrench ? 0 : DisplayHeight.Of(t.Profile),
-                t.IsPlatform, objective, TerrainLabel(t, objective), objective ? Rules.Core.Objectives.ControllerNow(state, t.Id) : null)
+                t.IsPlatform, objective, TerrainLabel(t, objective, field.IsFireStep(t)), objective ? Rules.Core.Objectives.ControllerNow(state, t.Id) : null)
             {
                 Ladders = t.Climb is { } c ? [.. c.Ladders.Select(l => new LadderShape(l.Id, TablePoint.Of(l.At), Climb.SideOf(t.Footprint.Bounds, l.At)!.Value))] : [],
                 Parts = [.. t.Footprint.Parts.Select(TableRect.Of)],
                 Depth = t.Depth is { } depth ? TableRect.Inches(depth) : 0,
+                FireStep = field.IsFireStep(t),
                 Smoke = t.Smoke,
                 Base = TableRect.Inches(RaisedGrounds.Under(field, t)),
                 Sheer = t.Climb is { Ladders.IsEmpty: true },
@@ -503,9 +507,12 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
 
     public static string Inch(double inches) => inches.ToString("0.0", CultureInfo.InvariantCulture) + "\"";
 
+    // A trench's depth to the quarter inch (1.0", 1.25").
+    public static string Deep(Rules.Core.Geometry.Length depth) => TableRect.Inches(depth).ToString("0.0#", CultureInfo.InvariantCulture) + "\"";
+
     private static double Sq(double v) => v * v;
 
-    private static string TerrainLabel(TerrainBlock t, bool objective)
+    private static string TerrainLabel(TerrainBlock t, bool objective, bool fireStep = false)
     {
         if (t.Climb is { } climb)
         {
@@ -522,10 +529,14 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
             // Rules 1.1 (U133): what smoke does, in words.
             return $"Smoke: blocks line of sight at any height, even from a tower; models move through it as open ground; it gives no cover{(objective ? "; Objective" : "")}";
         }
+        if (fireStep)
+        {
+            return $"Fire step, {Deep(t.Depth!.Value)} deep: a model on it sees out over the edge, in cover while partly seen";
+        }
         if (t.Depth is { } depth)
         {
             // Trench-maps stage S3: what a trench does, in words (U80 to U83).
-            return $"Trench, {Inch(TableRect.Inches(depth))} deep: its sides are crossed as open ground; a model more than half in it stands on the floor, hidden below the edge from far away and in cover while partly seen{(objective ? "; Objective" : "")}";
+            return $"Trench, {Deep(depth)} deep: its sides are crossed as open ground; a model more than half in it stands on the floor, hidden below the edge from far away and in cover while partly seen{(objective ? "; Objective" : "")}";
         }
         var words = new List<string>
         {

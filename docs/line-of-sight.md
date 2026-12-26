@@ -42,6 +42,9 @@ since stage L7 a model on a 2" tower is 3" above a model in a 1" trench, so it h
   the trench, which then has cover; from the rim the whole model is seen; two models along one trench see each other
   in full; a model in the trench sees out over the edge (its eye is 0.1" above the ground). Round a bend the ground
   hides legs and body. At 2.5" deep a model in the trench sees nothing outside it, and nothing outside sees it.
+- **At 1 1/4" deep** (the random trench networks, U239) the eye is 0.15" under the ground: a corner blocks sight, and a
+  model on the floor and one far off do not see each other; from close to the edge above, or a tower, the floor is seen.
+- **Fire steps** (U237) have their own floor, 1/2" deep: from one a model sees out over the edge, and is seen in cover.
 
 ## On screen (stages L4 to L6)
 

@@ -88,6 +88,18 @@ a real screen, so a grade may drop when it is). "Foot soldiers" are the rifle, p
 So the walk, dash, corner and charge of foot soldiers pass the bar of 8; the rest of the group does not yet. None is taken
 out: without them a figure would jump to its place.
 
+**In and out of trenches** (2026-12-26, still frames from `trench-check` only, three foot soldiers and the Praetor; never watched
+on a real screen). No new clips: the climb, the drop and the blows above, fitted to a trench.
+
+| Motion | Now | What still holds it back |
+|---|---|---|
+| Climbing out | 7 | the hands do not hold the edge (as in every climb) |
+| Dropping in | 7 | a step off the edge now, at half the speed it fell before; still quick in Fast |
+| Up on a fire step | 8 | |
+| Shooting over the edge | 8 | from the floor the barrel is laid over the lip; nothing rests on it |
+| Blow down into a trench | 8 | |
+| Blow up out of one | 6 | the feet stay off the side now; a short weapon reaches the other's legs only |
+
 **Ranged combat after phase 2** (2026-12-24, still sheets and numbers only, never watched on a real screen; the sounds were not
 listened to).
 

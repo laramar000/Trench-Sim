@@ -17,6 +17,9 @@ function level(f: Frame, m: Playing, stage: Stage, set: number): void {
     const d = toward(f, stage, m.beat.other, m.beat.at), o = stage.unit(m.beat.other), u = f.unit;
     const up = d ? (o ? o.standing + o.tall * 0.55 : u.standing) - (u.standing + u.tall * 0.72) : 0;
     m.rise = d && d.far > 0.5 && o ? Math.max(-0.5, Math.min(0.5, Math.atan2(up, d.far))) : 0;
+    // Down in a trench the barrel is laid over the edge, however far off the target is.
+    const under = o ? o.standing - (u.standing + u.tall * 0.72) : 0;
+    if (o && o.standing - u.standing > 0.4 && under > 0) m.rise = Math.max(m.rise, Math.min(0.5, under / 0.9));
   }
   if (!f.walk && !f.turning) f.stance = Math.max(f.stance, set);
 }

@@ -692,7 +692,7 @@ public static class Deeds
             var reach = new Rect(new Point2(z.Min.X - RaidReach, z.Min.Y - RaidReach), new Point2(z.Max.X + RaidReach, z.Max.Y + RaidReach));
             foreach (var trench in field.Terrain.Where(t => t.IsTrench && TrenchWarfare.LengthOf(t) >= RaidLength && t.Footprint.Parts.All(p => TrenchWarfare.Within(p, reach))))
             {
-                var held = Board.OnTable(state).Any(m => m.Seat == seat && Trenches.Of(field, Board.BodyOf(state, m)!) is { } t && t.Id == trench.Id);
+                var held = Board.OnTable(state).Any(m => m.Seat == seat && Trenches.SectionOf(field, Board.BodyOf(state, m)!) is { } t && t.Id == trench.Id);
                 var threatened = Board.OnTable(state).Any(m => m.Seat != seat && trench.Footprint.Within(Board.BodyOf(state, m)!, Length.Inch));
                 if (held && !threatened)
                 {

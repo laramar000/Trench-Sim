@@ -6,6 +6,7 @@ import { surroundings } from './scenery';
 import { THEMES, themeOf, type Theme } from './theme';
 import { spread } from './spread';
 import { Kit } from './kit';
+import { around, digs, earthworks, holed } from './trench';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -705,30 +706,14 @@ export class Board {
 
   /** The table, with the trenches cut out as real pits: the floor lies below the ground and the sides stand between. */
   private async ground(group: THREE.Group, scene: Scene): Promise<void> {
-    const trenches = scene.terrain.filter((t) => t.depth > 0).flatMap((t) => t.parts.map((r) => ({ r, depth: t.depth })));
-    const cut = (limit: number, values: number[]) => [...new Set([0, limit, ...values.filter((v) => v > 0 && v < limit)])].sort((p, q) => p - q);
-    const xs = cut(scene.width, trenches.flatMap((t) => [t.r.x0, t.r.x1]));
-    const ys = cut(scene.depth, trenches.flatMap((t) => [t.r.y0, t.r.y1]));
-    const levelAt = (x: number, y: number) => {
-      const inside = trenches.filter((t) => x >= t.r.x0 && x <= t.r.x1 && y >= t.r.y0 && y <= t.r.y1);
-      return inside.length ? -Math.max(...inside.map((t) => t.depth)) : 0;
-    };
-    const grid: number[][] = [];
-    for (let i = 0; i < xs.length - 1; i++) {
-      grid.push([]);
-      for (let j = 0; j < ys.length - 1; j++) grid[i].push(levelAt((xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2));
-    }
-    const tops: number[] = [], floors: number[] = [], walls: number[] = [];
-    const quad = (out: number[], p: number[][]) => { for (const i of [0, 1, 2, 0, 2, 3]) out.push(...p[i]); };
-    for (let i = 0; i < xs.length - 1; i++) {
-      for (let j = 0; j < ys.length - 1; j++) {
-        const level = grid[i][j], x0 = xs[i], x1 = xs[i + 1], z0 = ys[j], z1 = ys[j + 1];
-        quad(level === 0 ? tops : floors, [[x0, level, z0], [x0, level, z1], [x1, level, z1], [x1, level, z0]]);
-        const east = i + 1 < grid.length ? grid[i + 1][j] : level, south = j + 1 < grid[i].length ? grid[i][j + 1] : level;
-        if (east !== level) quad(walls, [[x1, level, z0], [x1, level, z1], [x1, east, z1], [x1, east, z0]]);
-        if (south !== level) quad(walls, [[x0, level, z1], [x1, level, z1], [x1, south, z1], [x0, south, z1]]);
-      }
-    }
+    const dug = digs(scene);
+    // The pointer lands on the rules' own shape: the ground up to the very edge, and each floor.
+    const lands = new THREE.BufferGeometry();
+    lands.setAttribute('position', new THREE.Float32BufferAttribute(around({ x0: 0, y0: 0, x1: scene.width, y1: scene.depth }, dug, 0, (depth) => -depth), 3));
+    const under = new THREE.Mesh(lands, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    under.visible = false;
+    this.surfaces.push(under);
+    group.add(under);
     const file = this.fileOf('ground');
     const texture = file ? await this.texture(`${this.base}assets/${file}`) : null;
     const make = (positions: number[], colour: number): THREE.Mesh => {
@@ -748,19 +733,24 @@ export class Board {
       mesh.material = mudMaterial(table, shade);
       return mesh;
     };
-    if (tops.length) { const t = laid(tops, 0xffffff, 1); this.surfaces.push(t); group.add(t); }
-    if (floors.length) { const f = laid(floors, 0x8a7a60, 0.6); this.surfaces.push(f); group.add(f); }
-    if (walls.length) group.add(make(walls, 0x6a5a44));
+    group.add(laid(holed(scene, dug), 0xffffff, 1));
+    if (dug.length) group.add(earthworks(scene, this.theme, this.high));
   }
 
   private zones(group: THREE.Group, scene: Scene): void {
     for (const z of scene.zones) {
       const seat = z.seatLetter === 'A' ? SEAT.one : z.seatLetter === 'B' ? SEAT.two : new THREE.Color(0x888888);
-      const plane = new THREE.Mesh(new THREE.PlaneGeometry(z.area.width, z.area.depth),
-        new THREE.MeshBasicMaterial({ color: seat, transparent: true, opacity: 0.16, depthWrite: false }));
-      plane.rotation.x = -Math.PI / 2;
-      plane.position.set(z.area.centreX, 0.015, z.area.centreY);
-      group.add(plane);
+      // Laid down into the trenches, not over them, and fainter there.
+      const all = around(z.area, digs(scene), 0, (depth) => 0.02 - depth);
+      for (const down of [false, true]) {
+        const at = all.filter((_, i) => (all[i - i % 18 + 1] < 0) === down);
+        if (!at.length) continue;
+        const laid = new THREE.BufferGeometry();
+        laid.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+        const plane = new THREE.Mesh(laid, new THREE.MeshBasicMaterial({ color: seat, transparent: true, opacity: down ? 0.06 : 0.16, depthWrite: false }));
+        plane.position.y = 0.015;
+        group.add(plane);
+      }
       this.label(group, z.short, z.area.centreX, 0.1, z.area.y0 + 1, 'tag zone');
     }
   }

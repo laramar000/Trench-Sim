@@ -62,13 +62,13 @@ modes), modelled and painted by `tools/art/make_terrain.py` (bpy 5.1). `prepare.
 up by itself. If the file does not load, plain boxes are drawn
 (`dress.ts`).
 
-- `sets.ts`: the ways a piece can be built, by class: 11 walls, 15 covers, 8 low floors, 10 rough grounds, 7 trenches,
+- `sets.ts`: the ways a piece can be built, by class: 11 walls, 15 covers, 8 low floors, 10 rough grounds,
   9 towers, 8 platforms, 6 smokes. A set fills any footprint, L shapes too (`site.ts` finds the open sides and lays rows along
   them). Its `fits` may prefer a piece by its id (`grave-2` likes the graveyard); a new set only needs a new entry.
 - `build.ts`: picks a set for every piece from its id and the table's layout, so both players and every redraw see the
-  same table, and neighbours differ. Trenches that meet are
-  lined as one, with no wall between. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
+  same table, and neighbours differ. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
   smoke's points.
+- `trench.ts`: the trenches, a whole network at a time (below).
 - `theme.ts`: a table is mud, flooded, ash, snow or scorched, also from its layout: ground, what lies on things, haze,
   sky, rain or snow. Water, snow and ash are decoration, never terrain. Classic is always mud.
 - `scenery.ts`: the shelled country behind and beside the table; the front stays low so the view is open.
@@ -76,6 +76,23 @@ up by itself. If the file does not load, plain boxes are drawn
 Decoration only: every piece stays inside the rules' footprint and height (a ladder, a wire belt and smoke stand a
 little higher, `spare` in `build.ts`), and the pointer still lands on the same unseen boxes. Posts in Cover are open
 inside, with a floor and stores, because models in Cover stand on the ground.
+
+### Trenches
+
+`trench.ts` joins every trench piece that touches another, whatever their depths, and draws the network as one: earth sides
+with a lip, spoil trodden flat round it, a dark floor, then its works (one of six linings, posts, sandbags, duckboards, ladders).
+Sides are offset from the joined outline and meet in mitres, so bends, junctions and joined rectangles have no seam and no
+wall between. Depths come from the scene; where a shallower floor (a fire step) meets a deeper one there is a boarded riser.
+
+- The hole and its lining lie **outside** the footprint, so a base against the side does not cut into them. The pointer
+  lands on unseen surfaces that keep the rules' exact edges and floors.
+- On the ground beside a trench, and on its floor, nothing is higher than a base is thick (0.06"): nothing there may look
+  like cover. Nothing spans a trench, so a figure in one is never hidden from above. `terrain-check` tests both.
+- Pieces called `parapet-` (a low sandbag lip) and `collapse-` (a fallen-in passage) have looks of their own in `sets.ts`.
+- A zone's colour is laid down into a trench, fainter, rather than over it.
+
+`node tools/web/trench-check.mjs` stages moves in, out and along a trench, shots over its edge and fights across it on the page's
+own board (`--shots <folder>` for frames, `--deep 1.25`, `--figures`, `--classic`).
 
 `node tools/web/terrain-check.mjs` dresses every map in `content/maps` and six made-up tables and checks footprint,
 height and repeatability; `--maps <folder>` adds generated ones, `--shots <folder>` (with `--close`, `--turn`) takes

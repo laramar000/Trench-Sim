@@ -624,6 +624,13 @@ public sealed class SmartBot
         {
             Along(Around(enemy.Position!.Value));
         }
+        // The nearest fire steps (U237), to shoot from.
+        foreach (var step in field.Terrain.Where(field.IsFireStep).Select(t => t.Footprint.Bounds)
+            .Select(b => At((b.Min.X.Thousandths + b.Max.X.Thousandths) / 2, (b.Min.Y.Thousandths + b.Max.Y.Thousandths) / 2))
+            .Where(p => Leg(from, p) is > 100 and var far && far <= allowance).OrderBy(p => Leg(from, p)).Take(2))
+        {
+            ways.Add([[step]]);
+        }
         // A load goes off by the nearer edge.
         if (FromBelow.Carried(state, model.Id) > 0 || ArmouredTrain.CarriedBy(state, model.Id) is not null)
         {

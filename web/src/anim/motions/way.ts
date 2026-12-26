@@ -59,7 +59,7 @@ function plan(f: Frame, m: Playing): Way {
   const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); const g = ground(far), near = Math.min(far, length - far) / Math.min(0.5, length / 2); return g + (sum / 7 - g) * smooth(near); };   // (it starts and ends on the ground it stands on)
 
   // Where the ground jumps by more than a man steps: up it climbs, down it drops (or climbs down), over a gap it leaps.
-  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = 0.55 * tall, inside = (d: number) => Math.min(length, Math.max(0, d));
+  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = Math.min(0.55 * tall, 0.9), inside = (d: number) => Math.min(length, Math.max(0, d));
   const add = (kind: Kind, d0: number, d1: number, wall: number) => { const s = Math.max(cuts[cuts.length - 1]?.d1 ?? 0, inside(d0)), e = Math.max(s, inside(d1)); cuts.push({ kind, d0: s, d1: e, h0: ground(s), h1: ground(e), wall }); };
   const rises = at.slice(1).map((p, i) => ({ d: (at[i].x + p.x) / 2, by: p.y - at[i].y, over: p.x - at[i].x })).filter((s) => Math.abs(s.by) > 0.2 && Math.abs(s.by) > s.over * 1.5);
   if (b.act === 'Jump' && !float) {
@@ -74,7 +74,7 @@ function plan(f: Frame, m: Playing): Way {
   for (const c of cuts) { if (c.d0 - far > 0.12) all.push({ kind: 'go', d0: far, d1: c.d0, h0: ground(far), h1: c.h0, wall: 0 }); else c.d0 = Math.max(0, far); all.push(c); far = c.d1; }
   if (length - far > 0.12 || all.length === 0) all.push({ kind: 'go', d0: far, d1: length, h0: ground(far), h1: ground(length), wall: 0 }); else all[all.length - 1].d1 = length;
   // How long each would like, and what there is.
-  const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? 0.55 + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
+  const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? (intoTrench(s) ? 0.75 : 0.55) + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
   const sum = wish.reduce((x, y) => x + y, 0), beat = g.beat * Math.sqrt(MAN / tall) / Math.sqrt(u.rig?.mover.build.b.stride ?? 1), hold = u.rig ? u.rig.mover.gait(g.run).hold * u.copy.scale.x : 1;
   let t = wait;
   const stretches = all.map((s, i): Stretch => {
@@ -103,11 +103,14 @@ export function climbing(s: Stretch, q: number): { far: number; up: number } {
   return down ? { far: s.d1 + (s.d0 - s.d1) * over, up: 1 - up } : { far: s.d0 + (s.d1 - s.d0) * over, up };
 }
 
+/** A drop no deeper than a trench: it steps off the edge, and takes its time over it; over a gap or down from a wall it springs. */
+const intoTrench = (s: Pick<Stretch, 'h0' | 'h1' | 'd0' | 'd1'>): boolean => s.h0 - s.h1 > 0.4 && s.h0 - s.h1 < 1.6 && s.d1 - s.d0 < 2;
+
 /** A leap: gathered until LEFT, in the air until LANDED, then taken up by the knees. */
 export const LEFT = 0.22, LANDED = 0.7;
 /** fall: how fast it comes down as it lands (inches over the whole of the leap's time). */
 export function leaping(s: Stretch, q: number): { far: number; h: number; air: number; fall: number } {
-  const air = clamp01((q - LEFT) / (LANDED - LEFT)), long = s.d1 - s.d0, rise = 0.24 + 0.12 * long;
+  const air = clamp01((q - LEFT) / (LANDED - LEFT)), long = s.d1 - s.d0, rise = intoTrench(s) ? 0.07 + 0.03 * long : 0.24 + 0.12 * long;
   // Up over the edge and down: a throw between the two heights that clears the higher by `rise`.
   const top = Math.max(s.h0, s.h1) + rise, up = Math.sqrt(top - s.h0), down = Math.sqrt(top - s.h1), peak = up / (up + down), v = (air - peak) * (up + down);
   // (Its way on ends a little after its feet are down: it comes over them.)

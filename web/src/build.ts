@@ -3,7 +3,8 @@ import type { Rect, Scene, Terrain } from './types';
 import { Gather, type Kit } from './kit';
 import { Site } from './site';
 import { spread } from './spread';
-import { COVERS, LOWS, PLATFORMS, ROUGHS, SMOKES, TOWERS, TRENCHES, WALLS, type TerrainSet } from './sets';
+import { digs, networks, works, FLUSH, type Laid } from './trench';
+import { COLLAPSES, COVERS, LOWS, PARAPETS, PLATFORMS, ROUGHS, SMOKES, TOWERS, WALLS, type TerrainSet } from './sets';
 import { layoutOf, themeOf, type Theme } from './theme';
 import { FLAME, PUFF, particles, points, type Spray } from './effects';
 
@@ -17,45 +18,37 @@ const rough = (t: Terrain) => /difficult/i.test(t.label);
 
 function listFor(t: Terrain): TerrainSet[] {
   if (t.smoke) return SMOKES;
-  if (t.depth > 0) return TRENCHES;
+  if (/^parapet-/.test(t.id)) return PARAPETS;
+  if (/^collapse-/.test(t.id)) return COLLAPSES;
   if (t.ladders.length) return TOWERS;
   if (t.platform) return PLATFORMS;
   return t.profile === 'wall' ? WALLS : t.profile === 'cover' ? COVERS : rough(t) ? ROUGHS : LOWS;
 }
 
-/** `parts` are the piece's own and those of trenches dug into it: trenches that meet are one trench, with no wall between. */
-export interface Choice { t: Terrain; set: TerrainSet; seed: string; parts: Rect[] }
+export interface Choice { t: Terrain; set: TerrainSet; seed: string }
 
-const meets = (a: Rect, b: Rect) => {
-  const x = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), z = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-  return x > -0.01 && z > -0.01 && Math.max(x, z) > 0.05;
-};
-
-/** Which set every piece gets. A set already on the table is less likely to come again. */
+/** Which set every piece gets (trenches are fitted out a whole network at a time: trench.ts). A set already on the table is less likely to come again. */
 export function choose(scene: Scene): Choice[] {
   const layout = layoutOf(scene), used = new Map<string, number>();
   const made: Choice[] = [];
   for (const t of scene.terrain) {
-    const dug = t.depth > 0 ? scene.terrain.filter((q) => q !== t && q.depth === t.depth && q.parts.some((a) => t.parts.some((b) => meets(a, b)))) : [];
-    const parts = [...t.parts, ...dug.flatMap((q) => q.parts)], like = made.find((c) => dug.includes(c.t));
+    if (t.depth > 0) continue;
     const seed = `${t.id} ${layout}`, roll = spread(`set ${seed}`), sizes = t.parts.map((r) => [Math.min(r.width, r.depth), Math.max(r.width, r.depth)]);
     const small = Math.min(...sizes.map((q) => q[0])), long = Math.max(...sizes.map((q) => q[1])), list = listFor(t), odds = list.map((q) => q.fits(t, small, long) / (1 + 2 * (used.get(q.name) ?? 0)));
-    if (like) { made.push({ t, set: like.set, seed, parts }); continue; }
     let at = roll() * odds.reduce((a, b) => a + b, 0), i = 0;
     while (i < list.length - 1 && (at -= odds[i]) >= 0) i++;
     while (!odds[i]) i--;
     used.set(list[i].name, (used.get(list[i].name) ?? 0) + 1);
-    made.push({ t, set: list[i], seed, parts });
+    made.push({ t, set: list[i], seed });
   }
   return made;
 }
 
 type Pool = Site['pools'][number];
-interface Laid { g: Gather; bags: THREE.Matrix4[]; pools: Pool[] }
 
 /** Builds one piece into what is being gathered. */
-function lay({ t, set, seed, parts }: Choice, theme: Theme, into: Laid): void {
-  const roll = spread(seed), height = t.depth > 0 ? 0 : Math.max(t.height, 0.05), over = spare(t);
+function lay({ t, set, seed }: Choice, theme: Theme, into: Laid): void {
+  const roll = spread(seed), height = Math.max(t.height, 0.05), over = spare(t), parts: Rect[] = t.parts;
   const beside = (r: Rect, side: number) => parts.some((q) => q !== r && q.x0 < r.x1 + 0.1 && q.x1 > r.x0 - 0.1 && q.y0 < r.y1 + 0.1 && q.y1 > r.y0 - 0.1 && (side === 0 ? q.x0 < r.x0 : side === 1 ? q.x1 > r.x1 : side === 2 ? q.y0 < r.y0 : q.y1 > r.y1)) ? 0.25 : 0;
   for (const r of t.parts) {
     const s = new Site(into.g, roll, t, r, parts, height, theme);
@@ -127,6 +120,7 @@ export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
     }
     const choices = choose(scene), laid = begin(kit, theme), group = new THREE.Group();
     for (const c of choices) lay(c, theme, laid);
+    for (const net of networks(digs(scene))) works(net, scene, theme, laid);
     const mesh = laid.g.mesh(), wet = water(kit, laid.pools, theme);
     if (mesh) group.add(mesh);
     if (wet) group.add(wet);
@@ -149,19 +143,22 @@ export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
 export function dressReport(kit: Kit, scene: Scene): { theme: string; pieces: { id: string; set: string; out: number; over: number; triangles: number; squashed: number }[]; sum: number } {
   const theme = themeOf(scene), v = new THREE.Vector3();
   let sum = 0;
-  const pieces = choose(scene).map((c) => {
-    const laid = begin(kit, theme), t = c.t, top = (t.depth > 0 ? 0 : Math.max(t.height, 0.05)) + spare(t);
-    lay(c, theme, laid);
+  const report = (id: string, parts: Rect[], top: number, build: (laid: Laid) => string, floor: (x: number, z: number) => number = () => top) => {
+    const laid = begin(kit, theme), set = build(laid);
     let out = 0, over = 0, triangles = 0;
     const see = () => {
-      const gap = Math.min(...t.parts.map((r) => Math.max(r.x0 - v.x, v.x - r.x1, r.y0 - v.z, v.z - r.y1, 0)));
-      out = Math.max(out, gap); over = Math.max(over, v.y - top); sum = (Math.imul(sum, 31) + Math.round((v.x + v.y * 3 + v.z * 7) * 1000)) | 0;
+      const gap = Math.min(...parts.map((r) => Math.max(r.x0 - v.x, v.x - r.x1, r.y0 - v.z, v.z - r.y1, 0)));
+      out = Math.max(out, gap); over = Math.max(over, v.y - floor(v.x, v.z)); sum = (Math.imul(sum, 31) + Math.round((v.x + v.y * 3 + v.z * 7) * 1000)) | 0;
     };
     const g = laid.g.geometry(), bag = kit.shape('bag_2');
     if (g) { const p = g.getAttribute('position'); triangles += g.index!.count / 3; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p as THREE.BufferAttribute, i); see(); } }
     for (const m of laid.bags) { triangles += bag.index.length / 3; for (let i = 0; i < bag.count; i++) { v.fromArray(bag.position, i * 3).applyMatrix4(m); see(); } }
     for (const p of laid.pools) for (const [a, b] of [[-1, -1], [1, 1]]) { v.set(p.x + a * p.w, p.y, p.z + b * p.d); see(); }
-    return { id: t.id, set: c.set.name, out, over, triangles, squashed: laid.g.drawnIn };
-  });
+    return { id, set, out, over, triangles, squashed: laid.g.drawnIn };
+  };
+  const pieces = choose(scene).map((c) => report(c.t.id, c.t.parts, Math.max(c.t.height, 0.05) + spare(c.t), (laid) => { lay(c, theme, laid); return c.set.name; }));
+  // A network of trenches is one: its lining lies in the ground round it, and only what is flush with that shows outside.
+  for (const net of networks(digs(scene))) pieces.push(report(net[0].t.id, net.map((d) => ({ ...d.r, x0: d.r.x0 - 1.8, x1: d.r.x1 + 1.8, y0: d.r.y0 - 1.8, y1: d.r.y1 + 1.8 })), FLUSH, (laid) => works(net, scene, theme, laid),
+    (x, z) => { const in_ = net.filter((d) => x > d.r.x0 - 1e-4 && x < d.r.x1 + 1e-4 && z > d.r.y0 - 1e-4 && z < d.r.y1 + 1e-4), at = net.some((d) => x > d.r.x0 + 0.1 && x < d.r.x1 - 0.1 && z > d.r.y0 + 0.1 && z < d.r.y1 - 0.1); return at ? FLUSH - Math.min(...in_.map((d) => d.depth)) : FLUSH; }));
   return { theme: theme.name, pieces, sum };
 }

@@ -122,7 +122,8 @@ try {
   const gun = await page.evaluate(async () => {
     const t = window.trenches, a = t.board.animator, ms = t.view.scene.models;
     a.finish();
-    const shooter = ms.find((m) => m.seat === 'one'), target = ms.find((m) => m.seat === 'two');
+    // (Not one of the two that carry no rifle: they have no such shot to show.)
+    const mine = ms.filter((m) => m.seat === 'one'), shooter = mine.find((m) => !['Bulwark', 'Banner Carrier'].includes(m.type)) ?? mine[0], target = ms.find((m) => m.seat === 'two');
     let clock = 500; a.now = () => clock; a.timeScale = 1;
     const base = { path: null, charging: null, from: null, at: null, size: 1, other: target.id, weapon: 'Rifle' };
     const run = (hit) => {

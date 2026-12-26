@@ -9,10 +9,12 @@ using Sim;
 
 namespace Server.Tests;
 
-// Random battlefields, generator version 2 (MapBattlefields): one for every scenario, from a seed.
+// Random battlefields, generator versions 2 and 3 (MapBattlefields): one for every scenario, from a seed. The trench networks
+// of version 3 have their own tests (TrenchNetworkTests).
 public class RandomBattlefieldTests
 {
-    private const int Seeds = 200;
+    // Version 2 no longer changes (its pin says so), so fewer of its maps are checked again.
+    private static int Seeds(int version) => version == 2 ? 60 : 200;
 
     public static TheoryData<string> Kinds => [.. MapBattlefields.Kinds];
 
@@ -24,12 +26,27 @@ public class RandomBattlefieldTests
     public void EveryScenarioThisBuildPlaysHasARandomBattlefield() =>
         Assert.Equal(ScenarioSetups.Definitions.Keys.Order(StringComparer.Ordinal), MapBattlefields.Kinds.Select(ScenarioOf).Distinct().Order(StringComparer.Ordinal));
 
-    [Theory]
-    [MemberData(nameof(Kinds))]
-    public void TwoHundredSeedsKeepTheSetUpRulesFitTheScenarioAndMatchOnBothSides(string kind)
+    public static TheoryData<string, int> KindsAndVersions
     {
-        var maps = new MapDefinition[Seeds];
-        Parallel.For(0, Seeds, seed => maps[seed] = MapGenerator.Generate(kind, seed));
+        get
+        {
+            var data = new TheoryData<string, int>();
+            foreach (var kind in MapBattlefields.Kinds)
+            {
+                data.Add(kind, 2);
+                data.Add(kind, 3);
+            }
+            return data;
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(KindsAndVersions))]
+    public void HundredsOfSeedsKeepTheSetUpRulesFitTheScenarioAndMatchOnBothSides(string kind, int version)
+    {
+        var seeds = Seeds(version);
+        var maps = new MapDefinition[seeds];
+        Parallel.For(0, seeds, seed => maps[seed] = MapGenerator.Generate(kind, seed, version));
         var definition = ScenarioSetups.Definitions[ScenarioOf(kind)];
         foreach (var map in maps)
         {
@@ -47,9 +64,9 @@ public class RandomBattlefieldTests
             }
         }
         // Different seeds, different ground, in most of the styles.
-        Assert.Equal(Seeds, maps.Select(m => RecordFormat.MapHash(m.ToScenario())).Distinct().Count());
-        Assert.True(maps.Select(StyleOf).Distinct().Count() >= 5, string.Join(", ", maps.Select(StyleOf).Distinct()));
-        Assert.All(maps, m => Assert.Contains(StyleOf(m), MapBattlefields.Styles));
+        Assert.Equal(seeds, maps.Select(m => RecordFormat.MapHash(m.ToScenario())).Distinct().Count());
+        Assert.True(maps.Select(StyleOf).Distinct().Count() >= (version == 3 && kind == FieldsOfGlory.ScenarioId ? 3 : 5), string.Join(", ", maps.Select(StyleOf).Distinct()));
+        Assert.All(maps, m => Assert.Contains(StyleOf(m), version == 2 ? MapBattlefields.Styles : [.. MapBattlefields.DugStyles, .. MapBattlefields.OpenStyles]));
         // Every class of terrain turns up (the Dragon's ground has no towers and no trenches).
         var all = maps.SelectMany(m => m.Battlefield.Terrain).ToList();
         Assert.Contains(all, t => t.Profile == TerrainProfile.Wall && !t.IsTower);
@@ -67,23 +84,23 @@ public class RandomBattlefieldTests
         var (west, east) = (field.Zone(ClaimNoMansLand.West)!.Area.Bounds, field.Zone(ClaimNoMansLand.East)!.Area.Bounds);
         var (x1, x2, h) = (west.Max.X.Thousandths, east.Min.X.Thousandths, field.Height.Thousandths);
         var boxes = field.Terrain.SelectMany(t => t.Footprint.Parts.Select(p =>
-                (t.Profile, t.Kind, t.Smoke, Tall: t.Climb?.Height.Thousandths ?? 0, X1: p.Min.X.Thousandths, Y1: p.Min.Y.Thousandths, X2: p.Max.X.Thousandths, Y2: p.Max.Y.Thousandths)))
+                (t.Profile, t.Kind, t.Smoke, t.Depth, Tall: t.Climb?.Height.Thousandths ?? 0, X1: p.Min.X.Thousandths, Y1: p.Min.Y.Thousandths, X2: p.Max.X.Thousandths, Y2: p.Max.Y.Thousandths)))
             .Where(b => b.X1 >= x1 && b.X2 <= x2).ToHashSet();
         Assert.True(boxes.All(b => boxes.Contains(b with { X1 = x1 + x2 - b.X2, X2 = x1 + x2 - b.X1, Y1 = h - b.Y2, Y2 = h - b.Y1 }))
             || boxes.All(b => boxes.Contains(b with { X1 = x1 + x2 - b.X2, X2 = x1 + x2 - b.X1 })), map.Id);
     }
 
     // Pinned: a change that moves any map must come with a new MapGenerator.LatestVersion (old ids must keep their maps).
-    [Fact]
-    public void TheMapsArePinned()
+    [Theory]
+    [InlineData(2, "dD3FZgMw9iWU9WMGpMO4M6_yajlQ2Xt52YA8US1x_rI")]
+    [InlineData(3, "URvcnuDG-Z3O1S2iggbvBDLf2mxaSKyhsXzyCgP-4yY")]
+    public void TheMapsArePinned(int version, string pinned)
     {
-        var ids = MapBattlefields.Kinds.SelectMany(k => new[] { $"generated-{k}-v2-1", $"generated-{k}-v2-48213" });
+        var ids = MapBattlefields.Kinds.SelectMany(k => new[] { $"generated-{k}-v{version}-1", $"generated-{k}-v{version}-48213" });
         var hashes = string.Join("\n", ids.Select(id => id + " " + RecordFormat.MapHash(MapGenerator.FromId(id)!.ToScenario())));
         var made = RecordFormat.Base64Url(SHA256.HashData(Encoding.UTF8.GetBytes(hashes)));
-        Assert.True(made == Pinned, made);
+        Assert.True(made == pinned, made);
     }
-
-    private const string Pinned = "dD3FZgMw9iWU9WMGpMO4M6_yajlQ2Xt52YA8US1x_rI";
 
     [Theory]
     [MemberData(nameof(Kinds))]

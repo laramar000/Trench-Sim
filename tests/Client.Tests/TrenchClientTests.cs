@@ -71,6 +71,30 @@ public class TrenchClientTests
         Assert.DoesNotContain("TRENCHES", ScenarioCard.Of(plain, Seat.One).Lines);
     }
 
+    // The random trench networks (U237, U239): each floor is drawn, and stood on, at its own depth.
+    [Fact]
+    public void AFireStepIsItsOwnFloorAndIsNotCountedAsASection()
+    {
+        TerrainBlock Trench(string id, string depth, Rect at) => new(id, Footprint.Of(at), TerrainProfile.Low) { Depth = Length.Parse(depth) };
+        var state = Tower();
+        var old = state.Setup!.Scenario!.Battlefield;
+        var field = new Battlefield(old.Width, old.Height, [Trench("trench-1", "1.25", new Rect(Previews.PointAt(10, 4), Previews.PointAt(13, 12))), Trench("step-1", "0.5", new Rect(Previews.PointAt(13, 6), Previews.PointAt(15, 10)))], old.Zones);
+        var setup = state.Setup;
+        state = state with
+        {
+            Setup = new MatchSetup(setup.RulesVersion, setup.ScenarioId, setup.TurnLimit, setup.Profile, setup.ZoneIds, setup.Models, new Scenario(field, [])),
+            Models = [.. state.Models.Select(m => m.Id.Value == "a1" ? m with { Position = Previews.PointAt(11.5, 8) } : m.Id.Value == "a2" ? m with { Position = Previews.PointAt(14, 8) } : m)],
+        };
+        var scene = BoardScene.Of(state, Seat.One, ContentNames.None)!;
+        Assert.Equal((-1.25, -0.5), (scene.Find(new ModelId("a1"))!.Standing, scene.Find(new ModelId("a2"))!.Standing));
+        var step = scene.Terrain.Single(t => t.Id == "step-1");
+        Assert.True(step is { FireStep: true, Trench: true, Depth: 0.5 });
+        Assert.StartsWith("Fire step, 0.5\" deep", step.Label, StringComparison.Ordinal);
+        Assert.StartsWith("Trench, 1.25\" deep", scene.Terrain.Single(t => t.Id == "trench-1").Label, StringComparison.Ordinal);
+        Assert.False(scene.Terrain.Single(t => t.Id == "trench-1").FireStep);
+        Assert.Contains(ScenarioCard.Of(state, Seat.One).Lines, l => l.Contains("1 trench section, 1.25\" deep", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void TheSightIconsFromTheRulesSeeIntoTheTrench()
     {

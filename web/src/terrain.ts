@@ -4,6 +4,9 @@ import type { Terrain } from './types';
 // effect. Display only; the rules decide (docs/interpretations.md: U8 Difficult, U26 Dangerous, U80-U83 trenches, U133 smoke).
 export interface TerrainInfo { title: string; lines: string[] }
 
+// A trench's depth to the quarter inch (1.0, 1.25), as the engine's own words have it (BoardScene.Deep).
+const deep = (d: number): string => Number.isInteger(d * 10) ? d.toFixed(1) : d.toFixed(2);
+
 export function describeTerrain(t: Terrain): TerrainInfo {
   const words = t.label.toLowerCase();
   const lines: string[] = [];
@@ -21,7 +24,7 @@ export function describeTerrain(t: Terrain): TerrainInfo {
     title = 'Smoke';
     lines.push(t.label);
   } else if (t.trench || t.depth > 0) {
-    title = `Trench, ${t.depth.toFixed(1)}" deep`;
+    title = `${t.fireStep ? 'Fire step' : 'Trench'}, ${deep(t.depth)}" deep`;
     lines.push(t.label);
   } else {
     title = t.platform ? 'Platform' : t.profile === 'low' ? 'Low terrain' : t.profile === 'cover' ? 'Cover' : 'Wall';
