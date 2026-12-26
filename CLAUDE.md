@@ -161,7 +161,6 @@ expansions; a fan companion app is a cross-check only.
 ## Current state (2026-12-26)
 
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
-
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
   (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
 - Added the night of 2026-12-23: random battlefield button; new terrain kit and scenery; walk and weapon animation
