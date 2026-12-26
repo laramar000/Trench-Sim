@@ -230,3 +230,32 @@ def bronze_shovel():
 
 SHAPES = {"alaybozan": alaybozan, "assassins-dagger": assassins_dagger, "golden-khanjar": golden_khanjar, "bow-of-the-mountain": bow_of_the_mountain, "vivisector": vivisector, "flame-cannon": flame_cannon,
           "thunder-bombard": thunder_bombard, "titan-twin-blade": titan_twin_blade, "grand-cannon": grand_cannon, "mobile-grand-cannon": mobile_grand_cannon, "wall-shard-kalkan": wall_shard_kalkan, "bronze-shovel": bronze_shovel}
+
+
+def round_shield():
+    # The Janissary's shield, drawn for the plain one he carries: a domed round of eight leaves, dyed and steel by turns, brass seams between them, a rolled
+    # brass rim, a great fluted boss.
+    R, dome = 0.300, 0.062
+    def at(r, q, off=0.0):
+        return (r * math.sin(q), r * math.cos(q), 0.046 + dome * (1 - (r / R) ** 2) + off)
+    rs = (0.085, 0.160, 0.235, 0.292)
+    for k in range(8):   # the leaves: two faces wide, a hand's breadth of back behind them
+        a, vs, n = math.pi / 4 * (k - 0.5), [], 3
+        for off in (0.0, -0.012):
+            vs += [at(r, a + math.pi / 4 * i / (n - 1), off) for r in rs for i in range(n)]
+        m_ = len(rs) * n
+        fs = [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(len(rs) - 1) for i in range(n - 1)]
+        mesh(vs, fs + [tuple(m_ + i for i in reversed(f)) for f in fs], "cloth" if k % 2 else "steel")
+        for r0, r1 in zip(rs, rs[1:]):
+            tube(at(r0, a, 0.002), at(r1, a, 0.002), 0.0085, "brass", n=4)
+        ball(at(0.205, a + math.pi / 8, 0.002), 0.0170, "brass", n=6)
+    n = 24
+    vs = [at(R + dr, 2 * math.pi * i / n, dz) for dr, dz in ((-0.020, 0.008), (0.002, 0.012), (0.012, -0.004), (-0.004, -0.018), (-0.022, -0.012)) for i in range(n)]
+    mesh(vs, [(j * n + i, j * n + (i + 1) % n, ((j + 1) % 5) * n + (i + 1) % n, ((j + 1) % 5) * n + i) for j in range(5) for i in range(n)], "brass")
+    loft([(0.090, 0, 0.098, 0.098), (0.112, 0, 0.092, 0.092), (0.118, 0, 0.070, 0.070)], "brass", n=16)
+    loft([(0.110, 0, 0.066, 0.066), (0.142, 0, 0.056, 0.056), (0.162, 0, 0.026, 0.026), (0.200, 0, 0.003, 0.003)], "steel", n=8, smooth=False)
+    straps()
+    return dict(muzzle=(0, 0.30, 0.055), slung=(0, 0, 0.0))
+
+
+JANISSARY = {"round-shield": round_shield}
