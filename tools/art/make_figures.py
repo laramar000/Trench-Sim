@@ -108,6 +108,7 @@ FISTS = {}   # with mitts: each gloved fist's centre and its forearm's direction
 BODY_BUDGET = None   # a figure of a larger class sets its body's triangle budget (docs/art-pipeline.md section 3)
 TEX_SIZES = None   # and its texture sizes by module name; else 128 for the body and 64 for each module
 ACCENT_PAINT = None   # a figure's marks on its Accent parts: f(point) -> a factor on the baked grey shading (dirt, folds, wrap lines)
+ACCENT_LIFT = None   # how far the dirt and folds painted on a figure's seat-colour cloth are lifted: f(point) -> 0 (as painted) .. 1 (the plain colour)
 PAINT = None   # a figure painted by hand (PSX style, the Combat Engineer 2026-11-10): paint(material, point, normal, ao, tx, ty) -> sRGB, per texel
 HEAD_SEGS, HEAD_RINGS = 14, 11   # the low-poly head: about 280 triangles
 def head_frame(eyes, headp, headtop):
@@ -10305,7 +10306,7 @@ def accent_cloth(m, p, n, ao, tx, ty):
     if nz.noise(p * 45) > 0.62: g *= 0.55                                                # blood
     k_ = max(0.0, (0.6 - p.z) / 0.45)
     if k_ > 0 and nz.noise(p * Vector((14, 14, 8)) + Vector((2, 7, 1))) > 0.5 - k_ * 0.4: g *= 0.62   # mud up from the ground
-    g = max(0.3, min(1.0, g)); return (g, g, g)
+    g = max(0.3, min(1.0, g)); g += (1 - g) * (ACCENT_LIFT(p) if ACCENT_LIFT is not None else 0.0); return (g, g, g)
 DENSITY = int(os.environ.get("FIG_DENSITY") or globals().get("DENSITY_OF") or (TEX_SIZES or {}).get("density", 900))   # (a figure may ask for less, and a quick look at the paint)
 def drawn_scale():   # inches as the game draws them (client/assets/catalog.json) to one metre of the build
     import json

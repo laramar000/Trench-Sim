@@ -11,13 +11,14 @@
 
 
 def yuzbasi():
-    global BODY_BUDGET, TEX_SIZES, PAINT, ACCENT_PAINT, NECK, HIPS, HEAD_AXIS, JOINTS
+    global BODY_BUDGET, TEX_SIZES, PAINT, ACCENT_PAINT, ACCENT_LIFT, NECK, HIPS, HEAD_AXIS, JOINTS
     BODY_BUDGET = 9000; TEX_SIZES = {**{n_: 512 for n_ in ("Body", "Accent", "Helmet", "Chest", "Robe", "Coat", "Hip", "Slung", "Familiar", "Perched")}, "density": 420}
     from mathutils import noise as _nz
     V_ = Vector; Z = V_((0, 0, 1)); FR = V_((0, -1, 0)); cs, sn, rad = math.cos, math.sin, math.radians
     for k_, c_ in dict(ybrass="9a7430", yscale="9a7430", ysteel="3c4048", ymail="33363c", ytrim="4a1f1c", yleather="4a2e1c", yglove="33241a", yrope="c8b684", ypelt="8a8072", ypaw="8a8072", yclaw="2a2420", yfield="24443e", ypale="a8adb2", ymask="2e3036",
                        yfeather="4a3526", ywing="3c2b20", ydisc="d8c8a4", yeye="f0a020", ybeak="2a2420", yunder="1c1816").items(): M[k_] = mat(k_, c_, 0.3, 18)
     ACCENT_PAINT = lambda p: 2.3 if p.y < 0.1 and p.z < 1.16 and abs(p.x) < 0.33 else 1.6 if p.z < 1.16 else 1.32 if abs(p.x) > 0.3 else 1.15   # (sash, sleeves and cloak lie in others' shade)
+    ACCENT_LIFT = lambda p: 0.62 if p.y < 0.1 and p.z < 1.16 and abs(p.x) < 0.33 else 0.3
     M.setdefault("accent", mat("accent", "808080"))
     JOINTS = {}   # ---- the joints: a wide stance, the left fist raised ----
     JOINTS.update({"upperarm01.L": V_((0.300, 0.0, 1.500)), "lowerarm01.L": V_((0.490, 0.020, 1.295)), "wrist.L": V_((0.660, -0.155, 1.430)),
@@ -278,7 +279,7 @@ def yuzbasi():
     # ---- the plume: the seat colour ----
     module("Accent"); T0 = HX + Z * 2.105
     for k, (dx, ln, r) in enumerate(((0.0, 1.0, 0.044), (0.040, 0.86, 0.034), (-0.036, 0.90, 0.034))):
-        P_ = [V_((0, 0.0, 0.0)), V_((dx * 0.6, 0.035, 0.072)), V_((dx * 1.3, 0.125, 0.070)), V_((dx * 1.8, 0.205, -0.030 - 0.02 * k)), V_((dx * 2.2 + 0.02, 0.245, -0.180 * ln)), V_((dx * 2.4 + 0.045, 0.250, -0.350 * ln)), V_((dx * 2.2 + 0.075, 0.262, -0.490 * ln))]
+        P_ = [V_((0, 0.0, 0.0)), V_((dx * 0.6, 0.035, 0.072)), V_((dx * 1.3, 0.125, 0.070)), V_((dx * 1.8, 0.205, -0.030 - 0.02 * k)), V_((dx * 2.2 - 0.02, 0.245, -0.180 * ln)), V_((dx * 2.4 - 0.045, 0.250, -0.350 * ln)), V_((dx * 2.2 - 0.075, 0.262, -0.490 * ln))]
         o = tube([T0 + p for p in P_], [0.016, r * 0.8, r * 1.1, r * 1.2, r * 1.15, r * 0.8, 0.004], "accent", 6, 1); ride(o, "head")
 
     # ================ the owl ================
