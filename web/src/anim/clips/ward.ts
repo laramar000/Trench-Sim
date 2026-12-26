@@ -8,7 +8,7 @@ import { keys, strikeSide, type Build, type Key } from './build';
 export type Ward = 'block' | 'parry' | 'sway' | 'stand';
 export function wardOf(b: Carriage): Ward {
   if (b.wheels || (b.stout && b.shot === 'hip')) return 'stand';   // (a great gun is no thing to parry with: the plate takes it)
-  if (b.guard) return 'block';
+  if (b.guard && !b.perch) return 'block';
   if (b.gait || b.bare || b.shot === 'arm' || (b.stride ?? 1) <= 0.5) return 'sway';
   return 'parry';
 }

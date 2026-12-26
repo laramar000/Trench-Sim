@@ -90,13 +90,27 @@ function hooded(figure: THREE.Object3D, name: string, neck: number, metre: numbe
   }
 }
 
+/** A living thing on it gets a bone of its own, at its feet, upright as it stands: it can leave its perch (performer.ts). */
+function perch(m: THREE.SkinnedMesh, own: THREE.Skeleton, on: string, metre: number): void {
+  const bone = new THREE.Bone(), parent = own.bones.find((b) => same(b.name, on))!, g = m.geometry, box = g.boundingBox!, index = g.getAttribute('skinIndex'), weight = g.getAttribute('skinWeight');
+  bone.name = 'perched'; parent.add(bone);
+  bone.position.copy(parent.worldToLocal(m.localToWorld(V((box.min.x + box.max.x) / 2, box.min.y + TAIL * metre, (box.min.z + box.max.z) / 2))));   // (its tail hangs lower than its feet)
+  bone.quaternion.copy(parent.getWorldQuaternion(Q()).invert()); bone.updateMatrixWorld(true);
+  for (let i = 0; i < index.count; i++) { index.setXYZW(i, own.bones.length, 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); }
+  m.bind(new THREE.Skeleton([...own.bones, bone], [...own.boneInverses, bone.matrixWorld.clone().invert().multiply(own.bones[0].matrixWorld).multiply(own.boneInverses[0])]), m.bindMatrix);
+}
+const TAIL = 0.11;
+
 /** root: the figure (load.file) as loaded, its size measured (userData.box); hold: which of its holds; armoury: the weapons by name. */
 export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: Map<string, THREE.Mesh>): THREE.Group {
   const { file } = load, held = load.holds[hold], { stance } = held, own = !load.ready.bare;   // own: it stands as its file has it
   const metre = 0.7 * (load.ready.big ?? 1) * (root.userData.box as { sizeY: number }).sizeY / load.height;   // a man is drawn 0.7 inches to the metre
   // (What is in its left hand goes when that hand holds something.)
   const { palm } = load.ready, ready: Ready = palm && (held.held[0] || held.carriage.two) ? { ...load.ready, drops: (part, c) => palm.test(part) || !!load.ready.drops?.(part, c) } : load.ready;
-  const from = bare(root, ready), made = bare(root, ready) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
+  const from = bare(root, ready), made = bare(root, ready) as THREE.Group;
+  const { shows } = ready;
+  if (shows) for (const o of [from, made]) for (const m of skins(o)) if (!shows(partOf(m), held)) m.removeFromParent();
+  const rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
@@ -250,6 +264,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
     let own = bound.get(m.skeleton);
     if (!own) bound.set(m.skeleton, own = new THREE.Skeleton(m.skeleton.bones, m.skeleton.bones.map((b, i) => b.matrixWorld.clone().invert().multiply(first.get(m)![i]))));
     m.bind(own, m.bindMatrix);
+    if (ready.perches?.test(partOf(m))) perch(m, own, held.held[0] || held.carriage.two ? 'chest' : 'hand.L', metre);
   }
 
   // ---- the weapons ----

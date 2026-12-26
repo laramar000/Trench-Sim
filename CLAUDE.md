@@ -187,7 +187,7 @@ expansions; a fan companion app is a cross-check only.
   are not modelled (the Court's and the Sultanate's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
-- Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate apart from the Azeb (builders for the others are
+- Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate apart from the Azeb and the Yuzbasi (builders for the others are
   in `figures_sultanate.py`, not approved, no files), and some mercenaries.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table.
 - An unknown `?scenario=` name leaves the page loading.
