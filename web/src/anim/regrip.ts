@@ -102,7 +102,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
   for (const o of [from, made]) hooded(o, mover.profile.name, R(J.Neck).y, metre);
 
-  for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
+  if (!load.ready.fists) for (const figure of [from, made]) mitts(figure, [R(J.HandL), R(J.HandR)], metre);
 
   // ---- the pose ----
   const hip = pelvis.clone(), chestQ = Q(), knees: THREE.Vector3[] = [], ankles: THREE.Vector3[] = [];

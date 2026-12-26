@@ -63,6 +63,7 @@ public class UnitFiguresTests
         Assert.Contains("Anti-Tank Hunter", known);
         Assert.Contains("Ammunition Monk", known);
         Assert.Contains("Battlefield Sister", known);
+        Assert.Contains("Observer", known);
         Assert.Contains("Heretic Trooper", known);
         Assert.Contains("Heretic Priest", known);
         Assert.Contains("Brand-Sworn Heavy Infantry", known);
@@ -158,6 +159,7 @@ public class UnitFiguresTests
         { "units/anti-tank-hunter.glb", 9600, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/ammunition-monk.glb", 12000, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/battlefield-sister.glb", 9600, 2048, 0.9f },   // for hire (2026-12-25)
+        { "units/observer.glb", 12000, 2048, 1.1f },   // for hire (2026-12-25)
         { "units/heretic-trooper.glb", 7600, 2048, 0.9f }, { "units/heretic-priest.glb", 8700, 2048, 0.9f },
         { "units/brand-sworn-heavy-infantry.glb", 8500, 2048, 0.9f },
         { "units/assault-beast.glb", 9900, 2048, 1.8f },

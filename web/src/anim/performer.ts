@@ -22,6 +22,20 @@ export type FallOf = (u: Unit, beat: Live | null, from: number[] | null, down: b
 const SLACK = 0.12;
 /** The solver's pictures a second (Client.Core/Ragdoll.cs). */
 const RATE = 60;
+/** How far each part of one with a pack on its back is held up by it where it lies on it: head, trunk and arms most, the feet not. */
+const PROPPED: [number, number][] = [[J.Neck, 1], [J.HeadTop, 1.1], [J.ShoulderL, 1], [J.ShoulderR, 1], [J.ElbowL, 0.7], [J.ElbowR, 0.7], [J.HandL, 0.3], [J.HandR, 0.3], [J.Hips, 0.4], [J.HipL, 0.4], [J.HipR, 0.4], [J.KneeL, 0.15], [J.KneeR, 0.15]];
+/** The frames of a fall, the body laid on its pack (Carriage.pack) as far as it is on its back. */
+function propped<T extends number[] | undefined | null>(frames: T, u: Unit): T {
+  const pack = u.rig?.mover.build.b.pack;
+  if (!pack || !frames) return frames;
+  const made = [...frames], at = (i: number, j: number) => V(made[i + j * 3], made[i + j * 3 + 1], made[i + j * 3 + 2]);
+  for (let i = 0; i < made.length; i += JOINTS * 3) {
+    const by = pack * u.tall * smooth(clamp01(at(i, J.ShoulderL).sub(at(i, J.ShoulderR)).cross(at(i, J.Neck).sub(at(i, J.Hips))).normalize().y));
+    for (const [j, share] of PROPPED) made[i + j * 3 + 1] += by * share;
+  }
+  return made as T;
+}
+
 /** Seconds of a fall before the hands open: a dead man's sooner. And how long one who is Down lies before he gathers himself, and takes to. */
 const OPENS = { dead: 0.16, down: 0.34 }, STUNNED = 0.2, GATHERS = 1.1;
 
@@ -300,7 +314,7 @@ export class Performer {
       const dead = m.beat.kind === 'Casualty', was = this.lie && !m.beat.hit ? this.lie : null;
       u.group.updateWorldMatrix(true, true);
       caught?.push(...rig.standingWorld());
-      m.frames = fallOf(u, m.impact ? { ...m.beat, impact: m.impact } : m.beat, caught, !dead);
+      m.frames = propped(fallOf(u, m.impact ? { ...m.beat, impact: m.impact } : m.beat, caught, !dead), u);
       this.lie = m.frames && this.laid(m.frames, f, dead, Infinity, m.rate ?? 1, was);
       this.trail = this.now = null;
     }
@@ -308,7 +322,7 @@ export class Performer {
       // Drawn lying from the start: as its last fall left it, or as one fresh from the board lies.
       const next = this.playing.some((p) => p.motion.layer === 'state' && p.beat.t0 > f.t), beat = next ? null : this.fell, dead = beat ? beat.kind === 'Casualty' : !next && u.fallen;
       u.group.updateWorldMatrix(true, true);
-      const frames = fallOf(u, beat, null, !dead);
+      const frames = propped(fallOf(u, beat, null, !dead), u);
       this.lie = frames && this.laid(frames, f, dead, null, 1, null);
     }
     const l = this.lie;
