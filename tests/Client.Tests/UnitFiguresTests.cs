@@ -66,6 +66,7 @@ public class UnitFiguresTests
         Assert.Contains("Observer", known);
         Assert.Contains("Witchburner", known);
         Assert.Contains("Yüzbaşı", known);
+        Assert.Contains("Sapper", known);
         Assert.Contains("Heretic Trooper", known);
         Assert.Contains("Heretic Priest", known);
         Assert.Contains("Brand-Sworn Heavy Infantry", known);
@@ -89,7 +90,7 @@ public class UnitFiguresTests
         Assert.Contains("Fallen Saint", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(46, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(47, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -173,6 +174,7 @@ public class UnitFiguresTests
         { "units/chain-fiend.glb", 34500, 2048, 0.9f }, { "units/fallen-saint.glb", 50000, 2048, 1.3f }, { "units/pit-locust.glb", 52900, 2048, 1.75f },
         // The Sultanate's Azeb (2026-12-25).
         { "units/azeb.glb", 14700, 2048, 0.9f }, { "units/yuzbasi.glb", 12000, 2048, 0.9f },
+        { "units/sapper.glb", 12000, 2048, 0.9f },   // (2026-12-26)
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

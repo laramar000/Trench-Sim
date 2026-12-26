@@ -52,6 +52,7 @@
     "unit:Barbed Wire Banshee": { "file": "units/barbed-wire-banshee.glb", "height": 1.4 },
     "unit:Azeb": { "file": "units/azeb.glb", "height": 1.3 },
     "unit:Yüzbaşı": { "file": "units/yuzbasi.glb", "height": 1.55 },
+    "unit:Sapper": { "file": "units/sapper.glb", "height": 1.36 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },

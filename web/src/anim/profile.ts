@@ -144,6 +144,7 @@ const FIGURES: Record<string, Entry> = {
   // The Sultanate
   azeb: { body: 'soldier', hold: 'none', style: 'sultanate' },
   yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.8 } },
+  sapper: { body: 'soldier', hold: 'none', style: 'sultanate' },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
