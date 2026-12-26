@@ -41,7 +41,7 @@ public static class ScenarioCard
         if (state.Setup!.Scenario is { } field && field.Battlefield.TrenchDepth is { } depth)
         {
             lines.Add("TRENCHES");
-            lines.AddRange(TrenchLines(field.Battlefield.Terrain.Count(t => t.IsTrench), depth).Select(s => "  " + s));
+            lines.AddRange(TrenchLines(field.Battlefield.Terrain.Count(t => t.IsTrench && !field.Battlefield.IsFireStep(t)), depth).Select(s => "  " + s));
         }
         if (DeedLines(state, you) is { Count: > 0 } deeds)
         {
@@ -125,7 +125,7 @@ public static class ScenarioCard
     // Trench-maps stage S3: what the trenches do, in words, with their rulings.
     public static IReadOnlyList<string> TrenchLines(int count, Rules.Core.Geometry.Length depth)
     {
-        var deep = BoardScene.Inch(TableRect.Inches(depth));
+        var deep = BoardScene.Deep(depth);
         return
         [
             $"{count} trench section{(count == 1 ? "" : "s")}, {deep} deep. Their sides are crossed as open ground: no extra cost, no roll (p. 62, U80).",

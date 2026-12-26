@@ -2018,7 +2018,7 @@ internal static class Board
         var attackers = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var model in OnTable(state))
         {
-            if (Trenches.Of(field, BodyOf(state, model)!) is { } trench)
+            if (Trenches.SectionOf(field, BodyOf(state, model)!) is { } trench)
             {
                 var counts = model.Seat == attacker ? attackers : defenders;
                 counts[trench.Id] = counts.GetValueOrDefault(trench.Id) + 1;
