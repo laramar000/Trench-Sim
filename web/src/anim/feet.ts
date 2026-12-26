@@ -42,6 +42,24 @@ function placed(f: Frame): Foot[] | null {
       return i < 2 ? foot : { ...foot, pitch: 0 };
     });
   }
+  if (feat?.s.low === 'up') {
+    // A toe on the side to push from, the knee drawn up and that foot set over the edge; the other pushes off and follows it.
+    const { s, q, w } = feat, face = pointAlong(w.way, clamp01(s.wall / w.length)), rise = s.h1 - s.h0, toe = u.tall * 0.12;
+    return g.rest.map((r, i) => {
+      const leads = i === front, from = stand(w, s.d0, s.h0, w.heading(s.d0), r), to = stand(w, s.d1, s.h1, w.heading(s.d1), r), at = spot(face.x, face.y, feat.yaw, g.under[i]), out = g.under[i].z * k + toe;
+      const hold: Spot = { x: at.x - Math.sin(feat.yaw) * out, z: at.z - Math.cos(feat.yaw) * out, yaw: feat.yaw, h: s.h0 + rise * (leads ? 0.42 : 0.6) }, [a, b, c, d] = leads ? [0.12, 0.27, 0.38, 0.6] : [0.3, 0.46, 0.56, 0.86];
+      const p = clamp01((q - a) / (b - a)), o = clamp01((q - c) / (d - c)), up = smooth(p), rises = smooth(o / 0.6), over = smooth((o - 0.3) / 0.7);
+      return { x: from.x + (hold.x - from.x) * up + (to.x - hold.x) * over, z: from.z + (hold.z - from.z) * up + (to.z - hold.z) * over, yaw: from.yaw + between(from.yaw, to.yaw) * over, h: from.h! + (hold.h! - from.h!) * smooth(p * 1.3) + (to.h! - hold.h!) * rises, lift: u.tall * (0.03 * Math.sin(Math.PI * p) + 0.07 * Math.sin(Math.PI * o)), pitch: 30 * up * (1 - smooth(o / 0.75)), flat: 0 };
+    });
+  }
+  if (feat?.s.low === 'down') {
+    // The foot in front goes out over the edge and is the first down; the other stays on the lip till its knee is deep.
+    const { s, q, w } = feat;
+    return g.rest.map((r, i) => {
+      const leads = i === front, from = stand(w, s.d0, s.h0, w.heading(s.d0), r), to = stand(w, s.d1, s.h1, w.heading(s.d1), r), [a, b] = leads ? [0.08, LANDED - 0.04] : [0.3, LANDED + 0.12], o = clamp01((q - a) / (b - a)), out = smooth(o / 0.62), falls = Math.pow(smooth((o - 0.22) / 0.78), 1.15);
+      return { x: from.x + (to.x - from.x) * out, z: from.z + (to.z - from.z) * out, yaw: from.yaw + between(from.yaw, to.yaw) * out, h: from.h! + (to.h! - from.h!) * falls, lift: u.tall * 0.09 * Math.sin(Math.PI * clamp01(o / 0.7)), pitch: (leads ? 16 : 34) * Math.sin(Math.PI * clamp01(o * 1.15)) + (leads ? 0 : 26 * smooth((q - 0.14) / 0.16) * (1 - smooth(o * 2))), flat: 0 };
+    });
+  }
   if (feat && feat.s.kind === 'climb') {
     // Toes to the face, one above the other; the way down is the way up backwards.
     const { s, w } = feat, down = s.h1 < s.h0, q = down ? 1 - descent(feat.q) : feat.q, [foot, top] = down ? [{ d: s.d1, h: s.h1 }, { d: s.d0, h: s.h0 }] : [{ d: s.d0, h: s.h0 }, { d: s.d1, h: s.h1 }], face = pointAlong(w.way, clamp01(s.wall / w.length));
@@ -80,7 +98,7 @@ function placed(f: Frame): Foot[] | null {
     }
     if (tread.length > 0) {
       const all = tread.map((step) => step(leads)), sum = (of: (a: typeof all[number]) => number) => all.reduce((n, a) => n + of(a), 0);
-      return { ...own, x: own.x + sum((a) => a.x), z: own.z + sum((a) => a.z), lift: Math.max(...all.map((a) => a.lift)) * g.lift * k * 0.45, pitch: i < 2 ? Math.min(40, sum((a) => a.pitch)) : 0, flat: 0 };
+      return { ...own, h: own.h + sum((a) => a.h ?? 0), x: own.x + sum((a) => a.x), z: own.z + sum((a) => a.z), lift: Math.max(...all.map((a) => a.lift)) * g.lift * k * 0.45, pitch: i < 2 ? Math.min(40, sum((a) => a.pitch)) : 0, flat: 0 };
     }
     return { ...own, lift: 0, pitch: 0, flat: g.kneels || i > 1 ? 0 : f.stance };
   });

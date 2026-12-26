@@ -23,7 +23,9 @@ export function pace(p: number, a: number, d: number): number {
 export type Kind = 'go' | 'climb' | 'leap';
 /** One stretch: from d0 to d1 inches along and h0 to h1 high, from t0 to t1 of the move's time (0..1); its steps (or pulls) and
  *  how it gathers and loses speed. wall: how far along the face it climbs stands. */
-export interface Stretch { kind: Kind; d0: number; d1: number; h0: number; h1: number; t0: number; t1: number; n: number; a: number; d: number; over: number; wall: number; seconds: number }
+export interface Stretch { kind: Kind; d0: number; d1: number; h0: number; h1: number; t0: number; t1: number; n: number; a: number; d: number; over: number; wall: number; seconds: number;
+  /** Up over an edge no higher than itself, on its hands; down off one into a trench, a step and not a spring. */
+  low: 'up' | 'down' | null }
 export interface Way {
   way: Point[]; length: number; wait: number; run: number; stretches: Stretch[];
   /** The ground's height so far along, over the place the model stands in the end; and the same as a body goes over it. */
@@ -74,7 +76,8 @@ function plan(f: Frame, m: Playing): Way {
   for (const c of cuts) { if (c.d0 - far > 0.12) all.push({ kind: 'go', d0: far, d1: c.d0, h0: ground(far), h1: c.h0, wall: 0 }); else c.d0 = Math.max(0, far); all.push(c); far = c.d1; }
   if (length - far > 0.12 || all.length === 0) all.push({ kind: 'go', d0: far, d1: length, h0: ground(far), h1: ground(length), wall: 0 }); else all[all.length - 1].d1 = length;
   // How long each would like, and what there is.
-  const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? (intoTrench(s) ? 0.75 : 0.55) + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
+  const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : s.h1 - s.h0 < 0.95 * tall ? 0.7 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? (intoTrench(s) ? 0.95 : 0.55) + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
+  const low = (s: typeof all[number]): Stretch['low'] => (u.rig?.mover.build.b.gait === 'fours' ? null : s.kind === 'climb' && s.h1 > s.h0 && s.h1 - s.h0 < 0.95 * tall && s.d1 - s.d0 > reach ? 'up' : s.kind === 'leap' && b.act !== 'Dive' && b.act !== 'Jump' && intoTrench(s) ? 'down' : null);
   const sum = wish.reduce((x, y) => x + y, 0), beat = g.beat * Math.sqrt(MAN / tall) / Math.sqrt(u.rig?.mover.build.b.stride ?? 1), hold = u.rig ? u.rig.mover.gait(g.run).hold * u.copy.scale.x : 1;
   let t = wait;
   const stretches = all.map((s, i): Stretch => {
@@ -82,7 +85,7 @@ function plan(f: Frame, m: Playing): Way {
     t += share;
     const most = float ? 0.36 : 0.26, a = Math.min(most, 0.24 / seconds), d = end && b.charging && b.hit ? 0.08 : all[i + 1]?.kind === 'leap' ? 0.1 : Math.min(most + 0.04, 0.3 / seconds);
     const n = s.kind === 'climb' ? Math.max(3, Math.round(Math.abs(s.h1 - s.h0) / (tall * 0.24))) : Math.max(2, Math.round(seconds * beat));
-    return { ...s, t0, t1: end ? 1 : t, n, a, d, seconds, over: s.kind === 'climb' ? -0.06 : overlap(long / (1 - (a + d) / 2) / n, hold) };
+    return { ...s, t0, t1: end ? 1 : t, n, a, d, seconds, low: low(s), over: s.kind === 'climb' ? -0.06 : overlap(long / (1 - (a + d) / 2) / n, hold) };
   });
   return { way, length, wait, run: g.run, stretches, ground, body, heading, yaw0: f.yaw, first, last: heading(length), back };
 }
@@ -99,6 +102,8 @@ export const EDGE = 0.2, FOOT = 0.8, descent = (q: number) => clamp01((q - EDGE)
 /** Where a climber is at a share q of its climb: how far along, and how high (0..1 of the rise). Up the face, then over the
  *  edge; going down, the same backwards. */
 export function climbing(s: Stretch, q: number): { far: number; up: number } {
+  // Over a low edge: in close with the hands on it, heaved up on them, over it bent low, and up.
+  if (s.low === 'up') return { far: s.d0 + (s.d1 - s.d0) * (0.2 * smooth(q / 0.26) + 0.8 * smooth((q - 0.4) / 0.46)), up: smooth((q - 0.17) / 0.45) };
   const down = s.h1 < s.h0, p = down ? 1 - descent(q) : q, up = clamp01(smooth(clamp01(p / 0.86) * 0.94 + 0.03) * 1.06 - 0.03) * 0.6 + clamp01(p / 0.86) * 0.4, over = smooth((p - 0.66) / 0.34);
   return down ? { far: s.d1 + (s.d0 - s.d1) * over, up: 1 - up } : { far: s.d0 + (s.d1 - s.d0) * over, up };
 }

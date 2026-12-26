@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { J, type Rig } from '../rig';
 import { Dangle, Skirt, cutSkirt, hangOn, type Cut, type Hung } from '../cloth';
 import type { Foot } from '../gait';
+import type { Grip } from './motion';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
 import { across, type Clip, type Pose, type Side } from './pose';
 import { PLATED } from './plated';
@@ -20,7 +21,7 @@ import { easy, stand } from './clips/stand';
 // time beyond the swing of what hangs loose. Display only: it never moves the model on the table.
 
 /** The feet now, in the world, and the way from there into the skeleton's space. */
-export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number }
+export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number; /** Its hands on an edge (motion.ts). */ grip?: readonly (Grip | null)[] }
 /** One layer of a figure's pose, laid over what is under it. */
 export type Lay = (under: Pose, body: Mover) => Pose;
 
@@ -233,6 +234,7 @@ export class Mover {
       const l = p.loose[i], hip = R(i === 0 ? J.HipL : J.HipR), pouch = byHip(V(hip.x * 1.25, hip.y + this.build.leg * 0.14, hip.z + this.build.leg * 0.2));
       at[i].lerp(from[across(i)], l.to).lerp(pouch, l.belt).add(l.p);
     }
+    for (const i of [0, 1] as Side[]) { const g = ground?.grip?.[i]; if (g) at[i].lerp(V(g.x, g.y, g.z).applyMatrix4(ground!.into), g.w); }
     const kept = (i: Side) => (p.loose && !b.bare && (b.two || i === lead) ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
     const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;
