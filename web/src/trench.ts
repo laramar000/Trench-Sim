@@ -208,7 +208,7 @@ function spoil(skin: Skin, scene: Scene, dug: Dug[], colour: THREE.Color): void 
   const corner = (i: number, j: number): [number, number] => {
     const was = known.get(j * wide + i);
     if (was) return was;
-    const x = i * cell, z = j * cell, d = far(x, z), n = rough(x * 0.7, z * 0.7, 60) * 0.6 + rough(x * 2.2, z * 2.2, 61) * 0.4, alpha = d > 2.2 ? 0 : 1 - step(0.55, 0.95, d - (n - 0.4) * 1.9);
+    const x = i * cell, z = j * cell, d = far(x, z), n = rough(x * 0.7, z * 0.7, 60) * 0.6 + rough(x * 2.2, z * 2.2, 61) * 0.4, alpha = d > 2.2 ? 0 : 1 - step(0.7, 1.15, d - Math.max(0, n - 0.36) * 1.8);
     const at: [number, number] = [alpha > 0 ? skin.point(x, 0.005, z, x, z, colour, (1 - 0.22 * step(0.5, 1.4, d)) * (0.86 + 0.28 * n), alpha) : skin.point(x, 0.005, z, x, z, colour, 0.8, 0), d < 0.32 ? -1 : alpha];
     known.set(j * wide + i, at);
     return at;
