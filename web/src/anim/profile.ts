@@ -133,6 +133,7 @@ const FIGURES: Record<string, Entry> = {
   'fallen-saint': { body: 'heavy', hold: 'oneHand', style: 'court', also: { fling: 'hurl', stoop: 14 } },
   // The Sultanate
   azeb: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.8 } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },

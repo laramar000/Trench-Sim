@@ -96,7 +96,10 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   const metre = 0.7 * (load.ready.big ?? 1) * (root.userData.box as { sizeY: number }).sizeY / load.height;   // a man is drawn 0.7 inches to the metre
   // (What is in its left hand goes when that hand holds something.)
   const { palm } = load.ready, ready: Ready = palm && (held.held[0] || held.carriage.two) ? { ...load.ready, drops: (part, c) => palm.test(part) || !!load.ready.drops?.(part, c) } : load.ready;
-  const from = bare(root, ready), made = bare(root, ready) as THREE.Group, rig = Rig.of(from, file)!, mover = rig.mover;
+  const from = bare(root, ready), made = bare(root, ready) as THREE.Group;
+  const { shows } = ready;
+  if (shows) for (const o of [from, made]) for (const m of skins(o)) if (!shows(partOf(m), held)) m.removeFromParent();
+  const rig = Rig.of(from, file)!, mover = rig.mover;
   const R = (j: number) => rig.jointRest(j), chestRest = rig.chestRest(), pelvis = R(J.Hips);
   // The skin of what is made is bound as the moving figure's is, before that has hung its skirts and stood its feet: those come again.
   if (!PLATED.has(mover.profile.name)) freeArms(made, R, chestRest, mover.profile.name, false);   // (its file binds each plate whole)
