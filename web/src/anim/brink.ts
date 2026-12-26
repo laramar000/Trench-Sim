@@ -6,7 +6,7 @@ import type { Brink } from '../trench';
 
 /** How far off an edge a figure's middle is kept, and how high an edge it does not just step over. */
 export const roomOf = (tall: number): number => Math.min(0.6, Math.max(0.3, 0.27 * tall));
-export const steepOf = (tall: number): number => Math.min(0.4 * tall, 0.9);
+export const steepOf = (tall: number): number => Math.min(0.33 * tall, 0.9);
 
 const AROUND: readonly Point[] = [0, 2, 4, 6, 1, 3, 5, 7].map((i) => ({ x: Math.cos(i * Math.PI / 4), y: Math.sin(i * Math.PI / 4) }));
 

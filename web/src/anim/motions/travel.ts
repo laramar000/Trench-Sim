@@ -32,7 +32,7 @@ export const travel: Motion = {
     if (now < 0) return;
     const w = wayOf(f, m), { way, length, wait } = w, end = way[way.length - 1];
     m.yaw0 = w.yaw0; m.yaw1 = w.last;
-    if (now > 0) { f.x = end.x; f.y = end.y; f.up = 0; f.yaw = m.yaw1; return; }
+    if (now > 0) { f.x = end.x; f.y = end.y; f.up = w.ground(length); f.yaw = m.yaw1; return; }
     const p = through(m, f.t), clear = (d: number) => clamp01(d / length);
     if (p < wait) { f.up = w.ground(0); f.x = way[0].x; f.y = way[0].y; f.turning = { from: w.yaw0, to: w.first, p: p / wait }; f.yaw = lerpAngle(w.yaw0, w.first, smooth(p / wait)); return; }
     const { s, q } = stretchAt(f, m, w), { d0, d1, n, a, d } = s, long = d1 - d0, whole = clamp01((p - wait) / (1 - wait)), turned = wait > 0 ? 1 : smooth(whole / 0.3);

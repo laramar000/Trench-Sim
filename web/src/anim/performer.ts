@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Q, V, clamp01, smooth } from './maths';
+import { Q, V, clamp01, smooth, wayLength } from './maths';
 import { aside } from './brink';
 import { asideOn } from './motions/way';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
@@ -156,6 +156,7 @@ export class Performer {
   /** Everything over at once: it is where the server has it, standing or lying. */
   stop(stage: Stage['unit']): void {
     if (this.playing.length > 0) this.yaw = this.compose(Infinity, { unit: stage, playing: this.playing, ...this.table() }).yaw;
+    this.risen([]);
     this.playing = []; this.grip = null; this.trail = null; this.change = this.was = null;
     if (this.hold !== 0 && this.unit && !this.unit.lying) this.into(0);
     this.unit?.copy.traverse((o) => { if (/^Weapon/.test(o.name)) o.visible = true; });
@@ -163,19 +164,40 @@ export class Performer {
     if (this.lie) this.lie.since = null;
   }
 
+  /** Once it has got up, how it lay is forgotten: the next fall is from where it stands then. */
+  private risen(left: Playing[]): void {
+    if (!this.playing.some((m) => m.beat.kind === 'Rise' && !left.includes(m))) return;
+    this.lie = null;
+    if (this.playing.filter((m) => m.motion.layer === 'state').pop()!.beat.kind === 'Rise') this.fell = null;
+  }
+
   /** Motions whose time is up leave; a turn made stays made. */
   settle(t: number): void {
     // (Getting up ends the fall, however long that takes to come to rest; so does dying end being Down.)
     const last = this.playing.filter((m) => m.motion.layer === 'state' && t >= m.beat.t0).pop();
-    if (last) this.playing = this.playing.filter((m) => m.motion.layer !== 'state' || m === last || m.beat.t0 > last.beat.t0);
-    this.playing = this.playing.filter((m) => { const on = t < Math.max(m.t1, m.beat.t1) + (this.unit?.holds && m.motion.layer === 'act' && !this.unit.lying ? DRAW.keep : 0); if (!on) this.yaw = m.yaw1 ?? this.yaw; return on; });
+    const left = this.playing.filter((m) => !last || m.motion.layer !== 'state' || m === last || m.beat.t0 > last.beat.t0).filter((m) => { const on = t < Math.max(m.t1, m.beat.t1) + (this.unit?.holds && m.motion.layer === 'act' && !this.unit.lying ? DRAW.keep : 0); if (!on) this.yaw = m.yaw1 ?? this.yaw; return on; });
+    this.risen(left);
+    this.playing = left;
   }
 
   /** Whether its gun is up and aimed at this moment. */
   aimed(t: number): boolean { return this.playing.some((m) => m.motion.lay && (m.beat.kind === 'MuzzleFlash' || m.beat.kind === 'Flame') && t >= m.hit - 0.02 && t < m.t1); }
 
+  /** A move halted on its way and gone on with (a mine) is two in one update: a level one of them is on the other's height, not where the model
+   *  stands when all is over. */
+  private levels(): void {
+    const glides = this.playing.filter((m) => m.beat.kind === 'Glide' && m.beat.path).map((m) => m.beat);
+    if (glides.length < 2 || !glides.some((b) => b.heights?.length)) return;
+    glides.forEach((b, i) => {
+      if (b.heights?.length) return;
+      const next = glides.slice(i + 1).find((o) => o.heights?.length), y = next ? next.heights![0].y : glides.slice(0, i).reverse().find((o) => o.heights?.length)!.heights!.at(-1)!.y;
+      b.heights = [{ x: 0, y }, { x: wayLength([b.from ?? b.path![0], ...b.path!]), y }];
+    });
+  }
+
   /** The model as its motions have it at moment t. */
   private compose(t: number, stage: Stage): Frame {
+    this.levels();
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,

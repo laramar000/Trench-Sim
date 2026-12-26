@@ -105,6 +105,26 @@ try {
     check(`${name} (${type})`, snap < 32 && Math.abs(last.y - level(end.x, end.y)) < 0.02, `moves up or down at most ${snap.toFixed(0)}" a second, ends at ${last.y.toFixed(2)}", lowest ankle over the ground there ${under.toFixed(2)}"`);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); out.pictures.forEach((q, i) => fs.writeFileSync(path.join(shots, `${name}-${type.replace(/ /g, '')}-${i}.jpg`), Buffer.from(q.split(',')[1], 'base64'))); }
   }
+  // A move halted half way and gone on with (a mine) is two in one update: the level half is on its own ground, and not on the height where all ends.
+  // And one that got up from where it lay and goes down again somewhere else falls there. (The fall itself is made up: straight down.)
+  if (!only || only.includes('again')) {
+    const one = (x, y, status = 'standing') => table([{ ...model('a', 'one', types[0], x, y), status }]), first = { ...base, kind: 'Glide', seconds: 0.4, other: null, from: p(6, 9), path: [p(6, 11)], act: 'Move', heights: null }, second = { ...move(p(6, 11), [p(6, 13.3)]).beats[1], start: 0.8 };
+    const [halted, strays] = await page.evaluate(async ({ before, after, beats, downA, upA, downB }) => {
+      const b = window.board, a = b.animator, run = (s, each) => { for (let i = 0; i < s * 60; i++) { window.clock += 1 / 60; a.frame(); each?.(i / 60); } }, fall = (kind) => ({ skip: false, length: 0.6, beats: [{ ...beats[0], kind, seconds: 0.45, path: null, from: null, act: null }] });
+      b.reset(); await b.show(before); run(0.1);
+      let worst = 0; a.schedule({ skip: false, length: 1.6, beats }); await b.show(after);
+      const t0 = window.clock; run(3.6, () => { if ((window.clock - t0) / a.timeScale < 0.78) worst = Math.max(worst, Math.abs(b.units.get('a').group.position.y)); });
+      const was = a.simulate; a.simulate = (id, joints, ground) => { const at = joints.slice(0, 45); return [...at, ...at.map((v, i) => (i % 3 === 1 ? ground + 0.1 : v))]; };
+      b.reset(); await b.show(before); run(0.1);
+      a.schedule(fall('Fall')); await b.show(downA); run(3); a.schedule(fall('Rise')); await b.show(upA); run(3);
+      a.schedule(fall('Fall')); await b.show(downB);
+      let off = 0; run(3, () => { const u = b.units.get('a'), j = u.rig.jointsNow(); off = Math.max(off, Math.hypot(j[0] - u.group.position.x, j[2] - u.group.position.z)); });
+      a.simulate = was;
+      return [worst, off];
+    }, { before: one(6, 9), after: one(6, 13.3), beats: [first, second], downA: one(6, 9, 'down'), upA: one(6, 9), downB: one(9, 9, 'down') });
+    check('a halted move stays on its own ground', halted < 0.02, `${halted.toFixed(2)}" off it`);
+    check('down again falls where it stands', strays < 1.2, `${strays.toFixed(2)}" from its base`);
+  }
   check('no script errors', problems.length === 0, problems.slice(0, 3).join(' | '));
   await browser.close();
 } finally { vite.kill(); }

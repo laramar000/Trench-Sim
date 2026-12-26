@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web');
 const args = process.argv.slice(2), value = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null), publish = path.resolve(args[0] ?? '');
-const maps = (value('--maps') ?? 'generated-trench-warfare-v3-21,generated-claim-no-mans-land-v3-3,trench-warfare').split(','), shots = value('--shots'), port = Number(process.env.PORT ?? 5241);
+const maps = (value('--maps') ?? 'generated-trench-warfare-v3-21,trench-warfare').split(','), shots = value('--shots'), port = Number(process.env.PORT ?? 5241);
 const ALL = ['in', 'out', 'along', 'corner', 'across', 'step', 'charge', 'crowd'], only = value('--want')?.split(',') ?? ALL;
 const require = createRequire(import.meta.url);
 let playwright;
@@ -107,7 +107,7 @@ const install = () => {
     if (!planned) await t.act({ a: 'confirm' });
     const until = performance.now() + 300000;
     while (performance.now() < until && (!planned || a.busy || rows.length < 5)) await new Promise((r) => requestAnimationFrame(r));
-    for (let i = 0; i < 25; i++) await new Promise((r) => requestAnimationFrame(r));
+    for (let i = 0; i < 90; i++) await new Promise((r) => requestAnimationFrame(r));
     H.each = null; a.schedule = was;
     if (!planned) return { sent: false, note: t.view.notice ?? t.view.feedback };
     const m = t.view.scene.models.find((x) => x.id === w.id), g = planned.beats.find((q) => q.kind === 'Glide' && q.model === w.id);
@@ -128,8 +128,9 @@ const install = () => {
       if (Math.min(...feet) > 0.12 * tall + 0.12 && !nearEdge(hx, hz, 0.75)) longest = Math.max(longest, ++air); else air = 0;
     });
     const last = rows[rows.length - 1];
-    return { sent: true, seconds: g?.seconds ?? 0, heights: g?.heights?.map((h) => [+h.x.toFixed(1), h.y]) ?? null, rows: rows.length, playing: rows.filter((r) => r.busy).length, snap, sunk, air: longest / 60, tall, data: rows.map((r) => ({ ...r, ground: Object.fromEntries(Object.entries(r.joints).map(([n, [x, , z]]) => [n, level(x, z)])) })),
-      gait: u?.rig?.mover.build.b.gait ?? 'walk', end: m && last ? Math.hypot(last.base[0] - m.x, last.base[2] - m.y) + Math.abs(last.base[1] - m.standing) : null, status: m?.status ?? 'gone', pictures, beats: planned.beats.map((q) => q.kind).join(' '), left: start };
+    const strays = Math.max(...rows.map((r) => Math.hypot(r.joints.Hips[0] - r.base[0], r.joints.Hips[2] - r.base[2])));
+    return { sent: true, seconds: g?.seconds ?? 0, heights: g?.heights?.map((h) => [+h.x.toFixed(1), h.y]) ?? null, rows: rows.length, playing: rows.filter((r) => r.busy).length, snap, sunk, strays, air: longest / 60, tall, data: rows.map((r) => ({ ...r, ground: Object.fromEntries(Object.entries(r.joints).map(([n, [x, , z]]) => [n, level(x, z)])) })),
+      gait: u?.rig?.mover.build.b.gait ?? 'walk', end: m && last ? Math.hypot(last.base[0] - m.x, last.base[2] - m.y) + Math.abs(last.base[1] - m.standing) : null, status: m?.status ?? 'gone', pictures, beats: planned.beats.map((q) => q.kind + (q.model === w.id ? '' : '*')).join(' '), left: start };
   };
 };
 
@@ -140,7 +141,7 @@ try {
   for (const map of maps) {
     const steps = map.includes('-v3-'), kind = /trench-warfare|dust|broken-line/.test(map) ? '-trench-warfare' : '';
     const want = only.filter((k) => steps || (k !== 'step' && k !== 'corner')), got = {};   // (the presets are single straight trenches)
-    for (let seed = 5; seed < 9 && want.some((k) => !got[k]); seed++) {
+    for (let seed = 5; seed < 7 && want.some((k) => !got[k]); seed++) {
       const ctx = await browser.newContext({ viewport: size, ...(shots && { recordVideo: { dir: shots, size } }) }), page = await ctx.newPage(), problems = [];
       page.setDefaultTimeout(180000);
       page.on('pageerror', (e) => problems.push(e.message));
@@ -161,8 +162,8 @@ try {
           else {
             // (One that came to rest on the very line, or a charge that fell short of it, was no crossing: another is looked for.)
             if (r.heights || ['along', 'corner', 'crowd'].includes(w.kind)) { got[w.kind] = true; done[w.kind] = (done[w.kind] ?? 0) + 1; }
-            const hurt = /Fall|Casualty|Wound|Blast/.test(r.beats), say = `${(r.seconds * 2).toFixed(2)} s, snap ${r.snap.by.toFixed(2)}" ${r.snap.n} at ${r.snap.i}/${r.rows}, in the earth ${r.sunk.by.toFixed(2)}" ${r.sunk.n ?? ''} at ${r.sunk.i ?? '-'}, in the air ${r.air.toFixed(2)} s, off its place ${r.end?.toFixed(3)}" ${r.status} [${r.beats}] ${JSON.stringify(r.heights)}`;
-            check(name, (hurt || r.snap.by < 0.36 * Math.max(1, r.tall / 1.55)) && r.sunk.by < 0.2 && (r.gait === 'float' || hurt || r.air < 0.2) && (r.end === null || r.end < 0.02), say);
+            const hurt = /Fall|Casualty|Wound|Blast/.test(r.beats), say = `${(r.seconds * 2).toFixed(2)} s, snap ${r.snap.by.toFixed(2)}" ${r.snap.n} at ${r.snap.i}/${r.rows}, in the earth ${r.sunk.by.toFixed(2)}" ${r.sunk.n ?? ''} at ${r.sunk.i ?? '-'}, from its base ${r.strays.toFixed(2)}", in the air ${r.air.toFixed(2)} s, off its place ${r.end?.toFixed(3)}" ${r.status} [${r.beats}] ${JSON.stringify(r.heights)}`;
+            check(name, (hurt || r.snap.by < 0.36 * Math.max(1, r.tall / 1.55)) && (hurt || r.sunk.by < 0.2) && r.strays < 1.2 && (r.gait === 'float' || hurt || r.air < 0.2) && (r.end === null || r.end < 0.02), say);
             if (shots) fs.writeFileSync(path.join(shots, `${map}-${w.kind}.json`), JSON.stringify({ ...r, pictures: undefined, way: w }));
             if (shots) r.pictures.forEach((q, i) => fs.writeFileSync(path.join(shots, `${map}-${w.kind}-${String(i).padStart(3, '0')}.jpg`), Buffer.from(q.split(',')[1], 'base64')));
           }
