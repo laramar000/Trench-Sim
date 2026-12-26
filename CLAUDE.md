@@ -157,7 +157,9 @@ private to the owner and never goes in this repo. Faction display names: The Pri
 Heretics, The Cult, The Court. No copied rule text, price tables or catalogues beyond what the data files need; no paid
 expansions; a fan companion app is a cross-check only.
 
-## Current state (2026-12-24)
+## Current state (2026-12-26)
+
+- Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server redeployed for it.
 
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
   (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
