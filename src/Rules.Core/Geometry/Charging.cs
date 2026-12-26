@@ -94,7 +94,7 @@ public static class Charging
             var (route, check) = RouteA();
             if (route is null || _scene.Farthest(route, MaxMovement).Length > MaxLegs)
             {
-                return new MoveResult(false, MoveRefusal.NoRoute,
+                return (route is null ? _scene.InLine() : null) ?? new MoveResult(false, MoveRefusal.NoRoute,
                     "No route reaches the target around the terrain in the way.", "1.0.2 pp. 35, 37", Length.Zero, null);
             }
             return check!;
@@ -293,9 +293,32 @@ public static class Charging
         // The route is legal as a charge (terrain, bases, the 1" of other enemies before the target's 1"): the
         // exact test of Movement.CheckPath against the enemies. A route through another enemy's 1" is refused as
         // interposed (p. 36).
-        public MoveResult Interposition(Route route)
+        public MoveResult Interposition(Route route) => Interposition(route, _enemyObstacles);
+
+        // No route at all, because an enemy stands so close in front of the target that the model would be within 1" of the
+        // target only inside that enemy's base (a queue in a trench): the straight line, clear of terrain, is the shortest
+        // route and the first enemy on it interposes (U242). Null when no enemy is what stops it.
+        public MoveResult? InLine()
         {
-            var result = Movement.CheckPath(_field, _mover, route.Path, Unlimited, _enemyObstacles, _target.Id);
+            var line = Line.Of(_mover, _target);
+            var from = _mover.Centre;
+            foreach (var to in line.FullPath)
+            {
+                if (!LegFree(from, to, friendsBlock: false))
+                {
+                    return null;
+                }
+                from = to;
+            }
+            var target = _enemyObstacles.Where(o => o.Body.Id == _target.Id).ToList();
+            return _enemyObstacles.Except(target).OrderBy(o => Measure.Gap(_mover, o.Body)).ThenBy(o => o.Body.Id, StringComparer.Ordinal)
+                .Select(o => Interposition(new Route(line.FullPath, line), target.Append(o).ToList()))
+                .FirstOrDefault(r => r.Reason is MoveRefusal.EntersEnemyZone or MoveRefusal.CrossesEnemyBase);
+        }
+
+        private MoveResult Interposition(Route route, IReadOnlyList<Obstacle> enemies)
+        {
+            var result = Movement.CheckPath(_field, _mover, route.Path, Unlimited, enemies, _target.Id);
             if (!result.IsLegal && result.Reason is MoveRefusal.EntersEnemyZone or MoveRefusal.CrossesEnemyBase)
             {
                 return result with
