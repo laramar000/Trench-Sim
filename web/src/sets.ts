@@ -408,52 +408,31 @@ function holeAt(s: Site, i: number, n: number, k: number, lanes: number): void {
   s.thing('pile', s.r.centreX + (s.lies ? a : b), s.r.centreY + (s.lies ? b : a), { size: 0.9, least: 0.3 });
 }
 
-// ---- trenches: the pit is cut into the ground; this lines it ----
+// ---- what belongs to a line of trenches (the trenches themselves: trench.ts) ----
 
-/** Lines the sides of a pit with rows of a facing, its good side to the inside; the top course is let into the ground's edge. */
-function lined(face: string[], deep: number, floor: string, more: (s: Site, depth: number) => void, lip: 'bags' | 'beam' | 'none' = 'beam', whole = false): (s: Site) => void {
-  return (s) => {
-    const depth = s.t.depth, rows = whole ? 1 : Math.max(1, Math.round(depth));
-    for (const e of s.edges) {
-      for (let k = 0; k < rows; k++) s.row(e, face, -depth + k * depth / rows, depth / rows * (whole ? 0.97 : 1), deep, { back: true, under: 0, tint: 0.95, deep: whole ? 0.6 : 1, set: 0.02 });
-      const n = Math.max(1, Math.round(e.len / 1.3));
-      if (lip !== 'none') for (let i = 0; i <= n; i++) { const [x, z] = e.at((i / n - 0.5) * (e.len - 0.12), deep + 0.05); s.put('prop', x, -depth, z, { yaw: e.yaw + Math.PI, scale: [1, depth * 0.96, 1], tint: s.shade() }); }
-      if (lip === 'bags') s.bagRow(e, -0.2, 1, 0.2, 0.26, 0.14, 0.05);
-      if (lip === 'beam') { const run = e.butt(deep), [x, z] = e.at((run.from + run.to) / 2, deep + 0.05); s.put('beam', x, -0.07, z, { yaw: e.yaw, scale: [run.to - run.from, 1, 1], tint: s.shade(0.9, 1.1) }); }
+/** A low lip of sandbags bedded in thrown-up earth, as low as the rules have it. */
+export const PARAPETS: TerrainSet[] = [{ name: 'sandbag lip', fits: () => 1, build: (s) => {
+  const long = s.long, n = Math.max(1, Math.round(long)), each = long / n, deep = s.small, yaw = s.lies ? 0 : Math.PI / 2;
+  const at = (a: number, b: number): [number, number] => s.lies ? [s.r.centreX + a, s.r.centreY + b] : [s.r.centreX + b, s.r.centreY + a];
+  for (let i = 0; i < n; i++) { const [x, z] = at((i + 0.5) * each - long / 2, 0); s.put('heap', x, -s.height * 1.9, z, { yaw: 0, scale: s.lies ? [each * 1.02, s.height * 2.75, deep * 0.98] : [deep * 0.98, s.height * 2.75, each * 1.02], tint: s.shade(0.95, 1.1) }); }
+  const rows = Math.max(1, Math.round(deep / 0.36)), high = Math.min(0.2, s.height * 0.8);
+  for (let r = 0; r < rows; r++) {
+    const m = Math.max(1, Math.round((long - 0.1) / 0.56)), w = (long - 0.1) / m, b = ((r + 0.5) / rows - 0.5) * (deep - 0.06);
+    for (let i = 0; i < m; i++) {
+      if (s.chance(0.05)) continue;
+      const [x, z] = at((i + 0.5) * w - long / 2 + 0.05 + (r % 2 ? 0.1 : -0.1) * (i > 0 && i < m - 1 ? 1 : 0), b);
+      s.bags.push(new THREE.Matrix4().compose(V(x, s.height - high / 2 - 0.012 - s.between(0, 0.03), z), new THREE.Quaternion().setFromEuler(new THREE.Euler(s.between(-0.05, 0.05), yaw + s.between(-0.05, 0.05), s.between(-0.02, 0.02), 'YXZ')), V(w / 0.6, high / 0.225, Math.min(1.15, (deep - 0.06) / rows / 0.3))));
     }
-    s.floor(floor, -depth + 0.03, 0.02, 0.85);
-    more(s, depth);
-    if (s.theme.name === 'flooded') s.pools.push({ x: s.r.centreX, z: s.r.centreY, w: s.r.width / 2 - 0.02, d: s.r.depth / 2 - 0.02, yaw: 0, y: -depth + 0.1 });
-  };
-}
-/** Duckboards, a way down, a dugout, and what is kept in a trench. */
-function lived(s: Site, depth: number, bits: readonly string[] = ['crate', 'shells', 'barrel', 'candles', 'brazier', 'skull', 'crate']): void {
-  const y = -depth + (s.theme.name === 'flooded' ? 0.13 : 0.05);
-  boards(s, y, 0.2, 0.92);
-  const long = s.edges.filter((e) => e.len > 1.6);
-  if (long.length) {
-    const e = pick(s.roll, long), a = s.between(-0.3, 0.3) * e.len, [x, z] = e.at(a, 0.08);
-    if (s.chance(0.65)) s.put('dugout', x, -depth, z, { yaw: e.yaw + Math.PI, scale: [1, depth, 1] });
-    const f = pick(s.roll, long), [u, w] = f.at((s.chance(0.5) ? 0.38 : -0.38) * f.len, 0.16);
-    s.put('ladder', u, -depth, w, { yaw: f.yaw, pitch: 0.12, scale: [0.9, depth * 0.98, 1], tint: 1.1 });
   }
-  for (let i = 0; i < Math.round(area(s) / 5) + 1; i++) s.somewhere(pick(s.roll, bits), { y: -depth + 0.03, keep: 0.22, size: 0.85, least: 0.4 });
-}
+} }];
 
-export const TRENCHES: TerrainSet[] = [
-  { name: 'wattle trench', fits: () => 1.3, build: lined(['face_wattle'], 0.05, 'top_churned', (s, d) => lived(s, d)) },
-  { name: 'boarded trench', fits: () => 1.2, build: lined(['edge_boards'], 0.05, 'top_churned', (s, d) => lived(s, d), 'beam', true) },
-  { name: 'tin trench', fits: () => 1, build: lined(['face_tin'], 0.06, 'top_churned', (s, d) => lived(s, d)) },
-  { name: 'bagged trench', fits: () => 1.2, build: (s) => {
-    const d = s.t.depth, courses = Math.max(3, Math.round(d / 0.2));
-    for (const e of s.edges) s.bagRow(e, -d, courses, d / courses, 0.26, 0.13, 0);
-    s.floor('top_churned', -d + 0.03, 0.02, 0.85); lived(s, d);
-    if (s.theme.name === 'flooded') s.pools.push({ x: s.r.centreX, z: s.r.centreY, w: s.r.width / 2 - 0.1, d: s.r.depth / 2 - 0.1, yaw: 0, y: -d + 0.1 });
-  } },
-  { name: 'crypt trench', fits: () => 0.8, build: lined(['face_ashlar', 'face_ashlar', 'face_bones'], 0.05, 'top_flags', (s, d) => lived(s, d, ['coffin', 'skull', 'candles', 'bones', 'shroud']), 'none') },
-  { name: 'raw trench', fits: () => 0.9, build: lined(['face_earth'], 0.06, 'top_churned', (s, d) => lived(s, d, ['shroud', 'bones', 'crate', 'skull', 'shells']), 'bags') },
-  { name: 'log trench', fits: () => 1, build: lined(['edge_logs'], 0.11, 'top_earth', (s, d) => lived(s, d), 'none', true) },
-];
+/** A passage that has fallen in: heaped earth with its boards and props sticking out of it. */
+export const COLLAPSES: TerrainSet[] = [{ name: 'fallen-in passage', fits: () => 1, build: (s) => {
+  torn(s, 'torn', 1.15, 'none');
+  heaps(s, 'pile', Math.round(area(s) * 0.5) + 1, [0.8, 1.6]);
+  for (let i = 0; i < Math.round(area(s) * 0.9) + 2; i++) s.somewhere(pick(s.roll, ['beam_torn', 'plank_torn', 'beam', 'duckboard', 'boarding']), { size: s.between(0.8, 1.2), y: 0.07, keep: 0.05, least: 0.3, top: 0.4, pitch: s.between(-0.12, 0.12), roll: s.between(-0.1, 0.1) });
+  s.litter(Math.round(area(s) * 1.2) + 3, 0.36, 0.22);
+} }];
 
 // ---- towers and platforms: the top is where models stand ----
 

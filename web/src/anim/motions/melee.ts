@@ -37,6 +37,8 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
   const ahead = Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
   const least = mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
   bout.far = Math.max(least, Math.min(most, room - ahead));
+  // Up out of a trench: its side is in the way of the legs, so it is the arms and back that reach.
+  if (other.standing - f.unit.standing > 0.35) bout.far = Math.min(bout.far, 0.12 * f.unit.tall);
   // No room for the whole of a thrust: it is a short one.
   if (room - ahead < least) { const z0 = lands(mover.build, clip, 0).z * k; bout.most = Math.max(0.2, Math.min(1, (room - least - z0) / Math.max(L.z * k - z0, 1e-3))); }
   return bout;
