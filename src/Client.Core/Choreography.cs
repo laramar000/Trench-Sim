@@ -148,6 +148,35 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
             _ => Math.Clamp(SettleSeconds + inches / GlideInchesPerSecond, GlideMinSeconds, GlideMaxSeconds),
         };
     }
+
+    // The time every climb and drop on the way takes on top of the going (out of a trench, down into it, off a bank): a figure sets its hands on
+    // the edge and heaves itself over, or steps down and takes it with its knees. By how high it is, up to a man's height; a slope that is walked, and
+    // a step too small to notice, cost nothing. (Full; Fast gives half of it.) A climb, a jump and a dive of the rules have their own time.
+    public const double RiseSecondsPerInch = 0.4;
+    public const double DropSecondsPerInch = 0.34;
+    public const double EdgeMinInches = 0.35;
+    public const double EdgeMaxInches = 1.5;
+    public const double EdgesMaxSeconds = 1.4;
+
+    public static double EdgeSeconds(IReadOnlyList<PathHeight> heights, StageAct act, AnimationSpeed speed)
+    {
+        ArgumentNullException.ThrowIfNull(heights);
+        if (act is StageAct.Climb or StageAct.Jump or StageAct.Dive)
+        {
+            return 0;
+        }
+        var sum = 0.0;
+        for (var i = 1; i < heights.Count; i++)
+        {
+            var by = heights[i].Height - heights[i - 1].Height;
+            if (Math.Abs(by) >= EdgeMinInches && Math.Abs(by) > (heights[i].Along - heights[i - 1].Along) * 1.5)
+            {
+                sum += Math.Min(Math.Abs(by), EdgeMaxInches) * (by > 0 ? RiseSecondsPerInch : DropSecondsPerInch);
+            }
+        }
+        return Math.Min(sum, EdgesMaxSeconds) * (speed == AnimationSpeed.Fast ? 0.5 : 1);
+    }
+
     public const double FlashSeconds = 0.08;
     public const double TracerDelay = 0.01;
     public const double TracerSeconds = 0.07;
@@ -275,8 +304,10 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
         Beats.Count == 0 ? 0 : Beats.Max(b => b.FadesOnItsOwn ? b.Start : b.End));
 
     // drawnAt: where a model was drawn before this update (its centre, inches), or null when it was not on the table; a
-    // move of a model that was not drawn is not shown travelling.
-    public static Choreography Of(IReadOnlyList<LogLine> lines, Func<ModelId, TablePoint?> drawnAt, AnimationSpeed speed = AnimationSpeed.Full)
+    // move of a model that was not drawn is not shown travelling. heights: how high the ground is along a model's way (PathHeights.Of), for the time
+    // its climbs and drops take; null: not known, as if it were level.
+    public static Choreography Of(IReadOnlyList<LogLine> lines, Func<ModelId, TablePoint?> drawnAt, AnimationSpeed speed = AnimationSpeed.Full,
+        Func<ModelId, TablePoint, IReadOnlyList<TablePoint>, IReadOnlyList<PathHeight>>? heights = null)
     {
         ArgumentNullException.ThrowIfNull(lines);
         ArgumentNullException.ThrowIfNull(drawnAt);
@@ -319,9 +350,11 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                     cues.Add(new(line, t));
                     continue;
                 }
+                var act = line.Stage.FirstOrDefault(c => c.Model == motion.Model)?.Act;
+                var edges = heights is null ? 0 : EdgeSeconds(heights(motion.Model, from, motion.Path), act ?? StageAct.Move, speed);
                 if (motion.Charging is not { } target)
                 {
-                    var seconds = TravelSeconds(length, line.Stage.FirstOrDefault(c => c.Model == motion.Model)?.Act ?? StageAct.Move, speed);
+                    var seconds = TravelSeconds(length, act ?? StageAct.Move, speed) + edges;
                     cues.Add(new(line, t));
                     // Stage A5: it turns to face its way as it sets off (no extra time), so it marches rather than slides.
                     if (TravelPoint(from, motion.Path) is { } way)
@@ -335,7 +368,7 @@ public sealed record Choreography(IReadOnlyList<LineCue> Lines, IReadOnlyList<Be
                 }
                 // A charge: turn to the target, glide in leaning forward, and (in contact) drive into it.
                 var go = Turn(line.Seq, motion.Model, target, t, motion.Reached, from);
-                var glide = TravelSeconds(length, StageAct.Charge, speed);
+                var glide = TravelSeconds(length, StageAct.Charge, speed) + edges;
                 beats.Add(new(line.Seq, BeatKind.Glide, go, glide, motion.Model, target, motion.Reached, motion, from));
                 var arrive = go + glide;
                 if (motion.Reached)
