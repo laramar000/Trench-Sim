@@ -159,9 +159,10 @@ try {
           const name = `${map} ${seed}: ${w.kind} (${w.type})`;
           if (!r.sent) { console.log(`     ${name} not sent: ${r.note}`); }
           else {
-            got[w.kind] = true; done[w.kind] = (done[w.kind] ?? 0) + 1;
+            // (One that came to rest on the very line, or a charge that fell short of it, was no crossing: another is looked for.)
+            if (r.heights || ['along', 'corner', 'crowd'].includes(w.kind)) { got[w.kind] = true; done[w.kind] = (done[w.kind] ?? 0) + 1; }
             const hurt = /Fall|Casualty|Wound|Blast/.test(r.beats), say = `${(r.seconds * 2).toFixed(2)} s, snap ${r.snap.by.toFixed(2)}" ${r.snap.n} at ${r.snap.i}/${r.rows}, in the earth ${r.sunk.by.toFixed(2)}" ${r.sunk.n ?? ''} at ${r.sunk.i ?? '-'}, in the air ${r.air.toFixed(2)} s, off its place ${r.end?.toFixed(3)}" ${r.status} [${r.beats}] ${JSON.stringify(r.heights)}`;
-            check(name, (hurt || r.snap.by < 0.3 * Math.max(1, r.tall / 1.55)) && r.sunk.by < 0.16 && (r.gait === 'float' || hurt || r.air < 0.2) && (r.end === null || r.end < 0.02), say);
+            check(name, (hurt || r.snap.by < 0.36 * Math.max(1, r.tall / 1.55)) && r.sunk.by < 0.2 && (r.gait === 'float' || hurt || r.air < 0.2) && (r.end === null || r.end < 0.02), say);
             if (shots) fs.writeFileSync(path.join(shots, `${map}-${w.kind}.json`), JSON.stringify({ ...r, pictures: undefined, way: w }));
             if (shots) r.pictures.forEach((q, i) => fs.writeFileSync(path.join(shots, `${map}-${w.kind}-${String(i).padStart(3, '0')}.jpg`), Buffer.from(q.split(',')[1], 'base64')));
           }

@@ -3,7 +3,7 @@ import { between, footAt, stepTo, type Foot, type Spot } from '../gait';
 import { RAD, clamp01, pointAlong, smooth } from './maths';
 import { footing } from './clips/stand';
 import type { Frame } from './motion';
-import { EDGE, FOOT, descent, LANDED, LEFT } from './motions/way';
+import { asideOn, EDGE, FOOT, descent, LANDED, LEFT, type Way } from './motions/way';
 
 /** Where the feet of a frame are: set down in the world and left there while the body passes over them (gait.ts), stepping
  *  round when it turns, up the face it climbs, drawn in under a leap, off its place and back in a blow or a stagger, and still under a body that
@@ -25,8 +25,8 @@ function placed(f: Frame): Foot[] | null {
   if (g.floats) { if (going && walk) walk.phase = Math.PI * going.u; return null; }
   const spot = (x: number, y: number, yaw: number, p: THREE.Vector3): Spot => ({ x: x + (p.x * Math.cos(yaw) + p.z * Math.sin(yaw)) * k, z: y + (p.z * Math.cos(yaw) - p.x * Math.sin(yaw)) * k, yaw });
   /** A foot's place at rest when the model stands so far along a way. */
-  const clear = (o: { x: number; y: number }, h: number) => { const by = f.clear(o.x, o.y, u.standing + h); return { x: o.x + by.x, y: o.y + by.y }; };
-  const stand = (w: { way: { x: number; y: number }[]; length: number }, d: number, h: number, yaw: number, p: THREE.Vector3): Spot => { const o = clear(pointAlong(w.way, clamp01(d / w.length)), h); return { ...spot(o.x, o.y, yaw, p), h }; };
+  const clear = (w: Way, d: number) => { const o = pointAlong(w.way, clamp01(d / w.length)), by = asideOn(f, w, d); return { x: o.x + by.x, y: o.y + by.y }; };
+  const stand = (w: Way, d: number, h: number, yaw: number, p: THREE.Vector3): Spot => { const o = clear(w, d); return { ...spot(o.x, o.y, yaw, p), h }; };
   const front = g.rest[0].z >= g.rest[1].z ? 0 : 1, pair = (i: number) => (i < 2 ? i : 3 - i);   // (on all fours the paw across from a foot goes with it)
   if (going && walk) {
     const { s, w } = going, yaw0 = w.heading(s.d0), lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(yaw0) + o.z * Math.cos(yaw0); };
@@ -36,7 +36,7 @@ function placed(f: Frame): Foot[] | null {
     walk.flight = clamp01(s.over * 2);
     const ahead = u.pivot.rotation.x * u.tall * 0.35 + walk.run * u.tall * 0.03;   // leaning into it, the feet come down farther ahead
     return g.rest.map((r, i) => {
-      const under = (d: number) => { const o = clear(pointAlong(w.way, clamp01(d / w.length)), w.ground(d)), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
+      const under = (d: number) => { const o = clear(w, d), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
       const o = s === w.stretches[0] ? (w.stood ??= g.rest.map((_, j) => footing(u.rig!.mover.build, j, pair(j) === front, u.rig!.mover.bearing)))[i] : null, first = stand(w, s.d0, s.h0, going.yaw0, r), L = u.rig!.mover.build.leg * k;
       if (o) { const c = Math.cos(going.yaw0), n = Math.sin(going.yaw0); first.x += (o.x * c + o.z * n) * L; first.z += (o.z * c - o.x * n) * L; first.yaw += o.yaw * RAD; first.set = o.flat; }
       const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, first, stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel * (1 - 0.7 * walk.back), toe: g.toe * (1 - walk.back) });

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { Q, V, clamp01, pointAlong, smooth } from './maths';
+import { Q, V, clamp01, smooth } from './maths';
 import { aside } from './brink';
+import { asideOn } from './motions/way';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
 import type { Ground } from './body';
@@ -185,8 +186,9 @@ export class Performer {
     for (const layer of LAYERS) for (const m of this.playing) if (m.motion.layer === layer) m.motion.whole?.(f, m, stage);
     if (stage.brinks.length > 0 && !u.rig?.mover.floats) {
       // (Over an edge it goes from where it stood clear of it to where it will.)
-      const { feat } = f, at = (d: number, h: number) => { const p = pointAlong(feat!.w.way, clamp01(d / feat!.w.length)); return f.clear(p.x, p.y, u.standing + h); };
-      if (feat) { const p = at(feat.s.d0, feat.s.h0), q = at(feat.s.d1, feat.s.h1), k = smooth(feat.q); f.aside = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } else f.aside = f.clear(f.x, f.y);
+      const { feat, going } = f;
+      if (going) f.aside = asideOn(f, going.w, going.far(going.u));
+      else if (feat) { const p = asideOn(f, feat.w, feat.s.d0), q = asideOn(f, feat.w, feat.s.d1), k = smooth(feat.q); f.aside = { x: p.x + (q.x - p.x) * k, y: p.y + (q.y - p.y) * k }; } else f.aside = f.clear(f.x, f.y);
     }
     // However many blows land at once, it is knocked no further than a little more than the hardest would.
     const k = f.knock, far = Math.hypot(k.x, k.y), held = k.held = far > k.most * 1.2 ? k.most * 1.2 / far : 1;
