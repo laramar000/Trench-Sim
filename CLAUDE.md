@@ -167,7 +167,7 @@ expansions; a fan companion app is a cross-check only.
   online matches survive a server restart; play-test fixes; saved `.blend` files removed.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
   and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons, and the Anti-Tank
-  Hunter, and the Ammunition Monk.
+  Hunter, and the Ammunition Monk. Built, not yet approved: the Sapper.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
@@ -184,7 +184,7 @@ expansions; a fan companion app is a cross-check only.
   are not modelled (the Court's and the Sultanate's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes.
-- Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate apart from the Azeb (builders for the others are
+- Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate apart from the Azeb and the Sapper (builders for the others are
   in `figures_sultanate.py`, not approved, no files), and some mercenaries.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table.
 - An unknown `?scenario=` name leaves the page loading.

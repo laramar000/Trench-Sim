@@ -308,7 +308,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Hell Knight, redesigned from the owner's references, is in `figures_court_hell_knight.py`. Its cloak's chains are links of under 25 points in
   `Robe` that name no bone, so they hang with the lining. `TEX_CAP` holds a module's texture down.
 - `FIG_DRAFT=1` paints small textures for a quick look.
-- The Sapper (2026-12-26, class A 25 mm, 11,967 triangles, drawn 1.3"; built, not yet approved) is `figures_sultanate_sapper.py`, on the owner's
+- The Sapper (2026-12-26, class A 25 mm, 11,967 triangles, drawn 1.36"; built, not yet approved) is `figures_sultanate_sapper.py`, on the owner's
   references, cues only: a fluted spiked helm, a mask with round glasses, a cuirass, round shoulder plates, laced tassets over a piped coat in the
   seat colour, charges, a coil of match, a satchel with a mine, curled steel toes. A trench shield is drawn as his own round one
   (`own` in `READY`, `weapons/sapper.glb`, `make_weapons.py sapper`); his shovel rides his back.

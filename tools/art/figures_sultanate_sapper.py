@@ -60,6 +60,10 @@ def sapper():
         return pale(p, n, ao)
     front = sg_panel(sgm(skirt, "c0b190"), [1.02, 0.92, 0.81, 0.7, 0.59, 0.49, 0.4], (0.12, 0.17), 0.014, pants, cols=6, wave=0.012)
     module("Body"); coat = sg_coat("accentcloth", 0.4, 0.285, 21, 1.005, [*pants, front], 120, 0.0, r_top=0.16, seed=3)
+    for o in (coat, front):   # their tops are the hips' (a hand hanging close would drag them along); below that the page hangs them
+        ride(o, "pelvis"); at = o.data.attributes["bone"].data
+        for v in o.data.vertices:
+            if (o.matrix_world @ v.co).z < 0.8: at[v.index].value = 0
     bm = bmesh.new(); bm.from_mesh(coat.data); mw = coat.matrix_world; zs = [v.co.z for v in bm.verts]; hi = max(zs) - 0.05
     bed = [e for e in bm.edges if e.is_boundary and max(v.co.z for v in e.verts) < hi]; nb = {}
     for e in bed:
