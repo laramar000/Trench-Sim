@@ -11,9 +11,19 @@ def janissary():
     V_ = Vector; Z = V_((0, 0, 1)); cs, sn_, rad_ = math.cos, math.sin, math.radians
     SGC.update({k: V_(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))) for k, h in dict(
         jred="7a1f1b", jredd="471110", jredl="a33a2c", gold="b8862c", goldd="6a4616", goldl="ecc668", pelt="c9a878", peltd="96754a", peltl="e6d0a4", spot="2b1b12",
-        plate="737a80", plated="444a50", platel="a9b1b6", jhide="6e4526", jhided="432813", jhidel="93623a", jboot="3e2a1d", jbootd="271910", jbootl="5e4230", dusk="2f3a48", duskd="1c242e", duskl="4a5868").items()})
+        plate="737a80", plated="444a50", platel="a9b1b6", jhide="6e4526", jhided="432813", jhidel="93623a", jboot="3e2a1d", jbootd="271910", jbootl="5e4230", dusk="354557", duskd="1f2a37", duskl="54687d", maild="17191b", maill="8b9498", mail="4c5154").items()})
     # ---- stuffs: bold and few ----
-    gd = sgm(s_metal("gold", wear=0.2), "b8862c"); st = sgm(s_metal("plate", wear=0.35), "737a80"); ml = sgm(s_mail, "3e4143"); mla = sgm(s_mail_arm, "3e4143"); lea = sgm(s_hide("jhide"), "6e4526")
+    def rings_(p, n, ao, u=None):   # mail in links big enough to live through the low-resolution pass
+        a = (math.atan2(p.x, -p.y) * 0.17 if u is None else u) / 0.034; k = p.z / 0.026; row = math.floor(k); q = (a + 0.5 * (row % 2)) % 1.0 - 0.5; h = k - row - 0.5; d = math.hypot(q, h)
+        if d < 0.2 or d > 0.52: return SGC["maild"] * 0.75
+        return sl("maill" if h > 0.0 and n.dot(PSX_LIGHT) > -0.35 else "mail", p, n, 1.0, metal=True)
+    def rings_arm(p, n, ao):   # its rows round the arm
+        x = "L" if p.x > 0 else "R"; e, w, h = JOINTS[f"lowerarm01.{x}"], JOINTS[f"wrist.{x}"], JOINTS[f"upperarm01.{x}"]; best = None
+        for a, b, o in ((h, e, 0.0), (e, w, (e - h).length)):
+            d = (b - a).normalized(); t = min(max((p - a).dot(d), -0.1 if o == 0 else 0.0), (b - a).length); q = p - a - d * t
+            if best is None or q.length < best[0]: best = (q.length, o + t, d, q)
+        _, t, d, q = best; f = (V_((0, -1, 0)) - d * -d.y).normalized(); return rings_(V_((0, 0, t)), n, ao, math.atan2(q.dot(f.cross(d)), q.dot(f)) * 0.085)
+    gd = sgm(s_metal("gold", wear=0.2), "b8862c"); st = sgm(s_metal("plate", wear=0.35), "737a80"); ml = sgm(rings_, "3e4143"); mla = sgm(rings_arm, "3e4143"); lea = sgm(s_hide("jhide"), "6e4526")
     dk = sgm(s_hide("jboot"), "3e2a1d"); wh = sgm(s_wool("creaml", mud=0.0), "d2c6a6"); fc = sgm(s_face, "cfc4b0"); ink = sgm(s_ink, "1c1a17")
     def s_pelt(p, n, ao):   # a cat's: dark spots, each its own size, on tawny fur lit along its lie
         d, at = _nzs.voronoi(p * 13.5); h = _nzs.noise(at[0] * 7.1); w = _nzs.noise(V_((p.x * 60, p.y * 60, p.z * 18)))
@@ -25,7 +35,7 @@ def janissary():
         return f
     SGC.update(ruby=V_((0.78, 0.06, 0.08)), rubyl=V_((1.0, 0.55, 0.5)), rubyd=V_((0.4, 0.02, 0.05)), jade=V_((0.1, 0.55, 0.42)), jadel=V_((0.6, 0.98, 0.82)), jaded=V_((0.03, 0.27, 0.22)))
     ruby = sgm(s_gem("ruby"), "c01018"); jade = sgm(s_gem("jade"), "1a8c6b")
-    sk = sgm(sg_body(s_mail, s_mail_arm, s_wool("dusk", mud=0.4), s_hide("jboot"), s_hide("jhide"), s_hide("jboot"), s_mail), "3e4143")
+    sk = sgm(sg_body(rings_, rings_arm, s_wool("dusk", mud=0.4), s_hide("jboot"), s_hide("jhide"), s_hide("jboot"), rings_), "3e4143")
     sg_man("maxmuscle-averageweight", 1, 900, {k: sk for k in ("foot", "shin", "thigh", "torso", "hand")}, fc, lea, bulk=0.012, arms_out=0.035, lean=0.0)
     toeless_feet(sk); hb = bpy.data.objects["human"]; pants = sg_salvar(sgm(s_wool("dusk", folds=1, mud=0.4), "2f3a48"), 0.86, 1.14); H = SgHead()
 
@@ -58,7 +68,7 @@ def janissary():
     sk_ml = g_loft(rings, ml, None, caps=(False, False), sharp=80, thick=0.010); bpy.context.view_layer.update()
 
     # ================ the trunk ================
-    module("Chest"); shirt, _ = sg_shell([(0.99, 0.016), (1.1, 0.016), (1.2, 0.016), (1.3, 0.015), (1.38, 0.012), (1.43, 0.004)], ml)
+    module("Chest"); shirt, _ = sg_shell([(0.99, 0.016), (1.1, 0.016), (1.2, 0.016), (1.3, 0.015), (1.385, 0.010)], ml)
     ARMS = {}
     for s in ("L", "R"):
         sg_sleeve(s, mla, 0.05, 1.12, 0.084, 0.080, 0.03, n=10, bone=None); ARMS[s] = bare(bpy.context.scene.collection.objects[-1])
@@ -91,7 +101,12 @@ def janissary():
     for a, w, h in ((-56, 0.076, 0.098), (-31, 0.062, 0.086), (30, 0.062, 0.086)):
         p, d = sg_front(0.955, a, 0.072); sd = Z.cross(d).normalized(); ax = (sd, d, Z); g_box(p - Z * 0.012, (w, 0.050, h), lea, "pelvis", ax, 0.010); g_box(p + d * 0.005 + Z * (h * 0.2 - 0.012), (w + 0.007, 0.054, h * 0.42), dk, "pelvis", ax, 0.009); g_studs([(p + d * 0.032 + Z * 0.0, d)], gd, "pelvis", 0.011)
     # ================ the baldric: from the steel shoulder to the left hip, powder charges on it ================
-    module("Chest"); pts = sg_baldric(lea, 1, 1.02, 0.024, 0.012, objs=[shirt, *lm, bk], th=0.010)
+    module("Chest"); pts = sg_baldric(lea, 1, 1.02, 0.024, 0.012, objs=[shirt, *lm, bk], th=0.010); ob = scn.collection.objects[-1]; me = ob.data; m_ = len(pts); mid = sum((q[0] for q in pts), V_()) / m_
+    ds = [(q[0] - mid).length for q in pts]; md = [sorted(ds[(i + k) % m_] for k in range(-3, 4))[3] for i in range(m_)]; md = [min(a, b) if pts[i][0].z > 1.30 else a for i, (a, b) in enumerate(zip(ds, md))]
+    for i, (p, d, nr) in enumerate(pts):   # (where a ray met his neck it is drawn in to its neighbours; behind, it goes under the cloak)
+        mv = (mid - p).normalized() * (ds[i] - md[i] + (0.055 if d.y > 0.05 and p.z > 1.22 else 0.0)); pts[i] = (p + mv, d, nr)
+        for r in ([i, m_] if i == 0 else [i]):
+            for k in range(4): me.vertices[r * 4 + k].co += mv
     fr = [q for q in pts if q[1].y < -0.75]
     for i in range(1, len(fr) - 1, 1):
         p, d, nr = fr[i]
@@ -129,7 +144,7 @@ def janissary():
     for _ in range(4):   # its edge at the neck lies even
         for r in P[:2]: r[1:-1] = [(r[i - 1] + 2 * r[i] + r[i + 1]) / 4 for i in range(1, NA - 1)]
     module("Back"); mant = g_loft(P, pelt, "chest", closed=False, thick=0.024, sharp=80)
-    g_bead([p - Z * 0.006 for p in P[0]], [0.012] + [0.027] * (NA - 2) + [0.012], pelt, "chest", sides=5); bpy.context.view_layer.update()
+    g_bead([p - Z * 0.006 for p in P[0]], [0.006, 0.018] + [0.026] * (NA - 4) + [0.018, 0.006], pelt, "chest", sides=5); bpy.context.view_layer.update()
     # its boss, high on the breast, a cord across to the baldric
     c, d = sg_front(1.325, 12, -0.004, [mant, *lm]); d = (d + Z * 0.25).normalized(); g_turn(c, c + d, [(0, 0.043), (0.012, 0.040), (0.018, 0.026)], gd, "chest", 9, Z); g_turn(c + d * 0.014, c + d, [(0, 0.022), (0.010, 0.017), (0.014, 0.003)], ruby, "chest", 6, Z)
     # the cloak: from under the pelt down his back to the calf, its two edges of the same fur
@@ -190,7 +205,7 @@ def janissary():
     c = H(0, 0.165, 0.128); g_turn(c, c + H.u, [(-0.03, 0.012), (0.0, 0.020), (0.045, 0.015), (0.075, 0.024), (0.092, 0.020), (0.096, 0.012)], gd, "head", 8, H.f)   # the plume's socket
     fe = s_wool("creaml", mud=0.0)
     Q = H(0, 0.235, 0.132)
-    def s_plume(p, n, ao): q = p - Q; t, w = q.dot(H.u), abs(q.dot(H.a)); return SGC["creamd"] if w < 0.006 or ((t - w * 0.9) / 0.034) % 1.0 < 0.22 else sl(SGC["creaml"].lerp(V_((1, 1, 0.96)), 0.55), p, n, 1.0)
+    def s_plume(p, n, ao): q = p - Q; t, w = q.dot(H.u), abs(q.dot(H.a)); return SGC["creamd"] if w < 0.006 or ((t - w * 0.9) / 0.048) % 1.0 < 0.26 else sl(SGC["creaml"].lerp(V_((1, 1, 0.96)), 0.55), p, n, 1.0)
     pw = sgm(s_plume, "e8e0cc"); vs = []; PR = [(0.0, 0.008, 0.0), (0.03, 0.030, 0.0), (0.045, 0.024, 0.002), (0.085, 0.044, 0.004), (0.10, 0.034, 0.005), (0.14, 0.044, 0.007), (0.155, 0.032, 0.007), (0.195, 0.032, 0.004), (0.205, 0.022, 0.002), (0.255, 0.002, -0.012)]   # notched like a leaf
     for t, w, b in [(t * 1.12, w * 1.12, b) for t, w, b in PR]: vs += [Q + H.u * t + H.f * b - H.a * w, Q + H.u * (t - 0.012) + H.f * (b + 0.012), Q + H.u * t + H.f * b + H.a * w]
     g_mesh(vs, [(j * 3 + i, j * 3 + i + 1, j * 3 + i + 4, j * 3 + i + 3) for j in range(len(PR) - 1) for i in range(2)], pw, "head", 40, thick=0.010)
