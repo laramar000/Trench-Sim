@@ -167,7 +167,10 @@ expansions; a fan companion app is a cross-check only.
   online matches survive a server restart; play-test fixes; saved `.blend` files removed.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
   and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons, and the Anti-Tank
-  Hunter, and the Ammunition Monk. Built, not yet approved: the Battlefield Sister.
+  Hunter, and the Ammunition Monk.
+- Approved 2026-12-26 ("Publish and continue"): the Battlefield Sister, the Observer (with its barbed spear), the Witchburner (with its gavel)
+  and the Ammunition Monk's fall fix. The Pilgrims' figures are complete. The Sultanate's are being built now: Yuzbasi, Janissary, Sapper (the
+  owner: start them without asking again).
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 

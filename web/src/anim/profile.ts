@@ -101,6 +101,7 @@ const FIGURES: Record<string, Entry> = {
   'ammunition-monk': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { two: true, bare: true, stride: 0.55, bulk: 0.22 } },   // (for hire too: both hands on his casket, which rides his chest; no weapon)
   'battlefield-sister': { body: 'robed', hold: 'oneHand', style: 'pilgrims', also: { stride: 0.5 } },   // (for hire; her long hem would dip under the ground in a longer stride)
   observer: { body: 'robed', hold: 'oneHand', style: 'pilgrims', also: { stride: 0.8, pack: 0.075 } },   // (for hire too)
+  witchburner: { body: 'robed', hold: 'oneHand', style: 'pilgrims' },   // (for hire too)
   'blind-marksman': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-engineer': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-medic': { body: 'soldier', hold: 'pistol', style: 'principality' },
@@ -148,7 +149,7 @@ const FIGURES: Record<string, Entry> = {
 };
 
 /** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
-const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack'));
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'bulk'));
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 

@@ -112,7 +112,7 @@ export class Performer {
     if (!h) return false;
     let want = 0, by: Playing | null = null, thrown = false, spent = false;
     for (const m of this.playing) {
-      const need = m.motion.layer === 'act' ? drawnFor(h.load, m.beat) : null;
+      const need = m.motion.layer === 'act' ? drawnFor(h.load, m.beat) : m.motion.layer === 'move' && h.load.ready.leans ? h.load.melee : null;   // (what it leans on it takes up to go)
       if (need === null) continue;
       if (need === h.load.gun && h.load.hurls && t >= m.hit && t < Math.max(m.t1, m.beat.t1) + DRAW.keep) spent = true;
       if (need === 'throw') { if (t >= m.t0 && t < m.hit) thrown = true; continue; }

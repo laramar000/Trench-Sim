@@ -16,6 +16,7 @@
     "unit:Castigator": { "file": "units/castigator.glb", "height": 1.27 },
     "unit:Reliquary Walker": { "file": "units/reliquary-walker.glb", "height": 2.71 },
     "unit:Anti-Tank Hunter": { "file": "units/anti-tank-hunter.glb", "height": 1.85 },
+    "unit:Witchburner": { "file": "units/witchburner.glb", "height": 1.66 },
     "unit:Ammunition Monk": { "file": "units/ammunition-monk.glb", "height": 0.92 },
     "unit:Battlefield Sister": { "file": "units/battlefield-sister.glb", "height": 1.22 },
     "unit:Observer": { "file": "units/observer.glb", "height": 1.64 },
