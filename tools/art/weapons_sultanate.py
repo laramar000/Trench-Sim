@@ -228,5 +228,29 @@ def bronze_shovel():
     return dict(muzzle=(0, 0, 0.790), slung=(0, 0, 0.10))
 
 
+def round_shield():
+    # The Sapper's own: a dished round of planks bound in steel, a brass boss, a ring of heavy studs round it.
+    n = 20
+    dish = lambda q: 0.100 - 0.055 * q * q   # its face, q from the middle to the rim
+    loft([(dish(q) - (0.010 if k == 0 else 0), 0, 0.265 * q, 0.265 * q) for k, q in ((0, 0.02), (0, 0.5), (0, 0.97), (1, 0.97), (1, 0.7), (1, 0.4), (1, 0.05))], "wood", n=n)
+    loft([(0.028, 0, 0.268, 0.268), (0.030, 0, 0.283, 0.283), (0.050, 0, 0.287, 0.287), (0.062, 0, 0.270, 0.270), (0.064, 0, 0.236, 0.236), (0.056, 0, 0.234, 0.234)], "steel", n=n)
+    loft([(0.086, 0, 0.098, 0.098), (0.100, 0, 0.096, 0.096), (0.104, 0, 0.070, 0.070)], "steel", n=14)
+    loft([(0.098, 0, 0.068, 0.068), (0.118, 0, 0.058, 0.058), (0.134, 0, 0.034, 0.034), (0.142, 0, 0.012, 0.012), (0.160, 0, 0.001, 0.001)], "brass", n=12)
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        ball((0.168 * math.cos(a), 0.168 * math.sin(a), dish(0.63)), 0.0190, "brass", n=7)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        ball((0.258 * math.cos(a), 0.258 * math.sin(a), 0.0635), 0.0120, "iron", n=6)
+    loft([(0.021, 0, 0.250, 0.250), (0.030, 0, 0.262, 0.262)], "wood", n=n)   # its back: boards, two battens
+    for x in (-0.120, 0.120):
+        box((x, 0, 0.018), (0.030, 0.400, 0.012), "iron")
+    straps(0.024)
+    return dict(muzzle=(0, 0.287, 0.05), slung=(0, 0, 0.0))
+
+
+SAPPER = {"round-shield": round_shield}   # weapons/sapper.glb: only he carries it (web/src/anim/loadout.ts, `own`)
+
+
 SHAPES = {"alaybozan": alaybozan, "assassins-dagger": assassins_dagger, "golden-khanjar": golden_khanjar, "bow-of-the-mountain": bow_of_the_mountain, "vivisector": vivisector, "flame-cannon": flame_cannon,
           "thunder-bombard": thunder_bombard, "titan-twin-blade": titan_twin_blade, "grand-cannon": grand_cannon, "mobile-grand-cannon": mobile_grand_cannon, "wall-shard-kalkan": wall_shard_kalkan, "bronze-shovel": bronze_shovel}

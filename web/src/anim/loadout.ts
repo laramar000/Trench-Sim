@@ -19,7 +19,7 @@ const KIT = new Map<string, Class>([
   ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
   ...list('polearm', 'polearm'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
-  ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan'),
+  ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan', 'round-shield'),
   ...list('grenade', 'frag-grenades', 'gas-grenades', 'incendiary-grenades', 'holy-grenade', 'molotov-cocktail', 'satchel-charge', 'demonic-aura-grenade', 'warcross'),
 ]);
 /** The class of a model. */
@@ -34,7 +34,7 @@ const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'grea
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'round-shield' ? 'sapper' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
@@ -56,7 +56,7 @@ const READY: Record<string, Ready> = {
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3, girth: 0.62, keeps: (part) => /Weapon2/.test(part) }, 'units/shadow-hunter.glb': { grown: 'bow-of-lethe', stances: { bow: { chest: [0, 0, 0], head: [0, 0, 0] } } },
   'units/chain-fiend.glb': { big: 1.15, small: 1.6, strong: true }, 'units/fallen-saint.glb': { big: 1.9, small: 2, strong: true, third: { at: [0.436, 0.565, 0.195], way: [0.5, 0.6, 0.62] } },
   // The Sultanate
-  'units/azeb.glb': {},
+  'units/azeb.glb': {}, 'units/sapper.glb': { own: { 'trench-shield': 'round-shield' } },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },
