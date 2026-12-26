@@ -66,13 +66,20 @@ export interface Frame {
   walk: Walk | null; going: Going | null; feat: Feat | null; turning: { from: number; to: number; p: number } | null;
   /** Steps taken on the spot (into a blow, back from a hit): how far each foot is off its place, added up. */
   tread: Tread[];
+  /** A hand on the ground's edge, in the world: where its wrist is, and how far it is held there (0..1). */
+  grip: [Grip | null, Grip | null];
+  /** How far a fighter has stepped up the side before it (inches). */
+  raised: number;
+  /** Its base stays where it is while it is off its place. */
+  still: boolean;
   /** How firmly its feet are set to fire or throw (0..1). */
   stance: number;
   /** 0 upright, 1 lying; and the motion that laid it down (null: it already lay so). rising: how far it has got to its feet. */
   limp: number; body: Playing | null; rising: number | null;
 }
+export interface Grip { x: number; y: number; z: number; w: number }
 /** Where one foot is on the way there and back; leads: the foot in front. */
-export type Tread = (leads: boolean) => { x: number; z: number; lift: number; pitch: number };
+export type Tread = (leads: boolean) => { x: number; z: number; lift: number; pitch: number; /** Set on something this much higher. */ h?: number };
 /** A walk or a run under way: the stretch of the way it is on (motions/way.ts), how many steps are done, how far it has come after
  *  so many, and the way it faced as it set off. */
 export interface Going { s: Stretch; u: number; far: (u: number) => number; w: Way; yaw0: number }
@@ -83,6 +90,8 @@ export interface Stage {
   unit(id: string | null): Unit | undefined;
   /** What this model has under way and to come. */
   playing: readonly Playing[];
+  /** How high the ground is there (a trench's floor below 0): what the feet and hands of a fighter find. */
+  level(x: number, y: number): number;
 }
 
 /** -1 before the beat, 0 during it, 1 after; and how far through it is. */

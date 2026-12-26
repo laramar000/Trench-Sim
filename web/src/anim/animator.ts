@@ -30,6 +30,8 @@ export class Animator {
     if (this.breathing && !on) for (const u of this.units.values()) { const p = this.performers.get(u.id); if (p?.shown === 'breath') p.rest(0, 0); }
     this.breathing = on;
   }
+  /** How high the ground is at a place (a trench's floor below 0). Set by the board with each table. */
+  level: (x: number, y: number) => number = () => 0;
   private breathing = false;
   private turnOf = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
@@ -60,7 +62,7 @@ export class Animator {
   private unit(id: string | null): Unit | undefined { return id ? this.units.get(id) : undefined; }
   private performer(id: string): Performer {
     let p = this.performers.get(id);
-    if (!p) this.performers.set(id, p = new Performer());
+    if (!p) this.performers.set(id, p = new Performer((x, y) => this.level(x, y)));
     return p;
   }
 

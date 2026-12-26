@@ -421,6 +421,8 @@ export class Board {
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
     this.content = group;
     this.stage.add(group);
+    const dug = digs(scene);
+    this.animator.level = (x, y) => { let deep = 0; for (const { r, depth } of dug) if (depth > deep && x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) deep = depth; return -deep; };
     this.animator.bind(this.units);
     this.mark();
   }

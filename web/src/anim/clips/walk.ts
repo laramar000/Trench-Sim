@@ -112,6 +112,32 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
   return mix(under, o, w);
 }
 
+/** Up over an edge no higher than itself: hands on it (motions/travel.ts holds them there), a heave from the legs, the trunk down over
+ *  the edge as a foot is set on it, and up off the hands. q: 0 before it, 1 on top. */
+export function vault(under: Pose, build: Build, q: number): Pose {
+  const { b } = build, L = build.leg, o = rest(), k = b.stout ? 0.8 : 1, w = smooth(q / 0.1) * (1 - smooth((q - 0.86) / 0.14));
+  const load = smooth(q / 0.12) * (1 - smooth((q - 0.15) / 0.12)), low = smooth((q - 0.26) / 0.2) * (1 - smooth((q - 0.62) / 0.34)), over = smooth((q - 0.34) / 0.18) * (1 - smooth((q - 0.62) / 0.3)), swing = Math.sin(Math.PI * clamp01((q - 0.2) / 0.6));
+  o.hip.set(0.05 * L * swing, -0.24 * L * load - 0.44 * L * low, 0.03 * L * load - 0.1 * L * over);
+  o.hipQ.copy(turn(8 * load + 30 * over * k, -9 * swing, 6 * swing)); o.chestQ.copy(turn(12 * load + 24 * over * k, 12 * swing, -5 * swing)); o.headQ.copy(turn(-14 * load - 34 * over * k, -4 * swing, 0));
+  // What it carries is kept up before the chest, clear of the ground.
+  for (const i of [0, 1] as Side[]) if (b.two ? i === aimSide(b) : b.guard && i === 0) { o.hand[i].p.set(-out(i) * 0.02 * L, (0.1 + 0.16 * over) * L, 0.05 * L); o.hand[i].q.copy(turn(-26 * over)); }
+  return mix(under, o, w);
+}
+
+/** Down off an edge into a trench: it sinks on the leg that stays, one foot goes out and down, a hand is left on the edge as long as it reaches,
+ *  and the knees take it, the one in front first. */
+export function stepDown(under: Pose, build: Build, q: number): Pose {
+  const { b, arm } = build, L = build.leg, o = rest(), k = b.stout ? 0.75 : 1, w = smooth(q / 0.08) * (1 - smooth((q - 0.94) / 0.06));
+  const at = (r: number) => ({ sink: smooth(r / 0.26) * (1 - smooth((r - 0.4) / 0.26)), land: smooth((r - LANDED + 0.05) / 0.11) * (1 - smooth((r - LANDED - 0.06) / 0.24)) }), H = at(q), C = at(q - 0.03), N = at(q - 0.06), side = Math.sin(Math.PI * clamp01((q - 0.1) / 0.6));
+  o.hip.set(0, -0.36 * L * H.sink - 0.27 * L * H.land * k, -0.07 * L * H.sink);
+  o.hipQ.copy(turn(12 * H.sink + 9 * H.land, 10 * side, -4 * side)); o.chestQ.copy(turn(10 * C.sink + 13 * C.land * k, 10 * side, -5 * side)); o.headQ.copy(turn(4 * N.sink - 16 * N.land, -14 * side, 5 * side));
+  for (const i of [0, 1] as Side[]) {
+    const free = b.two || b.guard && i === 0 ? 0.3 : 1;
+    o.hand[i].p.set(b.two ? 0 : out(i) * arm[i] * free * 0.2 * side, arm[i] * free * (0.22 * side - 0.1 * C.land), arm[i] * free * (0.12 * side + 0.16 * C.land)); o.hand[i].q.copy(turn((-10 * side + 10 * C.land) * free));
+  }
+  return mix(under, add(under, o), w);
+}
+
 /** A leap: sunk down with the arms back, thrown up and out, the knees drawn in, reaching for the ground, and taken by the
  *  knees, which give the faster the harder it comes down. dive: down on to someone, the weapon already going up; fall: how fast it lands. */
 export function leap(under: Pose, build: Build, q: number, dive: boolean, fall: number): Pose {

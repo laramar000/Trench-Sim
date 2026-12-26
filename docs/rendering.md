@@ -92,7 +92,7 @@ wall between. Depths come from the scene; where a shallower floor (a fire step) 
 - A zone's colour is laid down into a trench, fainter, rather than over it.
 
 `node tools/web/trench-check.mjs` stages moves in, out and along a trench, shots over its edge and fights across it on the page's
-own board (`--shots <folder>` for frames, `--deep 1.25`, `--figures`, `--classic`).
+own board (`--shots <folder>` for frames, `--deep 1.25`, `--figures`, `--classic`, `--close` for a near side view).
 
 `node tools/web/terrain-check.mjs` dresses every map in `content/maps` and six made-up tables and checks footprint,
 height and repeatability; `--maps <folder>` adds generated ones, `--shots <folder>` (with `--close`, `--turn`) takes

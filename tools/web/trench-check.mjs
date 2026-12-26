@@ -1,4 +1,4 @@
-// Trench check (docs/rendering.md, Trenches): node tools/web/trench-check.mjs [--shots <dir>] [--only <motion,...>] [--classic] [--phone] [--figures <type,...>] [--deep 1.25]
+// Trench check (docs/rendering.md, Trenches): node tools/web/trench-check.mjs [--shots <dir>] [--only <motion,...>] [--classic] [--phone] [--figures <type,...>] [--deep 1.25] [--frames 8] [--span 0,1] [--close [--left]]
 // Stages a stretch of trench with a fire step on the page's own board and plays what models do there on a made-up clock:
 // out, in, up on the step, along it, shots over the edge and fights across it. Checks that nobody is drawn away from the
 // ground under them (no snap from one height to the next, and where the rules stand it at the end), and writes a strip of frames a motion. web/public must be filled (scripts/prepare.mjs).
@@ -77,26 +77,31 @@ try {
   for (const type of types) for (const [name, m] of Object.entries(MOTIONS)) {
     if (only && !only.includes(name)) continue;
     const before = table([model('a', 'one', type, m.a.x, m.a.y), model('b', 'two', 'Heretic Trooper', m.b.x, m.b.y)]), end = m.end ?? m.a, after = table([model('a', 'one', type, end.x, end.y), before.models[1]]);
-    const out = await page.evaluate(async ({ before, after, beats, length, frames, draw, fight }) => {
+    const out = await page.evaluate(async ({ before, after, beats, length, frames, draw, fight, near, hand, span: [s0, s1] }) => {
       const b = window.board, a = b.animator;
       b.reset(); await b.show(before); window.clock += 5; a.frame();
       a.schedule({ skip: false, length, beats }); await b.show(after);
       const t0 = window.clock, xs = beats.flatMap((q) => q.path ?? []).concat(before.models[0], after.models[0], fight ? before.models[1] : []), cx = (Math.min(...xs.map((q) => q.x)) + Math.max(...xs.map((q) => q.x))) / 2, cz = (Math.min(...xs.map((q) => q.y)) + Math.max(...xs.map((q) => q.y))) / 2;
       const span = Math.max(4.4, ...xs.map((q) => Math.hypot(q.x - cx, q.y - cz) * 2.3));
       b.controls.target.set(cx, -0.2, cz); b.camera.position.set(cx + span * 0.95, span * 0.8, cz + span * 0.75);
+      if (near) { b.controls.target.set(6, 0.1, near); b.camera.position.set(6 + 3.3 * hand, 1.5, near + 1.5); }   // along the trench, from the side
       b.controls.update();
       const track = [], pictures = [], steps = 90, unit = b.units.get('a'), foot = unit.group.position.clone();
       for (let i = 0; i <= steps; i++) {
         window.clock = t0 + length * 1.15 * i / steps; a.frame();
         unit.group.updateWorldMatrix(true, true);
         const feet = []; unit.copy.traverse((o) => { if (o.isBone && /^(foot|ankle)/i.test(o.name)) feet.push(o.getWorldPosition(foot.clone()).toArray()); });
-        const g = unit.group.position; track.push({ x: g.x, y: g.y, z: g.z, feet });
-        if (draw && i % Math.floor(steps / (frames - 1)) === 0) pictures.push(window.picture(b.high ? 6 : 1));
+        const g = unit.group.position, m = unit.rig?.mover, hands = m ? [0, 1].map((i) => m.pointing(i).at.toArray()) : [];
+        track.push({ x: g.x, y: g.y, z: g.z, feet, hands });
+        if (draw && pictures.length < frames && i >= steps * (s0 + (s1 - s0) * pictures.length / (frames - 1)) - 0.5) pictures.push(window.picture(b.high ? 6 : 1));
       }
-      return { track, pictures };
-    }, { before, after, beats: m.beats, length: m.length, frames: 8, draw: !!shots, fight: /melee|charge/.test(name) });
+      return { track, pictures, gait: unit.rig?.mover.build.b.gait, tall: unit.tall };
+    }, { before, after, beats: m.beats, length: m.length, frames: Number(value('--frames') ?? 8), draw: !!shots, fight: /melee|charge/.test(name), near: flag('--close') ? 12 : 0, hand: flag('--left') ? -1 : 1, span: (value('--span') ?? '0,1').split(',').map(Number) });
     const t = out.track, dt = m.length * 1.15 / (t.length - 1), snap = Math.max(...t.slice(1).map((q, i) => Math.abs(q.y - t[i].y))) / dt, last = t[t.length - 1];
     const under = Math.min(...t.flatMap((q) => q.feet.map(([x, y, z]) => y - level(x, z))));
+    // Out of the trench (but for one so tall that it is a stride) a hand is on its edge (z 12) and stays there while the body comes up past it.
+    const on = (q) => q.hands.some(([, y, z]) => y > -0.02 && y < 0.3 && Math.abs(z - 12) < 0.4), held = t.filter(on).length / t.length;
+    if (name === 'out' && out.tall < 1.6 * Math.abs(level(m.a.x, m.a.y)) && !['fours', 'float'].includes(out.gait)) check(`${name} (${type}): a hand holds the edge`, held > 0.12, `${Math.round(held * 100)}% of the time`);
     check(`${name} (${type})`, snap < 32 && Math.abs(last.y - level(end.x, end.y)) < 0.02, `moves up or down at most ${snap.toFixed(0)}" a second, ends at ${last.y.toFixed(2)}", lowest ankle over the ground there ${under.toFixed(2)}"`);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); out.pictures.forEach((q, i) => fs.writeFileSync(path.join(shots, `${name}-${type.replace(/ /g, '')}-${i}.jpg`), Buffer.from(q.split(',')[1], 'base64'))); }
   }

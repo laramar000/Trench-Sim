@@ -1,11 +1,29 @@
 import { clamp01, lerpAngle, pointAlong, smooth } from '../maths';
-import { through, toward, when, type Motion, type Playing, type Stage } from '../motion';
-import { climb, leap, round, settle, stride } from '../clips/walk';
-import { add, mix } from '../pose';
+import { through, toward, when, type Frame, type Motion, type Playing, type Stage } from '../motion';
+import { climb, leap, round, settle, stepDown, stride, vault } from '../clips/walk';
+import { add, mix, type Side } from '../pose';
+import { aimSide } from '../clips/build';
+import { J } from '../../rig';
 import { between } from '../../gait';
-import { EDGE, FOOT, climbing, descent, leaping, pace, stretchAt, wayOf } from './way';
+import { EDGE, FOOT, climbing, descent, leaping, pace, stretchAt, wayOf, type Stretch, type Way } from './way';
 
 // Getting about: along a path and over what is in its way, round to face something, leaning into a charge.
+
+/** Its free hands on the edge it climbs over or steps down from: they stay where they are set while the body goes past them. */
+function holdEdge(f: Frame, w: Way, s: Stretch, q: number): void {
+  const u = f.unit, mover = u.rig?.mover;
+  if (!mover || mover.floats || mover.build.b.gait === 'fours' || mover.build.b.wheels || mover.build.b.slung) return;
+  const { b, R } = mover.build, k = u.copy.scale.x, down = s.h1 < s.h0, p = s.low ? q : down ? 1 - descent(q) : q, top = Math.max(s.h0, s.h1), edge = pointAlong(w.way, clamp01(s.wall / w.length)), yaw = w.heading(s.wall) + (down && !s.low ? Math.PI : 0);
+  const keeps: Side | null = b.two ? aimSide(b) : b.guard ? 0 : null, reach = 1 - (top - (s.h0 + (s.h1 - s.h0) * (s.low ? 0 : climbing(s, q).up))) / (0.95 * u.tall);
+  for (const i of [0, 1] as Side[]) {
+    // (Down off it one hand steadies it, the one it need not carry with.)
+    if (i === keeps || s.low === 'down' && keeps === null && i !== 0) continue;
+    const late = i === 0 ? 0 : 0.05, held = s.low === 'up' ? smooth((p - 0.04 - late) / 0.13) * (1 - smooth((p - 0.62 - late) / 0.15)) : s.low === 'down' ? smooth((p - 0.16) / 0.18) * (1 - smooth((p - 0.55) / 0.14)) : smooth(reach / 0.3) * smooth((p - 0.06) / 0.26) * (1 - smooth((p - 0.7 - late) / 0.14));
+    if (held <= 0) continue;
+    const side = Math.abs(R(i === 0 ? J.ShoulderL : J.ShoulderR).x) * k * (s.low === 'down' ? 1.25 : 1.1) * (i === 0 ? 1 : -1), on = (s.low === 'down' ? -0.09 : 0.1) * u.tall;
+    f.grip[i] = { x: edge.x + Math.sin(yaw) * on + Math.cos(yaw) * side, y: u.standing + top + 0.06 + 0.05 * u.tall, z: edge.y + Math.cos(yaw) * on - Math.sin(yaw) * side, w: held };
+  }
+}
 
 export const travel: Motion = {
   layer: 'move', settle: 0.21,
@@ -24,11 +42,13 @@ export const travel: Motion = {
       // Going down it turns its face to the wall, and away from it at the foot.
       f.yaw = s.h1 < s.h0 ? lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / EDGE)), w.heading(d1), smooth((q - FOOT) / (1 - FOOT))) : lerpAngle(lerpAngle(w.heading(d0), yaw, smooth(q / 0.1)), w.heading(d1), smooth((q - 0.8) / 0.2));
       f.feat = { s, q, w, yaw };
+      holdEdge(f, w, s, q);
       return;
     }
     if (s.kind === 'leap') {
       const l = leaping(s, q), o = pointAlong(way, clear(l.far));
       f.x = o.x; f.y = o.y; f.up = l.h; f.yaw = lerpAngle(w.yaw0, w.heading(l.far), turned); f.feat = { s, q, w, yaw: f.yaw };
+      if (s.low === 'down') holdEdge(f, w, s, q);
       return;
     }
     const far = (x: number) => d0 + long * pace(clamp01(x), a, d), gone = far(q);
@@ -47,7 +67,7 @@ export const travel: Motion = {
   },
   lay: (m, f) => (under, body) => {
     if (f.t >= m.beat.t1) return wayOf(f, m).stretches.at(-1)!.kind !== 'go' ? under : add(under, settle(body.build, (f.t - m.beat.t1) / Math.max(m.t1 - m.beat.t1, 1e-6), 0.5 + 0.5 * wayOf(f, m).run));
-    if (f.feat) return f.feat.s.kind === 'climb' ? climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive', leaping(f.feat.s, 1).fall / f.unit.copy.scale.x);
+    if (f.feat) return f.feat.s.kind === 'climb' ? f.feat.s.low === 'up' ? vault(under, body.build, f.feat.q) : climb(under, body.build, f.feat.s.h1 < f.feat.s.h0 ? 1 - descent(f.feat.q) : f.feat.q, f.feat.s.n) : f.feat.s.low === 'down' ? stepDown(under, body.build, f.feat.q) : leap(under, body.build, f.feat.q, m.beat.act === 'Dive', leaping(f.feat.s, 1).fall / f.unit.copy.scale.x);
     if (f.turning) return round(under, body.build, between(f.turning.from, f.turning.to), f.turning.p);
     return f.walk ? mix(under, stride(body.build, f.walk), f.walk.weight) : under;
   },
