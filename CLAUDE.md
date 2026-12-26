@@ -81,6 +81,7 @@ once.** Do not leave Vite servers running.
 | `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`); page checks take `PORT` |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
 | `trench-check` | moves, shots and fights in and across a trench (`docs/rendering.md`, Trenches); no publish folder, as `terrain-check` |
+| `trench-match-check` | the same in real matches, every picture measured (slow, about 20 minutes; `--want`, `--maps`, `--shots`; takes `PORT`; do not edit `web/` meanwhile) |
 | `release-check` | takes the folder made by `node web/scripts/release.mjs` |
 
 Known flaky tests (timing under load): AJournalThatCannotBeUsed*, AMatchThatWasOnlyJustJoined*, CancellingARun*, ARejoinWhile*, AnAborted*, ALocalServerThatCannotStart*,
