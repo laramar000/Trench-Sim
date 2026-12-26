@@ -16,7 +16,7 @@ const KIT = new Map<string, Class>([
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
   ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
-  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
+  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
   ...list('polearm', 'polearm'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
   ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan'),
@@ -34,7 +34,7 @@ const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'grea
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'mercy-blade' ? 'sister' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
@@ -49,6 +49,7 @@ const READY: Record<string, Ready> = {
   'units/trench-pilgrim.glb': { drops: (part, c) => /Hip/.test(part) && c.y < 0.25 }, 'units/war-prophet.glb': {}, 'units/castigator.glb': {}, 'units/stigmatic-nun.glb': {}, 'units/holy-warrior.glb': {}, 'units/sanctified-giant.glb': { big: 1.2, small: 1.4 },
   // For hire
   'units/anti-tank-hunter.glb': { big: 1.3, strong: true, porter: { chest: [2, 6, 0], head: [2, -4, 0], hand: [{ at: [0.24, -0.9, 0.1], way: [0, 0, 1] }, { at: [0.7, -0.1, 0.34], way: [-0.86, 0.2, -0.46], by: [0, 0.03, -0.33] }] } },
+  'units/battlefield-sister.glb': { own: { misericordia: 'mercy-blade' }, stances: { oneHand: { chest: [0, 0, 0], head: [0, 0, 0] } }, cups: { at: [0, 0, 0], way: [0, 0, 1], still: true }, raises: { at: [0, 0, 0], way: [-0.3, 1, 0.02], still: true } },   // (her arms stay folded, the blade upright)
   // Heretics
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { girdle: true, small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { girdle: true, small: 1.4, drops: (part) => /Accent/.test(part) },

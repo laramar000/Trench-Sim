@@ -110,6 +110,12 @@ hands; a belt of rounds out of the casket, rounds and shells at the rope and a g
 shoulder cape. No man's body is in him. In a file of its own, `figures_pilgrims_ammunition_monk.py`. He has no weapon in the lists, so no line in
 `loadout.ts`; his arms and the casket ride his chest whole (`ride`), so his hands stay on it in every motion, falls included (the build's `RIGCHECK`
 says BAD for the four arm bones: nothing is bound to them, on purpose).
+Battlefield Sister (2026-12-25, class A 25 mm, 9,118 triangles, drawn 1.22"): on the owner's references, cues only: a slender nursing sister with folded
+arms, a white veil over a wedge-shaped closed visor, a white bodice and a pleated skirt stained at the hem, breastplate, tiers of hip plate, square red
+shoulder tabs (her device is two slanting bars, never a cross), bloodied gauntlets; at her belts a medical case with bandage rolls (the medi-kit) and a
+breathing canister (with the visor, the gas mask). The seat colour is her mantlet and the stole down her skirt. No body is in her. In a file of its own,
+`figures_pilgrims_battlefield_sister.py`. Her misericordia is drawn as her own long thin mercy blade (`own` in `READY`; `make_weapons.py sister`,
+`weapons_pilgrims.py`); `cups` and `raises` keep her arms folded as sculpted, and they come apart to strike or tend.
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
@@ -331,7 +337,7 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
    scabbard loop, a club or flail in a frog; the first thing on the back has a strap across the chest. `girdle` in `READY` gives a belt to a
    figure with none.
 4. The weapons are five files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown, `straps`, and `court`, the Court's own, from `weapons_court.py`), built by
-   `tools/art/make_weapons.py [guns|blades|others|straps|court]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+   `tools/art/make_weapons.py [guns|blades|others|straps|court|sultanate|praetor|sister]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
    at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
 5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
    file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.
