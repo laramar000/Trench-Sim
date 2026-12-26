@@ -6,7 +6,7 @@ import { surroundings } from './scenery';
 import { THEMES, themeOf, type Theme } from './theme';
 import { spread } from './spread';
 import { Kit } from './kit';
-import { around, digs, earthworks, holed } from './trench';
+import { around, brinks, digs, earthworks, holed } from './trench';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -423,6 +423,7 @@ export class Board {
     this.stage.add(group);
     const dug = digs(scene);
     this.animator.level = (x, y) => { let deep = 0; for (const { r, depth } of dug) if (depth > deep && x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) deep = depth; return -deep; };
+    this.animator.brinks = brinks(scene);
     this.animator.bind(this.units);
     this.mark();
   }

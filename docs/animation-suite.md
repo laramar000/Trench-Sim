@@ -103,6 +103,12 @@ screen). `Stretch.low` marks a climb no higher than the figure and a drop into a
 Beasts and those that float keep the older climb and drop; one as tall as the Praetor strides out without its hands. Any climb now
 ends with the free hand on the edge.
 
+In real matches (`trench-match-check`, 2026-12-26: the engine's own moves, every picture measured, strips of frames looked at; the video it records was not): each climb and
+drop on the way has time of its own (`Choreography.EdgeSeconds`: 0.4 s an inch up, 0.34 down, half in Fast). The rules let a base's middle stand
+on the very line of a wall; its disc is drawn there and still goes into the wall, but the figure stands clear of it (`anim/brink.ts`), evened out
+along a move (`asideOn`). Also mended there: one who had been Down and went Down again fell where it first lay; a move halted by a mine and
+gone on with was drawn at the last height.
+
 **Ranged combat after phase 2** (2026-12-24, still sheets and numbers only, never watched on a real screen; the sounds were not
 listened to).
 

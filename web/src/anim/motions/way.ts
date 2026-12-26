@@ -1,6 +1,7 @@
 import { clamp01, pointAlong, smooth, wayLength, type Point } from '../maths';
 import { through, type Frame, type Playing } from '../motion';
 import { between, overlap } from '../../gait';
+import { steepOf } from '../brink';
 import type { footing } from '../clips/stand';
 
 // How a move is made: its path cut into stretches (going, climbing, leaping), each with its share of the time, its steps and
@@ -35,6 +36,8 @@ export interface Way {
   back: (far: number) => number;
   /** Where its feet stood as it set off, off their sculpted places. */
   stood?: ReturnType<typeof footing>[];
+  /** How far aside of its way the figure goes, at each step of ASIDE inches (asideOn). */
+  aside?: { h: number; p: Point }[];
 }
 
 const ways = new WeakMap<Playing, Way>();
@@ -42,6 +45,24 @@ export function wayOf(f: Frame, m: Playing): Way {
   let made = ways.get(m);
   if (!made) ways.set(m, made = plan(f, m));
   return made;
+}
+
+/** How far aside of its way a figure goes to be clear of a trench's sides, so far along (Frame.clear, evened out: from one side to
+ *  the next it bears over and does not jump). */
+const ASIDE = 0.1, OVER = 4;
+export function asideOn(f: Frame, w: Way, d: number): Point {
+  const n = Math.max(1, Math.round(w.length / ASIDE)), at = clamp01(d / w.length) * n, on = w.ground(d);
+  if (!w.aside) {
+    const raw = Array.from({ length: n + 1 }, (_, i) => { const p = pointAlong(w.way, i / n), h = w.ground(i / n * w.length); return { h, p: f.clear(p.x, p.y, f.unit.standing + h) }; });
+    w.aside = raw.map(({ h, p }, i) => {
+      let x = 0, y = 0, sum = 0; const far = Math.min(OVER, i, n - i);   // (it starts and ends just where it stands)
+      for (let j = i - far; j <= i + far; j++) if (Math.abs(raw[j].h - h) < 0.2) { const k = far + 1 - Math.abs(j - i); x += raw[j].p.x * k; y += raw[j].p.y * k; sum += k; }
+      return { h, p: sum > 0 ? { x: x / sum, y: y / sum } : p };
+    });
+  }
+  const a = w.aside[Math.floor(at)], b = w.aside[Math.min(n, Math.floor(at) + 1)], k = at - Math.floor(at), ka = Math.abs(a.h - on) < 0.2 ? 1 - k : 0, kb = Math.abs(b.h - on) < 0.2 ? k : 0, sum = ka + kb;
+  if (sum < 1e-6) { const p = pointAlong(w.way, clamp01(d / w.length)); return f.clear(p.x, p.y, f.unit.standing + on); }
+  return { x: (a.p.x * ka + b.p.x * kb) / sum, y: (a.p.y * ka + b.p.y * kb) / sum };
 }
 
 function plan(f: Frame, m: Playing): Way {
@@ -61,14 +82,14 @@ function plan(f: Frame, m: Playing): Way {
   const body = (far: number): number => { let sum = 0; for (let i = -3; i <= 3; i++) sum += over(clamp01((far + i * tall * 0.09) / length) * length); const g = ground(far), near = Math.min(far, length - far) / Math.min(0.5, length / 2); return g + (sum / 7 - g) * smooth(near); };   // (it starts and ends on the ground it stands on)
 
   // Where the ground jumps by more than a man steps: up it climbs, down it drops (or climbs down), over a gap it leaps.
-  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = Math.min(0.55 * tall, 0.9), inside = (d: number) => Math.min(length, Math.max(0, d));
+  const cuts: Pick<Stretch, 'kind' | 'd0' | 'd1' | 'h0' | 'h1' | 'wall'>[] = [], reach = tall * 0.3, steep = steepOf(tall), inside = (d: number) => Math.min(length, Math.max(0, d));
   const add = (kind: Kind, d0: number, d1: number, wall: number) => { const s = Math.max(cuts[cuts.length - 1]?.d1 ?? 0, inside(d0)), e = Math.max(s, inside(d1)); cuts.push({ kind, d0: s, d1: e, h0: ground(s), h1: ground(e), wall }); };
   const rises = at.slice(1).map((p, i) => ({ d: (at[i].x + p.x) / 2, by: p.y - at[i].y, over: p.x - at[i].x })).filter((s) => Math.abs(s.by) > 0.2 && Math.abs(s.by) > s.over * 1.5);
   if (b.act === 'Jump' && !float) {
     const down = rises.find((s) => s.by < 0), up = down && rises.find((s) => s.d > down.d && s.by > 0);
     if (down && up) add('leap', down.d - reach * 0.6, up.d + reach * 0.6, down.d); else if (down) add('leap', down.d - reach * 0.6, down.d + reach * 1.4, down.d); else add('leap', length * 0.25, length * 0.75, length / 2);
   } else if (!float) for (const s of rises) {
-    if (s.by > steep) add('climb', s.d - reach, s.d + reach, s.d);
+    if (s.by > steep) add('climb', s.d - reach * (s.by < 0.95 * tall ? 1.3 : 1), s.d + reach, s.d);   // (its hands go before it)
     else if (s.by < -steep) { if (b.act === 'Climb' || s.by < -2.9 && b.act !== 'Dive') add('climb', s.d - reach, s.d + reach, s.d); else add('leap', s.d - reach * 0.6, s.d + reach * (b.act === 'Dive' ? 2 : 1.4), s.d); }
   }
   const all: typeof cuts = [];

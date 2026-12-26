@@ -4,6 +4,7 @@ import type { Walk } from './clips/walk';
 import type { Impact, Live, Unit } from './types';
 import type { Stretch, Way } from './motions/way';
 import type { Bout } from './motions/melee';
+import type { Brink } from '../trench';
 
 // The contract of a motion: one thing a model does for a while. Motions are registered by name (motions/index.ts), started by
 // the director for the engine's beats and put together by the performer, layer over layer, into one Frame a model. A motion
@@ -70,6 +71,8 @@ export interface Frame {
   grip: [Grip | null, Grip | null];
   /** How far a fighter has stepped up the side before it (inches). */
   raised: number;
+  /** How far aside of a place on the table the figure stands there (h: how high that is; as it is now), clear of a trench's side (brink.ts); and of where it is now. */
+  clear(x: number, y: number, h?: number): Point; aside: Point;
   /** Its base stays where it is while it is off its place. */
   still: boolean;
   /** How firmly its feet are set to fire or throw (0..1). */
@@ -92,6 +95,7 @@ export interface Stage {
   playing: readonly Playing[];
   /** How high the ground is there (a trench's floor below 0): what the feet and hands of a fighter find. */
   level(x: number, y: number): number;
+  brinks: readonly Brink[];
 }
 
 /** -1 before the beat, 0 during it, 1 after; and how far through it is. */

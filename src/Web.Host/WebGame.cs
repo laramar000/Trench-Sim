@@ -200,7 +200,7 @@ internal sealed class WebGame
         {
             return null;
         }
-        var plan = Choreography.Of(fresh, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null, Speed);
+        var plan = Choreography.Of(fresh, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null, Speed, (id, start, path) => PathHeights.Of(State, id, start, path));
         // Each model's last hit, so a fall is thrown the way the hit sent it (Client.Core/RagdollImpacts).
         var impacts = RagdollImpacts.Of(plan, id => before?.Find(id) is { } was ? new TablePoint(was.X, was.Y) : null);
         var lines = fresh.ToDictionary(l => l.Seq);

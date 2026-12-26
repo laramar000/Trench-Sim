@@ -269,6 +269,41 @@ public class ChoreographyTests
         Assert.Equal(Full(2), gone.Beats.Single(x => x.Kind == BeatKind.Glide).Seconds, 9);
     }
 
+    // A trench on the way: getting down into it and out of it takes its own time, a charge's too; a slope, a small step and the
+    // rules' own climb and jump take none; what follows waits for it.
+    [Fact]
+    public void ClimbsAndDropsOnTheWayTakeTimeOfTheirOwn()
+    {
+        var a = new ModelId("a1");
+        var b = new ModelId("b1");
+        PathHeight[] trench = [new(0, 0), new(2, 0), new(2.1, -1.25), new(5, -1.25), new(5.1, 0), new(8, 0)];
+        PathHeight[] bank = [new(0, 0), new(2, 0), new(5, 2), new(8, 2)];
+        PathHeight[] kerb = [new(0, 0), new(2, 0), new(2.1, 0.25), new(8, 0.25)];
+        var both = 1.25 * (Choreography.DropSecondsPerInch + Choreography.RiseSecondsPerInch);
+        Assert.Equal(both, Choreography.EdgeSeconds(trench, StageAct.Move, AnimationSpeed.Full), 9);
+        Assert.Equal(both / 2, Choreography.EdgeSeconds(trench, StageAct.Move, AnimationSpeed.Fast), 9);
+        Assert.Equal(Choreography.EdgeMaxInches * Choreography.RiseSecondsPerInch, Choreography.EdgeSeconds([new(0, 0), new(0.1, 4)], StageAct.Move, AnimationSpeed.Full), 9);
+        Assert.Equal(Choreography.EdgesMaxSeconds, Choreography.EdgeSeconds([.. Enumerable.Range(0, 12).Select(i => new PathHeight(i * 0.1, i % 2))], StageAct.Move, AnimationSpeed.Full), 9);
+        foreach (var level in new IReadOnlyList<PathHeight>[] { bank, kerb, [] })
+        {
+            Assert.Equal(0, Choreography.EdgeSeconds(level, StageAct.Move, AnimationSpeed.Full));
+        }
+        foreach (var own in new[] { StageAct.Climb, StageAct.Jump, StageAct.Dive })
+        {
+            Assert.Equal(0, Choreography.EdgeSeconds(trench, own, AnimationSpeed.Full));
+        }
+
+        foreach (var charging in new ModelId?[] { null, b })
+        {
+            var line = new LogLine(1, "", null, Motion: new Motion(a, [new TablePoint(8, 0)], charging), Models: [a]);
+            Choreography Plan(IReadOnlyList<PathHeight>? heights) => Choreography.Of([line, new LogLine(2, "", null)], _ => new TablePoint(0, 0), AnimationSpeed.Full, heights is null ? null : (_, _, _) => heights);
+            Beat Glide(Choreography plan) => plan.Beats.Single(x => x.Kind == BeatKind.Glide);
+            Assert.Equal(Glide(Plan(null)).Seconds, Glide(Plan(bank)).Seconds, 9);
+            Assert.Equal(Glide(Plan(null)).Seconds + both, Glide(Plan(trench)).Seconds, 9);
+            Assert.Equal(Plan(null).Lines[^1].At + both, Plan(trench).Lines[^1].At, 9);
+        }
+    }
+
     [Fact]
     public void ACaughtUpEventPlaysNoEffectsAndAnUndrawnModelDoesNotTravel()
     {

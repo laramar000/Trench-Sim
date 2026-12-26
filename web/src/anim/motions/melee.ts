@@ -53,8 +53,8 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
 
 /** The side of the trench between a fighter and one above it. */
 function sideOf(f: Frame, stage: Stage, way: { x: number; z: number }, far: number): { wall: number; rise: number } | null {
-  const own = f.unit.standing;
-  for (let d = 0; d < far; d += 0.04) { const up = stage.level(f.x + way.x * d, f.y + way.z * d) - own; if (up > 0.35) return { wall: d, rise: up }; }
+  const own = f.unit.standing, aside = f.clear(f.x, f.y), off = aside.x * way.x + aside.y * way.z;   // (the figure may stand a little off the middle of its base)
+  for (let d = 0; d < far; d += 0.04) { const up = stage.level(f.x + way.x * d, f.y + way.z * d) - own; if (up > 0.35) return { wall: d - off, rise: up }; }
   return null;
 }
 
@@ -88,7 +88,7 @@ const attack = ({ clip, lead, tail }: Kind): Motion => ({
         return { x: b.x * far * s.w, z: b.z * far * s.w, h: rise * (leads ? 0.46 : 0.24) * s.w, lift: s.up * 0.5, pitch: (leads ? 10 : 28) * s.w };
       });
       const i = across(strikeSide(c));
-      if (!c.two && !(c.guard && i === 0)) { const yaw = Math.atan2(b.x, b.z), on = wall + 0.08 * f.unit.tall, off = Math.abs(R(i === 0 ? J.ShoulderL : J.ShoulderR).x) * k * (i === 0 ? 1.15 : -1.15); f.grip[i] = { x: f.x + b.x * on + Math.cos(yaw) * off, y: f.unit.standing + rise + 0.06 + 0.05 * f.unit.tall, z: f.y + b.z * on - Math.sin(yaw) * off, w: up }; }
+      if (!c.two && !(c.guard && i === 0)) { const yaw = Math.atan2(b.x, b.z), on = wall + 0.08 * f.unit.tall, off = Math.abs(R(i === 0 ? J.ShoulderL : J.ShoulderR).x) * k * (i === 0 ? 1.15 : -1.15); const at = f.clear(f.x, f.y); f.grip[i] = { x: f.x + at.x + b.x * on + Math.cos(yaw) * off, y: f.unit.standing + rise + 0.06 + 0.05 * f.unit.tall, z: f.y + at.y + b.z * on - Math.sin(yaw) * off, w: up }; }
       return;
     }
     const tread: Tread = (leads) => { const s = leads ? front : rear, far = b.far * (leads ? 1.06 : 0.4); return { x: b.x * far * s.w, z: b.z * far * s.w, lift: s.up * lift, pitch: leads ? 0 : 24 * heel }; };

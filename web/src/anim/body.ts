@@ -257,6 +257,9 @@ export class Mover {
       if (ground) bend.normalize().multiplyScalar(0.6).add(V(0, 0, 0.5).applyQuaternion(q).addScaledVector(dir, -V(0, 0, 0.5).applyQuaternion(q).dot(dir)).multiplyScalar(ground.feet[i].flat));
       if (bend.lengthSq() < 1e-8) bend.set(0, 0, 1).addScaledVector(dir, -dir.z);
       bend.normalize();
+      // A foot picked up near the height of the hip (onto a high step) has no such side to keep: the knee goes round below and ahead of it, in line with the body.
+      const high = this.b.gait === 'fours' ? 0 : smooth((dir.y + 0.72) / 0.35);
+      if (high > 0) { const on = dir.clone().cross(V(1, 0, 0).applyQuaternion(p.hipQ)); if (on.lengthSq() > 0.05) bend.lerp(on.normalize(), high).addScaledVector(dir, -bend.dot(dir)).normalize(); }
       const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), y = Math.sqrt(Math.max(0, l1 * l1 - x * x));
       const knee = from.clone().addScaledVector(dir, x).addScaledVector(bend, y), ankle = from.clone().addScaledVector(dir, d);
       const upper = arc(rn.clone().sub(rh).applyQuaternion(p.hipQ), knee.clone().sub(from)).multiply(p.hipQ);
