@@ -22,7 +22,7 @@ C# code. The format is described at the top of `src/Sim/MapFiles.cs`.
   Movement apart can be jumped between.
 - **Trenches (stage S3):** a `low` piece with `"depth"` (1/2" to under 3") is a trench section (U80 to U83 in
   `docs/interpretations.md`). All trenches on a map share one depth and nothing may overlap one; sections that touch
-  form a network.
+  form a network. The one exception is a fire step (U237): a piece 1/2" deep joined along an edge to a deeper section.
 - **Set-up rules (stage S4):** `MapDefinition.Problems(baseRadius)` (Rules.Core `MapLayout.Check`) lists what a layout
   breaks; every content map must have none, for the largest base in the content (`MapFileTests`).
   - Blocking terrain (p. 146, U85): from anywhere a base fits wholly in its deployment zone it must be able to move,
@@ -79,8 +79,8 @@ The client's Map picker offers these as "Random map (a new one each match)".
 
 `src/Sim/MapBattlefields.cs`: one kind of random map per scenario (and `claim-no-mans-land-towers`, always with
 climbable towers), for example `generated-dragon-hunt-v2-48213`. Version 1 (above) is unchanged, so its ids still make
-the same maps; `generated-<kind>` with no version now asks for the newest version that knows the kind. A change that
-moves any version 2 map must raise `MapGenerator.LatestVersion` and keep version 2 (`RandomBattlefieldTests` pins them).
+the same maps; `generated-<kind>` with no version now asks for the newest version that knows the kind (3, below). A change that
+moves any version 2 or 3 map must raise `MapGenerator.LatestVersion` and keep both (`RandomBattlefieldTests` pins them).
 
 - What a scenario needs comes first (Objectives on their printed places, towers, pits, wagons, Bunkers, the defender's
   trenches, clear Reliquary places), varied only as far as the scenario allows.
@@ -94,8 +94,25 @@ moves any version 2 map must raise `MapGenerator.LatestVersion` and keep version
 
 On the web page: "Random battlefield" on the Play and online pages (then "Roll again"), with the chosen map drawn from
 above. The page picks the seed and sends the map's id, so both players, a rejoin and the match's record have that map; a
-hosted server must be a build that has generator version 2, or it answers "No such map on this server".
+hosted server must be a build that has the same generator version, or it answers "No such map on this server".
 Check: `node tools/web/random-map-check.mjs <publish-dir>`.
+
+## Trench networks (generator version 3)
+
+`src/Sim/MapTrenches.cs`: the version 2 battlefields with whole trench networks, for example `generated-the-great-war-v3-7`.
+
+- **With or without trenches.** Two maps in three are dug, one in three is a version 2 style with no trench: the seed
+  decides, so there is nothing to set (roll again for the other sort). Fields of Glory always has them, Dragon Hunt never;
+  Trench Warfare and Don't Breathe always keep the defender's own lines.
+- **Five networks:** front and support lines joined by communication trenches; one zigzag line with branches to the rear;
+  communication trenches up to separate fighting trenches; a trench crossroads through the middle; a ring (strongpoint)
+  round the middle. They have bends, junctions, dead ends, pockets, and saps toward the enemy.
+- **Pieces, by the start of their id:** `trench-` lines (2.5" or 3" wide), `comm-` communication trenches (2.5"), `bay-`
+  pockets, `step-` fire steps (U237), `parapet-` low sandbag banks (U239), `collapse-` fallen-in passages (U240).
+- **Fair:** the network is dug on one half and turned or mirrored onto the other, zones included.
+- **Navigable:** each side's network is all joined, a 60 mm base walks every passage, and since the sides are open ground
+  (U80) nobody is ever shut in one. `TrenchNetworkTests` checks this on 300 seeds of every scenario.
+- A straight lane between the zones up to 3" wide may stay open where a trench crosses it; wider ones are closed as before.
 
 ## Placing the terrain
 
