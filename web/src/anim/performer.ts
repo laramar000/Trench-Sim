@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { Q, V, clamp01, smooth } from './maths';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
@@ -35,6 +35,8 @@ interface Lie {
   body: Body; fallen: Fallen; pose: Lying; drops: (Drop | null)[]; seconds: number;
   /** When the fall was over (null: long ago), and how much quicker than life it was played. */
   since: number | null; rate: number;
+  /** Where what perched on it was as it fell (regrip.ts), and where it alights. */
+  perch: { from: Lies; to: Lies } | null;
   /** As it lay when it began to get up. */
   from?: Lying; joints?: number[];
 }
@@ -289,7 +291,17 @@ export class Performer {
       const [x, y, z] = at(opens), before = at(Math.max(0, opens - 1));
       return letGo(thing, scale, { p: V(x, y, z), q: rig.hands[thing.side].clone() }, V(x - before[0], y - before[1], z - before[2]).multiplyScalar(RATE), opens / RATE, end[j + 1] - body.limb, u.tall, trunk, body.thick * 1.3, dead ? null : pose.hand[thing.side]);
     });
-    return { frames, x: f.x, y: f.y, standing: u.standing, dead, body, fallen: how, pose, drops, seconds: was?.drops ? Infinity : (count - 1) / RATE, since, rate };
+    // What perched on it hops down beside it, clear of the body and of what it dropped.
+    let perch: Lie['perch'] = null; const bird = this.bird();
+    if (bird) {
+      rig.poseJoints(frames.slice(0, JOINTS * 3)); bird.updateWorldMatrix(true, false);
+      const from = { p: V().setFromMatrixPosition(bird.matrixWorld), q: bird.getWorldQuaternion(Q()) }, [a, b] = trunk, mid = a.clone().lerp(b, 0.75), side = V(b.z - a.z, 0, a.x - b.x).normalize(), far = body.thick * 1.3 + 0.32 * u.tall;
+      const free = (s: number) => { const p = mid.clone().addScaledVector(side, s * far); return Math.min(9, ...drops.map((d) => (d ? Math.hypot(d.mid1.x - p.x, d.mid1.z - p.z) - d.thing.reach * d.scale * 0.5 : 9)), 0.6 + 0.1 * side.clone().multiplyScalar(s).dot(from.p.clone().sub(mid).setY(0))); };
+      if (free(-1) > free(1)) side.negate();
+      const p = mid.addScaledVector(side, far).setY(how.level + 0.02 * u.tall);
+      perch = { from, to: { p, q: Q().setFromAxisAngle(V(0, 1, 0), Math.atan2(side.x, side.z)).multiply(Q().setFromAxisAngle(V(1, 0, 0), 0.34)) } };   // (bent forward: its tail is clear of the ground)
+    }
+    return { frames, x: f.x, y: f.y, standing: u.standing, dead, body, fallen: how, pose, drops, perch, seconds: was?.drops ? Infinity : (count - 1) / RATE, since, rate };
   }
 
   // Falling, lying or getting up.
@@ -329,6 +341,7 @@ export class Performer {
       l.joints = joints;
       if (this.grip && m === this.grip.body && f.limp < SLACK) rig.ease(this.grip.turns, 1 - smooth(clamp01(f.limp / SLACK)));
       else this.grip = null;
+      this.hop(l, f.limp * l.seconds);
       return;
     }
     if (l.since === Infinity) l.since = f.t;
@@ -342,7 +355,7 @@ export class Performer {
     const l = this.lie!, rig = this.unit.rig!, gone = l.since === null ? Infinity : (t - l.since) * l.rate;
     if (l.dead) {
       l.joints = Rig.at(l.frames, 1);
-      rig.poseJoints(l.joints, this.things(l, l.seconds + gone));
+      rig.poseJoints(l.joints, this.things(l, l.seconds + gone)); this.hop(l, l.seconds + gone);
       this.shown = gone > 1 ? 'lies' : 'falls';
       return;
     }
@@ -350,8 +363,19 @@ export class Performer {
     const now = between(l.fallen.end, l.pose, w, smooth(clamp01((gone - STUNNED - 0.15) / GATHERS)), smooth(clamp01((gone - STUNNED) / (GATHERS * 0.8))));
     const lay = alive || jolt > 0 ? stir(l.body, l.fallen, now, alive ? t : 0, seed, jolt) : now;
     l.joints = l.body.joints(w < 1 ? between(now, lay, w, w, w) : lay, l.fallen.level, t);
-    rig.poseJoints(l.joints, this.things(l, l.seconds + gone));
+    rig.poseJoints(l.joints, this.things(l, l.seconds + gone)); this.hop(l, l.seconds + gone);
     this.shown = w < 1 ? 'gathers' : alive ? 'stirs' : 'lies';
+  }
+
+  /** The bone of what is perched on it, if anything is. */
+  private bird(): THREE.Object3D | null { return this.unit.holds?.load.ready.perches ? this.unit.copy.getObjectByName('perched') ?? null : null; }
+  /** So many seconds into the fall it is on its way down; back: how far it is on its way up to its perch again. */
+  private hop(l: Lie, seconds: number, back = 0): void {
+    const bird = l.perch && this.bird(); if (!bird) return;
+    bird.parent!.updateWorldMatrix(true, false); bird.updateMatrixWorld();
+    const { from, to } = l.perch!, HOP = 0.85, up = back > 0, k = up ? back : clamp01(seconds / HOP), w = smooth(k), a = up ? to : from, z = up ? { p: V().setFromMatrixPosition(bird.matrixWorld), q: bird.getWorldQuaternion(Q()) } : to;
+    const p = a.p.clone().lerp(z.p, w), q = a.q.clone().slerp(z.q, w); p.y += 0.9 * this.unit.tall * k * (1 - k) * (1 - 0.3 * k);
+    bird.position.copy(bird.parent!.worldToLocal(p)); bird.quaternion.copy(bird.parent!.getWorldQuaternion(Q()).invert().multiply(q));
   }
 
   /** Where what it let go of is, so many seconds into its fall. */
@@ -376,6 +400,7 @@ export class Performer {
       const j = (i === 0 ? J.HandL : J.HandR) * 3;
       return { p: thing.p.lerp(V(joints[j], joints[j + 1], joints[j + 2]), takes), q: thing.q.slerp(stand, smooth((p - 0.34) / 0.3)) };
     }));
+    this.hop(l, Infinity, Math.max(1e-6, clamp01((p - 0.5) / 0.45)));
     this.shown = 'rises';
   }
 

@@ -17,10 +17,10 @@ def yuzbasi():
     V_ = Vector; Z = V_((0, 0, 1)); FR = V_((0, -1, 0)); cs, sn, rad = math.cos, math.sin, math.radians
     for k_, c_ in dict(ybrass="9a7430", yscale="9a7430", ysteel="3c4048", ymail="33363c", ytrim="4a1f1c", yleather="4a2e1c", yglove="33241a", yrope="c8b684", ypelt="8a8072", ypaw="8a8072", yclaw="2a2420", yfield="24443e", ypale="a8adb2", ymask="2e3036",
                        yfeather="4a3526", ywing="3c2b20", ydisc="d8c8a4", yeye="f0a020", ybeak="2a2420", yunder="1c1816").items(): M[k_] = mat(k_, c_, 0.3, 18)
-    ACCENT_PAINT = lambda p: 1.6 if p.z < 1.16 else 1.32 if abs(p.x) > 0.3 else 1.15   # (sash, sleeves and cloak lie in others' shade)
+    ACCENT_PAINT = lambda p: 2.3 if p.y < 0.1 and p.z < 1.16 and abs(p.x) < 0.33 else 1.6 if p.z < 1.16 else 1.32 if abs(p.x) > 0.3 else 1.15   # (sash, sleeves and cloak lie in others' shade)
     M.setdefault("accent", mat("accent", "808080"))
     JOINTS = {}   # ---- the joints: a wide stance, the left fist raised ----
-    JOINTS.update({"upperarm01.L": V_((0.300, 0.0, 1.500)), "lowerarm01.L": V_((0.520, -0.010, 1.320)), "wrist.L": V_((0.565, -0.190, 1.530)),
+    JOINTS.update({"upperarm01.L": V_((0.300, 0.0, 1.500)), "lowerarm01.L": V_((0.490, 0.020, 1.295)), "wrist.L": V_((0.660, -0.155, 1.430)),
                    "upperarm01.R": V_((-0.300, 0.0, 1.500)), "lowerarm01.R": V_((-0.440, 0.030, 1.250)), "wrist.R": V_((-0.480, -0.160, 1.045)),
                    "upperleg01.L": V_((0.115, 0.0, 0.97)), "lowerleg01.L": V_((0.150, -0.060, 0.53)), "foot.L": V_((0.165, -0.050, 0.09)),
                    "upperleg01.R": V_((-0.115, 0.0, 0.97)), "lowerleg01.R": V_((-0.150, 0.000, 0.53)), "foot.R": V_((-0.170, 0.030, 0.09))})
@@ -303,9 +303,9 @@ def yuzbasi():
         for k in (-1, 0, 1): feather(A(0.016 * k, 0.050, 0.060), A(0.050 * k, 0.115, -0.120), 0.034, D(0, 1, 0.35), "ywing", bone)
         for x in (1, -1):
             if spread:
-                s0, w0 = A(0.070 * x, 0.012, 0.205), A(0.190 * x, 0.055, 0.330)
+                s0, w0 = A(0.070 * x, 0.012, 0.205), A(0.165 * x, 0.060, 0.330)
                 ride(tube([s0, s0.lerp(w0, 0.55) + Z * 0.004, w0, w0 + R3 @ V_((0.02 * x, 0, 0.012))], [0.044, 0.042, 0.034, 0.012], "yfeather", 6, 1), bone)
-                for k in range(5): a_ = rad(72 - 29 * k); l_ = 0.255 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.036, D(0.12 * x, -1, 0.1), "ywing", bone)
+                for k in range(5): a_ = rad(84 - 29 * k); l_ = 0.255 - 0.012 * abs(k - 1) - 0.010 * k; feather(w0 - Z * 0.008, w0 + R3 @ V_((cs(a_) * x * l_, 0.045 + 0.012 * k, sn(a_) * l_)), 0.036, D(0.12 * x, -1, 0.1), "ywing", bone)
                 for k in range(3): p = w0.lerp(s0, 0.22 + 0.32 * k); feather(p, p + R3 @ V_(((0.105 - 0.030 * k) * x, 0.070, -0.205 + 0.012 * k)), 0.033, D(0.12 * x, -1, 0.1), "ywing", bone)
                 for k in range(3): p = s0.lerp(w0, 0.20 + 0.34 * k) - R3 @ V_((0, 0.022, 0)); feather(p, p + R3 @ V_(((0.030 + 0.044 * k) * x, 0.014, -0.105 + 0.010 * k)), 0.036, D(0.12 * x, -1, 0.15), "yfeather", bone)
             else:
@@ -313,8 +313,7 @@ def yuzbasi():
                 for k in range(3): feather(A(0.094 * x, 0.044 + 0.016 * k, 0.120 - 0.02 * k), A((0.050 - 0.012 * k) * x, 0.110 + 0.010 * k, -0.110 + 0.016 * k), 0.026, D(x, 0.4, 0), "ywing", bone)
     wl, dl = J["wrist.L"], (J["wrist.L"] - J["lowerarm01.L"]).normalized(); FT = wl + dl * 0.130 + V_((0, 0.020, 0.0))
     module("Familiar"); owl(V_((FT.x, FT.y, FT.z)), rad(8), "lowerarm.L", True)
-    j0 = FT + V_((0.03, -0.02, 0.0)); ride(tube([j0 + Z * 0.02, j0 + V_((0.030, -0.045, -0.05)), wl + V_((0.050, -0.085, 0.0)), wl + V_((0.028, -0.055, -0.085))], 0.0070, "yrope", 4, 2), "lowerarm.L")   # its jess, to his cuff
-    module("Perched"); owl(V_((0.262, 0.050, 1.672)), rad(6), "chest", False)
+    module("Perched"); owl(V_((0.378, 0.050, 1.632)), rad(10), "chest", False)
     print("OWL feet", tuple(round(q, 3) for q in FT))
 
     # ================ the paint ================
