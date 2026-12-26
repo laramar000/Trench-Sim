@@ -95,7 +95,7 @@ def ammunition_monk():
             q = 2 * math.pi * i / NR; w = (1.0, 0.25, -1.0, 0.1)[i % 4]; big = 0.5 + 0.5 * sn_(q * 3 + 1.0); k = dp * w * (0.7 + 0.5 * big); a = q + swirl(z)
             r_.append(V_((sn_(a) * (rx + k), -cs(a) * (ry + k) , z + (0.010 * sn_(q * 5 + 2) if z < 0.03 else 0)))); fo.append(w * 0.9)
         rings.append(r_)
-    rings.append([V_((p.x * 0.88, p.y * 0.88, 0.05)) for p in rings[-1]]); fo += [-1.0] * NR
+    rings.append([V_((p.x * 0.88, p.y * 0.88, 0.105)) for p in rings[-1]]); fo += [-1.0] * NR   # (hollow above his boots, so they never come through its floor)
     robe = fold(ath_loft(rings, "mrobe", (True, True)), fo); bones(robe, leg)
     # ---- the rope: twice round, a knot, two ends hanging, one long ----
     module("Chest")
@@ -248,7 +248,7 @@ def ammunition_monk():
     module("Body")
     for s, x in (("L", 1), ("R", -1)):   # the toes of his boots, under the hem
         g = V_((0.085 * x, -0.02, 0)); f = V_((0.20 * x, -1, 0)).normalized(); tr = f.cross(Z)
-        rows = [[g + f * y + tr * (w * math.copysign(abs(cs(q)) ** 0.7, cs(q))) + Z * (h * max(0.0, sn_(q)) ** 0.8) for q in (math.pi * i / 6 for i in range(7))] for y, w, h in ((-0.07, 0.030, 0.05), (-0.05, 0.042, 0.09), (0.05, 0.046, 0.09), (0.16, 0.052, 0.066), (0.235, 0.050, 0.054), (0.275, 0.034, 0.038), (0.285, 0.014, 0.018))]
+        rows = [[g + f * y + tr * (w * math.copysign(abs(cs(q)) ** 0.7, cs(q))) + Z * (h * max(0.0, sn_(q)) ** 0.8) for q in (math.pi * i / 6 for i in range(7))] for y, w, h in ((-0.07, 0.030, 0.05), (-0.05, 0.042, 0.09), (0.05, 0.046, 0.09), (0.12, 0.048, 0.066), (0.162, 0.044, 0.052), (0.185, 0.030, 0.036), (0.195, 0.013, 0.018))]
         ride(ath_loft(rows, "mboot"), f"lowerleg.{s}")
 
     # ================ the paint ================

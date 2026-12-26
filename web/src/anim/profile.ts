@@ -51,6 +51,9 @@ export interface Carriage {
   slung?: boolean;
   /** Shows every weapon it has (loadout.ts), so none is drawn from nowhere. */
   armed?: boolean;
+  /** What it wears and bears stands this far (a share of its height) out from its trunk, before and behind: down, it rests
+   *  on that, not sunk in the ground (clips/lying.ts: prop). */
+  bulk?: number;
   /** Claws and gauntlets are part of the arm, not held. */
   bare?: boolean;
   /** The weapon's axis found from its shape points the wrong way, or is hidden by what hangs on it (then given). */
@@ -93,7 +96,7 @@ const FIGURES: Record<string, Entry> = {
   // The Principality
   yeoman: { body: 'soldier', hold: 'rifle', style: 'principality' },
   'anti-tank-hunter': { body: 'soldier', hold: 'rifle', style: 'pilgrims' },   // (for hire: the Pilgrims' too)
-  'ammunition-monk': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { two: true, bare: true, stride: 0.55 } },   // (for hire too: both hands on his casket, which rides his chest; no weapon)
+  'ammunition-monk': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { two: true, bare: true, stride: 0.55, bulk: 0.22 } },   // (for hire too: both hands on his casket, which rides his chest; no weapon)
   'blind-marksman': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-engineer': { body: 'soldier', hold: 'rifle', style: 'principality' },
   'combat-medic': { body: 'soldier', hold: 'pistol', style: 'principality' },

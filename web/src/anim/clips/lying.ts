@@ -22,11 +22,13 @@ const ARMS = [[J.ShoulderL, J.ElbowL, J.HandL], [J.ShoulderR, J.ElbowR, J.HandR]
 const sides = [0, 1] as Side[];
 /** The fastest an elbow or a knee goes round its limb (radians a second). */
 const TWIST = 10;
+/** How much of its bulk a knee and a foot are raised by, down: it lies on its cloak all along. */
+const LEGS_UP = { knee: 0.9, foot: 0.7 };
 const wave = (t: number, every: number, seed: number) => Math.sin(t * 2 * Math.PI / every + seed * 2.4);
 
 /** A body's measures (from its joints standing at rest) and the way between joints and handles. */
 export class Body {
-  readonly arm: number; readonly leg: number; readonly trunk: number; readonly limb: number; readonly thick: number;
+  readonly arm: number; readonly leg: number; readonly trunk: number; readonly limb: number; readonly thick: number; readonly heel: number;
   readonly standing: Lying;
   private drawn = -Infinity;
   private readonly bent = new Map<number, { bend: THREE.Vector3; dir: THREE.Vector3 }>();
@@ -42,7 +44,8 @@ export class Body {
     this.arm = both(this.long.arm); this.leg = both(this.long.leg); this.trunk = len(J.Hips, J.Neck);
     // (As thick as the solver has it: Client.Core/Ragdoll.cs, Radii.)
     const half = Math.hypot(S[J.ShoulderL].x - S[J.ShoulderR].x, S[J.ShoulderL].z - S[J.ShoulderR].z) / 2;
-    this.thick = Math.max(tall * 0.07, half * 0.6); this.limb = Math.max(tall * 0.04, half * 0.35);
+    this.thick = Math.max(tall * 0.07, half * 0.6) + tall * (b.bulk ?? 0); this.limb = Math.max(tall * 0.04, half * 0.35);
+    this.heel = this.limb + tall * (b.bulk ?? 0) * LEGS_UP.foot;
     this.standing = this.from(rest);
   }
 
@@ -96,6 +99,17 @@ export class Body {
   }
 }
 
+/** The solver's frames for one with bulk: all of it is raised by that as the trunk goes over, the legs by less (LEGS_UP). */
+export function prop(frames: number[], tall: number, b: Carriage): number[] {
+  if (!b.bulk) return frames;
+  const out = frames.slice(), feet: number[] = [J.FootL, J.FootR], knees: number[] = [J.KneeL, J.KneeR];
+  for (let f = 0; f < out.length; f += JOINTS * 3) {
+    const up = [0, 1, 2].map((k) => out[f + J.Neck * 3 + k] - out[f + J.Hips * 3 + k]), over = 1 - clamp01(up[1] / (Math.hypot(up[0], up[1], up[2]) || 1));
+    for (let j = 0; j < JOINTS; j++) out[f + j * 3 + 1] += tall * b.bulk * over * (feet.includes(j) ? LEGS_UP.foot : knees.includes(j) ? LEGS_UP.knee : 1);
+  }
+  return out;
+}
+
 const points = (flat: number[]): THREE.Vector3[] => Array.from({ length: JOINTS }, (_, j) => V(flat[j * 3], flat[j * 3 + 1], flat[j * 3 + 2]));
 function frame(up: THREE.Vector3, side: THREE.Vector3): THREE.Quaternion {
   const u = up.normalize(), x = side.addScaledVector(u, -side.dot(u)).normalize();
@@ -142,8 +156,8 @@ export function downed(body: Body, f: Fallen): Lying {
     const s = body.on(o, prop === 0 ? J.ShoulderL : J.ShoulderR);
     o.hand[prop] = flat(s.clone().addScaledVector(F, 0.34 * A).addScaledVector(side(prop), 0.2 * A), limb); o.elbow[prop] = F.clone().multiplyScalar(-0.6).add(V(0, -0.8, 0)).addScaledVector(side(prop), 0.25).normalize();
     o.hand[lead] = body.spot(o, out(lead) * 0.02, 0.36, 0.36); o.elbow[lead] = side(lead).add(V(0, -0.5, 0)).normalize();
-    o.foot[lead] = flat(o.hips.clone().addScaledVector(F, 0.56 * L).addScaledVector(side(lead), 0.14 * L), limb); o.knee[lead] = V(0, 1, 0).addScaledVector(side(lead), 0.25).normalize();
-    o.foot[prop] = flat(o.hips.clone().addScaledVector(F, 0.9 * L).addScaledVector(side(prop), 0.2 * L), limb); o.knee[prop] = V(0, 0.7, 0).addScaledVector(side(prop), 0.6).normalize();
+    o.foot[lead] = flat(o.hips.clone().addScaledVector(F, 0.56 * L).addScaledVector(side(lead), 0.14 * L), body.heel); o.knee[lead] = V(0, 1, 0).addScaledVector(side(lead), 0.25).normalize();
+    o.foot[prop] = flat(o.hips.clone().addScaledVector(F, 0.9 * L).addScaledVector(side(prop), 0.2 * L), body.heel); o.knee[prop] = V(0, 0.7, 0).addScaledVector(side(prop), 0.6).normalize();
     return o;
   }
   o.trunk = facing(yaw, b.stout ? 78 : 70, 0, out(prop) * 5);
@@ -152,8 +166,8 @@ export function downed(body: Body, f: Fallen): Lying {
     const s = body.on(o, i === 0 ? J.ShoulderL : J.ShoulderR);
     o.hand[i] = flat(s.addScaledVector(F, (i === prop ? 0.5 : 0.3) * A).addScaledVector(side(i), (i === prop ? 0.12 : -0.05) * A), limb); o.elbow[i] = side(i).add(V(0, -0.9, 0)).addScaledVector(F, -0.3).normalize();
   }
-  o.foot[prop] = flat(o.hips.clone().addScaledVector(F, -0.96 * L).addScaledVector(side(prop), 0.1 * L), limb); o.knee[prop] = V(0, -1, 0).addScaledVector(side(prop), 0.3).normalize();
-  o.foot[lead] = flat(o.hips.clone().addScaledVector(F, -0.52 * L).addScaledVector(side(lead), 0.42 * L), limb); o.knee[lead] = side(lead).addScaledVector(F, 0.7).normalize();
+  o.foot[prop] = flat(o.hips.clone().addScaledVector(F, -0.96 * L).addScaledVector(side(prop), 0.1 * L), body.heel); o.knee[prop] = V(0, -1, 0).addScaledVector(side(prop), 0.3).normalize();
+  o.foot[lead] = flat(o.hips.clone().addScaledVector(F, -0.52 * L).addScaledVector(side(lead), 0.42 * L), body.heel); o.knee[lead] = side(lead).addScaledVector(F, 0.7).normalize();
   return o;
 }
 
