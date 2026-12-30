@@ -85,7 +85,7 @@ export class Mover {
       // (As its file binds it, for one that is given other weapons from the same file: regrip.ts.)
       figure.traverse((o) => { const g = (o as THREE.SkinnedMesh).isSkinnedMesh && (o as THREE.SkinnedMesh).geometry; if (g) g.userData.bound = [g.getAttribute('skinIndex').clone(), g.getAttribute('skinWeight').clone()]; });
       if (!PLATED.has(name) && !armed) freeArms(figure, this.R, this.chest, name, !!b.bare);   // (its file binds each plate whole)
-      if (b.gait === 'fours' && b.low) standPaws(figure, this.R);
+      if (b.gait === 'fours' && b.low) standPaws(figure, this.R, name);
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       if (cut) hangOn(cut, meshes);

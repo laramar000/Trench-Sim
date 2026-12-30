@@ -146,7 +146,7 @@ const facing = (yaw: number, pitch: number, y = 0, roll = 0) => turn(0, yaw * 18
 export function downed(body: Body, f: Fallen): Lying {
   const { b, arm: A, leg: L, thick, limb } = body, { end, level, back, yaw, lead } = f, o = copy(end);
   if (b.wheels) return o;
-  if (b.gait === 'fours') { o.head = round(end.head, body.standing.head, 0.75); o.trunk.slerp(facing(yaw, back ? -60 : 55), 0.35); return o; }
+  if (b.gait === 'fours') { o.head = round(end.head, body.standing.head, 0.75); if (back && b.nod) o.head.applyQuaternion(turn(b.nod)); o.trunk.slerp(facing(yaw, back ? -60 : 55), 0.35); return o; }
   const prop = across(lead), F = V(Math.sin(yaw), 0, Math.cos(yaw)), side = (i: Side) => V(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(out(i));
   const flat = (p: THREE.Vector3, h: number) => p.setY(level + h);
   o.hips = flat(end.hips.clone(), thick);

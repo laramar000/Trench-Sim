@@ -6224,6 +6224,7 @@ def hose(pts, r, m="rubber", sides=6):   # a flexible pipe through pts, smoothed
     for a_, b_ in zip(out, out[1:]): bar(a_, b_, r, m, sides=sides)
     return out
 
+RIG_SKIN = None   # a figure whose skin is a field of muscles binds each point by it: (points as built -> bone names, shares), the nodes that is for
 RIG_BONES = []   # the bone (or "a+b", half each) a rigid plate rides, by the number in its points' "bone" attribute less one (0: bound by distance)
 def ride(o, bone):   # an armour plate rides one bone whole, so it never bends (rig_figure reads it)
     if bone not in RIG_BONES: RIG_BONES.append(bone)
@@ -10245,7 +10246,7 @@ def pilgrim():
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
 exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
-for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_lion.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_anti_tank_hunter.py")).read(), "figures_pilgrims_anti_tank_hunter.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_ammunition_monk.py")).read(), "figures_pilgrims_ammunition_monk.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).read(), "figures_pilgrims_battlefield_sister.py", "exec"), globals())
@@ -10648,12 +10649,17 @@ def rig_figure(k, low):
         else:
             weighted = {n: b for n, b in bones.items() if n not in ("headtip", "hand.L", "hand.R", "foot.L", "foot.R")}
             groups = {n: o.vertex_groups.new(name=n) for n in weighted}
+            if RIG_SKIN is not None and name in RIG_SKIN[1]: names_, share_ = RIG_SKIN[0](np.array([list(v.co / k + Vector((0, 0, low))) for v in o.data.vertices]))
             ride_ = o.data.attributes.get("bone")   # plates that ride one bone, or two half and half (ride())
             for v in o.data.vertices:
                 r_ = int(round(ride_.data[v.index].value)) if ride_ else 0
                 if r_:
                     on_ = RIG_BONES[r_ - 1].split("+")
                     for n in on_: groups[n].add([v.index], 1 / len(on_), 'REPLACE')
+                    continue
+                if RIG_SKIN is not None and name in RIG_SKIN[1]:
+                    for n, w_ in zip(names_, share_[v.index]):
+                        if w_ > 0: groups[n].add([v.index], float(w_), 'REPLACE')
                     continue
                 d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not (role in COURT and name in ("Accent", "Robe") and "arm" in n))   # (hanging cloth is not the arm's that rests by it)
                 (d0, n0), (d1, n1) = d[0], d[1]
