@@ -62,6 +62,11 @@ export function stride(build: Build, { phase, run, flight, push, bank, look, bac
   p.hipQ.copy(turn(lean * 0.45, -8 * k * swing * c, 3 * k * s - roll * 0.7));
   p.chestQ.copy(turn(lean * 0.55 + 2 * swing * Math.cos(phase * 2 + 0.6), 17 * k * swing * c * style.sway + side1 + 20 * glance, -4.5 * k * s - roll * 0.3));
   p.headQ.copy(turn(-lean * 0.75 - 1.2 * swing * Math.cos(phase * 2 + 0.6), -9 * k * swing * c + look * DEG * 0.6 * ahead1 - side1 + 62 * glance, 1.5 * k * s + roll * 0.8));
+  if (b.lurch) {
+    const o = 0.5 - 0.5 * s, late1 = Math.sin(phase - 0.7);   // (o: how far it is over its bad leg)
+    p.hip.x += 0.075 * L * s; p.hip.y -= 0.055 * L * o * o;
+    p.hipQ.multiply(turn(5 * o, -5 * c, 6 * s)); p.chestQ.multiply(turn(7 * o + 3 * Math.cos(phase * 2 - 0.8), 7 * c, -14 * late1)); p.headQ.multiply(turn(-5 * o, -6 * c, 12 * Math.sin(phase - 1.4)));
+  }
   for (const i of [0, 1] as Side[]) {
     const fore = i === 0 ? -c : c, late = i === 0 ? -Math.cos(phase - 0.35) : Math.cos(phase - 0.35);   // the arm swings against its own leg, the hand a little after
     if (b.two) {

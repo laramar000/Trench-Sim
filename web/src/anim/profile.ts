@@ -47,6 +47,8 @@ export interface Carriage {
   bend?: [number, number];
   /** How far it leans down to a shorter foe, at most, in degrees (46). */
   stoop?: number;
+  /** It lurches: thrown from leg to leg, its weight coming after it, one step longer in the falling than the other. */
+  lurch?: boolean;
   /** On all fours like a great ape, its forelegs the longer: it rolls from paw to paw, bounds when it runs, rears to strike
    *  and comes down on its belly when it falls, whichever way it is thrown. */
   ape?: boolean;
@@ -139,7 +141,7 @@ const FIGURES: Record<string, Entry> = {
   // The Cult and the Court
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
-  'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 0.85, bulk: 0.1 } },   // (no weapon ever: it claws)
+  'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 1, lurch: true, bulk: 0.1 } },   // (no weapon ever: it claws)
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },
