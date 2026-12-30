@@ -49,6 +49,9 @@ async function main(): Promise<void> {
   let view!: PlayView;
   let chrome: Chrome | undefined;
   const sounds = new Sounds();
+  // ?weather=rain (clear, snow, fog) shows one kind, for the checks.
+  board.forced = (['clear', 'rain', 'snow', 'fog'] as const).find((s) => s === params.get('weather')) ?? null;
+  board.onSky = (sky) => { sounds.sky = sky; document.body.classList.toggle('snowing', sky === 'snow'); };
   let heardSeq = -1, wasMyMove = false, heardTurn = '';
   const baseTitle = document.title;
   let sceneKey = '';
@@ -152,7 +155,7 @@ async function main(): Promise<void> {
     versus = !request.campaign && !!request.computer;
     const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus);
     if (started !== 'ok') return started;
-    board.reset();
+    board.reset(`seed ${seed}`);
     rolls.reset(); errors.reset();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
@@ -174,8 +177,8 @@ async function main(): Promise<void> {
   // ---- online (P8): one seat on a hosted server ----
   let online = false;
   let waitToken = 0;
-  const enterMatch = async (): Promise<void> => {
-    board.reset();
+  const enterMatch = async (code: string): Promise<void> => {
+    board.reset(`code ${code}`);
     rolls.reset(); errors.reset();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
@@ -209,7 +212,7 @@ async function main(): Promise<void> {
       if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); return status.text ?? 'The connection was lost.'; }
       await new Promise((r) => setTimeout(r, 600));
     }
-    await enterMatch();
+    await enterMatch(code);
     return null;
   };
   const leaveOnline = (): void => { waitToken++; online = false; void host.OnlineLeave(); };

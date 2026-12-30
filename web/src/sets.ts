@@ -360,7 +360,7 @@ const area = (s: Site) => s.r.width * s.r.depth;
 const holed = /hole|crater|pit|shell/, rubbled = /rubble|ruin/, wired = /wire/;
 
 export const ROUGHS: TerrainSet[] = [
-  { name: 'shell holes', fits: (t) => named(t, holed, 5, named(t, /rubble|wire/, 0, 1.2)), build: (s) => { torn(s, 'torn', 1.1, 'none'); holes(s, s.theme.name === 'flooded' ? 1 : 0.25); things(s, Math.round(area(s) / 4), ['bones', 'skull', 'wheel', 'crate'], 0.6); } },
+  { name: 'shell holes', fits: (t) => named(t, holed, 5, named(t, /rubble|wire/, 0, 1.2)), build: (s) => { torn(s, 'torn', 1.1, 'none'); holes(s, s.theme.land === 'flooded' || s.theme.sky === 'rain' ? 1 : 0.25); things(s, Math.round(area(s) / 4), ['bones', 'skull', 'wheel', 'crate'], 0.6); } },
   { name: 'drowned holes', fits: (t) => named(t, holed, 3, named(t, /rubble|wire/, 0, 0.8)), build: (s) => { torn(s, 'torn', 0.95, 'none'); holes(s, 1); things(s, Math.round(area(s) / 4), ['duckboard', 'beam_torn', 'shroud', 'skull'], 0.8); } },
   { name: 'rubble', fits: (t) => named(t, rubbled, 6, named(t, /hole|wire/, 0, 1.4)), build: (s) => {
     torn(s, 'rough', 1.2);

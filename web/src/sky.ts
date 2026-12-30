@@ -9,7 +9,7 @@ import { SUN } from './high';
 /** Where the photograph's brightest cloud is, as a fraction across it. */
 const BRIGHT_AT = 0.467;
 
-export interface Sky { environment: THREE.Texture; background: THREE.Texture; /** Grades the sky to look at for another table's haze (theme.ts). */ haze(colour: THREE.Color): void }
+export interface Sky { environment: THREE.Texture; background: THREE.Texture; /** Grades the sky to look at for another table's haze (theme.ts); `even`: 0 for torn cloud, 1 for one grey lid. */ haze(colour: THREE.Color, even: number): void }
 
 export async function photographedSky(renderer: THREE.WebGLRenderer, url: string): Promise<Sky> {
   const reply = await fetch(url);
@@ -50,13 +50,13 @@ export async function photographedSky(renderer: THREE.WebGLRenderer, url: string
   const half = THREE.DataUtils.toHalfFloat, background = new THREE.DataTexture(seen, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
   background.mapping = THREE.EquirectangularReflectionMapping;
   background.magFilter = background.minFilter = THREE.LinearFilter;
-  const haze = (colour: THREE.Color) => {
+  const haze = (colour: THREE.Color, even: number) => {
     const mist = [colour.r, colour.g, colour.b];
     for (let y = 0; y < h; y++) {
       const lat = ((y + 0.5) / h - 0.5) * Math.PI, up = Math.sqrt(Math.max(0, Math.sin(lat))), clear = smooth(lat, 0.01, 0.3);
-      const shade = [0, 1, 2].map((k) => mix(mist[k] * 2.95, [0.13, 0.125, 0.13][k], up) * clear), base = mist.map((m) => m * (1 - clear));
+      const shade = [0, 1, 2].map((k) => mix(mist[k] * 2.95, mix([0.13, 0.125, 0.13][k], mist[k] * 1.7, even), up) * clear), base = mist.map((m) => m * (1 - clear));
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4, dark = clouds[y * w + x];
+        const i = (y * w + x) * 4, dark = mix(clouds[y * w + x], 0.5, even * 0.85);
         for (let k = 0; k < 3; k++) seen[i + k] = half(base[k] + dark * shade[k]);
         seen[i + 3] = 15360;                                       // 1
       }

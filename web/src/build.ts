@@ -5,7 +5,7 @@ import { Site } from './site';
 import { spread } from './spread';
 import { digs, networks, works, FLUSH, type Laid } from './trench';
 import { COLLAPSES, COVERS, LOWS, PARAPETS, PLATFORMS, ROUGHS, SMOKES, TOWERS, WALLS, type TerrainSet } from './sets';
-import { layoutOf, themeOf, type Theme } from './theme';
+import { layoutOf, themeOf, type Sky, type Theme } from './theme';
 import { FLAME, PUFF, particles, points, type Spray } from './effects';
 
 // Dresses a whole table's terrain from the kit (decoration only). Which set a piece gets comes from its id, its shape and
@@ -130,7 +130,7 @@ export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
       group.add(bags);
     }
     for (const c of clouds(choices)) group.add(c);
-    group.traverse((o) => { o.userData.shared = true; });
+    group.traverse((o) => { o.userData.shared = true; if (o !== wet) o.userData.sheen = theme.sheen; });
     built.set(key, kept = { kit, group });
   }
   const entry = kept, copy = entry.group.clone();
@@ -140,8 +140,8 @@ export function dressTable(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
 }
 
 /** For the terrain check: what each piece was built as, how far it reaches out of its place, and a sum of the whole. */
-export function dressReport(kit: Kit, scene: Scene): { theme: string; pieces: { id: string; set: string; out: number; over: number; triangles: number; squashed: number }[]; sum: number } {
-  const theme = themeOf(scene), v = new THREE.Vector3();
+export function dressReport(kit: Kit, scene: Scene, sky: Sky = 'clear'): { theme: string; pieces: { id: string; set: string; out: number; over: number; triangles: number; squashed: number }[]; sum: number } {
+  const theme = themeOf(scene, sky), v = new THREE.Vector3();
   let sum = 0;
   const report = (id: string, parts: Rect[], top: number, build: (laid: Laid) => string, floor: (x: number, z: number) => number = () => top) => {
     const laid = begin(kit, theme), set = build(laid);

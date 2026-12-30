@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { worn } from './noise';
 import { spread } from './spread';
 import { THEMES, type Theme } from './theme';
 
@@ -6,10 +7,26 @@ import { THEMES, type Theme } from './theme';
 // same square-texel density as the rest of the art. Puddles are smooth and dark, so they mirror the sky. Decoration
 // only: nothing here is read by any rule, and a puddle is not terrain.
 
-export interface Mud { map: THREE.Texture; rough: THREE.Texture; normal: THREE.Texture }
+export interface Mud {
+  map: THREE.Texture; rough: THREE.Texture | null; normal: THREE.Texture | null;
+  /** Some places under water, as shares of the picture's width and depth (x, y, x, y...). */
+  pools: number[];
+}
 
 const PER_INCH = 22;
 const made = new Map<string, Mud>();
+
+/** Clods and cracks (client/assets/ground/relief.png, eight inches a side), as heights about 0; without it the mud is only softer. */
+let relief: { data: Float32Array; size: number } | null = null;
+export function setRelief(image: CanvasImageSource & { width: number }): void {
+  if (relief) return;
+  const c = document.createElement('canvas'), size = c.width = c.height = image.width, ctx = c.getContext('2d')!;
+  ctx.drawImage(image, 0, 0);
+  const px = ctx.getImageData(0, 0, size, size).data;
+  relief = { size, data: Float32Array.from({ length: size * size }, (_, i) => px[i * 4] / 255 - 0.5) };
+  for (const old of made.values()) { old.map.dispose(); old.rough?.dispose(); old.normal?.dispose(); }
+  made.clear();
+}
 
 /** Smooth noise 0..1 on a lattice that repeats after `px` x `py` cells, so a tile built from it has no seam. */
 function lattice(roll: () => number, px: number, py: number): (x: number, y: number) => number {
@@ -25,25 +42,28 @@ function lattice(roll: () => number, px: number, py: number): (x: number, y: num
 
 const smooth = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** A mud picture `width` x `depth` inches. With `tile` it repeats without a seam and has no ruts (for the land round the table). */
-export function mud(width: number, depth: number, tile = false, theme: Theme = THEMES.mud): Mud {
-  const key = `${width}x${depth}${tile ? 't' : ''}${theme === THEMES.mud ? '' : ` ${theme.name}`}`;
+/** A mud picture `width` x `depth` inches. With `tile` it repeats without a seam and has no ruts (for the land round the table). `plain`: for
+ *  Classic, coarser and the painting alone, the sky painted into its puddles. */
+export function mud(width: number, depth: number, tile = false, theme: Theme = THEMES.mud, plain = false): Mud {
+  const key = `${width}x${depth}${tile ? 't' : ''}${plain ? 'p' : ''}${theme === THEMES.mud ? '' : ` ${theme.name}`}`;
   const kept = made.get(key);
   if (kept) return kept;
-  if (made.size > 6) { for (const old of made.values()) { old.map.dispose(); old.rough.dispose(); old.normal.dispose(); } made.clear(); }
+  if (made.size > 6) { for (const old of made.values()) { old.map.dispose(); old.rough?.dispose(); old.normal?.dispose(); } made.clear(); }
   const roll = spread(`mud-${key}`);
-  const w = Math.min(1280, Math.round(width * PER_INCH)), h = Math.min(1280, Math.round(depth * PER_INCH));
+  const fine_ = plain ? 14 : PER_INCH, w = Math.min(1280, Math.round(width * fine_)), h = Math.min(1280, Math.round(depth * fine_));
   const height = new Float32Array(w * h), water = new Float32Array(w * h);
   // Noise in inches: cells of the given size, repeating over the whole picture.
   const octave = (cell: number) => {
     const nx = Math.max(1, Math.round(width / cell)), ny = Math.max(1, Math.round(depth / cell)), n = lattice(roll, nx, ny);
     return (x: number, y: number) => n((x / w) * nx, (y / h) * ny);
   };
-  const big = octave(9), mid = octave(3), small = octave(0.8), fine = octave(0.22), pool = octave(5), poolEdge = octave(1.3);
+  const big = octave(9), mid = octave(3), small = octave(0.8), fine = octave(0.22), pool = octave(theme.sky === 'rain' ? 3.2 : 5), poolEdge = octave(theme.sky === 'rain' ? 0.9 : 1.3);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const i = y * w + x;
       height[i] = big(x, y) * 0.34 + mid(x, y) * 0.3 + small(x, y) * 0.24 + fine(x, y) * 0.12;
+      // (Fainter in some patches than in others, and by table inches whatever the picture's own fineness.)
+      if (relief) height[i] += relief.data[Math.floor(y / fine_ * PER_INCH) % relief.size * relief.size + Math.floor(x / fine_ * PER_INCH) % relief.size] * (0.12 + 0.34 * mid(x, y));
     }
   }
   const dent = (cx: number, cy: number, rx: number, ry: number, turn: number, down: number) => {
@@ -116,7 +136,7 @@ export function mud(width: number, depth: number, tile = false, theme: Theme = T
   };
   const tint = octave(6), speck = octave(0.09), lie = octave(4), lieEdge = octave(0.7);
   // Snow, ash or soot lies in drifts: thick in some patches, trodden through in others, never on open water.
-  const fallen = (i: number, x: number, y: number) => theme.cover ? smooth(1 - theme.cover - 0.1, 1 - theme.cover + 0.12, lie(x, y) * 0.5 + lieEdge(x, y) * 0.22 + height[i] * 0.62 - 0.12) * (1 - water[i]) : 0;
+  const fallen = (i: number, x: number, y: number) => theme.cover ? smooth(1 - theme.cover - 0.1, 1 - theme.cover + 0.12, (theme.land === 'snow' ? lie(x, y) * 0.3 + lieEdge(x, y) * 0.34 + speck(x, y) * 0.06 + height[i] * 0.72 - 0.16 : lie(x, y) * 0.5 + lieEdge(x, y) * 0.22 + height[i] * 0.62 - 0.12)) * (1 - water[i]) : 0;
   const map = canvas((i, out, o, x, y) => {
     const v = 0.58 + (height[i] - 0.5) * 0.9 + (speck(x, y) - 0.5) * 0.35, warm = tint(x, y);
     // Three muds (umber, ochre clay, grey silt), mixed by patch, darkened as they get wet, then stepped like a painted picture.
@@ -124,16 +144,20 @@ export function mud(width: number, depth: number, tile = false, theme: Theme = T
     if (stone[i]) { r = r * 0.35 + theme.stone[0] * (0.4 + 0.6 * v); g = g * 0.35 + theme.stone[1] * (0.4 + 0.6 * v); b = b * 0.35 + theme.stone[2] * (0.4 + 0.6 * v); }
     const damp = smooth(0.55, 0.3, height[i]) * 0.3 + water[i] * 0.55;
     r *= 1 - damp; g *= 1 - damp; b *= 1 - damp * 0.9;
-    if (water[i] > 0) { r += (theme.water[0] - r) * water[i] * 0.6; g += (theme.water[1] - g) * water[i] * 0.6; b += (theme.water[2] - b) * water[i] * 0.6; }
-    const cover = fallen(i, x, y), lay = 0.8 + 0.4 * v;
+    if (water[i] > 0 && plain) { const lit = smooth(0.35, 0.75, tint(x, y * 2.5) * 0.6 + poolEdge(x, y) * 0.4) * 62, to = water[i] * 0.85; r += (theme.water[0] + lit - r) * to; g += (theme.water[1] + lit * 1.04 - g) * to; b += (theme.water[2] + lit * 1.08 - b) * to; }
+    else if (water[i] > 0) { r += (theme.water[0] - r) * water[i] * 0.6; g += (theme.water[1] - g) * water[i] * 0.6; b += (theme.water[2] - b) * water[i] * 0.6; }
+    const cover = fallen(i, x, y), lay = theme.land === 'snow' ? 0.5 + 0.86 * v : 0.8 + 0.4 * v;
     if (cover > 0) { r += (theme.fall[0] * lay - r) * cover; g += (theme.fall[1] * lay - g) * cover; b += (theme.fall[2] * lay - b) * cover; }
     const step = (c: number) => Math.round(c / 7) * 7;
     out[o] = step(r); out[o + 1] = step(g); out[o + 2] = step(b);
   });
   map.colorSpace = THREE.SRGBColorSpace;
   map.magFilter = THREE.NearestFilter;
+  const pools: number[] = [], seek = spread(`pools-${key}`);
+  for (let k = 0; k < 6000 && pools.length < 600; k++) { const x = Math.floor(seek() * w), y = Math.floor(seek() * h); if (water[y * w + x] > 0.9) pools.push(x / w, y / h); }
+  if (plain) { const out = { map, rough: null, normal: null, pools }; made.set(key, out); return out; }
   const rough = canvas((i, out, o, x, y) => {
-    const dry = 0.93 - smooth(0.55, 0.3, height[i]) * 0.35 + (speck(x, y) - 0.5) * 0.12;
+    const dry = 0.93 - theme.sheen * 0.75 - smooth(0.55, 0.3, height[i]) * 0.35 + (speck(x, y) - 0.5) * 0.12;
     out[o] = out[o + 1] = out[o + 2] = 255 * (dry + (Math.max(0.05, theme.gloss) - dry) * water[i]);
   });
   const level = (x: number, y: number) => { const i = ((y + h) % h) * w + ((x + w) % w); return height[i] * (1 - water[i]) + 0.4 * water[i]; };
@@ -141,11 +165,14 @@ export function mud(width: number, depth: number, tile = false, theme: Theme = T
     const n = new THREE.Vector3((level(x - 1, y) - level(x + 1, y)) * 5, (level(x, y + 1) - level(x, y - 1)) * 5, 1).normalize();
     out[o] = (n.x * 0.5 + 0.5) * 255; out[o + 1] = (n.y * 0.5 + 0.5) * 255; out[o + 2] = (n.z * 0.5 + 0.5) * 255;
   });
-  const out = { map, rough, normal };
+  const out = { map, rough, normal, pools };
   made.set(key, out);
   return out;
 }
 
-export function mudMaterial(m: Mud, shade = 1): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ map: m.map, roughnessMap: m.rough, normalMap: m.normal, roughness: 1, metalness: 0, color: new THREE.Color(shade, shade, shade), side: THREE.DoubleSide });
+/** For High; varied by place on the table as well, so a tile laid many times is not seen to repeat. */
+export function mudMaterial(m: Mud, shade = 1, much = 1): THREE.MeshStandardMaterial {
+  const made = new THREE.MeshStandardMaterial({ map: m.map, roughnessMap: m.rough, normalMap: m.normal, roughness: 1, metalness: 0, color: new THREE.Color(shade, shade, shade), side: THREE.DoubleSide });
+  worn(made, much);
+  return made;
 }

@@ -35,6 +35,8 @@ export class Animator {
   level: (x: number, y: number) => number = () => 0;
   /** Where that jumps (the sides of its trenches). Set with it. */
   brinks: readonly Brink[] = [];
+  /** Told of every foot set down on a walk (x, height, z, the way it points, how tall the figure is): prints and splashes. */
+  onStep: (x: number, y: number, z: number, yaw: number, tall: number) => void = () => {};
   private breathing = false;
   private turnOf = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */

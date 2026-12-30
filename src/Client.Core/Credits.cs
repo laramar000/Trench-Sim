@@ -16,7 +16,7 @@ public static class Credits
             + "describe this fan project, and no claim to them is made. Trenches is not for sale. Please support the official game."),
         ("Figures", "Built on the MakeHuman base body by the MakeHuman team (CC0-1.0); pose, equipment and textures by the Trench Sim project."),
         ("Font", "Pirata One by Rodrigo Fuenzalida and Nicolas Massi, under the SIL Open Font License 1.1 (OFL-1.1). The licence is in assets/ui/PirataOne-OFL.txt."),
-        ("Ground, terrain and effects", "Original textures and models made for this project by the Trench Sim project."),
+        ("Ground, terrain and effects", "Original textures and models made for this project by the Trench Sim project; the mud's relief from a picture by Rob Tuytel, Poly Haven (CC0-1.0)."),
         ("Engine", "Godot Engine (MIT licence), by Juan Linietsky, Ariel Manzur and the Godot Engine contributors."),
         ("Runtime", ".NET (MIT licence), by the .NET Foundation and contributors."),
     ];

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { Grade } from './theme';
+import { worn } from './noise';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 // "High" graphics (docs/rendering.md): image-based lighting from a photographed sky (sky.ts; the generated one until it loads), physically based materials
@@ -173,12 +175,14 @@ export function upgrade(group: THREE.Object3D): void {
     // The phone tier has no linear-light passes, so flat marks (rings, zones) keep their own colour as in Classic.
     if (phoneTier && old instanceof THREE.MeshBasicMaterial) old.toneMapped = false;
     // Light adds up differently in High, so a faint flat tint would glare: hold it to the Classic strength.
-    if (!phoneTier && old instanceof THREE.MeshBasicMaterial && old.transparent && old.opacity <= 0.2 && !old.userData.dimmed) { old.opacity *= 0.4; old.userData.dimmed = true; }
+    if (!phoneTier && old instanceof THREE.MeshBasicMaterial && old.transparent && old.opacity <= 0.31 && !old.userData.dimmed) { old.opacity *= 0.4; old.userData.dimmed = true; }
     if (old instanceof THREE.MeshLambertMaterial) {
       // A see-through wash (a zone, a cloud) is a mark, not a surface: it stays flat and takes no light.
       if (old.transparent) { o.material = new THREE.MeshBasicMaterial({ map: old.map, color: old.color.clone().multiplyScalar(phoneTier ? 0.85 : 0.55), transparent: true, opacity: old.opacity * (phoneTier ? 1 : 0.85), side: old.side, depthWrite: old.depthWrite }); return; }
       if (!old.map) boxUv(o.geometry);
       o.material = standard(old.map, old);
+      if (o.userData.worn) worn(o.material as THREE.MeshStandardMaterial, o.userData.worn);
+      if (o.userData.sheen) (o.material as THREE.MeshStandardMaterial).roughness *= 1 - o.userData.sheen;   // rained on
     }
     const now = o.material as THREE.MeshStandardMaterial;
     if (now.isMeshStandardMaterial) {
@@ -187,6 +191,27 @@ export function upgrade(group: THREE.Object3D): void {
     }
   });
 }
+
+// ---- the air ----
+
+// High's haze (the FogExp2 one; Classic's stays plain). The air takes on the sky's shade with distance, cooler in the middle
+// distance, and lies thicker near the ground. The low layer begins past the table (at 0.55 of the haze's own reach, which
+// board.ts keeps beyond the table's far edge however far back the camera stands), the same whichever side it is seen from.
+const chunk = THREE.ShaderChunk as Record<string, string>, air = (name: string, find: string, put: string) => {
+  if (!chunk[name].includes(find)) throw new Error(`three.js changed ${name}`);
+  chunk[name] = chunk[name].replace(find, put);
+};
+air('fog_pars_vertex', 'varying float vFogDepth;', 'varying float vFogDepth; varying float vFogHigh;');
+air('fog_vertex', 'vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z; vFogHigh = cameraPosition.y + ( mvPosition.xyz * mat3( viewMatrix ) ).y;');
+air('fog_pars_fragment', 'varying float vFogDepth;', 'varying float vFogDepth; varying float vFogHigh;');
+air('fog_fragment', 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );', `
+  vec3 fogShade = fogColor;
+  #ifdef FOG_EXP2
+    float fogFar1 = fogDensity * vFogDepth;
+    fogFactor = 1.0 - ( 1.0 - fogFactor ) * ( 1.0 - 0.5 * exp( - max( vFogHigh, 0.0 ) / 3.0 ) * smoothstep( 0.55, 1.1, fogFar1 ) );
+    fogShade *= mix( vec3( 0.82, 0.93, 1.1 ), vec3( 1.0 ), smoothstep( 0.4, 1.3, fogFar1 ) );
+  #endif
+  gl_FragColor.rgb = mix( gl_FragColor.rgb, fogShade, fogFactor );`);
 
 // ---- the frame ----
 
@@ -282,15 +307,43 @@ void main() {
   gl_FragColor = vec4(mix(sharp, texture2D(softTex, vUv).rgb, smoothstep(0.02, 0.3, coc(vUv)) * amount), 1.0);
 }`;
 
+// The grade, in screen colours: earth, stone and cloth drained and tinted; what is plainly red, blue, gold or burning (team
+// rings, zones, marks, blood, brass) is told apart by how far one channel stands off the others, and keeps its colour.
+const graded = (name: string) => /* glsl */ `
+vec3 ${name}(vec3 c, float mute, vec3 dark, vec3 light) {
+  float top = max(max(c.r, c.g), max(c.b, 0.04)), l = dot(c, vec3(0.3, 0.59, 0.11));
+  float red = smoothstep(0.28, 0.48, (c.r - max(c.g, c.b)) / top), blue = smoothstep(0.08, 0.26, (c.b - c.r) / top), gold = smoothstep(0.5, 0.68, (c.g - c.b) / top);
+  float own = max(max(red, blue), gold);
+  vec3 plain = mix(c, vec3(l), mute) * mix(dark, light, smoothstep(0.04, 0.5, l));
+  vec3 kept = c * mix(vec3(1.0), vec3(1.02, 0.9, 0.9), red) * mix(vec3(1.0), vec3(0.99, 0.97, 1.0), gold);
+  return mix(plain, kept, own);
+}`;
 const finish = /* glsl */ `
-uniform sampler2D colourTex; uniform float frame; varying vec2 vUv;
+uniform sampler2D colourTex; uniform float frame; uniform float on; uniform float mute; uniform vec3 dark; uniform vec3 light; uniform float corner; varying vec2 vUv;
+${graded('film')}
 void main() {
   vec3 c = texture2D(colourTex, vUv).rgb;
-  c *= 1.0 - 0.28 * smoothstep(0.35, 0.95, length(vUv - 0.5) * 1.25);
-  gl_FragColor = vec4(c, 1.0);
+  gl_FragColor = vec4(c * (1.0 - 0.28 * smoothstep(0.35, 0.95, length(vUv - 0.5) * 1.25) * (1.0 - on)), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
-  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + frame, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 96.0;
+  vec3 g = film(gl_FragColor.rgb, mute, dark, light);
+  g = mix(g, g * g * (3.0 - 2.0 * g), 0.14);
+  vec2 off = vUv - 0.5;
+  g *= 1.0 - corner * smoothstep(0.36, 0.86, length(off * vec2(1.05, 1.15)));
+  // Film grain: strongest in the middle tones, a dozen pictures a second.
+  float grain = fract(sin(dot(floor(gl_FragCoord.xy / 1.5) + floor(frame / 5.0) * 17.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5, l = dot(g, vec3(0.3, 0.59, 0.11));
+  g += grain * 0.034 * (0.35 + 2.6 * l * (1.0 - l));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, g, on) + (fract(sin(dot(gl_FragCoord.xy + frame, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 96.0;
+}`;
+// A phone draws straight to the screen: the same grade is part of the tone curve there (one middling setting for every sky), and
+// the dark corners are laid over.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `${graded('graded')}
+vec3 CustomToneMapping( vec3 color ) { vec3 c = graded(sqrt(ACESFilmicToneMapping(color)), 0.35, vec3(0.94, 0.96, 0.99), vec3(1.05, 1.03, 0.97)); return c * c; }`);
+const corners = /* glsl */ `
+uniform float corner; varying vec2 vUv;
+void main() {
+  float grain = fract(sin(dot(floor(gl_FragCoord.xy / 2.0), vec2(12.9898, 78.233))) * 43758.5453);
+  gl_FragColor = vec4(0.02, 0.018, 0.016, corner * smoothstep(0.36, 0.86, length((vUv - 0.5) * vec2(1.05, 1.15))) + 0.05 * grain);
 }`;
 
 // Where each point of the picture was a frame ago. Skinned figures use their pose now with their place then.
@@ -340,7 +393,8 @@ export class Pipeline {
   focus: number | null = null;
   /** Set by the measuring script only: called after each pass, so each one can be timed. */
   mark: ((pass: string) => void) | null = null;
-  private readonly finish = pass(finish, { colourTex: { value: null }, frame: { value: 0 } }, true);
+  private readonly finish = pass(finish, { colourTex: { value: null }, frame: { value: 0 }, on: { value: 0 }, mute: { value: 0 }, dark: { value: new THREE.Vector3(1, 1, 1) }, light: { value: new THREE.Vector3(1, 1, 1) }, corner: { value: 0 } }, true);
+  private readonly corners = pass(corners, { corner: { value: 0 } });
   private readonly motion = new THREE.ShaderMaterial({
     vertexShader: velocityVertex, fragmentShader: velocityFragment, side: THREE.DoubleSide,
     uniforms: { previousModel: { value: new THREE.Matrix4() }, previousViewProjection: { value: new THREE.Matrix4() }, viewProjection: { value: new THREE.Matrix4() } },
@@ -352,7 +406,19 @@ export class Pipeline {
   private fresh = true;
   private cleared = false;
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {}
+  /** Left out of the movement picture (what falls and drifts has none worth following). */
+  veil: THREE.Object3D | null = null;
+
+  constructor(private readonly renderer: THREE.WebGLRenderer) { this.corners.transparent = true; }
+
+  /** The colour grade to finish with; null for none (high contrast). */
+  set grade(g: Grade | null) {
+    const u = this.finish.uniforms;
+    u.on.value = g ? 1 : 0;
+    u.corner.value = this.corners.uniforms.corner.value = g?.corner ?? 0;
+    if (!g) return;
+    u.mute.value = g.mute; u.dark.value.set(...g.dark); u.light.value.set(...g.light);
+  }
 
   resize(): void {
     if (phoneTier) { this.fresh = true; return; }   // nothing is drawn off screen
@@ -427,6 +493,8 @@ export class Pipeline {
     this.motion.uniforms.viewProjection.value.copy(steady);
     this.motion.uniforms.previousViewProjection.value.copy(this.previous);
     const background = scene.background, clear = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha();
+    const veiled = this.veil?.visible ?? false;
+    if (this.veil) this.veil.visible = false;
     scene.background = null;
     scene.overrideMaterial = this.motion;
     r.setClearColor(0x000000, 1);
@@ -435,6 +503,7 @@ export class Pipeline {
     r.setClearColor(clear, alpha);
     scene.overrideMaterial = null;
     scene.background = background;
+    if (this.veil) this.veil.visible = veiled;
     scene.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const kept = this.before.get(o);
@@ -450,6 +519,12 @@ export class Pipeline {
       if (this.fresh || moving) r.shadowMap.needsUpdate = true;
       r.setRenderTarget(null);
       r.render(scene, camera);
+      if (this.corners.uniforms.corner.value > 0) {
+        const clears = r.autoClear;
+        r.autoClear = false;
+        this.run(this.corners, null);
+        r.autoClear = clears;
+      }
       this.mark?.('scene and shadows');
       this.fresh = false;
       return;
