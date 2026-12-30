@@ -139,6 +139,7 @@ const FIGURES: Record<string, Entry> = {
   // The Cult and the Court
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
+  'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 0.85, bulk: 0.1 } },   // (no weapon ever: it claws)
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },

@@ -365,6 +365,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
+- The Cult's Plague Thrall (2026-12-30, class A, 25 mm, 14,374 triangles, drawn 1.2"; not yet approved) is `figures_cult_plague_thrall.py`, on the
+  owner's references, cues only: a stooped, swollen dead man, his belly burst and his bowels out, a pitted growth over the left shoulder, a bald head
+  thrust out before it with one great fly's eye and a fallen jaw, one arm swollen and one starved, a grave rope. The seat colour is his torn winding
+  sheet, over the right shoulder and round the loins. His flesh is a `Field` as the Lion's; the pits, wound and mouth are cut out of it, and the sheet is
+  bound to the flesh under it (`RIG_SKIN` names `Accent` too). The head is the palest part and the growth darker, so that the head is seen from above.
+  He has no weapon in the lists, so no line in `loadout.ts`: he claws. One figure for all of them: the page has no variants.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
