@@ -23,7 +23,9 @@ export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): s
     <div class="budget ${r.check.length ? 'over' : ''}"><span data-id="total">${esc(r.total.replace(/ · legal$/, ''))}</span><i><b style="width:${spent}%"></b></i></div>
     <button data-do="save" class="primary">Save</button></header>`;
 
-  const recruit = r.entries.map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');
+  // Mercenaries are hired with Glory and are not the list's own units, so they stand apart, after them.
+  const hired = (mercenary: boolean) => r.entries.filter((e) => e.mercenary === mercenary).map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');
+  const apart = (body: string, open: string, close: string) => (body ? `<div data-id="mercenaries"><h4 class="merc">Mercenaries</h4>${open}${body}${close}</div>` : '');
 
   const item = (label: string, cost: string, attrs: string, on: boolean) => `<button class="line ${on ? 'on' : ''}" ${attrs}><span>${esc(label)}</span><em>${esc(short(cost))}</em></button>`;
   // A collapsing section; the page remembers which are open while it redraws.
@@ -46,10 +48,10 @@ export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): s
   const files = saved.length ? `<h4>Saved</h4>${saved.map((n) => `<div class="saved"><button class="line" data-do="load" data-name="${esc(n)}"><span>${esc(n)}</span></button><button class="x" data-do="delete" data-name="${esc(n)}" title="Delete">×</button></div>`).join('')}` : '';
   const rules = r.rules.length ? `<details><summary>List rules</summary>${r.rules.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '';
 
-  const cards = r.models.map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}">${nicheSvg(m.unit, m.arms)}<b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
+  const cards = (mercenary: boolean) => r.models.filter((m) => m.mercenary === mercenary).map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}">${nicheSvg(m.unit, m.arms)}<b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
   return `<div class="rb">${header}<main>
-    <section><h4>Recruit</h4>${recruit}${rules}${files}</section>
-    <section class="hero-col">${notes}<div class="cards">${cards}</div></section>
+    <section><h4>Recruit</h4>${hired(false)}${apart(hired(true), '', '')}${rules}${files}</section>
+    <section class="hero-col">${notes}<div class="cards">${cards(false)}</div>${apart(cards(true), '<div class="cards">', '</div>')}</section>
     <section>${r.selected < 0 ? '' : `<h4>${esc(r.models[r.selected]?.unit)}</h4>${kit}`}</section>
   </main></div>`;
 }

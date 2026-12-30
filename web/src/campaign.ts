@@ -10,7 +10,7 @@ import { saveCampaign, savedCampaigns, savedRosters } from './store';
 interface Mark { name: string; rule: string }
 interface Choice { id: string; name: string }
 interface Piece { index: number; name: string; rules: string; sells: string; found: boolean; store: boolean }
-interface Offer { id: string; name: string; cost: string; rules: string; category: string; problem: string | null }
+interface Offer { id: string; name: string; cost: string; rules: string; category: string; problem: string | null; mercenary: boolean }
 interface Upgrade { id: string; name: string; cost: string; rules: string; bought: boolean; locked: boolean; problem: string | null }
 interface Open { name: string; kit: Piece[]; included: string[]; arsenal: Piece[]; shop: Offer[]; upgrades: Upgrade[]; retire: string }
 interface Model {
@@ -129,7 +129,8 @@ export class CampaignScreen {
     const news = s.news.length ? `<ul class="news">${s.news.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : '';
     const force = over ? '' : `<p class="force ${s.step === 'camp' && s.problem ? 'over' : ''}"><span>Force ${s.forceDucats} / ${s.threshold} ducats · ${s.forceModels} / ${s.strength} models</span>${s.step === 'camp' && s.problem ? `<b>${esc(s.problem)}</b>` : ''}</p>`;
     const arsenal = s.arsenal.length ? this.section(`${i}-arsenal`, 'Arsenal', s.arsenal.map((p) => this.line(p.name, p.sells && s.step === 'camp' ? `Sell ${short(p.sells)}` : p.found ? 'Found' : '', { c: 'act', does: 'sell', side: i, index: p.index }, p.rules, !p.sells || s.step !== 'camp'))) : '';
-    const hire = s.hires.length ? this.section(`${i}-hire`, 'Hire', s.hires.map((h) => this.line(h.name, short(h.cost), { c: 'act', does: 'hire', side: i, id: h.id }, '', !!h.problem))) : '';
+    const offers = (title: string, id: string, list: Side['hires']) => (list.length ? this.section(`${i}-${id}`, title, list.map((h) => this.line(h.name, short(h.cost), { c: 'act', does: 'hire', side: i, id: h.id }, '', !!h.problem))) : '');
+    const hire = offers('Hire', 'hire', s.hires.filter((h) => !h.mercenary)) + offers('Mercenaries', 'mercenaries', s.hires.filter((h) => h.mercenary));
     return `<section data-side="${i}" data-step="${s.step}"><h3 class="${i ? 'two' : 'one'}">${esc(s.name)}</h3>
       <p class="purse"><b>${plural(s.ducats, 'ducat')}</b> · <b>${s.glory} Glory</b>${s.reinforcing ? ' · for recruits only' : ''}</p>
       ${news}${this.step(s, i)}${force}${s.models.map((m) => this.model(m, i, s.step)).join('')}${arsenal}${hire}</section>`;

@@ -9,7 +9,11 @@ public sealed class RosterBuilder
 {
     public sealed record FactionChoice(string Id, string Name);
 
-    public sealed record EntryRow(string Id, string Name, string CostText, string LimitText);
+    public sealed record EntryRow(string Id, string Name, string CostText, string LimitText)
+    {
+        // A MERCENARY is hired with Glory, apart from the list's own units, so the page lists it on its own.
+        public bool Mercenary { get; init; }
+    }
 
     public sealed record AbilityRow(string Name, string Summary);
 
@@ -17,6 +21,8 @@ public sealed class RosterBuilder
     {
 
         public string Unit { get; init; } = "";
+
+        public bool Mercenary { get; init; }
     }
 
     public sealed record KitRow(string Id, string Name, string Category, string CostText, string Rules);
@@ -140,7 +146,7 @@ public sealed class RosterBuilder
         Selected = -1;
     }
 
-    public IReadOnlyList<EntryRow> Entries => Shown.Models.Select(e => new EntryRow(e.Id, e.Name, CostText(e.Cost), LimitText(e))).ToList();
+    public IReadOnlyList<EntryRow> Entries => Shown.Models.Select(e => new EntryRow(e.Id, e.Name, CostText(e.Cost), LimitText(e)) { Mercenary = CampaignTables.IsMercenary(e) }).ToList();
 
     private static string LimitText(ModelEntry e) => (e.Min, e.Max) switch
     {
@@ -183,11 +189,14 @@ public sealed class RosterBuilder
     private ModelEntry EntryOf(RosterModel m) => Shown.Models.First(e => e.Id == m.Entry);
 
     // What one model costs with its kit and upgrades, as the validator prices them (null when a piece has no cost yet).
-    private int? CostOf(RosterModel m)
+    private (int Ducats, int Glory)? CostOf(RosterModel m)
     {
         var check = RosterValidator.Check(Roster with { Models = [m], BudgetDucats = int.MaxValue, BudgetGlory = int.MaxValue }, Faction, _catalogue);
-        return check.Problems.Any(p => p.Contains("no verified cost", StringComparison.Ordinal)) ? null : check.Ducats;
+        return check.Problems.Any(p => p.Contains("no verified cost", StringComparison.Ordinal)) ? null : (check.Ducats, check.Glory);
     }
+
+    private static string PriceText((int Ducats, int Glory)? cost) => cost is not var (ducats, glory) ? "cost not verified" :
+        glory == 0 ? $"{ducats} ducats" : ducats == 0 ? $"{glory} Glory" : $"{ducats} ducats + {glory} Glory";
 
     // What the page shows on a model besides its row (kept out of ModelRow, whose rows compare by value).
     public IReadOnlyList<string> KitNamesOf(int index) => [.. _models[index].Kit.Select(KitName)];
@@ -200,7 +209,7 @@ public sealed class RosterBuilder
     {
         var cost = CostOf(m);
         var kit = m.Kit.Count == 0 ? "" : ": " + string.Join(", ", m.Kit.Select(KitName));
-        return new ModelRow(i, $"{i + 1}. {EntryOf(m).Name}{kit}", cost is null ? "cost not verified" : $"{cost} ducats") { Unit = EntryOf(m).Name };
+        return new ModelRow(i, $"{i + 1}. {EntryOf(m).Name}{kit}", PriceText(cost)) { Unit = EntryOf(m).Name, Mercenary = CampaignTables.IsMercenary(EntryOf(m)) };
     }).ToList();
 
     // The battlekit the selected model may be offered, with its price for that model (the model's own price first).

@@ -68,6 +68,13 @@ try {
   const text = await page.textContent('#menu');
   check('the builder shows the model, its kit and a total', text.includes('Lieutenant') && /ducats/.test(await page.textContent('[data-id=total]')), await page.textContent('[data-id=total]'));
   check('the check says the roster is ready for a match', (await page.textContent('[data-id=check]')).includes('ready'), (await page.textContent('[data-id=check]')).slice(0, 120));
+  // Mercenaries stand apart, after the list's own units, in the recruit list and in the warband, priced in Glory.
+  const apart = page.locator('#menu [data-id=mercenaries]');
+  check('mercenaries are listed in their own section, in Glory', (await apart.count()) === 1 && (await apart.locator('[data-do=add][data-id=observer]').count()) === 1 && (await apart.locator('[data-do=add][data-id=lieutenant]').count()) === 0 && /Glory/.test(await apart.textContent()));
+  await click('[data-do=add][data-id=observer]');
+  check('a hired mercenary stands in its own part of the warband', (await apart.count()) === 2 && /3 Glory/.test(await apart.nth(1).locator('.card em').textContent()) && /3 of 0 Glory/.test(await page.textContent('[data-id=total]')), await page.textContent('[data-id=total]'));
+  await click('[data-do=remove][data-index="1"]');
+  await click('[data-do=select][data-index="0"]');
   await click('[data-do=save]');
   check('saving says so', (await page.textContent('[data-id=roster-note]')).includes('Saved as Iron Line'));
   await click('[data-do=go-home]');
