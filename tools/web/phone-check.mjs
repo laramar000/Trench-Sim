@@ -39,7 +39,6 @@ try {
   for (const shape of [{ name: 'portrait 390x844', width: 390, height: 844 }, { name: 'landscape 844x390', width: 844, height: 390 }]) {
     const ctx = await browser.newContext({ viewport: { width: shape.width, height: shape.height }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
-    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide: menu-check covers it
     const problems = [];
     page.on('pageerror', (e) => problems.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') problems.push(m.text()); });
@@ -49,12 +48,11 @@ try {
     await page.waitForTimeout(400);
     const menu = await page.evaluate(measure);
     check(`${shape.name}: the menu does not scroll sideways`, menu.scrollW <= menu.W + 1, `scrollWidth ${menu.scrollW} of ${menu.W}`);
-    for (const [go, name] of [['go-play', 'Play'], ['go-online', 'Online'], ['go-connect', 'Connect'], ['go-roster', 'roster builder']]) {
+    for (const [go, name] of [['go-play', 'Play'], ['online', 'Online'], ['go-roster', 'roster builder'], ['go-campaign', 'Campaign'], ['go-settings', 'Settings']]) {
       await page.goto(`http://localhost:${port}/`);
       await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-      if (go === 'go-online' || go === 'go-connect') await page.click('[data-do=go-play]');
-      if (go === 'go-connect') await page.click('[data-do=go-online]');
-      await page.click(`[data-do=${go}]`, { timeout: 15000 });
+      if (go === 'online') await page.click('[data-do=go-play]');
+      await page.click(go === 'online' ? '[data-do=against][data-id=online]' : `[data-do=${go}]`, { timeout: 15000 });
       await page.waitForTimeout(500);
       const pm = await page.evaluate(() => { const m = document.getElementById('menu'); const bad = [...m.querySelectorAll('button, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > window.innerWidth + 1 || r.left < -1); }).map((e) => e.dataset.do || e.dataset.field || e.tagName); return { sw: m.scrollWidth, W: window.innerWidth, bad }; });
       check(`${shape.name}: the ${name} page fits the width`, pm.sw <= pm.W + 1 && pm.bad.length === 0, `scrollWidth ${pm.sw} of ${pm.W}; off: ${pm.bad.slice(0, 5).join(', ')}`);
@@ -137,7 +135,7 @@ try {
     const mx = shape.width / 2, my = shape.height * 0.45, r = 45;
     // The action bar stands beside a model, wherever that is: a finger on it would be a press, not a gesture on the table.
     const aside = await page.addStyleTag({ content: '#bar, #combat, #card, #rolls { display: none !important; }' });
-    await page.click('#ic-fit'); await page.waitForTimeout(300);
+    await page.click('#menubtn'); await page.click('#menubody [data-go="fit"]'); await page.waitForTimeout(300);
     const before = await eye();
     await fingers((k) => { const a = k * Math.PI / 2; return [[mx - r * Math.cos(a), my - r * Math.sin(a)], [mx + r * Math.cos(a), my + r * Math.sin(a)]]; });
     const twisted = await eye();

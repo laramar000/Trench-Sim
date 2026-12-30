@@ -5,7 +5,7 @@ Every art file under `client/assets/` is listed here. `AssetManifestTests` fail 
 Rules:
 - **Accepted licences:**
   - `CC0-1.0`;
-  - `CC-BY-4.0`, with credit given here and in the game's credits;
+  - `CC-BY-4.0`, with credit given here and in the web page's `licences.txt` (`web/licences.txt`);
   - `OFL-1.1`, for fonts;
   - `Original`, for work made for this project.
 - **Not accepted:**

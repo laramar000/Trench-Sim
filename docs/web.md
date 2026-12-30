@@ -67,18 +67,20 @@ Still open: asset size (P6: figures load only when a model needs them, but the f
 
 ## P3 interaction and rules UI (2026-12-18)
 - **Where the rules UI lives:** `src/Client.Core/PlayScreen.cs` wraps `HotSeat`/`Interaction` (no drawing) and ports the Godot `BoardView` click, key and action-bar rules: modes (L M D R S C X H B I V Y Z W), Combat menu digits, decision hints, mine laying, scatter points, raid clicks, Esc/right-click, Tab seat switch, 1.5 s turn banner. `PlayScreen.View()` is a JSON-friendly `PlayView` (bar, combat menu, hints, preview with path/rays/target verdicts, mines, last 60 log lines with dice faces). `WebGame.ActAsync(json)` takes the page's actions (`bar hint combat click hover right key cancel confirm undo mine select switch tick`), settles the in-page server and returns the view; Host exports `PlayView()`/`PlayAct()`.
-- **The page:** `web/src/ui.ts` (DOM panels: strip, action bar, combat menu, decision card, mines card, info, feedback, "Also possible", unit card, log with dice squares, end overlay with Play again), `web/src/overlay.ts` (preview path, charge path, waypoints, reach ring, target rings, sight rays, mines), `web/src/main.ts` (serialized action queue; left click = act, right click = cancel, hover = preview; the camera pans with the left mouse only when dragging, rotates with the right, zooms with the wheel; on touch one finger pans, two fingers pinch, twist to turn and drag up or down to tilt. Fit and Reset view both return to the first angle. What of the land round the table stands on the camera's side and above 3" is not drawn (`board.ts` `clearSight`)).
+- **The page:** `web/src/ui.ts` (DOM panels: strip, action bar, combat menu, decision card, mines card, info, feedback, "Also possible", unit card, log with dice squares, end overlay with Play again), `web/src/overlay.ts` (preview path, charge path, waypoints, reach ring, target rings, sight rays, mines), `web/src/main.ts` (serialized action queue; left click = act, right click = cancel, hover = preview; the camera pans with the left mouse only when dragging, orbits with the right, zooms with the wheel; on touch one finger pans, two fingers pinch, twist to turn and drag up or down to tilt. Fit and Reset view both return to the first angle. What of the land round the table stands on the camera's side and above 3" is not drawn (`board.ts` `clearSight`)).
 - **Split move (U236):** Move, Dash and Retreat have a "Split move" switch on the action bar (`Interaction.InLegs`). Off, one click on a legal spot sends the move, as ever. On, each click or tap fixes a leg (solid; the one the pointer offers is dashed), the ring shows what is left from the last corner, "Undo leg" (Backspace) takes one back, and "Move here" (Space, or a click on the last corner) sends the legs fixed, never where the pointer is. A leg that cannot be walked is refused with the reason and the others stay. Shift+click fixes a leg without the switch; the next plain click then sends. Nothing new goes over the wire: `MoveModel`, `DashModel` and `RetreatModel` always carried a path. Check: `node tools/web/split-check.mjs <publish-dir>`.
 - **Tests:** `tests/Client.Tests/PlayScreenTests.cs` plays a whole match in four scenarios through PlayScreen actions alone (deployment, Move/Dash, Combat menu, End activation). `tools/web/host-smoke.mjs` (play view and a click that places a model), `tools/web/page-check.mjs` (real mouse: zone, placement of every model, choose a unit, Move preview, move; Trench Warfare lays mines through the card).
 - **Not in P3 (later phases):** menus and roster builder (P4), animation (P5), asset size (P6). Hot-seat only; the page cannot yet pick a scenario or rosters except by `?scenario=`.
 
 ## P4 menus and the roster builder (2026-12-18)
-- **Screens** (`web/src/menu.ts`, plain DOM; the page opens on the menu unless the link has `?scenario=`): main menu (Play, Build Your Own Roster, Credits), Play (Size and Game, then map, from `ContentNames`/`MapChoices`; only the mixed "melee" setups are offered; Size is hidden when saved rosters supply the models; "Seat One/Two plays": the practice warband or a saved roster; one roster only is refused in words; each chosen roster is checked with `RosterMatch.PrepareText` before the match), Build Your Own Roster, Credits (`Credits.Entries`). A Menu button in the match returns to the main menu. Online is a note for now (P8).
+- **Screens** (`web/src/menu.ts`, plain DOM; the page opens on the menu unless the link has `?scenario=`): main menu (Play, Campaign, Rosters, Settings), Play (against the Computer, on the Same screen or Online; Size and Game, then map, from `ContentNames`/`MapChoices`; only the mixed "melee" setups are offered; Size is hidden when saved rosters supply the models; each seat the practice warband or a saved roster; one roster only is refused in words; each chosen roster is checked with `RosterMatch.PrepareText` before the match), Rosters, Settings (with the fan project notice, `Credits.ShortNotice`, and a link to `licences.txt`). Leave the match in the match's Menu returns to the main menu.
+- **For developers:** `?dev` (or `?auto=1`) shows the developer screen (every scenario, the saved seat, the version), the server's address on Play Online, the graphics cost measure, the rules in this build (F1) and auto-play. None of it shows otherwise.
+- **Licences:** `web/licences.txt` (three.js, .NET, the fonts, the art) is copied beside the page by `scripts/prepare.mjs`; `CreditsTests` holds it to `ASSETS.md` and to the fonts shipped.
 - **Roster builder logic:** `src/Client.Core/RosterPage.cs` wraps `RosterBuilder` like `PlayScreen` wraps the match (`View()` for the page, `Act(...)`: faction, variant, name, add, remove, select, kit, unkit, upgrade, ammo, clear, load). `RosterBuilder.LoadText` and `RosterMatch.PrepareText` read a roster from its text (files stay for Godot). The faction rules, prices, checks and "For a match" lines are the engine's; the page draws them.
 - **Saved rosters** live in the browser (`web/src/store.ts`: localStorage, kept as each roster's file text, with an in-memory fallback when storage is refused); the last Play choices too. A saved roster loads back into the builder and plays in a match.
 - **Roster hot-seat in the page:** `HotSeat.StartWithRostersAsync` (Seat One creates with its roster, Seat Two joins with its own; the server checks both: the online path of roster stage 5c, so no server process and no `--warbands` file); a refusal comes back as "Seat One's roster: ...". The match plays the scenario of the chosen map (U171). Host exports `MenuInfo`, `GameStartWith`, `RosterCheck`, `RosterView`, `RosterAct`, `RosterText`. `Web.Host` is now a trimmer root (its JSON classes lost their properties otherwise; anonymous types cannot be read by the trimmed build).
 - **Fixed on the way:** the builder said "Matches with your own roster come in a later stage" under a ready roster; it no longer does.
-- **Tests:** `tests/Client.Tests/RosterPageTests.cs` (7: view, faction change, text round trip, playable flag, the menu check, two rosters played hot-seat over the in-page server, a refused roster in words); `tools/web/host-smoke.mjs` (menu, builder, roster match start), `tools/web/menu-check.mjs <publish-dir>` (real clicks: Credits, build and save two rosters, reload keeps them, load, delete, one-roster refusal, a roster match starts, Menu button, practice match). Existing page checks still PASS.
+- **Tests:** `tests/Client.Tests/RosterPageTests.cs` (7: view, faction change, text round trip, playable flag, the menu check, two rosters played hot-seat over the in-page server, a refused roster in words); `tools/web/host-smoke.mjs` (menu, builder, roster match start), `tools/web/menu-check.mjs <publish-dir>` (real clicks: Settings, the licences, the developer screen, build and save two rosters, reload keeps them, load, delete, one-roster refusal, a roster match starts, Menu button, practice match). Existing page checks still PASS.
 - **Not in P4:** settings page (the Godot settings are window and sound options with no use here yet), online pages (P8), animation (P5), asset size (P6).
 
 ## P5 animation and P6 art size
@@ -110,7 +112,7 @@ unsigned local records. It is published to GitHub Pages by `.github/workflows/we
 
 The page can play one seat of a match on a hosted match server, using the same client logic as the desktop game
 (`MatchController` over the browser's own WebSocket: `ClientSession.ConnectAsync` skips the HTTP handler in the browser).
-Play Online: the server address (default `ws://localhost:5080/match`, kept in the browser), "You play" (a saved roster or
+Play, Online: the server address (only with `?dev`; otherwise the hosted server, or `ws://localhost:5080/match` for a page served from this computer; kept in the browser), "You play" (a saved roster or
 the practice warband), Host a match (scenario and map from the Play page) shows a code; the other player types it and
 joins. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
 hot-seat (no seat switching). The page polls for the opponent's moves every 0.7 s and, while hosting, for the opponent to
@@ -192,13 +194,27 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
 - **Gun effects** (`web/src/anim/fx.ts`): a star flash at the muzzle (not the chest) and one pooled `PointLight` that is always in the scene (so no shader is rebuilt when a shot is fired), a bullet streak from the muzzle (a miss flies on past, wide and low), smoke and a brass case that outlive the flash on their own clock (`extras`), and a firer's kick that only leans the body. Checked in `tools/web/anim-check.mjs` on a made-up clock.
 - **Sweeps**: `tools/web/scenarios-check.mjs` opens every ranged and melee scenario and lets auto-play run; `tools/web/roster-matches-check.mjs` builds a legal roster for each faction and plays twelve matches to the end. `tools/web/oval-check.mjs` checks the oval bases (U235). The setup bot (`WebGame.BotAsync`) treats the bot's proposals as ranked candidates, as the simulator's Runner does.
 
-## Sound and the first-game guide (2026-12-23)
+## Sound (2026-12-23)
 
 - **Sound** (`web/src/sound.ts`, Menu, Sound; off until turned on; no audio files): event cues, a horn at each new turn, button
   clicks, battlefield effects on the animation's own beats (`soundsFor`: shots by the engine's hit power, blades, clubs,
   blasts, flame, gas, footsteps, falls) and a quiet war far off during a match. A skipped animation takes its sounds with it.
-- **Guide** (`web/src/guide.ts`): four lines over the main menu on the first visit, and from "How to play". Links with
-  `?scenario=` never show it.
+
+## The look: a war poster (2026-12-30)
+
+The owner's choice (mock-up 3A): rough blocks of ink for what is pressed or read at a glance, torn paper for what is read at length.
+
+- **Style:** all of it is `web/src/skin/skin.css` (and `campaign.css`); `index.html` holds only the markup. No plain boxes: a new panel takes
+  `.panel` or `.sheet` (paper), a new label `.ink` (black; `bone`, `one`, `two`), and a button is a block of ink by itself (`primary` is red).
+  Pirata One is for titles and the main menu only; Germania One heads and buttons, Barlow Condensed text, League Gothic the tags on the table.
+- **Pictures:** `web/src/skin/img`, baked by `tools/art/ui/bake.mjs` (`docs/art-pipeline.md`, Interface art). A figure in an arched window
+  (`skin/halftone.ts`) is the page's own portrait cut to the same inks: the unit card, the roster builder, the campaign.
+- **Match screen:** turn, seat and objectives held (top left), whose move between the two shields of Victory Points (top centre), three icons
+  (scenario, log, Menu), the action bar, the unit card (bottom left; a click or U opens the rest). F, Shift+F and Home, or a double-click on
+  bare ground, move the camera; a touch screen has "Fit the table" in the Menu. Drawers lie over the action bar, which keeps out of their way.
+- **Choices:** a rule choice that is neither on the decision card, nor on the action bar, nor a click on a unit would show in the Menu
+  (`HintView.OnTable`). None is known.
+- **High contrast** (Settings) drops paper and ink for solid black, white text and white borders.
 
 ## Campaign (2026-12-23)
 

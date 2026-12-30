@@ -33,12 +33,11 @@ try {
   const problems = [];
   const open = async (name) => {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 760 } })).newPage();
-    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide is menu-check's
     // Two live tables drawn in software starve each other; this check is not about the drawing.
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error') problems.push(`${name}: ${m.text()}`); });
-    await ready(page, () => page.goto(`http://localhost:${pagePort}/`));
+    await ready(page, () => page.goto(`http://localhost:${pagePort}/?dev`));
     return page;
   };
   const ready = async (page, load) => { await load(); await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 }); };
@@ -80,6 +79,7 @@ try {
   await a.click('[data-do=go-play]');
   check('the map is still chosen after a reload', (await chosen(a)).map === shown.map, shown.map);
   if (shots) await a.screenshot({ path: path.join(shots, 'random-play.png') });
+  await a.click('[data-do=against][data-id=screen]');
   await a.click('[data-do=start]');
   await playing(a);
   check('the hot-seat match is on the map that was shown', await same(a, 'melee-trench-warfare', shown.map), shown.map);
@@ -89,7 +89,7 @@ try {
   // Online: the host rolls, both see the same table, and so does the guest after closing the page and rejoining.
   const b = await open('two');
   await a.click('[data-do=go-play]');
-  await a.click('[data-do=go-online]');
+  await a.click('[data-do=against][data-id=online]');
   await a.selectOption('[data-field=game]', 'melee');
   await a.click('[data-do=random-map]');
   const hosted = await chosen(a);
@@ -97,9 +97,9 @@ try {
   if (shots) await a.screenshot({ path: path.join(shots, 'random-online.png') });
   await a.click('[data-do=host]');
   await a.waitForSelector('[data-id=online-waiting]', { timeout: 30000 });
-  check('the map cannot be rolled while the code is out', await a.locator('[data-do=random-map]').isDisabled());
+  check('the map cannot be rolled while the code is out', (await a.locator('[data-do=random-map]:enabled, select[data-field]:enabled, [data-do=against]:enabled').count()) === 0);
   const code = (await a.textContent('[data-id=online-waiting]')).replace(/^.*:\s*/, '').trim();
-  const toConnect = async () => { await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]'); };
+  const toConnect = async () => { await b.click('[data-do=go-play]'); await b.click('[data-do=against][data-id=online]'); };
   await toConnect();
   await b.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
   await b.fill('[data-field=code]', code);

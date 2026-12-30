@@ -24,7 +24,6 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
   page.setDefaultTimeout(60000);
   const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
-  await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));
   const open = async () => {
     await page.goto(`http://localhost:${port}/`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 180000 });

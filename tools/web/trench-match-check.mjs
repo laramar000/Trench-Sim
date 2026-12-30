@@ -145,7 +145,7 @@ try {
       const ctx = await browser.newContext({ viewport: size, ...(shots && { recordVideo: { dir: shots, size } }) }), page = await ctx.newPage(), problems = [];
       page.setDefaultTimeout(180000);
       page.on('pageerror', (e) => problems.push(e.message));
-      await page.addInitScript(() => { localStorage.setItem('trenches.graphics', 'high'); localStorage.setItem('trenches.weather', 'off'); localStorage.setItem('trenches.guide', '1'); });
+      await page.addInitScript(() => { localStorage.setItem('trenches.graphics', 'high'); localStorage.setItem('trenches.weather', 'off'); });
       await page.goto(`http://localhost:${port}/?scenario=${seed % 2 ? 'ranged' : 'melee'}${kind}&map=${map === 'trench-warfare' ? '' : map}&seed=${seed}`);
       await page.waitForFunction(() => document.getElementById('status').classList.contains('done') && window.trenches?.view?.scene);
       await page.evaluate(install);

@@ -6,13 +6,14 @@ type Act = (action: Record<string, unknown>) => void;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 // The log shows a move as its length, not as table coordinates ("moves to (21.7", 17.0") (cost 6.9")" becomes "moves 6.9""). Display only.
 const plainMove = (text: string): string => text.replace(/(?:\bto|→) \([\d.]+", [\d.]+"\) \(cost ([\d.]+)"?\)/, (_m, cost: string) => `${Number(cost).toFixed(1)}"`)
-  .replace(' (Voluntary)', '').replace('(RiskyFailure)', '(failed Risky roll)');
+  .replace(' (Voluntary)', '').replace('(RiskyFailure)', '(failed Risky roll)').replace(/\bobj-(\w+)/g, '◆$1').replace(/^--- (.*) ---$/, '$1');
 // The engine's words carry rulebook page numbers and "preview; the server decides"; the player needs neither.
 export const clean = (s: string): string => s.replace(/\s*\((?:[^()]*\bpp?\. \d[^()]*|preview; the server decides|U\d+[^()]*)\)/g, '')
   .replace(/(\d+\.\d{2,})"/g, (_m, n: string) => `${Number(n).toFixed(1)}"`);
 // Said already: coordinates, the zone (the status line names it), the distance (drawn at the end of the path), what a Dash is.
 const SAID = /^(At \(|Your deployment zone:|Distance [\d.]+" of |A Dash is a Risky)/;
-const KIND_COLOUR: Record<string, string> = { Movement: '#8cbfff', Shooting: '#ffb359', Charge: '#ff8c4d', Fight: '#ff7373', Injury: '#ff5980', Status: '#d999ff', Activation: '#80f2f2', Scoring: '#8cff8c', MatchEnd: '#ffe64d' };
+// Inks for the paper the log is on.
+const KIND_COLOUR: Record<string, string> = { Movement: '#234373', Shooting: '#6b3304', Charge: '#7c2a08', Fight: '#8a1f12', Injury: '#7a0f35', Status: '#542a70', Activation: '#174b4f', Scoring: '#24501a', MatchEnd: '#17110d' };
 
 // Eight directions to choose from fit two short rows on a phone as "Land NE", not three as "Land north-east".
 const compass = (label: string): string => label.replace(/\b(?:(north|south)-?)?(north|south|east|west)\b/g, (w) => w.split('-').map((d) => d[0].toUpperCase()).join(''));
@@ -60,20 +61,27 @@ export class Ui {
 
   update(v: PlayView): void {
     this.last = v;
-    // The top-left block (seat, turn, phase, objectives) and the status line under it; the top-centre block (whose move, VP): the Godot HUD's three places.
-    const seat = v.seat ? `<span class="seat ${v.seat === 'A' ? 'one' : 'two'}">Seat ${v.seat}</span>` : '';
+    // The top-left block (seat, turn, phase, objectives) and the status line under it; the top-centre block (whose move, VP).
+    const seat = v.seat ? `<span class="ink seat ${v.seat === 'A' ? 'one' : 'two'}">Seat ${v.seat}</span>` : '';
     // Only what the table does not already show (the owner: every piece of on-screen text must fight for its existence):
     // the seat badge replaces the seat's words, "Activation" and the activating model go without saying (ring and bar),
     // and an objective is listed only once someone holds it.
-    const left = v.hud.left.split(' · ').filter((p) => p !== 'Activation' && !(v.seat && p.startsWith('['))).map((p) => {
-      if (!p.startsWith('objectives now:')) return p;
-      return [...p.matchAll(/(\S+) ([AB])(?= |$)/g)].map((m) => `${m[1]} ${m[2]}`).join(' ');
-    }).filter((p) => p).join(' · ');
+    const left = v.hud.left.split(' · ').filter((p) => p !== 'Activation' && !(v.seat && p.startsWith('[')));
+    const held = left.filter((p) => p.startsWith('objectives now:')).flatMap((p) => [...p.matchAll(/(\S+) ([AB])(?= |$)/g)])
+      .map((m) => `<span class="ink ${m[2] === 'A' ? 'one' : 'two'}" title="Seat ${m[2]} holds it">${esc(m[1])}</span>`).join('');
+    const blocks = left.filter((p) => !p.startsWith('objectives now:')).map((p) => {
+      const turn = /^(Turn \d+)(?: (.+))?$/.exec(p);
+      return turn ? `<span class="ink bone">${esc(turn[1])}</span>${turn[2] ? `<span class="ink">${esc(turn[2])}</span>` : ''}` : `<span class="ink">${esc(p)}</span>`;
+    }).join('');
     const status = v.hud.status.split(' · ').filter((p) => !p.startsWith('activating ')).join(' · ');
     const asked = v.hints.some((h) => h.decision);
-    this.put('strip', `${seat} <span>${esc(left)}</span>` + (status && !asked ? `<div class="statusline">${esc(status)}</div>` : '') +
+    this.put('strip', `<div class="blocks">${blocks}${seat}</div>${held ? `<div class="held">${held}</div>` : ''}` + (status && !asked ? `<div class="statusline">${esc(status)}</div>` : '') +
       (v.pending && !asked ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
-    this.put('topcentre', v.hud.centre && !v.result ? esc(v.hud.centre) : '', 'block');
+    // Whose move it is, between the two shields with the Victory Points.
+    const [move, points] = v.hud.centre.split(' · VP ');
+    const vp = /^A (\S+) – B (\S+)$/.exec(points ?? '');
+    const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n} Victory Points">${esc(n)}</span>`);
+    this.put('topcentre', v.hud.centre && !v.result ? `${crest(vp?.[1], 'one', 'A')}<span class="ink bone move">${esc(move.charAt(0) + move.slice(1).toLowerCase())}</span>${crest(vp?.[2], 'two', 'B')}` : '', 'flex');
 
     // The action bar: only the choices that make sense now.
     // Kept small so it is not in the way: the keys are in the buttons' tips and on the key sheet.
@@ -109,7 +117,7 @@ export class Ui {
     const newest = rows.length ? rows[rows.length - 1].seq : -1;
     const lastTurn = rows.reduce((n, l, i) => (/^--- Turn /.test(l.text) ? i : n), -1);
     this.put('log', rows.map((l, i) => {
-      const colour = KIND_COLOUR[l.kind] ?? '#b3b3b3';
+      const colour = KIND_COLOUR[l.kind] ?? '#4a3f30';
       const head = (i === rows.length - 1 ? '<span class="now">▶</span> ' : '') + `<span class="seq${l.seq === newest || i === lastTurn ? ' bold' : ''}">[${l.seq}]</span>` +
         (l.mark ? ` <span class="${l.mark === '✓' ? 'ok' : 'no'}">${l.mark}</span>` : '');
       const body = l.verb ? `${l.actor ? esc(l.actor) + ' ' : ''}<b style="color:${colour}">${esc(l.verb)}</b> ${esc(plainMove(l.rest))}` : `<span style="color:${colour}">${esc(plainMove(l.rest || l.text))}</span>`;

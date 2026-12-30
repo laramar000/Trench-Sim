@@ -1,9 +1,15 @@
-import { openGuide } from './guide';
 import { CampaignScreen } from './campaign';
 import { mapSvg } from './mapview';
-import { fillPortraits, rosterHtml, watchTips } from './roster';
+import { rosterHtml, watchTips } from './roster';
+import { fillPosters } from './skin/halftone';
+import hero from './skin/img/hero.webp';
+import heroPhone from './skin/img/hero-phone.webp';
+import titleLong from './skin/img/title-long.webp';
+import titleLongPhone from './skin/img/title-long-phone.webp';
+import titleWide from './skin/img/title-wide.webp';
+import titleWidePhone from './skin/img/title-wide-phone.webp';
 import { mapPreview, menuInfo, parseRoster, type Host } from './host';
-import { compactRoster, deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, setCompactRoster } from './store';
+import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, type Against } from './store';
 import type { MapPreview, MenuInfo, RosterView } from './types';
 
 // The engine's scenario names are built for test lists ("melee with towers (shooting and close combat)"); say what a player picks.
@@ -22,8 +28,8 @@ const gameName = (label: string): string => named(label).replace(/ · guns and b
 const HOSTED = 'wss://trenches-match.fly.dev/match';
 const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
 
-// The screens before a match (P4): main menu, Play (scenario, map, a roster or the practice warband for each seat),
-// Build Your Own Roster and Credits. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
+// The screens before a match (P4): main menu, Play (against whom, scenario, map, a roster or the practice warband for each
+// seat; online, hosting and joining too), Campaign, Rosters and Settings. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
   computer?: boolean; // the computer plays Seat Two
@@ -33,9 +39,11 @@ export interface StartRequest {
   online?: { url: string; roster: string; code: string; rejoin?: boolean };
 }
 
+// Developer's tools show only with ?dev or ?auto=1 (main.ts marks the page).
+const dev = (): boolean => document.body.classList.contains('dev');
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 
-type Screen = 'home' | 'play' | 'online' | 'connect' | 'roster' | 'credits' | 'settings' | 'developer' | 'campaign';
+type Screen = 'home' | 'play' | 'roster' | 'settings' | 'developer' | 'campaign';
 
 export class Menu {
   private readonly root = document.getElementById('menu') as HTMLElement;
@@ -48,7 +56,6 @@ export class Menu {
   private playNote = '';
   private rosterNote = '';
   private readonly openKit = new Set<string>(); // kit sections left open
-  private hiring = false; // the compact builder's recruit list is open
   // What each saved roster said when the Play page checked it: "" playable, or why not.
   private readonly verdicts = new Map<string, string>();
 
@@ -92,56 +99,57 @@ export class Menu {
     this.playNote = '';
     this.onlineNote = '';
     this.waiting = null;
-    if (screen === 'online' || screen === 'connect') { const c = onlineChoices(); if (c.roster) this.checkRoster(c.roster); }
     if (screen === 'roster') this.roster = parseRoster(this.host.RosterView());
-    if (screen === 'play') { const c = playChoices(); for (const n of [c.one, c.two]) if (n) this.checkRoster(n); }
+    if (screen === 'play') { const c = playChoices(); for (const n of [c.one, c.two, onlineChoices().roster]) if (n) this.checkRoster(n); }
     this.draw();
     this.root.scrollTop = 0;
   }
 
   private draw(): void {
-    const body = { home: () => this.home(), play: () => this.play(), online: () => this.online(), connect: () => this.connect(), roster: () => this.rosterScreen(), credits: () => this.credits(), settings: () => this.settings(), developer: () => this.developer(), campaign: () => this.campaign.html() }[this.screen]();
+    const body = { home: () => this.home(), play: () => this.play(), roster: () => this.rosterScreen(), settings: () => this.settings(), developer: () => this.developer(), campaign: () => this.campaign.html() }[this.screen]();
     // The Settings controls live in the match Menu; the main menu's Settings page borrows them (and gives them back before it redraws).
     const sets = document.getElementById('menusettings');
     if (sets) document.getElementById('menupanel')!.appendChild(sets);
     document.getElementById('rtip')!.hidden = true;
-    this.root.innerHTML = `<div class="page ${(this.screen === 'roster' && !compactRoster()) || (this.screen === 'campaign' && this.campaign.wide) ? 'wide' : ''}" data-screen="${this.screen}">${body}</div>`;
+    this.root.innerHTML = `<div class="page ${this.screen === 'roster' || (this.screen === 'campaign' && this.campaign.wide) ? 'wide' : ''}" data-screen="${this.screen}">${body}</div>`;
     const slot = document.getElementById('homesettings');
     if (slot && sets) slot.appendChild(sets);
-    if (this.screen === 'roster' || this.screen === 'campaign') fillPortraits(this.root);
+    if (this.screen === 'roster' || this.screen === 'campaign') fillPosters(this.root);
   }
 
   private static b(label: string, id: string, extra = '', cls = '', enabled = true): string {
     return `<button data-do="${esc(id)}" ${extra} class="${cls}" ${enabled ? '' : 'disabled'}>${esc(label)}</button>`;
   }
 
-  // ---- home and credits ----
+  // ---- home ----
+
+  // A screen's own top line: back, and its name.
+  static top(title: string, back = '<button data-do="go-home" class="back">Back</button>'): string { return `<div class="top">${back}<h2>${esc(title)}</h2></div>`; }
 
   private home(): string {
-    return `<h1>Trenches</h1><div class="menuitems">${Menu.b('Play', 'go-play', '', 'big')}${Menu.b('Campaign', 'go-campaign', '', 'big')}${Menu.b('Build Your Own Roster', 'go-roster', '', 'big')}${Menu.b('How to play', 'go-guide', '', 'big')}${Menu.b('Settings', 'go-settings', '', 'big')}${Menu.b('Credits', 'go-credits', '', 'big')}</div>
-      <p class="small"><button data-do="go-developer" class="dev" title="Developer screen: every scenario and test roster, server settings and saved seats.">·</button></p>`;
+    const small = '(max-height: 500px), (max-width: 700px)';
+    return `<picture><source media="${small}" srcset="${heroPhone}"><img class="hero" src="${hero}" alt=""></picture>
+      <h1><picture><source media="(max-aspect-ratio: 17/10) and (max-width: 700px)" srcset="${titleWidePhone}"><source media="(max-aspect-ratio: 17/10)" srcset="${titleWide}"><source media="${small}" srcset="${titleLongPhone}"><img src="${titleLong}" alt="Trenches"></picture></h1>
+      <div class="strand"></div>
+      <nav class="menuitems">${Menu.b('Play', 'go-play', '', 'first')}${Menu.b('Campaign', 'go-campaign')}${Menu.b('Rosters', 'go-roster')}${Menu.b('Settings', 'go-settings')}</nav>
+      ${dev() ? Menu.b('Developer', 'go-developer', '', 'dev') : ''}`;
   }
 
-  // The developer screen (the Godot client's "·" button): every scenario with the practice warbands, the server address, the saved seat.
+  // The developer screen (only with ?dev): every scenario with the practice warbands, the server address, the saved seat.
   private developer(): string {
     const mine = onlineChoices();
     const seat = savedSeat();
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Developer</h2>
+    return `${Menu.top('Developer')}
       <p class="small">Every scenario, played hot-seat with the practice warbands on its own map.</p>
-      <div class="menuitems">${this.info.scenarios.map((sc) => Menu.b(`Start ${named(sc.label)}`, 'dev-start', `data-id="${esc(sc.id)}"`)).join('')}</div>
+      <div class="devlist">${this.info.scenarios.map((sc) => Menu.b(`Start ${named(sc.label)}`, 'dev-start', `data-id="${esc(sc.id)}"`)).join('')}</div>
       <h3>Server</h3><p class="small" data-id="dev-server">${esc(mine.url || 'No server address saved.')}</p>
       <h3>Saved seat</h3><p class="small" data-id="dev-seat">${seat ? `Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.` : 'None.'}</p>${seat ? Menu.b('Forget it', 'forget-saved') : ''}
-      <p class="small ${this.playNote ? 'bad' : ''}" data-id="dev-note">${esc(this.playNote)}</p>`;
+      <p class="small ${this.playNote ? 'bad' : ''}" data-id="dev-note">${esc(this.playNote)}</p><p class="small">${esc(this.info.version)}</p>`;
   }
 
   private settings(): string {
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Settings</h2><div id="homesettings"></div>
-      <label class="check"><input type="checkbox" data-field="compact" ${compactRoster() ? 'checked' : ''}> Compact roster builder</label>`;
-  }
-
-  private credits(): string {
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Credits</h2>` +
-      this.info.credits.map((c) => `<p><b>${esc(c.heading)}:</b> ${esc(c.text)}</p>`).join('') + `<p class="small">${esc(this.info.version)}</p>`;
+    return `${Menu.top('Settings')}<div id="homesettings"></div>
+      <p class="notice">${esc(this.info.notice)} <a href="licences.txt" target="_blank" rel="noopener">Licences</a></p>`;
   }
 
   // ---- play ----
@@ -182,7 +190,7 @@ export class Menu {
     return `<div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
       scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('') +
       (random ? `<option value="${esc(choices.map)}" selected>${esc(view!.name)}</option>` : '') + `</select></div>
-      <div class="field map"><label></label>${table}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', 'big', !waiting)}</div>`;
+      <div class="map">${table}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', '', !waiting)}</div>`;
   }
 
   private rollMap(): void {
@@ -193,60 +201,56 @@ export class Menu {
 
   private play(): string {
     const choices = playChoices();
-    const scenario = this.scenario();
+    const online = choices.against === 'online';
+    const waiting = this.waiting !== null;
+    const against = ([['computer', 'Computer'], ['screen', 'Same screen'], ['online', 'Online']] as [Against, string][])
+      .map(([id, label]) => `<button data-do="against" data-id="${id}" class="${choices.against === id ? 'on' : ''}" aria-pressed="${choices.against === id}" ${waiting ? 'disabled' : ''}>${label}</button>`).join('');
+    return `${Menu.top('Play')}<div class="seg" role="group" aria-label="Opponent">${against}</div>${online ? this.online() : this.offline()}`;
+  }
+
+  // The practice warband or a saved roster, and why the one chosen cannot be played.
+  private warband(label: string, field: string, chosen: string, off = false): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    const rosterSelect = (seat: 'one' | 'two') => `<select data-field="${seat}"><option value="">Practice warband</option>` +
-      saved.map((n) => `<option value="${esc(n)}" ${choices[seat] === n ? 'selected' : ''}>${esc(n)}</option>`).join('') + `</select>`;
-    const verdict = (n: string) => (n && this.verdicts.has(n) && this.verdicts.get(n) !== '' ? `<div class="bad small">${esc(this.verdicts.get(n))}</div>` : '');
+    const why = chosen ? this.verdicts.get(chosen) ?? '' : '';
+    return `<div class="field"><label>${label}</label><select data-field="${field}" ${off ? 'disabled' : ''}><option value="">Practice warband</option>` +
+      saved.map((n) => `<option value="${esc(n)}" ${chosen === n ? 'selected' : ''}>${esc(n)}</option>`).join('') + `</select></div>${why ? `<div class="bad small">${esc(why)}</div>` : ''}`;
+  }
+
+  private offline(): string {
+    const choices = playChoices();
+    const scenario = this.scenario();
+    const computer = choices.against === 'computer';
     const mixed = (choices.one === '') !== (choices.two === '');
     const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
-    return `<div class="top">${Menu.b('Back', 'go-home')}</div><h2>Play</h2>
-      ${this.scenarioFields(scenario.id, !(choices.one && choices.two), false)}
-      ${this.mapField(scenario, false)}
-      <div class="field"><label>Seat One plays</label>${rosterSelect('one')}</div>${verdict(choices.one)}
-      <div class="field"><label>Seat Two plays</label>${rosterSelect('two')}</div>${verdict(choices.two)}
-      ${Menu.b('Play against the computer', 'start-computer', '', 'big primary', !blocked)}
-      ${Menu.b('Start hot-seat', 'start', '', 'big', !blocked)}
-      ${Menu.b('Online', 'go-online', '', 'big')}
-      <p class="${note ? 'bad' : ''}" data-id="play-note">${esc(note)}</p>`;
+    return `<div class="setup"><div>${this.scenarioFields(scenario.id, !(choices.one && choices.two), false)}
+      ${this.warband(computer ? 'You play' : 'Seat One plays', 'one', choices.one)}
+      ${this.warband(computer ? 'Computer plays' : 'Seat Two plays', 'two', choices.two)}</div>
+      <div>${this.mapField(scenario, false)}</div></div>
+      ${Menu.b('Start', computer ? 'start-computer' : 'start', '', 'big primary', !blocked)}
+      <p class="bad" data-id="play-note">${esc(note)}</p>`;
   }
 
-  // ---- online (P8) ----
+  // ---- online (P8): host a match, join one by its code, or go back to the last one ----
 
   private online(): string {
-    const bits = this.onlineBits();
-    const { waiting, mine, scenario, saved, verdict } = bits;
-    return `<div class="top">${Menu.b('Back', 'go-play')}</div><h2>Online</h2>
-      <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
-      <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
-      ${this.scenarioFields(scenario.id, !mine.roster, waiting)}
-      ${this.mapField(scenario, waiting)}
-      ${Menu.b('Host a match', 'host', '', 'big primary', !waiting)}
-      ${waiting ? `<h3 data-id="online-waiting">Your code: ${esc(this.waiting)}</h3><p>Waiting for your opponent.</p>${Menu.b('Copy code', 'copy-code', '', 'primary')} ${Menu.b('Copy invite message', 'copy-invite')} ${Menu.b('Cancel', 'online-cancel')}<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>` : ''}
-      ${Menu.b('Connect', 'go-connect', '', 'big', !waiting)}
-      <p class="${this.onlineNote ? 'bad' : ''}" data-id="online-note">${esc(this.onlineNote)}</p>`;
-  }
-
-  private connect(): string {
-    const { waiting, mine, saved, verdict } = this.onlineBits();
-    void saved; void verdict;
-    return `<div class="top">${Menu.b('Back', 'go-online')}</div><h2>Connect</h2>
-      <div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
-      <div class="field"><label>You play</label><select data-field="oroster" ${waiting ? 'disabled' : ''}><option value="">Practice warband</option>${saved.map((n) => `<option value="${esc(n)}" ${mine.roster === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>${verdict}
-      ${(() => { const seat = waiting ? null : savedSeat(); return seat ? `<h3>Your last match</h3><p data-id="online-saved">Seat ${esc(seat.seat === 'One' ? 'A' : 'B')} in match ${esc(seat.code)} on ${esc(seat.server)}.</p>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'big primary')} ${Menu.b('Forget it', 'forget-saved')}` : ''; })()}
-      <div class="field"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false" ${waiting ? 'disabled' : ''}></div>
-      ${Menu.b('Join', 'join', '', 'big primary', !waiting)}
-      <p class="${this.onlineNote ? 'bad' : ''}" data-id="online-note">${esc(this.onlineNote)}</p>`;
-  }
-
-  private onlineBits() {
     const mine = onlineChoices();
-    const scenario = this.scenario();
-    const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    const verdict = mine.roster && this.verdicts.get(mine.roster) ? `<div class="bad small">${esc(this.verdicts.get(mine.roster))}</div>` : '';
     const waiting = this.waiting !== null;
-    return { mine, scenario, saved, verdict, waiting };
+    const seat = waiting ? null : savedSeat();
+    const note = `<p class="bad" data-id="online-note">${esc(this.onlineNote)}</p>`;
+    // The server's address is a developer's setting; a player only ever meets the hosted one.
+    const address = dev() ? `<div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>` : '';
+    if (waiting) {
+      return `<div class="waiting"><h3 data-id="online-waiting">Your code: <b>${esc(this.waiting)}</b></h3><p>Waiting for your opponent.</p>
+        <div class="grid">${Menu.b('Copy code', 'copy-code', '', 'primary')}${Menu.b('Copy invite message', 'copy-invite')}${Menu.b('Cancel', 'online-cancel')}</div><p class="small" data-id="copy-note">${esc(this.copyNote)}</p></div>${note}`;
+    }
+    const scenario = this.scenario();
+    return `${seat ? `<div class="saved"><span data-id="online-saved">Your last match: seat ${esc(seat.seat === 'One' ? 'A' : 'B')}, code ${esc(seat.code)}.</span>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'primary')}${Menu.b('Forget it', 'forget-saved')}</div>` : ''}
+      ${address}${this.warband('You play', 'oroster', mine.roster)}
+      <div class="field join"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false">${Menu.b('Join', 'join', '', 'primary')}</div>
+      ${note}
+      <h3>Host</h3>
+      <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${Menu.b('Host a match', 'host', '', 'big primary')}</div><div>${this.mapField(scenario, false)}</div></div>`;
   }
 
   private async goOnline(host: boolean): Promise<void> {
@@ -287,7 +291,8 @@ export class Menu {
   private async copy(codeOnly: boolean, url: string): Promise<void> {
     const code = this.waiting ?? '';
     const page = new URL('.', document.baseURI).href;
-    const text = codeOnly ? code : `Join my Trenches match: open ${page}, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`;
+    const text = codeOnly ? code : url === HOSTED ? `Join my Trenches match: open ${page}, choose Play, then Online, enter the code ${code} and press Join.`
+      : `Join my Trenches match: open ${page}?dev, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`;
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch {
       const box = document.createElement('textarea');
@@ -322,7 +327,7 @@ export class Menu {
 
   private rosterScreen(): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, compact: compactRoster(), hiring: this.hiring, open: this.openKit });
+    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, open: this.openKit });
   }
 
   // ---- events ----
@@ -337,8 +342,7 @@ export class Menu {
     switch (what) {
       case 'go-home': this.go('home'); break;
       case 'go-play': this.go('play'); break;
-      case 'go-online': this.go('online'); break;
-      case 'go-connect': this.go('connect'); break;
+      case 'against': { const c = playChoices(); c.against = id as Against; savePlayChoices(c); this.playNote = this.onlineNote = ''; this.draw(); break; }
       case 'host': void this.goOnline(true); break;
       case 'join': void this.goOnline(false); break;
       case 'rejoin-saved': void this.rejoinSaved(); break;
@@ -347,14 +351,11 @@ export class Menu {
       case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-campaign': this.go('campaign'); break;
-      case 'go-credits': this.go('credits'); break;
-      case 'go-guide': openGuide(); break;
       case 'go-settings': this.go('settings'); break;
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
       case 'random-map': this.rollMap(); this.draw(); break;
       case 'start': case 'start-computer': void this.begin(what === 'start-computer'); break;
-      case 'hire': this.hiring = !this.hiring; this.draw(); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
       case 'save': {
@@ -384,7 +385,6 @@ export class Menu {
     if (el instanceof HTMLInputElement && el.dataset.do === 'upgrade') { this.rosterNote = ''; this.act({ a: 'upgrade', id: el.dataset.id }); return; }
     const field = el.dataset.field;
     if (!field) return;
-    if (field === 'compact') { setCompactRoster((el as HTMLInputElement).checked); return; }
     if (this.screen === 'roster') {
       if (field === 'faction' || field === 'variant') { this.rosterNote = ''; this.act({ a: field, id: el.value }); }
       return;
@@ -415,7 +415,7 @@ export class Menu {
   // Typing a name is sent to the engine without drawing the page again, so the cursor stays where it is.
   private input(e: Event): void {
     const el = e.target as HTMLInputElement;
-    if ((this.screen === 'online' || this.screen === 'connect') && (el.dataset.field === 'url' || el.dataset.field === 'code')) {
+    if (this.screen === 'play' && (el.dataset.field === 'url' || el.dataset.field === 'code')) {
       const mine = onlineChoices();
       if (el.dataset.field === 'url') mine.url = el.value; else mine.code = el.value.toUpperCase();
       saveOnlineChoices(mine);

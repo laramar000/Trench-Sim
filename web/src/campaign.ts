@@ -2,6 +2,7 @@ import './campaign.css';
 import { mapPreview, type Host } from './host';
 import { mapSvg } from './mapview';
 import { GROUPS } from './roster';
+import { nicheSvg } from './skin/halftone';
 import { saveCampaign, savedCampaigns, savedRosters } from './store';
 
 // Campaign play (docs/campaign.md): the saved campaigns, a new one, and the screen both players share between matches.
@@ -86,15 +87,15 @@ export class CampaignScreen {
       } catch { about = 'Damaged'; }
       return `<div class="row"><button class="grow" ${data({ c: 'load', id: key })}><b>${esc(name)}</b><br><small>${esc(about)}</small></button>${button('Export', 'export', { id: key })}${button(this.deleting === key ? 'Delete?' : '×', 'delete', { id: key }, this.deleting === key ? 'cancel' : '')}</div>`;
     }).join('');
-    return `<div class="top"><button data-do="go-home">Back</button></div><h2>Campaign</h2>${rows}
-      <div class="menuitems campstart">${button('New campaign', 'new', {}, 'big primary')}
+    return `<div class="top"><button data-do="go-home" class="back">Back</button><h2>Campaign</h2></div>${rows}
+      <div class="grid campstart">${button('New campaign', 'new', {}, 'big primary')}
       <label class="importer">Import<input type="file" accept=".json,application/json" ${data({ c: 'import' })}></label></div>${this.noted()}`;
   }
 
   private fresh(): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    const top = `<div class="top">${button('Back', 'list')}</div><h2>New campaign</h2>`;
-    if (!saved.length) return `${top}<p>Each player needs a saved roster.</p><button data-do="go-roster" class="big primary">Build Your Own Roster</button>`;
+    const top = `<div class="top">${button('Back', 'list', {}, 'back')}<h2>New campaign</h2></div>`;
+    if (!saved.length) return `${top}<p>Each player needs a saved roster.</p><button data-do="go-roster" class="big primary">Rosters</button>`;
     const pick = (id: string, label: string, at: number) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${saved.map((n, i) => `<option ${i === Math.min(at, saved.length - 1) ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></div>`;
     return `${top}${pick('camp-one', 'Player One', 0)}${pick('camp-two', 'Player Two', 1)}
       <div class="field"><label for="camp-length">Matches</label><select id="camp-length">${[3, 5, 8, 12].map((n) => `<option ${n === 5 ? 'selected' : ''}>${n}</option>`).join('')}</select></div>
@@ -106,7 +107,7 @@ export class CampaignScreen {
   // ---- the campaign ----
 
   private campaign(v: View): string {
-    const head = `<header>${button('←', 'list', {}, 'back')}<b>${esc(v.name)}</b><span>${v.over ? `${v.length} matches` : `Match ${v.played + 1} of ${v.length}`}</span>
+    const head = `<header>${button('Back', 'list', {}, 'back')}<b>${esc(v.name)}</b><span>${v.over ? `${v.length} matches` : `Match ${v.played + 1} of ${v.length}`}</span>
       <span class="score" data-id="score"><i class="one">${v.sides[0].points}</i> – <i class="two">${v.sides[1].points}</i></span>${button('Export', 'export', { id: this.key })}</header>`;
     const played = v.history.length ? `<ol class="played">${v.history.map((h) => `<li>${esc(h.scenario)}: ${esc(h.result)}</li>`).join('')}</ol>` : '';
     return `<div class="cp" data-played="${v.played}">${head}${this.next(v)}${this.note || v.message ? `<p class="bad" data-id="campaign-note">${esc(this.note || v.message)}</p>` : ''}
@@ -175,7 +176,7 @@ export class CampaignScreen {
       ? `<div class="learn">${m.offers.map((o, k) => `<button ${data({ c: 'act', does: 'skill', side: i, model: m.id, id: m.offerIds[k] })}><b>${esc(o.name)}</b> ${esc(o.rule)}</button>`).join('')}</div>`
       : m.tables.length ? `<div class="learn"><small>New skill: pick two tables</small>${m.tables.map((t) => button(t.name, 'act', { does: 'table', side: i, model: m.id, id: t.id })).join('')}</div>` : '';
     return `<div class="man ${m.fights ? '' : 'out'} ${m.open ? 'on' : ''}" data-model="${m.id}"><button class="who" ${data({ c: 'act', does: 'open', side: i, model: m.id })} ${camp ? '' : 'disabled'}>
-      <img data-unit="${esc(m.unit)}" data-arms="${esc(m.arms.join(' '))}" alt=""><span><b>${m.elite ? '★ ' : ''}${esc(m.title)}</b><small>${esc(facts)}</small><small>${esc(m.kit)}</small></span><em>${esc(m.cost)}</em></button>
+      ${nicheSvg(m.unit, m.arms)}<span><b>${m.elite ? '★ ' : ''}${esc(m.title)}</b><small>${esc(facts)}</small><small>${esc(m.kit)}</small></span><em>${esc(m.cost)}</em></button>
       ${m.skills.length || m.injuries.length ? `<div class="marks">${m.skills.map(mark('skill')).join('')}${m.injuries.map(mark('hurt')).join('')}</div>` : ''}
       ${m.ransom && camp ? button(`Pay ${m.ransom} ducats, or lose it`, 'act', { does: 'ransom', side: i, model: m.id }) : ''}${learn}${m.open ? this.opened(m, m.open, i) : ''}</div>`;
   }

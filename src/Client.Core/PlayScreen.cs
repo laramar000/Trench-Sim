@@ -548,6 +548,9 @@ public sealed class PlayScreen
         groups = KeySheet.Groups.Select(g => new { group = g.Group, entries = g.Entries.Select(e => new { keys = e.Keys, what = e.What }) }),
     }, options);
 
+    private static bool OnTable(Rules.Core.Commands.Command command, ActionBar bar) =>
+        ActionHints.IsDecision(command) || command is Rules.Core.Commands.ActivateModel || bar.Items.Any(i => i.Command == command);
+
     public PlayView View()
     {
         var snap = _hot.Controller.Snapshot();
@@ -632,7 +635,7 @@ public sealed class PlayScreen
                 Area = new RectView(laying.Area.X0, laying.Area.Y0, laying.Area.X1, laying.Area.Y1),
                 Shapes = [.. laying.Shapes.Select(m => new MineMarkView(m.Id, m.At.X, m.At.Y, m.Dud))],
             } : null,
-            Hints = [.. snap.Hints.Select((h, n) => new HintView { Index = n, Label = h.Label, Decision = ActionHints.IsDecision(h.Command) })],
+            Hints = [.. snap.Hints.Select((h, n) => new HintView { Index = n, Label = h.Label, Decision = ActionHints.IsDecision(h.Command), OnTable = OnTable(h.Command, bar) })],
             DecisionTitle = ActionHints.DecisionTitle(snap.Hints.Where(h => ActionHints.IsDecision(h.Command)).Select(h => h.Command)),
             NotYetOffered = snap.NotYetOffered,
             InputLocked = snap.InputLocked,
@@ -770,6 +773,10 @@ public sealed class HintView
     public int Index { get; init; }
     public string Label { get; init; } = "";
     public bool Decision { get; init; }
+
+    // Whether the choice is offered on the battlefield itself: on the decision card, on the action bar, or by choosing the unit.
+    // The page's Menu lists only the others.
+    public bool OnTable { get; init; }
 }
 
 public sealed class CombatView

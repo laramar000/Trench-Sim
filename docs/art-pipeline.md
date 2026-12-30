@@ -385,3 +385,10 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
 other bones, `keeps` for what it holds that is no weapon). Look at it: `anim-bench.mjs sheet <out> --pairs <file> --views 0,90,180,270 --motions idle,shoot,strike`, a line of the file being
 `<figure> <arms joined by +>`. `anim-bench.mjs kit --pairs <file> [--motions shoot,strike,walk]` measures it: which arm, and which thing carried, is hidden
 or hangs off the body (an arm behind its own gun is flagged too: look before mending).
+
+## Interface art
+
+`node tools/art/ui/bake.mjs [figure.png] [names...]` draws the page's interface pictures in Chromium and writes them to `web/src/skin/img`
+(WebP, about 1.4 MB in all; the large ones in a computer's and a phone's size). Everything is drawn in code: `materials.js` (ink, paper, wire),
+`shapes.js` (shield, churches, halo, candle), `poster.js` (a figure cut to flat inks), `bake.js` (the pictures). The figure on the menu is our own heavy
+infantry from the page's portraits; without `figure.png` it is taken from the page (fill `web/public` first: `web/scripts/prepare.mjs`).

@@ -167,7 +167,7 @@ expansions; a fan companion app is a cross-check only.
 - Added the night of 2026-12-23: random battlefield button; new terrain kit and scenery; walk and weapon animation
   fixes; all 32 figures rebuilt sharper plus a Dragon model; far bulkier heavy infantry; climbing the Dragon, the train's
   banks and bridge, jumps and hills, placing terrain; campaign mode; a stronger computer opponent (`src/Sim/SmartBot.cs`,
-  "Play against the computer"); more gear and abilities played (U204-U207); phone speed, sounds and a first-game guide;
+  "Play against the computer"); more gear and abilities played (U204-U207); phone speed and sounds;
   online matches survive a server restart; play-test fixes; saved `.blend` files removed.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with a bow of flesh, its own bow sound
   and a flying arrow, Hell Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb and the Sultanate's weapons, and the Anti-Tank
@@ -176,6 +176,7 @@ expansions; a fan companion app is a cross-check only.
   and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
   back to the old one") and the Sapper. Sultanate figures done: Azeb, Yuzbasi, Janissary, Sapper (the owner: start them without asking again).
   Still to do: Sultanate Assassin, Lion of Jabir, Jabirean Alchemist, Brazen Bull, Wind Amasser, Yeniceri Agha (builders in `figures_sultanate.py`).
+- The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 

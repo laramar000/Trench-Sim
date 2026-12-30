@@ -24,7 +24,6 @@ try {
   for (let i = 0; i < 120; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
   const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
-  await page.addInitScript(() => { try { localStorage.setItem('trenches.guide', '1'); } catch { /* none */ } });
   const problems = [];
   page.on('pageerror', e => problems.push(e.message));
   page.on('console', m => { if (m.type() === 'error') problems.push(m.text()); });
@@ -32,6 +31,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 240000 });
   await page.click('[data-do=go-play]');
   if (pictures) await page.screenshot({ path: path.join(pictures, 'play-page.png') });
+  await page.click('[data-do=against][data-id=computer]');
   await page.selectOption('[data-field=game]', 'melee');
   await page.click('[data-do=start-computer]');
   await page.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.phase, null, { timeout: 120000 });

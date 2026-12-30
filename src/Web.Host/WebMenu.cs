@@ -16,12 +16,10 @@ internal static class WebMenu
 
     private sealed class ScenarioInfo { public string Id { get; set; } = ""; public string Label { get; set; } = ""; public List<MapInfo> Maps { get; set; } = []; }
 
-    private sealed class CreditInfo { public string Heading { get; set; } = ""; public string Text { get; set; } = ""; }
-
     private sealed class MenuData
     {
         public List<ScenarioInfo> Scenarios { get; set; } = [];
-        public List<CreditInfo> Credits { get; set; } = [];
+        public string Notice { get; set; } = "";
         public string DefaultMap { get; set; } = "";
         public string Version { get; set; } = "";
         public int FullSize { get; set; }
@@ -35,7 +33,7 @@ internal static class WebMenu
             Label = ContentNames.Label(id),
             Maps = [.. MapChoices.For(id).Where(m => !MapChoices.IsRandom(m.Id)).Select(m => new MapInfo { Id = m.Id, Name = m.Name })],
         })],
-        Credits = [.. Credits.Entries.Select(e => new CreditInfo { Heading = e.Heading, Text = e.Text })],
+        Notice = Credits.ShortNotice,
         DefaultMap = MapChoices.DefaultLabel,
         FullSize = ScenarioCatalog.FromContent()["melee"].Models.Count(m => m.Seat == Rules.Core.State.Seat.One),
         Version = $"Trenches in the browser. Rules version {Rules.Core.Scenarios.ClaimNoMansLand.RulesVersion}.",

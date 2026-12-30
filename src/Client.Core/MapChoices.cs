@@ -84,7 +84,7 @@ public static class MapChoices
         return [.. All.Where(m => m.ScenarioId == id && (!IsRandom(m.Id) || m.Id == random))];
     }
 
-    public const string DefaultLabel = "The scenario's own map";
+    public const string DefaultLabel = "Scenario's own";
 
     // U171: the map a roster match is created on, which also picks its scenario on the server: the map chosen, or else
     // the own map of the scenario chosen in the list (null: the plain Claim No Man's Land map).

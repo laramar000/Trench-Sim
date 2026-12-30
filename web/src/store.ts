@@ -27,15 +27,17 @@ export function deleteRoster(name: string): void {
   write('trenches.rosters', JSON.stringify(all));
 }
 
-export interface PlayChoices { scenario: string; map: string; one: string; two: string }
+// Who the match is against: the computer, someone at this screen, or someone online.
+export type Against = 'computer' | 'screen' | 'online';
+export interface PlayChoices { scenario: string; map: string; one: string; two: string; against: Against }
 
 export function playChoices(): PlayChoices {
   try {
-    const kept = { scenario: 'melee', map: '', one: '', two: '', ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) };
+    const kept = { scenario: 'melee', map: '', one: '', two: '', against: 'computer' as Against, ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) };
     // Guns-only games are no longer offered: the same size and game with mixed warbands.
     kept.scenario = kept.scenario.replace(/^ranged(?=-|$)/, 'melee');
     return kept;
-  } catch { return { scenario: 'melee', map: '', one: '', two: '' }; }
+  } catch { return { scenario: 'melee', map: '', one: '', two: '', against: 'computer' }; }
 }
 
 export function savePlayChoices(choices: PlayChoices): void {
@@ -96,14 +98,6 @@ export function interfaceScale(): number { const v = Number(read('trenches.scale
 export function setInterfaceScale(v: number): void { write('trenches.scale', String(v)); }
 export function soundOn(): boolean { return read('trenches.sound') === '1'; }
 export function setSoundOn(on: boolean): void { write('trenches.sound', on ? '1' : '0'); }
-
-// The first-game guide opens by itself once.
-export const guideSeen = (): boolean => read('trenches.guide') === '1';
-export const setGuideSeen = (): void => write('trenches.guide', '1');
-
-// The roster builder's compact look (Settings).
-export const compactRoster = (): boolean => read('trenches.compactRoster') === '1';
-export const setCompactRoster = (on: boolean): void => write('trenches.compactRoster', on ? '1' : '0');
 
 // Graphics: High or Classic. Until the player chooses: High on a computer with a graphics chip, Classic on a phone or where
 // the browser draws in software.
