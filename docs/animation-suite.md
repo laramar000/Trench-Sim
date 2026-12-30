@@ -96,7 +96,7 @@ screen). `Stretch.low` marks a climb no higher than the figure and a drop into a
 | Climbing out (`vault`) | 8 | a free hand on the lip, a toe on the side, a knee over; the base still goes through the edge with it |
 | Dropping in (`stepDown`) | 8 | one foot out, the other last, a hand reaching back to the lip; quick in Fast |
 | Up on a fire step | 8 | |
-| Shooting over the edge | 8 | from the floor the barrel is laid over the lip; nothing rests on it |
+| Shooting over the edge | 8 | from the floor it steps up on the foot of the side and lays the barrel level over the bags; a shot at one down in a trench goes to the part that shows over the edge |
 | Blow down into a trench | 8 | |
 | Blow up out of one | 8 | it steps up on the side (`Bout.side`) and strikes the body; its base stays on the floor, empty for that moment |
 

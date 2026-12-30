@@ -91,6 +91,12 @@ wall between. Depths come from the scene; where a shallower floor (a fire step) 
 - Pieces called `parapet-` (a low sandbag lip) and `collapse-` (a fallen-in passage) have looks of their own in `sets.ts`.
 - A zone's colour is laid down into a trench, fainter, rather than over it.
 
+What a figure holds is kept out of the sides of a trench, the sandbags and the low walls (`anim/brink.ts` `overEdges`, `anim/body.ts` `over`): the end
+that would go in is tipped up about the hand, no faster than an arm turns, then the hand is lifted and drawn back; a shield is only moved. It
+begins before the edge is reached, holds at rest too, and costs nothing where no edge is near. The check measures it for twelve kits in every
+motion: points of all it carries against the ground as it is drawn, its own body and the other's, the line of the shot, and how fast a weapon turns
+(`--kits rifle,shield`, `--only out,in`; with `--shots <dir>` the worst moment of each from two sides, or `--watch 10` ten moments of the whole).
+
 `node tools/web/trench-check.mjs` stages moves in, out and along a trench, shots over its edge and fights across it on the page's
 own board (`--shots <folder>` for frames, `--deep 1.25`, `--figures`, `--classic`, `--close` for a near side view).
 
