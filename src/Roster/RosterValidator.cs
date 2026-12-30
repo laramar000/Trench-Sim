@@ -175,7 +175,10 @@ public static class RosterValidator
             foreach (var c in carried.Where(c => c.Bought && c.From?.NeedsKit is not null))
                 if (!carried.Any(o => o.Kit.Id == c.From!.NeedsKit))
                     problems.Add($"{who}: {c.Kit.Name} needs {catalogue.Find(c.From!.NeedsKit!)?.Name ?? c.From!.NeedsKit}");
-            CheckCarried(who, carried, keywords, entry.KitRules?.Arms, problems);
+            // U168: a mercenary's fixed battlekit is the book's own, so it is not held to the carrying limits by itself. Once
+            // anything is bought, everything carried is checked, the fixed pieces included.
+            if (!keywords.Contains("MERCENARY") || carried.Any(c => c.Bought))
+                CheckCarried(who, carried, keywords, entry.KitRules?.Arms, problems);
             if (CampaignMarks.KitProblem(model.Marks, carried.Where(c => c.Bought).Select(c => c.Kit)) is { } wounded)
                 problems.Add($"{who}: {wounded}");
             if (entry.KitRules is { } must && !roster.Campaign)

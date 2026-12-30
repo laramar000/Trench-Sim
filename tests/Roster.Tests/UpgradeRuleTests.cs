@@ -51,4 +51,31 @@ public class UpgradeRuleTests
         Assert.False(Has(Check("sultanate", null, M("mamluk-faris-polearm")), one));
         Assert.False(Has(Check("principality", null, M("mamluk-faris-polearm")), "mamluk"));
     }
+
+    // U168: a mercenary's fixed battlekit is the book's, so the carrying limits do not refuse it (two ranged weapons, or a
+    // 2-handed one with a shield).
+    [Theory]
+    [InlineData("mamluk-faris-greatsword")]
+    [InlineData("mamluk-faris-polearm")]
+    [InlineData("mamluk-faris-pistol")]
+    public void EveryMamlukFarisLoadoutIsLegal(string entry)
+    {
+        foreach (var faction in new[] { "principality", "sultanate" })
+        {
+            var loaded = Faction.Load(Path.Combine(Folder, "factions", faction + ".json"), Catalogue, Vocabulary).Value!;
+            // A campaign roster, so that the list's mandatory models are not needed.
+            var check = RosterValidator.Check(new WarbandRoster("Test", faction, null, 0, 4, [M(entry)]) { Campaign = true }, loaded, Catalogue);
+            Assert.True(check.Legal, string.Join("\n", check.Problems));
+        }
+    }
+
+    [Fact]
+    public void BoughtKitStillHasToFitTheHands()
+    {
+        const string hands = "two 1-handed ranged weapons";
+        Assert.True(Has(Check("principality", null, new RosterModel("yeoman", null, ["bolt-action-rifle", "bolt-action-rifle"], [])), hands));
+        // A mercenary that buys weapons is checked as before.
+        Assert.True(Has(Check("court", null, new RosterModel("scripture-guardian", null, ["great-hammer-maul", "great-hammer-maul"], [])),
+            "two 1-handed melee weapons"));
+    }
 }
