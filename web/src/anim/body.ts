@@ -215,7 +215,7 @@ export class Mover {
       const along = hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]);
       const grip = V(); let s = 1;
       // Too far along the weapon to reach: the hand slides back towards the other until it holds.
-      do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.1; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
+      do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.01; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
       // A throw lets go of it with the off hand (its handle is moved on its own).
       const loose = clamp01(p.hand[off].p.length() / 0.12);
       at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
@@ -323,17 +323,19 @@ export class Mover {
         }
       };
       clear(!still);
-      if (still) return;
       const key = i + (again ? 2 : 0), was = this.tipped[key], gone = was ? this.clock - was.t : -1, turned = q.clone().multiply(first.clone().invert());
       if (was && gone >= 0 && gone < 0.12) {
         const far = was.q.angleTo(turned), can = 14 * gone;   // (radians a second)
-        if (far > can) { turned.copy(was.q.clone().slerp(turned, can / far)); q.copy(turned).multiply(first); at.copy(from); clear(false); }
+        if (!still && far > can) { turned.copy(was.q.clone().slerp(turned, can / far)); q.copy(turned).multiply(first); at.copy(from); clear(false); }
       }
-      this.tipped[key] = { t: this.clock, q: turned };
+      // (Nor does the hand jump.)
+      const by = at.clone().sub(from);
+      if (was && gone >= 0 && gone < 0.12) { const off = by.clone().sub(was.by), most = 60 * arm * gone; if (off.length() > most) { by.copy(was.by).add(off.setLength(most)); at.copy(from).add(by); } }
+      this.tipped[key] = { t: this.clock, q: turned, by };
     };
   }
-  /** How far each hand's weapon was tipped, and when. */
-  private readonly tipped: ({ t: number; q: THREE.Quaternion } | undefined)[] = [];
+  /** How far each hand's weapon was tipped and moved, and when. */
+  private readonly tipped: ({ t: number; q: THREE.Quaternion; by: THREE.Vector3 } | undefined)[] = [];
 
   // One foot: where its ankle is and how the foot is turned, in the skeleton's space.
   private foot(f: Foot, sole: Sole, g: Ground, to: THREE.Vector3, q: THREE.Quaternion): void {

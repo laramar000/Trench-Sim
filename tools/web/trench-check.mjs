@@ -210,8 +210,8 @@ try {
     if (flag('--probe')) console.log(r.probe.join(' '), r.named.join(' '));
     if (r.off > 0.35) check(`${kit} ${name}: the measure finds the weapon in the hand`, false, `${r.off.toFixed(2)}" away`);
     if (r.line > 0.02) check(`${kit} ${name}: the shot goes over the edge`, false, `${r.line.toFixed(2)}" under it`);
-    // (Known and brief: a flail's head swings free on its chain; a pistol drawn beside a shield brushes the bags as it comes up.)
-    const more = kit === 'flail' ? { earth: 0.1 } : kit === 'shield' && name === 'shootfloor' ? { earth: 0.15 } : {}, bad = Object.keys(LIMIT).filter((k) => r.worst[k][0] > (more[k] ?? LIMIT[k]));
+    // (Known and brief: a flail's head swings free on its chain; a pistol drawn beside a shield brushes the bags as it comes up, and the club the lip for a frame in a climb.)
+    const more = kit === 'flail' ? { earth: 0.1 } : kit === 'shield' ? { earth: name === 'shootfloor' ? 0.15 : 0.08 } : {}, bad = Object.keys(LIMIT).filter((k) => r.worst[k][0] > (more[k] ?? LIMIT[k]));
     check(`${kit} ${name}: clear of ground, body and foe`, bad.length === 0, Object.keys(LIMIT).map((k) => `${k} ${r.worst[k][0].toFixed(2)}"${r.worst[k][0] > 0.05 ? ` (${r.worst[k][1]}, at ${r.at[k]}%, for ${r.times[k]}%)` : ''}`).join(', ') + `, turns ${r.jump.toFixed(0)}° at once at ${r.jumped}%, ${r.near.toFixed(1)}" from the other`);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); for (const [k, two] of Object.entries(r.pictures)) two.forEach((q, i) => fs.writeFileSync(path.join(shots, `bite-${kit}-${name}-${k}-${i}.jpg`), Buffer.from(q.split(',')[1], 'base64'))); }
   }

@@ -35,7 +35,7 @@ export function aside(brinks: readonly Brink[], x: number, y: number, tall: numb
  *  more so towards it from below, so that a weapon is up before it gets there. null: no edge is near enough to matter. */
 export function overEdges(brinks: readonly Brink[], x: number, y: number, tall: number, level: (x: number, y: number) => number): ((x: number, y: number) => number) | null {
   const LIP = 0.1, STEEP = 1.3, FADE = 0.4;
-  const near = brinks.filter((b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < 1.6 * tall);
+  const near = brinks.filter((b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < 3 * tall);
   if (near.length === 0) return null;
   return (px, py) => {
     const own = level(px, py);
