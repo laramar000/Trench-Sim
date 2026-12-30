@@ -210,7 +210,7 @@ public static partial class Host
         }
     }
 
-    // The menu's data (P4): the scenarios with their maps, the credits and the version line, as JSON.
+    // The menu's data (P4): the scenarios with their maps, the fan project notice and the version line, as JSON.
     [JSExport]
     public static string MenuInfo() => WebMenu.InfoJson();
 

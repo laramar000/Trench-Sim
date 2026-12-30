@@ -66,7 +66,7 @@ check('a click in the zone places a model through the server', view.scene.models
 check('a bad action is answered, not thrown', String(await H.PlayAct('{"a":"nonsense"}')).length > 0);
 // The menu and the roster builder (P4).
 const menu = JSON.parse(H.MenuInfo());
-check('the menu lists the scenarios, their maps and the credits', menu.scenarios.length > 50 && menu.scenarios.some(s => s.maps.length > 0) && menu.credits.some(c => c.heading.startsWith('Unofficial')), `${menu.scenarios.length} scenarios`);
+check('the menu lists the scenarios, their maps and the fan project notice', menu.scenarios.length > 50 && menu.scenarios.some(s => s.maps.length > 0) && /unofficial.*not affiliated/.test(menu.notice), `${menu.scenarios.length} scenarios`);
 let roster = JSON.parse(H.RosterView());
 check('the roster builder lists six factions and recruits', roster.factions.length === 6 && roster.entries.length > 0 && roster.models.length === 0);
 roster = JSON.parse(H.RosterAct(JSON.stringify({ a: 'add', id: 'lieutenant' })));

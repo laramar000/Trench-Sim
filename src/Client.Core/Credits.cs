@@ -6,6 +6,9 @@ public static class Credits
 {
     public const string NoticeHeading = "Unofficial fan project";
 
+    // The one line at the foot of the web page's Settings; who made what is in web/licences.txt, shipped beside the page.
+    public const string ShortNotice = "An unofficial, non-profit fan project, not affiliated with or endorsed by any publisher.";
+
     public static IReadOnlyList<(string Heading, string Text)> Entries { get; } =
     [
         ("Trenches", "A two-player skirmish game made by the Trench Sim project, with original art made for this project."),

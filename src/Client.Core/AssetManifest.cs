@@ -8,7 +8,7 @@ public static class AssetManifest
 {
     public const string FileName = "ASSETS.md";
 
-    // CC0 1.0, CC BY 4.0 (credit given in ASSETS.md and the game's credits), the SIL Open Font License 1.1 for fonts,
+    // CC0 1.0, CC BY 4.0 (credit given in ASSETS.md and the web page's licences.txt), the SIL Open Font License 1.1 for fonts,
     // and work made for this project.
     public static readonly IReadOnlyList<string> Licences = ["CC0-1.0", "CC-BY-4.0", "OFL-1.1", "Original"];
 

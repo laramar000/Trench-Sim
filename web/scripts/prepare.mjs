@@ -32,6 +32,9 @@ fs.writeFileSync(path.join(pub, 'content/manifest.json'), JSON.stringify(files))
 fs.mkdirSync(path.join(pub, 'sky'), { recursive: true });
 fs.copyFileSync(path.resolve(here, '../art/overcast_soil_puresky_1k.hdr'), path.join(pub, 'sky/overcast.hdr'));
 
+// Who made what, with each licence in full (three.js, .NET, the fonts); shipped beside the page.
+fs.copyFileSync(path.resolve(here, '../licences.txt'), path.join(pub, 'licences.txt'));
+
 // Art: the Godot project's assets with every figure's textures re-encoded as lossless WebP (tools/web/optimise_assets.py,
 // P6: not one pixel changed). The result is kept in web/.assets-cache; only new and changed art is made again. WEB_ASSETS=link serves client/assets as they are instead.
 const link = path.join(pub, 'assets');
