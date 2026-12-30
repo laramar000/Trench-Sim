@@ -12,16 +12,16 @@ def _claw(points, r):   # a jointed insect's leg in brass, ending in a point
 
 def stinger_glaive():
     # A long needle for thrusting, under it two broad blades cut as a gnat's wings, a jointed claw behind.
-    ws.haft(-0.62, 0.74, 0.0185, "woodd")
-    ws.wrap(-0.095, 0.095, 0.0225)
-    ws.wrap(-0.430, -0.270, 0.0225)
+    ws.haft(-0.62, 0.74, 0.0255, "wood")
+    ws.wrap(-0.095, 0.095, 0.0285)
+    ws.wrap(-0.430, -0.270, 0.0285)
     for z in (-0.180, 0.180, 0.420):
-        ws.loft([(z - 0.014, 0, 0.0200, 0.0200), (z, 0, 0.0255, 0.0255), (z + 0.014, 0, 0.0200, 0.0200)], "gilt", n=8)
-    ws.loft([(0.640, 0, 0.0210, 0.0210), (0.655, 0, 0.0300, 0.0300), (0.720, 0, 0.0290, 0.0290), (0.760, 0, 0.0230, 0.0230), (0.800, 0, 0.0280, 0.0280), (0.830, 0, 0.0220, 0.0220)], "gilt", n=8)
-    ws.loft([(0.820, 0, 0.0200, 0.0220), (0.980, 0, 0.0170, 0.0190), (1.160, 0, 0.0110, 0.0125), (1.290, 0, 0.0015, 0.0015)], "edge", n=6, smooth=False)   # the needle
+        ws.loft([(z - 0.016, 0, 0.0265, 0.0265), (z, 0, 0.0330, 0.0330), (z + 0.016, 0, 0.0265, 0.0265)], "gilt", n=8)
+    ws.loft([(0.630, 0, 0.0265, 0.0265), (0.648, 0, 0.0370, 0.0370), (0.720, 0, 0.0350, 0.0350), (0.760, 0, 0.0280, 0.0280), (0.800, 0, 0.0330, 0.0330), (0.830, 0, 0.0260, 0.0260)], "gilt", n=8)
+    ws.loft([(0.820, 0, 0.0235, 0.0255), (0.980, 0, 0.0205, 0.0225), (1.160, 0, 0.0135, 0.0150), (1.290, 0, 0.0015, 0.0015)], "edge", n=6, smooth=False)   # the needle
     wing = [(0.700, -0.030, -0.052), (0.735, -0.022, -0.118), (0.800, -0.020, -0.172), (0.890, -0.020, -0.196), (0.980, -0.024, -0.186), (1.060, -0.048, -0.150), (1.110, -0.084, -0.112), (1.120, -0.092, -0.098)]
     for a in (-0.95, 0.95):   # a pair of them, spread, so that one shows its flat from wherever it is looked at
-        for o in (ws.blade(wing, "eaten", 0.0125), ws.blade([(z, lo + 0.036, lo - 0.006) for z, _, lo in wing[1:-1]], "edge", 0.0090)):
+        for o in (ws.blade(wing, "edge", 0.0125), ws.blade([(z, lo + 0.036, lo - 0.006) for z, _, lo in wing[1:-1]], "edge", 0.0090)):
             for v in o.data.vertices:   # (the weapon's x and y are Blender's x and z here)
                 x, y = v.co.x, v.co.z
                 v.co.x, v.co.z = x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a)
