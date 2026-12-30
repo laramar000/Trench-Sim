@@ -178,7 +178,7 @@ public class UnitFiguresTests
         { "units/azeb.glb", 14700, 2048, 0.9f }, { "units/yuzbasi.glb", 12000, 2048, 0.9f },
         { "units/sapper.glb", 12000, 2048, 0.9f },   // (2026-12-26)
         { "units/janissary.glb", 12000, 2048, 0.9f },
-        { "units/brazen-bull.glb", 48000, 2048, 1.25f },   // (2026-12-30; drawn 1.98" on a 60 mm base, so 1.25 is 2.06")
+        { "units/brazen-bull.glb", 49500, 2048, 1.25f },   // (2026-12-30; drawn 1.98" on a 60 mm base, so 1.25 is 2.06")
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

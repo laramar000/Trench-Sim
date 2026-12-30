@@ -3,7 +3,7 @@
 # (a yoke-horned bull's head bearing a disc with an eight-pointed star), the caparison cloth over its back, the copper still between its
 # shoulders that feeds its arm, the colours. No man's body is in it: its flesh is masses melted into one, bound to the bones by bb_flesh_bones.
 from mathutils.bvhtree import BVHTree as _BVH
-BB_HEX = dict(skin="946478", skind="572a48", skinl="b896a4", raw="86304c", brass="7c5626", brassd="38240f", brassl="ab7f3e", gilt="8f6630", giltd="4a3116", giltl="c4965a", bronze="54401f", bronzed="26190c", bronzel="7c5c30", iron="3a3a3c", irond="1c1c1e", ironl="6c6c6e",
+BB_HEX = dict(dusk="32281c", duskd="15100a", duskl="5c4830", mane="1c1514", maned="0a0707", manel="3c2f2b", skin="946478", skind="572a48", skinl="b896a4", raw="86304c", brass="7c5626", brassd="38240f", brassl="ab7f3e", gilt="8f6630", giltd="4a3116", giltl="c4965a", bronze="54401f", bronzed="26190c", bronzel="7c5c30", iron="3a3a3c", irond="1c1c1e", ironl="6c6c6e",
               hoof="2a2422", hoofd="120f0e", hoofl="5c5048", horn="b9a88a", hornd="6e5c44", hornl="e4d8bc", hide="4c3a38", hided="241a1a", hidel="7e685e", pale="a08e78", paled="5e5042", palel="cabca0",
               leather="3a261c", leatherd="1e130d", leatherl="604434", copper="7a4a30", copperd="3a2014", copperl="b87a54")
 
@@ -81,7 +81,7 @@ def bb_brass(tone="brass", hue=0.0, mark=None):   # cast brass: bright worn edge
         if mark:
             r = mark(p, n)
             if r is not None: return r
-        if e < 0.010: return psx_lit(C["giltl"] if s > -0.1 else C["gilt"], n, 1, metal=True, p=p)
+        if e < 0.010: return psx_lit(C[tone + "l"] if tone == "dusk" else C["giltl"] if s > -0.1 else C["gilt"], n, 1, metal=True, p=p)
         if e < 0.017: return C[tone + "d"] * 0.6
         g = _nz.noise(_V((p.x * 24, p.y * 24, p.z * 5))) + 0.35 * fine
         if g > 0.66: return psx_lit(C["blood"] if _nz.noise(p * 3.1) > 0.05 else C[tone + "d"], n, ao, p=p)
@@ -105,7 +105,7 @@ def brazen_bull():
               right=dict(lowerarm01=(-0.74, 0.12, 1.12), wrist=(-0.68, -0.22, 1.00), lowerleg01=(-0.38, -0.06, 0.53), foot=(-0.37, 0.12, 0.15)))
     J = JOINTS; bolts = []
     BR, GD, IR = ct_mat(bb_brass()), ct_mat(ct_metal("gilt")), ct_mat(ct_plate("iron", rust=0.2)); FUR, PALE, HOOF = ct_mat(ct_fur("hide")), ct_mat(ct_fur("pale")), ct_mat(ct_metal("hoof"))
-    HOSE, DARK, STRAP, CU, BZ = ct_mat(bb_hose), ct_mat(ct_dark), ct_mat(ct_strap), ct_mat(bb_brass("copper")), ct_mat(bb_brass("bronze")); EMB = ct_mat(lambda p, n, ao, e: (*(CT_C["emberl"] if _nz.noise(p * 40) > 0 else CT_C["ember"]), 1.0)); FLESH = ct_mat(bb_skin(bolts))
+    HOSE, DARK, STRAP, CU, BZ = ct_mat(bb_hose), ct_mat(ct_dark), ct_mat(ct_strap), ct_mat(bb_brass("copper")), ct_mat(bb_brass("bronze")); DU, MANE = ct_mat(bb_brass("dusk")), ct_mat(ct_fur("mane")); EMB = ct_mat(lambda p, n, ao, e: (*(CT_C["emberl"] if _nz.noise(p * 40) > 0 else CT_C["ember"]), 1.0)); FLESH = ct_mat(bb_skin(bolts))
     ball = lambda c, r: g_ball(c, 1.0, FLESH, None, r, 18, 12)
 
     # ---- the flesh ----
@@ -206,18 +206,18 @@ def brazen_bull():
 
     # ---- the shoulders ----
     module("Pauldrons")
-    def shell(s, R, v0, v1, u, bone, flare=0.03, wide=1.0, m=BZ, bead=0.014, n=14):   # a curved lame over a shoulder: v degrees up from straight out, u degrees to front and back
+    def shell(s, R, v0, v1, u, bone, flare=0.03, wide=1.0, m=DU, bead=0.014, n=14):   # a curved lame over a shoulder: v degrees up from straight out, u degrees to front and back
         x = 1 if s == "L" else -1; c = J[f"upperarm01.{s}"] + _V((0.05 * x, 0.02, -0.01))
         def P(a, b):
             t = math.radians(v1 + (v0 - v1) * b); q = math.radians(u * (2 * a - 1)); r = R + flare * b ** 3
             return c + (_V((x * math.cos(t), 0, math.sin(t))) * math.cos(q) + _V((0, -1, 0)) * math.sin(q) * wide) * r
-        _, rm, _ = ct_sheet(P, n, 5, m, bone, 0.018, inward=c); ct_bead(rm, bead, GD, bone); return P, c
+        _, rm, _ = ct_sheet(P, n, 5, m, bone, 0.018, inward=c); ct_bead(rm, bead, BZ, bone); return P, c
     b1, b2, b3 = "chest:0.5000+upperarm.L:0.5000", "chest:0.2500+upperarm.L:0.7500", "upperarm.L"
     shell("L", 0.272, -34, 2, 60, b3); shell("L", 0.290, -8, 30, 66, b2); P1, c1 = shell("L", 0.308, 20, 84, 66, b1, 0.045)
     ct_studs([(P1(a, 0.90) + (P1(a, 0.90) - c1).normalized() * 0.018, P1(a, 0.90) - c1) for a in [i / 11 for i in range(1, 11)]], GD, b1, 0.016)
     def wing(u, v):   # the haute-piece: it stands up beside the head
         b = P1(0.10 + 0.80 * u, 0.02); h = 0.060 * math.sin(math.pi * (0.12 + 0.76 * u)) ** 0.8; return b + _V((-0.02 + 0.05 * v, 0, -0.03)) + _V((0.30, 0, 1)).normalized() * (h + 0.03) * v
-    _, rm, _ = ct_sheet(wing, 12, 4, BZ, b1, 0.018, inward=(1.4, 0, 1.7)); ct_bead(rm, 0.014, GD, b1)
+    _, rm, _ = ct_sheet(wing, 12, 4, DU, b1, 0.018, inward=(1.4, 0, 1.7)); ct_bead(rm, 0.014, BZ, b1)
     for i in range(5): p0 = wing(0.14 + 0.18 * i, 1.0); ct_horn([p0 - Z * 0.01, p0 + _V((0.018, 0, 0.030)), p0 + _V((0.045, 0, 0.058))], 0.020, GD, b1, 6)
     d1, d2 = "chest:0.5000+upperarm.R:0.5000", "chest:0.2500+upperarm.R:0.7500"
     shell("R", 0.285, 2, 34, 46, d2); P2, c2 = shell("R", 0.305, 26, 92, 52, d1, 0.03)
@@ -253,14 +253,14 @@ def brazen_bull():
         _, rm, g = ct_sheet(P, 12, 3, m, bone, 0.016, inward=(0, -0.02, (zt + zb) / 2)); ct_bead(rm, 0.012, GD, bone); ct_studs([(P(u, 0.35), P(u, 0.35) - _V((0, -0.02, zt))) for u in (0.08, 0.92)], GD, bone, 0.018)
     for x in (1, -1):
         for i in (2, 1, 0): lame(0.80 * x, 2.15 * x, 1.345 - 0.085 * i, 1.235 - 0.085 * i, 0.016 + 0.004 * i, dip=0.02)
-    lame(-0.92, -0.14, 1.490, 1.330, 0.012, dip=0.045)
+    lame(-0.92, -0.14, 1.490, 1.330, 0.012, dip=0.045, m=DU)
     for i, (t0, t1) in enumerate(((0.30, 0.58), (0.54, 0.84))):   # lames down the gun arm
         sh_, el_ = J["upperarm01.R"], J["lowerarm01.R"]; rg = ct_fitted(sh_, el_, [(t0, 0.010), (t0, 0.034), (t1, 0.040), (t1, 0.010)], 0.0, 18); ct_loft(rg, BZ, "upperarm.R", caps=(False, False)); ct_bead(rg[2], 0.013, GD, "upperarm.R")
     mane = []
     nk, nd = _V((0, -0.33, 1.645)), _V((0, -0.93, 0.30)).normalized()
     for row, (t, r_, m_) in enumerate(((-0.10, 0.215, 22), (0.0, 0.190, 20), (0.08, 0.170, 18))):
         for i in range(m_): q = 2 * math.pi * (i + 0.5 * (row % 2)) / m_; w_ = X * math.sin(q) + nd.cross(X) * math.cos(q); mane.append((nk + nd * t + w_ * r_ * 0.92, w_, (w_ * 0.75 - nd * 0.75 - Z * 0.55).normalized()))
-    ct_tufts(mane, 0.15, 0.085, FUR, "chest:0.5000+head:0.5000", seed=11)
+    ct_tufts(mane, 0.17, 0.090, MANE, "chest:0.5000+head:0.5000", seed=11)
 
     # ---- bolts let into the flesh ----
     def bolt(o, d, r=0.036):
@@ -306,13 +306,23 @@ def brazen_bull():
     lames = [(-0.13, 0.115), (-0.055, 0.125), (0.020, 0.130), (0.095, 0.130), (0.170, 0.120), (0.245, 0.105)]
     for i, (y, w) in enumerate(lames):
         bn = "chest:0.5000+head:0.5000" if i == 0 else "chest"
-        _, rm, g = ct_sheet(lambda u, v, y=y, w=w: (lambda a: hump(a, y + 0.115 * v + 0.02 * abs(2 * u - 1), 0.030 + 0.026 * v)[0])(w * (2 * u - 1)), 10, 2, BR, bn, 0.016, inward=(0, 0.05, 1.3)); ct_bead(g[2], 0.012, GD, bn, closed=False)
+        _, rm, g = ct_sheet(lambda u, v, y=y, w=w: (lambda a: hump(a, y + 0.115 * v + 0.02 * abs(2 * u - 1), 0.030 + 0.026 * v)[0])(w * (2 * u - 1)), 10, 2, DU, bn, 0.016, inward=(0, 0.05, 1.3)); ct_bead(g[2], 0.012, BZ, bn, closed=False)
         p, u = hump(0, y + 0.075, 0.055); ct_studs([(p, u)], GD, bn, 0.030); ct_studs([hump(w * 0.80 * x, y + 0.085, 0.050) for x in (1, -1)], GD, bn, 0.015)
     def cloth(u, v):
         a = 2 * u - 1; y = -0.10 + 0.88 * v; w = 0.300 + 0.03 * v; p, n = hump(a * w, y, 0.016 + 0.010 * math.cos(a * 9)); return p
     _, rm, g = ct_sheet(cloth, 16, 18, "accentcloth", "chest", 0.012, inward=(0, 0.05, 1.25), worn=False)
     for x in (0, 16): ct_bead([r[x] + (r[x] - _V((0, 0.05, 1.3))).normalized() * 0.012 for r in g], 0.013, GD, "chest", closed=False)
     ct_bead(g[-1], 0.016, GD, "chest", closed=False); ct_tufts([(p, (p - _V((0, 0.05, p.z))).normalized(), _V((0, 0, -1))) for p in ct_line(g[-1], 1)], 0.10, 0.05, "accentcloth", "chest", seed=3)
+    # what the still and its flask hang by: a band round each, straps up over the cloth and down to the belt
+    for a, c, up, t, r in ((-0.17, sb, su, 0.175, 0.160), (0.19, s2, Z, 0.105, 0.100)):
+        ct_turned(c + up * (t - 0.026), c + up * 2, [(0, r), (0.004, r + 0.012), (0.048, r + 0.012), (0.052, r)], STRAP, "chest", 18, caps=(False, False))
+        ct_studs([(c + up * t + Y * (r + 0.016), Y)], GD, "chest", 0.030)
+        for o in (-1, 1):
+            q = a + o * r * 0.62
+            ct_sheet(lambda u, v, q=q: hump(q + 0.030 * (2 * u - 1), -0.06 + 0.70 * v, 0.040 - 0.012 * abs(2 * u - 1))[0], 2, 16, STRAP, "chest", 0.012, inward=(0, 0.05, 1.25))
+            ct_studs([hump(q, y, 0.044) for y in (0.10, 0.36)], GD, "chest", 0.017)
+            top = c + up * t + X * o * r * 0.62 + Y * r * 0.78; low = out(math.pi - q / 0.42, 0.95, 0.045)[0]; hi = hump(q, 0.60, 0.040)[0]
+            for p0, p1 in ((hi, top), (top, low)): ct_sheet(lambda u, v, p0=p0, p1=p1: p0.lerp(p1, v) + X * 0.030 * (2 * u - 1) + Y * 0.014, 2, 3, STRAP, "chest" if p0 is hi else "chest:0.5000+pelvis:0.5000", 0.012, inward=(0, 0, 1.1))
     module("Body")
 
 

@@ -45,8 +45,13 @@ def gun(z1, r, barrel, bore="black", flutes=0, studs=True):
         box((0, low - 0.016, z), (0.066, 0.085, 0.060), "brass")
         for s in (-1, 1):
             ball((s * 0.036, low - 0.030, z), 0.0130, "iron", n=6)
-    e = z1 + 0.130   # the blade: close under the barrel all along, a hook behind, a heavy belly, its point rising past the muzzle
-    blade([(-0.030, low - 0.090, low - 0.185), (0.010, low - 0.030, low - 0.125), (0.060, low - 0.012, low - 0.095), (0.200, low - 0.012, low - 0.125), (z1 - 0.090, low - 0.012, low - 0.160), (z1 + 0.010, low - 0.020, low - 0.155), (z1 + 0.080, low - 0.012, low - 0.090), (e, low + 0.020, low + 0.012)], half=0.0190, m="gore")
+    # a rail bolted along the barrel's belly from the housing to the mouth, the blade let into it
+    z0, zr = 0.060, z1 - 0.050
+    box((0, low - 0.004, (z0 + zr) / 2), (0.060, 0.062, zr - z0), "brass")
+    for k in range(4):
+        for s in (-1, 1):
+            ball((s * 0.032, low - 0.010, z0 + 0.030 + (zr - z0 - 0.060) * k / 3), 0.0130, "iron", n=6)
+    blade([(z0 - 0.004, low - 0.010, low - 0.060), (z0 + 0.040, low - 0.010, low - 0.110), ((z0 + zr) / 2, low - 0.010, low - 0.145), (zr - 0.020, low - 0.010, low - 0.140), (z1 + 0.020, low - 0.030, low - 0.105), (z1 + 0.070, low - 0.050, low - 0.056)], half=0.0190, m="gore")
     tube((0, Y + r * 1.15, 0.110), (0, Y + r * 1.15 + 0.055, 0.095), 0.0150, "brass", n=7)   # the touch hole's pot
     ball((0, Y + r * 1.15 + 0.062, 0.093), 0.0190, "ember", n=7)
     return dict(muzzle=(0, Y, z1 + 0.003), slung=(0, 0.02, 0.05))

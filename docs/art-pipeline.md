@@ -148,7 +148,7 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
-Brazen Bull (2026-12-30, class E 60 mm, 47,600 triangles, drawn 1.98" to its crest; not yet approved): on the owner's references,
+Brazen Bull (2026-12-30, class E 60 mm, 49,118 triangles, drawn 1.98" to its crest; not yet approved): on the owner's references,
 cues only: a squat brute of mottled flesh with bolts let into it, a brass bull's mask out of a dark mane, bronze lames on its flanks, right breast and gun arm, a crest of lames, heavy lamed
 pauldrons, a spiked vambrace, tassets of brass scales with a red fringe, shaggy legs on cloven hoofs. Ours: the device on its belt plate (a yoke-horned
 head bearing a disc with an eight-pointed star), the cloth over its back, the copper still that feeds its arm by hoses, the colours. The seat colour is
