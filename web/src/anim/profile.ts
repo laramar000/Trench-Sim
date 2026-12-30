@@ -153,6 +153,8 @@ const FIGURES: Record<string, Entry> = {
   janissary: { body: 'soldier', hold: 'none', style: 'sultanate' },
   'brazen-bull': { body: 'heavy', hold: 'none', style: 'sultanate', also: { stride: 0.85, stoop: 14, bulk: 0.14, cannon: true } },
   'alchemical-lion': { body: 'beast', hold: 'none', style: 'sultanate', also: { fling: 'hurl', blow: 'claw', low: true, ape: true } },
+  // The Cult
+  'corpse-guard': { body: 'heavy', hold: 'none', style: 'cult' },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },

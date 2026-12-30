@@ -365,6 +365,11 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
+- The Corpse Guard (2026-12-30, class B, 32 mm, about 31,000 triangles, drawn 1.41"; not yet approved) is `figures_cult_corpse_guard.py`, the Cult's
+  first own figure. Its flesh is a `Field` as the Lion's; the legs, waist and left arm are bronze gone green, laid over joints set in the file, each
+  plate on one bone. The brass helm is the brightest thing on it and the armour's rims are duller, so that the head is found first from above; the
+  worm on its right shoulder is the second thing seen. Its hands are empty: the Cult's weapons (`weapons_cult.py`, `make_weapons.py cult`,
+  `weapons/cult.glb`) are pale iron with a ground white edge, green bronze and gilt, to be told apart at the table.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
@@ -388,7 +393,7 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
    scabbard loop, a club or flail in a frog; the first thing on the back has a strap across the chest. `girdle` in `READY` gives a belt to a
    figure with none.
 4. The weapons are five files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown, `straps`, and `court`, the Court's own, from `weapons_court.py`), built by
-   `tools/art/make_weapons.py [guns|blades|others|straps|court|sultanate|praetor|sister|observer|gavel|bull]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+   `tools/art/make_weapons.py [guns|blades|others|straps|court|sultanate|praetor|sister|observer|gavel|bull|cult]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
    at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
 5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
    file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.
