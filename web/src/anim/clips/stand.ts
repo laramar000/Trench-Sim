@@ -37,7 +37,7 @@ function toolkit(build: Build): Fidget[] {
   if (b.gait === 'fours') return ['sniff', 'shake', 'paw', 'peer'];
   if (b.gait === 'float') return ['sway', 'peer', 'sway'];
   if (b.bare) return b.two ? ['roll', 'peer', 'roll'] : ['flex', 'roll', 'scan'];
-  if (b.guard) return ['heft', 'scan', 'roll'];
+  if (b.guard || b.cannon) return ['heft', 'scan', 'roll'];
   if (b.bow) return ['scan', 'roll'];   // (a grown bow is not turned over in the hand: its limbs would go through it)
   if (b.asIs) return ['bow', 'scan', 'roll'];
   if (b.two) return hasGun(b) ? ['inspect', 'scan', 'heft', 'roll'] : ['heft', 'scan', 'roll', 'flex'];

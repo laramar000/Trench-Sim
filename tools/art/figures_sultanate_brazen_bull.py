@@ -31,7 +31,7 @@ def bb_flesh_bones(p):   # arms from the shoulder out, the elbow between, the ne
         arm = sstep(((p - sh).dot(out) + 0.10) / 0.24) * sstep((0.33 - near) / 0.12)
         if arm > 0:
             fore = sstep(((p - el).dot((wr - el).normalized()) + 0.07) / 0.16); w[f"lowerarm_{s}"] = arm * fore; w[f"upperarm_{s}"] = arm * (1 - fore); left -= arm
-    left = max(0.0, left); hd = sstep((-p.y - 0.20) / 0.18) * sstep((p.z - 1.36) / 0.10) * sstep((0.26 - abs(p.x)) / 0.08); w["head"] = left * hd; left *= 1 - hd
+    left = max(0.0, left); hd = sstep((-p.y - 0.22) / 0.18) * sstep((p.z - 1.44) / 0.10) * sstep((0.26 - abs(p.x)) / 0.08); w["head"] = left * hd; left *= 1 - hd
     c = sstep((p.z - 0.92) / 0.34); w["chest"] = left * c; w["pelvis"] = left * (1 - c)
     return bb_mix(**w)
 
@@ -65,11 +65,11 @@ def bb_skin(bolts):   # vat-grown flesh: ashen lilac on the swells, bruised purp
         if m > 0.12: c = c.lerp(C["raw"], min(0.55, (m - 0.12) * 1.5))
         elif m < -0.42: c = c.lerp(C["skinl"], 0.5)
         fold = abs(_nz.noise(_V((p.x * 4.5, p.y * 4.5, p.z * 13)) + _V((5, 5, 5))))   # creases across the muscle
-        if fold < 0.030 and _nz.noise(p * 6 + _V((2, 9, 4))) > 0.08: c = c.lerp(C["skind"], 0.6)
+        if fold < 0.036 and _nz.noise(p * 6 + _V((2, 9, 4))) > -0.05: c = c.lerp(C["skind"], 0.6)
         elif fold < 0.06 and s > 0: c = c.lerp(C["skinl"], 0.4)
         v = abs(_nz.noise(_V((p.x * 8, p.y * 8, p.z * 5)) + _V((1, 5, 9))))
         if v < 0.012 and _nz.noise(p * 5) > 0.12: c = c.lerp(C["skind"], 0.45)
-        if ao < 0.62: c = c.lerp(C["skind"], min(0.85, (0.62 - ao) * 2.4))
+        if ao < 0.74: c = c.lerp(C["skind"], min(0.9, (0.74 - ao) * 2.4))
         if _nz.noise(p * 13 + _V((9, 2, 2))) + 0.5 * _nz.noise(p * 40) > 0.78: c = c.lerp(C["blood"], 0.75)
         return psx_lit(c, n, max(ao, 0.6), p=p)
     return f
@@ -101,7 +101,7 @@ def brazen_bull():
     global UV_ANGLE, TEX_MOST
     ct_begin(**BB_HEX); UV_ANGLE = 72; TEX_MOST = {"Body": 1536, "Chest": 1280, "Hip": 1280, "Pauldrons": 1024, "Helmet": 1024, "Back": 768, "Accent": 1024}; TEX_SIZES.update(Hip=1024)
     X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3
-    ct_joints((0.50, 0.03, 1.47), (0.76, 0.08, 1.12), (0.72, -0.20, 0.93), (0.25, 0.05, 0.86), (0.37, -0.13, 0.53), (0.35, -0.02, 0.15), (0, -0.20, 1.50), (0, -0.50, 1.80),
+    ct_joints((0.50, 0.03, 1.47), (0.76, 0.08, 1.12), (0.72, -0.20, 0.93), (0.25, 0.05, 0.86), (0.37, -0.13, 0.53), (0.35, -0.02, 0.15), (0, -0.22, 1.56), (0, -0.50, 1.90),
               right=dict(lowerarm01=(-0.74, 0.12, 1.12), wrist=(-0.68, -0.22, 1.00), lowerleg01=(-0.38, -0.06, 0.53), foot=(-0.37, 0.12, 0.15)))
     J = JOINTS; bolts = []
     BR, GD, IR = ct_mat(bb_brass()), ct_mat(ct_metal("gilt")), ct_mat(ct_plate("iron", rust=0.2)); FUR, PALE, HOOF = ct_mat(ct_fur("hide")), ct_mat(ct_fur("pale")), ct_mat(ct_metal("hoof"))
@@ -111,7 +111,7 @@ def brazen_bull():
     # ---- the flesh ----
     def meat():
         ball((0, 0.05, 0.90), (0.36, 0.29, 0.21)); ball((0, -0.08, 1.07), (0.43, 0.38, 0.27)); ball((0, -0.13, 0.98), (0.35, 0.30, 0.18)); ball((0, 0.02, 1.32), (0.48, 0.35, 0.28))
-        ball((0, 0.15, 1.52), (0.43, 0.31, 0.27)); ct_tube([(0, 0.05, 1.52), (0, -0.16, 1.54), (0, -0.36, 1.52)], [0.30, 0.25, 0.20], FLESH, None, 14, 3)
+        ball((0, 0.15, 1.52), (0.43, 0.31, 0.27)); ct_tube([(0, 0.05, 1.52), (0, -0.18, 1.60), (0, -0.42, 1.67)], [0.30, 0.22, 0.155], FLESH, None, 14, 3)
         for x in (1, -1):
             ball((0.20 * x, -0.235, 1.36), (0.235, 0.15, 0.165)); ball((0.36 * x, 0.13, 1.28), (0.17, 0.22, 0.29)); ball((0.27 * x, 0.04, 1.62), (0.26, 0.20, 0.16)); ball((0.13 * x, -0.32, 1.17), (0.13, 0.10, 0.09))
             s = "L" if x > 0 else "R"; sh, el, wr = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; d, a, f = ct_frame(sh, el)
@@ -154,19 +154,19 @@ def brazen_bull():
     ct_studs([(lambda a: (a[0], a[1]))(out(2 * math.pi * i / 26, 0.917, 0.043)) for i in range(26)], GD, "pelvis", 0.017)
     module("Chest"); BP = "chest:0.5000+pelvis:0.5000"
     def shield(u, v):   # broad above, its shoulders drawn up, coming to a point
-        a = 2 * u - 1; w = 0.90 * (1 - 0.62 * max(0, v - 0.30) ** 1.4 / 0.70 ** 1.4); top = 1.225 + 0.075 * abs(a) ** 2.2 - 0.03 * (abs(a) > 0.97); bot = 0.80 + 0.12 * abs(a) ** 1.5
+        a = 2 * u - 1; w = 0.90 * (1 - 0.62 * max(0, v - 0.30) ** 1.4 / 0.70 ** 1.4); top = 1.135 + 0.075 * abs(a) ** 2.2 - 0.03 * (abs(a) > 0.97); bot = 0.745 + 0.12 * abs(a) ** 1.5
         return out(a * w, top + (bot - top) * v, 0.022 + 0.030 * (1 - a * a))[0]
     pl, rim, _ = ct_sheet(shield, 18, 10, BZ, BP, 0.020, inward=(0, 0, 1.05)); ct_bead(rim[::1], 0.017, GD, BP)
     ct_studs([(shield(u, v) + _V((0, -0.022, 0)), out(2 * u - 1, 1.05)[1]) for u, v in [(0.08, 0.10), (0.92, 0.10), (0.10, 0.34), (0.90, 0.34), (0.2, 0.62), (0.8, 0.62), (0.5, 0.93), (0.30, 0.06), (0.70, 0.06)]], GD, BP, 0.015)
     face = lambda a, z, r=0.0: out(a / 0.43, z, 0.070 + r)[0]   # a place on the plate, a metres across
-    HD = [(1.105, 0.060), (1.080, 0.088), (1.040, 0.080), (0.985, 0.050), (0.930, 0.044), (0.905, 0.030)]   # the head: a wedge
+    HD = [(1.025, 0.060), (1.000, 0.088), (0.960, 0.080), (0.905, 0.050), (0.850, 0.044), (0.825, 0.030)]   # the head: a wedge
     ct_loft([[face(-w, z, -0.03), face(-w * 0.9, z, 0.012), face(-w * 0.35, z, 0.034), face(w * 0.35, z, 0.034), face(w * 0.9, z, 0.012), face(w, z, -0.03)] for z, w in HD], GD, BP, sharp=30)
     for x in (1, -1):
-        ct_tube([face(0.05 * x, 1.085, 0.01), face(0.15 * x, 1.075, 0.012), face(0.235 * x, 1.115, 0.004), face(0.245 * x, 1.19, -0.004), face(0.195 * x, 1.235, -0.004)], [0.026, 0.028, 0.024, 0.016, 0.004], GD, BP, 7, 4)   # the yoke of its horns
-        ct_solid([face(0.036 * x, 1.045, 0.036), face(0.070 * x, 1.056, 0.022), face(0.050 * x, 1.028, 0.032)], [(0, 1, 2)], DARK, BP, worn=False)
+        ct_tube([face(0.05 * x, 1.005, 0.01), face(0.15 * x, 0.995, 0.012), face(0.235 * x, 1.035, 0.004), face(0.245 * x, 1.10, -0.004), face(0.195 * x, 1.145, -0.004)], [0.026, 0.028, 0.024, 0.016, 0.004], GD, BP, 7, 4)   # the yoke of its horns
+        ct_solid([face(0.036 * x, 0.965, 0.036), face(0.070 * x, 0.976, 0.022), face(0.050 * x, 0.948, 0.032)], [(0, 1, 2)], DARK, BP, worn=False)
     for r, m_, h in ((0.078, IR, 0.014), (0.060, GD, 0.022)):   # the disc between them, its star
-        c = face(0, 1.180, h); ct_turned(c, c + _V((0, -1, 0.10)), [(-0.04, r), (0.0, r), (0.006, r * 0.9)], m_, BP, 18, Z)
-    c = face(0, 1.180, 0.032); nn = _V((0, -1, 0.10)).normalized(); w_ = nn.cross(X).normalized()
+        c = face(0, 1.098, h); ct_turned(c, c + _V((0, -1, 0.10)), [(-0.04, r), (0.0, r), (0.006, r * 0.9)], m_, BP, 18, Z)
+    c = face(0, 1.098, 0.032); nn = _V((0, -1, 0.10)).normalized(); w_ = nn.cross(X).normalized()
     st = [c + (X * math.sin(math.pi * i / 8) + w_ * math.cos(math.pi * i / 8)) * (0.050 if i % 2 == 0 else 0.024) for i in range(16)]; ct_solid([*st, c + nn * 0.016], [(i, (i + 1) % 16, 16) for i in range(16)], EMB, BP, flat=True, worn=False)
 
     # ---- the tassets: brass scales in rows, a fringe of the seat colour ----
@@ -194,7 +194,7 @@ def brazen_bull():
     tasset(0.0, 0.40, 0.46, "L", 0.0, 6, 5, 0.03); tasset(math.radians(66), 0.52, 0.50, "L", 0.9, 6, 6, 0.17); tasset(math.radians(-66), 0.52, 0.66, "R", 0.9, 4, 6, 0.10)
     tasset(math.radians(134), 0.42, 0.48, "L", 0.6, 6, 5, 0.10); tasset(math.radians(-134), 0.42, 0.48, "R", 0.6, 6, 5, 0.10); tasset(math.radians(180), 0.34, 0.42, "L", 0.0, 7, 4, 0.08, 0.90)
     for x in (1, -1):   # chains from the plate round to the hips
-        ct_chain([out(0.86 * x, 1.17, 0.03)[0], out(1.15 * x, 1.05, 0.045)[0], out(1.45 * x, 1.00, 0.045)[0], out(1.8 * x, 0.965, 0.05)[0]], 0.012, GD, "pelvis")
+        ct_chain([out(0.86 * x, 1.10, 0.03)[0], out(1.15 * x, 1.05, 0.045)[0], out(1.45 * x, 1.00, 0.045)[0], out(1.8 * x, 0.965, 0.05)[0]], 0.012, GD, "pelvis")
     kn, hp = J["lowerleg01.R"], J["upperleg01.R"]   # a cop on the right knee
     fr = _V((-0.35, -1, 0)).normalized(); sd = fr.cross(Z); KB = "lowerleg.R:0.5000+upperleg.R:0.5000"
     for z0, z1, r, arc_, pk in ((-0.115, 0.010, 0.150, 1.05, -0.05), (-0.035, 0.115, 0.168, 1.20, 0.075)):   # (each domed; the lower comes to a point below, the upper above)
@@ -206,19 +206,19 @@ def brazen_bull():
 
     # ---- the shoulders ----
     module("Pauldrons")
-    def shell(s, R, v0, v1, u, bone, flare=0.03, wide=1.0, m=BR, bead=0.014, n=14):   # a curved lame over a shoulder: v degrees up from straight out, u degrees to front and back
-        x = 1 if s == "L" else -1; c = J[f"upperarm01.{s}"] + _V((0.02 * x, 0, 0.0))
+    def shell(s, R, v0, v1, u, bone, flare=0.03, wide=1.0, m=BZ, bead=0.014, n=14):   # a curved lame over a shoulder: v degrees up from straight out, u degrees to front and back
+        x = 1 if s == "L" else -1; c = J[f"upperarm01.{s}"] + _V((0.05 * x, 0.02, -0.01))
         def P(a, b):
             t = math.radians(v1 + (v0 - v1) * b); q = math.radians(u * (2 * a - 1)); r = R + flare * b ** 3
             return c + (_V((x * math.cos(t), 0, math.sin(t))) * math.cos(q) + _V((0, -1, 0)) * math.sin(q) * wide) * r
         _, rm, _ = ct_sheet(P, n, 5, m, bone, 0.018, inward=c); ct_bead(rm, bead, GD, bone); return P, c
     b1, b2, b3 = "chest:0.5000+upperarm.L:0.5000", "chest:0.2500+upperarm.L:0.7500", "upperarm.L"
-    shell("L", 0.300, -34, 2, 60, b3); shell("L", 0.322, -8, 30, 66, b2); P1, c1 = shell("L", 0.345, 20, 88, 70, b1, 0.045)
+    shell("L", 0.272, -34, 2, 60, b3); shell("L", 0.290, -8, 30, 66, b2); P1, c1 = shell("L", 0.308, 20, 84, 66, b1, 0.045)
     ct_studs([(P1(a, 0.90) + (P1(a, 0.90) - c1).normalized() * 0.018, P1(a, 0.90) - c1) for a in [i / 11 for i in range(1, 11)]], GD, b1, 0.016)
     def wing(u, v):   # the haute-piece: it stands up beside the head
-        b = P1(0.10 + 0.80 * u, 0.02); h = 0.125 * math.sin(math.pi * (0.12 + 0.76 * u)) ** 0.8; return b + _V((-0.02 + 0.05 * v, 0, -0.03)) + _V((0.30, 0, 1)).normalized() * (h + 0.03) * v
-    _, rm, _ = ct_sheet(wing, 12, 4, BR, b1, 0.018, inward=(1.4, 0, 1.7)); ct_bead(rm, 0.014, GD, b1)
-    for i in range(5): p0 = wing(0.14 + 0.18 * i, 1.0); ct_horn([p0 - Z * 0.01, p0 + _V((0.012, 0, 0.035)), p0 + _V((0.03, 0, 0.075))], 0.020, GD, b1, 6)
+        b = P1(0.10 + 0.80 * u, 0.02); h = 0.060 * math.sin(math.pi * (0.12 + 0.76 * u)) ** 0.8; return b + _V((-0.02 + 0.05 * v, 0, -0.03)) + _V((0.30, 0, 1)).normalized() * (h + 0.03) * v
+    _, rm, _ = ct_sheet(wing, 12, 4, BZ, b1, 0.018, inward=(1.4, 0, 1.7)); ct_bead(rm, 0.014, GD, b1)
+    for i in range(5): p0 = wing(0.14 + 0.18 * i, 1.0); ct_horn([p0 - Z * 0.01, p0 + _V((0.018, 0, 0.030)), p0 + _V((0.045, 0, 0.058))], 0.020, GD, b1, 6)
     d1, d2 = "chest:0.5000+upperarm.R:0.5000", "chest:0.2500+upperarm.R:0.7500"
     shell("R", 0.285, 2, 34, 46, d2); P2, c2 = shell("R", 0.305, 26, 92, 52, d1, 0.03)
     ct_studs([(P2(a, 0.88) + (P2(a, 0.88) - c2).normalized() * 0.018, P2(a, 0.88) - c2) for a in [i / 8 for i in range(1, 8)]], GD, d1, 0.016)
@@ -234,41 +234,55 @@ def brazen_bull():
     ct_loft(slv, BR, fa, caps=(False, False)); [ct_bead(slv[i], 0.016, GD, fa) for i in (1, 4)]; ct_studs([(p, p - el.lerp(wr, 0.52)) for p in slv[3][::2]], GD, fa, 0.015)
 
     # ---- the still on its back, and the hoses from it to the gun arm ----
-    module("Back"); sb = _V((-0.17, 0.40, 1.28)); su = _V((-0.10, 0.10, 1)).normalized()
+    module("Back"); sb = _V((-0.17, 0.41, 1.02)); su = _V((-0.10, 0.10, 1)).normalized()
     ct_turned(sb, sb + su, [(0, 0.06), (0.03, 0.115), (0.09, 0.15), (0.26, 0.155), (0.33, 0.135), (0.38, 0.085), (0.42, 0.055), (0.47, 0.05)], CU, "chest", 18)
     for t, r in ((0.09, 0.155), (0.26, 0.160)): ct_turned(sb + su * (t - 0.018), sb + su * 2, [(0, r), (0.004, r + 0.012), (0.032, r + 0.012), (0.036, r)], GD, "chest", 18, caps=(False, False))
-    ct_turned(sb + su * 0.45, sb + su * 2, [(0, 0.07), (0.02, 0.085), (0.05, 0.085), (0.10, 0.05), (0.12, 0.012)], GD, "chest", 12)
-    s2 = _V((0.19, 0.40, 1.26)); ct_turned(s2, s2 + Z, [(0, 0.05), (0.025, 0.095), (0.20, 0.095), (0.24, 0.06), (0.29, 0.05), (0.30, 0.07), (0.33, 0.07)], CU, "chest", 14); [ct_turned(s2 + Z * t, s2 + Z * 2, [(0, 0.098), (0.004, 0.107), (0.026, 0.107), (0.03, 0.098)], GD, "chest", 14, caps=(False, False)) for t in (0.05, 0.15)]
-    ct_tube([s2 + Z * 0.31, s2 + Z * 0.40 - X * 0.03, _V((0.05, 0.42, 1.70)), sb + su * 0.50 + X * 0.05], [0.022, 0.022, 0.022, 0.022], GD, "chest", 7)
+    ct_turned(sb + su * 0.45, sb + su * 2, [(0, 0.07), (0.02, 0.085), (0.05, 0.085), (0.06, 0.06), (0.065, 0.012)], GD, "chest", 12)
+    s2 = _V((0.19, 0.41, 1.06)); ct_turned(s2, s2 + Z, [(0, 0.05), (0.025, 0.095), (0.20, 0.095), (0.24, 0.06), (0.29, 0.05), (0.30, 0.07), (0.33, 0.07)], CU, "chest", 14); [ct_turned(s2 + Z * t, s2 + Z * 2, [(0, 0.098), (0.004, 0.107), (0.026, 0.107), (0.03, 0.098)], GD, "chest", 14, caps=(False, False)) for t in (0.05, 0.15)]
+    ct_tube([s2 + Z * 0.31, s2 + Z * 0.37 - X * 0.03, _V((0.04, 0.45, 1.45)), sb + su * 0.42 + X * 0.05], [0.022, 0.022, 0.022, 0.022], GD, "chest", 7)
     module("Chest"); sl = lambda t, q, r=0.03: (lambda o, u: o + u * ((ct_reach(o, u, 0.3) or 0.14) + r))(el.lerp(wr, t), _V((0.25 * math.cos(q), 0.9 * math.sin(q), -abs(math.cos(q)) - 0.1)).normalized())
-    runs = [([_V((-0.24, 0.46, 1.36)), _V((-0.44, 0.52, 1.18)), _V((-0.66, 0.40, 0.98)), sl(0.30, 1.1)], 0.036), ([_V((-0.17, 0.47, 1.33)), _V((-0.36, 0.55, 1.05)), _V((-0.60, 0.40, 0.84)), sl(0.45, 0.4)], 0.036),
-            ([_V((-0.10, 0.46, 1.33)), _V((-0.30, 0.52, 0.99)), _V((-0.52, 0.30, 0.80)), sl(0.62, -0.2)], 0.032), ([_V((-0.40, -0.16, 1.10)), _V((-0.50, -0.20, 0.95)), _V((-0.62, -0.10, 0.86)), sl(0.74, -0.5)], 0.030)]
+    runs = [([_V((-0.26, 0.47, 1.22)), _V((-0.46, 0.44, 1.18)), _V((-0.66, 0.34, 1.08)), sl(0.30, 1.1)], 0.042), ([_V((-0.24, 0.48, 1.12)), _V((-0.44, 0.46, 1.04)), _V((-0.62, 0.32, 0.95)), sl(0.45, 0.5)], 0.042)]
     for pts, r in runs:
         line = ct_tube(pts, [r] * len(pts), HOSE, None, 8, 7, bumps=lambda j, q: 1.16 if j % 2 else 0.90); n = len(line)
         bb_bind(MODULES["Chest"][-1], lambda p, line=line, n=n: (lambda t: bb_mix(chest=max(0.0, 1 - 2 * t), upperarm_R=1 - abs(2 * t - 1), lowerarm_R=max(0.0, 2 * t - 1)))(sstep(min(range(n), key=lambda i: (line[i] - p).length) / (n - 1))))
         for e, d in ((line[0], line[0] - line[1]), (line[-1], line[-1] - line[-2])): ct_turned(e - d.normalized() * 0.03, e + d, [(0, r * 1.5), (0.055, r * 1.5)], GD, "chest" if e is line[0] else "lowerarm.R", 10)
+
+    # ---- bronze over its flanks and its right breast, a mane between the mask and all of it ----
+    def lame(q0, q1, zt, zb, room, bone="chest", dip=0.0, m=BZ):   # a band laid on the trunk from q0 to q1 round it
+        def P(u, v): q = q0 + (q1 - q0) * u; z = zt + (zb - zt) * v - dip * math.sin(math.pi * u); return out(q, z, room + 0.022 * v)[0]
+        _, rm, g = ct_sheet(P, 12, 3, m, bone, 0.016, inward=(0, -0.02, (zt + zb) / 2)); ct_bead(rm, 0.012, GD, bone); ct_studs([(P(u, 0.35), P(u, 0.35) - _V((0, -0.02, zt))) for u in (0.08, 0.92)], GD, bone, 0.018)
+    for x in (1, -1):
+        for i in (2, 1, 0): lame(0.80 * x, 2.15 * x, 1.345 - 0.085 * i, 1.235 - 0.085 * i, 0.016 + 0.004 * i, dip=0.02)
+    lame(-0.92, -0.14, 1.490, 1.330, 0.012, dip=0.045)
+    for i, (t0, t1) in enumerate(((0.30, 0.58), (0.54, 0.84))):   # lames down the gun arm
+        sh_, el_ = J["upperarm01.R"], J["lowerarm01.R"]; rg = ct_fitted(sh_, el_, [(t0, 0.010), (t0, 0.034), (t1, 0.040), (t1, 0.010)], 0.0, 18); ct_loft(rg, BZ, "upperarm.R", caps=(False, False)); ct_bead(rg[2], 0.013, GD, "upperarm.R")
+    mane = []
+    nk, nd = _V((0, -0.33, 1.645)), _V((0, -0.93, 0.30)).normalized()
+    for row, (t, r_, m_) in enumerate(((-0.10, 0.215, 22), (0.0, 0.190, 20), (0.08, 0.170, 18))):
+        for i in range(m_): q = 2 * math.pi * (i + 0.5 * (row % 2)) / m_; w_ = X * math.sin(q) + nd.cross(X) * math.cos(q); mane.append((nk + nd * t + w_ * r_ * 0.92, w_, (w_ * 0.75 - nd * 0.75 - Z * 0.55).normalized()))
+    ct_tufts(mane, 0.15, 0.085, FUR, "chest:0.5000+head:0.5000", seed=11)
 
     # ---- bolts let into the flesh ----
     def bolt(o, d, r=0.036):
         p, n = on(o, d); bolts.append(p.copy()); bone = bb_flesh_bones(p)   # (as the flesh round it moves)
         ct_turned(p - n * 0.02, p + n, [(0, r), (0.030, r), (0.042, r * 0.72), (0.043, r * 0.5), (0.034, r * 0.45)], IR if r < 0.04 else BR, bone, 8, Z)
     F = _V((0, 1, 0))
-    for o, d, r in ((_V((-0.36, -1, 1.40)), F, 0.034), (_V((-0.44, -1, 1.27)), F, 0.030), (_V((0.33, -1, 1.27)), F, 0.030), (_V((0.40, -1, 1.38)), F, 0.034), (_V((-0.60, -1, 1.42)), F, 0.048), (_V((-0.70, -1, 1.28)), F, 0.036),
-                        (_V((-1.4, 0.02, 1.30)), X, 0.055), (_V((1.4, 0.05, 1.20)), -X, 0.040), (_V((0.36, 1, 1.42)), -F, 0.038), (_V((0.42, 1, 1.24)), -F, 0.032), (_V((-0.44, 1, 1.45)), -F, 0.036), (_V((0.62, 1, 1.36)), -F, 0.034)): bolt(o, d, r)
+    for o, d, r in ((_V((-0.24, -1, 1.27)), F, 0.030), (_V((0.27, -1, 1.27)), F, 0.030), (_V((0.40, -1, 1.38)), F, 0.034), 
+                        (_V((1.4, 0.05, 1.20)), -X, 0.040), (_V((0.36, 1, 1.42)), -F, 0.038), (_V((0.42, 1, 1.24)), -F, 0.032), (_V((-0.44, 1, 1.45)), -F, 0.036), (_V((0.62, 1, 1.36)), -F, 0.034)): bolt(o, d, r)
     # great seals on its breast, on a cord of beads
     for px, pz, r in ((0.30, 1.47, 0.082), (0.155, 1.435, 0.052), (0.05, 1.42, 0.044)):
         p, n = on(_V((px, -1, pz)), F); n = (n + _V((0, -0.6, 0))).normalized(); ct_turned(p - n * 0.02, p + n, [(0, r), (0.030, r), (0.036, r * 0.86), (0.028, r * 0.80), (0.028, r * 0.45), (0.040, r * 0.36), (0.044, 0.004)], GD, "chest", 16, Z)
     ct_studs([on(_V((0.46 - 0.056 * i, -1, 1.50 - 0.13 * math.sin(math.pi * min(1, i / 9)))), F) for i in range(1, 12)], GD, "chest", 0.020)
 
     # ---- the mask: a bull's head in brass, sunk between the shoulders ----
-    module("Helmet"); Fv = _V((0, -1, -0.62)).normalized(); U = _V((0, -0.62, 1)).normalized(); H0 = _V((0, -0.40, 1.585)); at = lambda a, u, f: H0 + X * a + U * u + Fv * f
+    module("Helmet"); Fv = _V((0, -1, -0.60)).normalized(); U = _V((0, -0.60, 1)).normalized(); H0 = _V((0, -0.47, 1.70)); at = lambda a, u, f: H0 + X * a + U * u + Fv * f
     def sq(t, wt, wb, up, dn, n=18):   # wt, wb: half width above and below
         r = []
         for k in range(n):
             q = 2 * math.pi * k / n; c, s_ = math.cos(q), math.sin(q); h = up if c > 0 else dn; w = wt if c > 0 else wb + (wt - wb) * (1 + c) ** 2; r.append(at(w * math.copysign(abs(s_) ** 0.72, s_), h * math.copysign(abs(c) ** 0.8, c), t))
         return r
     star = lambda p, n: (lambda a, b: (CT_C["giltl"] if star8(a, b, 0.052) == 1 else None) if (p - H0).dot(U) > 0.05 else None)((p - H0).dot(X), (p - H0).dot(Fv) - 0.075)
-    MASK = ct_mat(bb_brass(mark=star))
+    MASK = ct_mat(bb_brass("gilt", mark=star))
     ct_loft([sq(-0.13, 0.155, 0.13, 0.130, 0.13), sq(-0.05, 0.180, 0.15, 0.158, 0.15), sq(0.04, 0.184, 0.145, 0.160, 0.15), sq(0.11, 0.160, 0.125, 0.140, 0.14), sq(0.18, 0.122, 0.105, 0.112, 0.128), sq(0.26, 0.100, 0.094, 0.092, 0.118), sq(0.33, 0.106, 0.098, 0.084, 0.112), sq(0.385, 0.108, 0.094, 0.074, 0.098), sq(0.42, 0.084, 0.070, 0.050, 0.070), sq(0.425, 0.03, 0.03, 0.02, 0.03)], MASK, "head", sharp=34)
     ridge = [at(0, h, t) for t, h in ((-0.10, 0.150), (0.0, 0.172), (0.09, 0.158), (0.18, 0.116), (0.27, 0.094), (0.36, 0.080))]; ct_tube(ridge, [0.020] * 5 + [0.012], GD, "head", 6, 3)
     ct_bead([H0 + (p - H0) * 1.06 for p in sq(0.30, 0.100, 0.094, 0.087, 0.114, 20)], 0.012, GD, "head"); ct_studs([(p, p - at(0, 0, -0.115)) for p in sq(-0.115, 0.166, 0.14, 0.139, 0.137, 20)], GD, "head", 0.015)

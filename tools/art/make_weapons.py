@@ -132,9 +132,9 @@ def paint(m, p, n, ao, edge):
         if edge < 0.004:
             return lit(C["bladel"], n, 1.0, True, p)
         g = noise.noise(Vector((p.x * 16, p.y * 9, p.z * 26))) + 0.4 * noise.noise(p * 60)
-        if g > 0.95 - along * 1.6:
-            return lit(C["blood"] if g < 1.25 - along * 1.6 else C["clothd"], n, ao, True, p)
-        return lit(C["bladel"].lerp(C["blade"], 0.55) if noise.noise(p * 34) > -0.1 else C["blade"], n, ao, True, p)
+        if g > 1.25 - along * 1.6:
+            return lit(C["blood"] if g < 1.55 - along * 1.6 else C["clothd"], n, ao, True, p)
+        return lit(C["bladel"].lerp(C["blade"], 0.25) if noise.noise(p * 34) > -0.1 else C["bladel"].lerp(C["blade"], 0.6), n, ao, True, p)
     if m == "blade":   # ground bright along the edge, dull and marked behind it
         if edge < 0.0032:
             return lit(C["bladel"], n, 1.0, True, p)
