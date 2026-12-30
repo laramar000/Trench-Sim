@@ -2,7 +2,7 @@
 builds them into client/assets/weapons/sultanate.glb). The Bull's guns are made to its size by the page (loadout.ts, `big`)."""
 import math
 
-from weapon_shapes import (B, BIG, PARTS, _curved, ball, band, barrel, box, flintlock, grip, guard, haft, hilt, loft, mesh, plate, profile, straps, tube, wrap, wrap_y)
+from weapon_shapes import (B, BIG, PARTS, _curved, ball, band, barrel, box, flintlock, grip, guard, haft, hilt, loft, mat, mesh, pistol, plate, profile, straps, tube, wrap, wrap_y)
 
 
 def alaybozan():
@@ -288,7 +288,7 @@ JANISSARY = {"round-shield": round_shield}
 
 
 def hour_knife():
-    # The Assassin's own make of his dagger: a blackened blade that hooks forward to its point, a bright edge, copper hours let into its side, a horn grip
+    # The Assassin's own make of his dagger: a bright blade that hooks forward to its point, a dark fuller, brass hours let into its side, a horn grip
     # under a bow that guards the knuckles, a spike for a pommel.
     loft([(-0.150, 0, 0.0020, 0.0020), (-0.105, 0, 0.0100, 0.0100), (-0.092, 0, 0.0190, 0.0190), (-0.080, 0, 0.0150, 0.0150)], "brass", n=7)
     loft([(-0.082, 0, 0.0140, 0.0160), (-0.050, 0, 0.0165, 0.0190), (-0.015, 0, 0.0145, 0.0165), (0.030, 0, 0.0165, 0.0185), (0.050, 0, 0.0150, 0.0180)], "horn", n=8)
@@ -296,12 +296,21 @@ def hour_knife():
     bow = [(0.056, -0.042), (0.040, -0.064), (-0.010, -0.070), (-0.060, -0.052), (-0.088, -0.016)]
     for (z0, y0), (z1, y1) in zip(bow, bow[1:]):
         tube((0, y0, z0), (0, y1, z1), 0.0075, "brass", n=5)
-    _curved([(0.060, 0.000, 0.0250), (0.110, 0.012, 0.0265), (0.170, 0.018, 0.0290), (0.230, 0.008, 0.0290), (0.290, -0.018, 0.0250), (0.340, -0.056, 0.0180), (0.372, -0.098, 0.0010)], 0.0080)
-    _curved([(0.062, 0.010, 0.0130), (0.110, 0.022, 0.0130), (0.170, 0.028, 0.0140), (0.230, 0.020, 0.0130), (0.285, -0.004, 0.0090), (0.325, -0.034, 0.0020)], 0.0100, "irond")
+    _curved([(0.060, 0.000, 0.0250), (0.110, 0.012, 0.0265), (0.170, 0.018, 0.0290), (0.230, 0.008, 0.0290), (0.290, -0.018, 0.0250), (0.340, -0.056, 0.0180), (0.372, -0.098, 0.0010)], 0.0080, "bright")
+    _curved([(0.062, 0.014, 0.0060), (0.110, 0.026, 0.0060), (0.170, 0.032, 0.0060), (0.230, 0.024, 0.0050), (0.270, 0.008, 0.0010)], 0.0100, "steel")
     for z, y in ((0.095, 0.018), (0.135, 0.025), (0.175, 0.028), (0.215, 0.023)):
         for s in (-1, 1):
             box((s * 0.0098, y, z), (0.0030, 0.0130, 0.0130), "brass")
     return dict(muzzle=(0, -0.098, 0.372), slung=(0, 0, 0.06))
 
 
-ASSASSIN = {"hour-knife": hour_knife}
+def bright_pistol():
+    # His pistol: the common one, its steel polished, to stand out from his dark clothes.
+    made = pistol()
+    for o in PARTS:
+        if o.data.materials[0].name in ("steel", "iron"):
+            o.data.materials[0] = mat("bright")
+    return made
+
+
+ASSASSIN = {"hour-knife": hour_knife, "bright-pistol": bright_pistol}

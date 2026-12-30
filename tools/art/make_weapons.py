@@ -47,7 +47,7 @@ HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell
            blood="4a1510", cloth="5b241c", clothl="7d3a2c", clothd="35130f", field="22463f", fieldl="3a6a5e", fieldd="12262a", bone="b7a985", bonel="d8cca8", boned="7c6f52",
            ember="d8641c", emberl="ffc05a", emberd="7a2210", plate="4d5238", platel="6f7552", plated="2f3322", bottle="33452e", bottlel="6e8a5c", bottled="1c2919", black="100e0c", sack="7e7250",
            scale="2c3430", scalel="55665a", scaled="141816", venom="4c7a24", venoml="b4e04a", venomd="24400f", stone="6e6756", stonel="8f8872", stoned="4a4539", ghost="8fc4d8", ghostl="e2f6ff", horn="2a2426", hornl="5a4c4a", hornd="141012",
-           blade="6c6f6e", bladel="a9aba6", bladed="464948")
+           blade="6c6f6e", bladel="a9aba6", bladed="464948", bright="868b8a", brightl="b9bebb", brightd="565b5c")
 C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 4))) for k, h in HEX.items()}
 
 # ---- built, laid out on one sheet ----
@@ -135,6 +135,8 @@ def paint(m, p, n, ao, edge):
         if noise.noise(Vector((p.x * 90, p.y * 30, p.z * 400))) > 0.55:
             return lit(C["bladel"].lerp(C["blade"], 0.5), n, ao, True, p)
         return lit(C["blade"] if s > -0.35 else C["bladed"].lerp(C["blade"], 0.4), n, ao, True, p)
+    if m == "bright":   # polished steel
+        return lit(C["brightl"] if s > 0.45 else (C["bright"] if s > -0.75 else C["brightd"]), n, 1.0, True, p) * (1.2 if s < 0 else 1.0)
     if m == "sack":
         c = C["canvasl"] if s > 0.6 else (C["canvas"] if s > -0.4 else C["canvasd"])
         return lit(c * (0.90 if (int(p.x * 700) + int(p.y * 700) + int(p.z * 700)) % 2 else 1.0), n, ao, p=p, grime=0.20)

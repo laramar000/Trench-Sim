@@ -54,7 +54,7 @@
     "unit:Yüzbaşı": { "file": "units/yuzbasi.glb", "height": 1.55 },
     "unit:Sapper": { "file": "units/sapper.glb", "height": 1.36 },
     "unit:Janissary": { "file": "units/janissary.glb", "height": 1.47 },
-    "unit:Assassin": { "file": "units/assassin.glb", "height": 1.19 },
+    "unit:Assassin": { "file": "units/assassin.glb", "height": 1.12 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },

@@ -223,10 +223,10 @@ def g_ball(c, r, m, bone=None, scale=(1, 1, 1), seg=10, rings=6):
 
 # ---- the man ----
 def sg_man(shape="averagemuscle-averageweight", stance=0, tris=900, dress=None, head=None, hand=None, bulk=0.0, arms_out=0.0, lean=0.03):
-    # at ease, the arms a little out and bent, empty hands. stance: 0 square, 1 the left foot ahead, 2 braced wide, 3 crouching a little, 4 a long stealthy stride
+    # at ease, the arms a little out and bent, empty hands. stance: 0 square, 1 the left foot ahead, 2 braced wide, 3 crouching a little, 4 a long stealthy stride, 5 low and ready to spring
     def pose(r):
         human.aim(r, "spine03", P(0, -lean, 1.4))
-        L, R_, dr = [((0.13, -0.06, 10), (-0.13, 0.03, 16), 0.0), ((0.12, -0.17, 6), (-0.13, 0.13, 26), 0.012), ((0.2, -0.1, 14), (-0.2, 0.08, 24), 0.012), ((0.15, -0.2, 8), (-0.16, 0.17, 30), 0.05), ((0.115, -0.25, 4), (-0.15, 0.20, 30), 0.012)][stance]
+        L, R_, dr = [((0.13, -0.06, 10), (-0.13, 0.03, 16), 0.0), ((0.12, -0.17, 6), (-0.13, 0.13, 26), 0.012), ((0.2, -0.1, 14), (-0.2, 0.08, 24), 0.012), ((0.15, -0.2, 8), (-0.16, 0.17, 30), 0.05), ((0.115, -0.25, 4), (-0.15, 0.20, 30), 0.012), ((0.150, -0.27, 8), (-0.155, 0.20, 34), 0.085)][stance]
         legs(r, L=L, R=R_, drop=dr)
         for s, x in (("L", 1), ("R", -1)): human.reach(r, s, P((0.33 + arms_out) * x, 0.0, 1.12), P((0.29 + arms_out) * x, -0.2, 0.98))
     d = dress or {}

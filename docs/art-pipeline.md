@@ -148,12 +148,14 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
-Assassin (2026-12-30, class B 32 mm, 15,739 triangles, drawn 1.19"; not yet approved): on the owner's references, cues only: a wound head cloth with long
+Assassin (2026-12-30, class B 32 mm, 14,943 triangles, drawn 1.12"; not yet approved): on the owner's references, cues only: a wound head cloth with long
 loose ends, a masked face, broad studded shoulders, a cuirass of ribs, shaggy fur at the hips, lamed arms and legs, a torn dark cloak. This project's own:
 he is a thief of time, with a sundial for a brooch, a sand glass in his breastbone and three at his belt (their sand and his eyes glow), a dial at his hip and
 another painted on his cloak; the keeled mask; shoulder plates drawn to a point. The seat colour is his head cloth and the rag over his left thigh. In
 a file of its own, `figures_sultanate_assassin.py` (it takes the place of the first one in `figures_sultanate.py`; the Master Assassin still uses that).
-`own` in `loadout.ts` draws his dagger as a hooked one with a knuckle bow (`weapons/assassin.glb`, `make_weapons.py assassin`).
+`own` in `loadout.ts` draws his dagger as a hooked one with a knuckle bow, which cuts across like a sword, and his pistol in polished steel, so that both
+stand out from his dark clothes (`weapons/assassin.glb`, `make_weapons.py assassin`); `raises`, `offers` and `points` hold them out before him. He is lean and
+low: his own bearing is `stalking` in `styles.ts`. The rag is bound to the thigh it lies on, so that no stride goes through it.
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
