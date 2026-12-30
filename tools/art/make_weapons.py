@@ -136,6 +136,8 @@ def paint(m, p, n, ao, edge):
         if noise.noise(Vector((p.x * 90, p.y * 30, p.z * 400))) > 0.55:
             return lit(C["bladel"].lerp(C["blade"], 0.5), n, ao, True, p)
         return lit(C["blade"] if s > -0.35 else C["bladed"].lerp(C["blade"], 0.4), n, ao, True, p)
+    if m == "honed":   # steel kept bright all over, brightest at the edge
+        return lit(C["bladel"] if edge < 0.010 or s > 0.3 else C["bladel"].lerp(C["blade"], 0.35), n, 1.0, True, p)
     if m == "sack":
         c = C["canvasl"] if s > 0.6 else (C["canvas"] if s > -0.4 else C["canvasd"])
         return lit(c * (0.90 if (int(p.x * 700) + int(p.y * 700) + int(p.z * 700)) % 2 else 1.0), n, ao, p=p, grime=0.20)

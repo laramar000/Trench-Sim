@@ -51,7 +51,7 @@ const READY: Record<string, Ready> = {
   'units/anti-tank-hunter.glb': { big: 1.3, strong: true, porter: { chest: [2, 6, 0], head: [2, -4, 0], hand: [{ at: [0.24, -0.9, 0.1], way: [0, 0, 1] }, { at: [0.7, -0.1, 0.34], way: [-0.86, 0.2, -0.46], by: [0, 0.03, -0.33] }] } },
   'units/battlefield-sister.glb': { own: { misericordia: 'mercy-blade' }, stances: { oneHand: { chest: [0, 0, 0], head: [0, 0, 0] } }, cups: { at: [0, 0, 0], way: [0, 0, 1], still: true }, raises: { at: [0, 0, 0], way: [-0.3, 1, 0.02], still: true } },   // (her arms stay folded, the blade upright)
   'units/observer.glb': { big: 1.12, strong: true, fists: true, own: { polearm: 'barbed-spear' }, blow: 'stab', raises: { at: [0.3, -0.72, 0.46], way: [-0.3, -0.36, 0.88] } },
-  'units/combat-biologist.glb': { strong: true, small: 1.3, girth: 0.5, own: { vivisector: 'surgeons-glaive' }, raises: { at: [0.42, -0.62, 0.5], way: [0.06, 1, 0.04] } },
+  'units/combat-biologist.glb': { strong: true, fists: true, small: 1.3, girth: 0.5, own: { vivisector: 'surgeons-glaive' }, raises: { at: [0.42, -0.62, 0.5], way: [0.06, 1, 0.04] } },
   'units/witchburner.glb': { stances: { oneHand: { chest: [0, 0, 0], head: [0, 0, 0] } }, cups: { at: [0, 0, 0], way: [0, 0, 1], still: true }, leans: { at: [0, 0, 0], way: [0, -1, 0], still: true }, raises: { at: [0.16, -0.46, 0.5], way: [0.12, 0.95, 0.26], by: [0, 0, 0.3] } },
   // Heretics
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },

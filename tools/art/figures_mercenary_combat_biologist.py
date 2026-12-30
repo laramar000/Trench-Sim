@@ -13,7 +13,7 @@ def combat_biologist():
     BODY_BUDGET = 9000; TEX_SIZES = {**{n_: 512 for n_ in ("Body", "Accent", "Helmet", "Chest", "Back", "Robe", "Hip")}, "density": 420}
     from mathutils import noise as _nz
     V_ = Vector; Z = V_((0, 0, 1)); FR = V_((0, -1, 0)); cs, sn, rad = math.cos, math.sin, math.radians
-    for k_, c_ in dict(bsuit="8a7038", blining="2a2620", brubber="24262a", bapron="2c2c30", bbrass="8a6a30", biron="4b4a48", bvisor="20343a", bjar="8fae3a", bleather="4a301e", bboot="26241f", bhose="1f2022", bsteel="7a7c7c").items(): M[k_] = mat(k_, c_, 0.3, 18)
+    for k_, c_ in dict(bsuit="8a7038", blining="2a2620", brubber="24262a", bapron="2c2c30", bbrass="8a6a30", biron="4b4a48", bvisor="20343a", bjar="8fae3a", bleather="4a301e", bboot="26241f", bhose="1f2022", bsteel="7a7c7c", bbind="a08e64", bwrap="9a8a66").items(): M[k_] = mat(k_, c_, 0.3, 18)
     M.setdefault("accent", mat("accent", "808080"))
     def lean(z): return -0.085 * (max(0.0, z - 0.98) / 0.62) ** 1.25   # he stoops: how far ahead his trunk is at a height
     JOINTS = {}   # ---- the joints ----
@@ -89,22 +89,26 @@ def combat_biologist():
     ride(ath_loft([[trunk(2 * math.pi * i / N, z, o_) for i in range(N)] for z, o_ in ((1.062, 0.0), (1.058, 0.036), (0.990, 0.040), (0.986, 0.004))], "bleather", (False, False)), "pelvis")
 
     # ================ the coat's skirts, open before his legs ================
-    SK = [(1.03, 0.200, 0.172, 0.0), (0.90, 0.232, 0.206, 0.007), (0.72, 0.270, 0.246, 0.016), (0.54, 0.304, 0.282, 0.024), (0.38, 0.334, 0.314, 0.030), (0.25, 0.352, 0.334, 0.034)]
+    SK = [(1.03, 0.200, 0.172, 0.0), (0.90, 0.232, 0.206, 0.007), (0.72, 0.270, 0.246, 0.016), (0.54, 0.304, 0.282, 0.024), (0.44, 0.322, 0.302, 0.028), (0.345, 0.336, 0.318, 0.032)]
     def skirt(q, z, out=0.0, dp=1.0): _, rx, ry, d = between(SK, z); w = sn(q * 7 + 1.4 * (1 - z)) * d * dp; return V_((sn(q) * (rx + w + out), -cs(q) * (ry + w + out) + 0.012, z))
     module("Robe"); NC = 43; grid = []
     for j, (z, *_r) in enumerate(SK):
-        row = []; g = 5 + 21 * (j / 5) ** 1.2
+        row = []; g = 6 + 30 * (j / 5) ** 1.1
         for i in range(NC): t = i / (NC - 1); p = skirt(rad(g + (360 - 2 * g) * t), z); p.z += (0.10 * max(0.0, 1 - min(t, 1 - t) / 0.10) ** 1.5 + 0.05 * abs(_nz.noise(V_((i * 0.8, 2, 7)))) + (0.016 if i % 3 == 0 else 0)) if j == 5 else 0; row.append(p)
         grid.append(row)
     bones(sheet(grid, "bsuit", 0.012, "blining"), lambda p: "pelvis" if p.z > 0.92 else leg(p))
 
     # ================ the rubber apron: throat to shin, over coat and suit ================
-    AP = [(1.450, 27, 0.014), (1.415, 34, 0.017), (1.30, 45, 0.016), (1.17, 50, 0.018), (1.075, 50, 0.020), (1.045, 48, 0.012), (1.00, 48, 0.012), (0.93, 46, 0.022), (0.80, 42, 0.030), (0.64, 38, 0.036), (0.50, 34.5, 0.040), (0.405, 32, 0.042)]
+    AP = [(1.450, 27, 0.014), (1.415, 34, 0.017), (1.30, 45, 0.016), (1.17, 50, 0.018), (1.075, 50, 0.020), (1.045, 48, 0.012), (1.00, 48, 0.012), (0.93, 45, 0.022), (0.84, 41, 0.028), (0.72, 36, 0.034), (0.60, 32, 0.038), (0.525, 29, 0.040)]
     module("Chest"); grid = []
     for z, h, o_ in AP:
         grid.append([])
-        for i in range(11): u = i / 5 - 1; q = rad(h * u); zz = z + (0.035 * abs(u) ** 3 if z < 0.45 else 0); grid[-1].append(trunk(q, zz, o_) if z > 0.99 else skirt(q, zz, o_ + 0.008 * cs(u * 7) * (1 - z), 0.35))
+        for i in range(11): u = i / 5 - 1; q = rad(h * u); zz = z + (0.035 * abs(u) ** 3 if z < 0.55 else 0); grid[-1].append(trunk(q, zz, o_) if z > 0.99 else skirt(q, zz, o_ + 0.008 * cs(u * 7) * (1 - z), 0.35))
     bones(sheet(grid, "bapron", 0.013), hung)
+    hem = [[skirt(rad(29 * u), 0.525 + 0.035 * abs(u) ** 3, 0.046 + 0.008 * cs(u * 7) * 0.475, 0.35) for u in (i / 5 - 1 for i in range(11))]]
+    for x in (1, -1):   # its edge is bound in pale hide, down each side and round the foot
+        pts = [skirt(rad(h * x), z, o_ + 0.004 + 0.008 * cs(7) * (1 - z), 0.35) + (Z * 0.035 if z < 0.55 else Z * 0) for z, h, o_ in AP if z < 0.95]; bones(ribbon(pts, FR.cross(Z), 0.026, 0.020, "bbind"), hung)
+    bones(ribbon(hem[0], Z, 0.030, 0.020, "bbind"), leg)
     # one broad band round chest and tank, and its buckle
     BZ = 1.255
     ride(ath_loft([[trunk(2 * math.pi * i / N, z, o_) for i in range(N)] for z, o_ in ((BZ + 0.030, 0.0), (BZ + 0.028, 0.030), (BZ - 0.028, 0.030), (BZ - 0.030, 0.0))], "bleather", (False, False)), "chest")
@@ -132,8 +136,9 @@ def combat_biologist():
         fw = 1 if side.y < 0 else -1; th = w + d * 0.036 + side * (0.054 * fw); ride(tube([th - d * 0.01, th + d * 0.030 - back * 0.018, th + d * 0.052 - back * 0.046 - side * (0.012 * fw)], 0.0175, "brubber", 5, 1), la)
         # ---- waders and boots ----
         hp, kn, an = J[f"upperleg01.{s}"], J[f"lowerleg01.{s}"], J[f"foot.{s}"]; ul, ll = f"upperleg.{s}", f"lowerleg.{s}"; S = (an - kn).length; T = (kn - hp).length; toe = V_((0.30 * x, -1, 0)).normalized()
-        ride(ath_turned(hp, kn, [(0.0, 0.085), (0.10, 0.098), (T, 0.080), (T + 0.05, 0.055)], "blining", toe, 9), ul)
-        ride(ath_turned(kn, an, [(-0.07, 0.050), (-0.05, 0.088), (-0.03, 0.094), (0.0, 0.088), (0.10, 0.084), (S * 0.55, 0.080), (S * 0.75, 0.070), (S - 0.02, 0.066), (S + 0.03, 0.064)], "bboot", toe, 10), ll)
+        ride(ath_turned(hp, kn, [(0.0, 0.085), (0.10, 0.098), (T, 0.080), (T + 0.05, 0.055)], "bwrap", toe, 9), ul)
+        ride(ath_turned(kn, an, [(-0.07, 0.050), (-0.03, 0.086), (0.0, 0.084), (0.10, 0.082), (S * 0.62, 0.072)], "bwrap", toe, 10), ll)
+        ride(ath_turned(kn, an, [(S * 0.50, 0.070), (S * 0.50, 0.092), (S * 0.58, 0.094), (S * 0.62, 0.084), (S * 0.80, 0.072), (S + 0.03, 0.066)], "bboot", toe, 10), ll)
         g = V_((an.x, an.y, 0)); tr = toe.cross(Z)
         def sole(y, wd, h): return [g + toe * y + tr * (wd * math.copysign(abs(cs(q)) ** 0.7, cs(q))) + Z * (h * max(0.0, sn(q)) ** 0.8) for q in (math.pi * i / 6 for i in range(7))]
         ride(ath_loft([sole(*r) for r in ((-0.100, 0.042, 0.060), (-0.088, 0.062, 0.115), (0.0, 0.066, 0.150), (0.055, 0.068, 0.125), (0.115, 0.074, 0.098), (0.180, 0.072, 0.082), (0.225, 0.052, 0.062), (0.245, 0.024, 0.030))], "bboot"), ll)
@@ -164,40 +169,52 @@ def combat_biologist():
             row.append(V_((math.copysign(abs(sn(q)) ** 0.86, sn(q)) * (rx + w), lean(z) - math.copysign(abs(c) ** 0.80, c) * (ry + w + (0.006 if c > 0 else -0.018)), z + rag + high)))
         grid.append(row)
     def caped(p): s = "L" if p.x > 0 else "R"; return f"chest+upperarm.{s}" if abs(p.x) > 0.255 else "chest"
-    bones(sheet(grid, "accentcloth", 0.012), caped)
+    CAPE = bones(sheet(grid, "accentcloth", 0.012), caped)
 
     module("Chest"); grid = []   # the hood's own skirt of oilskin lies over it, in folds, cut to a point behind
     for j, (z, rx, ry, d) in enumerate(((1.665, 0.118, 0.112, 0.0), (1.640, 0.158, 0.146, 0.006), (1.606, 0.205, 0.180, 0.010), (1.560, 0.262, 0.206, 0.012))):
         row = []
         for i in range(37): q = 2 * math.pi * i / 36 + 1e-4; c = cs(q); w = d * sn(q * 8); z_ = z - (0.0 if c > 0 else 0.085 * abs(c) ** 5 if j == 3 else 0.02 * abs(c) ** 5 if j == 2 else 0); row.append(V_((sn(q) * (rx + w), lean(z_) - math.copysign(abs(c) ** 0.85, c) * (ry + w + (0.030 if j == 3 else 0.012) * (1 if c > 0 else 0.3)), z_ + 0.014)))
         grid.append(row)
-    ride(sheet(grid, "bsuit", 0.012), "chest")
+    COWL = ride(sheet(grid, "bsuit", 0.012), "chest")
 
     # ================ the bell jar on his back ================
-    module("Back"); JY = 0.292; JR = 0.142; JA = V_((0, JY, 0.985)); NJ = 18
+    module("Back"); JY = 0.272; JR = 0.142; JA = V_((0, JY, 0.985)); NJ = 18
     ath_turned(JA, JA + Z, [(0.0, 0.112), (0.020, 0.150), (0.075, 0.156), (0.088, 0.146), (0.100, 0.150), (0.122, 0.150), (0.126, 0.138)], "bbrass", V_((0, 1, 0)), NJ, caps=(True, False))   # its foot
     ath_turned(JA, JA + Z, [(0.112, JR), (0.24, JR), (0.36, JR), (0.48, JR), (0.545, JR * 0.96), (0.600, JR * 0.80), (0.640, JR * 0.52), (0.655, JR * 0.22)], "bjar", V_((0, 1, 0)), NJ, caps=(False, True))   # the glass
     ath_turned(JA, JA + Z, [(0.520, JR * 0.97), (0.520, JR + 0.012), (0.548, JR + 0.010), (0.548, JR * 0.95)], "bbrass", V_((0, 1, 0)), NJ, caps=(False, False))   # one hoop
     ath_turned(JA, JA + Z, [(0.640, 0.062), (0.664, 0.062), (0.670, 0.040), (0.700, 0.040), (0.706, 0.052), (0.728, 0.052), (0.734, 0.020)], "bbrass", V_((0, 1, 0)), 10)   # its valve
-    slab(V_((0, 0.150, 1.27)), (0.215, 0.060, 0.500), XYZ, "biron", 0.012)   # the plate it stands against
-    for x in (1, -1): ribbon([V_((0.104 * x, 0.150, BZ)), V_((0.148 * x, 0.215, BZ - 0.01)), V_((0.157 * x, 0.292, BZ - 0.02)), V_((0.112 * x, 0.402, BZ - 0.03)), V_((0.0, 0.449, BZ - 0.03))], Z, 0.050, 0.012, "bleather")
+    slab(V_((0, 0.142, 1.245)), (0.300, 0.170, 0.420), XYZ, "bleather", 0.020)   # the plate it stands against
+    for bz in (BZ, 1.115):   # two straps, straight from his sides round the glass: nothing shows between him and it
+        for x in (1, -1): ribbon([V_((0.226 * x, 0.030, bz)), V_((0.196 * x, 0.150, bz)), V_((0.158 * x, JY - 0.005, bz)), V_((0.112 * x, JY + 0.110, bz)), V_((0.0, JY + 0.158, bz))], Z, 0.060, 0.016, "bleather")
+        slab(V_((0, JY + 0.166, bz)), (0.070, 0.020, 0.074), XYZ, "bbrass", 0.008)
+    from mathutils.bvhtree import BVHTree   # and two over the cape, laid on it, from the chest band to the jar's hoop
+    sv, sf = [], []
+    for o_ in (CAPE, COWL): k = len(sv); sv += [v.co.copy() for v in o_.data.vertices]; sf += [tuple(k + i for i in f.vertices) for f in o_.data.polygons]
+    lay = BVHTree.FromPolygons(sv, sf)
+    for x in (1, -1):
+        pts = [trunk(rad(38) * x, BZ - 0.01, 0.040)]
+        for a in (-13, 2, 20, 42, 68, 92, 116, 136):
+            d = V_((0, -cs(rad(a)), sn(rad(a)))); c = V_((0.168 * x, lean(1.45) + 0.02, 1.42)); h = lay.ray_cast(c + d * 0.6, -d)[0]
+            if h is not None: pts.append(h + d * 0.010)
+        pts.append(V_((0.112 * x, JY - 0.080, JA.z + 0.534))); ribbon(pts, V_((1, 0, 0)), 0.046, 0.014, "bleather")
     # two hoses from the drums, round the hood, to the valve
     module("Chest")
     for x in (1, -1):
         e = bc + bd * 0.034 + V_((0.050 * x, 0, 0.004)) + V_((x, -0.45, 0.0)).normalized() * 0.060; v = JA + Z * 0.686
-        o = tube([e, e + V_((0.040 * x, 0.000, -0.012)), V_((0.212 * x, -0.180, 1.622)), V_((0.226 * x, -0.040, 1.650)), V_((0.196 * x, 0.120, 1.710)), V_((0.110 * x, 0.235, 1.715)), v + V_((0.030 * x, 0, 0))], 0.0235, "bhose", 7, 4)
+        port = v + V_((0.036 * x, 0, 0)); ride(ath_turned(port, port + V_((x, -0.25, 0)), [(0.0, 0.026), (0.034, 0.026), (0.036, 0.038), (0.060, 0.038), (0.064, 0.026)], "bbrass", Z, 9), "chest")
+        o = tube([e, e + V_((0.026 * x, 0.020, -0.004)), V_((0.186 * x, -0.170, 1.648)), V_((0.190 * x, -0.050, 1.672)), V_((0.176 * x, 0.080, 1.690)), V_((0.150 * x, 0.190, 1.682)), port + V_((0.056 * x, -0.014, 0))], 0.0225, "bhose", 7, 4)
         bones(o, lambda p: "head" if p.y < -0.19 else ("chest+head" if p.y < -0.06 else "chest"))
 
     # ================ the paint ================
-    C = psx_palette(ink="0c0b0a", suit="5e5130", suitd="37301d", suitl="7d6e45", lining="25211c", liningd="151210", liningl="3a342b", rubber="202326", rubberd="101214", rubberl="3b4247", apron="242428", aprond="141416", apronl="3f4147", blood="4a0f0b", bloodd="2b0907",
+    C = psx_palette(ink="0c0b0a", suit="6d5f3a", suitd="453b24", suitl="8b7b4f", lining="25211c", liningd="151210", liningl="3a342b", rubber="202326", rubberd="101214", rubberl="3b4247", apron="34363c", aprond="1f2024", apronl="4a4d54", blood="56120d", bloodd="2b0907",
                     brass="7d5f2a", brassd="453216", brassl="b8954c", iron="4c4b48", irond="272623", ironl="85837c", steel="8a8d8c", steeld="4c4e4e", steell="c9ccc8", leather="4a301e", leatherd="28180e", leatherl="74502f", boot="242220", bootd="121110", bootl="3a3732",
-                    hose="26272a", hosed="0f1011", hosel="565b60", glass="0c1417", glassl="b9d2d2", glassm="1c3036", lamp="b8601a", lampl="e09a3c", lampd="5a260c", fluid="56681c", fluidl="7f9034", fluidd="2e3a10", bone="cfc6a0", boned="5e5a34", mud="40311f")
+                    wrap="8c7f60", wrapd="4e4532", wrapl="a89a76", bind="8f7f58", bindd="5e5238", bindl="ab9a70", hose="26272a", hosed="0f1011", hosel="565b60", glass="0c1417", glassl="b9d2d2", glassm="1c3036", lamp="b8601a", lampl="e09a3c", lampd="5a260c", fluid="56681c", fluidl="7f9034", fluidd="2e3a10", bone="cfc6a0", boned="5e5a34", mud="40311f")
     def lit(c, n, ao, metal=False, grime=0.0, p=None): return psx_lit(c, n, ao, metal, grime, p, C["mud"])
     def tone(k, n, ao, p, metal=False, grime=0.0, hi=0.5, lo=-0.25): s_ = n.dot(PSX_LIGHT); return lit(C[k + "l"] if s_ > hi else (C[k] if s_ > lo else C[k + "d"]), n, ao, metal, grime, p)
     def muddy(p, top): return p.z < top and _nz.noise(p * V_((13, 13, 9)) + V_((2, 7, 1))) > 0.85 * p.z / top - 0.35
-    def bled(p, lo, hi): return _nz.noise(V_((p.x * 15, p.y * 15, p.z * 5 + 3))) + 0.35 * _nz.noise(p * 38) > -0.45 + 1.3 * (p.z - lo) / (hi - lo)   # soaked at the foot, run and spattered above
+    def bled(p, lo, hi): return _nz.noise(V_((p.x * 9, p.y * 9, p.z * 9 + 3))) > -0.80 + 1.3 * (p.z - lo) / (hi - lo)   # soaked at the foot, run and spattered above
     def f_suit(p, n, ao):
-        if p.z < 0.42 and muddy(p, 0.40): return lit(C["mud"], n, ao, p=p)
         if p.z > 1.52:   # the hood: one sewn seam over it, folds where it is gathered
             if abs(p.x) < 0.007 and p.z > 1.70: return lit(C["suitd"], n, ao, p=p)
             f = 0.75 * _nz.noise(V_((p.x * 6, p.y * 6, p.z * 26)))
@@ -207,12 +224,11 @@ def combat_biologist():
         if f < -0.36: return lit(C["suitd"], n, ao, p=p)
         return tone("suit", n, ao, p, grime=0.0, hi=0.72, lo=-0.45)
     def f_apron(p, n, ao):
-        if p.z < 1.0 and bled(p, 0.38, 0.86): return lit(C["blood"] if n.dot(PSX_LIGHT) > 0.05 else C["bloodd"], n, ao, p=p)
-        if abs(p.x + 0.070 + 0.03 * _nz.noise(V_((0, 3, p.z * 7)))) < 0.0085 and (0.60 < p.z < 0.95 or 1.10 < p.z < 1.22): return lit(C["apronl"], n, ao, True, p=p)   # a wet shine
+        if p.z < 1.0 and bled(p, 0.50, 0.80): return lit(C["blood"] if n.dot(PSX_LIGHT) > 0.05 else C["bloodd"], n, ao, p=p)
         return tone("apron", n, ao, p, False, hi=2)
     def f_rubber(p, n, ao):
         d_ = min((p - J["wrist.L"]).length, (p - J["wrist.R"]).length)
-        if d_ < 0.16 and _nz.noise(p * 24) > -0.22 + d_ * 2.2: return lit(C["blood"], n, ao, p=p)
+        if d_ < 0.16 and _nz.noise(p * 11) > -0.34 + d_ * 2.6: return lit(C["blood"], n, ao, p=p)
         return tone("rubber", n, ao, p, hi=0.6)
     def f_visor(p, n, ao):   # dark glass: the sky high on one side of it, a lamp burning low inside
         e = p - HC; u = e.x / 0.124; v = (e.dot(up) - 0.006) / 0.135; l = math.hypot(u, v)
@@ -234,12 +250,12 @@ def combat_biologist():
             if abs(u - c) < 0.0125: return (*(C["boned"] if (z * 40) % 1 < 0.3 else C["bone"]), 1)
             if t < 0.62 and (z * 26) % 1 < 0.42 and abs(u - c) < 0.046: return (*C["boned"], 1)
         if math.hypot(u / 0.112, (z - 0.400) / 0.112) < 1: return (*C["fluidd"], 0.5)   # it hangs in its own murk
-        s_ = _nz.noise(V_((p.x * 9, p.y * 9, p.z * 7)))
-        return (*(C["fluidl"] if s_ > 0.34 else (C["fluidd"] if z < 0.165 or s_ < -0.42 else C["fluid"])), 0.5)
-    def f_brass(p, n, ao): return lit(C["brassd"], n, ao, p=p) if _nz.noise(p * 30) > 0.55 else tone("brass", n, ao, p, True, hi=0.35)
+        return (*(C["fluidd"] if z < 0.165 else C["fluid"]), 0.5)
+    def f_brass(p, n, ao): return tone("brass", n, ao, p, True, hi=0.35)
     def f_hose(p, n, ao): return C["hosed"] if ((p.y + 0.6 * p.z) * 34) % 1.0 < 0.34 else tone("hose", n, ao, p, True, hi=0.3)
-    def f_boot(p, n, ao): return lit(C["mud"], n, ao, p=p) if muddy(p, 0.15) else tone("boot", n, ao, p, True)
-    FN = dict(bsuit=f_suit, bapron=f_apron, brubber=f_rubber, bvisor=f_visor, bjar=f_jar, bbrass=f_brass, bhose=f_hose, bboot=f_boot, blining=lambda p, n, ao: tone("lining", n, ao, p), biron=lambda p, n, ao: tone("iron", n, ao, p, True, hi=0.35),
+    def f_boot(p, n, ao): return tone("boot", n, ao, p, True)
+    def f_wrap(p, n, ao): return lit(C["wrapd"], n, ao, p=p) if ((p.z + 0.25 * p.x) / 0.062) % 1.0 < 0.24 else tone("wrap", n, ao, p, hi=0.6)   # bands of canvas wound round
+    FN = dict(bwrap=f_wrap, bbind=lambda p, n, ao: tone("bind", n, ao, p), bsuit=f_suit, bapron=f_apron, brubber=f_rubber, bvisor=f_visor, bjar=f_jar, bbrass=f_brass, bhose=f_hose, bboot=f_boot, blining=lambda p, n, ao: tone("lining", n, ao, p), biron=lambda p, n, ao: tone("iron", n, ao, p, True, hi=0.35),
               bsteel=lambda p, n, ao: tone("steel", n, ao, p, True, hi=0.3), bleather=lambda p, n, ao: tone("leather", n, ao, p, grime=0.08))
     def paint(m, p, n, ao, tx, ty): return FN.get(m.split(".")[0], f_suit)(p, n, ao)
     PAINT = paint

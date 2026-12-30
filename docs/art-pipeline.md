@@ -141,13 +141,13 @@ bar; the singed hems. The seat colour is his shoulder cape, the cloak's lining a
 `figures_pilgrims_witchburner.py`; his Gavel of Justice, as long as a cane, is `weapons_pilgrims_gavel.py` (`make_weapons.py gavel`). `leans` in
 `loadout.ts`: he rests its head on the ground, and takes it up to go, to strike or to pronounce a rite.
 
-Combat Biologist (2026-12-30, class B 32 mm, 9,242 triangles, drawn 1.37"; not yet approved): on the owner's references, cues only: a stooped surgeon in a
-hooded sealed suit, a domed visor over a breather, hoses, a tank, a long polearm. Ours: old mustard oilskin under a black rubber apron bloodied at its
-foot; the dome parted by a brass keel, a lamp low inside it; and one bold shape on his back, a lit bell jar with a horned skull and spine hanging in it.
+Combat Biologist (2026-12-30, class B 32 mm, 9,954 triangles, drawn 1.37"; not yet approved): on the owner's references, cues only: a stooped surgeon in a
+hooded sealed suit, a domed visor over a breather, hoses, a tank, a long polearm. Ours: old mustard oilskin under a grey rubber apron bound in pale
+hide and bloodied at its foot, over wrapped legs and black boots; the dome parted by a brass keel, a lamp low inside it; and one bold shape on his back, a lit bell jar with a horned skull and spine hanging in it.
 The seat colour is his shoulder cape. No man's body is in him. In a file of its own, `figures_mercenary_combat_biologist.py` (it takes the place of the first one in
 `figures_sultanate.py`). `own` in `loadout.ts` draws his Vivisector as a surgeon's glaive (`weapons_biologist.py`, `make_weapons.py biologist`), its blade
 turned half to the front so that it is seen from every side; `strong` lets him carry it upright in one hand, `raises` well out from his face. `pack` in
-`profile.ts` lays him on his jar when he falls on his back.
+`profile.ts` lays him on his jar when he falls on his back; `beside` lays what he drops along his side, seen whole.
 
 Janissary (2026-12-26, class B 32 mm, 10,700 triangles, drawn 1.47" to the plume's tip; approved, with his first mask): on the owner's references, cues only: a tall felt cap with a
 white plume in a jewelled mount and a flap down the nape, a gilt moustached face for a mask, mail, a keeled breastplate over belly lames, a steel

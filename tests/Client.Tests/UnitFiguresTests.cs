@@ -165,7 +165,7 @@ public class UnitFiguresTests
         { "units/ammunition-monk.glb", 12000, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/battlefield-sister.glb", 9600, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/observer.glb", 12000, 2048, 1.1f },   // for hire (2026-12-25)
-        { "units/combat-biologist.glb", 9600, 2048, 0.9f },   // for hire (2026-12-30)
+        { "units/combat-biologist.glb", 10200, 2048, 0.9f },   // for hire (2026-12-30)
         { "units/witchburner.glb", 12000, 2048, 0.9f },   // for hire (2026-12-25)
         { "units/heretic-trooper.glb", 7600, 2048, 0.9f }, { "units/heretic-priest.glb", 8700, 2048, 0.9f },
         { "units/brand-sworn-heavy-infantry.glb", 8500, 2048, 0.9f },
