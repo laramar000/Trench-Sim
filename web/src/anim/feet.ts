@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import { between, footAt, stepTo, type Foot, type Spot } from '../gait';
 import { RAD, clamp01, pointAlong, smooth } from './maths';
 import { footing } from './clips/stand';
+import { bounds } from './clips/walk';
 import type { Frame } from './motion';
 import { asideOn, EDGE, FOOT, descent, LANDED, LEFT, type Way } from './motions/way';
 
@@ -32,14 +33,15 @@ function placed(f: Frame): Foot[] | null {
     const { s, w } = going, yaw0 = w.heading(s.d0), lead = (p: THREE.Vector3, yaw: number) => { const o = spot(0, 0, yaw, p); return o.x * Math.sin(yaw0) + o.z * Math.cos(yaw0); };
     // The foot behind goes first.
     const behind = lead(g.rest[0], going.yaw0) <= lead(g.rest[1], going.yaw0) ? 0 : 1;
-    walk.phase = Math.PI * (going.u - (behind === 0 ? 1 : 0));
+    const bound = bounds(u.rig!.mover.build.b, walk.run);   // (the paws first)
+    walk.phase = Math.PI * (going.u - (behind === 0 && !bound ? 1 : 0));
     walk.flight = clamp01(s.over * 2);
     const ahead = u.pivot.rotation.x * u.tall * 0.35 + walk.run * u.tall * 0.03;   // leaning into it, the feet come down farther ahead
     return g.rest.map((r, i) => {
       const under = (d: number) => { const o = clear(w, d), yaw = w.heading(d), at = spot(o.x, o.y, yaw, g.under[i]); return { x: at.x + Math.sin(yaw) * ahead, z: at.z + Math.cos(yaw) * ahead, yaw, h: Math.max(w.ground(d), Math.min(w.ground(d + u.tall * 0.1), w.ground(d) + 0.15), Math.min(w.ground(d - u.tall * 0.06), w.ground(d) + 0.15)) }; };
       const o = s === w.stretches[0] ? (w.stood ??= g.rest.map((_, j) => footing(u.rig!.mover.build, j, pair(j) === front, u.rig!.mover.bearing)))[i] : null, first = stand(w, s.d0, s.h0, going.yaw0, r), L = u.rig!.mover.build.leg * k;
       if (o) { const c = Math.cos(going.yaw0), n = Math.sin(going.yaw0); first.x += (o.x * c + o.z * n) * L; first.z += (o.z * c - o.x * n) * L; first.yaw += o.yaw * RAD; first.set = o.flat; }
-      const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, pair(i) === behind ? 0 : 1, under, first, stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel * (1 - 0.7 * walk.back), toe: g.toe * (1 - walk.back) });
+      const foot = footAt({ n: s.n, far: going.far, over: s.over }, going.u, (bound ? i > 1 : pair(i) === behind) ? 0 : 1, under, first, stand(w, s.d1, s.h1, w.heading(s.d1), r), { lift: g.lift * k, heel: g.heel * (1 - 0.7 * walk.back), toe: g.toe * (1 - walk.back) });
       return i < 2 ? foot : { ...foot, pitch: 0 };
     });
   }

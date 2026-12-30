@@ -7,7 +7,7 @@ import { feetOf } from './feet';
 import type { Ground } from './body';
 import { fallen, letGo, thingsOf, type Drop, type Lies } from './drop';
 import { easy, type Mood } from './clips/stand';
-import { Body, between, downed, lies, prop, rising, stir, type Fallen, type Lying } from './clips/lying';
+import { Body, between, downed, lies, prop, sprawl, rising, stir, type Fallen, type Lying } from './clips/lying';
 import { Rig, J, JOINTS, type Bodily } from '../rig';
 import { hide } from './motions/actions';
 import { drawnFor } from './loadout';
@@ -355,7 +355,7 @@ export class Performer {
 
   /** What it makes of a fall: how it lies, and what falls from its hands. */
   private laid(solved: number[], f: Frame, dead: boolean, since: number | null, rate: number, was: Lie | null, raised = false): Lie {
-    const u = this.unit, rig = u.rig!, frames = raised ? solved : prop(solved, u.tall, rig.mover.build.b), body = new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, rig.mover.build.b);
+    const u = this.unit, rig = u.rig!, own = () => new Body(rig.standingWorld(), f.yaw, u.standing + 0.06, u.tall, rig.mover.build.b), body = own(), frames = raised ? solved : rig.mover.build.b.ape ? sprawl(solved, own()) : prop(solved, u.tall, rig.mover.build.b);
     const count = frames.length / (JOINTS * 3), end = Rig.at(frames, 1), how = lies(body, end), pose = dead ? how.end : downed(body, how), scale = u.copy.scale.x, trunk: [THREE.Vector3, THREE.Vector3] = [V(end[0], 0, end[2]), V(end[3], 0, end[5])];
     const drops = was?.drops ?? thingsOf(u.copy, (j) => rig.jointRest(j), body.b).map((thing) => {
       if (!thing) return null;

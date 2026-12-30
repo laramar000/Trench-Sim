@@ -359,6 +359,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   references, cues only: a fluted spiked helm, a mask with round glasses, a cuirass, round shoulder plates, laced tassets over a piped coat in the
   seat colour, charges, a coil of match, a satchel with a mine, curled steel toes. A trench shield is drawn as his own round one
   (`own` in `READY`, `weapons/sapper.glb`, `make_weapons.py sapper`); his shovel rides his back.
+- The Alchemical Lion (2026-12-30, class D, 50 mm, about 64,000 triangles, drawn 1.62"; not yet approved) is `figures_sultanate_lion.py`. Its flesh is a
+  distance field (`Field`) of muscles, each naming its bone, turned into one skin (`ln_mesh`); straps, discs, cloth and the mane's locks ask the
+  field where the skin is (`on`, `cast`), and `RIG_SKIN` binds each point to the bones its muscles belong to. The mask is a field too, hollowed. On
+  the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
+  down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
+  Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

@@ -6,6 +6,9 @@ import { aimSide, type Build } from './build';
 
 // Going: the body over its feet (the feet themselves: gait.ts, feet.ts). Standing is in stand.ts.
 
+/** Whether one that goes like an ape bounds at this speed: both paws together, then both hind feet. */
+export const bounds = (b: Build['b'], run: number) => !!b.ape && run > 0.55;
+
 /** A walk under way: phase in steps times pi (0 as the left foot comes down, pi the right), weight fading it in and out, run 0
  *  (a walk) to 1 (flat out), how much of the time both feet are off the ground (0..1), how hard it gathers speed (1) or pulls up
  *  (-1), how it leans into a bend, how far ahead of the body it looks (both radians, to its left). */
@@ -32,6 +35,15 @@ export function stride(build: Build, { phase, run, flight, push, bank, look, bac
     p.hip.set(0.07 * L * Math.sin(phase * 0.5), 0.06 * L * Math.sin(phase * 0.5 + 1) + (0.17 + 0.05 * run) * L, 0);
     // The arms are left behind, the one with a load less.
     for (const i of [0, 1] as Side[]) { const w = b.asIs && i === aimSide(b) || axis[i] ? 0.35 : 1, a = arm[i], lag = Math.sin(phase * 0.5 - 1.1 - 0.5 * i); p.hand[i].p.set(out(i) * (0.12 + 0.05 * lag) * a * w, 0.05 * a * lag * w, -(0.2 + 0.16 * run + 0.2 * push) * a * w); p.hand[i].q.copy(turn(-(6 + 8 * run + 8 * push) * w)); }
+    return p;
+  }
+  if (b.ape) {
+    // Its weight goes from paw to paw, the shoulder over the one that carries; running, it throws itself from its hind legs to its paws.
+    const g = bounds(b, run) ? 1 : 0, w = 1 - g, c2 = Math.cos(phase * 2 + 0.4);
+    p.hip.set(0.09 * L * s * w, L * (0.06 * c2 * w + 0.18 * s * g), L * 0.05 * c * g);
+    p.hipQ.copy(turn(w * (3 * Math.sin(phase * 2 + 0.5) - 3 * push) - (s > 0 ? 20 : 3) * s * g, 11 * c * w, 8 * s * w - roll * 0.5));
+    p.chestQ.copy(turn(w * (-4 * Math.sin(phase * 2 + 0.5) + 3 * push) + 5 * Math.sin(phase + 0.7) * g, -17 * c * w, -13 * s * w));
+    p.headQ.copy(turn(w * 4 * Math.sin(phase * 2 + 1.4) + 9 * s * g, 8 * c * w + look * DEG * 0.6, 5 * s * w));
     return p;
   }
   if (b.gait === 'fours') {

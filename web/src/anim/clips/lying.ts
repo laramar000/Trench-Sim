@@ -110,6 +110,26 @@ export function prop(frames: number[], tall: number, b: Carriage): number[] {
   return out;
 }
 
+/** The fall of one that goes like an ape: the solver says where it is thrown, but its legs give way under it and it comes down
+ *  on its belly, one arm flung out ahead and the other beneath it, the hind legs sprawled, the jaw on the ground. */
+export function sprawl(frames: number[], body: Body): number[] {
+  const n = frames.length / (JOINTS * 3), made: number[] = [], S = body.standing, T = body.tall, yaw = body.yaw, last = points(frames.slice(-JOINTS * 3));
+  const level = Math.min(...[J.Hips, J.Neck].map((j) => last[j].y - body.thick), ...[J.HipL, J.HipR, J.ShoulderL, J.ShoulderR].map((j) => last[j].y - body.limb));
+  const palm = Math.min(...S.hand.map((q) => q.y)) - body.level;   // (how high a wrist is over a palm that is down)
+  const F = V(Math.sin(yaw), 0, Math.cos(yaw)), X = V(Math.cos(yaw), 0, -Math.sin(yaw)), put = (h: THREE.Vector3, x: number, z: number, y = 0) => h.clone().setY(level + y * T).addScaledVector(X, x * T).addScaledVector(F, z * T);
+  for (let f = 0; f < n; f++) {
+    const p = frames.slice(f * JOINTS * 3, (f + 1) * JOINTS * 3), hips = V(p[0], p[1], p[2]), s = f / Math.max(1, n - 1), by = hips.clone().sub(S.hips), under = V(hips.x, 0, hips.z);
+    const from = copy(S); from.hips.copy(hips); for (const i of sides) { from.hand[i].add(by).setY(Math.max(from.hand[i].y, level + palm)); from.foot[i].add(by).setY(Math.max(from.foot[i].y, level + 0.02 * T)); }
+    const h = under.setY(level), end: Lying = { hips: h.clone().setY(level + 0.235 * T), trunk: turn(0, yaw * 180 / Math.PI).multiply(turn(34, 0, 9)), head: S.head.clone().applyQuaternion(turn(-8, 26, 10)),
+      hand: [put(h, 0.36, 0.86, palm / T), put(h, -0.5, 0.2, palm / T)], foot: [put(h, 0.44, -0.12, 0.03), put(h, -0.3, -0.42, 0.03)], elbow: [X.clone().setY(0.3), X.clone().negate().setY(0.5)], knee: [X.clone().addScaledVector(F, 0.6), X.clone().negate().addScaledVector(F, 0.3)] };
+    // The hind legs go first, then the chest drops, and the head last.
+    const l = between(from, end, smooth(s / 0.62), smooth((s - 0.12) / 0.6), smooth((s - 0.02) / 0.55), smooth((s - 0.1) / 0.62));
+    l.hips.y = Math.max(level + 0.235 * T, hips.y + (level + 0.235 * T - hips.y) * smooth(s / 0.62));
+    made.push(...body.joints(l, level, f * 1));
+  }
+  return made;
+}
+
 const points = (flat: number[]): THREE.Vector3[] => Array.from({ length: JOINTS }, (_, j) => V(flat[j * 3], flat[j * 3 + 1], flat[j * 3 + 2]));
 function frame(up: THREE.Vector3, side: THREE.Vector3): THREE.Quaternion {
   const u = up.normalize(), x = side.addScaledVector(u, -side.dot(u)).normalize();
@@ -146,6 +166,7 @@ const facing = (yaw: number, pitch: number, y = 0, roll = 0) => turn(0, yaw * 18
 export function downed(body: Body, f: Fallen): Lying {
   const { b, arm: A, leg: L, thick, limb } = body, { end, level, back, yaw, lead } = f, o = copy(end);
   if (b.wheels) return o;
+  if (b.ape) { const s = lead === 0 ? 1 : -1; o.trunk.copy(facing(yaw, 14, 0, -5 * s)); o.hips.y += 0.03 * body.tall; o.head = body.standing.head.clone().applyQuaternion(turn(6, 14 * s)); return o; }   // (up on its forearms)
   if (b.gait === 'fours') { o.head = round(end.head, body.standing.head, 0.75); o.trunk.slerp(facing(yaw, back ? -60 : 55), 0.35); return o; }
   const prop = across(lead), F = V(Math.sin(yaw), 0, Math.cos(yaw)), side = (i: Side) => V(Math.cos(yaw), 0, -Math.sin(yaw)).multiplyScalar(out(i));
   const flat = (p: THREE.Vector3, h: number) => p.setY(level + h);
