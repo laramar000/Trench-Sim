@@ -167,7 +167,7 @@ body.menu #view, body.menu #rolls, body.menu #errline, body.menu .panel, body.me
 .strand { position: absolute; left: 0; bottom: calc(10 * var(--u)); width: max(100vw, calc(1950 * var(--u))); height: calc(96 * var(--u)); background: url(./img/strand.webp) left / 100% 100%; }
 #menu nav { position: absolute; right: calc(74 * var(--u)); bottom: calc(72 * var(--u)); width: calc(470 * var(--u)); display: grid; gap: calc(8 * var(--u)); z-index: 2; }
 #menu nav button { height: calc(92 * var(--u)); padding: 0 0 calc(6 * var(--u)) calc(34 * var(--u)); text-align: left; font: 400 calc(78 * var(--u)) / 1 var(--title); color: #e0d0a8; }
-#menu nav button.first { height: calc(140 * var(--u)); font-size: calc(132 * var(--u)); color: var(--ink); border-image-source: url(./img/bone.webp); }
+#menu nav button.first { height: calc(140 * var(--u)); font-size: calc(132 * var(--u)); color: var(--ink); border-image-source: url(./img/first.webp); }
 #menu button.dev { position: absolute; left: calc(40 * var(--u)); top: calc(40 * var(--u)); z-index: 2; }
 #menu .page { position: relative; max-width: 940px; margin: max(34px, calc(60 * var(--u))) auto max(50px, calc(80 * var(--u))); border-width: 24px; padding: 0 10px 8px; } #menu .page.wide { max-width: min(1500px, calc(100vw - 90px)); }
 #menu .top { display: flex; align-items: center; gap: 18px; border-bottom: 6px solid; padding-bottom: 8px; margin-bottom: 16px; } #menu h2 { font: 400 calc(54px * var(--ts, 1)) / 1 var(--title); order: -1; margin-right: auto; }

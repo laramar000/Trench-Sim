@@ -13,4 +13,4 @@ async function cut(src,w,o={}){const im=await load(src),k=w*DPR/im.width,c=docum
   g.clearRect(0,0,W,H);g.putImageData(out,0,0);return c;}
 function age(g,w,h,o={}){const n=noise('age'),d=g.getImageData(0,0,g.canvas.width,g.canvas.height),D=d.data,W=g.canvas.width;for(let i=0;i<D.length;i+=4){if(!D[i+3])continue;const p=i/4,x=(p%W)/DPR,y=(p/W|0)/DPR;const f=n.f(x*.02,y*.02,4),s=n(x*1.1,y*1.1)*.6+n(x*.3,y*.3)*.4;let wear=s*.6+f*.4>.735?.8:0;
     for(const[a,q]of o.folds??[]){const t=Math.abs((a==='x'?x:y)-q+(n(a==='x'?y*.06:x*.06,3)-.5)*3);wear=Math.max(wear,step(1.6,0,t)*.75*step(.3,.6,n(x*.3,y*.3)));const sh=step(30,0,t)*.12;D[i]*=1-sh;D[i+1]*=1-sh;D[i+2]*=1-sh;}
-    const c=mix3([D[i],D[i+1],D[i+2]],[205,187,146],wear*.7),k=.86+f*.26;D[i]=c[0]*k;D[i+1]=c[1]*k;D[i+2]=c[2]*k;}g.putImageData(d,0,0);}
+    const c=mix3([D[i],D[i+1],D[i+2]],o.worn??[205,187,146],wear*.7),k=.86+f*.26;D[i]=c[0]*k;D[i+1]=c[1]*k;D[i+2]=c[2]*k;}g.putImageData(d,0,0);}
