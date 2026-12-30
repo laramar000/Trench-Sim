@@ -148,11 +148,13 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
-Mamluk Faris (2026-12-30, class B 32 mm, 14,482 triangles, drawn 1.36" to the horsetail; not yet approved): on the owner's references, cues only: a rider without
+Mamluk Faris (2026-12-30, class B 32 mm, 15,262 triangles, drawn 1.36" to the horsetail; not yet approved): on the owner's references, cues only: a rider without
 his horse. A fluted steel helm with a horsetail, a steel half mask with gilt brows over mail, laced plates over a green coat, a starred disc, his horse's
-face plate on the left shoulder, spurs, reins at the belt, five glowing rounds. The seat colour is the horsetail, cloak and sash. One body for the three roster
+face plate on the left shoulder, spurs, reins at the belt, five brass rounds. The seat colour is the horsetail, the pleated half cloak (off
+the left shoulder only, so that the plates show at his right back) and sash. One body for the three roster
 entries (`figures_sultanate_mamluk_faris.py`); his great sword, glaive, saddle axe and shield are `weapons_faris.py` (`make_weapons.py faris`). `slings` in
-`loadout.ts`: the long gun stays on his back but to shoot. `RIG_OFF_ARMS` in `make_figures.py` names the nodes that hang near the hands and must not be bound to the arms.
+`loadout.ts`: the long gun stays on his back but to shoot. `shows` there draws `KitScabbard` only with the great sword and `KitHolsters` only with the
+pistol. `lays` in `profile.ts`: what he lets go of in a fall comes to rest along his own side. `RIG_OFF_ARMS` in `make_figures.py` names the nodes that hang near the hands and must not be bound to the arms.
 
 Brazen Bull (2026-12-30, class E 60 mm, 49,118 triangles, drawn 1.98" to its crest; not yet approved): on the owner's references,
 cues only: a squat brute of mottled flesh with bolts let into it, a brass bull's mask out of a dark mane, bronze lames on its flanks, right breast and gun arm, a crest of lames, heavy lamed

@@ -362,7 +362,7 @@ export class Performer {
       const opens = Math.min(count - 1, Math.round((dead ? OPENS.dead : OPENS.down) * RATE * (0.85 + 0.3 * thing.side))), j = (thing.side === 0 ? J.HandL : J.HandR) * 3, at = (i: number) => frames.slice(i * JOINTS * 3 + j, i * JOINTS * 3 + j + 3);
       rig.poseJoints(frames.slice(opens * JOINTS * 3, (opens + 1) * JOINTS * 3));
       const [x, y, z] = at(opens), before = at(Math.max(0, opens - 1));
-      return letGo(thing, scale, { p: V(x, y, z), q: rig.hands[thing.side].clone() }, V(x - before[0], y - before[1], z - before[2]).multiplyScalar(RATE), opens / RATE, end[j + 1] - body.limb, u.tall, trunk, body.thick * 1.3, dead ? null : pose.hand[thing.side]);
+      return letGo(thing, scale, { p: V(x, y, z), q: rig.hands[thing.side].clone() }, V(x - before[0], y - before[1], z - before[2]).multiplyScalar(RATE), opens / RATE, end[j + 1] - body.limb, u.tall, trunk, body.thick * 1.3, dead ? null : pose.hand[thing.side], body.b.lays ? V(end[J.ShoulderL * 3] - end[J.ShoulderR * 3], 0, end[J.ShoulderL * 3 + 2] - end[J.ShoulderR * 3 + 2]).multiplyScalar(thing.side === 0 ? 1 : -1) : null);
     });
     // What perched on it hops down beside it, clear of the body and of what it dropped.
     let perch: Lie['perch'] = null; const bird = this.bird();

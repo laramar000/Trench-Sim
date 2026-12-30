@@ -8,11 +8,11 @@
 # with an eight-pointed star. The seat colour is the horsetail, the cloak and the sash. Empty hands: the page arms him (web/src/anim/loadout.ts).
 def mamluk_faris():
     global BODY_BUDGET, PAINT, TEX_SIZES; BODY_BUDGET = 760; PAINT = sg_paint
-    TEX_SIZES = {"Body": 512, "Chest": 1024, "Helmet": 768, "Coat": 1024, "Robe": 512, "Pauldrons": 640, "Hip": 512, "Greave": 512, "density": 360}
+    TEX_SIZES = {"Body": 512, "Chest": 1024, "Helmet": 768, "Coat": 1024, "Robe": 512, "Pauldrons": 640, "Hip": 768, "KitScabbard": 256, "KitHolsters": 256, "density": 360}
     V_ = Vector; Z = V_((0, 0, 1)); cs, sn_, rad_ = math.cos, math.sin, math.radians; TAU = 2 * math.pi; hb = lambda: bpy.data.objects["human"]
     hx = lambda h: V_(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
-    SGC.update({k: hx(h) for k, h in dict(fst="6b757b", fstd="32393e", fstl="a4aeb2", dk="434c52", dkd="1c2023", dkl="6f7b82", fgd="a67a2c", fgdd="573b16", fgdl="d6b060", grn="24564a", grnd="102b26", grnl="3b7a68",
-        saf="7b5a2b", safd="463115", safl="997341", fle="5a3822", fled="301d11", flel="845832", lac="8a2a1c", lacd="4d130d", lacl="a64030", mlk="4e575c", mlkd="25292c", mlkl="818b90", vial="1f9c50", viall="4fcf7e", viald="0f5530").items()})
+    SGC.update({k: hx(h) for k, h in dict(fst="828d93", fstd="30373c", fstl="cbd4d7", dk="4b555c", dkd="171a1d", dkl="87939a", fgd="a67a2c", fgdd="573b16", fgdl="d6b060", grn="2c6657", grnd="102b26", grnl="4a8f7b",
+        saf="7b5a2b", safd="463115", safl="997341", fle="5a3822", fled="301d11", flel="845832", lac="8a2a1c", lacd="4d130d", lacl="a64030", mlk="4e575c", mlkd="25292c", mlkl="818b90", vial="3a4a42", viall="5d7065", viald="1c2622").items()})
     st = sgm(sp_steel("fst", wear=0.12), "a2abb0"); gd = sgm(sp_flat("fgd", 0.25), "c8963a"); lea = sgm(sp_flat("fle"), "5a3822"); ink = sgm(s_ink, "1c1a17"); drk = sgm(sp_steel("dk", wear=0.2), "59646b"); lac = sgm(sp_flat("lac"), "a8321f")
     def rings_(p, n, ao, u=None):   # mail in links big enough to live through the low-resolution pass
         a = (math.atan2(p.x, -p.y) * 0.17 if u is None else u) / 0.036; k = p.z / 0.028; row = math.floor(k); q = (a + 0.5 * (row % 2)) % 1.0 - 0.5; h = k - row - 0.5; d = math.hypot(q, h)
@@ -35,7 +35,7 @@ def mamluk_faris():
     def ringp(c, u1, u2, r, n): return [c + (u1 * sn_(TAU * i / n) + u2 * cs(TAU * i / n)) * r for i in range(n)]
 
     # ================ riding boots: steel shins, knee cups, pointed steel toes, spurs ================
-    module("Greave")
+    module("Hip")
     for s, x in (("L", 1), ("R", -1)):
         k, a = JOINTS[f"lowerleg01.{s}"], JOINTS[f"foot.{s}"]; a0 = a - Z * 0.02; L = (k - a0).length; b = f"lowerleg.{s}"; fr = V_((0.24 * x, -1, 0)).normalized(); d, u1, u2 = g_frame(a0, k, fr)
         sp_out(g_turn(a0, k, [(0.0, 0.060), (0.06, 0.060), (0.14, 0.072), (0.24, 0.084), (L * 0.86, 0.086), (L * 0.9, 0.098)], lea, b, 11, fr, caps=(False, False), sharp=80), (a0, d))
@@ -90,7 +90,7 @@ def mamluk_faris():
     def reach(z, q): return max(off(z, q + e) for e in (-14, -7, 0, 7, 14))
     for x in (1, -1):
         for j, (z0, z1) in enumerate(ROWS):
-            a0, a1, k = 36 - 2 * j, 132, 6
+            a0, a1, k = 36 - 2 * j, (132 if x > 0 else 172), (6 if x > 0 else 8)
             for i in range(k):
                 am = a0 + (a1 - a0) * (i + 0.5) / k; hw = (a1 - a0) / k * 0.5 * 0.90; co_ = []
                 for z, o in ((z0, 0.012), (z1, 0.030)):
@@ -100,8 +100,8 @@ def mamluk_faris():
                 g_mesh([p + o_ * 0.006 for p in f] + [p - o_ * 0.006 for p in f], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], lp if j < 3 else lp, None, 20)
         # their gilt foot
         z = ROWS[-1][1]; rl = []
-        for i in range(7):
-            q = rad_((30 + 102 * i / 6) * x); ln = reach(z, math.degrees(q)); rl.append(V_((0, y_, z)) + V_((sn_(q), -cs(q), 0)) * (ln + 0.032))
+        for i in range(7 if x > 0 else 10):
+            q = rad_((30 + (102 * i / 6 if x > 0 else 142 * i / 9)) * x); ln = reach(z, math.degrees(q)); rl.append(V_((0, y_, z)) + V_((sn_(q), -cs(q), 0)) * (ln + 0.032))
         rail(rl, 0.0135, gd)
 
     # ================ the trunk: five laced courses, a mirror plate before and behind, straps over the shoulders ================
@@ -139,21 +139,33 @@ def mamluk_faris():
     for x in (1, -1): strap((22 * x, 1.31), (33 * x, 1.40), 3); strap((36 * x, 1.21), (78 * x, 1.19), 4); q = sg_front(1.335, 24 * x, 0.014, trunk); g_studs([q], gd, "chest", 0.018)
     g_bead([p + Z * 0.0 for p in sg_ring(1.402, 16, 0.012)], 0.016, lea, "chest", True, 5)
 
-    # ================ sash, belt, five green rounds, a powder flask, the reins and bells ================
+    # ================ sash, belt, five rounds, a powder flask, the reins ================
     module("Body"); sg_shell([(0.995 + 0.074 * i / 5, 0.046 + (0.012 if i % 2 else 0.0)) for i in range(6)], "accentcloth", "pelvis", 20)
     module("Coat"); pn = sg_panel("accentcloth", [0.99, 0.90, 0.80, 0.70, 0.60, 0.50, 0.41], (0.082, 0.098), 0.020, [o for o in MODULES["Coat"]] + pants, cols=6, wave=0.007, sweep=0.0); P0 = [pn.matrix_world @ v.co for v in pn.data.vertices]
     rail([p + V_((-0.002, -0.004, 0)) for p in P0[0::7]] + [p + V_((0, -0.004, -0.003)) for p in P0[-7:]][1:-1] + [p + V_((0.002, -0.004, 0)) for p in P0[6::7]][::-1], 0.0125, gd)
     module("Hip"); bl, _ = sg_shell([(0.948, 0.044), (0.955, 0.058), (1.000, 0.058), (1.007, 0.044)], lea, "pelvis", 18); bpy.context.view_layer.update()
     p, d = sg_front(0.978, 0, 0.058); g_turn(p - d * 0.01, p + d, [(0, 0.056), (0.016, 0.052), (0.022, 0.034), (0.034, 0.028), (0.044, 0.004)], gd, "pelvis", 8, Z, sharp=30)
-    glow = sgm(s_glow("vial"), "5fd08a")
+    glow = sgm(sp_flat("vial"), "3a4a42")   # (dull: a lit green read as something stray)
     for i in range(5):   # the alchemical rounds, in loops
-        p, d = sg_front(0.978, -24 - 11.5 * i, 0.076, [bl]); g_turn(p - Z * 0.060, p + Z, [(0, 0.0165), (0.010, 0.0185), (0.086, 0.0185)], gd, "pelvis", 6, d); g_turn(p + Z * 0.024, p + Z, [(0, 0.0170), (0.026, 0.0165), (0.050, 0.004)], glow, "pelvis", 6, d); g_box(p + Z * 0.0 + d * 0.012, (0.043, 0.020, 0.022), lea, "pelvis", (Z.cross(d).normalized(), d, Z), 0.004)
+        p, d = sg_front(0.978, -24 - 11.5 * i, 0.076, [bl]); g_turn(p - Z * 0.060, p + Z, [(0, 0.0165), (0.010, 0.0185), (0.086, 0.0185)], gd, "pelvis", 6, d); g_turn(p + Z * 0.024, p + Z, [(0, 0.0170), (0.018, 0.0150), (0.034, 0.004)], glow, "pelvis", 6, d); g_box(p + Z * 0.0 + d * 0.012, (0.043, 0.020, 0.022), lea, "pelvis", (Z.cross(d).normalized(), d, Z), 0.004)
     a = 100; p, d = sg_front(0.93, -a, 0.10, [bl, co]); sd = Z.cross(d).normalized(); ax = (d * 0.0 + Z * -0.9 + sd * 0.3).normalized()   # the flask: a horn bound in brass
     q0 = p + Z * 0.05; g_bead(g_curve([q0, q0 + ax * 0.07 + d * 0.006, q0 + ax * 0.14 + sd * 0.02, q0 + ax * 0.19 + sd * 0.065], 2), [0.034, 0.036, 0.034, 0.030, 0.024, 0.017, 0.010], sgm(sp_flat("cream"), "c8bca0"), "pelvis", sides=7); g_turn(q0 - ax * 0.018, q0 + ax, [(0, 0.030), (0.012, 0.039), (0.03, 0.039)], gd, "pelvis", 8, d)
-    p, d = sg_front(0.965, 74, 0.075, [bl]); sd = Z.cross(d).normalized()   # the reins, coiled, a bit's ring and two bells on them
+    p, d = sg_front(0.965, 74, 0.075, [bl]); sd = Z.cross(d).normalized()   # the reins, coiled, a bit's ring on them
     for k_, (w, h, o) in enumerate(((0.050, 0.120, 0.0), (0.036, 0.095, 0.016))): rail([p + d * (o + 0.05 + 0.012 * k_) - Z * (h * 1.0) + sd * (w * sn_(TAU * i / 12)) + Z * (h * cs(TAU * i / 12)) for i in range(12)], 0.0125, lea if k_ else lac, "pelvis", True)
     q = p + d * 0.075 - Z * 0.02; rail(ringp(q, sd, Z, 0.030, 8), 0.0100, st, "pelvis", True)
-    for w in (-0.030, 0.034): c = p + d * 0.070 + sd * w - Z * 0.235; g_ball(c, 0.026, gd, "pelvis", seg=8, rings=5); rail([c + Z * 0.02, c + Z * 0.050 - sd * w * 0.4], 0.008, lac, "pelvis")
+
+    # what tells one loadout from another from behind and from the side; the page shows the one that goes with his weapons (loadout.ts: shows)
+    module("KitScabbard"); p, d = sg_front(0.93, 84, 0.040, [bl, *MODULES["Coat"]]); q0 = p + Z * 0.10; ax = V_((d.x * 0.10, 0.62, -0.80)).normalized(); up_ = d.cross(ax).normalized()   # his great sword's empty scabbard, behind his left hip
+    SC = [(0.0, 0.050, 0.0), (0.18, 0.050, 0.004), (0.36, 0.056, 0.016), (0.50, 0.068, 0.034), (0.60, 0.062, 0.056), (0.68, 0.030, 0.078)]; ctr = lambda t, w, c: q0 + ax * t + up_ * c
+    g_loft([[ctr(t, w, c) + up_ * (cs(TAU * i / 8) * w) + d * (sn_(TAU * i / 8) * 0.020) for i in range(8)] for t, w, c in SC], sgm(sp_flat("cream"), "c8bca0"), "pelvis", sharp=30)
+    for t, w, c, h in ((0.0, 0.050, 0.0, 0.040), (0.24, 0.052, 0.007, 0.026), (0.60, 0.062, 0.056, 0.070)): g_loft([[ctr(t + e, w, c + (0.02 if e > 0.05 else 0)) + up_ * (cs(TAU * i / 8) * (w + 0.007) * (0.62 if e > 0.05 else 1)) + d * (sn_(TAU * i / 8) * 0.027) for i in range(8)] for e in (0.0, h)], gd, "pelvis", sharp=30)
+    module("KitHolsters")   # two long saddle holsters, a fur flap on each, for the one with pistols
+    fur = sgm(sp_flat("cream"), "c8bca0")
+    for a in (106, -118):
+        p, d = sg_front(0.93, a, 0.075, [bl, *MODULES["Coat"]]); sd = Z.cross(d).normalized(); ax = (Z * -0.96 + sd * (0.16 if a > 0 else -0.16) + d * 0.10).normalized(); q0 = p + Z * 0.045; s2 = ax.cross(d).normalized()
+        g_loft([[q0 + ax * t + s2 * (cs(TAU * i / 8) * w) + d * (sn_(TAU * i / 8) * h) for i in range(8)] for t, w, h in ((0.0, 0.062, 0.036), (0.12, 0.060, 0.036), (0.26, 0.044, 0.030), (0.34, 0.036, 0.026))], lea, "pelvis", sharp=40)
+        g_loft([[q0 + ax * t + s2 * (cs(TAU * i / 8) * w) + d * (sn_(TAU * i / 8) * h + 0.004) for i in range(8)] for t, w, h in ((-0.030, 0.050, 0.030), (0.0, 0.074, 0.046), (0.075, 0.078, 0.050), (0.105, 0.066, 0.044))], fur, "pelvis", sharp=40)
+        g_loft([[q0 + ax * t + s2 * (cs(TAU * i / 8) * w) + d * (sn_(TAU * i / 8) * h) for i in range(8)] for t, w, h in ((0.31, 0.044, 0.034), (0.365, 0.038, 0.030))], gd, "pelvis", sharp=40)
 
     # ================ the shoulders: three lames on his right, his horse's face plate on his left ================
     module("Pauldrons"); global psx_shell; was = psx_shell; psx_shell = lambda *a, **k: None   # (only where the plates lie: they are drawn here)
@@ -178,18 +190,18 @@ def mamluk_faris():
     c = F(0.052, 0, 0.0); g_turn(c, c + nr, [(-0.004, 0.026), (0.010, 0.022), (0.018, 0.013), (0.066, 0.002)], gd, b, 7, wy)
 
     # ================ the cloak: from both shoulders down his back, a chain across the collar ================
-    module("Robe"); bpy.context.view_layer.update(); NC = 19; CR = [(1.430, 0.125, 0.0), (1.36, 0.170, 0.003), (1.24, 0.205, 0.006), (1.08, 0.238, 0.011), (0.90, 0.272, 0.018), (0.70, 0.302, 0.025), (0.50, 0.328, 0.031), (0.30, 0.350, 0.036)]
-    y0 = sg_mid(1.2).y; own = [hb(), *trunk, bl, *MODULES["Coat"]]; grid = []
+    module("Robe"); bpy.context.view_layer.update(); NC = 25; CR = [(1.430, 0.125, 0.002), (1.36, 0.165, 0.008), (1.24, 0.195, 0.015), (1.08, 0.222, 0.022), (0.90, 0.250, 0.029), (0.70, 0.274, 0.036), (0.52, 0.292, 0.042), (0.36, 0.306, 0.047)]
+    y0 = sg_mid(1.2).y; own = [hb(), *trunk, bl, *MODULES["Coat"]]; grid = []; PL_ = lambda t: (lambda u: 1 - 4 * abs(u - 0.5) if u < 0.75 else -1 + 4 * (u - 0.75))((t * 4.0 + 0.10 * sn_(t * 11)) % 1.0)   # four pleats, sharp-edged
     for j, (z, r0, amp) in enumerate(CR):
-        row = []; a0, a1 = 116 - 4 * j / 7, 244 + 4 * j / 7
+        row = []; a0, a1 = 114 - 2 * j / 7, 206 - 14 * j / 7   # (from his left shoulder: his right back stays bare plate)
         for i in range(NC):
-            t = i / (NC - 1); q = rad_(a0 + (a1 - a0) * t); d = V_((sn_(q), -cs(q), 0)); c = V_((0, y0, z)); at = _cast(own, c + d * 0.7, -d, 0.0); ln = max(r0, min((at - c).length + 0.026, 0.40) if at is not None and z < 1.3 else 0); row.append([c + d * (ln + amp * (1 + sn_(t * math.pi * 7 + 0.5 * sn_(t * 9)))) + Z * ((0.014 * sn_(t * 23)) if j == 7 else 0), d, ln])
+            t = i / (NC - 1); q = rad_(a0 + (a1 - a0) * t); d = V_((sn_(q), -cs(q), 0)); c = V_((0, y0, z)); at = _cast(own, c + d * 0.7, -d, 0.0); ln = max(r0, min((at - c).length + 0.026, 0.40) if at is not None and z < 1.3 else 0); row.append([c + d * (ln + amp * (1 + PL_(t))) + Z * ((0.014 * sn_(t * 23)) if j == 7 else 0), d, ln])
         if grid:
             for k_, c_ in enumerate(row):
                 w = grid[-1][k_][2]
                 if c_[2] < w: c_[0] = c_[0] + c_[1] * (w - c_[2]); c_[2] = w
         grid.append(row)
-    G = [[c[0] for c in r] for r in grid]; g_loft(G, "accentcloth", None, closed=False, thick=0.014, sharp=80)
+    G = [[c[0] for c in r] for r in grid]; g_loft(G, "accentcloth", None, closed=False, thick=0.014, sharp=35)
     ed = [r[0] for r in G] + G[-1][1:-1] + [r[-1] for r in G][::-1]; rail([p + V_((p.x, p.y - y0, 0)).normalized() * -0.004 for p in ed], 0.0150, gd)
     module("Chest"); g_bead([p - Z * 0.004 for p in G[0]], 0.020, "accentcloth", "chest", sides=5); cl = []
     for x, e in ((1, G[0][0]), (-1, G[0][-1])):   # over each shoulder to a clasp at the collarbone

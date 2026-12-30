@@ -12,10 +12,10 @@ const list = (as: Class, ...ids: string[]): [string, Class][] => ids.map((id) =>
 /** The kit that has a model (its id in the roster is the model's name) and its class. Kit that is not a weapon is not here. */
 const KIT = new Map<string, Class>([
   ...list('sniper', 'sniper-rifle'),
-  ...list('rifle', 'bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'submachine-gun', 'shotgun', 'automatic-shotgun', 'heavy-shotgun', 'jezzail', 'masterwork-jezzail', 'siege-jezzail', 'musket', 'arquebus', 'blunderbuss', 'punt-gun', 'halberd-gun', 'grenade-launcher', 'ophidian-rifle', 'alaybozan', 'bow-of-the-mountain'),
+  ...list('rifle', 'bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'submachine-gun', 'shotgun', 'automatic-shotgun', 'heavy-shotgun', 'jezzail', 'rider-jezzail', 'masterwork-jezzail', 'siege-jezzail', 'musket', 'arquebus', 'blunderbuss', 'punt-gun', 'halberd-gun', 'grenade-launcher', 'ophidian-rifle', 'alaybozan', 'bow-of-the-mountain'),
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
-  ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'bull-cannon', 'bull-field-cannon', 'bull-bombard', 'bull-flame-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
+  ...list('pistol', 'pistol', 'rider-pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'bull-cannon', 'bull-field-cannon', 'bull-bombard', 'bull-flame-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
   ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'saddle-axe', 'trench-club', 'donkeys-jawbone', 'gavel-of-justice'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'rider-greatsword', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade', 'bull-cleaver'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe', 'bull-shovel'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
   ...list('polearm', 'polearm', 'barbed-spear', 'rider-glaive'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
@@ -32,7 +32,7 @@ const FIXES = new Set(['bolt-action-rifle', 'semi-automatic-rifle', 'automatic-r
 const STRAPS = new Set(['holster', 'scabbard', 'frog', 'strap']);
 const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'greatsword', 'maul', 'greataxe', 'polearm', 'greatflail', 'claws', 'spade']);
 /** The Mamluk Faris's own. */
-const FARIS = new Set(['rider-greatsword', 'rider-glaive', 'saddle-axe', 'lobed-shield']);
+const FARIS = new Set(['rider-jezzail', 'rider-pistol', 'rider-greatsword', 'rider-glaive', 'saddle-axe', 'lobed-shield']);
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
@@ -72,7 +72,7 @@ const READY: Record<string, Ready> = {
   // (What it has only for itself is made to its hand; its gun is level by its hip, its cleaver out at its side.)
   'units/brazen-bull.glb': { big: 2, strong: true, mighty: true, fists: true, usual: ['grand-cannon', 'titan-twin-blade'], own: { 'grand-cannon': 'bull-cannon', 'mobile-grand-cannon': 'bull-field-cannon', 'thunder-bombard': 'bull-bombard', 'flame-cannon': 'bull-flame-cannon', 'titan-twin-blade': 'bull-cleaver', 'bronze-shovel': 'bull-shovel' },
     stances: { pair: { chest: [2, -4, 0], head: [2, 4, 0], hand: [BULL.low, BULL.level] }, pistol: { chest: [2, -4, 0], head: [2, 4, 0], hand: [BULL.free, BULL.level] } }, cups: BULL.free, raises: { at: [0.46, -0.6, 0.42], way: [0.24, 0.72, 0.6] } },
-  'units/mamluk-faris.glb': { slings: true, big: 1.08, small: 1.5, stances: { pair: { chest: [3, -4, 0], head: [2, 4, 0], hand: [{ at: [0.4, -0.66, 0.34], way: [0.62, 0.74, 0.26] }, { at: [0.2, -0.5, 0.5], way: [0.03, 0.05, 1] }] } }, own: { 'great-sword-axe': 'rider-greatsword', polearm: 'rider-glaive', 'sword-axe': 'saddle-axe', 'trench-shield': 'lobed-shield' } },
+  'units/mamluk-faris.glb': { slings: true, fists: true, big: 1.08, small: 1.7, shows: (part, h) => { const has = (m: string) => [...h.held, ...h.belt, ...h.back].includes(m); return /KitScabbard/.test(part) ? has('rider-greatsword') : /KitHolsters/.test(part) ? has('rider-pistol') : true; }, stances: { pair: { chest: [3, -4, 0], head: [2, 4, 0], hand: [{ at: [0.42, -0.62, 0.4], way: [0.46, 0.84, 0.28] }, { at: [0.2, -0.5, 0.5], way: [0.03, 0.05, 1] }] } }, own: { jezzail: 'rider-jezzail', pistol: 'rider-pistol', 'great-sword-axe': 'rider-greatsword', polearm: 'rider-glaive', 'sword-axe': 'saddle-axe', 'trench-shield': 'lobed-shield' } },
   // The practice warbands
   'units/rifleman.glb': { usual: ['bolt-action-rifle', 'trench-knife'] }, 'units/skirmisher.glb': { usual: ['pistol', 'sword-axe'] },
   'units/shield.glb': { usual: ['trench-shield', 'trench-club', 'pistol'], drops: (part, c) => /Accent/.test(part) && c.z > 0.19 },

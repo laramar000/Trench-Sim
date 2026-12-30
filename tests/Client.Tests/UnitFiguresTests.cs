@@ -182,7 +182,7 @@ public class UnitFiguresTests
         { "units/azeb.glb", 14700, 2048, 0.9f }, { "units/yuzbasi.glb", 12000, 2048, 0.9f },
         { "units/sapper.glb", 12000, 2048, 0.9f },   // (2026-12-26)
         { "units/janissary.glb", 12000, 2048, 0.9f },
-        { "units/mamluk-faris.glb", 14700, 2048, 0.9f },   // (2026-12-30)
+        { "units/mamluk-faris.glb", 15500, 2048, 0.9f },   // (2026-12-30)
         { "units/brazen-bull.glb", 49500, 2048, 1.25f },   // (2026-12-30; drawn 1.98" on a 60 mm base, so 1.25 is 2.06")
         { "units/alchemical-lion.glb", 70000, 2048, 1.4f },   // (2026-12-30: drawn 1.62", all its mane solid locks; on a 50 mm base)
     };
