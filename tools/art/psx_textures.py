@@ -45,6 +45,8 @@ WIDTHS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}
 
 def inches(path: Path, heights: dict) -> float:
     """Inches as drawn (the catalogue's measure) to one unit of the file."""
+    if path.parent.name == "weapons" and path.name == "brazen-bull.glb":
+        return 1.40        # (made twice a man's size for it: loadout.ts, `big`)
     if path.parent.name == "weapons":
         return 0.70        # modelled in metres; a man is drawn 0.70 inches to the metre (web/src/anim/regrip.ts)
     if path.name == "dragon.glb":

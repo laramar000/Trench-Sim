@@ -2,7 +2,7 @@
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
 the guns, one for the blades, one for shields and grenades, one for the straps and holsters they are worn in; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel|yuzbasi|sapper|janissary ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel|yuzbasi|sapper|janissary|bull ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel", "yuzbasi": "yuzbasi", "sapper": "sapper", "janissary": "round-shield"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel", "yuzbasi": "yuzbasi", "sapper": "sapper", "janissary": "round-shield", "bull": "brazen-bull"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -26,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 FOLDER = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else os.path.join(HERE, "..", "..", "client", "assets", "weapons")
 OUT = os.path.join(FOLDER, GROUPS[asked[0]] + ".glb")
-PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512, "sister": 256, "observer": 256, "gavel": 512, "yuzbasi": 512, "sapper": 512, "janissary": 512}.get(asked[0], 2048)
+PX = int(sys.argv[sys.argv.index("--px") + 1]) if "--px" in sys.argv else {"others": 1024, "straps": 256, "praetor": 512, "sister": 256, "observer": 256, "gavel": 512, "yuzbasi": 512, "sapper": 512, "janissary": 512, "bull": 1024}.get(asked[0], 2048)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 import weapon_straps  # noqa: E402
@@ -37,6 +37,7 @@ import weapons_sultanate  # noqa: E402
 import weapons_pilgrims  # noqa: E402
 import weapons_pilgrims_gavel  # noqa: E402
 import weapons_yuzbasi  # noqa: E402
+import weapons_brazen_bull  # noqa: E402
 
 BIG = ws.BIG
 
@@ -52,7 +53,7 @@ C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL, "yuzbasi": weapons_yuzbasi.SHAPES, "sapper": weapons_sultanate.SAPPER, "janissary": weapons_sultanate.JANISSARY}[asked[0]].items():
+for name, make in {"guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL, "yuzbasi": weapons_yuzbasi.SHAPES, "sapper": weapons_sultanate.SAPPER, "janissary": weapons_sultanate.JANISSARY, "bull": weapons_brazen_bull.SHAPES}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -127,6 +128,13 @@ def paint(m, p, n, ao, edge):
         return lit(C["hornd"] if g < -0.55 else (C["hornl"] if s > 0.35 and g > 0 else C["horn"]), n, ao, True, p)
     if m == "blood":
         return C["blood"]
+    if m == "gore":   # a butcher's blade: blood run back from its end over ground steel
+        if edge < 0.004:
+            return lit(C["bladel"], n, 1.0, True, p)
+        g = noise.noise(Vector((p.x * 16, p.y * 9, p.z * 26))) + 0.4 * noise.noise(p * 60)
+        if g > 1.25 - along * 1.6:
+            return lit(C["blood"] if g < 1.55 - along * 1.6 else C["clothd"], n, ao, True, p)
+        return lit(C["bladel"].lerp(C["blade"], 0.25) if noise.noise(p * 34) > -0.1 else C["bladel"].lerp(C["blade"], 0.6), n, ao, True, p)
     if m == "blade":   # ground bright along the edge, dull and marked behind it
         if edge < 0.0032:
             return lit(C["bladel"], n, 1.0, True, p)

@@ -10245,7 +10245,7 @@ def pilgrim():
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
 exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
-for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_brazen_bull.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_anti_tank_hunter.py")).read(), "figures_pilgrims_anti_tank_hunter.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_ammunition_monk.py")).read(), "figures_pilgrims_ammunition_monk.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).read(), "figures_pilgrims_battlefield_sister.py", "exec"), globals())
@@ -10653,7 +10653,8 @@ def rig_figure(k, low):
                 r_ = int(round(ride_.data[v.index].value)) if ride_ else 0
                 if r_:
                     on_ = RIG_BONES[r_ - 1].split("+")
-                    for n in on_: groups[n].add([v.index], 1 / len(on_), 'REPLACE')
+                    for n in on_:   # ("a+b": half each; "a:0.7+b:0.3": so much of each)
+                        n, _, k_ = n.partition(":"); groups[n].add([v.index], float(k_) if k_ else 1 / len(on_), 'REPLACE')
                     continue
                 d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not (role in COURT and name in ("Accent", "Robe") and "arm" in n))   # (hanging cloth is not the arm's that rests by it)
                 (d0, n0), (d1, n1) = d[0], d[1]

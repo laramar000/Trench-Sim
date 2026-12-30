@@ -58,6 +58,8 @@ export interface Carriage {
   /** What it wears and bears stands this far (a share of its height) out from its trunk, before and behind: down, it rests
    *  on that, not sunk in the ground (clips/lying.ts: prop). */
   bulk?: number;
+  /** Its gun is a cannon: it does not lift it to its face to look it over (clips/stand.ts). */
+  cannon?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
   bare?: boolean;
   /** The weapon's axis found from its shape points the wrong way, or is hidden by what hangs on it (then given). */
@@ -146,6 +148,7 @@ const FIGURES: Record<string, Entry> = {
   yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.8 } },
   sapper: { body: 'soldier', hold: 'none', style: 'sultanate' },
   janissary: { body: 'soldier', hold: 'none', style: 'sultanate' },
+  'brazen-bull': { body: 'heavy', hold: 'none', style: 'sultanate', also: { stride: 0.85, stoop: 14, bulk: 0.14, cannon: true } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
@@ -154,7 +157,7 @@ const FIGURES: Record<string, Entry> = {
 };
 
 /** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
-const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'bulk'));
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'bulk' || k === 'cannon'));
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 
