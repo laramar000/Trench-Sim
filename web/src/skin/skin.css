@@ -7,7 +7,7 @@
 @font-face { font-family: 'Barlow Condensed'; font-weight: 600 700; src: url(./fonts/BarlowCondensed-SemiBold.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'League Gothic'; font-stretch: 75% 100%; src: url(./fonts/LeagueGothic.woff2) format('woff2'); font-display: swap; }
 :root {
-  --ink: #17110d; --bone: #ddcda6; --pale: #eadbb4; --red: #94281a; --blue: #2a4a75; --faded: #4f4130; --blood: #82200f;
+  --ink: #17110d; --bone: #ddcda6; --pale: #eadbb4; --red: #94281a; --blue: #2a4a75; --faded: #3c3022; --blood: #82200f;
   --title: 'Pirata One', 'Germania One', serif; --head: 'Germania One', 'Barlow Condensed', sans-serif; --body: 'Barlow Condensed', 'Arial Narrow', sans-serif; --tag: 'League Gothic', 'Barlow Condensed', sans-serif;
   --u: calc(100vh / 900); --bar: 42px;
   color-scheme: dark;

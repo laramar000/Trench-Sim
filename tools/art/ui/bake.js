@@ -118,7 +118,7 @@ const BAKE = {
   'ink': [2, 0, () => ink(320, 56, { seed: 'n2' })], 'bone': [2, 0, () => ink(320, 56, { seed: 't1', ink: '#ddcda6' })], 'red': [2, 0, () => ink(320, 56, { seed: 'n3', ink: '#7a2015' })],
   'slab': [1.5, 0, () => ink(640, 520, { seed: 'side', miss: .35 })],
   'tag-one': [2, 0, () => ink(60, 24, { seed: 'A1', ink: '#2a4a75', amp: 1, miss: .4 })], 'tag-two': [2, 0, () => ink(60, 24, { seed: 'B2', ink: '#94281a', amp: 1, miss: .4 })],
-  'paper': [1.5, 0, () => paper(640, 480, { seed: 'cc', tone: '#b8a57b', dark: '#4a3420', edge: '#a8956c', torn: 'trbl', amp: 3, grime: .6, folds: [['y', .5]] })],
+  'paper': [1.5, 0, () => paper(640, 480, { seed: 'cc', tone: '#b8a57b', dark: '#4a3420', edge: '#a8956c', torn: 'trbl', amp: 3, grime: .3, folds: [['y', .5]] })],
   'crest-one': [2, 0, () => crest('#2a4a75')], 'crest-two': [2, 0, () => crest('#94281a')], 'niche': [2, 0, niche],
 };
 // The backdrop is all grain: it is packed harder than the rest.
