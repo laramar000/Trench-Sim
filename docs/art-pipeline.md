@@ -141,7 +141,7 @@ bar; the singed hems. The seat colour is his shoulder cape, the cloak's lining a
 `figures_pilgrims_witchburner.py`; his Gavel of Justice, as long as a cane, is `weapons_pilgrims_gavel.py` (`make_weapons.py gavel`). `leans` in
 `loadout.ts`: he rests its head on the ground, and takes it up to go, to strike or to pronounce a rite.
 
-Combat Biologist (2026-12-30, class B 32 mm, 9,954 triangles, drawn 1.37"; not yet approved): on the owner's references, cues only: a stooped surgeon in a
+Combat Biologist (2026-12-30, class B 32 mm, 9,954 triangles, drawn 1.37"; approved 2026-12-30): on the owner's references, cues only: a stooped surgeon in a
 hooded sealed suit, a domed visor over a breather, hoses, a tank, a long polearm. Ours: old mustard oilskin under a grey rubber apron bound in pale
 hide and bloodied at its foot, over wrapped legs and black boots; the dome parted by a brass keel, a lamp low inside it; and one bold shape on his back, a lit bell jar with a horned skull and spine hanging in it.
 The seat colour is his shoulder cape. No man's body is in him. In a file of its own, `figures_mercenary_combat_biologist.py` (it takes the place of the first one in
@@ -156,7 +156,7 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
-Brazen Bull (2026-12-30, class E 60 mm, 49,118 triangles, drawn 1.98" to its crest; not yet approved): on the owner's references,
+Brazen Bull (2026-12-30, class E 60 mm, 49,118 triangles, drawn 1.98" to its crest; approved 2026-12-30): on the owner's references,
 cues only: a squat brute of mottled flesh with bolts let into it, a brass bull's mask out of a dark mane, bronze lames on its flanks, right breast and gun arm, a crest of lames, heavy lamed
 pauldrons, a spiked vambrace, tassets of brass scales with a red fringe, shaggy legs on cloven hoofs. Ours: the device on its belt plate (a yoke-horned
 head bearing a disc with an eight-pointed star), the cloth over its back, the copper still that feeds its arm by hoses, the colours. The seat colour is
@@ -164,7 +164,7 @@ that cloth and the fringe. Its gun is in its right hand and its cleaver in its l
 `figures_sultanate_brazen_bull.py`: its flesh is masses melted into one (`bb_melt`), each point bound to a mixture of bones (`bb_bind`, "a:0.7+b:0.3" in
 `ride`). Its guns, twin cleaver and shovel are `weapons_brazen_bull.py` (`make_weapons.py bull`). `mighty` in `loadout.ts`: it holds any gun in one hand.
 
-Assassin (2026-12-30, class B 32 mm, 14,943 triangles, drawn 1.12"; not yet approved): on the owner's references, cues only: a wound head cloth with long
+Assassin (2026-12-30, class B 32 mm, 14,943 triangles, drawn 1.12"; approved 2026-12-30): on the owner's references, cues only: a wound head cloth with long
 loose ends, a masked face, broad studded shoulders, a cuirass of ribs, shaggy fur at the hips, lamed arms and legs, a torn dark cloak. This project's own:
 he is a thief of time, with a sundial for a brooch, a sand glass in his breastbone and three at his belt (their sand and his eyes glow), a dial at his hip and
 another painted on his cloak; the keeled mask; shoulder plates drawn to a point. The seat colour is his head cloth and the rag over his left thigh. In
@@ -173,7 +173,7 @@ a file of its own, `figures_sultanate_assassin.py` (it takes the place of the fi
 stand out from his dark clothes (`weapons/assassin.glb`, `make_weapons.py assassin`); `raises`, `offers` and `points` hold them out before him. He is lean and
 low: his own bearing is `stalking` in `styles.ts`. The rag is bound to the thigh it lies on, so that no stride goes through it.
 
-Alchemist (2026-12-30, class B 32 mm, 15,595 triangles, drawn 1.27" to the flame's tip; not yet approved): on the owner's references, cues only: a silver
+Alchemist (2026-12-30, class B 32 mm, 15,595 triangles, drawn 1.27" to the flame's tip; approved 2026-12-30): on the owner's references, cues only: a silver
 face for a mask, a peaked red hood, bronze and blue steel plate, spiked shoulders, a lappet of scales with a column of five seals, a burning flask held up.
 Ours: the flask of glowing liquor in its cage, the flame-shaped jewel, the signs (sun, moon, drop, wheel, water; raised shapes, as paint that small is lost in
 the low-resolution pass), the copper boiler at the back with its round window, its pipe collared to the breastplate's side, two vials. Gold is kept for the hood, shoulders, breast and
@@ -387,12 +387,19 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   references, cues only: a fluted spiked helm, a mask with round glasses, a cuirass, round shoulder plates, laced tassets over a piped coat in the
   seat colour, charges, a coil of match, a satchel with a mine, curled steel toes. A trench shield is drawn as his own round one
   (`own` in `READY`, `weapons/sapper.glb`, `make_weapons.py sapper`); his shovel rides his back.
-- The Alchemical Lion (2026-12-30, class D, 50 mm, about 64,000 triangles, drawn 1.62"; not yet approved) is `figures_sultanate_lion.py`. Its flesh is a
+- The Alchemical Lion (2026-12-30, class D, 50 mm, about 64,000 triangles, drawn 1.62"; approved 2026-12-30) is `figures_sultanate_lion.py`. Its flesh is a
   distance field (`Field`) of muscles, each naming its bone, turned into one skin (`ln_mesh`); straps, discs, cloth and the mane's locks ask the
   field where the skin is (`on`, `cast`), and `RIG_SKIN` binds each point to the bones its muscles belong to. The mask is a field too, hollowed. On
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
+- The Cult's Plague Thrall (2026-12-30, class A, 25 mm, 14,938 triangles, drawn 1.2"; approved 2026-12-30) is `figures_cult_plague_thrall.py`, on the
+  owner's references, cues only: a stooped, swollen dead man, his belly burst and his bowels out, a pitted growth over the left shoulder, a bald head
+  thrust out before it with one great fly's eye and a fallen jaw, one arm swollen and one starved, a grave rope. The seat colour is his torn winding
+  sheet, over the right shoulder and round the loins. His flesh is a `Field` as the Lion's; the pits, wound and mouth are cut out of it, and the sheet is
+  bound to the flesh under it (`RIG_SKIN` names `Accent` too). The head is the palest part and the growth darker, so that the head is seen from above.
+  He lurches as he walks (`lurch` in `profile.ts`, used in `walk.ts`; nobody else has it).
+  He has no weapon in the lists, so no line in `loadout.ts`: he claws. One figure for all of them: the page has no variants.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last five in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

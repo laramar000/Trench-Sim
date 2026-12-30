@@ -59,6 +59,7 @@
     "unit:Alchemical Lion": { "file": "units/alchemical-lion.glb", "height": 1.62 },
     "unit:Assassin": { "file": "units/assassin.glb", "height": 1.12 },
     "unit:Alchemist": { "file": "units/alchemist.glb", "height": 1.27 },
+    "unit:Plague Thrall": { "file": "units/plague-thrall.glb", "height": 1.2 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },
