@@ -82,9 +82,9 @@ try {
     if (mine) {
       const s = await screenOf(mine.x, mine.y, 0.5); await page.mouse.click(s.x, s.y); await page.waitForTimeout(300);
       v = await view();
-      check('clicking a model chooses it and the unit tab names it', v.selected === mine.id && !/No unit/.test(v.panel.tab) && (await page.evaluate(() => document.getElementById('unittab').textContent)).includes(v.panel.tab.replace(/ · Standing$/, '')), v.panel.tab);
+      check('clicking a model chooses it and the unit card names it', v.selected === mine.id && !/No unit/.test(v.panel.tab) && (await page.evaluate(() => document.querySelector('#unittab .name').textContent)) === v.panel.tab.split(' · ').slice(0, 2).join('') && (await page.locator('#unittab .stats b').count()) === 3, v.panel.tab);
       await page.click('#unittab'); await page.waitForTimeout(150);
-      check('a click on the tab opens the unit card, and again closes it', (await page.evaluate(() => document.getElementById('card').style.display)) === 'block' && (await (async () => { await page.click('#unittab'); await page.waitForTimeout(150); return page.evaluate(() => document.getElementById('card').style.display); })()) === 'none');
+      check('a click on the unit card opens the rest of it, and again closes it', (await page.evaluate(() => document.getElementById('card').style.display)) === 'block' && (await (async () => { await page.click('#unittab'); await page.waitForTimeout(150); return page.evaluate(() => document.getElementById('card').style.display); })()) === 'none');
       await page.keyboard.press('m'); await page.waitForTimeout(300);
       const t = await screenOf(mine.x + (mine.x < 18 ? 3 : -3), mine.y); await page.mouse.move(t.x, t.y); await page.waitForTimeout(250);
       v = await view();

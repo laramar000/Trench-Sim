@@ -49,17 +49,15 @@ try {
     const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 } })).newPage();
     // Two live tables drawn in software starve each other; this check is about the server, so draw twice a second.
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
-    await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));   // the first-visit guide: menu-check covers it
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error' && !/ws:\/\/localhost:1\//.test(m.text()) && !/WebSocket connection to 'ws:\/\/localhost:519[13]\/.* failed/.test(m.text())) problems.push(`${name}: ${m.text()}`); });
-    await page.goto(`http://localhost:${pagePort}/`);
+    await page.goto(`http://localhost:${pagePort}/?dev`);   // the server's address is a developer's setting
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-    await page.click('[data-do=go-play]'); await page.click('[data-do=go-online]');
+    await page.click('[data-do=go-play]'); await page.click('[data-do=against][data-id=online]');
     await page.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
     return page;
   };
   const a = await open('host'), b = await open('guest');
-  await b.click('[data-do=go-connect]');
   await b.fill('[data-field=url]', `ws://localhost:${proxyPort}/match`);
   // Problems are said in words, and the page stays usable.
   await b.fill('[data-field=code]', 'NOSUCHCODE');
@@ -146,7 +144,7 @@ try {
   const before = await b.evaluate(() => ({ seat: window.trenches.view.seat, models: window.trenches.view.scene.models.length }));
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=against][data-id=online]');
   await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
   check('the menu offers the saved match', /\S/.test(await text(b, 'online-saved')), await text(b, 'online-saved'));
   await b.click('[data-do=rejoin-saved]');
@@ -158,7 +156,7 @@ try {
   check('the seat is saved again after a rejoin', token.length === 43, `${token.length}`);
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=against][data-id=online]');
   await b.waitForSelector('[data-id=online-saved]', { timeout: 10000 });
   await b.click('[data-do=rejoin-saved]');
   await playing(b);
@@ -168,7 +166,7 @@ try {
   await b.evaluate(() => { const s = JSON.parse(localStorage.getItem('trenches.seat')); s.code = 'ZZZZZZ'; localStorage.setItem('trenches.seat', JSON.stringify(s)); });
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  await b.click('[data-do=go-play]'); await b.click('[data-do=go-online]'); await b.click('[data-do=go-connect]');
+  await b.click('[data-do=go-play]'); await b.click('[data-do=against][data-id=online]');
   await b.click('[data-do=rejoin-saved]');
   await b.waitForFunction(() => /no longer on the server|\S/.test(document.querySelector('[data-id=online-note]')?.textContent ?? '') && !/Rejoining/.test(document.querySelector('[data-id=online-note]').textContent), null, { timeout: 30000 });
   check('a match the server does not have is refused in words', /\S/.test(await text(b, 'online-note')), await text(b, 'online-note'));

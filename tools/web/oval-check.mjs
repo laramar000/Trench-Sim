@@ -21,7 +21,6 @@ try {
   const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
-  await page.addInitScript(() => localStorage.setItem('trenches.guide', '1'));
   await page.goto(`http://localhost:${port}/?scenario=ranged&seed=5`);
   await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
   const started = await page.evaluate(async () => {

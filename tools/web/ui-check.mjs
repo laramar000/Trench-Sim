@@ -171,40 +171,45 @@ try {
   check('Full plays at twice the plan, Fast as planned', times.full.scale === 2 && times.fast.scale === 1, JSON.stringify(times));
   check('Full takes several times as long as Fast', times.full.total > times.fast.total * 1.7 && times.full.total < times.fast.total * 30, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
 
-  // 3b. The Godot client's furniture: seven corner icons, the connection icon, the unit tab, one overlay at a time, Esc order.
+  // 3b. The match screen's furniture: three corner icons, the connection icon, the unit card, one overlay at a time, Esc order.
   await page.evaluate(async () => { const sel = document.getElementById('anim'); sel.value = 'fast'; sel.dispatchEvent(new Event('change')); await window.trenches.act({ a: 'new' }); });
   await page.waitForTimeout(800);
   const furniture = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none';
     const pause = (ms) => new Promise((r) => setTimeout(r, ms));
-    const icons = ['ic-centre', 'ic-fit', 'ic-reset', 'ic-scenario', 'ic-keys', 'logbtn', 'menubtn'].map((id) => !!q(id) && shown(id));
+    const icons = ['ic-scenario', 'logbtn', 'menubtn'].map((id) => !!q(id) && shown(id));
     const out = { icons: icons.every(Boolean), order: [...q('icons').children].map((b) => b.id).join(',') };
     out.logClosed = !shown('log');
     q('logbtn').click(); await pause(100); out.logOpen = shown('log');
     q('menubtn').click(); await pause(100); out.menuReplacesLog = shown('menupanel') && !shown('log');
-    q('ic-keys').click(); await pause(100); out.keysReplaceMenu = shown('keysheet') && !shown('menupanel');
+    q('menubody').querySelector('[data-go=keys]').click(); await pause(100); out.keysReplaceMenu = shown('keysheet') && !shown('menupanel');
     out.keySheetText = q('keysbody').textContent;
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100); out.escClosesKeys = !shown('keysheet');
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g' })); await pause(150); out.gOpensScenario = shown('scenariocard') && /SCORING/.test(q('scenariobody').textContent);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g' })); await pause(150); out.gOpensScenario = shown('scenariocard') && /SCORING/.test(q('scenariobody').textContent); out.scenarioClean = !/obj-|trench-|tower-|PROVISIONAL|\(U\d|Not built/.test(q('scenariobody').textContent);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: '?' })); await pause(100); out.questionOpensKeys = shown('keysheet');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
-    q('menubtn').click(); await pause(100); out.menuHasChoices = /All choices/.test(q('menubody').textContent) && !!q('tomenu');
+    q('menubtn').click(); await pause(100); out.menuLeaves = !!q('tomenu') && !q('menubody').querySelector('[data-go=scenario], [data-go=rules]');
+    // An open drawer lies over the action bar, never under it.
+    out.overBar = Number(getComputedStyle(q('menupanel')).zIndex) > Number(getComputedStyle(q('bar')).zIndex) && Number(getComputedStyle(q('log')).zIndex) > Number(getComputedStyle(q('bar')).zIndex);
+    out.choices = window.trenches.view.hints.filter((h) => !h.onTable).length === q('menubody').querySelectorAll('[data-a]').length;
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100); out.escClosesMenu = !shown('menupanel');
-    out.tabClosedAtFirst = !shown('card') && /▸/.test(q('unittab').textContent);
-    q('unittab').click(); await pause(100); out.tabOpens = shown('card') && /▾/.test(q('unittab').textContent);
+    { const t = window.trenches, m = t.view.scene.models[0]; if (!t.view.selected && m) { await t.act({ a: 'select', m: m.id }); await pause(100); } }
+    out.tabClosedAtFirst = !shown('card') && q('unittab').getAttribute('aria-expanded') === 'false';
+    q('unittab').click(); await pause(100); out.tabOpens = shown('card') && q('unittab').getAttribute('aria-expanded') === 'true';
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'u' })); await pause(100); out.uCloses = !shown('card');
     out.noSignal = !shown('signal'); out.bars = !!q('signal').querySelector('.bar'); out.signalTitle = q('signal').title;
     q('signal').click(); await pause(100); out.signalCard = shown('signalcard') && /Server:/.test(q('signalcard').textContent);
     q('signal').click(); await pause(100);
     return out;
   });
-  check('seven corner icons in the Godot order', furniture.icons && furniture.order === 'ic-centre,ic-fit,ic-reset,ic-scenario,ic-keys,logbtn,menubtn', furniture.order);
+  check('three corner icons: scenario, log, menu', furniture.icons && furniture.order === 'ic-scenario,logbtn,menubtn', furniture.order);
   check('the log is closed at first and the Menu takes its place', furniture.logClosed && furniture.logOpen && furniture.menuReplacesLog);
   check('the key sheet replaces the Menu, names every group, and Esc closes it', furniture.keysReplaceMenu && /Camera/i.test(furniture.keySheetText) && /Window/i.test(furniture.keySheetText) && furniture.escClosesKeys);
   check('G opens the scenario card and ? the key sheet', furniture.gOpensScenario && furniture.questionOpensKeys);
-  check('the Menu holds All choices and Leave the match; Esc closes it', furniture.menuHasChoices && furniture.escClosesMenu);
-  check('the unit card is a tab: closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
+  check('the scenario card has no names or notes of ours', furniture.scenarioClean);
+  check('the Menu holds Leave the match and any choice the table does not offer; it lies over the action bar; Esc closes it', furniture.menuLeaves && furniture.choices && furniture.overBar && furniture.escClosesMenu);
+  check('the rest of the unit card is closed at first, a click or U opens and closes it', furniture.tabClosedAtFirst && furniture.tabOpens && furniture.uCloses);
   check('the connection icon stays away in an offline match', furniture.noSignal);
   check('the connection icon has bars and a details card', furniture.bars && /Connected/.test(furniture.signalTitle) && furniture.signalCard, furniture.signalTitle.slice(0, 80));
 
@@ -246,10 +251,18 @@ try {
   await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(1200);
   const zoomed = await cam();
   check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore, under]));
+  // A double-click on bare ground shows the whole table again.
+  const bare = await page.evaluate(() => { const b = window.trenches.board, s = window.trenches.view.scene; for (let y = 150; y < innerHeight - 150; y += 10) for (let x = 150; x < innerWidth - 150; x += 10) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = b.pointAt(x, y); if (p && !p.model && p.x > 0 && p.y > 0 && p.x < s.width && p.y < s.depth && !s.terrain.some((t) => t.objective && p.x >= t.area.x0 - 1 && p.x <= t.area.x1 + 1 && p.y >= t.area.y0 - 1 && p.y <= t.area.y1 + 1)) return [x, y]; } return null; });
+  if (bare) { await page.mouse.dblclick(...bare); await page.waitForTimeout(1200); }
+  const whole = await cam();
+  check('a double-click on bare ground shows the whole table', !!bare && whole.d > zoomed.d * 1.3, JSON.stringify([bare, zoomed.d, whole.d]));
   const rules = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);
-    const opened = shown('rulesgaps') && /Rules in this build/.test(q('rulesbody').textContent);
+    const hidden = !shown('rulesgaps'); document.body.classList.add('dev');   // the rules in this build are a developer's
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F1' })); await pause(150);
+    document.body.classList.remove('dev');
+    const opened = hidden && shown('rulesgaps') && /Rules in this build/.test(q('rulesbody').textContent);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
     q('menubtn').click(); await pause(100);
     const size = q('textsize'), before = parseFloat(getComputedStyle(q('menubody').querySelector('button')).fontSize);
@@ -261,7 +274,7 @@ try {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await pause(100);
     return { opened, before, after, contrast };
   });
-  check('F1 opens the rules in this build, Esc closes it', rules.opened);
+  check('F1 opens the rules in this build for a developer only, Esc closes it', rules.opened);
   check('text size 150% enlarges the text', rules.after > rules.before * 1.4, `${rules.before} -> ${rules.after}`);
   check('high contrast makes the panels solid black', rules.contrast);
 

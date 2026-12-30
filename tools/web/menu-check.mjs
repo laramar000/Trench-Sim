@@ -1,5 +1,5 @@
 // Menu check for the web client (docs/web.md, P4): node tools/web/menu-check.mjs <publish-dir>
-// Opens the page with no ?scenario=, so the main menu shows. Credits, Play with the practice warbands, then the roster
+// Opens the page with no ?scenario=, so the main menu shows. Settings and its notice, the developer screen, Play with the practice warbands, then the roster
 // builder (faction, recruits, kit, save, reload after a page reload), and a hot-seat match played with two saved rosters.
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -31,25 +31,25 @@ try {
   const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
   const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
 
-  check('the first visit opens the guide', (await page.locator('#guide li').count()) > 0);
-  await click('#guide [data-guide=close]');
-  await page.reload();
-  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-  check('it does not open by itself again', (await page.locator('#guide').count()) === 0);
-  await click('[data-do=go-guide]');
-  check('How to play opens it again', (await page.locator('#guide').count()) === 1);
-  await page.keyboard.press('Escape');
-  check('Esc closes it', (await page.locator('#guide').count()) === 0);
-  check('the main menu opens with Play, Campaign, Build Your Own Roster, How to play, Settings and Credits', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Campaign|Build Your Own Roster|How to play|Settings|Credits');
+  check('nothing stands before the main menu on a first visit', (await on('home')) === 1 && (await page.locator('#guide, body > .dialog:visible').count()) === 0);
+  check('the main menu holds Play, Campaign, Rosters and Settings', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Campaign|Rosters|Settings' && (await page.locator('#menu button').count()) === 4);
   await click('[data-do=go-settings]');
   check('Settings holds text size, interface scale, high contrast and sound, and Back returns', (await page.locator('#menu #homesettings #textsize, #menu #homesettings #uiscale, #menu #homesettings #contrastbox, #menu #homesettings #soundbox').count()) === 4);
+  check('Settings ends with the fan project notice and the licences', /unofficial.*not affiliated/.test(await page.textContent('#menu .notice')) && !(await page.isVisible('#measure')));
+  const licences = await page.evaluate(async () => (await fetch(document.querySelector('#menu .notice a').href)).text());
+  check('the licences name three.js, .NET and every font', ['three.js authors', '.NET Foundation', 'Pirata', 'Germania', 'Barlow', 'League Gothic', 'SIL OPEN FONT LICENSE'].every((w) => licences.includes(w)), `${licences.length} characters`);
   await click('[data-do=go-home]');
+  check('Back returns to the main menu', (await on('home')) === 1);
+  await page.goto(`http://localhost:${port}/?dev`);
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
   await click('[data-do=go-developer]');
-  check('the developer screen lists every scenario, the server and the saved seat, and Back returns', (await page.locator('#menu [data-do=dev-start]').count()) >= 10 && (await page.locator('#menu [data-id=dev-server]').count()) === 1 && (await page.locator('#menu [data-id=dev-seat]').count()) === 1, String(await page.locator('#menu [data-do=dev-start]').count()));
+  check('the developer screen (?dev) lists every scenario, the server and the saved seat, and Back returns', (await page.locator('#menu [data-do=dev-start]').count()) >= 10 && (await page.locator('#menu [data-id=dev-server]').count()) === 1 && (await page.locator('#menu [data-id=dev-seat]').count()) === 1, String(await page.locator('#menu [data-do=dev-start]').count()));
   await click('[data-do=go-home]');
-  await click('[data-do=go-credits]');
-  check('Credits says the project is unofficial', (await page.textContent('#menu')).includes('unofficial'));
+  await click('[data-do=go-settings]');
+  check('the graphics cost measure is there for a developer', await page.isVisible('#measure'));
   await click('[data-do=go-home]');
+  await page.goto(`http://localhost:${port}/`);
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
 
   // Roster builder: a Principality list, a lieutenant with a rifle and armour, saved under a name.
   const build = async (name, entries, kit) => {
@@ -94,6 +94,10 @@ try {
   await click('[data-do=go-play]');
   const picked = async () => [await page.inputValue('[data-field=size]'), await page.inputValue('[data-field=game]')].join();
   check('a kept guns-only choice becomes the mixed one', (await picked()) === '2,melee-towers', await picked());
+  check('Play offers the computer, the same screen and online', (await page.locator('[data-do=against]').allTextContents()).join('|') === 'Computer|Same screen|Online' && await page.locator('[data-do=start-computer]').isEnabled());
+  await click('[data-do=against][data-id=online]');
+  check('online: a code to join, a match to host, no server address', await page.isVisible('[data-field=code]') && await page.isVisible('[data-do=join]') && await page.isVisible('[data-do=host]') && (await page.locator('[data-field=url]').count()) === 0);
+  await click('[data-do=against][data-id=screen]');
   const sizes = await page.locator('[data-field=size] option').allTextContents();
   const games = await page.locator('[data-field=game] option').evaluateAll((o) => o.map((x) => x.value));
   check('four sizes and every game once, all mixed', sizes.join() === '1 v 1,2 v 2,3 v 3,4 v 4' && games.length === 13 && games.every((v) => /^melee(-[a-z][a-z-]*)?$/.test(v)), `${sizes.join()} | ${games.join()}`);
