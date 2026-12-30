@@ -29,7 +29,8 @@ try {
   await page.goto(`http://localhost:${port}/`);
   await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
   const on = (s) => page.locator(`#menu [data-screen="${s}"]`).count();
-  const click = async (sel) => { await page.click(sel, { timeout: 8000 }); await page.waitForTimeout(150); };
+  // (A click on Start returns once the table is built, which is slow with software drawing.)
+  const click = async (sel) => { await page.click(sel, { timeout: /start/.test(sel) ? 60000 : 8000 }); await page.waitForTimeout(150); };
 
   check('nothing stands before the main menu on a first visit', (await on('home')) === 1 && (await page.locator('#guide, body > .dialog:visible').count()) === 0);
   check('the main menu holds Play, Campaign, Rosters and Settings', (await page.locator('#menu .menuitems button').allTextContents()).join('|') === 'Play|Campaign|Rosters|Settings' && (await page.locator('#menu button').count()) === 4);

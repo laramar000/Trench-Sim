@@ -389,6 +389,7 @@ or hangs off the body (an arm behind its own gun is flagged too: look before men
 ## Interface art
 
 `node tools/art/ui/bake.mjs [figure.png] [names...]` draws the page's interface pictures in Chromium and writes them to `web/src/skin/img`
-(WebP, about 1.4 MB in all; the large ones in a computer's and a phone's size). Everything is drawn in code: `materials.js` (ink, paper, wire),
-`shapes.js` (shield, churches, halo, candle), `poster.js` (a figure cut to flat inks), `bake.js` (the pictures). The figure on the menu is our own heavy
-infantry from the page's portraits; without `figure.png` it is taken from the page (fill `web/public` first: `web/scripts/prepare.mjs`).
+(WebP, about 1 MB in all; the large ones in a computer's and a phone's size). Everything is drawn in code: `materials.js` (ink, paper, wire),
+`shapes.js` (shield, churches, candle), `grim.js` (skulls, gallows, the broken halo), `poster.js` (a portrait cut to flat inks), `bake.js` (the
+pictures; `GRIM` there holds the menu's colours). The figure on the menu is our own heavy infantry, lit hard from low down by `figure.js`; without
+`figure.png` it is drawn from the page's models (fill `web/public` first: `web/scripts/prepare.mjs`). The owner chose this look on 2026-12-30 ("The grim one is good").

@@ -101,11 +101,11 @@ function crest(colour) {
   return m;
 }
 
-// The arched window a unit's portrait stands in: a red sky, a halo, churches.
+// The arched window a unit's portrait stands in: a dried-blood sky, a halo, churches.
 function niche() {
   const w = 150, h = 198, cx = w * .5, cy = h * .3;
-  const [c, g] = pix(w, h, (x, y) => { const dot = (Math.sin((x + y) * 1.3) * Math.sin((x - y) * 1.3) + 1) / 2, v = step(h * .75, h * .1, Math.hypot(x - cx, y - cy)) + (dot - .5) * .7; return v > .5 ? RED : mix3(RED, INK, .7); });
-  halo(g, cx, cy, w * .31, { ink: '#d9b765', rays: 36, long: 1.7, short: 1.36 });
+  const [c, g] = pix(w, h, (x, y) => { const dot = (Math.sin((x + y) * 1.3) * Math.sin((x - y) * 1.3) + 1) / 2, v = step(h * .75, h * .1, Math.hypot(x - cx, y - cy)) + (dot - .5) * .7; return v > .5 ? P.blood : mix3(P.blood, INK, .75); });
+  halo(g, cx, cy, w * .31, { ink: '#9a783e', rays: 36, long: 1.7, short: 1.36 });
   churches(g, w, h * .86, 'pp', .5, '#17110d');
   return c;
 }
@@ -115,10 +115,10 @@ const BAKE = {
   'first': [2, 0, () => ink(320, 56, { seed: 't1', ink: GRIM.first })],
   'title-wide': [2, 1, () => title(700, 372)], 'title-long': [1.4, 1, () => title(1040, 380)],
   'strand': [1.35, 0, strand], 'frame': [1.35, 0, frame],
-  'ink': [2, 0, () => ink(320, 56, { seed: 'n2' })], 'bone': [2, 0, () => ink(320, 56, { seed: 't1', ink: '#ddcda6' })], 'red': [2, 0, () => ink(320, 56, { seed: 'n3', ink: '#94281a' })],
+  'ink': [2, 0, () => ink(320, 56, { seed: 'n2' })], 'bone': [2, 0, () => ink(320, 56, { seed: 't1', ink: '#ddcda6' })], 'red': [2, 0, () => ink(320, 56, { seed: 'n3', ink: '#7a2015' })],
   'slab': [1.5, 0, () => ink(640, 520, { seed: 'side', miss: .35 })],
   'tag-one': [2, 0, () => ink(60, 24, { seed: 'A1', ink: '#2a4a75', amp: 1, miss: .4 })], 'tag-two': [2, 0, () => ink(60, 24, { seed: 'B2', ink: '#94281a', amp: 1, miss: .4 })],
-  'paper': [1.5, 0, () => paper(640, 480, { seed: 'cc', tone: '#cfbc8f', torn: 'trbl', amp: 3, grime: .35, folds: [['y', .5]] })],
+  'paper': [1.5, 0, () => paper(640, 480, { seed: 'cc', tone: '#b8a57b', dark: '#4a3420', edge: '#a8956c', torn: 'trbl', amp: 3, grime: .6, folds: [['y', .5]] })],
   'crest-one': [2, 0, () => crest('#2a4a75')], 'crest-two': [2, 0, () => crest('#94281a')], 'niche': [2, 0, niche],
 };
 // The backdrop is all grain: it is packed harder than the rest.

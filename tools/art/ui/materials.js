@@ -21,7 +21,7 @@ function paper(w,h,o={}){const n=noise(o.seed??w+'p'+h),t=hex(o.tone??'#cbb891')
     let k=(f-.5)*.9+(fine-.5)*.10+(fib-.5)*.07;let col=mix3(t,d,cl(.10-k*.55+step(o.vig??26,0,e)*.34+(o.grime??0)*step(.5,.78,f)));
     for(const[a,p]of o.folds??[]){const q=(a==='x'?x-p*w:y-p*h)+(n(a==='x'?y*.05:x*.05,8)-.5)*2;const wear=step(2.2,0,Math.abs(q));col=mix3(col,q>0?[255,246,220]:[40,26,12],step(26,0,Math.abs(q))*.13);if(wear)col=mix3(col,[240,228,200],wear*.5*step(.4,.6,n(x*.2,y*.2)));}
     for(const[sx,sy,sr]of rings){const q=Math.hypot(x-sx,y-sy)+(n(x*.05,y*.05)-.5)*8;col=mix3(col,d,step(5,0,Math.abs(q-sr))*.3+step(sr,sr-6,q)*.08);}
-    if(te<2.4)col=mix3(col,[238,228,205],.75);return[...col,cl(e*1.6)];});return c;}
+    if(te<2.4)col=mix3(col,o.edge?hex(o.edge):[238,228,205],.75);return[...col,cl(e*1.6)];});return c;}
 
 // Printed ink with a rough edge and missed spots. o: ink, solid
 function ink(w,h,o={}){const n=noise(o.seed??w+'i'+h),t=hex(o.ink??'#17120f'),am=o.amp??2.2;const[c]=pix(w,h,(x,y)=>{const j=(p,s)=>n.f(p*.16,s,3)*am*1.7+n(p*.9,s+4)*.8;const e=Math.min(y-j(x,1),h-y-j(x,2),x-j(y,3),w-x-j(y,4));

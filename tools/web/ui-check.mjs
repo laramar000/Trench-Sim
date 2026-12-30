@@ -66,6 +66,8 @@ try {
       if (move) break;
       const begin = t.view.bar.items.find((b) => b.enabled && b.kind === 'Activate');
       if (begin) { await t.act({ a: 'bar', i: begin.index }); continue; }
+      const end = t.view.bar.items.find((b) => b.enabled && b.kind === 'EndActivation');
+      if (end) { await t.act({ a: 'bar', i: end.index }); continue; }   // (one that has moved already: on to the next)
       await t.act({ a: 'cancel' });
       const mine = t.view.scene.models.find((m) => m.eligible && m.yours && m.id !== t.view.selected);
       if (mine) await t.act({ a: 'select', m: mine.id }); else await t.host.GameBot(1), await t.act({ a: 'hover', x: 1, y: 1 });
@@ -242,22 +244,24 @@ try {
     const p = t.board.project(m.x, m.standing, m.y); return { id: m.id, x: p.x, y: p.y, mx: m.x, my: m.y, mh: m.standing + 0.6 };
   });
   await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); });
-  // Both presses are sent at once, as a hand makes them: page.mouse waits for a busy page between the two, and on a slow
+  // Both presses are sent at once and dated 0.12 s apart, as a hand makes them: page.mouse waits for a busy page between the two, and on a slow
   // machine that is longer than a double-click may take (Board counts from when a press was made).
   const hand = await page.context().newCDPSession(page);
-  const dblclick = async (x, y) => { await page.mouse.move(x, y); await Promise.all([1, 1, 2, 2].map((clickCount, i) => hand.send('Input.dispatchMouseEvent', { type: i % 2 ? 'mouseReleased' : 'mousePressed', x, y, button: 'left', clickCount }))); };
-  await dblclick(spot.x, spot.y); await page.waitForTimeout(1200);
+  const dblclick = async (x, y) => { await page.mouse.move(x, y); const now = Date.now() / 1000; await Promise.all([1, 1, 2, 2].map((clickCount, i) => hand.send('Input.dispatchMouseEvent', { type: i % 2 ? 'mouseReleased' : 'mousePressed', x, y, button: 'left', clickCount, timestamp: now + i * 0.06 }))); };
+  // The view is read once it has changed (or after 15 s without), not after a fixed time: a busy page answers late.
+  const changed = async (test, arg) => { await page.waitForFunction(test, arg, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(400); };
+  await dblclick(spot.x, spot.y); await changed(([x, y]) => { const t = window.trenches.board.controls.target; return Math.hypot(t.x - x, t.z - y) < 0.3; }, [spot.mx, spot.my]);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
   const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
   const under = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.id || e?.className || e?.tagName; }, again);
-  await dblclick(again[0], again[1]); await page.waitForTimeout(1200);
+  await dblclick(again[0], again[1]); await changed((d) => { const b = window.trenches.board; return b.camera.position.distanceTo(b.controls.target) < d * 0.9; }, centred.d);
   const zoomed = await cam();
   check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore, under]));
   // A double-click on bare ground shows the whole table again.
   const bare = await page.evaluate(() => { const b = window.trenches.board, s = window.trenches.view.scene; for (let y = 150; y < innerHeight - 150; y += 10) for (let x = 150; x < innerWidth - 150; x += 10) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = b.pointAt(x, y); if (p && !p.model && p.x > 0 && p.y > 0 && p.x < s.width && p.y < s.depth && !s.terrain.some((t) => t.objective && p.x >= t.area.x0 - 1 && p.x <= t.area.x1 + 1 && p.y >= t.area.y0 - 1 && p.y <= t.area.y1 + 1)) return [x, y]; } return null; });
-  if (bare) { await dblclick(...bare); await page.waitForTimeout(1200); }
+  if (bare) { await dblclick(...bare); await changed((d) => { const b = window.trenches.board; return b.camera.position.distanceTo(b.controls.target) > d * 1.3; }, zoomed.d); }
   const whole = await cam();
   check('a double-click on bare ground shows the whole table', !!bare && whole.d > zoomed.d * 1.3, JSON.stringify([bare, zoomed.d, whole.d]));
   const rules = await page.evaluate(async () => {
