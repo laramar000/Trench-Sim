@@ -70,7 +70,7 @@ try {
       const mine = t.view.scene.models.find((m) => m.eligible && m.yours && m.id !== t.view.selected);
       if (mine) await t.act({ a: 'select', m: mine.id }); else await t.host.GameBot(1), await t.act({ a: 'hover', x: 1, y: 1 });
     }
-    if (!move) return { height, mode: null };
+    if (!move) return { height, mode: null, state: [t.view.mode, t.view.selected, t.view.pending, t.view.panel, t.view.bar.items.map((b) => `${b.kind}:${b.label}:${b.enabled}`), t.view.scene.models.map((m) => `${m.id}${m.eligible ? 'e' : ''}${m.yours ? 'y' : ''}`)] };
     await t.act({ a: 'bar', i: move.index });
     await t.act({ a: 'hover', x: 0.5, y: 0.5 }); await pause(200);
     const err = q('errline'), r = err.getBoundingClientRect();
@@ -84,7 +84,7 @@ try {
   if (small.mode) {
     check('choosing a move takes the bar to the bottom edge', small.docked && small.bar.y + small.bar.h > 700 - 40, JSON.stringify(small.bar));
     check('a refused point is said at the top centre, fades, and is said again on a click', small.shown && small.hovered.length > 5 && !/p\. \d|Not sent/.test(small.hovered) && small.top < 90 && Math.abs(small.centre - 500) < 3 && small.through && !small.elsewhere && small.faded && small.clicked.length > 5, JSON.stringify(small));
-  } else check('a model could choose a move', false);
+  } else check('a model could choose a move', false, JSON.stringify(small.state));
 
   // 1c. Each new roll is said over its model with its dice, in every animation speed, and fades away.
   const rolls = await page.evaluate(async () => {
@@ -242,18 +242,22 @@ try {
     const p = t.board.project(m.x, m.standing, m.y); return { id: m.id, x: p.x, y: p.y, mx: m.x, my: m.y, mh: m.standing + 0.6 };
   });
   await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); });
-  await page.mouse.dblclick(spot.x, spot.y); await page.waitForTimeout(1200);
+  // Both presses are sent at once, as a hand makes them: page.mouse waits for a busy page between the two, and on a slow
+  // machine that is longer than a double-click may take (Board counts from when a press was made).
+  const hand = await page.context().newCDPSession(page);
+  const dblclick = async (x, y) => { await page.mouse.move(x, y); await Promise.all([1, 1, 2, 2].map((clickCount, i) => hand.send('Input.dispatchMouseEvent', { type: i % 2 ? 'mouseReleased' : 'mousePressed', x, y, button: 'left', clickCount }))); };
+  await dblclick(spot.x, spot.y); await page.waitForTimeout(1200);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
   const modeBefore = await page.evaluate(async () => { await window.trenches.act({ a: 'cancel' }); return window.trenches.view.mode; });
   const again = await page.evaluate(([x, h, y]) => { const p = window.trenches.board.project(x, h, y); return [p.x, p.y]; }, [spot.mx, spot.mh, spot.my]);
   const under = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.id || e?.className || e?.tagName; }, again);
-  await page.mouse.dblclick(again[0], again[1]); await page.waitForTimeout(1200);
+  await dblclick(again[0], again[1]); await page.waitForTimeout(1200);
   const zoomed = await cam();
   check('a double-click centres on the model, and a second on it zooms in', Math.hypot(centred.tx - spot.mx, centred.tz - spot.my) < 1.5 && zoomed.d < centred.d * 0.9, JSON.stringify([spot, centred, zoomed, modeBefore, under]));
   // A double-click on bare ground shows the whole table again.
   const bare = await page.evaluate(() => { const b = window.trenches.board, s = window.trenches.view.scene; for (let y = 150; y < innerHeight - 150; y += 10) for (let x = 150; x < innerWidth - 150; x += 10) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = b.pointAt(x, y); if (p && !p.model && p.x > 0 && p.y > 0 && p.x < s.width && p.y < s.depth && !s.terrain.some((t) => t.objective && p.x >= t.area.x0 - 1 && p.x <= t.area.x1 + 1 && p.y >= t.area.y0 - 1 && p.y <= t.area.y1 + 1)) return [x, y]; } return null; });
-  if (bare) { await page.mouse.dblclick(...bare); await page.waitForTimeout(1200); }
+  if (bare) { await dblclick(...bare); await page.waitForTimeout(1200); }
   const whole = await cam();
   check('a double-click on bare ground shows the whole table', !!bare && whole.d > zoomed.d * 1.3, JSON.stringify([bare, zoomed.d, whole.d]));
   const rules = await page.evaluate(async () => {

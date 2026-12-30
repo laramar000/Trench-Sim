@@ -37,7 +37,7 @@ try {
     await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
     page.on('pageerror', e => problems.push(`${name}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error') problems.push(`${name}: ${m.text()}`); });
-    await ready(page, () => page.goto(`http://localhost:${pagePort}/`));
+    await ready(page, () => page.goto(`http://localhost:${pagePort}/?dev`));
     return page;
   };
   const ready = async (page, load) => { await load(); await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 }); };

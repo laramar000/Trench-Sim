@@ -15,7 +15,8 @@ public static class KeySheet
     public static readonly IReadOnlyList<(string Group, IReadOnlyList<Entry> Entries)> Groups =
     [
         ("Camera", [
-            E("pan", "Arrows", "Right-drag"),
+            E("pan", "Arrows", "Drag"),
+            E("turn and lean", "Right-drag"),
             E("zoom (the wheel: towards the pointer)", "+", "-", "Wheel"),
             E("turn 90°", "Q", "E"),
             E("top-down or angled", "T"),

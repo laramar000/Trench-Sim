@@ -174,7 +174,7 @@ body.menu #view, body.menu #rolls, body.menu #errline, body.menu .panel, body.me
 #menu h3 { font-size: calc(26px * var(--ts, 1)); margin: 20px 0 8px; border-bottom: 3px solid; padding-bottom: 3px; } #menu h4 { font-size: calc(23px * var(--ts, 1)); margin: 4px 0 8px; } #menu p { margin: 8px 0; } #menu p:empty { display: none; }
 #menu button.big { font-size: calc(29px * var(--ts, 1)); padding: 11px 40px 14px; margin-top: 12px; } #menu .small { font-size: calc(16px * var(--ts, 1)); }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 18px; } .seg button { font-size: calc(23px * var(--ts, 1)); padding: 10px 6px 12px; }
-.setup { display: grid; grid-template-columns: 1fr 290px; gap: 4px 34px; }
+.setup { display: grid; grid-template-columns: 1fr 290px; gap: 4px 34px; } .setup > * { min-width: 0; }
 #menu .field { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; } #menu .field label { width: 128px; flex: none; font-weight: 600; } #menu .field select, #menu .field input { flex: 1; } select[data-field=size] { font-family: var(--body); font-weight: 600; } .setup > div + div .field label { width: auto !important; }
 .map { display: grid; gap: 10px; justify-items: stretch; } #mapview { display: block; width: 100%; max-height: 290px; background: #a08a62; outline: 4px solid var(--ink); outline-offset: -1px; }
 #mapview .zone { fill: #8a7448; } #mapview .wall { fill: #17110d; } #mapview .tower { fill: #94281a; } #mapview .trench { fill: #3a2818; } #mapview .smoke { fill: #ddcda6; } #mapview .ruin { fill: #5c5140; } #mapview .cover { fill: #5c5636; } #mapview .rough { fill: #6e5230; } #mapview .low { fill: #6b5a3a; } #mapview circle { fill: #ddcda6; stroke: #17110d; stroke-width: 0.4; }
