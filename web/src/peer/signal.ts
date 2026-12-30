@@ -1,10 +1,13 @@
 // Signalling: introduce two pages so WebRTC can start. Two free no-account backends, then copy-and-paste.
+import { eventOk, makeKeys, signEvent, type NostrEvent, type NostrKeys } from './nostr';
 
 export type SignalMsg =
   | { t: 'offer'; sdp: string }
   | { t: 'answer'; sdp: string }
   | { t: 'ice'; candidate: RTCIceCandidateInit }
   | { t: 'hello' };
+
+export type PasteBlob = { v: 1; code: string; type: 'offer' | 'answer'; sdp: string };
 
 export interface Signalling {
   readonly name: string;
@@ -85,7 +88,7 @@ export class PeerJsSignalling implements Signalling {
   }
 }
 
-// Public Nostr relays: no account. Ephemeral keys, events tagged with the join code.
+// Public Nostr relays: no account. A throwaway key signs each event; relays drop unsigned ones.
 const RELAYS = ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'];
 
 export class NostrSignalling implements Signalling {
@@ -96,12 +99,15 @@ export class NostrSignalling implements Signalling {
   private code = '';
   private role: 'host' | 'guest' = 'host';
   private seen = new Set<string>();
+  private keys: NostrKeys = makeKeys();
+  private authed = new Set<WebSocket>();
 
   async host(code: string, onGuest: () => void, onMsg: (msg: SignalMsg) => void): Promise<void> {
     this.role = 'host';
     this.code = code.toUpperCase();
     this.onGuest = onGuest;
     this.onMsg = onMsg;
+    this.keys = makeKeys();
     await this.open();
   }
 
@@ -109,20 +115,13 @@ export class NostrSignalling implements Signalling {
     this.role = 'guest';
     this.code = code.toUpperCase();
     this.onMsg = onMsg;
+    this.keys = makeKeys();
     await this.open();
     await this.send({ t: 'hello' });
   }
 
   async send(msg: SignalMsg): Promise<void> {
-    const event = {
-      id: crypto.randomUUID(),
-      kind: 25050,
-      created_at: Math.floor(Date.now() / 1000),
-      tags: [['t', ROOM(this.code)], ['r', this.role]],
-      content: JSON.stringify(msg),
-      pubkey: 'trenches',
-      sig: 'unsigned-ephemeral',
-    };
+    const event = signEvent(this.keys, 25050, [['t', ROOM(this.code)], ['r', this.role]], JSON.stringify(msg));
     const wire = JSON.stringify(['EVENT', event]);
     let sent = 0;
     for (const ws of this.sockets) if (ws.readyState === WebSocket.OPEN) { ws.send(wire); sent++; }
@@ -132,6 +131,11 @@ export class NostrSignalling implements Signalling {
   close(): void {
     for (const ws of this.sockets) try { ws.close(); } catch { /* gone */ }
     this.sockets = [];
+    this.authed.clear();
+  }
+
+  private listen(ws: WebSocket): void {
+    ws.send(JSON.stringify(['REQ', 'trenches', { kinds: [25050], '#t': [ROOM(this.code)], since: Math.floor(Date.now() / 1000) - 30 }]));
   }
 
   private async open(): Promise<void> {
@@ -143,25 +147,32 @@ export class NostrSignalling implements Signalling {
         const timer = setTimeout(() => { try { ws.close(); } catch { /* */ } resolve(); }, 6000);
         ws.onopen = () => {
           clearTimeout(timer);
-          ws.send(JSON.stringify(['REQ', 'trenches', { kinds: [25050], '#t': [ROOM(this.code)], since: Math.floor(Date.now() / 1000) - 30 }]));
+          this.listen(ws);
           opened.push(ws);
           resolve();
         };
         ws.onerror = () => { clearTimeout(timer); resolve(); };
-        ws.onmessage = (e) => this.hear(String(e.data));
+        ws.onmessage = (e) => this.hear(ws, url, String(e.data));
       } catch { resolve(); }
     })));
     this.sockets = opened;
     if (!opened.length) throw new Error('Could not reach a Nostr relay.');
   }
 
-  private hear(raw: string): void {
+  private hear(ws: WebSocket, url: string, raw: string): void {
     try {
       const data = JSON.parse(raw) as unknown[];
+      if (data[0] === 'AUTH' && typeof data[1] === 'string') {
+        const auth = signEvent(this.keys, 22242, [['relay', url], ['challenge', data[1]]], '');
+        ws.send(JSON.stringify(['AUTH', auth]));
+        this.authed.add(ws);
+        this.listen(ws);
+        return;
+      }
       if (data[0] !== 'EVENT' || !data[2] || typeof data[2] !== 'object') return;
-      const ev = data[2] as { id?: string; content?: string; tags?: string[][] };
-      if (!ev.content || (ev.id && this.seen.has(ev.id))) return;
-      if (ev.id) this.seen.add(ev.id);
+      const ev = data[2] as NostrEvent;
+      if (!ev.content || !eventOk(ev) || this.seen.has(ev.id)) return;
+      this.seen.add(ev.id);
       const from = ev.tags?.find((t) => t[0] === 'r')?.[1];
       if (from === this.role) return;
       const msg = JSON.parse(ev.content) as SignalMsg;
@@ -175,32 +186,56 @@ export class NostrSignalling implements Signalling {
 export class ManualSignalling implements Signalling {
   readonly name = 'Copy and paste';
   onLocal: ((text: string) => void) | null = null;
-  waitRemote: (() => Promise<string>) | null = null;
   private onMsg: ((msg: SignalMsg) => void) | null = null;
+  private code = '';
 
-  async host(_code: string, _onGuest: () => void, onMsg: (msg: SignalMsg) => void): Promise<void> {
+  async host(code: string, _onGuest: () => void, onMsg: (msg: SignalMsg) => void): Promise<void> {
+    this.code = code.toUpperCase();
     this.onMsg = onMsg;
   }
 
-  async join(_code: string, onMsg: (msg: SignalMsg) => void): Promise<void> {
+  async join(code: string, onMsg: (msg: SignalMsg) => void): Promise<void> {
+    this.code = code.toUpperCase();
     this.onMsg = onMsg;
   }
 
   async send(msg: SignalMsg): Promise<void> {
-    this.onLocal?.(btoa(unescape(encodeURIComponent(JSON.stringify(msg)))));
+    if (msg.t !== 'offer' && msg.t !== 'answer') return;
+    const blob: PasteBlob = { v: 1, code: this.code, type: msg.t, sdp: msg.sdp };
+    this.onLocal?.(btoa(unescape(encodeURIComponent(JSON.stringify(blob)))));
   }
 
   close(): void { /* nothing */ }
 
-  takeRemote(text: string): void {
-    const json = decodeURIComponent(escape(atob(text.trim())));
-    this.onMsg?.(JSON.parse(json) as SignalMsg);
+  takeRemote(text: string): PasteBlob {
+    const blob = readPaste(text);
+    this.onMsg?.({ t: blob.type, sdp: blob.sdp });
+    return blob;
   }
 }
 
+export function readPaste(text: string): PasteBlob {
+  try {
+    const json = decodeURIComponent(escape(atob(text.trim())));
+    const blob = JSON.parse(json) as PasteBlob;
+    if (blob?.v !== 1 || (blob.type !== 'offer' && blob.type !== 'answer') || !blob.sdp || !blob.code) throw new Error('bad');
+    return blob;
+  } catch {
+    throw new Error('That text is not a Trenches connection.');
+  }
+}
+
+export function forcedSignal(): 'nostr' | 'paste' | '' {
+  try {
+    const q = new URLSearchParams(location.search).get('signal');
+    return q === 'nostr' || q === 'paste' ? q : '';
+  } catch { return ''; }
+}
+
 export async function openSignalling(code: string, role: 'host' | 'guest', onGuest: () => void, onMsg: (msg: SignalMsg) => void): Promise<Signalling> {
-  const tries: Signalling[] = [new PeerJsSignalling(), new NostrSignalling()];
-  let last = 'No signalling service answered.';
+  const force = forcedSignal();
+  const tries: Signalling[] = force === 'nostr' ? [new NostrSignalling()] : [new PeerJsSignalling(), new NostrSignalling()];
+  let last = 'Could not introduce the two pages. Use copy and paste, or try again.';
   for (const s of tries) {
     try {
       if (role === 'host') await s.host(code, onGuest, onMsg);
@@ -211,5 +246,5 @@ export async function openSignalling(code: string, role: 'host' | 'guest', onGue
       s.close();
     }
   }
-  throw new Error(last);
+  throw new Error(last.includes('copy and paste') ? last : `${last} Use copy and paste, or try again.`);
 }

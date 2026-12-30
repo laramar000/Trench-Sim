@@ -110,11 +110,11 @@ unsigned local records. It is published to GitHub Pages by `.github/workflows/we
 
 ## Player-hosted online play
 
-The default Online path needs no match server of ours. One player's page runs the real `Lobby` (`PeerPageServer`); the other joins with the match code over a WebRTC data channel that carries the existing protocol JSON. Signalling tries PeerJS's public cloud, then public Nostr relays; copy-and-paste of the offer and answer is the fallback that needs no service. STUN is public only (`stun.l.google.com`); an optional TURN URL can be kept in `trenches.turn`, with no default secret. If a direct link cannot be made, the page says so and suggests copy-and-paste or another network.
+The default Online path needs no match server of ours. One player's page runs the real `Lobby` (`PeerPageServer`); the other joins with the match code over a WebRTC data channel that carries the existing protocol JSON. Signalling tries PeerJS's public cloud, then public Nostr relays. Nostr events are signed with a throwaway key for that session; public relays drop unsigned events. Copy-and-paste of the offer and answer is the fallback that needs no signalling service: Host by paste, the guest pastes that text, the host pastes the reply. STUN is public only (`stun.l.google.com`); an optional TURN URL can be kept in `trenches.turn`, with no default secret. If a direct link cannot be made, the page says so. Copy-and-paste only introduces the two pages; it does not get through a network that blocks the direct link. Another network, such as a phone hotspot, is the next try.
 
 The host journals the match under `/peer/live` and the page copies that journal, the dice seed and the roll count to IndexedDB after every command. A reload of the host restores the journal and waits for both seats to rejoin with their saved tokens. Dice use commit-reveal (`Match.Protocol/FairDice`): each side hashes a 32-byte seed, then reveals it; the combined seed drives `CountingSeededDice`. The guest still checks every event hash. A phone that tries to host is warned that locking the screen can freeze the match.
 
-The hosted WebSocket server remains available with `?dev` and a server address. Check: `node tools/web/peer-fair-check.mjs` and `node tools/web/peer-check.mjs <publish-dir>`.
+The hosted WebSocket server remains available with `?dev` and a server address. Checks: `node tools/web/peer-fair-check.mjs`, `node tools/web/peer-check.mjs <publish-dir>`, `node tools/web/peer-nostr-check.mjs <publish-dir>` (forces Nostr with `?signal=nostr`), and `node tools/web/peer-paste-check.mjs <publish-dir>`.
 
 Host migration (the guest becoming host if the host is gone) is not in this pass: the guest keeps the event log, and a later change can replay it.
 

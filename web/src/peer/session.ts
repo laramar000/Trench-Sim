@@ -1,7 +1,7 @@
 import type { Host } from '../host';
 import { combinedSeed, commitMatches, hashSeed, isFair, randomSeed } from './fair';
 import { PeerLink, NAT_FAIL } from './rtc';
-import { ManualSignalling, openSignalling, type SignalMsg, type Signalling } from './signal';
+import { ManualSignalling, openSignalling, readPaste, type SignalMsg, type Signalling } from './signal';
 import { loadPeer, savePeer } from './store';
 
 export { NAT_FAIL };
@@ -33,7 +33,11 @@ let guestHash = '';
 let diceReady = false;
 let fairWait: (() => void) | null = null;
 let lastError = '';
+let manualBlob = '';
+let manual = false;
 export function peerError(): string { return lastError; }
+export function peerBlob(): string { return manualBlob; }
+export function pasteCode(text: string): string { return readPaste(text).code; }
 
 export function bindHost(h: Host): void { host = h as HostFns; }
 
@@ -129,27 +133,33 @@ function stopPump(): void {
   if (pumping) { clearInterval(pumping); pumping = 0; }
 }
 
-async function makeLink(code: string, asHost: boolean, manual?: ManualSignalling): Promise<void> {
+async function makeLink(code: string, asHost: boolean, paste?: ManualSignalling): Promise<void> {
   role = asHost ? 'host' : 'guest';
+  manual = !!paste;
+  manualBlob = '';
   const pending: SignalMsg[] = [];
   const onMsg = (msg: SignalMsg) => { if (link) void link.hear(msg); else pending.push(msg); };
-  signalling = manual ?? await openSignalling(code, asHost ? 'host' : 'guest', () => { void link?.start(); }, onMsg);
-  if (manual) {
-    await manual.host(code, () => {}, onMsg);
+  signalling = paste ?? await openSignalling(code, asHost ? 'host' : 'guest', () => { void link?.start(); }, onMsg);
+  if (paste) {
+    paste.onLocal = (text) => { manualBlob = text; };
+    if (asHost) await paste.host(code, () => {}, onMsg);
+    else await paste.join(code, onMsg);
   }
-  link = new PeerLink(signalling, asHost ? 'host' : 'guest');
+  const offerer = paste ? asHost : !asHost;
+  link = new PeerLink(signalling, asHost ? 'host' : 'guest', { trickle: !paste, offerer });
   attachChannel(asHost);
   for (const msg of pending) void link.hear(msg);
-  if (!asHost) await link.start();
+  if (offerer) await link.start();
 }
 
 async function waitLinked(asHost: boolean): Promise<void> {
   if (!link) throw new Error('The connection to the other player is not open.');
-  await link.waitOpen(asHost ? 10 * 60 * 1000 : 25000);
+  await link.waitOpen(asHost || manual ? 10 * 60 * 1000 : 25000);
 }
 
-export async function hostMatch(scenario: string, map: string, roster: string, restore?: { journal: string; seed: number; rolls: number; code: string; matchId: string; seat: string; token: string }): Promise<string> {
+export async function hostMatch(scenario: string, map: string, roster: string, restore?: { journal: string; seed: number; rolls: number; code: string; matchId: string; seat: string; token: string }, paste = false): Promise<string> {
   if (!host) throw new Error('The rules engine is not ready.');
+  lastError = '';
   const started = restore
     ? await host.PeerHostRestore(restore.journal, restore.seed, restore.rolls, restore.code, restore.matchId, restore.seat, restore.token)
     : await host.PeerHostStart(scenario, map, roster);
@@ -163,7 +173,7 @@ export async function hostMatch(scenario: string, map: string, roster: string, r
     hostSeed = randomSeed();
     hostHash = await hashSeed(hostSeed);
   }
-  await makeLink(code, true);
+  await makeLink(code, true, paste ? new ManualSignalling() : undefined);
   void waitLinked(true).then(async () => {
     if (!restore) await handshake(true);
     else if (restore.seed) host!.PeerUseSeed(restore.seed, restore.rolls);
@@ -172,14 +182,45 @@ export async function hostMatch(scenario: string, map: string, roster: string, r
   return code;
 }
 
-export async function joinMatch(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }): Promise<string> {
+export async function joinMatch(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }, paste?: string): Promise<string> {
   if (!host) throw new Error('The rules engine is not ready.');
+  lastError = '';
   if (!rejoin) {
     guestSeed = randomSeed();
     guestHash = await hashSeed(guestSeed);
   }
-  await makeLink(code, false);
+  const hand = paste ? new ManualSignalling() : undefined;
+  const offer = paste ? readPaste(paste) : null;
+  if (offer && offer.type !== 'offer') throw new Error('Paste the host\'s text first.');
+  const room = offer?.code ?? code;
+  await makeLink(room, false, hand);
+  if (hand && offer) {
+    hand.takeRemote(paste!);
+    await waitBlob();
+    void finishGuest(room, roster, rejoin);
+    return room;
+  }
   await waitLinked(false);
+  return enterGuest(room, roster, rejoin);
+}
+
+async function waitBlob(): Promise<void> {
+  const until = Date.now() + 30000;
+  while (!manualBlob && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
+  if (!manualBlob) throw new Error('Could not make a reply to paste back.');
+}
+
+async function finishGuest(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }): Promise<void> {
+  try {
+    await waitLinked(false);
+    await enterGuest(code, roster, rejoin);
+  } catch (e) {
+    lastError = e instanceof Error ? e.message : String(e);
+  }
+}
+
+async function enterGuest(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }): Promise<string> {
+  if (!host) throw new Error('The rules engine is not ready.');
   if (!rejoin) await handshake(false);
   const started = rejoin
     ? await host.PeerGuestRejoin(code, rejoin.matchId, rejoin.seat, rejoin.token)
@@ -212,6 +253,8 @@ export function leavePeer(): void {
   link = null;
   signalling = null;
   role = null;
+  manual = false;
+  manualBlob = '';
 }
 
 export function peerRole(): 'host' | 'guest' | null { return role; }
@@ -232,14 +275,8 @@ export function installPeerBridge(): void {
   };
 }
 
-export function manualPaste(text: string, asHost: boolean): void {
-  if (signalling instanceof ManualSignalling) signalling.takeRemote(text);
-  void asHost;
-}
-
-export async function hostManual(code: string, show: (blob: string) => void): Promise<void> {
-  const manual = new ManualSignalling();
-  manual.onLocal = show;
-  signalling = manual;
-  await makeLink(code, true, manual);
+export function pastePeer(text: string): void {
+  if (!(signalling instanceof ManualSignalling)) throw new Error('This match is not using copy and paste.');
+  const blob = signalling.takeRemote(text);
+  if (blob.type !== 'answer') throw new Error('Paste the opponent\'s reply.');
 }

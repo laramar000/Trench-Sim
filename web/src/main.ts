@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: boolean; blob?: string }, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
     const peer = !o.hosted && !(seat && /^wss?:/.test(seat.server));
@@ -212,9 +212,9 @@ async function main(): Promise<void> {
         const restored = seat.server.startsWith('peer://host') ? await restoreHostIfAny(seat) : null;
         started = restored ? `ok\t${restored}` : (await joinMatch(seat.code, '', { matchId: seat.matchId, seat: seat.seat, token: seat.token }), `ok\t${seat.code}`);
       } else if (peer && !o.code) {
-        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster)}`;
+        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster, undefined, !!o.paste)}`;
       } else if (peer) {
-        started = `ok\t${await joinMatch(o.code, o.roster)}`;
+        started = `ok\t${await joinMatch(o.code, o.roster, undefined, o.paste ? o.blob : undefined)}`;
       } else {
         started = seat
           ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
@@ -229,6 +229,7 @@ async function main(): Promise<void> {
     menu.showWaiting(code);
     for (;;) {
       drainHost();
+      menu.refreshPaste();
       if (peerError()) { const why = peerError(); leavePeer(); await host.OnlineLeave(); return why; }
       const status = JSON.parse(host.OnlineStatus() || '{}') as { started?: boolean; connection?: string; text?: string };
       if (token !== waitToken) return null;
