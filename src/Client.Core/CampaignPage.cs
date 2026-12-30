@@ -22,7 +22,7 @@ public sealed class CampaignPage
 
     public sealed record PieceView(int Index, string Name, string Rules, string Sells, bool Found, bool Store, string? Problem);
 
-    public sealed record OfferView(string Id, string Name, string Cost, string Rules, string Category, string? Problem);
+    public sealed record OfferView(string Id, string Name, string Cost, string Rules, string Category, string? Problem, bool Mercenary = false);
 
     public sealed record UpgradeView(string Id, string Name, string Cost, string Rules, bool Bought, bool Locked, string? Problem);
 
@@ -215,7 +215,7 @@ public sealed class CampaignPage
             [.. side.Arsenal.Select((k, i) => Piece(c, side, null, k, i))],
             camp ? [.. c.Entries(side).Select(e => (Entry: e, Problem: c.HireProblem(side, e, before)))
                 .Where(e => e.Problem is null || e.Problem.StartsWith("not enough", StringComparison.Ordinal))
-                .Select(e => new OfferView(e.Entry.Id, e.Entry.Name, RosterBuilder.CostText(e.Entry.Cost), "", "", e.Problem))] : []);
+                .Select(e => new OfferView(e.Entry.Id, e.Entry.Name, RosterBuilder.CostText(e.Entry.Cost), "", "", e.Problem, CampaignTables.IsMercenary(e.Entry)))] : []);
     }
 
     private ModelView Model(Campaign c, int index, CampaignSide side, CampaignModel m, IReadOnlyList<string> before, bool camp)

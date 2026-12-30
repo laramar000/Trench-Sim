@@ -198,7 +198,7 @@ body.menu #view, body.menu #rolls, body.menu #errline, body.menu .panel, body.me
 .rb .card em { position: absolute; right: 0; top: 0; font-size: calc(19px * var(--ts, 1)); color: var(--pale); padding: 4px 8px 5px; border-image: url(./img/ink.webp) 18 fill / 7px / 1px stretch; } .rb .card .x { position: absolute; left: 0; top: 0; }
 .rb .card .abilities { justify-content: center; font-size: calc(16px * var(--ts, 1)); }
 .x { min-width: 34px; padding: 4px 8px 7px; font-size: calc(21px * var(--ts, 1)); } #menu .rb .saved { flex-wrap: nowrap; } .rb .saved > :first-child { flex: 1; }
-.rb h4:not(:first-child) { margin-top: 20px !important; } .rb .checks p { margin: 0 0 6px; font-weight: 600; } .rb .checks.bad p { color: var(--blood); } .rb details:not(.cat) { margin-top: 16px; font-size: calc(16px * var(--ts, 1)); }
+.rb h4:not(:first-child) { margin-top: 20px !important; } .rb h4.merc { border-top: 6px solid; padding-top: 10px; margin-top: 20px !important; } .rb .checks p { margin: 0 0 6px; font-weight: 600; } .rb .checks.bad p { color: var(--blood); } .rb details:not(.cat) { margin-top: 16px; font-size: calc(16px * var(--ts, 1)); }
 summary { list-style: none; } summary::-webkit-details-marker { display: none; }
 .cat summary, .rb details:not(.cat) summary { display: flex; align-items: center; gap: 8px; padding: 9px 2px; font: 400 calc(21px * var(--ts, 1)) / 1.1 var(--head); border-bottom: 3px solid; } summary::before { content: '▸'; width: 0.8em; } [open] > summary::before { content: '▾'; } .cat summary small { margin-left: auto; } .cat .items { padding-left: 1em; }
 

@@ -37,6 +37,21 @@ public sealed class RosterPageTests
     }
 
     [Fact]
+    public void MercenariesAreMarkedApartAndPricedInGlory()
+    {
+        var page = Build("Iron Line", ("lieutenant", []), ("observer", []));
+        var view = page.View();
+        var observer = view.Entries.Single(e => e.Id == "observer");
+        Assert.True(observer.Mercenary);
+        Assert.Equal("3 Glory", observer.Cost);
+        Assert.False(view.Entries.Single(e => e.Id == "lieutenant").Mercenary);
+        Assert.Equal([false, true], view.Models.Select(m => m.Mercenary));
+        Assert.EndsWith(" ducats", view.Models[0].Cost);
+        Assert.Equal("3 Glory", view.Models[1].Cost);
+        Assert.Contains("3 of 0 Glory", view.Total, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheViewListsTheFactionsEntriesAndWhatTheChosenModelMayCarry()
     {
         var page = new RosterPage();
