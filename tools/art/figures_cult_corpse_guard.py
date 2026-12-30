@@ -11,9 +11,9 @@ import numpy as _np
 def corpse_guard():
     global UV_ANGLE, HIPS, RIG_SKIN, TEX_MOST, ACCENT_LIFT
     ct_begin(tex=512, body=60000, skin="a59aa6", skind="55435c", skinl="ddd3d0", sore="a8324a", sored="5a1026", pus="d8b83c", pusl="fff09a", meat="8c1f24", meatd="34070c", bone="d2c39c", boned="86704a", bonel="f2e8c8",
-             verd="38695a", verdd="1c3c35", verdl="5f9d86", bronze="7a4422", bronzed="33220f", gold="a87626", goldd="553812", goldl="d2a247", worm="cdb98c", wormd="7c5c34", worml="f4e8c0", leather="4a2f1f", leatherd="24160e", leatherl="775034",
+             verd="38695a", verdd="1c3c35", verdl="5f9d86", bronze="7a4422", bronzed="33220f", gold="a87626", goldd="553812", goldl="d2a247", worm="b08a62", wormd="4a2a22", worml="dcc294", leather="4a2f1f", leatherd="24160e", leatherl="775034",
              iron="4a4c4e", irond="222426", ironl="8c9092", glow="c6f04a", glowl="f6ffc0")
-    ACCENT_LIFT = lambda p: 0.60   # (his cloth lies in deep folds: at the table the seat colour has to be seen)
+    ACCENT_LIFT = lambda p: 0.78   # (his cloth lies in deep folds: at the table the seat colour has to be seen)
     UV_ANGLE = 70; TEX_MOST = {"Body": 1536, "Helmet": 768, "Chest": 1024, "Pauldrons": 768, "Back": 768, "Robe": 768, "Accent": 1024}
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3; sn_, cs, rad_, pi = math.sin, math.cos, math.radians, math.pi
     J = ct_joints((0.285, 0.015, 1.530), (0.425, 0.060, 1.245), (0.455, -0.120, 1.015), (0.125, 0.0, 0.985), (0.205, -0.135, 0.555), (0.225, -0.050, 0.100), (0, -0.050, 1.620), (0, -0.140, 1.985),
@@ -51,7 +51,7 @@ def corpse_guard():
         F.cone((0.06 * x, 0.06, 1.62), (0.235 * x, 0.04, 1.565), 0.070, 0.078, "chest", 0.04)                   # neck to shoulder
         F.cone((0.185 * x, 0.075, 1.44), (0.115 * x, 0.075, 1.17), 0.105, 0.060, "chest", 0.02)                 # the back's broad muscle
         F.cone((0.038 * x, 0.150, 1.50), (0.040 * x, 0.120, 1.05), 0.050, 0.040, "chest", 0.02)               # beside the spine
-        for i in range(3): F.cone((0.205 * x, -0.055 - 0.012 * i, 1.335 - 0.062 * i), (0.105 * x, -0.150, 1.300 - 0.062 * i), 0.030, 0.020, "chest", 0.010)   # ribs
+        for i in range(3): F.cone((0.196 * x, -0.045 - 0.010 * i, 1.335 - 0.058 * i), (0.105 * x, -0.128 + 0.004 * i, 1.300 - 0.058 * i), 0.026, 0.018, "chest", 0.032)   # ribs
         for i in range(2): F.ball((0.045 * x, -0.135, 1.265 - 0.085 * i), (0.046, 0.030, 0.042), "chest", 0.010)
     ARM = {}
     for s, x in (("L", 1), ("R", -1)):
@@ -65,19 +65,19 @@ def corpse_guard():
     B0 = Field(); B0.parts = list(F.parts); TR = Field(); TR.parts = [p for p in F.parts if p[2] in ("chest", "pelvis")]
     # sores over his right shoulder, arm and breast: a few large ones, some small beside them
     sh, el, wr, o, f, ab, ac = ARM["R"]
-    for c, dr, r in ((ab(0.02), (-0.55, -0.55, 0.62), 0.046), (ab(0.12), (-0.95, -0.15, 0.25), 0.040), (ab(0.02), (-0.70, 0.45, 0.60), 0.038), (ab(0.36), (-0.75, -0.65, 0.1), 0.036), (ab(0.50), (-1.0, 0.1, 0.2), 0.042), (ab(0.72), (-0.7, -0.7, 0.1), 0.030), (ab(0.42), (-0.4, 0.9, 0.2), 0.034),
-                     (ac(0.22), (-0.9, 0.2, 0.4), 0.034), (ac(0.48), (-0.8, -0.3, 0.5), 0.028), (ac(0.34), (-0.4, -0.2, -1), 0.026), (_V((-0.13, 0, 1.44)), (-0.25, -1, 0.28), 0.038), (_V((-0.17, 0, 1.40)), (-0.45, -1, -0.2), 0.030), (_V((-0.07, 0, 1.42)), (0.05, -1, -0.1), 0.026),
-                     (_V((-0.15, 0, 1.30)), (-0.8, -0.8, 0), 0.030), (_V((-0.16, 0.02, 1.36)), (-0.6, 0.8, 0.0), 0.040), (_V((-0.12, 0.02, 1.24)), (-0.6, 0.8, 0.0), 0.030), (_V((0.12, 0, 1.36)), (0.3, 1, 0.1), 0.032)):
+    for c, dr, r in ((ab(0.04), (-0.60, -0.50, 0.62), 0.050), (ab(0.34), (-0.95, -0.35, 0.1), 0.038), (ab(0.66), (-0.8, -0.6, 0.1), 0.028), (ac(0.36), (-0.9, 0.0, 0.4), 0.032),
+                     (_V((-0.13, 0, 1.44)), (-0.25, -1, 0.28), 0.040), (_V((-0.15, 0, 1.30)), (-0.85, -0.7, 0), 0.028)):
         q = B0.cast(c, _V(dr), -0.35 * r, 0.4); boils.append((q, r)); b_ = B0.bones(_np.array([list(q)])); F.ball(q, (r, r, r), b_[0][int(b_[1][0].argmax())], 0.012)
+    WR_ = _V((-0.072, 0.165, 1.305)); wax = _V((-0.33, 0.62, 0.70)).normalized(); wa = wax.cross(X).normalized(); wb = wax.cross(wa)   # where the worm comes out: the flesh swollen and torn round it
+    for i in range(9): a_ = 2 * pi * i / 9; F.ball(WR_ + (wa * cs(a_) + wb * sn_(a_)) * 0.098, (0.040 + 0.010 * (i % 2),) * 3, "chest", 0.022)
     HOLE = _V((0.118, -0.150, 1.225)); HR = _V((0.066, 0.085, 0.092))   # what is gone from his left side
     def inside(p): q = p - HOLE; return math.sqrt((q.x / HR.x) ** 2 + (q.y / HR.y) ** 2 + (q.z / HR.z) ** 2)
-    WR_ = _V((-0.075, 0.150, 1.300))   # where the worm goes in
     def hide(p, n, ao, e):
         s = n.dot(PSX_LIGHT) + 0.10 * _nz.noise(p * 16); h = inside(p)
         if h < 1.06: return psx_lit(C["meat"] if _nz.noise(p * 30) > 0.0 and h > 0.80 else C["meatd"], n, 1, p=p)
         if h < 1.30: return psx_lit(C["sore"], n, 1, p=p)
         w = (p - WR_).length + 0.018 * _nz.noise(p * 24)
-        if w < 0.150: return psx_lit(C["meat"] if w < 0.125 else C["sore"], n, 1, p=p)
+        if w < 0.185: return psx_lit(C["meatd"] if w < 0.095 else (C["meat"] if w < 0.135 or _nz.noise(p * 40) > 0.25 else C["sore"].lerp(C["skind"], 0.3)), n, 1, metal=w < 0.15, p=p)
         q, r = min(boils, key=lambda b: (p - b[0]).length - b[1]); t = (p - q).length / r
         if t < 1.08 and n.dot((p - q).normalized()) > 0.55:
             k = max(0.0, n.dot(_V((-0.25, -0.45, 0.85)).normalized())); return psx_lit(C["pusl"] if k > 0.80 else C["pus"], n, 1, p=p)
@@ -92,12 +92,13 @@ def corpse_guard():
         q = (P - P0) / P1; h = (_np.linalg.norm(q, axis=1) - 1) * 0.066
         return _np.maximum.reduce([F.at(P), -h, 0.985 - P[:, 2] + 0.0 * P[:, 0]]) if False else _np.maximum(F.at(P), -h)
     keep = Field(); keep.parts = [p for p in F.parts if p[2] != "head"]
-    ln_mesh(skin_at, (-0.62, -0.30, 0.86), (0.62, 0.32, 1.80), step, 11000, HIDE, None, 1)
+    ln_mesh(skin_at, (-0.62, -0.30, 0.86), (0.62, 0.32, 1.80), step, 10550, HIDE, None, 1)
     RIG_SKIN = (lambda P: F.bones(P, 0.022), {"Body"})
     ct_fist("R", HIDE, "lowerarm.R", 1.16)
     # the ribs across the hole
+    RIB = ct_mat(lambda p, n, ao, e: psx_lit(C["bone"] if n.dot(PSX_LIGHT) > 0.35 and _nz.noise(p * 50) < 0.3 else C["boned"], n, max(ao, 0.6), p=p))
     for i, z in enumerate((1.275, 1.228, 1.180)):
-        a = [HOLE + _V((-0.085, -0.004, z - HOLE.z + 0.006)), _V((0.118, -0.172 + 0.010 * i, z)), HOLE + _V((0.074, 0.055, z - HOLE.z + 0.016))]; ct_tube(a, [0.014, 0.0165, 0.014], BONE, "chest", 6, 3)
+        a = [HOLE + _V((-0.085, -0.004, z - HOLE.z + 0.006)), _V((0.118, -0.172 + 0.010 * i, z)), HOLE + _V((0.074, 0.055, z - HOLE.z + 0.016))]; ct_tube(a, [0.0085, 0.0125, 0.0100], RIB, "chest", 6, 3, flat=1.5)
 
     # ================ the legs: bronze from hip to toe ================
     def rim(pts, r, bone, m=None, closed=False): ct_bead(pts, r, m or OLD, bone, closed, 5)
@@ -172,17 +173,24 @@ def corpse_guard():
     ft = KDTree(len(fine)); [ft.insert(q, i) for i, q in enumerate(fine)]; ft.balance()
     def worm(p, n, ao, e):
         t = (fl[ft.find(p)[1]] / SEG) % 1.0; s = n.dot(PSX_LIGHT)
-        if t < 0.20 or t > 0.90: return psx_lit(C["wormd"], n, 1, p=p)
-        return psx_lit(C["worml"] if s > 0.35 else (C["worm"] if s > -0.35 else C["wormd"]), n, max(ao, 0.7), metal=s > 0.8, p=p)
+        g = fl[ft.find(p)[1]] / fl[-1] + 0.05 * _nz.noise(p * 30)
+        if t < 0.30 or t > 0.90: return psx_lit(C["wormd"], n, 1, p=p)
+        if g < 0.26: return psx_lit(C["meat"] if s > -0.2 else C["meatd"], n, 1, metal=True, p=p)   # raw where it comes out of him
+        return psx_lit(C["worml"] if s > 0.50 and t > 0.45 else (C["worm"] if s > -0.35 else C["wormd"]), n, max(ao, 0.7), metal=s > 0.8, p=p)
     WORM = ct_mat(worm); N = len(fine); rings = []; side = None
     for i in range(0, N, 3):
         q = fine[i]; dd = (fine[min(i + 1, N - 1)] - fine[max(i - 1, 0)]).normalized(); side = dd.cross(Z) if side is None else side; side = (side - dd * side.dot(dd)).normalized(); up = side.cross(dd); t = fl[i] / fl[-1]
-        r = 0.060 + 0.036 * sn_(min(1, t * 1.5) * pi * 0.62) - 0.010 * max(0, t - 0.75) / 0.25; r *= 0.86 + 0.17 * abs(sn_(pi * fl[i] / SEG)) ** 0.7; rings.append([q + (side * cs(a) + up * sn_(a)) * r for a in (2 * pi * j / 12 for j in range(12))])
+        r = 0.060 + 0.036 * sn_(min(1, t * 1.5) * pi * 0.62) - 0.010 * max(0, t - 0.75) / 0.25; r *= 0.80 + 0.24 * abs(sn_(pi * fl[i] / SEG)) ** 0.7; rings.append([q + (side * cs(a) + up * sn_(a)) * r for a in (2 * pi * j / 12 for j in range(12))])
     ct_loft(rings, WORM, "chest", sharp=70, worn=False)
+    for a0, l_, w0 in ((0.4, 0.17, 0.020), (2.2, 0.23, 0.024), (3.7, 0.15, 0.018), (5.2, 0.21, 0.022)):   # the skin of his back drawn up it in strings
+        P_ = []
+        for h in range(5):
+            i = min(N - 2, int(N * (0.07 + l_ * h / 4))); q = fine[i]; dd = (fine[i + 1] - fine[i - 1]).normalized(); u1 = (X - dd * dd.x).normalized(); u2 = dd.cross(u1); a_ = a0 + 0.25 * h; P_.append(q + (u1 * cs(a_) + u2 * sn_(a_)) * (0.108 - 0.010 * h if h < 2 else 0.090))
+        ct_tube(P_, [w0 * (1 - 0.17 * h) for h in range(5)], MEAT, "chest", 6, 3)
     he, hd = fine[-1], (fine[-1] - fine[-4]).normalized(); hd = (hd + _V((0.02, -0.55, 0.20))).normalized(); hs = hd.cross(Z).normalized(); hu_ = hs.cross(hd)
-    ct_loft([[he + hd * t + (hs * cs(a) + hu_ * sn_(a)) * r for a in (2 * pi * j / 14 for j in range(14))] for t, r in ((-0.04, 0.066), (0.0, 0.088), (0.026, 0.096), (0.050, 0.084), (0.046, 0.062))], ct_mat(lambda p, n, ao, e: psx_lit(C["sore"] if (p - he).dot(hd) > 0.012 else C["wormd"], n, 1, metal=True, p=p)), "chest", caps=(True, False), sharp=70, worn=False)
-    ct_loft([[he + hd * t + (hs * cs(a) + hu_ * sn_(a)) * r for a in (2 * pi * j / 14 for j in range(14))] for t, r in ((0.040, 0.066), (0.010, 0.004))], ct_mat(lambda p, n, ao, e: C["meatd"]), "chest", caps=(False, True), sharp=70, worn=False)
-    for j in range(8): a = 2 * pi * (j + 0.5) / 8; u = hs * cs(a) + hu_ * sn_(a); ct_horn([he + hd * 0.026 + u * 0.074, he + hd * 0.080 + u * 0.058, he + hd * 0.094 + u * 0.020], 0.0190, BONE, "chest", 5, 2, 2)
+    ct_loft([[he + hd * t + (hs * cs(a) + hu_ * sn_(a)) * r for a in (2 * pi * j / 14 for j in range(14))] for t, r in ((-0.05, 0.070), (0.0, 0.112), (0.034, 0.128), (0.066, 0.116), (0.060, 0.092))], ct_mat(lambda p, n, ao, e: psx_lit(C["sore"] if (p - he).dot(hd) > 0.012 else C["wormd"], n, 1, metal=True, p=p)), "chest", caps=(True, False), sharp=70, worn=False)
+    ct_loft([[he + hd * t + (hs * cs(a) + hu_ * sn_(a)) * r for a in (2 * pi * j / 14 for j in range(14))] for t, r in ((0.056, 0.094), (0.005, 0.004))], ct_mat(lambda p, n, ao, e: C["meatd"]), "chest", caps=(False, True), sharp=70, worn=False)
+    for j in range(8): a = 2 * pi * (j + 0.5) / 8; u = hs * cs(a) + hu_ * sn_(a); ct_horn([he + hd * 0.040 + u * 0.106, he + hd * 0.098 + u * 0.092, he + hd * 0.116 + u * 0.046], 0.0205, BONE, "chest", 5, 2, 2)
 
     # ================ the helm ================
     module("Helmet"); hf = _V((0, -0.985, -0.17)).normalized(); hu = _V((0, -0.17, 0.985)).normalized(); hx = X.copy(); HC = _V((0, -0.125, 1.800))
@@ -222,16 +230,16 @@ def corpse_guard():
         w = 2 * u - 1; z = 0.952 - (0.640 - tatter(u, 0.5, 0.15)) * v; half = 0.105 + 0.050 * v; return _V((half * w + 0.018 * sn_(v * 4), -0.186 - 0.070 * sn_(v * pi * 0.55) - 0.028 * sn_(w * 4.6 + v * 2.2) * (0.3 + v), z))
     ct_sheet(tab, 16, 10, "accentcloth", None, 0.012, sharp=70, inward=(0, 0.2, 0.7))
     def skirt(u, v):
-        a = rad_(66 + 228 * u); z = 0.955 - (0.700 - tatter(u * 1.8, 0.2, 0.20)) * v; r = 1 + 0.17 * sn_(u * 2 * pi * 4.5 + 0.6) * v ** 0.8; return _V((sn_(a) * (0.226 + 0.130 * v) * r, 0.006 - cs(a) * (0.186 + 0.190 * v) * r, z))
+        a = rad_(66 + 228 * u); z = 0.955 - (0.700 - tatter(u * 1.8, 0.2, 0.20)) * v; r = 1 + 0.21 * sn_(u * 2 * pi * 4.5 + 0.6) * v ** 0.8; return _V((sn_(a) * (0.226 + 0.130 * v) * r, 0.006 - cs(a) * (0.186 + 0.190 * v) * r, z))
     ct_sheet(skirt, 42, 9, "accentcloth", None, 0.012, sharp=70, inward=(0, 0, 0.6))
     module("Chest"); nk = _V((0, -0.035, 1.600)); d, sd, f_ = ct_frame(nk, nk + _V((0, -0.22, 1)))
-    for i_, (z, rx, ry, r_) in enumerate(((-0.022, 0.176, 0.172, 0.040), (0.030, 0.150, 0.158, 0.036))):   # the cowl's two rolls: their ends lapped behind, under the cape
-        loop = [nk + d * (z - 0.030 * cs(q)) + sd * (rx * sn_(q)) + f_ * (ry * cs(q)) for q in (pi - 0.15 + (2 * pi + 0.3) * i / 20 for i in range(21))]
-        ct_tube(loop, [r_ * (1 + 0.16 * sn_(i * 2.3 + i_)) for i in range(21)], "accentcloth", "chest", 10, 3, flat=1.25, bumps=lambda j, q: 1 + 0.13 * sn_(q * 3 + j * 0.22))
-    UP = Field(); UP.parts = list(TR.parts)
+    for i_, (z, rx, ry, r_) in enumerate(((-0.040, 0.192, 0.186, 0.034), (0.000, 0.172, 0.176, 0.036), (0.040, 0.146, 0.156, 0.032))):   # the cowl's three rolls, slack and creased: their ends lapped behind, under the cape
+        loop = [nk + d * (z - (0.030 + 0.007 * i_) * cs(q) + 0.012 * sn_(3 * q + i_ * 2)) + sd * (rx * sn_(q)) + f_ * (ry * cs(q)) for q in (pi - 0.15 + (2 * pi + 0.3) * i / 26 for i in range(27))]
+        ct_tube(loop, [r_ * (1 + 0.24 * sn_(i * 1.7 + i_ * 2)) for i in range(27)], "accentcloth", "chest", 10, 2, flat=1.25, bumps=lambda j, q: 1 + 0.24 * sn_(q * 3 + j * 0.30))
+    UP = Field(); UP.parts = [p_ for p_ in F.parts if p_[2] in ("chest", "pelvis")]
     def cape(u, v):
-        x_ = -0.030 + 0.300 * u + 0.02 * v; z = 1.590 - (0.560 - tatter(u, 0.3, 0.16)) * v; q = UP.cast(_V((x_ * 0.55, 0, min(z, 1.52))), _V((x_ * 0.45, 0.25, max(0, z - 1.52) * 1.2)), 0.020, 0.5); y = max(q.y, 0.205 if v > 0.25 else 0.0) if x_ < 0.24 else q.y; return _V((x_, y + 0.024 * sn_(u * 13) * v + 0.030 * v, z))
-    ct_sheet(cape, 14, 10, "accentcloth", "chest", 0.012, sharp=70, inward=(0.1, -0.1, 1.35))
+        x_ = 0.008 + 0.262 * u + 0.02 * v; z = 1.590 - (0.560 - tatter(u, 0.3, 0.16)) * v; q = UP.cast(_V((x_ * 0.55, 0, min(z, 1.52))), _V((x_ * 0.45, 0.25, max(0, z - 1.52) * 1.2)), 0.020, 0.5); y = min(max(q.y, 0.205 if v > 0.25 else 0.0), 0.232) if x_ < 0.24 else q.y; return _V((x_, y + 0.040 * sn_(u * 17 + 0.5) * min(1.0, 0.25 + v * 1.4) + 0.045 * v + 0.012, z))
+    ct_sheet(cape, 30, 10, "accentcloth", "chest", 0.012, sharp=70, inward=(0.1, -0.1, 1.35))
     module("Body")
 
 

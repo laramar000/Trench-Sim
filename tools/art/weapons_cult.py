@@ -34,9 +34,9 @@ def paint(m, p, n, ao, C, lit, s):
         return lit(C["steel"] if g < -0.38 else (C["rustd"] if g > 0.30 or ao < 0.5 else C["rust"]), n, ao, g < -0.38, p)
     if m == "eaten":   # a blade's flat: pale iron, eaten into by rust
         g = noise.noise(p * 16) + 0.5 * noise.noise(p * 60)
-        return lit(C["rust"] if g > 0.46 else (C["bladel"].lerp(Vector((1, 1, 0.95)), 0.2) if s > -0.2 else C["bladel"]), n, ao, g < 0.4, p)
+        return lit(C["rust"] if g > 0.52 else (C["bladel"].lerp(Vector((1, 1, 0.95)), 0.35) if s > -0.2 else C["bladel"]), n, ao, g < 0.4, p)
     if m == "edge":   # ground bright: what is seen of a blade from above
-        return lit(C["bladel"].lerp(Vector((1, 1, 0.95)), 0.35) if s > -0.1 else C["bladel"], n, 1.0, True, p)
+        return lit(C["bladel"].lerp(Vector((1, 1, 0.95)), 0.7) if s > -0.1 else C["bladel"].lerp(Vector((1, 1, 0.95)), 0.3), n, 1.0, True, p)
     if m == "verdi":   # bronze gone green, brown where it is thin
         g = noise.noise(p * 14) + 0.4 * noise.noise(p * 50)
         return lit(C["giltd"] if g > 0.42 or ao < 0.4 else (C["verdil"] if s > 0.5 or g < -0.45 else (C["verdi"] if s > -0.35 else C["verdid"])), n, ao, p=p)
@@ -152,6 +152,8 @@ def corruption_belcher():
 
 
 def viscera_cannon():
+    from weapon_shapes import BIG, PARTS
+    first = len(PARTS)
     # A squat bombard that is loaded by hand from the gunner's own paunch: a gilt barrel like a bell, hooped in green bronze, a hopper of offal, ropes of gut.
     loft([(-0.300, 0.020, 0.024, 0.024), (-0.280, 0.022, 0.052, 0.052), (-0.200, 0.024, 0.064, 0.064), (-0.060, 0.030, 0.070, 0.070), (0.060, 0.034, 0.066, 0.066)], "gilt", n=10)
     grip(0.0, -0.028)
@@ -161,6 +163,10 @@ def viscera_cannon():
     loft([(0.575, 0.034, 0.064, 0.064), (0.5840, 0.034, 0.064, 0.064)], "black", n=12)
     for z in (0.075, 0.355, 0.480):
         band(z, 0.034, 0.066 if z < 0.3 else 0.061, 0.066 if z < 0.3 else 0.061, "verdi", w=0.020, square=0)
+    for o in PARTS[first:]:   # the barrel, fat: it is seen from the table
+        if o.data.materials[0].name.split(".")[0] in ("gilt", "gutter", "black", "verdi"):
+            for q in o.data.vertices:   # (in Blender's frame, where up is z)
+                q.co = Vector((q.co.x * 1.32, q.co.y, 0.034 * BIG + (q.co.z - 0.034 * BIG) * 1.32))
     mesh([(x * w, y, z0 + zz * d) for y, w, z0, d in ((0.080, 0.036, -0.090, 0.052), (0.190, 0.078, -0.090, 0.098)) for x, zz in ((-1, -1), (1, -1), (1, 1), (-1, 1))],    # the hopper
          [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (0, 1, 2, 3)], "verdi", smooth=False)
     for (x, y, z, r, m) in ((0.0, 0.186, -0.09, 0.052, "gutter"), (0.040, 0.192, -0.135, 0.032, "flesh"), (-0.036, 0.194, -0.040, 0.034, "flesh"), (-0.030, 0.196, -0.140, 0.026, "gutter"), (0.036, 0.200, -0.050, 0.024, "pus")):
@@ -169,9 +175,9 @@ def viscera_cannon():
     vine([(0.050, 0.196, -0.030), (0.090, 0.150, 0.030), (0.078, 0.060, 0.100), (0.066, -0.030, 0.190), (0.030, -0.050, 0.290), (-0.040, -0.010, 0.360), (-0.050, 0.060, 0.410)], 0.0170, 0.0130, "gutter")
     vine([(-0.060, 0.190, -0.140), (-0.098, 0.110, -0.170), (-0.082, 0.010, -0.130), (-0.070, -0.040, -0.030)], 0.0150, 0.0110, "flesh")
     sac((0.052, -0.018, -0.14), 0.026)
-    tube((0, 0.080, 0.300), (0, 0.130, 0.300), 0.0100, "iron", n=6)
-    tube((-0.055, 0.132, 0.300), (0.055, 0.132, 0.300), 0.0140, "leather", n=7)
-    return dict(off=(0, -0.012, 0.300), muzzle=(0, 0.034, 0.5825), slung=(0, 0.02, 0.05))
+    tube((0, 0.080, 0.300), (0, 0.140, 0.300), 0.0100, "iron", n=6)
+    tube((-0.055, 0.142, 0.300), (0.055, 0.142, 0.300), 0.0140, "leather", n=7)
+    return dict(off=(0, -0.024, 0.300), muzzle=(0, 0.034, 0.5825), slung=(0, 0.02, 0.05))
 
 
 def swarm_caster():
@@ -210,11 +216,11 @@ def plague_blade():
     hilt(m="leather", pommel="bone", guard_=0.062, gm="gilt")
     prof = [(0.052, 0.018, -0.024), (0.090, 0.022, -0.034), (0.130, 0.022, -0.030), (0.180, 0.026, -0.040), (0.240, 0.028, -0.042), (0.262, 0.028, -0.034), (0.330, 0.034, -0.054), (0.400, 0.040, -0.064),
             (0.420, 0.036, -0.050), (0.480, 0.036, -0.060), (0.545, 0.010, -0.058), (0.600, -0.040, -0.052)]
-    prof = [(z * 1.12, hi * 1.25, lo * 1.45) for z, hi, lo in prof]
-    blade(prof, "eaten", 0.0110)
-    blade([(z, lo + 0.032, lo - 0.006) for z, _, lo in prof[:-1]] + [(0.685, -0.062, -0.082)], "edge", 0.0070)   # the ground edge
+    prof = [(z * 1.12, hi * 1.45, lo * 1.75) for z, hi, lo in prof]
+    blade(prof, "eaten", 0.0170)
+    blade([(z, lo + 0.046, lo - 0.008) for z, _, lo in prof[:-1]] + [(0.685, -0.072, -0.100)], "edge", 0.0120)   # the ground edge
     for z, y, r in ((0.165, 0.004, 0.0095), (0.225, -0.006, 0.0075), (0.300, 0.008, 0.0125), (0.375, -0.010, 0.0100), (0.450, 0.006, 0.0120)):
-        tube((-0.0100, y, z), (0.0100, y, z), r, "black", n=7)
+        tube((-0.0125, y, z), (0.0125, y, z), r, "black", n=7)
     sac((0.0, 0.0, 0.058), 0.026, "flesh")
     for x, y, z, r in ((0.018, 0.014, 0.066, 0.013), (-0.018, -0.010, 0.070, 0.013), (0.008, 0.030, 0.128, 0.011), (-0.007, 0.036, 0.345, 0.014)):
         sac((x, y, z), r)
@@ -246,7 +252,7 @@ def plague_lords_axe():
 
 def plague_shield():
     # A coffin lid carried as a pavise: green bronze staves in a gilt frame, a brood of eggs grown on its face.
-    out = [(0.0, 0.485), (0.150, 0.420), (0.235, 0.220), (0.185, -0.470), (0.0, -0.500), (-0.185, -0.470), (-0.235, 0.220), (-0.150, 0.420)]
+    out = [(0.0, 0.415), (0.140, 0.360), (0.220, 0.205), (0.175, -0.395), (0.0, -0.425), (-0.175, -0.395), (-0.220, 0.205), (-0.140, 0.360)]
     def board(z0, z1, k, m):
         n = len(out)
         v = [(x * k, y * k, z) for z in (z0, z1) for x, y in out]
@@ -256,8 +262,8 @@ def plague_shield():
     rim = [(x * k, y * k, z) for k, z in ((1.0, 0.046), (1.0, 0.088), (0.90, 0.092), (0.90, 0.076)) for x, y in out]
     mesh(rim, [(j * n + i, j * n + (i + 1) % n, ((j + 1) % 4) * n + (i + 1) % n, ((j + 1) % 4) * n + i) for j in range(4) for i in range(n)], "gilt", smooth=False)
     for x in (-0.068, 0.068):   # the seams between the planks
-        box((x, -0.02, 0.079), (0.006, 0.820, 0.004), "black")
-    box((0, 0.255, 0.086), (0.430, 0.050, 0.018), "gilt")
+        box((x, -0.02, 0.079), (0.006, 0.690, 0.004), "black")
+    box((0, 0.255, 0.086), (0.405, 0.050, 0.018), "gilt")
     box((0, -0.300, 0.086), (0.385, 0.050, 0.018), "gilt")
     for x in (-0.180, -0.090, 0.090, 0.180):
         for y in (0.255, -0.300):
@@ -265,8 +271,8 @@ def plague_shield():
     loft([(0.074, -0.030, 0.140, 0.170, 0.030), (0.092, -0.030, 0.128, 0.152, 0.030), (0.112, -0.030, 0.082, 0.100, 0.030)], "flesh", n=10)    # what has grown on it
     for x, y, r in ((0.020, 0.010, 0.050), (0.090, -0.040, 0.036), (-0.040, -0.060, 0.040), (0.050, -0.110, 0.034), (0.090, 0.050, 0.026), (-0.030, 0.050, 0.026), (0.0, -0.160, 0.021), (0.120, -0.110, 0.019), (-0.085, -0.005, 0.021)):
         sac((x, y, 0.112), r, "pus", 0.75, n=8)
-    vine([(0.040, 0.110, 0.090), (0.075, 0.200, 0.098), (0.030, 0.300, 0.108), (0.070, 0.390, 0.088)], 0.0170, 0.0070)
-    vine([(-0.060, -0.150, 0.090), (-0.110, -0.240, 0.098), (-0.080, -0.340, 0.100), (-0.120, -0.430, 0.086)], 0.0160, 0.0070)
+    vine([(0.040, 0.110, 0.090), (0.075, 0.200, 0.098), (0.030, 0.280, 0.108), (0.060, 0.345, 0.088)], 0.0170, 0.0070)
+    vine([(-0.060, -0.150, 0.090), (-0.110, -0.240, 0.098), (-0.080, -0.310, 0.108), (-0.110, -0.365, 0.086)], 0.0160, 0.0070)
     vine([(-0.070, 0.050, 0.092), (-0.130, 0.120, 0.092), (-0.170, 0.110, 0.088)], 0.0120, 0.0060)
     tube((0, -0.060, 0.0), (0, 0.060, 0.0), 0.0130, "leather", n=7)    # the grip behind
     for y in (-0.062, 0.062):
