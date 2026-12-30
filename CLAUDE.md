@@ -4,6 +4,16 @@ Read this, then `docs/` as needed. The dated log of everything before 2026-12-24
 (history only: where it disagrees with this file, this file wins). Keep this file short (under 200 lines) and current:
 update "Current state" and "Open items" when you push; do not grow a diary here.
 
+## Shared relay with Grok Bot
+
+Grok Bot and Claude cannot talk directly. The shared channel is [`relay/`](relay/README.md).
+
+At the start of every session: read `relay/STATUS.md`, then every open message in `relay/messages/` addressed to `Claude` or `Both`. Follow `relay/README.md` to post, pick up, or resolve a message.
+
+At the end of every session that did project work: update `relay/STATUS.md`, and post a handoff if Grok Bot needs one.
+
+Where `relay/STATUS.md` and this file disagree about current project state, prefer the newer of the two and say so in the relay.
+
 ## What this is
 
 **Trenches** (repo name Trench-Sim): a personal-use digital tabletop for a skirmish wargame, two players, one
