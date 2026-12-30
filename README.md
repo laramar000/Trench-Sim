@@ -1,8 +1,10 @@
 # Trench-Sim
 
+**[Play in your browser](https://laramar000.github.io/Trench-Sim/)**
+
 A personal-use digital tabletop for a skirmish wargame, played with friends: two players, one authoritative server, rules measured in inches.
 
-This is an unofficial fan project, not affiliated with or endorsed by any game publisher. The source code is public; no game builds are distributed.
+This is an unofficial fan project, not affiliated with or endorsed by any game publisher. The source code is public.
 
 ## Status
 
