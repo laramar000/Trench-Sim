@@ -381,7 +381,7 @@ export function regrip(root: THREE.Object3D, load: Load, hold: number, armoury: 
   held.back.forEach((model, k) => {
     const way = V(0, 0, -1), kind = KIND(model), all = local(model), lo = Math.min(...all.map((v) => v.z)), hi = Math.max(...all.map((v) => v.z)), s = k % 2 === 0 ? -1 : 1;
     const q = kind === 'shield' ? Q().setFromAxisAngle(V(0, 1, 0), Math.PI) : basis(V(0, 0, -1), V(s * 0.42, 0.9, 0).normalize()), middle = kind === 'shield' ? V() : V(0, 0, (lo + hi) / 2), centre = chest.clone().lerp(neck, 0.3);
-    if (k === 0) strap('chest', 'Strap', centre.clone().setZ(chest.z), V(0, 0, 1), V(s * 0.6, 0.8, 0), 0.42 * metre, 0.04 * metre);
+    if (k === 0 && !load.ready.mighty) strap('chest', 'Strap', centre.clone().setZ(chest.z), V(0, 0, 1), V(s * 0.6, 0.8, 0), 0.42 * metre, 0.04 * metre);
     lay(model, 'chest', `Gear${held.belt.length + k}`, [{ centre, way, q }], middle, 0.6 * metre, 0.12);
   });
   if (held.bayonet) { const gun = placed.find((w) => armoury.get(w.model)?.userData.lug), lug = gun && armoury.get(gun.model)!.userData.lug as Three; if (gun) placed.push({ model: 'bayonet', bone: gun.bone, at: V(...lug!).multiplyScalar(metre).applyQuaternion(gun.q).add(gun.at), q: gun.q, name: 'Weapon3' }); }

@@ -148,6 +148,14 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
+Brazen Bull (2026-12-30, class E 60 mm, 43,930 triangles, drawn 2.1" to the spikes of its shoulder plate; not yet approved): on the owner's references,
+cues only: a squat brute of mottled flesh with bolts let into it, a brass bull's mask sunk between its shoulders, a crest of lames, heavy lamed
+pauldrons, a spiked vambrace, tassets of brass scales with a red fringe, shaggy legs on cloven hoofs. Ours: the device on its belt plate (a yoke-horned
+head bearing a disc with an eight-pointed star), the cloth over its back, the copper still that feeds its arm by hoses, the colours. The seat colour is
+that cloth and the fringe. Its gun is in its right hand and its cleaver in its left, as every figure's here. In a file of its own,
+`figures_sultanate_brazen_bull.py`: its flesh is masses melted into one (`bb_melt`), each point bound to a mixture of bones (`bb_bind`, "a:0.7+b:0.3" in
+`ride`). Its guns, twin cleaver and shovel are `weapons_brazen_bull.py` (`make_weapons.py bull`). `mighty` in `loadout.ts`: it holds any gun in one hand.
+
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
 Texture sizes (2026-11-11, the owner: clean fine detail): every figure's body and every module texture is 512 px (the file-size limit in `UnitFiguresTests` is doubled to match); older text above giving 128 or 256 px is superseded.
@@ -374,7 +382,7 @@ beast, the sin eater, the prisoner and the warlock (a fixed kit, already right, 
    scabbard loop, a club or flail in a frog; the first thing on the back has a strap across the chest. `girdle` in `READY` gives a belt to a
    figure with none.
 4. The weapons are five files in `client/assets/weapons/` (`armoury` guns, `blades`, `shields` with what is thrown, `straps`, and `court`, the Court's own, from `weapons_court.py`), built by
-   `tools/art/make_weapons.py [guns|blades|others|straps|court|sultanate|praetor|sister|observer|gavel]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
+   `tools/art/make_weapons.py [guns|blades|others|straps|court|sultanate|praetor|sister|observer|gavel|bull]` from `weapon_shapes.py` in a minute; the page fetches only those a match needs. Metres; the grip
    at the origin, +z the muzzle or head, +y up. `off` is where the other hand goes, `slung` where the belt takes it, `muzzle` the tip.
 5. Most figures use the file they had. Only one posed so that it cannot stand otherwise (the Blind Marksman, on one knee) has a second
    file with empty hands, `make_figures.py --figure <name>-bare`: upright, arms a little out, nothing cut away under a cloak.
