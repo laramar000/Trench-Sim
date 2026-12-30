@@ -19,6 +19,8 @@ export interface Scene {
   /** Whether a model's gun is up and aimed now. */
   aimed(id: string): boolean;
   live(): readonly Live[];
+  /** How high a shot from a place must be as it comes to another to go over the edges on its way (-Infinity: it may be any). */
+  clears(from: THREE.Vector3, to: THREE.Vector3): number;
   now(): number;
   timeScale(): number;
 }
@@ -259,6 +261,8 @@ export class Effects {
   private shotEnd(b: Live, start: THREE.Vector3, n = 0, spread = 0): { at: THREE.Vector3; stray: Stray | null } | null {
     const z = this.aimedAt(b);
     if (!z) return null;
+    // At one down in a trench: the part of it that shows over the edge.
+    const u = this.scene.unit(b.other); if (u) z.y = Math.max(z.y, Math.min(u.standing + u.tall * 0.93, this.scene.clears(start, z)));
     const dir = z.clone().sub(start).setY(0).normalize(), side = V(-dir.z, 0, dir.x), wild = (m: number) => Math.sin(n * 12.9 + b.start * 7 + m * 4.1);
     if (b.hit || !b.other) return { at: z.addScaledVector(side, spread * wild(1)).add(V(0, spread * wild(2), 0)), stray: null };
     const sign = (b.model.length + Math.round(b.start * 7) + n) % 2 < 1 ? 1 : -1;

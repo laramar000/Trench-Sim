@@ -30,3 +30,28 @@ export function aside(brinks: readonly Brink[], x: number, y: number, tall: numb
   }
   return { x: px - x, y: py - y };
 }
+
+/** How high what a figure holds has to be at each place, to be out of the earth and off the sandbags on an edge: over a trench's side, and more and
+ *  more so towards it from below, so that a weapon is up before it gets there. null: no edge is near enough to matter. */
+export function overEdges(brinks: readonly Brink[], x: number, y: number, tall: number, level: (x: number, y: number) => number): ((x: number, y: number) => number) | null {
+  const LIP = 0.1, STEEP = 1.3, FADE = 0.4;
+  const near = brinks.filter((b) => Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < 3 * tall);
+  if (near.length === 0) return null;
+  return (px, py) => {
+    const own = level(px, py);
+    let most = own;
+    for (const b of near) {
+      const d = Math.hypot(Math.max(b.x0 - px, 0, px - b.x1), Math.max(b.y0 - py, 0, py - b.y1));
+      if (own > b.top - 0.05 ? d < FADE : d < b.by / STEEP) most = Math.max(most, own > b.top - 0.05 ? b.top + LIP * (1 - d / FADE) : b.top + LIP - STEEP * d);
+    }
+    return most;
+  };
+}
+
+/** How high a line from one place must be as it comes to another, to go over the ground between them. */
+export function clears(from: { x: number; y: number; z: number }, to: { x: number; z: number }, level: (x: number, y: number) => number): number {
+  const n = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 0.1);
+  let most = -Infinity;
+  for (let i = 1; i < n; i++) { const k = i / n; most = Math.max(most, from.y + (level(from.x + (to.x - from.x) * k, from.z + (to.z - from.z) * k) + 0.08 - from.y) / k); }
+  return most;
+}

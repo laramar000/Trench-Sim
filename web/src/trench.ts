@@ -71,19 +71,29 @@ const within = (r: Rect, x: number, z: number, by = 0) => x > r.x0 - by && x < r
 const depthAt = (dug: Dug[], x: number, z: number) => Math.max(0, ...dug.filter((d) => within(d.r, x, z)).map((d) => d.depth));
 const away = (r: Rect, x: number, z: number) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.y0 - z, 0, z - r.y1));
 
-/** Where the ground's height jumps: each side of a trench and each riser of a step, as a line and how much it is. */
-export interface Brink { x0: number; y0: number; x1: number; y1: number; by: number }
+/** Where the ground's height jumps: each side of a trench and each riser of a step, as a line, how much it is and how high its upper side is. */
+export interface Brink { x0: number; y0: number; x1: number; y1: number; by: number; top: number }
 export function brinks(scene: Scene): Brink[] {
   const out: Brink[] = [];
   for (const net of networks(digs(scene))) {
     const p = new Plan(net), { xs, zs } = p;
     for (let i = 0; i < xs.length; i++) for (let j = 0; j < zs.length; j++) {
       const here = p.at(i, j), west = Math.abs(here - p.at(i - 1, j)), north = Math.abs(here - p.at(i, j - 1));
-      if (west > 0.1 && j + 1 < zs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i], y1: zs[j + 1], by: west });
-      if (north > 0.1 && i + 1 < xs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i + 1], y1: zs[j], by: north });
+      if (west > 0.1 && j + 1 < zs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i], y1: zs[j + 1], by: west, top: -Math.min(here, p.at(i - 1, j)) });
+      if (north > 0.1 && i + 1 < xs.length) out.push({ x0: xs[i], y0: zs[j], x1: xs[i + 1], y1: zs[j], by: north, top: -Math.min(here, p.at(i, j - 1)) });
     }
   }
   return out;
+}
+
+/** The low walls on the ground by a trench, as lines in the same way, and how high they are at a place. */
+export function parapets(scene: Scene): { brinks: Brink[]; level: (x: number, y: number) => number } | null {
+  const walls = scene.terrain.filter((t) => t.depth === 0 && t.height > 0.1 && t.height <= 0.5).flatMap((t) => t.parts.map((r) => ({ r, top: t.height })));
+  if (walls.length === 0) return null;
+  return {
+    brinks: walls.flatMap(({ r: { x0, y0, x1, y1 }, top }) => [{ x0, y0, x1, y1: y0 }, { x0, y0: y1, x1, y1 }, { x0, y0, x1: x0, y1 }, { x0: x1, y0, x1, y1 }].map((q) => ({ ...q, by: top, top }))),
+    level: (x, y) => { let high = 0; for (const { r, top } of walls) if (top > high && within(r, x, y)) high = top; return high; },
+  };
 }
 
 /** The stretch a side covers `out` beyond it: its ends run on round an outer corner and stop short in an inner one, so what is

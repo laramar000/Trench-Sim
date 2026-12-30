@@ -52,7 +52,7 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
 }
 
 /** The side of the trench between a fighter and one above it. */
-function sideOf(f: Frame, stage: Stage, way: { x: number; z: number }, far: number): { wall: number; rise: number } | null {
+export function sideOf(f: Frame, stage: Stage, way: { x: number; z: number }, far: number): { wall: number; rise: number } | null {
   const own = f.unit.standing, aside = f.clear(f.x, f.y), off = aside.x * way.x + aside.y * way.z;   // (the figure may stand a little off the middle of its base)
   for (let d = 0; d < far; d += 0.04) { const up = stage.level(f.x + way.x * d, f.y + way.z * d) - own; if (up > 0.35) return { wall: d - off, rise: up }; }
   return null;

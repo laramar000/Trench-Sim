@@ -41,6 +41,9 @@ export interface Playing {
   yaw1?: number;
   /** How far up its target is from it (radians), once it takes aim. */
   rise?: number;
+  /** The side of a trench it shoots out over: how far off, how high and which way (null: none). */
+  /** Its aim is worked out for up there. */ level?: boolean;
+  side?: { wall: number; rise: number; x: number; z: number } | null;
   /** The fall it plays or lies in (frames x 15 joints x 3). */
   frames?: number[] | null;
   /** How much quicker than life that fall is played. */
@@ -70,7 +73,7 @@ export interface Frame {
   /** A hand on the ground's edge, in the world: where its wrist is, and how far it is held there (0..1). */
   grip: [Grip | null, Grip | null];
   /** How far a fighter has stepped up the side before it (inches). */
-  raised: number;
+  raised: number; /** How far its gun is laid level over an edge (0..1). */ laid: number;
   /** How far aside of a place on the table the figure stands there (h: how high that is; as it is now), clear of a trench's side (brink.ts); and of where it is now. */
   clear(x: number, y: number, h?: number): Point; aside: Point;
   /** Its base stays where it is while it is off its place. */
@@ -96,6 +99,8 @@ export interface Stage {
   /** How high the ground is there (a trench's floor below 0): what the feet and hands of a fighter find. */
   level(x: number, y: number): number;
   brinks: readonly Brink[];
+  /** The low walls before the trenches' steps (what a figure holds is kept over them: brink.ts). */
+  low?: { brinks: readonly Brink[]; level: (x: number, y: number) => number } | null;
 }
 
 /** -1 before the beat, 0 during it, 1 after; and how far through it is. */

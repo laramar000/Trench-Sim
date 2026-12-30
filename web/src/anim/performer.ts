@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Q, V, clamp01, smooth, wayLength } from './maths';
-import { aside } from './brink';
+import { aside, overEdges } from './brink';
 import { asideOn } from './motions/way';
 import { LAYERS, type Frame, type Playing, type Stage } from './motion';
 import { feetOf } from './feet';
@@ -65,7 +65,7 @@ interface Lie {
 export class Performer {
   /** Where each foot last stood. */
   private readonly soles: { x: number; z: number }[] = [];
-  constructor(private readonly table: () => Pick<Stage, 'level' | 'brinks'> & { onStep?: Footfall }) {}
+  constructor(private readonly table: () => Pick<Stage, 'level' | 'brinks' | 'low'> & { onStep?: Footfall }) {}
   unit!: Unit;
   playing: Playing[] = [];
   /** The way it faces, once it is known: it goes on facing where its last motion left it, whatever the board would guess. */
@@ -205,7 +205,7 @@ export class Performer {
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y, h = u.standing + f.up) => aside(stage.brinks, x, y, u.tall, h, (a, b) => stage.level(a, b)), stance: 0,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, laid: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y, h = u.standing + f.up) => aside(stage.brinks, x, y, u.tall, h, (a, b) => stage.level(a, b)), stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null,
     };
@@ -290,7 +290,13 @@ export class Performer {
   /** Its feet on the table, for its body to stand on (null: it floats). */
   private ground(f: Frame): Ground | null {
     const u = this.unit, feet = feetOf(f);
-    return feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig!.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x, grip: f.grip };
+    return feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig!.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x, grip: f.grip, over: this.edges(), laid: f.laid };
+  }
+
+  /** What it holds is kept out of the sides of a trench it is by (brink.ts). */
+  private edges(): Ground['over'] {
+    const u = this.unit, { brinks, level, low } = this.table();
+    return brinks.length === 0 ? null : overEdges(low ? [...brinks, ...low.brinks] : brinks, u.group.position.x + u.pivot.position.x, u.group.position.z + u.pivot.position.z, u.tall, low ? (x, y) => level(x, y) || low.level(x, y) : level);
   }
 
   private others: Stage['unit'] = () => undefined;
@@ -336,7 +342,7 @@ export class Performer {
     const rig = this.unit.rig;
     if (this.lie && this.unit.lying) { this.lies(t, breath !== 0, 0); return; }
     if (rig) this.carry(t, breath, false);
-    if (rig && (breath !== 0 || this.bearing.crouch > 0)) rig.mover.pose(t, breath, [], this.ground(this.compose(t, { unit: this.others, playing: this.playing, ...this.table() }))); else rig?.reset();
+    if (rig && (breath !== 0 || this.bearing.crouch > 0 || this.edges())) rig.mover.pose(t, breath, [], this.ground(this.compose(t, { unit: this.others, playing: this.playing, ...this.table() }))); else rig?.reset();
     this.shown = breath !== 0 ? 'breath' : 'rest';
   }
 

@@ -21,12 +21,34 @@ import { easy, stand } from './clips/stand';
 // time beyond the swing of what hangs loose. Display only: it never moves the model on the table.
 
 /** The feet now, in the world, and the way from there into the skeleton's space. */
-export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number; /** Its hands on an edge (motion.ts). */ grip?: readonly (Grip | null)[] }
+export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number; /** Its hands on an edge (motion.ts). */ grip?: readonly (Grip | null)[];
+  /** How high what it holds has to be at a place (brink.ts; null: no edge is near). */ over?: ((x: number, y: number) => number) | null; /** How far it is lifted over an edge as it points, not tipped up (0..1). */ laid?: number }
 /** One layer of a figure's pose, laid over what is under it. */
 export type Lay = (under: Pose, body: Mover) => Pose;
 
-interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null; shell: Shell | null }
+interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null; shell: Shell | null; /** The outline of what each hand holds, from that hand. */ held: [THREE.Vector3[], THREE.Vector3[]] }
 const CLIPS = { shoot: aimed, strike: (b) => blow(b), heavy: (b) => blow(b, 1.35), butt, barge, ward, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
+
+/** The outline of what each hand holds, as at rest from that hand: the outermost points of a few slices along it. A weapon in both is told from either. */
+function outlines(meshes: THREE.SkinnedMesh[], hands: [THREE.Vector3, THREE.Vector3], two: boolean): [THREE.Vector3[], THREE.Vector3[]] {
+  const all: [THREE.Vector3[], THREE.Vector3[]] = [[], []];
+  for (const m of meshes) {
+    if (!/Weapon|Shield/.test(`${m.name} ${m.parent?.name ?? ''}`)) continue;
+    const at = m.geometry.getAttribute('position'), bone = m.geometry.getAttribute('skinIndex'), side = m.skeleton.bones.map((b) => (/^hand\.?L$/.test(b.name) ? 0 : /^hand\.?R$/.test(b.name) ? 1 : -1));
+    for (let i = 0; i < at.count; i++) { const s = side[bone.getX(i)]; if (s < 0) continue; const p = V().fromBufferAttribute(at as THREE.BufferAttribute, i); for (const h of [0, 1] as Side[]) if (two || h === s) all[h].push(p.clone().sub(hands[h])); }
+  }
+  return all.map((points) => {
+    if (points.length < 4) return [];
+    const box = new THREE.Box3().setFromPoints(points), size = box.getSize(V()), keep = new Set<THREE.Vector3>(), far = points.reduce((a, p) => (p.lengthSq() > a.lengthSq() ? p : a)), other = points.reduce((a, p) => (p.distanceToSquared(far) > a.distanceToSquared(far) ? p : a));
+    const way = other.clone().sub(far), long = way.length() || size.length(), slices: THREE.Vector3[][] = Array.from({ length: 9 }, () => []);
+    way.normalize();
+    for (const p of points) slices[Math.min(8, Math.max(0, Math.floor(p.clone().sub(far).dot(way) / long * 9)))].push(p);
+    const u = way.clone().cross(Math.abs(way.y) < 0.8 ? V(0, 1, 0) : V(1, 0, 0)).normalize(), v = way.clone().cross(u);
+    for (const s of slices) if (s.length > 0) for (const d of [u, u.clone().negate(), v, v.clone().negate()]) keep.add(s.reduce((a, p) => (p.dot(d) > a.dot(d) ? p : a)));
+    keep.add(far); keep.add(other);
+    return [...keep];
+  }) as [THREE.Vector3[], THREE.Vector3[]];
+}
 
 export class Mover {
   readonly profile: Profile;
@@ -38,6 +60,7 @@ export class Mover {
   private readonly clips: Map<string, Clip>;
   readonly soles: [Sole, Sole];
   readonly skirt: Skirt | null;
+  private readonly outline: [THREE.Vector3[], THREE.Vector3[]];
   /** Its body, for one given its weapons here: its arms are kept before it (shell.ts). */
   private readonly shell: Shell | null;
   /** What hangs from the weapon on a chain or a cord. */
@@ -66,10 +89,10 @@ export class Mover {
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       if (cut) hangOn(cut, meshes);
-      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null };
+      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null, held: outlines(meshes, [this.R(J.HandL), this.R(J.HandR)], !!b.two) };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
-    this.clips = shape.clips; this.soles = shape.soles; this.shell = shape.shell;
+    this.clips = shape.clips; this.soles = shape.soles; this.shell = shape.shell; this.outline = shape.held;
     this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
     this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
     const leg = (far(J.HipL, J.KneeL, J.FootL) + far(J.HipR, J.KneeR, J.FootR)) / 2;
@@ -186,11 +209,13 @@ export class Mover {
     if (shell && b.two) at[lead].addScaledVector(ahead, Math.max(clear(lead, at[lead]), clear(off, hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(at[lead]))));
     else if (shell) at[lead].addScaledVector(ahead, clear(lead, at[lead]));
     within(lead);
+    const over = !fours && ground?.over ? this.over(ground) : null;
+    if (over) { over(lead, at[lead], held[lead]); within(lead); if (!b.two) { over(lead, at[lead], held[lead], true); within(lead); } }
     if (b.two) {
       const along = hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]);
       const grip = V(); let s = 1;
       // Too far along the weapon to reach: the hand slides back towards the other until it holds.
-      do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.1; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
+      do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.01; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
       // A throw lets go of it with the off hand (its handle is moved on its own).
       const loose = clamp01(p.hand[off].p.length() / 0.12);
       at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
@@ -199,6 +224,7 @@ export class Mover {
     // (An arm that swings to throw goes its own way.)
     const swung = b.two && this.throwing(p, off) ? 1 - clamp01(p.hand[off].p.length() / 0.12) : 1;
     if (shell) at[off].addScaledVector(ahead, clear(off, at[off]) * swung);
+    if (over && !b.two) over(off, at[off], held[off]);
     within(off);
     const limb = (a: number, e: number, h: number, from: THREE.Vector3, to: THREE.Vector3, base: THREE.Quaternion, item: THREE.Quaternion | null, itemAt: THREE.Vector3 | null): void => {
       const ra = R(a), re = R(e), rh = R(h), l1 = ra.distanceTo(re), l2 = re.distanceTo(rh);
@@ -234,7 +260,7 @@ export class Mover {
       const l = p.loose[i], hip = R(i === 0 ? J.HipL : J.HipR), pouch = byHip(V(hip.x * 1.25, hip.y + this.build.leg * 0.14, hip.z + this.build.leg * 0.2));
       at[i].lerp(from[across(i)], l.to).lerp(pouch, l.belt).add(l.p);
     }
-    for (const i of [0, 1] as Side[]) { const g = ground?.grip?.[i]; if (g) at[i].lerp(V(g.x, g.y, g.z).applyMatrix4(ground!.into), g.w); }
+    for (const i of [0, 1] as Side[]) { const g = ground?.grip?.[i]; if (g) at[i].lerp(V(g.x, g.y, g.z).applyMatrix4(ground!.into), g.w); if (g && over && !b.two) over(i, at[i], held[i], true); }
     const kept = (i: Side) => (p.loose && !b.bare && (b.two || i === lead) ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
     const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;
@@ -272,6 +298,44 @@ export class Mover {
     this.skirt?.hang(p.hipQ, pelvis, hipAt, knees, ankles, V(0, 0, -air));
     this.dangle?.swing(this.clock, this.dangle.hung.hinge.clone().sub(hands[1]).applyQuaternion(held[1]).add(at[1]));
   }
+
+  /** What a hand holds kept over the ground and out of the side of a trench: the end that would go in is tipped up about the hand, and the hand
+   *  lifted, then drawn back to the body. A shield is only moved. It tips no faster than an arm would: a lift makes up for the rest. */
+  private over(g: Ground): (i: Side, at: THREE.Vector3, q: THREE.Quaternion, again?: boolean) => void {
+    const world = g.into.clone().invert(), up = V(0, 1, 0).applyQuaternion(g.turn), back = V(0, 0, -1), w = V(), r = V(), worst = V();
+    return (i, at, q, again = false) => {
+      const points = this.outline[i], arm = this.arm[i], laid = this.b.two || i === aimSide(this.b) ? g.laid ?? 0 : 0, still = !!this.b.guard && i === 0, reach = (still ? 0.62 : 0.4 + 0.35 * laid) * arm, first = q.clone(), from = at.clone();
+      const clear = (turns: boolean): void => {
+        const most = turns || still ? reach : reach * 1.7;
+        let raised = 0, drawn = 0;
+        for (let k = 0; k < 16; k++) {
+          let deep = 0;
+          for (const p of points) { r.copy(p).applyQuaternion(q); w.copy(r).add(at).applyMatrix4(world); const d = g.over!(w.x, w.z) - w.y; if (d > deep) { deep = d; worst.copy(r); } }
+          deep /= g.scale;
+          if (deep < 0.004 * arm) return;
+          const high = worst.dot(up), side = worst.clone().addScaledVector(up, -high), lever = side.length(), tips = turns ? smooth(lever / (0.5 * arm)) * (1 - 0.85 * laid) : 0;
+          const lift = Math.min(deep * (1 - 0.75 * tips) * (1 - raised / (most * 1.12)), most - raised);
+          if (lift > 0) { at.addScaledVector(up, lift); raised += lift; }
+          // (No higher: then it is drawn back to the body.)
+          const in_ = Math.min((deep * (1 - 0.75 * tips) - Math.max(0, lift)) * 0.6, 0.55 * arm - drawn);
+          if (in_ > 0) { at.addScaledVector(back, in_); drawn += in_; }
+          if (tips > 0.01) q.premultiply(Q().setFromAxisAngle(worst.clone().cross(up).normalize(), Math.min(0.3, 0.75 * tips * deep / lever)));
+        }
+      };
+      clear(!still);
+      const key = i + (again ? 2 : 0), was = this.tipped[key], gone = was ? this.clock - was.t : -1, turned = q.clone().multiply(first.clone().invert());
+      if (was && gone >= 0 && gone < 0.12) {
+        const far = was.q.angleTo(turned), can = 14 * gone;   // (radians a second)
+        if (!still && far > can) { turned.copy(was.q.clone().slerp(turned, can / far)); q.copy(turned).multiply(first); at.copy(from); clear(false); }
+      }
+      // (Nor does the hand jump.)
+      const by = at.clone().sub(from);
+      if (was && gone >= 0 && gone < 0.12) { const off = by.clone().sub(was.by), most = 60 * arm * gone; if (off.length() > most) { by.copy(was.by).add(off.setLength(most)); at.copy(from).add(by); } }
+      this.tipped[key] = { t: this.clock, q: turned, by };
+    };
+  }
+  /** How far each hand's weapon was tipped and moved, and when. */
+  private readonly tipped: ({ t: number; q: THREE.Quaternion; by: THREE.Vector3 } | undefined)[] = [];
 
   // One foot: where its ankle is and how the foot is turned, in the skeleton's space.
   private foot(f: Foot, sole: Sole, g: Ground, to: THREE.Vector3, q: THREE.Quaternion): void {

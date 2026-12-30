@@ -122,8 +122,8 @@ try {
   const gun = await page.evaluate(async () => {
     const t = window.trenches, a = t.board.animator, ms = t.view.scene.models;
     a.finish();
-    // (Not one of the two that carry no rifle: they have no such shot to show.)
-    const mine = ms.filter((m) => m.seat === 'one'), shooter = mine.find((m) => !['Bulwark', 'Banner Carrier'].includes(m.type)) ?? mine[0], target = ms.find((m) => m.seat === 'two');
+    // (One with a gun in its hands: the others throw a stone, and have no such shot to show.)
+    const armed = (m) => a.units.get(m.id)?.rig?.mover.gun && m.status === 'standing', mine = ms.filter((m) => m.seat === 'one'), shooter = mine.find(armed) ?? ms.find(armed) ?? mine[0], target = ms.find((m) => m.seat !== shooter.seat);
     let clock = 500; a.now = () => clock; a.timeScale = 1;
     const base = { path: null, charging: null, from: null, at: null, size: 1, other: target.id, weapon: 'Rifle' };
     const run = (hit) => {
@@ -145,9 +145,10 @@ try {
       clock = t0 + 5; a.frame(); a.frame(); out.after = a.fx.children.length; out.lightAfter = a.glow.intensity;
       return out;
     };
-    return { hit: run(true), miss: run(false), target: { x: target.x, y: target.y } };
+    const who = () => { const v = a.units.get(shooter.id), g = v?.rig?.mover; return `${shooter.type} ${shooter.status}, gun ${g?.gun}, sends ${g?.fling}; of ${mine.map((m) => `${m.type} ${m.status} ${a.units.get(m.id)?.rig?.mover.gun}`).join(', ')}`; };
+    return { who: who(), hit: run(true), miss: run(false), target: { x: target.x, y: target.y } };
   });
-  check('a shot flashes at the muzzle with a light and a streak', gun.hit.flash >= 2 && gun.hit.light > 1 && gun.hit.streak, JSON.stringify(gun.hit));
+  check('a shot flashes at the muzzle with a light and a streak', gun.hit.flash >= 2 && gun.hit.light > 1 && gun.hit.streak, `${gun.who} ${JSON.stringify(gun.hit)}`);
   check('the firer kicks back but stays where it stands', gun.hit.kickLean < -0.05 && gun.hit.stayed < 0.001, `lean ${gun.hit.kickLean?.toFixed(3)} moved ${gun.hit.stayed}`);
   check('smoke and a case outlive the flash', gun.hit.smoke >= 2, `${gun.hit.smoke} effects at 0.3 s`);
   check('every gun effect and the light are gone afterwards', gun.hit.after === 0 && gun.hit.lightAfter === 0 && gun.miss.after === 0, JSON.stringify([gun.hit.after, gun.hit.lightAfter, gun.miss.after]));
