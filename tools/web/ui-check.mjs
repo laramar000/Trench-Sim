@@ -250,6 +250,8 @@ try {
   const dblclick = async (x, y) => { await page.mouse.move(x, y); const now = Date.now() / 1000; await Promise.all([1, 1, 2, 2].map((clickCount, i) => hand.send('Input.dispatchMouseEvent', { type: i % 2 ? 'mouseReleased' : 'mousePressed', x, y, button: 'left', clickCount, timestamp: now + i * 0.06 }))); };
   // The view is read once it has changed (or after 15 s without), not after a fixed time: a busy page answers late.
   const changed = async (test, arg) => { await page.waitForFunction(test, arg, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(400); };
+  // The action bar stands beside a model, wherever that is: a press on it would not be one on the table (as in phone-check).
+  const aside = await page.addStyleTag({ content: '#bar, #combat, #leftcol, #rolls { display: none !important; }' });
   await dblclick(spot.x, spot.y); await changed(([x, y]) => { const t = window.trenches.board.controls.target; return Math.hypot(t.x - x, t.z - y) < 0.3; }, [spot.mx, spot.my]);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
@@ -263,6 +265,7 @@ try {
   const bare = await page.evaluate(() => { const b = window.trenches.board, s = window.trenches.view.scene; for (let y = 150; y < innerHeight - 150; y += 10) for (let x = 150; x < innerWidth - 150; x += 10) { if (document.elementFromPoint(x, y)?.id !== 'view') continue; const p = b.pointAt(x, y); if (p && !p.model && p.x > 0 && p.y > 0 && p.x < s.width && p.y < s.depth && !s.terrain.some((t) => t.objective && p.x >= t.area.x0 - 1 && p.x <= t.area.x1 + 1 && p.y >= t.area.y0 - 1 && p.y <= t.area.y1 + 1)) return [x, y]; } return null; });
   if (bare) { await dblclick(...bare); await changed((d) => { const b = window.trenches.board; return b.camera.position.distanceTo(b.controls.target) > d * 1.3; }, zoomed.d); }
   const whole = await cam();
+  await aside.evaluate((e) => e.remove());
   check('a double-click on bare ground shows the whole table', !!bare && whole.d > zoomed.d * 1.3, JSON.stringify([bare, zoomed.d, whole.d]));
   const rules = await page.evaluate(async () => {
     const q = (id) => document.getElementById(id), shown = (id) => getComputedStyle(q(id)).display !== 'none', pause = (ms) => new Promise((r) => setTimeout(r, ms));
