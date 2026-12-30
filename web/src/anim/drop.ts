@@ -73,6 +73,17 @@ export function letGo(thing: Thing, scale: number, from: Lies, speed: THREE.Vect
   return { t0, from: { p: from.p.clone(), q: from.q.clone() }, mid0, rise, g, seconds, to, mid1, spin: long.lengthSq() > 0.5 ? long : V(1, 0, 0), thing, scale };
 }
 
+/** A long thing comes to lie beside the body, along it: only its middle is kept off (letGo), and the rest could go through the trunk. */
+export function alongside(d: Drop, [a, b]: [THREE.Vector3, THREE.Vector3], thick: number): Drop {
+  const way = V(b.x - a.x, 0, b.z - a.z), long = d.thing.mid.clone().applyQuaternion(d.to).setY(0);   // (from its grip to its middle)
+  if (way.lengthSq() < 1e-6 || long.lengthSq() < 1e-6) return d;
+  way.normalize(); if (way.dot(long) < 0) way.negate();   // the shorter turn
+  const turn = Math.atan2(way.x, way.z) - Math.atan2(long.x, long.z), side = V(way.z, 0, -way.x), off = V(d.mid1.x - a.x, 0, d.mid1.z - a.z).dot(side), need = thick + d.thing.reach * d.scale * 0.7;
+  d.to.premultiply(Q().setFromAxisAngle(V(0, 1, 0), turn));
+  if (Math.abs(off) < need) d.mid1.addScaledVector(side, (off < 0 ? -need : need) - off);
+  return d;
+}
+
 /** Where it is at moment t. */
 export function fallen(d: Drop, t: number): Lies {
   const s = Math.max(0, t - d.t0), p = clamp01(s / d.seconds), after = s - d.seconds;
