@@ -41,6 +41,9 @@ function grimdark(c: THREE.Color): THREE.Color {
     (s.r + (grey - s.r) * 0.45) * 0.6, (s.g + (grey - s.g) * 0.45) * 0.6, (s.b + (grey - s.b) * 0.45) * 0.6, THREE.SRGBColorSpace);
 }
 
+/** How far over the view can be leant (from straight down): low enough to look along the table, never to the ground. */
+const MAX_TILT = Math.PI * 0.42;
+
 /** How much larger than the catalogue height the figures are drawn (display only). */
 const FIGURE_SCALE = 1.3;
 
@@ -93,7 +96,8 @@ export class Board {
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 400);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
-    this.controls.maxPolarAngle = Math.PI * 0.47;
+    this.controls.maxPolarAngle = MAX_TILT;
+    this.controls.screenSpacePanning = false;   // pan along the ground, so no angle can drag the view under it
     this.stage.add(this.ambient);
     this.sun.position.set(-20, 40, 10);
     this.stage.add(this.sun, this.sun.target);
@@ -105,19 +109,24 @@ export class Board {
     overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
     window.addEventListener('resize', () => this.resize());
+    this.renderer.localClippingEnabled = true;
     this.pipeline = new Pipeline(this.renderer);
     this.look();
-    // Left drag pans, right drag turns the view; a left click acts, a right click cancels (the Godot client's controls).
-    // A finger pans like the left mouse button; two fingers pinch to zoom and turn the view.
-    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }; // two fingers zoom and pan; the view turns by Q and E, as in the Godot client
-    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }; // as the Godot client: drag to pan (Q and E turn the view)
+    // Left drag pans, right drag orbits, the wheel zooms; a left click acts, a right click that did not drag cancels.
+    // One finger pans; two fingers are read here (gestures), as a map app does: pinch, twist and tilt.
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: null };
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };
+    let dragged = false;   // moved since the press, even if it came back: a drag, not a click
     // A finger cannot hover: holding it still on terrain for half a second shows what the piece is, until the next touch.
     let hold: ReturnType<typeof setTimeout> | null = null;
     const stopHold = (): void => { if (hold) { clearTimeout(hold); hold = null; } };
+    const gesturing = this.gestures();
     canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch' && gesturing()) { stopHold(); this.onTerrain(null, 0, 0); return; }
       down = { x: e.clientX, y: e.clientY };
+      dragged = false;
       if (e.pointerType !== 'touch') return;
       this.onTerrain(null, 0, 0);
       stopHold();
@@ -128,7 +137,8 @@ export class Board {
     let lastUp = { t: -1e9, x: 0, y: 0 };
     canvas.addEventListener('pointerup', (e) => {
       stopHold();
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
+      // A finger of a two-finger gesture lifting is never a tap.
+      if ((e.pointerType === 'touch' && gesturing()) || dragged || Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) return;
       if (e.button === 2) this.onRightClick();
       else if (e.button === 0) {
         // (When it was pressed, not when a busy page got round to it.)
@@ -142,6 +152,7 @@ export class Board {
     });
     let hoverAt = '';
     canvas.addEventListener('pointermove', (e) => {
+      if (e.buttons !== 0 && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 5) dragged = true;
       if (hold && Math.hypot(e.clientX - down.x, e.clientY - down.y) >= 8) stopHold();
       if (e.pointerType === 'touch' || e.buttons !== 0) return;
       const at = this.pointAt(e.clientX, e.clientY);
@@ -153,8 +164,87 @@ export class Board {
     this.loop();
   }
 
+  /** Two fingers on the table: pinch to zoom, twist to turn, both dragged up or down to tilt; whatever is between them stays
+   *  between them. Returns whether a gesture is on, or was and a finger is still down (so no tap comes of it). */
+  private gestures(): () => boolean {
+    const fingers = new Map<number, { x: number; y: number; fromX: number; fromY: number }>();
+    let kind: 'tilt' | 'free' | null = null, held = false, twisted = 0, turning = false;
+    const pair = () => { const [a, b] = [...fingers.values()]; return { x: (a!.x + b!.x) / 2, y: (a!.y + b!.y) / 2, far: Math.hypot(b!.x - a!.x, b!.y - a!.y), angle: Math.atan2(b!.y - a!.y, b!.x - a!.x) }; };
+    const restart = (): void => { kind = null; twisted = 0; turning = false; for (const f of fingers.values()) { f.fromX = f.x; f.fromY = f.y; } };
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType !== 'touch') return;
+      if (e.isPrimary) { fingers.clear(); held = false; }
+      fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, fromX: e.clientX, fromY: e.clientY });
+      if (fingers.size > 1) { held = true; restart(); }
+    });
+    this.canvas.addEventListener('pointermove', (e) => {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      if (fingers.size !== 2 || !this.controls.enabled) { f.x = e.clientX; f.y = e.clientY; return; }
+      const was = pair();
+      f.x = e.clientX; f.y = e.clientY;
+      const now = pair();
+      if (!kind) {
+        // Read once both have moved a little, or one a lot: side by side and going the same way up or down is a tilt.
+        const [a, b] = [...fingers.values()].map((q) => ({ dx: q.x - q.fromX, dy: q.y - q.fromY, far: Math.hypot(q.x - q.fromX, q.y - q.fromY) }));
+        if (Math.min(a!.far, b!.far) < 8 && Math.max(a!.far, b!.far) < 30) return;
+        const beside = Math.abs(Math.sin(now.angle)) < 0.7, upright = [a!, b!].every((q) => Math.abs(q.dy) > 1.5 * Math.abs(q.dx));
+        kind = beside && upright && a!.dy * b!.dy > 0 ? 'tilt' : 'free';
+      }
+      if (kind === 'tilt') { this.tilt((was.y - now.y) / this.canvas.clientHeight * Math.PI * 1.5); return; }
+      // A small twist is taken for an unsteady pinch.
+      let twist = now.angle - was.angle;
+      twist -= Math.round(twist / (Math.PI * 2)) * Math.PI * 2;
+      twisted += twist;
+      turning ||= Math.abs(twisted) > 0.14;
+      this.grab(was, now, was.far > 0 && now.far > 0 ? was.far / now.far : 1, turning ? -twist : 0);
+    });
+    const lift = (e: PointerEvent): void => { if (fingers.delete(e.pointerId)) restart(); };
+    // On the window, so it is heard after the canvas's own tap handler; `held` stays until the next first finger.
+    this.canvas.addEventListener('pointercancel', lift);
+    window.addEventListener('pointerup', lift);
+    return () => held;
+  }
+
+  /** The point of the ground under a place on the page (what the camera looks at, when that is sky). */
+  private groundAt(x: number, y: number): THREE.Vector3 {
+    const rect = this.canvas.getBoundingClientRect();
+    this.camera.updateMatrixWorld();
+    this.ray.setFromCamera(new THREE.Vector2(((x - rect.left) / rect.width) * 2 - 1, -((y - rect.top) / rect.height) * 2 + 1), this.camera);
+    const hit = this.ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+    return hit && hit.distanceTo(this.camera.position) < this.camera.position.distanceTo(this.controls.target) * 3 ? hit : this.controls.target.clone();
+  }
+
+  /** Carries the ground under `from` to `to`, scaled by `by` and turned by `angle` about it. */
+  private grab(from: { x: number; y: number }, to: { x: number; y: number }, by: number, angle: number): void {
+    const t = this.controls.target, at = this.groundAt(from.x, from.y), up = new THREE.Vector3(0, 1, 0);
+    const dist = this.camera.position.distanceTo(t), k = THREE.MathUtils.clamp(dist * by, Math.min(dist, 6), Math.max(dist, 220)) / dist;
+    for (const p of [this.camera.position, t]) p.sub(at).applyAxisAngle(up, -angle).multiplyScalar(k).add(at);
+    this.camera.lookAt(t);
+    const slid = at.sub(this.groundAt(to.x, to.y));
+    slid.y = 0;
+    this.camera.position.add(slid);
+    t.add(slid);
+    this.controls.update();
+  }
+
+  /** Leans the view further over (positive) or back toward straight down, about what it looks at. */
+  private tilt(by: number): void {
+    const t = this.controls.target, off = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(t));
+    off.phi = THREE.MathUtils.clamp(off.phi + by, 0.01, this.controls.maxPolarAngle);
+    this.camera.position.setFromSpherical(off).add(t);
+    this.controls.update();
+  }
+
+  /** Spends what is left of a drag's glide, so that a view set by hand stays where it is put. */
+  private settle(): void {
+    this.controls.enableDamping = false;
+    this.controls.update();
+    this.controls.enableDamping = true;
+  }
+
   private loop(): void {
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.controls.update(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.controls.update(); this.sightStep(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   private draw(): void {
@@ -270,20 +360,14 @@ export class Board {
   /** Looks at the middle of the table without changing the camera's angle or distance. */
   centre(scene: Scene): void { this.centreAt(scene.width / 2, scene.depth / 2); }
 
-  /** Shows the whole table from where the camera is (it keeps the way it is turned and the angled or top-down choice). */
-  fit(scene: Scene): void { this.frame(scene, false); }
+  /** Angled, facing north, the whole table (the Godot client's Reset view). Fit does the same: it undoes any orbit. */
+  fit(scene: Scene): void { this.resetView(scene); }
+  resetView(scene: Scene): void { this.topDown = false; this.settle(); this.frame(scene); }
 
-  /** Angled, facing north, the whole table (the Godot client's Reset view). */
-  resetView(scene: Scene): void { this.topDown = false; this.frame(scene, true); }
-
-  private frame(scene: Scene, north: boolean): void {
+  private frame(scene: Scene): void {
     const cx = scene.width / 2, cz = scene.depth / 2;
     const reach = Math.max(scene.width, scene.depth);
-    let dx = 0, dz = 1;
-    if (!north) {
-      const ox = this.camera.position.x - this.controls.target.x, oz = this.camera.position.z - this.controls.target.z, len = Math.hypot(ox, oz);
-      if (len > 1e-3) { dx = ox / len; dz = oz / len; }
-    }
+    const dx = 0, dz = 1;
     // Stand just far enough back that the whole table is in the picture, clear of the top bar, at any window shape.
     const lean = this.topDown ? 0.01 / (reach * 1.5) : 0.9;
     const corners = [0, scene.width].flatMap((x) => [0, scene.depth].map((z) => new THREE.Vector3(x, 0, z)));
@@ -395,7 +479,8 @@ export class Board {
       pieces.forEach((t) => this.terrain(upon, t, scene));
       if (this.kit) upon.add(dressTable(this.kit, { ...scene, terrain: pieces }, theme));
     }
-    group.add(surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1) : null));
+    const land = surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1) : null);
+    group.add(land);
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
@@ -412,6 +497,7 @@ export class Board {
     await Promise.all([...scene.models.map((m) => this.model(group, scene, m, true)), ...scene.fallen.map((m) => this.model(group, scene, m, false))]);
     if (token !== this.sceneToken) return;
     if (this.high) upgrade(group);
+    this.clearSight(land);
     if (this.beast) group.add(this.beast.holder);
     this.sunOver(scene);
     this.weather.round(scene.width, scene.depth);
@@ -426,6 +512,27 @@ export class Board {
     this.animator.brinks = brinks(scene);
     this.animator.bind(this.units);
     this.mark();
+  }
+
+  // What of the land round the table stands on the camera's side of it and taller than a man is left out of the picture,
+  // so no ruin comes between the player and the table however the view is turned. (Cut: beyond the edge AND above 3".)
+  private readonly sight = [new THREE.Plane(), new THREE.Plane(new THREE.Vector3(0, -1, 0), 3)];
+  private clearSight(land: THREE.Object3D): void {
+    land.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.userData.ground) return;
+      const m = o.material as THREE.Material;
+      m.clippingPlanes = this.sight;
+      m.clipIntersection = true;
+      m.clipShadows = false;
+    });
+  }
+  private sightStep(): void {
+    if (!this.scene) return;
+    const w = this.scene.width / 2, d = this.scene.depth / 2;
+    const x = this.camera.position.x - this.controls.target.x, z = this.camera.position.z - this.controls.target.z, long = Math.hypot(x, z) || 1;
+    const nx = x / long, nz = z / long, edge = w * Math.abs(nx) + d * Math.abs(nz) + 1;
+    this.sight[0]!.normal.set(-nx, 0, -nz);
+    this.sight[0]!.constant = nx * w + nz * d + edge;
   }
 
   private beast: Dragon | null = null;
@@ -559,6 +666,9 @@ export class Board {
     if (!view) return false;
     if (!this.aim) {
       this.aim = { shooter, target, saved: { pos: this.camera.position.clone(), target: this.controls.target.clone(), maxPolar: this.controls.maxPolarAngle } };
+      this.settle();
+      this.aim.saved.pos.copy(this.camera.position);
+      this.aim.saved.target.copy(this.controls.target);
       this.controls.enabled = false;
       this.controls.maxPolarAngle = Math.PI * 0.62;
       document.body.classList.add('aiming');

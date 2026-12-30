@@ -124,7 +124,34 @@ try {
       const after = await tip();
       check(`${shape.name}: holding a finger on terrain describes it`, !early && /\S/.test(held) && /\S/.test(after), `held: ${held.slice(0, 40)}`);
     }
-    check(`${shape.name}: one finger pans and two fingers pinch and pan (touch settings)`, await page.evaluate(() => { const c = window.trenches.board.controls; return c.touches.ONE === 1 && c.touches.TWO === 2; }));
+    // Two fingers: a twist turns the view, a pinch zooms, both dragged up lean it; none of it is a tap. One finger pans.
+    const touch = await ctx.newCDPSession(page);
+    const eye = () => page.evaluate(() => { const t = window.trenches, c = t.board.controls; return { yaw: c.getAzimuthalAngle(), tilt: c.getPolarAngle(), far: c.getDistance(), x: c.target.x, z: c.target.z, chosen: t.view.selected, seen: JSON.stringify([t.view.activation, t.view.scene.models.map((q) => [q.x, q.y])]) }; });
+    const fingers = async (at, steps = 10) => {
+      const points = (k) => at(k).map(([x, y], id) => ({ x, y, id }));
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(0) });
+      for (let i = 1; i <= steps; i++) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(i / steps) });
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await page.waitForTimeout(500);
+    };
+    const mx = shape.width / 2, my = shape.height * 0.45, r = 45;
+    // The action bar stands beside a model, wherever that is: a finger on it would be a press, not a gesture on the table.
+    const aside = await page.addStyleTag({ content: '#bar, #combat, #card, #rolls { display: none !important; }' });
+    await page.click('#ic-fit'); await page.waitForTimeout(300);
+    const before = await eye();
+    await fingers((k) => { const a = k * Math.PI / 2; return [[mx - r * Math.cos(a), my - r * Math.sin(a)], [mx + r * Math.cos(a), my + r * Math.sin(a)]]; });
+    const twisted = await eye();
+    check(`${shape.name}: twisting two fingers turns the view and gives no order`, Math.abs(twisted.yaw - before.yaw) > 1.2 && twisted.chosen === before.chosen && twisted.seen === before.seen, `yaw ${before.yaw.toFixed(2)} to ${twisted.yaw.toFixed(2)}`);
+    await fingers((k) => [[mx - 40 - 50 * k, my], [mx + 40 + 50 * k, my]]);
+    const pinched = await eye();
+    check(`${shape.name}: spreading two fingers zooms in without turning`, pinched.far < twisted.far * 0.7 && Math.abs(pinched.yaw - twisted.yaw) < 0.02, `${twisted.far.toFixed(0)} to ${pinched.far.toFixed(0)}`);
+    await fingers((k) => [[mx - 60, my + 60 - 120 * k], [mx + 60, my + 60 - 120 * k]]);
+    const leant = await eye();
+    check(`${shape.name}: two fingers dragged up lean the view`, leant.tilt > pinched.tilt + 0.15 && Math.abs(leant.far - pinched.far) < 0.5 && leant.chosen === before.chosen && leant.seen === before.seen, `${pinched.tilt.toFixed(2)} to ${leant.tilt.toFixed(2)}`);
+    await fingers((k) => [[mx + 60 * k, my]]);
+    const panned = await eye();
+    check(`${shape.name}: one finger pans and turns nothing`, Math.hypot(panned.x - leant.x, panned.z - leant.z) > 0.5 && Math.abs(panned.yaw - leant.yaw) < 0.02 && panned.seen === before.seen);
+    await aside.evaluate((e) => e.remove());
     // The log can be opened and closed again by a button.
     const hasLogButton = await page.evaluate(() => !!document.getElementById('logbtn'));
     if (shape.width < 900) check(`${shape.name}: the log has its own Log button`, hasLogButton);

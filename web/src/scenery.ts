@@ -167,6 +167,9 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
     const what = pick(roll, ['stump', 'bricks_1', 'bricks_0', 'hedgehog', 'trunk', 'bones', 'slab_fallen', 'grave_wood', 'pile', 'pile', 'beam_torn']), q = b(0.9, 1.7);
     g.put(what, x, 0, z, { yaw: turn(), scale: what === 'pile' ? [q * 1.7, q * 0.45, q * 1.7] : q });
   }
+  // The south side too, for a view turned round (board.ts trims whatever stands on the camera's side of the table).
+  town(14, 's', 16, 48, [5, 14]);
+  town(14, 's', 48, 88, [7, 18]);
   const mesh = g.mesh();
   if (mesh) group.add(mesh);
   return group;
