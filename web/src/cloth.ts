@@ -80,7 +80,7 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
       const body = /Body/.test(part) && low < 0.05 && high > legs.hip[0].y + 0.1;   // the man himself
       if (body && UNSEEN.has(name)) slim(g, w, piece, legs);
       // Cloth goes round both legs; a greave, a boot or a pouch is on one.
-      const cloth = !body && !(PLATED.has(name) && /Body/.test(part)) && name !== 'reliquary-walker' && (/Robe|Coat/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
+      const cloth = !body && !(PLATED.has(name) && /Body/.test(part)) && name !== 'reliquary-walker' && (/Robe|Coat|Lappet/.test(part) || (piece.length >= 10 && Math.min(l, r) >= Math.max(3, piece.length * 0.06)));
       if (cloth) skirts.push(piece); else if (name === 'reliquary-walker' || !/Body/.test(part)) rest.push(piece);
     }
     // A stud on a strap that hangs, hangs with it.
@@ -139,8 +139,11 @@ export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first
     // A skirt with a lining is two sheets: a point of the second hangs where the nearest of the first does, so neither pokes through.
     const outer: number[] = [];
     const sheet = (n: number): THREE.Vector3 => { let best = 0.03 * 0.03, at = w.place[n]; for (const m of outer) { const d = w.place[m].distanceToSquared(w.place[n]); if (d < best) { best = d; at = w.place[m]; } } return at; };
+    // A lappet keeps its width: each row of it hangs by its middle, and what is fixed on it, a seal with its sign (the larger piece comes first), whole by its own.
+    const lappet = /Lappet/.test(`${mesh.name} ${mesh.parent?.name ?? ''}`), midOf = (points: number[]) => points.reduce((s, n) => s.add(w.place[n]), V()).divideScalar(points.length), seals: THREE.Vector3[] = [];
     for (const piece of skirts) {
-      const hung = piece.map((n) => sheet(n));
+      if (lappet && piece.length <= 24) { let mid = midOf(piece); const on = seals.find((c) => c.distanceTo(mid) < 0.035); if (on) mid = on; else seals.push(mid); const s = strips(mid); piece.forEach((n) => give(n, s)); continue; }
+      const hung = piece.map((n) => (lappet ? midOf(piece.filter((m) => Math.abs(w.place[m].y - w.place[n].y) < 0.03)).setY(w.place[n].y) : sheet(n)));
       outer.push(...piece);
       for (const [k, n] of piece.entries()) {
         if (w.place[n].y < top + 0.02) give(n, strips(hung[k]));

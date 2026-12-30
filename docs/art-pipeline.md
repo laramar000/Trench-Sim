@@ -148,6 +148,14 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
+Alchemist (2026-12-30, class B 32 mm, 15,835 triangles, drawn 1.27" to the flame's tip; not yet approved): on the owner's references, cues only: a silver
+face for a mask, a peaked red hood, bronze and blue steel plate, spiked shoulders, a lappet of scales with a column of five seals, a burning flask held up.
+Ours: the flask of glowing liquor in its cage, the flame-shaped jewel, the signs (sun, moon, drop, wheel, water; raised shapes, as paint that small is lost in
+the low-resolution pass), the little still at the small of the back, the vials. The seat colour is the hood, its tail and the skirt. In a file of its own,
+`figures_sultanate_alchemist.py` (it takes the place of the first one in `figures_sultanate.py`). `palm` and `cups` keep the flask (`Flask`) on the left palm;
+`burdened` in `loadout.ts` keeps it there while one hand can do the work (the sword waits on the belt while the pistol fires); with a shield or a weapon for both
+hands it goes, and a stoppered one hangs at the hip (`Slung`, by `shows`). A part named `Lappet` keeps its width as it swings, its seals whole (`cloth.ts`).
+
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.
 Texture sizes (2026-11-11, the owner: clean fine detail): every figure's body and every module texture is 512 px (the file-size limit in `UnitFiguresTests` is doubled to match); older text above giving 128 or 256 px is superseded.
@@ -351,7 +359,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   references, cues only: a fluted spiked helm, a mask with round glasses, a cuirass, round shoulder plates, laced tassets over a piped coat in the
   seat colour, charges, a coil of match, a satchel with a mine, curled steel toes. A trench shield is drawn as his own round one
   (`own` in `READY`, `weapons/sapper.glb`, `make_weapons.py sapper`); his shovel rides his back.
-- The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
+- The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary, the Sapper and the Alchemist (not yet approved) have figures (the last four in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
 
