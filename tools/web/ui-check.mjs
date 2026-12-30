@@ -250,8 +250,8 @@ try {
   const dblclick = async (x, y) => { await page.mouse.move(x, y); const now = Date.now() / 1000; await Promise.all([1, 1, 2, 2].map((clickCount, i) => hand.send('Input.dispatchMouseEvent', { type: i % 2 ? 'mouseReleased' : 'mousePressed', x, y, button: 'left', clickCount, timestamp: now + i * 0.06 }))); };
   // The view is read once it has changed (or after 15 s without), not after a fixed time: a busy page answers late.
   const changed = async (test, arg) => { await page.waitForFunction(test, arg, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(400); };
-  // The action bar stands beside a model, wherever that is: a press on it would not be one on the table (as in phone-check).
-  const aside = await page.addStyleTag({ content: '#bar, #combat, #leftcol, #rolls { display: none !important; }' });
+  // The action bar stands beside a model and a decision card in the middle: a press on them would not be one on the table (as in phone-check).
+  const aside = await page.addStyleTag({ content: 'body > :not(#view) { display: none !important; }' });
   await dblclick(spot.x, spot.y); await changed(([x, y]) => { const t = window.trenches.board.controls.target; return Math.hypot(t.x - x, t.z - y) < 0.3; }, [spot.mx, spot.my]);
   const centred = await cam();
   // The model is picked at 0.6 inches above its ground (Board.pointAt), so that is the point to click on a second time.
