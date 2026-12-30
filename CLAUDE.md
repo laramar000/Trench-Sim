@@ -183,6 +183,7 @@ expansions; a fan companion app is a cross-check only.
 ## Open items
 
 - Match server: fly.io refuses deploys until the owner adds a card (2026-12-26); it lacks everything after 4aefa11.
+- Player-hosted online play (page runs the Lobby, guest joins by code over WebRTC) is on a pull request against this branch; host migration is still open.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a

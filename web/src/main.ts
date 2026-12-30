@@ -11,6 +11,7 @@ import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
+import { bindHost, drainHost, hostMatch, installPeerBridge, joinMatch, leavePeer, peerError, restoreHostIfAny } from './peer/session';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -37,6 +38,8 @@ if (params.has('dev') || params.get('auto') === '1') document.body.classList.add
 async function main(): Promise<void> {
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
   const host = await loadHost(base, (text) => { status.textContent = text; });
+  bindHost(host);
+  installPeerBridge();
   status.textContent = 'Setting up the table…';
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
@@ -135,7 +138,9 @@ async function main(): Promise<void> {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
       if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); }
-      return render(parseView(await host.PlayAct(JSON.stringify(a))), a.a as string);
+      const viewNow = parseView(await host.PlayAct(JSON.stringify(a)));
+      drainHost();
+      return render(viewNow, a.a as string);
     });
     queue = next.catch(() => undefined);
     return next;
@@ -197,27 +202,44 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean }, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
-    const started = seat
-      ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
-      : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+    const peer = !o.hosted && !(seat && /^wss?:/.test(seat.server));
+    let started: string;
+    try {
+      if (peer && seat) {
+        const restored = seat.server.startsWith('peer://host') ? await restoreHostIfAny(seat) : null;
+        started = restored ? `ok\t${restored}` : (await joinMatch(seat.code, '', { matchId: seat.matchId, seat: seat.seat, token: seat.token }), `ok\t${seat.code}`);
+      } else if (peer && !o.code) {
+        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster)}`;
+      } else if (peer) {
+        started = `ok\t${await joinMatch(o.code, o.roster)}`;
+      } else {
+        started = seat
+          ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
+          : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+      }
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
     const [ok, code] = started.split('\t');
     if (ok !== 'ok') return started;
     const token = ++waitToken;
     menu.showWaiting(code);
     for (;;) {
+      drainHost();
+      if (peerError()) { const why = peerError(); leavePeer(); await host.OnlineLeave(); return why; }
       const status = JSON.parse(host.OnlineStatus() || '{}') as { started?: boolean; connection?: string; text?: string };
       if (token !== waitToken) return null;
       if (status.started) break;
-      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); return status.text ?? 'The connection was lost.'; }
+      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); leavePeer(); return status.text ?? 'The connection was lost.'; }
       await new Promise((r) => setTimeout(r, 600));
     }
     await enterMatch(code);
     return null;
   };
-  const leaveOnline = (): void => { waitToken++; online = false; void host.OnlineLeave(); };
+  const leaveOnline = (): void => { waitToken++; online = false; leavePeer(); void host.OnlineLeave(); };
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;

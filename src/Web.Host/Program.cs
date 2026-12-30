@@ -1,9 +1,11 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Text;
+using Match.Client;
 using Match.Protocol;
 using Match.Server;
 using Client.Core;
 using Rules.Core.Dice;
+using Rules.Core.State;
 
 // The in-page match host (web pivot, docs/web.md): the server's Lobby running inside the page, with no sockets.
 // The page writes the content files into the WebAssembly file system under /content (AppContext.BaseDirectory),
@@ -318,6 +320,122 @@ public static partial class Host
             await game.DisposeAsync();
         }
     }
+
+    // Player-hosted match: the host's page runs the Lobby. "ok<TAB>code" or the problem in words.
+    [JSExport]
+    public static async Task<string> PeerHostStart(string scenario, string map, string roster)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            _game = await WebGame.StartPeerHostAsync(scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    [JSExport]
+    public static async Task<string> PeerHostRestore(string journal, int seed, int rolls, string code, string matchId, string seat, string token)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            _game = await WebGame.RestorePeerHostAsync(journal, seed, rolls, "peer://host", code, matchId, seat, token);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    [JSExport]
+    public static async Task<string> PeerGuestStart(string roster, string code)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            _game = await WebGame.StartPeerGuestAsync(roster, code.Length == 0 ? null : code, saved: null);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    [JSExport]
+    public static async Task<string> PeerGuestRejoin(string code, string matchId, string seat, string token)
+    {
+        try
+        {
+            if (_game is { IsOnline: true } old)
+            {
+                _game = null;
+                await old.DisposeAsync();
+            }
+            var saved = new SavedSeat("peer://guest", code, matchId, Enum.Parse<Seat>(seat), token);
+            _game = await WebGame.StartPeerGuestAsync("", code, saved);
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    [JSExport]
+    public static void PeerUseSeed(int seed, int rolls) => _game?.UseDice(seed, rolls);
+
+    [JSExport]
+    public static string PeerGuestReceive(string json) => _game?.GuestReceive(json) ?? "";
+
+    [JSExport]
+    public static string PeerDrainGuest() => _game?.DrainGuest() ?? "";
+
+    [JSExport]
+    public static string PeerGuestGone() => _game?.GuestGone() ?? "";
+
+    [JSExport]
+    public static string PeerTick() => _game?.PeerTick() ?? "";
+
+    [JSExport]
+    public static string PeerSnapshot() => _game?.PeerSnapshot() ?? "";
+
+    [JSExport]
+    public static void PeerDeliver(string json) => ChannelSocket.Deliver(json);
+
+    [JSExport]
+    public static void PeerClosed() => ChannelSocket.RemoteClose();
+
+    [JSExport]
+    public static string FairHash(string seedHex) => FairDice.HashSeed(Convert.FromHexString(seedHex));
+
+    [JSExport]
+    public static bool FairCheck(string hash, string seedHex) => FairDice.CommitMatches(hash, Convert.FromHexString(seedHex));
+
+    [JSExport]
+    public static int FairSeed(string hostHex, string guestHex) =>
+        FairDice.CombinedSeed(Convert.FromHexString(hostHex), Convert.FromHexString(guestHex));
 
     // Checks a saved roster for a match before the menu offers it: "ok<TAB>what it plays without" or "no<TAB>why".
     [JSExport]

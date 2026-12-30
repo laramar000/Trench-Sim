@@ -16,6 +16,18 @@ export interface Host {
   OnlineRejoin(url: string, server: string, code: string, matchId: string, seat: string, token: string): Promise<string>;
   OnlineStatus(): string;
   OnlineLeave(): Promise<void>;
+  PeerHostStart(scenario: string, map: string, roster: string): Promise<string>;
+  PeerHostRestore(journal: string, seed: number, rolls: number, code: string, matchId: string, seat: string, token: string): Promise<string>;
+  PeerGuestStart(roster: string, code: string): Promise<string>;
+  PeerGuestRejoin(code: string, matchId: string, seat: string, token: string): Promise<string>;
+  PeerUseSeed(seed: number, rolls: number): void;
+  PeerGuestReceive(json: string): string;
+  PeerDrainGuest(): string;
+  PeerGuestGone(): string;
+  PeerTick(): string;
+  PeerSnapshot(): string;
+  PeerDeliver(json: string): void;
+  PeerClosed(): void;
   RagdollFall(model: string, joints: number[], ground: number, pushX: number, pushY: number, pushZ: number, height: number, hit: number, down: boolean): string;
   MenuInfo(): string;
   RandomMap(scenario: string): string;

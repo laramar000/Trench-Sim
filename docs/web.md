@@ -108,6 +108,16 @@ text and wasm. Try it: `node scripts/serve.mjs release` then open http://localho
 v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
 unsigned local records. It is published to GitHub Pages by `.github/workflows/web-pages.yml` (see "Hosting"), online play included.
 
+## Player-hosted online play
+
+The default Online path needs no match server of ours. One player's page runs the real `Lobby` (`PeerPageServer`); the other joins with the match code over a WebRTC data channel that carries the existing protocol JSON. Signalling tries PeerJS's public cloud, then public Nostr relays; copy-and-paste of the offer and answer is the fallback that needs no service. STUN is public only (`stun.l.google.com`); an optional TURN URL can be kept in `trenches.turn`, with no default secret. If a direct link cannot be made, the page says so and suggests copy-and-paste or another network.
+
+The host journals the match under `/peer/live` and the page copies that journal, the dice seed and the roll count to IndexedDB after every command. A reload of the host restores the journal and waits for both seats to rejoin with their saved tokens. Dice use commit-reveal (`Match.Protocol/FairDice`): each side hashes a 32-byte seed, then reveals it; the combined seed drives `CountingSeededDice`. The guest still checks every event hash. A phone that tries to host is warned that locking the screen can freeze the match.
+
+The hosted WebSocket server remains available with `?dev` and a server address. Check: `node tools/web/peer-fair-check.mjs` and `node tools/web/peer-check.mjs <publish-dir>`.
+
+Host migration (the guest becoming host if the host is gone) is not in this pass: the guest keeps the event log, and a later change can replay it.
+
 ## Online play (P8)
 
 The page can play one seat of a match on a hosted match server, using the same client logic as the desktop game

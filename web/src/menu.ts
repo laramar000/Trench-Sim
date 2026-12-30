@@ -27,6 +27,8 @@ const gameName = (label: string): string => named(label).replace(/ · guns and b
 // The published page cannot reach a server on the player's own computer: offer the hosted one instead.
 const HOSTED = 'wss://trenches-match.fly.dev/match';
 const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
+// ?dev with a server address keeps the old hosted-server path (the online check uses it). Everyone else hosts in the page.
+const hostedServer = (): boolean => dev() && /^wss?:\/\//.test(onlineChoices().url.trim());
 
 // The screens before a match (P4): main menu, Play (against whom, scenario, map, a roster or the practice warband for each
 // seat; online, hosting and joining too), Campaign, Rosters and Settings. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
@@ -36,7 +38,7 @@ export interface StartRequest {
   // Online (P8): one seat on a hosted server. An empty code hosts a match; a code joins it.
   // The open campaign's next match: the engine knows its scenario, map and forces.
   campaign?: boolean;
-  online?: { url: string; roster: string; code: string; rejoin?: boolean };
+  online?: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean };
 }
 
 // Developer's tools show only with ?dev or ?auto=1 (main.ts marks the page).
@@ -245,11 +247,14 @@ export class Menu {
         <div class="grid">${Menu.b('Copy code', 'copy-code', '', 'primary')}${Menu.b('Copy invite message', 'copy-invite')}${Menu.b('Cancel', 'online-cancel')}</div><p class="small" data-id="copy-note">${esc(this.copyNote)}</p></div>${note}`;
     }
     const scenario = this.scenario();
+    const phone = window.matchMedia('(pointer: coarse)').matches ? `<p class="small" data-id="phone-host">A phone may freeze this match if the screen locks. A computer is a better host.</p>` : '';
+    const hosted = dev() ? `<p class="small">Developer: a server address uses the hosted match server instead of this page.</p>` : '';
     return `${seat ? `<div class="saved"><span data-id="online-saved">Your last match: seat ${esc(seat.seat === 'One' ? 'A' : 'B')}, code ${esc(seat.code)}.</span>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'primary')}${Menu.b('Forget it', 'forget-saved')}</div>` : ''}
-      ${address}${this.warband('You play', 'oroster', mine.roster)}
+      ${address}${hosted}${this.warband('You play', 'oroster', mine.roster)}
       <div class="field join"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false">${Menu.b('Join', 'join', '', 'primary')}</div>
       ${note}
       <h3>Host</h3>
+      ${phone}
       <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${Menu.b('Host a match', 'host', '', 'big primary')}</div><div>${this.mapField(scenario, false)}</div></div>`;
   }
 
@@ -262,7 +267,7 @@ export class Menu {
     this.draw();
     const problem = await this.start({
       scenario: this.scenario().id, map: choices.map, rosterOne: '', rosterTwo: '',
-      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
+      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim(), hosted: hostedServer() },
     });
     if (problem) { this.onlineNote = problem; this.waiting = null; this.draw(); }
   }
