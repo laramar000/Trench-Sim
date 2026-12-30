@@ -89,6 +89,25 @@ try {
       const t = await screenOf(mine.x + (mine.x < 18 ? 3 : -3), mine.y); await page.mouse.move(t.x, t.y); await page.waitForTimeout(250);
       v = await view();
       check('the Move preview shows a legal path', v.mode === 'Move' && v.preview && v.preview.legal, JSON.stringify(v.preview && v.preview.legal));
+      // The view orbits on a right drag (and the choice stays); a right click that does not drag cancels; F squares it again.
+      const angle = () => page.evaluate(() => { const b = window.trenches.board, c = b.controls; return { yaw: c.getAzimuthalAngle(), tilt: c.getPolarAngle(), max: c.maxPolarAngle, up: b.camera.position.y, floor: c.target.y }; });
+      const rightDrag = async (dx, dy) => { await page.mouse.move(700, 400); await page.mouse.down({ button: 'right' }); await page.mouse.move(700 + dx, 400 + dy, { steps: 8 }); await page.mouse.up({ button: 'right' }); await page.evaluate(() => window.trenches.board.settle()); await page.waitForTimeout(300); };
+      const start = await angle();
+      await rightDrag(400, 0);
+      const turned = await angle();
+      v = await view();
+      check('a right drag orbits the view and keeps the choice', Math.abs(Math.sin((turned.yaw - start.yaw) / 2)) > 0.7 && v.mode === 'Move', `yaw ${start.yaw.toFixed(2)} to ${turned.yaw.toFixed(2)}, mode ${v.mode}`);
+      await rightDrag(0, -700);
+      const low = await angle();
+      check('leant as far as it goes, the view stays above the ground', low.tilt <= low.max + 1e-3 && low.up > 1 && Math.abs(low.floor) < 1e-6, JSON.stringify(low));
+      await page.mouse.click(700, 400, { button: 'right' }); await page.waitForTimeout(400);
+      v = await view(); const kept = await angle();
+      check('a right click without a drag cancels and does not turn the view', v.mode === 'None' && Math.abs(kept.yaw - low.yaw) < 0.02, `mode ${v.mode}`);
+      await page.keyboard.press('f'); await page.waitForTimeout(300);
+      const square = await angle();
+      check('Fit puts the view back to its first angle', Math.abs(square.yaw) < 1e-3 && Math.abs(square.tilt - start.tilt) < 0.02, JSON.stringify(square));
+      await page.keyboard.press('m'); await page.waitForTimeout(300);
+      await page.mouse.move(t.x + 8, t.y); await page.mouse.move(t.x, t.y); await page.waitForTimeout(400);
       await page.mouse.click(t.x, t.y);
       for (let i = 0; i < 60; i++) { await page.waitForTimeout(250); v = await view(); if (v.activation) break; }
       check('the click sends the move and the activation starts', /Move/.test(v.activation ?? '') , v.activation);

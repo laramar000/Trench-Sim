@@ -244,6 +244,8 @@ embedded with nearest sampling.
 - Pauldrons are curved plates down the posed upper arm (`arm_plates()`, from over the shoulder's top, fitted to the body
   under them), never squashed spheres at fixed points: those read as cushions and float off a raised arm.
 - Budget and texture sizes of its class; nodes named as in section 5.
+- Before showing the owner: render from the reference picture's angle and compare silhouettes side by side; then have a
+  fresh agent, given only the renders (no brief, no prompt), say what the figure is and what looks wrong.
 - PSX shader (`client/shaders/psx_figure.gdshader`) tested in the game with the new figure, before it is shown for approval: `TRENCH_DEV=deploy,psx godot --path client -- --ui-check dev --out <dir> --scenario ranged` (check `psx-shader` passes; look at `psx-close`, `psx-mid`, `psx-far` for texture warp, wobble and colour steps).
 - When editing the PSX shader itself (animation audit item T5, 2026-11-22): the client sets and reads some of its uniforms
   by name, so they must stay, with these defaults: `albedo_tex` and `albedo_colour` (set by `Visuals` for every figure),
