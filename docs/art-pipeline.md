@@ -148,13 +148,16 @@ skirted coat, tall boots with steel shins. The seat colour is his cap and sash. 
 place of the first one in `figures_sultanate.py`). `own` in `loadout.ts` draws his plain sword as the sabre and his plain shield as a round one of
 his own (`weapons/round-shield.glb`, `make_weapons.py janissary`). His mail is painted in large links, so that the low-resolution pass keeps it.
 
-Alchemist (2026-12-30, class B 32 mm, 15,835 triangles, drawn 1.27" to the flame's tip; not yet approved): on the owner's references, cues only: a silver
+Alchemist (2026-12-30, class B 32 mm, 15,595 triangles, drawn 1.27" to the flame's tip; not yet approved): on the owner's references, cues only: a silver
 face for a mask, a peaked red hood, bronze and blue steel plate, spiked shoulders, a lappet of scales with a column of five seals, a burning flask held up.
 Ours: the flask of glowing liquor in its cage, the flame-shaped jewel, the signs (sun, moon, drop, wheel, water; raised shapes, as paint that small is lost in
-the low-resolution pass), the little still at the small of the back, the vials. The seat colour is the hood, its tail and the skirt. In a file of its own,
+the low-resolution pass), the copper boiler at the back with its round window, its pipe collared to the breastplate's side, two vials. Gold is kept for the hood, shoulders, breast and
+hems; the belt, legs and lappet are edged in dark bronze, or they blur from above. The seat colour is the hood, its tail and the skirt. In a file of its own,
 `figures_sultanate_alchemist.py` (it takes the place of the first one in `figures_sultanate.py`). `palm` and `cups` keep the flask (`Flask`) on the left palm;
 `burdened` in `loadout.ts` keeps it there while one hand can do the work (the sword waits on the belt while the pistol fires); with a shield or a weapon for both
-hands it goes, and a stoppered one hangs at the hip (`Slung`, by `shows`). A part named `Lappet` keeps its width as it swings, its seals whole (`cloth.ts`).
+hands it goes, and a stoppered one hangs at the hip (`Slung`, by `shows`). His sword is his own broad sabre (`weapons_alchemist.py`,
+`make_weapons.py alchemist`); he turns side-on to fire (`stances`), falls on his boiler (`pack`), and his sword comes to lie along him, not through him (`alongside`
+in `drop.ts`). A part named `Lappet` keeps its width as it swings, its seals whole (`cloth.ts`).
 
 Detail pass (2026-11-10): Mechanized Heavy Infantry 4,402 triangles with a 512 px body texture (class C, inside the file
 size limit) and 256 px modules; Combat Medic 1,459 (short split tunic and apron instead of the greatcoat); Holy Warrior 2,662.

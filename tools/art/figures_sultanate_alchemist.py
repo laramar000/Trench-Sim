@@ -4,7 +4,7 @@
 #
 # On the owner's references, cues only: a silver face for a mask, a red hood, spiked shoulders, bronze plate, a column of seals down the front, a
 # burning flask held up. This project's own: the peaked hood, the flame-shaped jewel at the brow, the glass flask of glowing liquor in its cage, the
-# five signs (sun, moon, drop, wheel, waves), the little still at the small of the back with its coiled pipe, the vials at the left hip.
+# five signs (sun, moon, drop, wheel, waves), the copper boiler at the back with its round window and its pipe, the vials at the left hip.
 # The seat colour is the hood, the skirt and the shoulder cloth. The flask is a part of its own ("Flask"), with the fingers round it, so that the page
 # can take it away when that hand holds something (`palm` in web/src/anim/loadout.ts).
 def al_man(sk, hand, head):   # weight on the right leg, the left ahead; the right arm hangs, the left forearm is raised, its palm up
@@ -38,10 +38,10 @@ def alchemist():
     TEX_SIZES = {"Body": 512, "Chest": 1024, "Helmet": 768, "Coat": 256, "Lappet": 640, "Slung": 256, "Hip": 512, "Back": 512, "Flask": 384, "density": 360}
     V_ = Vector; Z = V_((0, 0, 1)); cs, sn_, rad_ = math.cos, math.sin, math.radians; hb = lambda: bpy.data.objects["human"]; TAU = 2 * math.pi
     hx = lambda h: V_(tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)))
-    SGC.update({k: hx(h) for k, h in dict(bron="7c5530", brond="3c2715", bronl="ae8048", gold="ac8038", goldd="5c3d18", goldl="dcb866", blue="35495a", blued="1a2731", bluel="587084", silv="b9c0c4", silvd="6b737a", silvl="f2f5f4",
+    SGC.update({k: hx(h) for k, h in dict(bron="7c5530", brond="3c2715", bronl="ae8048", gold="ac8038", goldd="5c3d18", copp="8e4a2a", coppd="4a2314", coppl="cf7f4c", goldl="dcb866", trim="5e4424", trimd="33230f", triml="7d5e33", blue="35495a", blued="1a2731", bluel="587084", silv="b9c0c4", silvd="6b737a", silvl="f2f5f4",
         pewt="8b9196", pewtd="34393e", pewtl="c9cfd2", slat="2c3238", slatd="171b20", slatl="48525b", lea="5c3a22", lead="331f12", leal="85592f", glas="35584e", glasd="1a2f2b", glasl="9cc7b4", vgr="3fae5a", vam="e08a24", vvi="8b4fc0").items()})
     bz, bl = sp_steel("bron", wear=0.12), sp_steel("blue", wear=0.15)
-    br = sgm(bz, "9c6c36"); st = sgm(bl, "425868"); gd = sgm(sp_flat("gold", 0.3), "c08e34"); sv = sgm(sp_flat("silv", 0.45, -0.2), "b9c0c4"); lea = sgm(sp_flat("lea"), "5c3a22"); ink = sgm(s_ink, "1c1a17"); slt = sgm(sp_flat("slat"), "2c3238")
+    br = sgm(bz, "9c6c36"); st = sgm(bl, "425868"); gd = sgm(sp_flat("gold", 0.3), "c08e34"); tr = sgm(sp_flat("trim", 0.2), "5e4424"); sv = sgm(sp_flat("silv", 0.45, -0.2), "b9c0c4"); lea = sgm(sp_flat("lea"), "5c3a22"); ink = sgm(s_ink, "1c1a17"); slt = sgm(sp_flat("slat"), "2c3238")
     sk = sgm(sg_body(sp_flat("slat"), sp_flat("slat"), sp_flat("slat"), sp_flat("slat"), bz, bz, sp_flat("slat")), "2c3238"); al_man(sk, br, ink)
     toes = {}
     for s, x in (("L", 1), ("R", -1)):
@@ -59,23 +59,22 @@ def alchemist():
         prof = [(0.03, 0.062), (0.07, 0.06), (0.16, 0.076), (0.25, 0.086), (L - 0.055, 0.076)]
         sp_out(g_turn(a0, k, prof, st, b, 12, fr, caps=(False, False), sharp=80), (a0, d))
         sp_out(g_turn(a0, k, [(t, r + 0.011) for t, r in prof], br, b, 6, fr, arc=(-64, 64), sharp=80, thick=0.008), (a0, d))
-        for t, r in (prof[0], prof[-1]): rail(ringp(a0 + d * t, u1, u2, r + 0.013, 12), 0.0095, gd, b, True)
-        for q in (-64, 64): rail([a0 + d * t + (u1 * sn_(rad_(q)) + u2 * cs(rad_(q))) * (r + 0.012) for t, r in prof], 0.008, gd, b)
+        for t, r in (prof[0], prof[-1]): rail(ringp(a0 + d * t, u1, u2, r + 0.013, 12), 0.0095, tr, b, True)
+        for q in (-64, 64): rail([a0 + d * t + (u1 * sn_(rad_(q)) + u2 * cs(rad_(q))) * (r + 0.012) for t, r in prof], 0.008, tr, b)
         kn = f"upperleg.{s}+lowerleg.{s}"; c = k + fr * 0.046   # the knee: a fluted cup, a round wing at its outer side
-        g_turn(c, c + fr, [(-0.03, 0.088), (0.012, 0.082), (0.036, 0.052), (0.05, 0.01)], br, kn, 10, Z); rail(ringp(c - fr * 0.012, g_frame(c, c + fr, Z)[1], g_frame(c, c + fr, Z)[2], 0.088, 12), 0.0095, gd, kn, True)
+        g_turn(c, c + fr, [(-0.03, 0.088), (0.012, 0.082), (0.036, 0.052), (0.05, 0.01)], br, kn, 10, Z); rail(ringp(c - fr * 0.012, g_frame(c, c + fr, Z)[1], g_frame(c, c + fr, Z)[2], 0.088, 12), 0.0095, tr, kn, True)
         o_ = V_((x, 0.12, 0)).normalized(); w = k + o_ * 0.074; g_turn(w, w + o_, [(-0.012, 0.062), (0.006, 0.058), (0.012, 0.03), (0.024, 0.006)], br, kn, 9, Z)
         t0 = h.lerp(k, 0.34); dt, t1, t2 = g_frame(t0, k, V_((0.3 * x, -1, 0)).normalized()); LT = (k - t0).length; bt = f"upperleg.{s}"
         tp = [(0.0, 0.108), (LT * 0.4, 0.104), (LT * 0.8, 0.09)]; sp_out(g_turn(t0, k, tp, br, bt, 8, V_((0.3 * x, -1, 0)).normalized(), arc=(-86, 86), sharp=80, thick=0.009), (t0, dt))
         E = [t0 + dt * tp[0][0] + (t1 * sn_(q) + t2 * cs(q)) * (tp[0][1] + 0.002) for q in (rad_(-86 + 172 * i / 8) for i in range(9))]; F_ = [t0 + dt * tp[2][0] + (t1 * sn_(q) + t2 * cs(q)) * (tp[2][1] + 0.002) for q in (rad_(-86 + 172 * i / 8) for i in range(9))]
-        rail(E, 0.009, gd, bt); rail(F_, 0.009, gd, bt)
-        for v in (0.16, 0.36): rail([t0 + dt * (LT * (v + dv)) + (t1 * sn_(q) + t2 * cs(q)) * (0.113 - 0.012 * v) for q, dv in ((-0.8, 0), (-0.4, 0.1), (0, 0.24), (0.4, 0.1), (0.8, 0))], 0.0085, gd, bt)   # two chevrons
+        rail(E, 0.009, tr, bt); rail(F_, 0.009, tr, bt)
         a_, fd, ln = toes[s]; sd = Z.cross(fd); g = V_((a_.x, a_.y, 0)); rings = []
         for t, z, w_, h_, tilt in ((-0.052, 0.045, 0.05, 0.05, 0), (0.0, 0.05, 0.056, 0.055, 0), (ln - 0.07, 0.036, 0.057, 0.04, 0), (ln - 0.01, 0.03, 0.045, 0.031, 0.1), (ln + 0.022, 0.034, 0.03, 0.024, 0.5), (ln + 0.042, 0.055, 0.019, 0.017, 1.0), (ln + 0.04, 0.08, 0.012, 0.011, 1.6), (ln + 0.024, 0.092, 0.005, 0.005, 2.5)):
             c = g + fd * t + Z * z; up = Z * cs(tilt) - fd * sn_(tilt); rings.append([c + sd * cs(q) * w_ + up * sn_(q) * h_ for q in (TAU * i / 8 for i in range(8))])
         for r_ in rings[:4]:
             for p in r_: p.z = max(p.z, 0.001)
         g_loft(rings, br, b, caps=(True, True), sharp=60)
-        for i, t in ((2, 0), (3, 0)): rail([p + V_((0, 0, 0.002)) for p in rings[i] if p.z > 0.004], 0.007, gd, b)
+        for i, t in ((2, 0), (3, 0)): rail([p + V_((0, 0, 0.002)) for p in rings[i] if p.z > 0.004], 0.007, tr, b)
 
     # ================ the skirt: open over the left leg, braided ================
     module("Coat"); y_ = sg_mid(1.0).y
@@ -85,19 +84,19 @@ def alchemist():
     sc_w, sc_h = 0.044, 0.044
     def scales(p, n, ao):
         row = math.floor(p.z / sc_h); u = (p.x / sc_w + 0.5 * (row % 2)) % 1.0 - 0.5; v = p.z / sc_h - row; low = 0.30 * (1 - math.sqrt(max(0.0, 1 - (2 * u) ** 2)))   # each scale round at its foot
-        if v < low + 0.16 or abs(u) > 0.46: return SGC["brond"] * 0.62
-        return sl("bronl" if v < low + 0.42 else "bron", p, n, 1.0, metal=True)
+        if v < low + 0.16 or abs(u) > 0.46: return SGC["brond"] * 0.8
+        return sl("trim" if v < low + 0.42 else "trimd", p, n, 1.0)
     module("Lappet"); LX = -0.012; lap = sg_panel(sgm(scales, "9c6c36"), [1.02, 0.94, 0.85, 0.76, 0.67, 0.58, 0.49, 0.4, 0.31, 0.24], (0.098, 0.112), 0.016, [coat], cols=6, wave=0.0, sweep=0.0)
     for v in lap.data.vertices: v.co.x += LX
     lap.data.update(); bpy.context.view_layer.update(); nl = 7; P0 = [lap.matrix_world @ v.co for v in lap.data.vertices]
     def on_lap(z, x):   # a point on the lappet's front, and the way out of it
         dg = bpy.context.evaluated_depsgraph_get(); ev = lap.evaluated_get(dg); ok, at, nr, _ = ev.ray_cast(V_((x, -1.4, z)), V_((0, 1, 0))); return (at, (nr if nr.y < 0 else -nr)) if ok else (V_((x, -0.2, z)), V_((0, -1, 0)))
-    rail([p + V_((-0.004, -0.003, 0)) for p in P0[0::nl]] + [p + V_((0, -0.003, -0.004)) for p in P0[-nl:]][1:-1] + [p + V_((0.004, -0.003, 0)) for p in P0[nl - 1::nl]][::-1], 0.0115, gd)
+    rail([p + V_((-0.004, -0.003, 0)) for p in P0[0::nl]] + [p + V_((0, -0.003, -0.004)) for p in P0[-nl:]][1:-1] + [p + V_((0.004, -0.003, 0)) for p in P0[nl - 1::nl]][::-1], 0.0125, tr)
     signs = {}
     def seal_paint(p, n, ao):   # a pewter seal: a bright edge, a dark field for its raised sign
         i = min(signs, key=lambda k: (signs[k][0] - p).length); c, d = signs[i]; ux = Z.cross(d).normalized(); uz = d.cross(ux); u, v = (p - c).dot(ux) / 0.071, (p - c).dot(uz) / 0.071; h = math.hypot(u, v)
         if h > 0.98 or n.dot(d) < 0.35: return sl("pewtd", p, n, ao)
-        if h > 0.78: return sl("goldl" if v > -0.2 else "gold", p, n, 1.0)
+        if h > 0.78: return sl("trim", p, n, 1.0)
         return sl("pewtd", p, n, 1.0)
     sm = sgm(seal_paint, "8b9196"); SZ = (0.915, 0.765, 0.615, 0.465, 0.325)
     for i, z in enumerate(SZ):   # (each of fewer than 25 points, so that it hangs whole with the lappet)
@@ -116,7 +115,7 @@ def alchemist():
         else:
             for v0 in (0.32, 0.0, -0.32): w_ = math.sqrt(0.52 - v0 * v0); us_ = [-w_ + 2 * w_ * k / 6 for k in range(7)]; strip([(u, v0 + 0.1 + (0.09 if k % 2 else -0.05), 0.006) for k, u in enumerate(us_)], [(u, v0 - 0.08 + (0.09 if k % 2 else -0.05), 0.006) for k, u in enumerate(us_)])
     for i in range(4):   # the links between them
-        a, b_ = signs[i][0] - Z * 0.066, signs[i + 1][0] + Z * 0.066; m = (a + b_) / 2 - signs[i][1] * 0.006; g_box(m, (0.03, 0.02, (a - b_).length + 0.016), gd, None, bevel=0.004)
+        a, b_ = signs[i][0] - Z * 0.066, signs[i + 1][0] + Z * 0.066; m = (a + b_) / 2 - signs[i][1] * 0.006; g_box(m, (0.03, 0.02, (a - b_).length + 0.016), tr, None, bevel=0.004)
     # the braid down the skirt's edges and round its foot
     module("Coat"); pts = al_edge(coat, 0.05); print("BRAID", len(pts)); pts = [p + V_((p.x, p.y - y_, 0)).normalized() * 0.008 - Z * (0.004 if p.z < 0.24 else 0) for p in pts]; rail(pts, 0.0145, gd)
     for o in (coat, lap):   # their tops are the hips'; below that the page hangs them
@@ -145,26 +144,26 @@ def alchemist():
     for i, (z0, z1, o0, o1) in enumerate(((1.105, 1.165, 0.034, 0.026), (1.062, 1.12, 0.038, 0.028), (1.02, 1.078, 0.042, 0.03))):   # three lames, each lapping the one under it, pointed at the front
         dip = lambda a: 0.024 * max(0.0, cs(a)) ** 6; r0, r1 = sg_ring(z0, 24, o0), sg_ring(z1, 24, o1)
         for j, q in enumerate(r0): q.z -= dip(TAU * j / 24)
-        sp_out(g_loft([r0, r1], st if i % 2 else br, "chest" if i < 2 else "pelvis", caps=(False, False), sharp=80), (sg_mid(z0), Z)); rail(r0, 0.009, gd, "chest" if i < 2 else "pelvis", True)
+        sp_out(g_loft([r0, r1], st if i % 2 else br, "chest" if i < 2 else "pelvis", caps=(False, False), sharp=80), (sg_mid(z0), Z)); rail(r0, 0.009, tr, "chest" if i < 2 else "pelvis", True)
     # the throat: three rings of bronze, and the darkness inside the hood
     nk = NECK.copy(); nz = [(1.405, 0.112), (1.45, 0.094), (1.45, 0.1), (1.488, 0.086), (1.488, 0.092), (1.53, 0.08), (1.60, 0.075)]
     g_loft([[V_((r * sn_(q), nk.y - 0.014 - 0.9 * r * cs(q) - (z - 1.405) * 0.12, z)) for q in (TAU * i / 14 for i in range(14))] for z, r in nz], br, "chest", caps=(False, False), sharp=50)
-    for z, r in ((1.412, 0.113), (1.45, 0.101), (1.488, 0.093)): rail([V_((r * sn_(q), nk.y - 0.014 - 0.9 * r * cs(q) - (z - 1.405) * 0.12, z)) for q in (TAU * i / 14 for i in range(14))], 0.0075, gd, "chest", True)
+    for z, r in ((1.412, 0.113), (1.45, 0.101), (1.488, 0.093)): rail([V_((r * sn_(q), nk.y - 0.014 - 0.9 * r * cs(q) - (z - 1.405) * 0.12, z)) for q in (TAU * i / 14 for i in range(14))], 0.0075, tr, "chest", True)
 
     # ================ arms ================
     for s, x in (("L", 1), ("R", -1)):
         sh, e, w = JOINTS[f"upperarm01.{s}"], JOINTS[f"lowerarm01.{s}"], JOINTS[f"wrist.{s}"]; ua, la = f"upperarm.{s}", f"lowerarm.{s}"; d = (e - sh).normalized(); big = 1.0 if s == "L" else 1.1
-        sp_out(g_turn(sh, e, [(0.04, 0.07), (0.14, 0.072), (0.235, 0.062)], st, ua, 12, caps=(False, False), sharp=80), (sh, d)); _, a1, a2 = g_frame(sh, e); rail(ringp(sh + d * 0.232, a1, a2, 0.063, 12), 0.0095, gd, ua, True)
+        sp_out(g_turn(sh, e, [(0.04, 0.07), (0.14, 0.072), (0.235, 0.062)], st, ua, 12, caps=(False, False), sharp=80), (sh, d)); _, a1, a2 = g_frame(sh, e); rail(ringp(sh + d * 0.232, a1, a2, 0.063, 12), 0.0095, tr, ua, True)
         fd, sd, f = g_frame(e, w); LA = (w - e).length; vp = [(0.035, 0.064 * big), (0.09, 0.069 * big), (LA * 0.62, 0.062 * big), (LA * 0.8, 0.054 * big), (LA + 0.012, 0.066 * big)]
         sp_out(g_turn(e, w, vp, br, la, 12, caps=(False, False), sharp=60, thick=0.006), (e, fd))
-        for t, r in (vp[0], vp[3], vp[4]): rail(ringp(e + fd * t, sd, f, r + 0.003, 12), 0.0095, gd, la, True)
+        for t, r in (vp[0], vp[3], vp[4]): rail(ringp(e + fd * t, sd, f, r + 0.003, 12), 0.0095, tr, la, True)
         out = V_((x, 0.45, -0.1)); out = (out - fd * out.dot(fd)).normalized()   # the elbow's cup, its spike
-        c = e + out * 0.03; g_turn(c, c + out, [(-0.022, 0.072), (0.02, 0.064), (0.042, 0.036), (0.05, 0.008)], br, la, 9, fd); rail(ringp(c - out * 0.008, *g_frame(c, c + out, fd)[1:], 0.073, 12), 0.0085, gd, la, True); spike(c + out * 0.046, out, 0.016, 0.05, gd, la)
+        c = e + out * 0.03; g_turn(c, c + out, [(-0.022, 0.072), (0.02, 0.064), (0.042, 0.036), (0.05, 0.008)], br, la, 9, fd); rail(ringp(c - out * 0.008, *g_frame(c, c + out, fd)[1:], 0.073, 12), 0.0085, tr, la, True); spike(c + out * 0.046, out, 0.016, 0.05, tr, la)
         # the back of the hand: a plate over the fist with studs (three spikes on the right, the fighting one)
         F, dd = FISTS[s]; o2 = V_((x, -0.25, 0.1)) if s == "R" else V_((0.6, 0.9, -0.5)); o2 = (o2 - dd * o2.dot(dd)).normalized(); sd2 = dd.cross(o2).normalized()
-        g = [[F + dd * t + (o2 * cs(q) + sd2 * sn_(q)) * r for q in (rad_(v) for v in (-78, -40, 0, 40, 78))] for t, r in ((-0.045, 0.054), (0.0, 0.056), (0.038, 0.05))]; g_loft(g, br, la, closed=False, thick=0.008, sharp=70); rail(g[-1], 0.008, gd, la)
+        g = [[F + dd * t + (o2 * cs(q) + sd2 * sn_(q)) * r for q in (rad_(v) for v in (-78, -40, 0, 40, 78))] for t, r in ((-0.045, 0.054), (0.0, 0.056), (0.038, 0.05))]; g_loft(g, br, la, closed=False, thick=0.008, sharp=70); rail(g[-1], 0.008, tr, la)
         if s == "R":
-            for v in (-42, 0, 42): q = rad_(v); u_ = o2 * cs(q) + sd2 * sn_(q); spike(F + dd * 0.012 + u_ * 0.054, u_, 0.014, 0.042, gd, la)
+            for v in (-42, 0, 42): q = rad_(v); u_ = o2 * cs(q) + sd2 * sn_(q); spike(F + dd * 0.012 + u_ * 0.054, u_, 0.014, 0.042, tr, la)
 
     # ================ shoulders: a round crown, two lames, three spikes ================
     module("Chest")
@@ -185,7 +184,7 @@ def alchemist():
     module("Hip"); sg_shell([(0.965, 0.034), (0.975, 0.052), (1.02, 0.052), (1.03, 0.036)], lea, "pelvis", 22); skirts = [coat, lap]
     def belt_at(a, out=0.056, z=0.998): return sg_front(z, a, out)
     c, d = belt_at(-3, 0.05); g_box(c + d * 0.004, (0.1, 0.02, 0.05), gd, "pelvis", (Z.cross(d).normalized(), d, Z), 0.008)
-    for a in (-48, 78):   # shield-shaped tassets: bronze, a blue field, a raised stem
+    for a in (-48, 78):   # shield-shaped tassets: bronze, a plain blue field
         A = rad_(a); d = V_((sn_(A), -cs(A), 0)); sd = V_((cs(A), sn_(A), 0)); c0 = sg_mid(1.0); big = 1.0 if a < 0 else 0.84; rows = []; K = 1.7
         zz = [0.99, 0.90, 0.80, 0.71, 0.645]; ww = [0.105, 0.122, 0.118, 0.082, 0.02]; zz = [0.99 - (0.99 - z) * big for z in zz]; ww = [w_ * big for w_ in ww]; far = []
         for z, w_ in zip(zz, ww):
@@ -197,26 +196,27 @@ def alchemist():
         P_ = lambda i, u_, o=0.0: V_((c0.x, c0.y, zz[i])) + sd * (u_ * ww[i]) + d * (far[i] + o - K * (u_ * ww[i]) ** 2); us = (-1, -0.5, 0, 0.5, 1); b = f"pelvis+upperleg.{'R' if a < 0 else 'L'}"
         def tass(p, n, ao, c0=c0, d=d, sd=sd, zz=zz, ww=ww): u_ = abs((p - c0).dot(sd)); w_ = np.interp(-p.z, [-z for z in zz], ww); return bl(p, n, ao) if u_ < w_ - 0.032 and p.z < zz[0] - 0.05 * 1 and p.z > zz[-1] + 0.04 else bz(p, n, ao)
         g_mesh([P_(i, u_) for i in range(5) for u_ in us], [(j * 5 + i, j * 5 + i + 1, j * 5 + i + 6, j * 5 + i + 5) for j in range(4) for i in range(4)], sgm(tass, "9c6c36"), b, 80, thick=0.009)
-        rail([P_(i, -1, 0.003) for i in range(5)] + [P_(i, 1, 0.003) for i in range(4, -1, -1)] + [P_(0, 0, 0.003)], 0.0115, gd, b, True)
-        rail([P_(i, 0, 0.006) for i in range(1, 5)], 0.009, gd, b)
-        for x in (1, -1): rail([P_(3, 0, 0.006), P_(2, 0.30 * x, 0.007), P_(1, 0.56 * x, 0.006), P_(1, 0.25 * x, 0.008) + Z * 0.02], [0.008, 0.009, 0.008, 0.005], gd, b)
+        rail([P_(i, -1, 0.003) for i in range(5)] + [P_(i, 1, 0.003) for i in range(4, -1, -1)] + [P_(0, 0, 0.003)], 0.0115, tr, b, True)
         for u_ in (-0.6, 0.6): rail([belt_at(a + 26 * u_ * big, 0.056)[0], P_(0, u_, 0.012), P_(0, u_, 0.012) - Z * 0.03], 0.012, lea, "pelvis")
     def vial_paint(k): return sgm(lambda p, n, ao: sl(k, p, n, 1.0) if n.dot(PSX_LIGHT) < 0.75 else sl("silvl", p, n, 1.0), "3fae5a")
-    for a, k in ((26, "vgr"), (40, "vam"), (54, "vvi")):   # three stoppered vials in loops at the left front
+    for a, k in ((30, "vgr"), (51, "vvi")):   # two stoppered vials in loops at the left front
         SGC[k + "d"] = SGC[k] * 0.55; c, d = sg_front(0.92, a, 0.03, skirts); t = belt_at(a, 0.058)[0]; ax = (t - V_((c.x, c.y, 0.90))).normalized(); q = V_((c.x, c.y, 0.88)) + d * 0.012
-        g_turn(q, q + Z, [(0, 0.012), (0.01, 0.024), (0.06, 0.024), (0.076, 0.013)], vial_paint(k), "pelvis", 7, d); g_turn(q + Z * 0.074, q + Z, [(0, 0.016), (0.022, 0.016)], gd, "pelvis", 6, d); rail([q + Z * 0.09, t + d * 0.004], 0.0085, lea, "pelvis")
+        g_turn(q, q + Z, [(-0.022, 0.018), (-0.008, 0.034), (0.052, 0.034), (0.076, 0.015)], vial_paint(k), "pelvis", 7, d); g_turn(q + Z * 0.074, q + Z, [(0, 0.018), (0.022, 0.018)], lea, "pelvis", 6, d); rail([q + Z * 0.09, t + d * 0.004], 0.0085, lea, "pelvis")
 
-    # ================ behind: a little still on its bracket, its pipe coiled and led round to the right hip ================
-    module("Back"); bpy.context.view_layer.update(); p, d = sg_front(1.075, 180, 0.0, [cu, coat]); y0 = max(p.y, sg_front(1.13, 180, 0.0, [cu])[0].y); c = V_((0, y0 + 0.068, 1.07)); X = V_((1, 0, 0)); cop = sgm(sp_steel("bron", wear=0.4), "9c6c36")
-    g_turn(c - X * 0.135, c + X, [(0, 0.03), (0.012, 0.055), (0.04, 0.066), (0.23, 0.066), (0.258, 0.055), (0.27, 0.03)], cop, "pelvis", 12, Z, sharp=60)
-    for x in (-0.085, 0.0, 0.085): rail(ringp(c + X * x, V_((0, 1, 0)), Z, 0.0675, 12), 0.0105, gd, "pelvis", True)
-    for x in (-0.05, 0.05): g_box(V_((x, y0 + 0.012, 1.02)), (0.03, 0.05, 0.11), lea, "pelvis", bevel=0.005)
-    e0 = c + V_((0.045, 0.02, 0.058)); g_turn(e0, e0 + Z, [(0, 0.024), (0.03, 0.02), (0.036, 0.03), (0.048, 0.03), (0.052, 0.012)], gd, "pelvis", 8)   # its cap
-    e0 = c + V_((-0.05, 0.068, 0.0)); g_turn(e0 - V_((0, 0.008, 0)), e0 + V_((0, 1, 0)), [(0, 0.032), (0.014, 0.03), (0.018, 0.022)], gd, "pelvis", 9, Z); g_turn(e0 + V_((0, 0.006, 0)), e0 + V_((0, 1, 0)), [(0, 0.021), (0.008, 0.018), (0.012, 0.004)], gem, "pelvis", 7, Z)   # a window on its fire
+    # ================ behind: a copper boiler standing at the back, a round window on its fire, its pipe led round to the breastplate's side ================
+    module("Back"); bpy.context.view_layer.update(); X = V_((1, 0, 0)); Y = V_((0, 1, 0)); cop = sgm(sp_flat("copp", 0.6), "9a5230"); R_ = 0.128
+    y0 = max(sg_front(z, 180, 0.0, [cu, coat])[0].y for z in (1.03, 1.1, 1.2, 1.3)); c = V_((0, y0 + R_ + 0.004, 0.99))
+    g_turn(c, c + Z, [(0, 0.04), (0.012, 0.095), (0.05, R_), (0.235, R_), (0.29, 0.104), (0.325, 0.062), (0.335, 0.04)], cop, "chest", 14, Y, sharp=50)
+    for t in (0.055, 0.232): rail(ringp(c + Z * t, X, Y, R_ + 0.002, 14), 0.0125, tr, "chest", True)
+    g_turn(c + Z * 0.33, c + Z, [(0, 0.04), (0.012, 0.04), (0.016, 0.054), (0.036, 0.054), (0.044, 0.02)], tr, "chest", 8, Y)   # its cap
+    for x in (-0.075, 0.075): g_box(V_((x, y0 + 0.028, 1.13)), (0.04, 0.12, 0.17), lea, "chest", bevel=0.006)   # what it is strapped by
+    w = c + Z * 0.144 + Y * (R_ - 0.012); g_turn(w, w + Y, [(0, 0.082), (0.026, 0.078), (0.032, 0.060)], gd, "chest", 12, Z); g_turn(w + Y * 0.018, w + Y, [(0, 0.062), (0.010, 0.060), (0.020, 0.036), (0.024, 0.004)], sgm(lambda p, n, ao: (*hx("ffb834" if (p - w).dot(Z) < -0.012 + 0.02 * _nzs.noise(p * 30) else "f8700c"), 1.0), "ff8a14"), "chest", 12, Z)
+    for x in (-0.026, 0.026): rail([w + Y * 0.045 + X * x + Z * z for z in (-0.066, 0.0, 0.066)], 0.0085, tr, "chest")   # its bars
     hose = sgm(lambda p, n, ao: sl("slatd" if ((p.x * 0.7 + p.y * 0.9 + p.z) / 0.03) % 1.0 < 0.4 else tone("slat", n), p, n, ao), "2c3238")
-    q0 = c - X * 0.13; far_ = sg_front(0.80, -118, 0.04, skirts)[0]; mid_ = sg_front(0.86, -146, 0.04, skirts)[0]; en = sg_front(0.985, -92, 0.062)[0]; up2 = sg_front(0.86, -96, 0.05, skirts)[0]
-    rail(g_curve([q0, q0 - X * 0.045 - Z * 0.01, V_((min(mid_.x, q0.x - 0.05), mid_.y + 0.02, 0.93)), V_((mid_.x - 0.02, mid_.y, 0.82)), V_((far_.x, far_.y, 0.765)), V_((up2.x, up2.y, 0.84)), en], 3), 0.0185, hose, "pelvis", sides=6)
-    g_turn(q0 + X * 0.004, q0 - X, [(0, 0.03), (0.022, 0.028)], gd, "pelvis", 8, Z); g_box(en, (0.05, 0.05, 0.045), gd, "pelvis", bevel=0.01)
+    q0 = c - X * (R_ - 0.006) + Z * 0.085; en = _cast([cu], V_((-1.0, sg_mid(1.2).y + 0.03, 1.205)), X, 0.0); en = en if en is not None else V_((-0.2, 0.0, 1.205)); od = V_((-1, 0.25, 0)).normalized()
+    a0, a1 = q0 - X * 0.03, en + od * 0.034
+    rail(g_curve([q0, a0, a0 + V_((-0.055, 0.0, -0.045)), V_(((a0.x + a1.x) / 2 - 0.052, (a0.y + a1.y) / 2 + 0.02, 1.005)), a1 + V_((-0.026, 0.02, -0.075)), a1, en + od * 0.004], 3), 0.021, hose, "chest", sides=6)
+    for p_, d_ in ((q0 + X * 0.012, -X), (en - od * 0.012, od)): g_turn(p_, p_ + d_, [(0, 0.044), (0.022, 0.044), (0.026, 0.033), (0.046, 0.033)], gd, "chest", 8, Z)   # a collar at each end
 
     # ================ the head: the silver face, the peaked hood ================
     module("Helmet"); US = [0.112, 0.09, 0.068, 0.05, 0.034, 0.02, 0.006, -0.01, -0.028, -0.046, -0.060, -0.073, -0.086, -0.102, -0.118]; NB = 14; g = []
@@ -243,7 +243,7 @@ def alchemist():
     NH = 20; ROW = [(0.176, 0.012, 0.098, 60), (0.168, 0.055, 0.056, 40), (0.140, 0.092, 0.022, 42), (0.095, 0.118, 0.002, 47), (0.035, 0.129, -0.006, 50), (-0.035, 0.129, -0.008, 52), (-0.10, 0.126, -0.008, 52), (-0.155, 0.138, -0.010, 48), (-0.20, 0.160, -0.016, 44)]; G = []
     for j, (u, r, fc, gap) in enumerate(ROW): G.append([H(r * sn_(q) * (1 + 0.03 * (j > 3) * sn_(q * 6 + j * 0.5)), u, fc + r * 1.12 * cs(q)) for q in (rad_(gap + (360 - 2 * gap) * i / NH) for i in range(NH + 1))])
     g_loft(G, "accentcloth", "head", closed=False, thick=0.012, sharp=80); rail([r[0] for r in G][::-1] + [r[-1] for r in G], 0.0125, gd, "head"); rail(G[-1], 0.0125, gd, "head")
-    module("Body"); bpy.context.view_layer.update(); n = 10; T = []   # its tail: down the back plate to a point over the still
+    module("Body"); bpy.context.view_layer.update(); n = 10; T = []   # its tail: down the back plate, behind the boiler
     for j, z in enumerate((1.455, 1.40, 1.34, 1.27, 1.205)):
         w_ = (0.125, 0.14, 0.125, 0.085, 0.012)[j]; row = []
         for i in range(n + 1):

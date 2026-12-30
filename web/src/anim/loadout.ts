@@ -16,7 +16,7 @@ const KIT = new Map<string, Class>([
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
   ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
-  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone', 'gavel-of-justice'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
+  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'broad-sabre', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone', 'gavel-of-justice'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
   ...list('polearm', 'polearm', 'barbed-spear'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
   ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan', 'bitten-shield', 'studded-shield', 'round-shield'),
@@ -34,7 +34,7 @@ const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'grea
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'mercy-blade' ? 'sister' : model === 'barbed-spear' ? 'observer' : model === 'gavel-of-justice' ? 'gavel' : model === 'bitten-shield' ? 'yuzbasi' : model === 'studded-shield' ? 'sapper' : model === 'round-shield' ? 'round-shield' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'mercy-blade' ? 'sister' : model === 'barbed-spear' ? 'observer' : model === 'gavel-of-justice' ? 'gavel' : model === 'bitten-shield' ? 'yuzbasi' : model === 'studded-shield' ? 'sapper' : model === 'round-shield' ? 'round-shield' : model === 'broad-sabre' ? 'alchemist' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
@@ -65,7 +65,7 @@ const READY: Record<string, Ready> = {
     shows: (part, h) => { const busy = !!h.held[0] || !!h.carriage.two; return /Familiar/.test(part) ? !busy : /Perched/.test(part) ? busy : /Slung/.test(part) ? h.held[0] !== 'bitten-shield' : true; } },
   'units/sapper.glb': { own: { 'trench-shield': 'studded-shield' } },
   'units/janissary.glb': { own: { 'sword-axe': 'kilij', 'trench-shield': 'round-shield' } },   // (a sabre and a round shield for the plain ones)
-  'units/alchemist.glb': { burdened: true, palm: /Flask/, cups: { at: [0.3, -0.1, 0.5], way: [0, 1, 0], still: true },
+  'units/alchemist.glb': { burdened: true, small: 1.35, own: { 'sword-axe': 'broad-sabre' }, stances: { pistol: { chest: [2, 34, 0], head: [2, -32, 0] } }, palm: /Flask/, cups: { at: [0.3, -0.1, 0.5], way: [0, 1, 0], still: true },
     // (The burning flask is on the left palm while that hand is free; else another, stoppered, hangs at the hip.)
     shows: (part, h) => !/Slung/.test(part) || !!h.held[0] || !!h.carriage.two },
   // The practice warbands
