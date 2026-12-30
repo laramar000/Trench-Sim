@@ -175,8 +175,7 @@ expansions; a fan companion app is a cross-check only.
   and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
   back to the old one") and the Sapper. Sultanate figures done: Azeb, Yuzbasi, Janissary, Sapper (the owner: start them without asking again).
   Still to do: Sultanate Assassin, Lion of Jabir, Jabirean Alchemist, Brazen Bull, Wind Amasser, Yeniceri Agha (builders in `figures_sultanate.py`).
-- The page's look (the owner chose it, 2026-12-30): a holy war poster, ink blocks and torn paper (`docs/web.md`, "The look"). No how-to-play, no Credits
-  screen (`web/licences.txt` instead), one roster builder, Online inside Play; developer's things only with `?dev`.
+- The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
@@ -196,6 +195,5 @@ expansions; a fan companion app is a cross-check only.
 - Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 - Not checked on a real GPU, phone or Windows.
-
 Only the owner can: add a card at fly.io so the match server stays up; replace any keys or tokens pasted into chat; look
 at tonight's work (the rebuilt figures included) on their PC and phone; say when `m7-client` should catch up.
