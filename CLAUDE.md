@@ -191,7 +191,7 @@ expansions; a fan companion app is a cross-check only.
   accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
   are not modelled (the Court's and the Sultanate's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
-- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate's other six (above), and some mercenaries.
+- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate's others (above), and some mercenaries.
 - Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.

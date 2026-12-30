@@ -56,6 +56,7 @@
     "unit:Brazen Bull": { "file": "units/brazen-bull.glb", "height": 1.98 },
     "unit:Janissary": { "file": "units/janissary.glb", "height": 1.47 },
     "unit:Alchemical Lion": { "file": "units/alchemical-lion.glb", "height": 1.62 },
+    "unit:Assassin": { "file": "units/assassin.glb", "height": 1.12 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },

@@ -14,6 +14,8 @@ export const STYLES = {
   pilgrims: { ...usual, breath: 1.15, stoop: 4, chin: 6, habits: ['bow', 'roll'] },
   // Poised: the weight on one hip, the chin up.
   sultanate: { ...usual, breath: 0.85, stoop: -3, chin: -4, shift: 1.35, restless: 0.8, habits: ['scan', 'flex'] },
+  // On the hunt: low, the chin up, hardly breathing (the Sultanate's Assassin).
+  stalking: { ...usual, breath: 0.7, lean: 4, stoop: 2, chin: -5, restless: 0.8, habits: ['scan', 'peer'] },
   // Never at rest: hunched, the head thrust out, starting at nothing.
   heretics: { ...usual, breath: 1.35, sway: 1.1, stoop: 6, chin: -5, restless: 1.6, habits: ['twitch', 'peer'] },
   // Slack, swaying to something nobody else hears.

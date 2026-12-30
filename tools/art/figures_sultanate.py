@@ -223,10 +223,10 @@ def g_ball(c, r, m, bone=None, scale=(1, 1, 1), seg=10, rings=6):
 
 # ---- the man ----
 def sg_man(shape="averagemuscle-averageweight", stance=0, tris=900, dress=None, head=None, hand=None, bulk=0.0, arms_out=0.0, lean=0.03):
-    # at ease, the arms a little out and bent, empty hands. stance: 0 square, 1 the left foot ahead, 2 braced wide, 3 crouching a little
+    # at ease, the arms a little out and bent, empty hands. stance: 0 square, 1 the left foot ahead, 2 braced wide, 3 crouching a little, 4 a long stealthy stride, 5 low and ready to spring
     def pose(r):
         human.aim(r, "spine03", P(0, -lean, 1.4))
-        L, R_, dr = [((0.13, -0.06, 10), (-0.13, 0.03, 16), 0.0), ((0.12, -0.17, 6), (-0.13, 0.13, 26), 0.012), ((0.2, -0.1, 14), (-0.2, 0.08, 24), 0.012), ((0.15, -0.2, 8), (-0.16, 0.17, 30), 0.05)][stance]
+        L, R_, dr = [((0.13, -0.06, 10), (-0.13, 0.03, 16), 0.0), ((0.12, -0.17, 6), (-0.13, 0.13, 26), 0.012), ((0.2, -0.1, 14), (-0.2, 0.08, 24), 0.012), ((0.15, -0.2, 8), (-0.16, 0.17, 30), 0.05), ((0.115, -0.25, 4), (-0.15, 0.20, 30), 0.012), ((0.150, -0.27, 8), (-0.155, 0.20, 34), 0.085)][stance]
         legs(r, L=L, R=R_, drop=dr)
         for s, x in (("L", 1), ("R", -1)): human.reach(r, s, P((0.33 + arms_out) * x, 0.0, 1.12), P((0.29 + arms_out) * x, -0.2, 0.98))
     d = dress or {}
@@ -746,13 +746,12 @@ def sg_mantle(mt="accentcloth", low=0.0, edge=None, back=1.0):   # a short mantl
     if edge: g_bead(rs[-1], 0.007, edge, "chest", closed=True)
     bpy.context.view_layer.update(); return o
 
-def assassin(master=False):
-    # Assassin (class A, 32 mm): a lean shadow in a deep hood, dark cloth over the mouth, a mantle of the seat colour on the
-    # shoulders, a split-tailed coat, forearms and shins bound; a harness of throwing knives. Low, one foot ahead. The Master
-    # wears a smooth gilt mask, a longer cloak of the seat colour over the left shoulder and gilt bracers.
+def master_assassin():
+    # Master Assassin (class A, 32 mm): a lean shadow in a deep hood behind a smooth gilt mask, a mantle of the seat colour, forearms
+    # and shins bound, gilt bracers, a harness of throwing knives, a long cloak of the seat colour over the left shoulder.
     global BODY_BUDGET, PAINT, TEX_SIZES; BODY_BUDGET = 1300; PAINT = sg_paint; TEX_SIZES = {"Body": 1024, "Chest": 512, "Helmet": 512}
-    dk, tr = ("plum", "gilt") if master else ("black", "madder")
-    hide = sgm(s_hide(), "4a3222"); br = sgm(s_metal("gilt" if master else "brass", wear=0.3), "7a6533"); st = sgm(s_metal("dsteel"), "3a3d42"); fc = sgm(s_face, "cfc4b0"); wr = s_wrap("linen" if master else "sand", 0.03)
+    dk, tr = "plum", "gilt"
+    hide = sgm(s_hide(), "4a3222"); br = sgm(s_metal("gilt", wear=0.3), "7a6533"); st = sgm(s_metal("dsteel"), "3a3d42"); fc = sgm(s_face, "cfc4b0"); wr = s_wrap("linen", 0.03)
     def fore(p, n, ao): return wr(p, n, ao) if psx_arm(p)[1] > 1.12 else s_wool(dk)(p, n, ao)
     sk = sgm(sg_body(s_wool(dk), fore, s_wool(dk), wr, s_hide(), None, s_wool(dk)), "26262b")
     sg_man("averagemuscle-minweight", 3, 1300, {k: sk for k in ("foot", "shin", "thigh", "torso", "hand")}, fc, hide, lean=0.14)
@@ -767,15 +766,13 @@ def assassin(master=False):
     module("Body"); sg_sash("accentcloth", 0.955, 1.05, 0.03, 2, [c1]); module("Hip")
     sg_hipbag(-80, 0.93, (0.075, 0.04, 0.09), hide, hide, off=0.04); sg_hipbag(150, 0.94, (0.09, 0.05, 0.07), hide, hide, off=0.045)
     module("Greave")
-    for s in ("L", "R"): sg_bracer(s, br if master else hide, br, 0.32, 0.9, 0.05, 0.044, bone=f"lowerarm.{s}")
+    for s in ("L", "R"): sg_bracer(s, br, br, 0.32, 0.9, 0.05, 0.044, bone=f"lowerarm.{s}")
     module("Helmet"); hd = sgm(s_wool(dk, folds=1), "26262b"); sg_hood(H, hd)
-    if master:
-        def slit(p): a, u, f = H.of(p); return abs(u - 0.012 - 0.2 * abs(a)) < 0.009 and 0.014 < abs(a) < 0.062 and f > 0.03
-        b_ = s_metal("gilt", wear=0.15); mk = sgm(lambda p, n, ao: SGC["ink"] if slit(p) or (abs(H.of(p)[0]) < 0.002 and H.of(p)[1] < -0.03) else b_(p, n, ao), "9a7a32")
-        H.turn([(0.085, 0.09), (0.05, 0.097), (0.0, 0.099), (-0.04, 0.096), (-0.08, 0.082), (-0.115, 0.055)], mk, 12, 1.08, arc=(-78, 78), thick=0.007, cap=False)
-    else: H.turn([(-0.008, 0.093), (-0.04, 0.1), (-0.08, 0.094), (-0.12, 0.086), (-0.16, 0.09)], sgm(s_wool("madder", folds=1), "5c3024"), 16, 1.12, cap=False)
+    def slit(p): a, u, f = H.of(p); return abs(u - 0.012 - 0.2 * abs(a)) < 0.009 and 0.014 < abs(a) < 0.062 and f > 0.03
+    b_ = s_metal("gilt", wear=0.15); mk = sgm(lambda p, n, ao: SGC["ink"] if slit(p) or (abs(H.of(p)[0]) < 0.002 and H.of(p)[1] < -0.03) else b_(p, n, ao), "9a7a32")
+    H.turn([(0.085, 0.09), (0.05, 0.097), (0.0, 0.099), (-0.04, 0.096), (-0.08, 0.082), (-0.115, 0.055)], mk, 12, 1.08, arc=(-78, 78), thick=0.007, cap=False)
     module("Chest")
-    if master: sg_cape("accentcloth", 1.42, 0.5, 0.17, 0.22, 0.026, 4, [c1], br, side=0.0, rag=0.05)
+    sg_cape("accentcloth", 1.42, 0.5, 0.17, 0.22, 0.026, 4, [c1], br, side=0.0, rag=0.05)
     sg_mantle()
     module("Body")
 
@@ -1174,7 +1171,7 @@ def brazen_bull():
     g_mesh(vs, [(j * (nx + 1) + i, j * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i + 1, (j + 1) * (nx + 1) + i) for j in range(nz) for i in range(nx)], "accentcloth", "chest", 80, thick=0.012)
     module("Body")
 
-FIG_SULTANATE = {"azeb": azeb, "sapper": sapper, "janissary": janissary, "yuzbasi": yuzbasi, "alchemist": alchemist, "assassin": assassin, "master-assassin": lambda: assassin(True), "dervish": dervish,
+FIG_SULTANATE = {"azeb": azeb, "sapper": sapper, "janissary": janissary, "yuzbasi": yuzbasi, "alchemist": alchemist, "master-assassin": master_assassin, "dervish": dervish,
                  "mamluk-faris": mamluk_faris, "faris": lambda: mamluk_faris(True), "silahdar": silahdar,
                  "homunculus": homunculus, "combat-biologist": combat_biologist, "alchemical-lion": alchemical_lion, "brazen-bull": brazen_bull}
 RAGDOLL |= set(FIG_SULTANATE)
