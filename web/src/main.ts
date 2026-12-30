@@ -1,6 +1,5 @@
 import { beyond } from './oval';
 import { Board } from './board';
-import { firstVisitGuide } from './guide';
 import { Menu, type StartRequest } from './menu';
 import { Overlay } from './overlay';
 import { Errors } from './errors';
@@ -31,6 +30,9 @@ const base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
 const COMPUTER_PACE: Record<string, number> = { full: 700, fast: 300, off: 500 };
 const status = document.getElementById('status')!;
 const params = new URLSearchParams(location.search);
+
+// Developer's tools (auto-play, the developer screen, the server's address, the rules in this build) show only with ?dev or ?auto=1.
+if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
 
 async function main(): Promise<void> {
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
@@ -225,7 +227,7 @@ async function main(): Promise<void> {
     rolls.reset(); errors.reset();
     menu.show(back);
   };
-  // The corner icons, connection icon, unit tab, Menu, key sheet and scenario card (as in the Godot client).
+  // The corner icons, connection icon, unit card, Menu, key sheet and scenario card.
   chrome = new Chrome({
     host, board, sounds, view: () => view, online: () => online, versus: () => versus,
     act: (a) => { void act(a); },
@@ -259,7 +261,9 @@ async function main(): Promise<void> {
     if (!anchor || barEl.style.display === 'none') { clearAnchor(); return; }
     const head = board.project(anchor.x, anchor.standing + 2.1, anchor.y), feet = board.project(anchor.x, anchor.standing, anchor.y);
     if (!head || !feet) { clearAnchor(); return; }
-    const width = window.innerWidth;
+    // An open drawer (log, Menu) at the side leaves the table the rest of the window.
+    const side = document.querySelector<HTMLElement>('body.logopen #log, body.menuopen #menupanel')?.getBoundingClientRect().left ?? 0;
+    const width = side > 320 ? side : window.innerWidth;
     const place = (el: HTMLElement, wantTop: number, left: number): void => {
       el.classList.add('anchored');
       el.style.bottom = 'auto';
@@ -267,8 +271,8 @@ async function main(): Promise<void> {
       el.style.top = `${Math.max(8, Math.min(window.innerHeight - el.offsetHeight - 8, wantTop))}px`;
     };
     const w = barEl.offsetWidth, h = barEl.offsetHeight;
-    let top = head.y - h - 10;
-    if (top < 54) top = feet.y + 18; // no room above: just under the model's feet
+    let top = head.y - h - 18;
+    if (top < 76) top = feet.y + 18; // no room above: just under the model's feet
     const left = head.x - w / 2;
     place(barEl, top, left);
     if (combatEl.style.display !== 'none' && combatEl.innerHTML) {
@@ -320,8 +324,6 @@ async function main(): Promise<void> {
     wakeLock = null;
   };
   autoBox.addEventListener('change', () => { if (autoBox.checked) void autoLoop(); });
-  // Auto-play is a developer's tool: its box shows only with ?dev or ?auto=1.
-  if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
   if (params.get('auto') === '1') { autoBox.checked = true; void autoLoop(); }
 
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
@@ -383,7 +385,6 @@ async function main(): Promise<void> {
     if (problem) throw new Error(problem);
   } else {
     menu.show('home');
-    firstVisitGuide();
   }
   status.classList.add('done');
 }

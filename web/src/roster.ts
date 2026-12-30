@@ -1,22 +1,22 @@
-import { portrait } from './portraits';
+import { nicheSvg } from './skin/halftone';
 import type { RosterView } from './types';
 
-// The roster builder screen. Normal: hiring, the warband as figure cards in the middle three fifths, the chosen
-// fighter's kit. Compact: one column of rows, the chosen fighter's kit opening under it. The rules stay in the engine.
+// The roster builder screen: hiring, the warband as figure cards in the middle three fifths, the chosen fighter's kit.
+// The rules stay in the engine.
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const short = (cost: string): string => cost.replace(/ ducats$/, '');
 
-export interface RosterScreenState { view: RosterView; saved: string[]; note: string; compact: boolean; hiring: boolean; open: Set<string> }
+export interface RosterScreenState { view: RosterView; saved: string[]; note: string; open: Set<string> }
 
 // The kit sections, in the order they are listed. A category not named here goes under Special.
 export const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
 
-export function rosterHtml({ view: r, saved, note, compact, hiring, open }: RosterScreenState): string {
+export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): string {
   const options = (list: { id: string; name: string }[], on: string) => list.map((o) => `<option value="${esc(o.id)}" ${o.id === on ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
   const money = /(\d+) of (\d+) ducats/.exec(r.total);
   const spent = money ? Math.min(100, (100 * Number(money[1])) / Math.max(1, Number(money[2]))) : 0;
   const problems = [...r.check, ...r.match];
-  const header = `<header><button data-do="go-home" class="back" title="Back">←</button>
+  const header = `<header><button data-do="go-home" class="back">Back</button>
     <input data-field="name" value="${esc(r.name)}" maxlength="60" aria-label="Warband name">
     <select data-field="faction" aria-label="Faction">${options(r.factions, r.factionId)}</select>
     <select data-field="variant" aria-label="List">${options(r.variants, r.variantId)}</select>
@@ -46,25 +46,12 @@ export function rosterHtml({ view: r, saved, note, compact, hiring, open }: Rost
   const files = saved.length ? `<h4>Saved</h4>${saved.map((n) => `<div class="saved"><button class="line" data-do="load" data-name="${esc(n)}"><span>${esc(n)}</span></button><button class="x" data-do="delete" data-name="${esc(n)}" title="Delete">×</button></div>`).join('')}` : '';
   const rules = r.rules.length ? `<details><summary>List rules</summary>${r.rules.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '';
 
-  if (compact) {
-    const rows = r.models.map((m) => `<div class="fighter ${m.selected ? 'open' : ''}"><div class="saved"><button class="who" data-do="select" data-index="${m.index}"><b>${esc(m.unit)}</b><span>${carried(m)}</span><em>${esc(short(m.cost))}</em></button>${remove(m.index)}</div>${m.selected ? `${abilities(m)}<div class="chips">${kit}</div>` : ''}</div>`).join('');
-    return `<div class="rb compact">${header}<main><section class="hero">${rows}
-      <button data-do="hire" class="primary hire">${hiring ? '− Close' : '+ Add a fighter'}</button>${hiring ? `<div class="chips">${recruit}</div>` : ''}
-      ${notes}${rules}${files}</section></main></div>`;
-  }
-  const cards = r.models.map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}"><img data-unit="${esc(m.unit)}" data-arms="${esc(m.arms.join(' '))}" alt=""><b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
+  const cards = r.models.map((m) => `<div class="card ${m.selected ? 'on' : ''}"><button data-do="select" data-index="${m.index}">${nicheSvg(m.unit, m.arms)}<b>${esc(m.unit)}</b><small>${carried(m)}</small><em>${esc(short(m.cost))}</em></button>${abilities(m)}${remove(m.index)}</div>`).join('');
   return `<div class="rb">${header}<main>
     <section><h4>Recruit</h4>${recruit}${rules}${files}</section>
-    <section class="hero">${notes}<div class="cards">${cards}</div></section>
+    <section class="hero-col">${notes}<div class="cards">${cards}</div></section>
     <section>${r.selected < 0 ? '' : `<h4>${esc(r.models[r.selected]?.unit)}</h4>${kit}`}</section>
   </main></div>`;
-}
-
-// Pictures arrive after the page is drawn; each is made once.
-export function fillPortraits(root: HTMLElement): void {
-  root.querySelectorAll<HTMLImageElement>('img[data-unit]').forEach((img) => {
-    void portrait(img.dataset.unit!, (img.dataset.arms ?? '').split(' ').filter(Boolean)).then((url) => { if (url) img.src = url; });
-  });
 }
 
 // One floating box for every [data-tip] on the page: shown while the pointer or the keyboard focus is on it.

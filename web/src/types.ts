@@ -26,7 +26,7 @@ export interface Scene {
 // The match screen (Client.Core PlayScreen, serialised by Web.Host): everything a screen shows, and nothing decided here.
 export interface BarItem { index: number; kind: string; label: string; tip: string; enabled: boolean; key: string | null; on: boolean }
 export interface CombatItem { index: number; label: string; key: string; enabled: boolean; why: string | null; targets: number }
-export interface Hint { index: number; label: string; decision: boolean }
+export interface Hint { index: number; label: string; decision: boolean; onTable: boolean }
 export interface PathPoint { x: number; y: number; inches: number; height: number }
 export interface Preview {
   kind: string; model: string; target: string | null; legal: boolean; headline: string; tag: string; refusal: string | null;
@@ -63,7 +63,7 @@ export interface PlayView {
 // The menu's data and the roster builder's view (P4): Client.Core's MenuInfo and RosterPage as JSON.
 export interface MenuInfo {
   scenarios: { id: string; label: string; maps: { id: string; name: string }[] }[];
-  credits: { heading: string; text: string }[];
+  notice: string;
   defaultMap: string;
   version: string;
   /** Models a side in the whole practice warband. */

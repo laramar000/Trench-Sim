@@ -3,23 +3,30 @@ import type { Host } from './host';
 import { clean } from './ui';
 import type { KeySheetData, PlayView, RulesGapsData, ScenarioCardData } from './types';
 import { watchTips } from './roster';
+import { fillPosters, nicheSvg } from './skin/halftone';
 import { highContrast, interfaceScale, setHighContrast, setHighGraphics, setInterfaceScale, setSoundOn, setTextScale, setWeatherOn, soundOn, textScale, weatherOn } from './store';
 import type { Sounds } from './sound';
 
-// The match screen's furniture, as in the Godot client: the corner icons (centre, fit, reset view, scenario, keys, log, menu),
-// the connection icon and its card, the unit card as a tab, the Menu drawer with "All choices", the key sheet and the scenario card.
+// The match screen's furniture: the three corner icons (scenario, log, menu), the connection icon and its card, the unit card,
+// the Menu drawer, the key sheet and the scenario card.
 // Only one of the Menu, the log, the key sheet and the scenario card is open at a time. What they say comes from Client.Core.
 type Open = 'menu' | 'log' | 'keys' | 'scenario' | 'rules' | null;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const el = (id: string) => document.getElementById(id)!;
 
-// The scenario card without our working notes: no "provisional readings" and no page numbers.
+// The scenario card without our working notes: no "provisional readings", page numbers, names of map pieces, or what is not
+// built yet; the deeds are listed once, with whether they are done.
 const card = (lines: string[]): string => {
   let skip = false;
-  return lines.filter((l) => { if (!l.startsWith('  ')) skip = l === 'PROVISIONAL READINGS'; return !skip; })
-    .map((l) => clean(l.replace(/ · [\d.]+ pp?\. [\d-]+$/, ''))).join('\n');
+  const deeds = lines.some((l) => l.startsWith('GLORIOUS DEEDS'));
+  return lines.filter((l) => { if (!l.startsWith('  ')) skip = l === 'PROVISIONAL READINGS'; return !skip && !/^ *(Not built|The table[ ,])/.test(l); })
+    .map((l) => clean(l.replace(/ · [\d.]+ pp?\. [\d-]+$/, '').replace(/ \(rules 1\.1\)/, '').replace(/ not yet completed$/, '').replace(/ \((?:[a-z]+-[\w-]+(?:, )?)+\)/g, ''))
+      .replace(/; click one to centre on it/, '').replace(deeds ? /(Glorious Deeds: .*once per game): .*$/ : /$^/, '$1.')).join('\n');
 };
+// A row of the card names its piece as the table does (◆2) or by its place in the list.
+const row = (text: string, index: number): string => text.replace(/ obj-[\w-]+:/, ':').replace(/^trench-[\w-]+:/, `Trench ${index + 1}:`);
+const dev = (): boolean => document.body.classList.contains('dev');
 
 export interface ChromeDeps {
   host: Host;
@@ -44,7 +51,6 @@ export class Chrome {
     const toggle = (what: Exclude<Open, null>) => () => this.setOpen(this.open === what ? null : what);
     el('logbtn').addEventListener('click', toggle('log'));
     el('menubtn').addEventListener('click', toggle('menu'));
-    el('ic-keys').addEventListener('click', toggle('keys'));
     // Settings (Menu): text size and high contrast, kept between visits.
     const size = el('textsize') as HTMLSelectElement, contrast = el('contrastbox') as HTMLInputElement;
     const scale = el('uiscale') as HTMLSelectElement, sound = el('soundbox') as HTMLInputElement;
@@ -71,11 +77,8 @@ export class Chrome {
     size.addEventListener('change', () => { setTextScale(Number(size.value)); applyLook(); });
     contrast.addEventListener('change', () => { setHighContrast(contrast.checked); applyLook(); });
     el('ic-scenario').addEventListener('click', toggle('scenario'));
-    el('ic-centre').addEventListener('click', () => this.centreOnSelected());
-    el('ic-fit').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.fit(s); });
-    el('ic-reset').addEventListener('click', () => { const s = this.d.view()?.scene; if (s) this.d.board.resetView(s); });
-    watchTips(el('card'));
-    el('unittab').addEventListener('click', () => this.setUnit(!this.unitOpen));
+    watchTips(el('unitable'));
+    for (const id of ['unittab', 'unitface']) el(id).addEventListener('click', () => this.setUnit(!this.unitOpen));
     el('signal').addEventListener('click', () => this.setSignal(!this.signalOpen));
     document.addEventListener('click', (e) => {
       const t = e.target as HTMLElement;
@@ -83,7 +86,8 @@ export class Chrome {
       if (close) { this.setOpen(null); return; }
       if (t.closest('.dialog') && !t.closest('.sheet')) { this.setOpen(null); return; } // a click on the dark outside closes it
       const go = (t.closest('[data-go]') as HTMLElement | null)?.dataset.go;
-      if (go === 'keys' || go === 'scenario' || go === 'rules') this.setOpen(go);
+      if (go === 'keys' || go === 'rules') this.setOpen(go);
+      else if (go === 'fit') { this.setOpen(null); this.fit(); }
       else if (go === 'leave') { this.setOpen(null); this.d.leave(); }
       else if (go === 'switch') this.d.act({ a: 'switch' });
       else if (go === 'copy') void this.copyCode();
@@ -104,7 +108,6 @@ export class Chrome {
     b.toggle('rulesopen', what === 'rules');
     el('logbtn').classList.toggle('on', what === 'log');
     el('menubtn').classList.toggle('on', what === 'menu');
-    el('ic-keys').classList.toggle('on', what === 'keys');
     el('ic-scenario').classList.toggle('on', what === 'scenario');
     if (what === 'keys') this.buildKeys();
     if (what === 'rules') this.buildRules();
@@ -124,7 +127,7 @@ export class Chrome {
   key(e: KeyboardEvent): boolean {
     const v = this.d.view();
     if (e.key === 'F2') { this.d.act({ a: 'switch' }); return true; }
-    if (e.key === 'F1') { this.setOpen(this.open === 'rules' ? null : 'rules'); return true; }
+    if (e.key === 'F1' && dev()) { this.setOpen(this.open === 'rules' ? null : 'rules'); return true; }
     if (e.key === '?') { this.setOpen(this.open === 'keys' ? null : 'keys'); return true; }
     if (e.key === 'g' || e.key === 'G') { this.setOpen(this.open === 'scenario' ? null : 'scenario'); return true; }
     if (this.open === 'keys' || this.open === 'scenario' || this.open === 'rules') return true; // a dialog is open: nothing reaches the game
@@ -149,15 +152,18 @@ export class Chrome {
     return false;
   }
 
-  /** A double-click on a model or an objective, with nothing being chosen: centre on it keeping the zoom; again: zoom in. */
+  /** A double-click with nothing being chosen: on a model or an objective, centre on it keeping the zoom, and again to zoom in;
+   * anywhere else, the whole table. */
   doubleClick(at: { x: number; y: number; model: string | null }): void {
     const v = this.d.view();
     if (!v?.scene || v.mode !== 'None') return;
     const m = at.model ? v.scene.models.find((x) => x.id === at.model) : undefined;
     if (m) { this.d.board.focus(`model:${m.id}`, m.x, m.y); return; }
     const o = v.scene.terrain.find((t) => t.objective && at.x >= t.area.x0 && at.x <= t.area.x1 && at.y >= t.area.y0 && at.y <= t.area.y1);
-    if (o) this.d.board.focus(`objective:${o.id}`, o.area.centreX, o.area.centreY);
+    if (o) this.d.board.focus(`objective:${o.id}`, o.area.centreX, o.area.centreY); else this.fit();
   }
+
+  private fit(): void { const s = this.d.view()?.scene; if (s) this.d.board.resetView(s); }
 
   private centreOnSelected(): void {
     const v = this.d.view();
@@ -209,22 +215,43 @@ export class Chrome {
     el('signal').title = `${details}\nClick for these details on a card.`;
     this.put('signalcard', v.link.details.map((l, i) => `<div${i === 0 ? ' class="word"' : ''}>${esc(l)}</div>`).join(''));
 
-    // The unit card: a tab; opened (click or U) it holds the unit's lines.
-    this.put('unittab', `${this.unitOpen ? '▾' : '▸'} ${esc(v.panel.tab.replace(/ · Standing$/, ''))}`);
-    const card = el('card');
-    const lines = this.unitOpen ? v.panel.lines.map((l, i) => `<div${i === 0 ? ' class="head"' : ''}>${esc(l)}</div>`).join('') : '';
-    const able = lines && v.panel.abilities.length ? `<div class="abilities">${v.panel.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '';
-    this.put('card', lines + able);
-    card.style.display = lines ? 'block' : 'none';
+    // The unit card: who it is, its three numbers and its abilities; a click or U opens the rest under them.
+    this.unit(v);
 
-    // The Menu: every choice the rules offer now (the decisions have their own card in the middle), and the rest.
-    const hints = v.hints.map((h) => `<button data-a='${esc(JSON.stringify({ a: 'hint', i: h.index })).replace(/'/g, '&#39;')}'>${esc(h.label)}</button>`).join('');
+    // The Menu: the match, and any choice the rules offer now that the table itself does not (none is known; the decisions have
+    // their own card in the middle, everything else is on the action bar or a click on a unit).
+    const hints = v.hints.filter((h) => !h.onTable).map((h) => `<button data-a='${esc(JSON.stringify({ a: 'hint', i: h.index })).replace(/'/g, '&#39;')}'>${esc(h.label)}</button>`).join('');
     const code = this.d.online() ? '<button data-go="copy">Copy code</button>' : '';
-    const seat = !this.d.online() && !this.d.versus() && v.seat ? '<button data-go="switch">Switch seat (F2)</button>' : '';
-    this.put('menubody',
-      `${hints ? `<h4>All choices</h4>${hints}` : ''}` +
-      `<h4>Match</h4>${code}${seat}<button data-go="scenario">Scenario (G)</button><button data-go="keys">Keys (?)</button><button data-go="rules">Rules in this build (F1)</button><button id="tomenu" data-go="leave">Leave the match</button>`);
+    const seat = !this.d.online() && !this.d.versus() && v.seat ? '<button data-go="switch">Switch seat</button>' : '';
+    this.put('menubody', `<h4>Match</h4>${hints}${code}${seat}<button data-go="fit" class="touch">Fit the table</button><button data-go="keys" class="keyed">Keys</button>${dev() ? '<button data-go="rules">Rules in this build</button>' : ''}<button id="tomenu" data-go="leave">Leave the match</button>`);
     if (this.open === 'scenario') this.refreshScenario();
+  }
+
+  private unit(v: PlayView): void {
+    const m = v.selected ? v.scene?.models.find((x) => x.id === v.selected) : undefined;
+    const [id, name, ...state] = v.panel.tab.split(' · ');
+    const profile = v.panel.lines.find((l) => /^Move [\d.]+"/.test(l)) ?? '';
+    const facts = profile.split(' · ');
+    const inches = (key: string) => { const n = new RegExp(`(?:^| )${key} ([\\d.]+)"`).exec(facts.find((f) => f.startsWith(key)) ?? ''); return n ? `${Number(n[1])}″` : '–'; };
+    const armour = /Armour (-?\d+)/.exec(profile)?.[1] ?? '0';
+    // What the card's top already says is not said again: the name, the seat (the tag's colour), Standing and the three
+    // numbers.
+    const rest = v.panel.lines.slice(1).flatMap((l) => {
+      if (l === profile) return [facts.filter((f) => !/^(Move [\d.]+"$|Range |No ranged|Armour )/.test(f)).join(' · ')];
+      if (/^Seat (One|Two) \[/.test(l)) return [l.split(' · ').slice(1).filter((p) => p !== 'Standing').join(' · ')];
+      return l === '● Activating now' || /^(Actions|DONE): /.test(l) ? [] : [l]; // the ring and the action bar say these
+    }).filter((l) => l);
+    this.put('unitface', m?.type ? nicheSvg(m.type, m.arms ?? []) : '');
+    if (m?.type) fillPosters(el('unitface'));
+    this.put('unittab', m ? `<span class="name"><i class="ink ${m.seat}">${esc(id)}</i>${esc(name ?? '')}</span>${state[0] && state[0] !== 'Standing' ? `<span class="state">${esc(state[0])}</span>` : ''}
+      <span class="stats"><span><b>${inches('Move')}</b>Move</span><span><b>${inches('Range')}</b>Range</span><span><b>${armour}</b>Armour</span></span>` : `<span class="name">${esc(v.panel.tab)}</span>`);
+    this.put('unitable', v.panel.abilities.length ? `<div class="abilities">${v.panel.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '');
+    this.put('card', rest.map((l) => `<div>${esc(clean(l))}</div>`).join(''));
+    el('unittab').setAttribute('aria-expanded', String(this.unitOpen));
+    el('unitcard').classList.toggle('open', this.unitOpen);
+    el('unitcard').classList.toggle('plain', !m?.type);
+    el('unitcard').style.display = m || rest.length ? '' : 'none';
+    el('card').style.display = this.unitOpen && rest.length ? 'block' : 'none';
   }
 
   private rulesBuilt = false;
@@ -239,7 +266,7 @@ export class Chrome {
     if (this.keysBuilt) return;
     const data = JSON.parse(this.d.host.KeySheet()) as KeySheetData;
     el('keysbody').innerHTML = `<h3>${esc(data.title)}</h3><div class="cols">${data.groups.map((g) =>
-      `<div class="group"><h4>${esc(g.group)}</h4>${g.entries.map((e) => `<div class="entry"><span class="keys">${e.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(e.what)}</span></div>`).join('')}</div>`).join('')}</div>`;
+      `<div class="group"><h4>${esc(g.group)}</h4>${g.entries.filter((e) => dev() || !e.keys.includes('F1')).map((e) => `<div class="entry"><span class="keys">${e.keys.map((k) => `<kbd>${esc(k)}</kbd>`).join('')}</span><span>${esc(e.what)}</span></div>`).join('')}</div>`).join('')}</div>`;
     this.keysBuilt = true;
   }
 
@@ -248,8 +275,9 @@ export class Chrome {
     if (!text || text.startsWith('ERROR') || text === this.scenarioText) return;
     this.scenarioText = text;
     const c = JSON.parse(text) as ScenarioCardData;
-    el('scenariobody').innerHTML = `<h3>${esc(c.title)}</h3><div class="lines">${esc(card(c.lines))}</div>` +
-      `<div class="rows">${c.rows.map((r) => `<button data-row="${esc(r.id)}">${esc(r.text.replace(/ obj-\w+:/, ':'))}</button>`).join('')}</div>` +
-      (c.projection ? `<div class="preview">${esc(c.projection)}</div>` : '');
+    const [name, ...lines] = card(c.lines).split('\n').filter((l) => l.trim());
+    el('scenariobody').innerHTML = `<h3>${esc(name ?? c.title)}</h3><div class="lines">${lines.map((l) => (l.startsWith(' ') ? `<p>${esc(l.trim())}</p>` : `<h4>${esc(l)}</h4>`)).join('')}</div>` +
+      `<div class="rows">${c.rows.map((r, i) => `<button data-row="${esc(r.id)}">${esc(row(r.text, i))}</button>`).join('')}</div>` +
+      (c.projection ? `<div class="preview">${esc(c.projection.replace(/^PREVIEW: i/, 'I'))}</div>` : '');
   }
 }
