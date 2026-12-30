@@ -135,7 +135,7 @@ try {
     const mx = shape.width / 2, my = shape.height * 0.45, r = 45;
     // The action bar stands beside a model, wherever that is: a finger on it would be a press, not a gesture on the table.
     const aside = await page.addStyleTag({ content: '#bar, #combat, #card, #rolls { display: none !important; }' });
-    await page.click('#ic-fit'); await page.waitForTimeout(300);
+    await page.click('#menubtn'); await page.click('#menubody [data-go="fit"]'); await page.waitForTimeout(300);
     const before = await eye();
     await fingers((k) => { const a = k * Math.PI / 2; return [[mx - r * Math.cos(a), my - r * Math.sin(a)], [mx + r * Math.cos(a), my + r * Math.sin(a)]]; });
     const twisted = await eye();
