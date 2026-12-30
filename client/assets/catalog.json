@@ -19,6 +19,7 @@
     "unit:Witchburner": { "file": "units/witchburner.glb", "height": 1.66 },
     "unit:Ammunition Monk": { "file": "units/ammunition-monk.glb", "height": 0.92 },
     "unit:Battlefield Sister": { "file": "units/battlefield-sister.glb", "height": 1.22 },
+    "unit:Combat Biologist": { "file": "units/combat-biologist.glb", "height": 1.37 },
     "unit:Observer": { "file": "units/observer.glb", "height": 1.64 },
     "unit:Sanctified Giant": { "file": "units/sanctified-giant.glb", "height": 1.6 },
     "unit:Yeoman": { "file": "units/yeoman.glb", "height": 1.12 },

@@ -58,8 +58,8 @@ function thing(figure: THREE.Object3D, side: Side, grip: THREE.Vector3): Thing |
 export interface Drop { t0: number; from: Lies; mid0: THREE.Vector3; rise: number; g: number; seconds: number; to: THREE.Quaternion; mid1: THREE.Vector3; spin: THREE.Vector3; thing: Thing; scale: number }
 
 /** Lets it go at t0. body: the line of the trunk where it will lie (hips, neck), which it does not fall into (thick: how far off);
- *  near: where one who is Down has a hand, so that he can reach it. */
-export function letGo(thing: Thing, scale: number, from: Lies, speed: THREE.Vector3, t0: number, level: number, tall: number, body: [THREE.Vector3, THREE.Vector3], thick: number, near: THREE.Vector3 | null): Drop {
+ *  near: where one who is Down has a hand, so that he can reach it. beside: laid along the trunk instead, so far off it, its head toward his. */
+export function letGo(thing: Thing, scale: number, from: Lies, speed: THREE.Vector3, t0: number, level: number, tall: number, body: [THREE.Vector3, THREE.Vector3], thick: number, near: THREE.Vector3 | null, beside = 0): Drop {
   const g = 9.81 * tall / 1.75, middle = (l: Lies) => thing.mid.clone().multiplyScalar(scale).applyQuaternion(l.q).add(l.p), mid0 = middle(from);
   const up = thing.thin.clone().applyQuaternion(from.q), to = arc(up, V(0, up.y < 0 ? -1 : 1, 0)).multiply(from.q);
   const y1 = level + thing.half * scale, rise = Math.max(-tall, Math.min(speed.y, tall)), seconds = Math.max(0.08, (rise + Math.sqrt(rise * rise + 2 * g * Math.max(0, mid0.y - y1))) / g);
@@ -69,6 +69,11 @@ export function letGo(thing: Thing, scale: number, from: Lies, speed: THREE.Vect
   const [a, b] = body.map((p) => p.clone().setY(0)), ab = b.clone().sub(a), flat = mid1.clone().setY(0), n = clamp01(flat.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6)), off = flat.clone().sub(a.clone().addScaledVector(ab, n));
   const need = thick + thing.half * scale;
   if (off.length() < need) { const way = off.lengthSq() > 1e-6 ? off.clone().normalize() : V(ab.z, 0, -ab.x).normalize(); mid1.addScaledVector(way, need - off.length()); }
+  if (beside > 0 && ab.lengthSq() > 1e-6) {
+    const way = off.lengthSq() > 1e-6 ? off.clone().addScaledVector(ab, -off.dot(ab) / ab.lengthSq()) : V(); if (way.lengthSq() < 1e-6) way.set(ab.z, 0, -ab.x);
+    mid1.copy(a).addScaledVector(ab, 0.6).addScaledVector(way.normalize(), beside).setY(y1);
+    const lies = thing.mid.clone().applyQuaternion(to).setY(0); if (lies.lengthSq() > 1e-6) to.premultiply(arc(lies.normalize(), ab.clone().normalize()));
+  }
   const long = V(0, 1, 0).cross(thing.thin.clone().applyQuaternion(to)).normalize();
   return { t0, from: { p: from.p.clone(), q: from.q.clone() }, mid0, rise, g, seconds, to, mid1, spin: long.lengthSq() > 0.5 ? long : V(1, 0, 0), thing, scale };
 }
