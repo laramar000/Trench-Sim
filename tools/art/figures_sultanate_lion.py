@@ -102,8 +102,8 @@ def alchemical_lion():
     # rag round one arm.
     global UV_ANGLE, HIPS, RIG_SKIN, TEX_MOST
     ct_begin(tex=512, body=40000, skin="96788a", skind="4e2a3c", skinl="bda2ae", raw="7c2830", rawd="3c0e18", vein="5c4468", blood="640e0c", bloodd="2e0606", mark="5e0a10", gold="5e4322", goldd="2e200f", goldl="8a6a3a", verd="46503c",
-             hide="2c2422", hided="110d0d", hidel="5c4e46", horn="38302e", hornd="161212", hornl="84766a", bone="c0ac86", boned="6e5236", bonel="e8dcb8", leather="3a2418", leatherd="1a100b", leatherl="5e4028", gum="7a1c22", ember="ff7a1c", emberl="ffcf70")
-    UV_ANGLE = 70; TEX_MOST = {"Body": 1280, "Helmet": 768, "HelmetMane": 1536, "Mane": 1792, "Chest": 896, "Accent": 448}   # (about as many texels to an inch on each: they are all shrunk alike afterwards)
+             hide="2c2422", hided="110d0d", hidel="5c4e46", horn="38302e", hornd="161212", hornl="84766a", bone="c0ac86", boned="6e5236", bonel="e8dcb8", leather="3a2418", leatherd="1a100b", leatherl="5e4028", gum="7a1c22", ember="ff7a1c", emberl="ffcf70", ruff="5e4431", ruffd="2a1a12", ruffl="a58560")
+    UV_ANGLE = 70; TEX_MOST = {"Body": 1280, "Helmet": 768, "HelmetMane": 1536, "Mane": 1792, "Chest": 1088, "Accent": 448}   # (about as many texels to an inch on each: they are all shrunk alike afterwards)
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3
     J = ct_joints((0.43, -0.14, 1.20), (0.750, -0.02, 0.77), (0.54, -0.25, 0.17), (0.21, 0.40, 0.58), (0.47, 0.10, 0.46), (0.43, 0.46, 0.12), (0, -0.38, 1.18), (0, -0.84, 1.26),
                   right={"lowerarm01": (-0.745, 0.05, 0.78), "wrist": (-0.605, -0.15, 0.17), "foot": (-0.43, 0.51, 0.12), "lowerleg01": (-0.48, 0.13, 0.46)})
@@ -277,7 +277,8 @@ def alchemical_lion():
     locks = []   # (its line, its width, its share of light)
     def fur(p, n, ao, e):
         _, i, _ = ft.find(p); l, t, side = fl[i]; h = _nz.noise(_V((l * 7.7, 1, 2))); q = side.dot(p); st = _nz.noise(_V((q * 120, t * 2.2, l * 3.1))); s = n.dot(PSX_LIGHT)
-        c = C["hided"].lerp(C["hide"], min(1, t * 2.5)) if st < 0 else C["hide"].lerp(C["hidel"], min(1.0, 0.25 + t * 0.8 + 0.6 * h))
+        if locks[l][2] == "ruff": c = C["ruffd"].lerp(C["ruff"], min(1, 0.2 + t * 1.8)) if st < 0 else C["ruff"].lerp(C["ruffl"], min(1.0, 0.15 + t * 0.9 + 0.5 * h))   # (about its face, lighter: the head parts from the neck)
+        else: c = C["hided"].lerp(C["hide"], min(1, t * 2.0)) if st < 0 else C["hide"].lerp(C["hidel"], min(0.6, 0.1 + t * 0.5 + 0.4 * h))
         if s < -0.25: c = c.lerp(C["hided"], 0.5)
         if locks[l][2] == "beard" and _nz.noise(p * 11) + 0.7 - 2.4 * (FACE.z - 0.06 - p.z) > 0.25: c = (C["blood"] if st > -0.1 else C["bloodd"]).lerp(c, 0.2)
         return psx_lit(c, n, max(ao, 0.5), p=p)
@@ -300,7 +301,7 @@ def alchemical_lion():
         locks.append((line, sd, kind)); ct_solid(vs, fs, FUR, bone, 80, worn=False)
     MF = Field()   # what the mane lies on: the body, the skull and a pad between them
     MF.parts = [p for p in T.parts if p[2] == "chest"] + [q for q in B0.parts if q[2].startswith("upperarm")]
-    PAD = Field(); PAD.ball((0, -0.34, 1.20), (0.29, 0.24, 0.27), "chest").ball((0, -0.08, 1.38), (0.30, 0.28, 0.17), "chest", 0.1).ball((0, -0.36, 0.98), (0.20, 0.17, 0.20), "chest", 0.08)
+    PAD = Field(); PAD.ball((0, -0.34, 1.20), (0.29, 0.24, 0.27), "chest").ball((0, -0.08, 1.38), (0.30, 0.28, 0.17), "chest", 0.1)
     HP = Field(); HP.ball(hp(0, 0.03, -0.115), (0.235, 0.15, 0.225), "head", tilt=ax).ball(hp(0, -0.20, -0.03), (0.165, 0.13, 0.14), "head", 0.06, tilt=ax)
     MF.parts += PAD.parts
     def under(tone): return ct_mat(lambda p, n, ao, e: psx_lit(C["hided"] if _nz.noise(_V((p.x * 70, p.y * 12, p.z * 40))) < 0.2 else C["hide"], n, max(ao, 0.5), p=p))
@@ -308,34 +309,39 @@ def alchemical_lion():
     n_ = 0
     # over the shoulders and down the back, row on row, the hindmost first
     RF = Field(); RF.parts = [p for p in T.parts if p[2] == "chest"] + PAD.parts   # (where they root: never on an arm)
-    for row in range(14):
-        t = row / 13; y = 0.42 - 0.72 * t; half = 0.09 + 0.30 * min(1.0, t * 1.9) ** 0.8; long = 0.24 + 0.17 * min(1, t * 1.6); cnt = max(4, int(half * 2 / 0.056) + 1)
+    for row in range(11):   # (a crest over neck and hump only: the bare back shows behind it)
+        t = row / 10; y = 0.13 - 0.56 * t; half = 0.07 + 0.24 * min(1.0, t * 1.5) ** 0.8; long = 0.20 + 0.10 * min(1, t * 1.6); cnt = max(4, int(half * 2 / 0.058) + 1)
         for i in range(cnt):
             u = 2 * (i + 0.5 * (row % 2)) / (cnt - 0.5) - 1; n_ += 1; u += 0.16 * (rnd(n_, 1) - 0.5); xx = half * u; low = y > 0.26
             q = T.cast(_V((xx * 0.5, y, 0.75)), _V((xx * 0.5, 0, 0.4)), -0.012) if low else RF.cast(_V((xx * 0.35, y, 1.0)), _V((xx * 0.9, 0.04, 0.42 + 0.05 * (1 - abs(u)))), -0.012)
             lock(q, _V((0.75 * u, 0.80, 0.55 - 0.6 * abs(u))), long * (0.7 + 0.8 * rnd(n_, 2)), 0.031 * (0.75 + 0.6 * rnd(n_, 3)), "pelvis+chest" if low else "chest", down=0.30, field=T if low else MF, lift=0.022)
     # down before the shoulders, over the breast
-    for row, (z, half) in enumerate(((0.80, 0.14), (0.88, 0.18), (0.96, 0.22), (1.04, 0.25), (1.12, 0.27), (1.20, 0.28), (1.29, 0.28))):
+    for row, (z, half) in enumerate(((1.06, 0.22), (1.13, 0.25), (1.21, 0.27), (1.29, 0.28))):
         for i in range(13):
-            u = 2 * i / 12 - 1; n_ += 1; q = RF.cast(_V((0, -0.05, z)), _V((half * u, -0.34 - 0.08 * (1 - abs(u)), 0)), -0.012); lock(q, _V((0.9 * u, -0.45 * (1 - abs(u)) - 0.05, -0.35)), (0.27 + 0.02 * row) * (0.7 + 0.8 * rnd(n_, 2)), 0.032 * (0.75 + 0.6 * rnd(n_, 3)), "chest", down=0.42, field=MF, lift=0.022)
+            u = 2 * i / 12 - 1; n_ += 1; q = RF.cast(_V((0, -0.05, z)), _V((half * u, -0.34 - 0.08 * (1 - abs(u)), 0)), -0.012); lock(q, _V((0.9 * u, -0.45 * (1 - abs(u)) - 0.05, -0.35)), (0.19 + 0.02 * row) * (0.7 + 0.7 * rnd(n_, 2)), 0.032 * (0.75 + 0.6 * rnd(n_, 3)), "chest", down=0.42, field=MF, lift=0.022)
     ft = None
     module("HelmetMane"); ln_mesh(HP.at, (-0.30, -0.80, 0.74), (0.30, -0.34, 1.44), 0.022, 600, under(0), "head", 0)
     # round the mask: a ring of locks swept back from its edge, three deep
-    for ring, (f, rx, ru, long, cnt) in enumerate(((-0.20, 0.215, 0.215, 0.42, 24), (-0.15, 0.225, 0.220, 0.40, 26), (-0.10, 0.220, 0.215, 0.36, 28), (-0.055, 0.205, 0.205, 0.28, 30), (-0.025, 0.196, 0.200, 0.17, 30))):
+    for ring, (f, rx, ru, long, cnt) in enumerate(((-0.20, 0.215, 0.215, 0.30, 22), (-0.15, 0.225, 0.220, 0.30, 24), (-0.10, 0.220, 0.215, 0.28, 26), (-0.055, 0.205, 0.205, 0.23, 28), (-0.025, 0.196, 0.200, 0.15, 30))):
         for i in range(cnt):
-            a = math.radians(-128 + 256 * (i + 0.5 * (ring % 2)) / (cnt - 0.5)); n_ += 1; q = hp(math.sin(a) * rx, 0.045 + math.cos(a) * ru, f); out = hx * math.sin(a) + hu * math.cos(a); lock(q, out * 0.75 - hf * (0.75 if math.cos(a) > 0 else 0.35), long * (0.7 + 0.8 * rnd(n_, 2)), 0.031 * (0.75 + 0.6 * rnd(n_, 3)), "head", off=hf, down=0.24 + 0.06 * ring)
+            a = math.radians(-128 + 256 * (i + 0.5 * (ring % 2)) / (cnt - 0.5)); n_ += 1; q = hp(math.sin(a) * rx, 0.045 + math.cos(a) * ru, f); out = hx * math.sin(a) + hu * math.cos(a); lock(q, out * 0.95 - hf * (0.35 + 0.75 * max(0.0, math.cos(a))), long * (0.75 + 0.6 * rnd(n_, 2)), 0.033 * (0.8 + 0.5 * rnd(n_, 3)), "head", "ruff", off=hf, down=0.24 + 0.06 * ring)
     # the beard, from the cheeks round under the jaw
     for ring, (f, u0, wide, long, cnt) in enumerate(((-0.02, -0.17, 0.17, 0.34, 11), (0.05, -0.225, 0.150, 0.38, 11), (0.11, -0.27, 0.125, 0.38, 10), (0.17, -0.30, 0.095, 0.34, 9), (0.225, -0.312, 0.065, 0.27, 7), (0.262, -0.312, 0.042, 0.18, 5))):
         for i in range(cnt): u = 2 * i / (cnt - 1) - 1; n_ += 1; lock(hp(wide * u, u0 + 0.05 * u * u, f), _V((0.30 * u, -0.12 + 0.04 * ring, -1)), long * (0.7 + 0.7 * rnd(n_, 2)), 0.030 * (0.85 + 0.4 * rnd(n_, 3)), "head", "beard", off=hf, down=0.2)
     # ears through the mane: a cat's, torn
     for x in (1, -1):
-        b = hp(0.165 * x, 0.205, -0.085); up = (hu * 0.8 + hx * 0.55 * x - hf * 0.1).normalized(); sd = (hx * x - up * up.dot(hx * x)).normalized(); fr = hf * 1.0
-        ct_sheet(lambda u, v: b + up * (0.17 * v - 0.03) + sd * ((u - 0.5) * 0.135 * (1 - v ** 1.6)) - fr * (0.035 * (1 - (2 * u - 1) ** 2) * (1 - v)), 6, 5, HIDE, "head", 0.014, sharp=70)
+        b = hp(0.150 * x, 0.200, -0.050); up = (hu * 0.85 + hx * 0.45 * x).normalized(); sd = (hx * x - up * up.dot(hx * x)).normalized(); fr = hf * 1.0
+        def ear(p, n, ao, e, b=b, up=up, sd=sd):
+            q = p - b; u, v = abs(q.dot(sd)) / 0.075, q.dot(up) / 0.15; st = _nz.noise(_V((q.dot(sd) * 110, v * 2, 3)))
+            if n.dot(hf) > 0.1 and u < 0.62 * (1 - v) + 0.05: return psx_lit(C["skind"].lerp(C["hided"], 0.5), n, ao, p=p)
+            return psx_lit(C["ruffd"] if st < -0.1 else C["ruff"], n, max(ao, 0.6), p=p)
+        ct_sheet(lambda u, v: b + up * (0.165 * v - 0.05) + sd * ((u - 0.5) * 0.150 * (1 - v ** 1.7)) - fr * (0.045 * (1 - (2 * u - 1) ** 2) * (1 - v)), 6, 5, ct_mat(ear), "head", 0.026, sharp=70)
+        for k, (o, f) in enumerate(((-0.07, 0.02), (-0.03, 0.03), (0.02, 0.03), (0.06, 0.02))): n_ += 1; lock(b + sd * o - up * 0.055 + hf * f, up * 0.9 + sd * o * 6 + hf * 0.15, 0.10 + 0.03 * rnd(n_, 2), 0.022, "head", "ruff", off=hf, down=0.05)   # tufts at its root
     # hair at the elbows and the end of the tail
     module("Mane")
     for s, x in (("L", 1), ("R", -1)):
         el, wr = J[f"lowerarm01.{s}"], J[f"wrist.{s}"]
-        for i in range(20): n_ += 1; q = F.on(el.lerp(wr, -0.06 + 0.60 * rnd(n_, 4)) + _V((0.16 * x * (rnd(n_, 5) * 1.6 - 0.4), 0.16, 0.0)), -0.012); lock(q, _V((0.25 * x, 0.45, -0.7)), 0.12 + 0.10 * rnd(n_, 2), 0.022, f"lowerarm.{s}", down=0.35, field=F, lift=0.012)
+        for i in range(11): n_ += 1; q = F.on(el.lerp(wr, -0.06 + 0.60 * rnd(n_, 4)) + _V((0.16 * x * (rnd(n_, 5) * 1.6 - 0.4), 0.16, 0.0)), -0.012); lock(q, _V((0.25 * x, 0.45, -0.7)), 0.12 + 0.10 * rnd(n_, 2), 0.022, f"lowerarm.{s}", down=0.35, field=F, lift=0.012)
     for i in range(8): a = 2 * math.pi * i / 8; n_ += 1; lock(_V((0.265 + 0.014 * math.cos(a), 0.775, 0.515 + 0.014 * math.sin(a))), _V((0.5 + 0.25 * math.cos(a), -0.55, -0.55 + 0.3 * math.sin(a))), 0.19, 0.028, "pelvis", down=0.12)
     fl = []; pts_ = []
     for i, (line, sd, _) in enumerate(locks):
@@ -368,21 +374,34 @@ def alchemical_lion():
             a, b = (line[i - 1] if i else line[-2 if closed else 0]), (line[i + 1] if i + 1 < len(line) else line[1 if closed else -1]); nn = field.normal(p); sd = nn.cross((b - a).normalized()).normalized()
             g.append([field.on(p + sd * width * k, up) for k in (-0.5, 0, 0.5)])
         L = len(line) - 1; ct_sheet(lambda u, v: g[int(round(v * L))][int(round(u * 2))], 2, L, m or STRAP, bone, thick, sharp=50, inward=tuple(line[L // 2] - field.normal(line[L // 2]) * 0.2)); return line
+    def pad(c, d, r, bone, deep): d = d.normalized(); ct_turned(c, c + d, [(-deep, r * 0.80), (-deep * 0.5, r * 1.0), (-0.030, r * 1.09), (-0.012, r * 1.09), (-0.010, r * 0.9)], STRAP, bone, 24, Z if abs(d.z) < 0.9 else -Y, sharp=40)   # the leather it is riveted to
+    def buckle(field, p, along, bone, w=0.085):   # a brass frame on a strap, with its tongue
+        n = field.normal(p); q = field.on(p, 0.030); a = (along - n * along.dot(n)).normalized(); b = n.cross(a)
+        for o in (-1, 1): ct_tube([q + a * o * 0.034 - b * w / 2, q + a * o * 0.034 + b * w / 2], [0.010, 0.010], BRASS, bone, 5, 1); ct_tube([q + b * o * w / 2 - a * 0.034, q + b * o * w / 2 + a * 0.034], [0.010, 0.010], BRASS, bone, 5, 1)
+        ct_tube([q - a * 0.034, q + a * 0.040 + n * 0.006], [0.007, 0.006], BRASS, bone, 5, 1)
+    HF_ = Field(); HF_.parts = [p for p in B0.parts if p[2] in ("chest", "upperarm.L", "upperarm.R") or (p[2] == "pelvis" and any(p is q for q in NT.parts))]   # what its harness lies on
+    ENAMEL = []   # rings of the seat colour let into the discs
     UP = Field(); UP.parts = [p for p in B0.parts if p[2] in ("chest", "upperarm.L", "upperarm.R")]
     for s, x in (("L", 1), ("R", -1)):
         sh, el = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"]; ua = f"upperarm.{s}"; only_ = Field(); only_.parts = [p for p in B0.parts if p[2] == ua]
         # the great disc on the shoulder, and the strap that holds it round the arm
-        look = _V((0.80 * x, -0.45, 0.42)).normalized(); c = only_.cast(sh.lerp(el, 0.12), look, 0.052, 0.5); disc(c, look, 0.185 if x > 0 else 0.165, ua, "sun" if x > 0 else "tri", 0.05, 0.105)
-        d = (el - sh).normalized(); a_ = (look - d * look.dot(d)).normalized(); b_ = d.cross(a_); mid = sh.lerp(el, 0.34)
-        if x > 0: band(only_, [only_.cast(mid, a_ * math.cos(q) + b_ * math.sin(q), 0, 0.4) for q in (2 * math.pi * i / 10 for i in range(10))], 0.050, ua, closed=True, n=3)
+        look = _V((0.80 * x, -0.45, 0.42)).normalized(); c = only_.cast(sh.lerp(el, 0.14), look, 0.030, 0.5); r_ = 0.185 if x > 0 else 0.170; pad(c, look, r_, ua, 0.10); disc(c, look, r_, ua, "sun" if x > 0 else "tri", 0.05, 0.030); ENAMEL.append((c, look, r_, ua))
+        d = (el - sh).normalized(); a_ = (look - d * look.dot(d)).normalized(); b_ = d.cross(a_)
+        for t_, w_ in ((0.30, 0.066), (0.06, 0.058)) if x > 0 else ((0.26, 0.066), (0.04, 0.058)):   # two straps round the arm, one through the armpit
+            mid = sh.lerp(el, t_); band(only_, [only_.cast(mid, a_ * math.cos(q) + b_ * math.sin(q), 0, 0.4) for q in (2 * math.pi * i / 10 for i in range(10))], w_, ua, up=0.014, closed=True, n=3)
+        buckle(only_, only_.cast(sh.lerp(el, 0.30 if x > 0 else 0.26), _V((0.25 * x, 0.9, 0.35)), 0, 0.4), d.cross(_V((0, 1, 0))), ua)
         # a small one lower on the outside of the arm
         fo = Field(); fo.parts = [p for p in B0.parts if p[2] == f"lowerarm.{s}"]; el, wr = J[f"lowerarm01.{s}"], J[f"wrist.{s}"]
     BK = Field(); BK.parts = list(T.parts)
-    look = _V((-0.04, 0.36, 0.93)).normalized(); c = MF.cast(_V((-0.02, 0.05, 1.1)), look, 0.075, 0.7); disc(c, look, 0.190, "chest", "sun", 0.075, 0.10); BACK = (c, look)     # on the hump of its back, over the mane
+    look = _V((-0.03, 0.66, 0.75)).normalized(); c = BK.cast(_V((-0.01, 0.10, 1.05)), look, 0.034, 0.7); pad(c, look, 0.185, "chest", 0.09); disc(c, look, 0.185, "chest", "sun", 0.055, 0.03); ENAMEL.append((c, look, 0.185, "chest"))     # between its shoulders, on the bare back
+    for x in (1, -1):   # its harness: over each shoulder, and down to the belt
+        up_ = [HF_.cast(_V((0, 0.05, 1.05)), _V((x * a, b, z)), 0, 0.7) for a, b, z in ((0.10, 0.60, 0.72), (0.30, 0.40, 0.80), (0.50, 0.12, 0.85), (0.62, -0.25, 0.70))]; band(HF_, up_, 0.066, "chest", up=0.020, n=4)
+        dn_ = [HF_.cast(_V((0, y, 0.95)), _V((x * a, 0.25, 1)), 0, 0.7) for a, y in ((0.20, 0.08), (0.29, 0.13), (0.36, 0.19))]; band(HF_, dn_, 0.060, "chest", up=0.020, n=4)
     for x in (1, -1):
-        band(BK, [BK.cast(_V((0, 0.10, 1.02)), _V((x * a, b, z)), 0, 0.6) for a, b, z in ((0.10, 0.62, 0.70), (0.55, 0.45, 0.55), (0.85, 0.28, 0.15), (0.80, 0.10, -0.25), (0.55, -0.15, -0.70), (0.15, -0.30, -0.95))], 0.052, "chest", n=3)   # its two straps, round under the arms
+        band(HF_, [HF_.cast(_V((0, 0.10, 1.02)), _V((x * a, b, z)), 0, 0.6) for a, b, z in ((0.10, 0.62, 0.70), (0.55, 0.50, 0.50), (0.85, 0.32, 0.15), (0.80, 0.10, -0.25), (0.55, -0.15, -0.70), (0.15, -0.30, -0.95))], 0.056, "chest", up=0.018, n=3)   # its two straps, round under the arms
         hb_ = f"upperleg.{'L' if x > 0 else 'R'}"; lg = Field(); lg.parts = [p for p in B0.parts if p[2] == hb_]; hip, kn = J[f"upperleg01.{hb_[-1]}"], J[f"lowerleg01.{hb_[-1]}"]
         look = _V((0.86 * x, -0.05, 0.50)).normalized(); c = lg.cast(hip.lerp(kn, 0.45), look, 0.012, 0.4); disc(c, look, 0.095, hb_, "tri", 0.028, 0.035)
+        dl = (kn - hip).normalized(); al = (look - dl * look.dot(dl)).normalized(); bl = dl.cross(al); band(lg, [lg.cast(hip.lerp(kn, 0.45), al * math.cos(q) + bl * math.sin(q), 0, 0.4) for q in (2 * math.pi * i / 10 for i in range(10))], 0.048, hb_, up=0.010, closed=True, n=3)
     # the belt, and what hangs from it
     waist = Field(); waist.parts = [p for p in T.parts if p[2] == "pelvis"][:2] + [p for p in T.parts if p[2] == "pelvis" and p[0] == "cone"][:0]
     TT = Field(); TT.parts = [p for p in T.parts[:-12]]
@@ -408,14 +427,17 @@ def alchemical_lion():
     module("Accent")
     def loin(u, v):
         w = 2 * u - 1; a = math.radians(w * (76 + 9 * math.sin(v * 15 + 2 * (w > 0)))); y = 0.25 + (0.30 + 0.03 * math.sin(u * 37)) * v
-        return NT.cast(_V((0, y, 0.72)), _V((math.sin(a), 0.0, math.cos(a))), 0.026 + 0.008 * math.sin(u * 44 + v * 3), 0.5)
+        return NT.cast(_V((0, y, 0.72)), _V((math.sin(a), 0.0, math.cos(a))), 0.064 - 0.022 * v + 0.007 * math.sin(u * 44 + v * 3), 0.5)
     ct_sheet(loin, 26, 8, "accentcloth", "pelvis", 0.011, sharp=60, inward=(0, 0.42, 0.62))
-    c, look = BACK; t_ = look.cross(X).normalized() * -1; t_ = t_ if t_.y > 0 else -t_   # two streamers from under the disc on its back
-    for x, w, L_ in ((1, 0.17, 0.46), (-1, 0.15, 0.38)):
-        def tail_(u, v, x=x, w=w, L_=L_): p = c + X * x * (0.07 + 0.16 * v + (u - 0.5) * w * (1 + 0.3 * v)) + t_ * (0.10 + L_ * v + (0.05 * abs(2 * u - 1) if v > 0.99 else 0)) - look * 0.03; return MF.on(p, 0.140 - 0.030 * v + 0.010 * math.sin(v * 9 + x))
-        ct_sheet(tail_, 4, 8, "accentcloth", "chest", 0.010, sharp=60, inward=tuple(c - look * 0.6))
+    for c, d, r, bone in ENAMEL:   # enamel let into the brass, between its two rims
+        ct_turned(c, c + d, [(0.006, r * 0.815), (0.0205, r * 0.805), (0.0325, r * 0.625), (0.010, r * 0.615)], "accentcloth", bone, 28, Z if abs(d.z) < 0.9 else -Y, caps=(False, False), sharp=50)
+    # the cloth its mask is bound on with: across the brow, knotted at either side, the ends hanging before the mane
+    brow = [M_.cast(hp(0, 0.045, 0.045), hx * math.sin(a) + hu * math.cos(a), 0, 0.4) for a in (math.radians(-104 + 208 * i / 12) for i in range(13))]; band(M_, brow, 0.075, "head", "accentcloth", up=0.016, thick=0.012, n=2)
+    for x, L_ in ((1, 0.40), (-1, 0.33)):
+        k0 = M_.cast(hp(0, 0.045, 0.045), hx * x * 0.97 - hu * 0.24, 0.018, 0.4); ct_block(k0, (0.050, 0.060, 0.062), "accentcloth", "head", (hf, hx, hu), 0.016)
+        for j in (0, 1): ct_sheet(lambda u, v, j=j, x=x, L_=L_, k0=k0: k0 + hx * x * (0.020 + 0.075 * math.sin(v * 1.9)) + (hx * x * 0.85 + hf * 0.52) * ((u - 0.5) * (0.060 + 0.050 * v) + 0.055 * (j - 0.5) * v * 2) + hf * (0.030 + 0.030 * j + 0.012 * math.sin(v * 8 + 2 * j)) - Z * ((L_ - 0.09 * j) * v + (0.035 * abs(2 * u - 1) if v > 0.99 else 0)), 3, 8, "accentcloth", "head", 0.010, sharp=60, inward=tuple(k0 - hf))
     sh, el = J["upperarm01.R"], J["lowerarm01.R"]; arm = Field(); arm.parts = [p for p in B0.parts if p[2] == "upperarm.R"]; d, s_, f_ = ct_frame(sh, el)
-    for t, w, up in ((0.50, 0.080, 0.008), (0.62, 0.060, 0.016)):
+    for t, w, up in ((0.50, 0.095, 0.010), (0.64, 0.080, 0.018)):
         band(arm, [arm.cast(sh.lerp(el, t + 0.03 * math.sin(q)), s_ * math.sin(q) + f_ * math.cos(q), 0, 0.4) for q in (2 * math.pi * i / 10 for i in range(10))], w, "upperarm.R", "accentcloth", up=up, closed=True, n=3)
     k0 = arm.cast(sh.lerp(el, 0.55), _V((-0.5, -0.8, 0.2)), 0.02, 0.4)
     for j in (0, 1):

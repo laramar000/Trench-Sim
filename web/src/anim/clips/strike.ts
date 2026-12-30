@@ -72,6 +72,14 @@ export function blow(build: Build, heft = 1): Clip {
   const { b } = build, side = strikeSide(b), o = out(side), n = b.swing ?? 1, two = b.two ? 1 : 0, y = (d: number) => o * d * n;
   const k = (at: number, chest: [number, number], hip: [number, number], shift: [number, number], reach: [number, number, number], dir: [number, number, number] | null): Key =>
     ({ at, chest: turn(chest[0] * n * heft, y(chest[1]) * Math.sqrt(heft)), hipQ: turn(hip[0] * n * heft, y(hip[1]) * Math.sqrt(heft)), hip: V(0, shift[0] * build.leg * heft, shift[1] * build.leg * n), reach: V(...reach), dir: dir ? V(...dir) : null });
+  if (b.ape) {
+    // It rears back on its hind legs, clear of the other, and one great paw comes down from over its head.
+    const made = keys(build, [k(0, [-16, 18], [-34, 8], [0.42, -0.5], [0.45, 0.62, 0.3], null), k(1, [0, -14], [-20, -8], [0.2, -0.34], [-0.05, -0.1, 0.92], null), k(2, [8, -20], [-8, -10], [0.04, -0.3], [-0.35, -0.6, 0.62], null), k(3, [0, -5], [-2, -3], [0, -0.1], [0.0, -0.72, 0.5], null)], side);
+    const other = (side === 0 ? 1 : 0) as Side, a = build.arm[other];
+    made[0].pose.hand[other].p.set(0, 0.36 * a, 0.1 * a); made[1].pose.hand[other].p.set(0, 0.2 * a, 0);
+    made[0].pose.headQ.copy(turn(36, y(-10))); made[1].pose.headQ.copy(turn(14, y(10))); made[2].pose.headQ.copy(turn(-2, y(18))); made[3].pose.headQ.copy(turn(-2, y(4)));
+    return made;
+  }
   if (b.gait === 'fours') {
     // Rears up on its hind legs, comes down with the leading claw and tears back.
     const dip = b.low ? 0.15 : 1, up = b.low ? 0.16 : 0;   // up: the paw set down flat, not through the ground
@@ -142,6 +150,13 @@ export function barge(build: Build): Clip {
   const { b, leg: L } = build, side = strikeSide(b), o = out(side), free = (side === 0 ? 1 : 0) as Side;
   const k = (at: number, chest: [number, number], hip: [number, number], shift: [number, number], reach: [number, number, number], dir: [number, number, number] | null): Key =>
     ({ at, chest: turn(chest[0], o * chest[1]), hipQ: turn(hip[0], o * hip[1]), hip: V(0, shift[0] * L, shift[1] * L), reach: V(...reach), dir: dir && !b.asIs ? V(...dir) : null });
+  if (b.ape) {
+    // Out of its last bound it comes up on its hind legs and falls on them with both paws.
+    const made = keys(build, [k(0, [-12, 0], [-28, 0], [0.3, -0.34], [0, 0, 0], null), k(1, [0, 0], [-28, 0], [0.32, -0.36], [0, 0, 0], null), k(2, [5, 0], [-18, 0], [0.16, -0.36], [0, 0, 0], null), k(3, [0, 0], [-1, 0], [-0.03, -0.08], [0, 0, 0], null)], side);
+    made.forEach((m, n) => { for (const i of [0, 1] as Side[]) { const [x, up, on] = [[0.12, 1.15, 0.35], [-0.1, 0.95, 0.5], [-0.05, 0.4, 0.3], [0, 0, 0]][n], a = build.arm[i]; m.pose.hand[i].p.set(out(i) * x * a, up * a, on * a); } });
+    made[0].pose.headQ.copy(turn(40)); made[1].pose.headQ.copy(turn(18)); made[2].pose.headQ.copy(turn(-4)); made[3].pose.headQ.copy(turn(-2));
+    return made;
+  }
   if (b.gait === 'fours') {
     const made = keys(build, [k(0, [-10, 0], [-6, 0], [-0.1, -0.15], [0, 0, 0], null), k(1, [8, 4], [6, 0], [0.02, 0.24], [0, 0, 0], null), k(2, [3, -8], [2, -3], [-0.08, 0.14], [0, 0, 0], null), k(3, [-3, 3], [0, 0], [-0.04, 0], [0, 0, 0], null)], side);
     for (const m of made) m.pose.hand[side].p.set(0, 0, 0);

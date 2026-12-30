@@ -47,8 +47,9 @@ export interface Carriage {
   bend?: [number, number];
   /** How far it leans down to a shorter foe, at most, in degrees (46). */
   stoop?: number;
-  /** On all fours, with a head that hangs before its chest: down on its back it draws the chin in so far, in degrees. */
-  nod?: number;
+  /** On all fours like a great ape, its forelegs the longer: it rolls from paw to paw, bounds when it runs, rears to strike
+   *  and comes down on its belly when it falls, whichever way it is thrown. */
+  ape?: boolean;
   /** What it has on its back stands so far out from it (a share of its height): fallen on its back it lies propped on that, not sunk to it. */
   pack?: number;
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
@@ -148,7 +149,7 @@ const FIGURES: Record<string, Entry> = {
   yuzbasi: { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.8 } },
   sapper: { body: 'soldier', hold: 'none', style: 'sultanate' },
   janissary: { body: 'soldier', hold: 'none', style: 'sultanate' },
-  'alchemical-lion': { body: 'beast', hold: 'none', style: 'sultanate', also: { fling: 'hurl', blow: 'claw', low: true, nod: 62, bulk: 0.12 } },
+  'alchemical-lion': { body: 'beast', hold: 'none', style: 'sultanate', also: { fling: 'hurl', blow: 'claw', low: true, ape: true } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },

@@ -159,7 +159,9 @@ export class Rig {
       const upper = along(torso, shoulder, elbow, P(shoulder), this.joint[shoulder]);
       const lower = along(upper, elbow, hand, P(elbow), this.joint[elbow]);
       const loose = hand === J.HandL ? gone[0] : hand === J.HandR ? gone[1] : null;
-      const turned = loose ? back.clone().multiply(loose.q) : lower, held = loose ? loose.p.clone().applyMatrix4(into) : P(hand);
+      const turned = loose ? back.clone().multiply(loose.q) : lower.clone(), held = loose ? loose.p.clone().applyMatrix4(into) : P(hand);
+      // (A great paw lies on its palm, whichever way the arm is flung.)
+      if (!loose && (hand === J.HandL || hand === J.HandR) && this.mover.build.b.ape) { const up = v().set(0, 1, 0).applyQuaternion(lower); turned.premultiply(new THREE.Quaternion().slerp(arc(up, v().set(0, 1, 0)), 0.8)); }
       set(this.joint[hand], turned, held);
       if (hand === J.HandL || hand === J.HandR) this.hands[hand === J.HandL ? 0 : 1].copy(back).invert().multiply(turned);
       if (hand === J.HandR) this.mover.dangle?.stiff(turned, R(hand), held);
