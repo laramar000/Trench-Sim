@@ -134,6 +134,7 @@ body.keysopen #keysheet, body.scenarioopen #scenariocard, body.rulesopen #rulesg
 /* ---- words on the table ---- */
 .tag { color: #f3e8cc; font: 400 calc(17px * var(--ts, 1)) / 1 var(--tag); letter-spacing: 0.5px; text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
 .tag.unit { padding: 4px 7px 2px; text-shadow: none; translate: 0 -5px; } .tag.unit.one { border-image: url(./img/tag-one.webp) 14 fill / 6px / 1px stretch; } .tag.unit.two { border-image: url(./img/tag-two.webp) 14 fill / 6px / 1px stretch; } .tag.unit.active { outline: 2px solid #d9b765; }
+body.snowing .tag:not(.unit) { background: rgba(20, 17, 13, 0.5); padding: 2px 4px 0; }
 .tag.zone { opacity: 0.75; } .tag.objective { color: #e8c565; font-size: calc(21px * var(--ts, 1)); } .tag.preview { color: #cfe6b4; }
 .mk { margin-left: 5px; font: inherit; color: #fff6dc; display: inline-flex; align-items: center; gap: 1px; vertical-align: top; }
 .mk::before { content: ''; display: inline-block; width: 8px; height: 8px; }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Pieces, ladder, rough, ruin, ruinBody, sandbags, tower as towerDress } from './dress';
 import { dressTable } from './build';
 import { surroundings } from './scenery';
-import { THEMES, themeOf, type Theme } from './theme';
+import { THEMES, skyOf, themeOf, weathered, type Sky, type Theme } from './theme';
 import { spread } from './spread';
 import { Kit } from './kit';
 import { around, brinks, digs, earthworks, holed } from './trench';
@@ -14,8 +14,8 @@ import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRe
 import { psxMaterial } from './psx';
 import { Pipeline, SUN, crisp, phone, phoneTier, sky, standard, upgrade } from './high';
 import { highGraphics } from './store';
-import { photographedSky, type Sky } from './sky';
-import { mud, mudMaterial } from './ground';
+import { photographedSky, type Sky as Photo } from './sky';
+import { mud, mudMaterial, setRelief } from './ground';
 import { raisedGround } from './raised';
 import type { Model, Rect, Scene, Terrain } from './types';
 import { Animator, type Unit } from './anim/animator';
@@ -81,7 +81,7 @@ export class Board {
   private readonly pipeline: Pipeline;
   private environment: THREE.Texture | null = null;
   /** The photographed sky, once it has loaded (High only); until then, or if it cannot, the generated one lights the table. */
-  private photo: Sky | null = null;
+  private photo: Photo | null = null;
   private photoAsked = false;
   private highContrast = false;
   /** "High" graphics (docs/rendering.md); false is the look before it. */
@@ -104,13 +104,15 @@ export class Board {
     this.stage.add(this.content);
     this.animator = new Animator(this.stage);
     this.weather = new Weather(this.stage);
-    this.weather.enabled = weatherOn(this.high);
+    this.weather.enabled = weatherOn();
+    this.animator.onStep = (x, y, z, yaw, tall) => this.weather.step(x, y, z, yaw, tall);
     const overlay = this.labels.domElement;
     overlay.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:hidden;';
     document.body.appendChild(overlay);
     window.addEventListener('resize', () => this.resize());
     this.renderer.localClippingEnabled = true;
     this.pipeline = new Pipeline(this.renderer);
+    this.pipeline.veil = this.weather.near;
     this.look();
     // Left drag pans, right drag orbits, the wheel zooms; a left click acts, a right click that did not drag cancels.
     // One finger pans; two fingers are read here (gestures), as a map app does: pinch, twist and tilt.
@@ -247,12 +249,20 @@ export class Board {
     this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.controls.update(); this.sightStep(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
+  /** The haze over the table is never thicker for standing farther back (an upright phone), so it hides nothing on it. */
+  private clearView(): void {
+    const { thick } = this.theme, fog = this.stage.fog, back = this.highContrast ? 1 : Math.max(1, this.camera.position.distanceTo(this.controls.target) / 50);
+    if (fog instanceof THREE.FogExp2) fog.density = thick / back;
+    else if (fog instanceof THREE.Fog) { fog.near = 45 * back; fog.far = 170 * back; }
+  }
+
   private draw(): void {
+    this.clearView();
     const steady = this.animator.shake.apply(this.camera, performance.now() / 1000);
-    this.weather.frame(this.camera, this.renderer.getPixelRatio(), document.body.classList.contains('contrast'));
+    this.weather.frame(this.camera, this.controls.target, this.renderer.getPixelRatio(), this.highContrast);
     if (this.high) { this.pipeline.focus = this.focusAt(); this.pipeline.render(this.stage, this.camera, this.animator.moving); }
     else { this.renderer.setRenderTarget(null); this.renderer.render(this.stage, this.camera); }
-    this.weather.draw(this.renderer);
+    this.weather.draw(this.renderer, this.camera);
     steady();
   }
 
@@ -261,15 +271,12 @@ export class Board {
     const high = this.high;
     // Classic supersamples from 1.5x; High anti-aliases over time, so it draws at the screen's own size up to 1.5x.
     this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, phoneTier ? phone.pixelRatio : 1.5) : Math.min(Math.max(window.devicePixelRatio, 1.5), 2));
-    this.renderer.toneMapping = high ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
     this.renderer.toneMappingExposure = 1.15;
     this.renderer.shadowMap.enabled = high;
     this.renderer.shadowMap.type = phoneTier ? phone.shadowType : THREE.PCFSoftShadowMap;
     this.environment ??= high ? sky(this.renderer) : null;
     this.stage.environment = high ? this.photo?.environment ?? this.environment : null;
-    this.stage.environmentIntensity = 0.85;
-    this.ambient.intensity = high ? 0 : 1.6;
-    this.sun.intensity = high ? 2.6 : 2.2;
+    this.lights();
     this.sun.castShadow = high;
     const shadow = phoneTier ? phone.shadowSize : 2048;
     this.sun.shadow.mapSize.set(shadow, shadow);
@@ -283,6 +290,31 @@ export class Board {
         .catch((e) => console.warn('The photographed sky did not load; the generated one stays.', e));
     }
     this.resize();
+  }
+
+  /** How bright it is under this sky: less sun and more even light when it is overcast. */
+  private lights(): void {
+    this.pipeline.grade = this.highContrast ? null : this.theme.grade;
+    this.renderer.toneMapping = !this.high ? THREE.NoToneMapping : phoneTier && !this.highContrast ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping;
+    const { sky, sun } = this.theme, snow = sky === 'snow';
+    this.stage.environmentIntensity = snow ? 0.8 : sky === 'fog' ? 0.95 : sky === 'rain' ? 0.8 : 0.85;
+    this.ambient.intensity = this.high ? 0 : snow ? 1.5 : sky === 'fog' ? 1.75 : sky === 'rain' ? 1.45 : 1.6;
+    this.sun.intensity = (this.high ? 2.6 : 2.2) * (this.high ? sun : 0.5 + sun / 2);
+    this.sun.color.setHex(sky === 'clear' ? 0xfff0d8 : 0xe9edf2);
+  }
+
+  /** The name of the match (its seed or code), from which its weather comes; '' for a table without one. */
+  private match = '';
+  /** A weather asked for by name, whatever the match says (a developer's: ?weather=). */
+  forced: Sky | null = null;
+  /** How strongly surfaces vary by place (noise.ts); less under snow, which would look dirty. */
+  private get worn(): number { return this.theme.sky === 'snow' ? 0.45 : 1; }
+  get sky(): Sky { return !this.weather.enabled || this.highContrast ? 'clear' : this.forced ?? skyOf(this.match); }
+
+  /** Weather on or off: the table is drawn again in it. */
+  async setWeather(on: boolean): Promise<void> {
+    this.weather.enabled = on;
+    if (this.scene) await this.show(this.scene);
   }
 
   /** The sun and its shadow cover the table. */
@@ -302,7 +334,6 @@ export class Board {
   async setGraphics(high: boolean): Promise<void> {
     if (high === this.high) return;
     this.high = high;
-    this.weather.enabled = weatherOn(high);
     this.figures.clear(); this.loads.clear();
     this.look();
     if (this.scene) await this.show(this.scene);
@@ -460,8 +491,8 @@ export class Board {
     this.picks.length = 0;
     this.pulses.length = 0;
     this.surfaces.length = 0;
-    const theme = this.high ? themeOf(scene) : THEMES.mud;   // Classic has the one ground picture
-    if (theme !== this.theme) { this.theme = theme; this.backdrop(); }
+    const sky = this.sky, theme = this.high ? themeOf(scene, sky) : weathered(THEMES.mud, sky);   // Classic has the one land
+    if (theme !== this.theme) { this.theme = theme; this.backdrop(); this.lights(); }
     await this.ground(group, scene);
     group.traverse((o) => { o.userData.ground = true; });   // the ground takes shadows and throws none
     this.zones(group, scene);
@@ -479,8 +510,9 @@ export class Board {
       pieces.forEach((t) => this.terrain(upon, t, scene));
       if (this.kit) upon.add(dressTable(this.kit, { ...scene, terrain: pieces }, theme));
     }
-    const land = surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1) : null);
+    const land = surroundings(this.kit, scene, this.theme, this.high ? () => mudMaterial(mud(32, 32, true, this.theme), 1, this.worn) : sky === 'clear' ? null : () => new THREE.MeshLambertMaterial({ map: mud(32, 32, true, this.theme, true).map }), this.high);
     group.add(land);
+    group.traverse((o) => { o.userData.worn = this.worn; });   // the land and what is built on it, no figure or mark
     for (const c of scene.craters) this.disc(group, c.x, c.y, c.radius, -0.02, 0x2a2118, 1, `Pit ${c.depth.toFixed(1)}"`);
     for (const m of scene.mines) this.disc(group, m.x, m.y, m.radius, 0.03, 0x8a2a1c, 1, `M${m.id.split('-').pop()}${m.known === 'dud' ? ' dud' : m.known === 'live' ? ' live' : ''}`);
     for (const g of scene.gasClouds) this.disc(group, g.x, g.y, g.reach, 0.05, 0x7a9a3a, 0.25, 'Gas');
@@ -500,8 +532,8 @@ export class Board {
     this.clearSight(land);
     if (this.beast) group.add(this.beast.holder);
     this.sunOver(scene);
-    this.weather.round(scene.width, scene.depth);
-    this.weather.sky(this.theme.rain, this.theme.snowfall);
+    this.weather.over(scene, this.theme, this.high || sky !== 'clear' ? mud(scene.width, scene.depth, false, this.theme, !this.high).pools : [], land.userData.pits);
+    this.onSky(sky);
     this.stage.remove(this.content);
     this.content.traverse((o) => { if (o instanceof THREE.Mesh && !o.userData.shared) o.geometry.dispose(); });
     this.content.traverse((o) => { if (o instanceof CSS2DObject) o.element.remove(); });
@@ -514,6 +546,8 @@ export class Board {
     this.mark();
   }
 
+  /** Called with the weather each time the table is drawn. */
+  onSky: (sky: Sky) => void = () => {};
   // What of the land round the table stands on the camera's side of it and taller than a man is left out of the picture,
   // so no ruin comes between the player and the table however the view is turned. (Cut: beyond the edge AND above 3".)
   private readonly sight = [new THREE.Plane(), new THREE.Plane(new THREE.Vector3(0, -1, 0), 3)];
@@ -720,7 +754,13 @@ export class Board {
   }
 
   /** High contrast draws black behind the table, as the Godot client does. */
-  setHighContrast(on: boolean): void { this.highContrast = on; this.backdrop(); }
+  setHighContrast(on: boolean): void {
+    const was = this.sky;
+    this.highContrast = on;
+    this.backdrop();
+    this.lights();
+    if (this.scene && this.sky !== was) void this.show(this.scene);
+  }
 
   /** How this table looks (theme.ts), from its layout. */
   private theme: Theme = THEMES.mud;
@@ -730,9 +770,9 @@ export class Board {
   /** What is behind the table and the haze toward it. */
   private backdrop(): void {
     const on = this.highContrast, flat = on ? 0x000000 : this.theme.flat;
-    if (this.high && this.photo && this.hazed !== this.theme) { this.hazed = this.theme; this.photo.haze(new THREE.Color(this.theme.haze)); }
+    if (this.high && this.photo && this.hazed !== this.theme) { this.hazed = this.theme; this.photo.haze(new THREE.Color(this.theme.haze), this.theme.lid); }
     this.stage.background = !on && this.high && this.photo ? this.photo.background : new THREE.Color(flat);
-    this.stage.fog = !on && this.high ? new THREE.FogExp2(this.theme.haze, 0.0078) : new THREE.Fog(flat, 45, 170);
+    this.stage.fog = !on && this.high ? new THREE.FogExp2(this.theme.haze, this.theme.thick) : new THREE.Fog(flat, 45, 170);
   }
 
   /** The selected ring breathes and the active model's rim glows, slowly (decoration). */
@@ -779,8 +819,8 @@ export class Board {
     return u ? { x: u.group.position.x, z: u.group.position.z, yaw: u.pivot.rotation.y, tilt: -u.copy.rotation.x / (Math.PI / 2) } : null;
   }
 
-  /** A new match: nothing of the last one is remembered. */
-  reset(): void { this.facing.clear(); this.lastAt.clear(); this.selected = null; this.animator.reset(); }
+  /** A new match (by its name: `match`): nothing of the last one is remembered. */
+  reset(match = ''): void { this.match = match; this.weather.clear(); this.facing.clear(); this.lastAt.clear(); this.selected = null; this.animator.reset(); }
 
   private label(group: THREE.Object3D, text: string, x: number, y: number, z: number, cls = 'tag'): HTMLElement {
     const div = document.createElement('div');
@@ -827,6 +867,7 @@ export class Board {
     under.visible = false;
     this.surfaces.push(under);
     group.add(under);
+    await this.texture(`${this.base}assets/ground/relief.png`).then((t) => setRelief(t.image as HTMLImageElement), () => {});
     const file = this.fileOf('ground');
     const texture = file ? await this.texture(`${this.base}assets/${file}`) : null;
     const make = (positions: number[], colour: number): THREE.Mesh => {
@@ -836,14 +877,14 @@ export class Board {
       g.computeVertexNormals();
       return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? colour : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
-    // High: one mud picture over the whole table (ruts and puddles), laid by table position.
-    const table = this.high ? mud(scene.width, scene.depth, false, this.theme) : null;
+    // High, and Classic in any weather: one mud picture over the whole table (ruts and puddles), laid by table position.
+    const table = this.high || this.theme.sky !== 'clear' ? mud(scene.width, scene.depth, false, this.theme, !this.high) : null;
     const laid = (positions: number[], colour: number, shade: number) => {
       const mesh = make(positions, colour);
       if (!table) return mesh;
       const at = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv');
       for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / scene.width, 1 - at.getZ(i) / scene.depth);
-      mesh.material = mudMaterial(table, shade);
+      mesh.material = this.high ? mudMaterial(table, shade, this.worn) : new THREE.MeshLambertMaterial({ map: table.map, side: THREE.DoubleSide });
       return mesh;
     };
     group.add(laid(holed(scene, dug), 0xffffff, 1));
@@ -860,7 +901,7 @@ export class Board {
         if (!at.length) continue;
         const laid = new THREE.BufferGeometry();
         laid.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
-        const plane = new THREE.Mesh(laid, new THREE.MeshBasicMaterial({ color: seat, transparent: true, opacity: down ? 0.06 : 0.16, depthWrite: false }));
+        const plane = new THREE.Mesh(laid, new THREE.MeshBasicMaterial({ color: seat, transparent: true, opacity: (down ? 0.06 : 0.16) * (this.theme.sky === 'snow' ? 1.9 : 1), depthWrite: false }));
         plane.position.y = 0.015;
         group.add(plane);
       }
@@ -871,7 +912,7 @@ export class Board {
   /** Raised ground and bridges (rules U197). */
   private mound(group: THREE.Group, t: Terrain, scene: Scene): void {
     const under = scene.models.some((m) => m.under && m.x > t.area.x0 && m.x < t.area.x1 && m.y > t.area.y0 && m.y < t.area.y1);
-    const earth = this.high ? mudMaterial(mud(32, 32, true, this.theme), 0.95) : new THREE.MeshLambertMaterial({ color: 0xffffff, map: mud(32, 32, true, this.theme).map, side: THREE.DoubleSide });
+    const earth = this.high ? mudMaterial(mud(32, 32, true, this.theme), 0.95, this.worn) : new THREE.MeshLambertMaterial({ color: 0xffffff, map: mud(32, 32, true, this.theme, this.theme.sky !== 'clear').map, side: THREE.DoubleSide });
     earth.side = THREE.DoubleSide;
     const drawn = raisedGround(t, scene, earth, under);
     group.add(drawn.group);
@@ -946,7 +987,7 @@ export class Board {
       group.add(lumps);
     }
     if (t.objective) {
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: 0xe8c44a, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: this.theme.sky === 'snow' ? 0xb87a08 : 0xe8c44a, side: THREE.DoubleSide }));
       ring.rotation.x = -Math.PI / 2;
       ring.position.set(t.area.centreX, built && !tower && t.profile !== 'wall' ? 0.1 : top + (tower ? 0.2 : 0.05), t.area.centreY);
       group.add(ring);

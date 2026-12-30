@@ -7,6 +7,8 @@ Figures, ground, terrain and effects
 Original art by the Trench Sim project.
 Figures are built on the MakeHuman base body by the MakeHuman team, licence CC0-1.0 (public domain).
 Sky photograph: "Overcast Soil (Pure Sky)" from Poly Haven (https://polyhaven.com/a/overcast_soil_puresky), licence CC0-1.0 (public domain).
+Mud relief: from a picture by Rob Tuytel, Poly Haven (https://polyhaven.com/a/brown_mud_03), licence CC0-1.0 (public domain).
+
 ==============================================================================
 three.js (MIT)
 ==============================================================================

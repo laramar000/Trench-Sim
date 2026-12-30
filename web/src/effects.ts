@@ -313,6 +313,14 @@ const RECIPES = {
     { n: 9, cell: PUFF, colours: DUST, alpha: 0.32, size: [0.12, 0.2], grow: 2, birth: [0, 0.1], life: [0.5, 0.85], speed: [0.2, 0.7], up: [0.05, 0.3], drag: 2.4, spread: [0.25, 0.05, 0.25] },
     { n: 8, cell: CHIP, colours: DIRT, alpha: 0.95, size: [0.025, 0.055], grow: 0.9, life: [0.5, 0.9], speed: [0.2, 0.7], up: [0.4, 1.3], gravity: 6, floor: 0 },
   ] },
+  /** A boot into wet mud, and into snow (weather.ts). */
+  mudKick: { additive: false, sprays: [
+    { n: 12, cell: CHIP, colours: [0x33271b, 0x48382a, 0x5a5048], alpha: 0.95, size: [0.03, 0.07], grow: 0.9, life: [0.6, 1], speed: [0.25, 0.9], up: [0.7, 1.7], gravity: 5, floor: 0.02 },
+  ] },
+  snowKick: { additive: false, sprays: [
+    { n: 7, cell: PUFF, colours: [0xb8bec6, 0xa4abb4], alpha: 0.4, size: [0.08, 0.14], grow: 2, life: [0.6, 1], speed: [0.1, 0.45], up: [0.15, 0.5], drag: 1.5 },
+    { n: 6, cell: CHIP, colours: [0xc4cad2], alpha: 0.9, size: [0.025, 0.05], grow: 0.8, life: [0.5, 0.9], speed: [0.2, 0.7], up: [0.5, 1.2], gravity: 4, floor: 0.02 },
+  ] },
   /** Earth off a spade, thrown on along +z. */
   clods: { additive: false, sprays: [
     { n: 14, cell: CHIP, colours: DIRT, alpha: 1, size: [0.035, 0.085], grow: 0.9, life: [0.6, 1], speed: [0.05, 0.35], up: [1, 2], along: [0, 0, 1.3], gravity: 7, spread: [0.1, 0.04, 0.1], floor: -0.24 },

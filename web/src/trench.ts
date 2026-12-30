@@ -145,7 +145,7 @@ const EARTH: Record<ThemeName, Earth> = {
   mud: { spoil: 0x9c8466, top: 0x6b5442, clay: 0x90745a, deep: 0x5d4531, floor: 0x5a4532 },
   flooded: { spoil: 0x928266, top: 0x5d5138, clay: 0x867350, deep: 0x4f4632, floor: 0x4b4230 },
   ash: { spoil: 0x84725e, top: 0x5a4c3e, clay: 0x836a4e, deep: 0x52443a, floor: 0x52453a },
-  snow: { spoil: 0x77624f, top: 0x5a493b, clay: 0x80695a, deep: 0x523f30, floor: 0x5a4838 },
+  snow: { spoil: 0xaeb4bd, top: 0x86888c, clay: 0x80695a, deep: 0x523f30, floor: 0x7c7d80 },
   scorched: { spoil: 0x866b56, top: 0x4b3c32, clay: 0x7c614c, deep: 0x48372c, floor: 0x4a3a2f },
 };
 
@@ -247,18 +247,18 @@ export function earthworks(scene: Scene, theme: Theme, high: boolean): THREE.Gro
   if (!made) {
     for (const [old, g] of [...kept].slice(0, Math.max(0, kept.size - 2))) { g.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); }); kept.delete(old); }
     made = new THREE.Group();
-    const dug = digs(scene), hues = EARTH[theme.name], earth = Object.fromEntries(Object.entries(hues).map(([k, v]) => [k, new THREE.Color(v)])) as Record<keyof Earth, THREE.Color>;
+    const dug = digs(scene), hues = EARTH[theme.land], earth = Object.fromEntries(Object.entries(hues).map(([k, v]) => [k, new THREE.Color(v).multiplyScalar(theme.sky === 'rain' ? 0.62 : 1)])) as Record<keyof Earth, THREE.Color>;
     if (dug.length) {
       const solid = new Skin(false), loose = new Skin(true);
       for (const net of networks(dug)) { const plan = new Plan(net), depth = Math.max(...net.map((d) => d.depth)); sides(solid, plan, earth, () => depth); floors(solid, net, plan, earth); }
       spoil(loose, scene, dug, earth.spoil);
       made.add(new THREE.Mesh(solid.geometry(), new THREE.MeshLambertMaterial({ map: soilTexture(), vertexColors: true })));
       const how = { map: soilTexture(), vertexColors: true, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 };
-      const thrown = new THREE.Mesh(loose.geometry(), high ? new THREE.MeshStandardMaterial({ ...how, roughness: 1, metalness: 0 }) : new THREE.MeshLambertMaterial(how));
+      const thrown = new THREE.Mesh(loose.geometry(), high ? new THREE.MeshStandardMaterial({ ...how, roughness: 1 - theme.sheen * 0.8, metalness: 0 }) : new THREE.MeshLambertMaterial(how));
       thrown.renderOrder = -1;
       made.add(thrown);
     }
-    made.traverse((o) => { o.userData.shared = true; });
+    made.traverse((o) => { o.userData.shared = true; o.userData.sheen = theme.sheen; });
     kept.set(key, made);
   }
   return made.clone();
@@ -377,7 +377,15 @@ export function works(net: Dug[], scene: Scene, theme: Theme, into: Laid): strin
       g.put('duckboard', x, -deep + 0.004, z, { yaw: (lies ? 0 : Math.PI / 2) + between(roll, -0.05, 0.05), scale: [Math.min(1.04, each / 1.22), 1.02, 1.12], tint: shade(0.95, 1.25) });
     }
   }
-  if (theme.name === 'flooded') for (const d of net) if (d.depth === deep) into.pools.push({ x: d.r.centreX, z: d.r.centreY, w: Math.max(1.21, d.r.width / 2), d: Math.max(1.21, d.r.depth / 2), yaw: 0, y: -deep + 0.03 });
+  // Rain gathers on the floor: mud under water between the boards, in every stretch.
+  if (theme.sky === 'rain' && theme.land !== 'flooded') {
+    const pour = spread(`rain ${seed}`);
+    for (const d of net) if (d.depth === deep) for (let i = 0; i < Math.max(2, d.r.width * d.r.depth * 0.4); i++) {
+      const lies = d.r.width >= d.r.depth, long = between(pour, 0.5, 1.15), slim = Math.min(Math.min(d.r.width, d.r.depth) / 2 - 0.06, between(pour, 0.3, 0.7)), w = Math.min(lies ? long : slim, d.r.width / 2 - 0.05), h = Math.min(lies ? slim : long, d.r.depth / 2 - 0.05);
+      into.pools.push({ x: between(pour, d.r.x0 + w, d.r.x1 - w), z: between(pour, d.r.y0 + h, d.r.y1 - h), w, d: h, yaw: pour() < 0.5 ? 0 : Math.PI, y: -deep + 0.03 + 0.0015 * (i % 4) });
+    }
+  }
+  if (theme.land === 'flooded') for (const d of net) if (d.depth === deep) into.pools.push({ x: d.r.centreX, z: d.r.centreY, w: Math.max(1.21, d.r.width / 2), d: Math.max(1.21, d.r.depth / 2), yaw: 0, y: -deep + 0.03 });
   // Small litter trodden into the floor.
   for (const d of net) if (d.depth === deep) for (let i = 0; i < d.r.width * d.r.depth * 0.5; i++) {
     const x = between(roll, d.r.x0 + 0.15, d.r.x1 - 0.15), z = between(roll, d.r.y0 + 0.15, d.r.y1 - 0.15), s = between(roll, 0.07, 0.17);

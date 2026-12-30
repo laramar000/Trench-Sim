@@ -4,6 +4,7 @@
 // off while a match is on. Presentation only; the small random variation never touches the rules.
 import { soundsFor } from './anim/cues';
 import type { BeatIn } from './anim/types';
+import type { Sky } from './theme';
 
 interface Tone { hz: number; to?: number; type?: OscillatorType; gain: number; at?: number; attack?: number; decay: number; reverb?: number; cut?: number }
 interface Noise { filter: BiquadFilterType; hz: number; to?: number; q?: number; gain: number; at?: number; attack?: number; decay: number; reverb?: number; deep?: boolean }
@@ -27,6 +28,16 @@ export class Sounds {
   set enabled(on: boolean) {
     this.on = on;
     if (!on) this.stop();
+    this.ambience();
+  }
+
+  /** The weather over the table: rain is heard, and boots go in mud or snow. */
+  private over: Sky = 'clear';
+  get sky(): Sky { return this.over; }
+  set sky(sky: Sky) {
+    if (sky === this.over) return;
+    this.over = sky;
+    this.bed?.stop(); this.bed = null;
     this.ambience();
   }
 
@@ -168,6 +179,16 @@ export class Sounds {
     swell.connect(depth).connect(level.gain);
     wind.connect(low).connect(level).connect(out);
     wind.start(); swell.start();
+    // Rain: a soft hiss with a lower patter under it.
+    const rain = this.over !== 'rain' ? [] : ([['bandpass', 3200, 0.5, 0.022], ['bandpass', 850, 0.6, 0.035]] as const).map(([type, hz, q, gain], i) => {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter(), loud = ctx.createGain();
+      source.buffer = this.white; source.loop = true; source.playbackRate.value = i ? 0.63 : 1;
+      filter.type = type; filter.frequency.value = hz; filter.Q.value = q;
+      loud.gain.value = gain;
+      source.connect(filter).connect(loud).connect(out);
+      source.start();
+      return source;
+    });
     let timer: ReturnType<typeof setTimeout>;
     const far = (): void => {
       timer = setTimeout(() => {
@@ -185,7 +206,7 @@ export class Sounds {
         clearTimeout(timer);
         out.gain.cancelScheduledValues(ctx.currentTime);
         out.gain.setTargetAtTime(0, ctx.currentTime, 0.1);
-        setTimeout(() => { wind.stop(); swell.stop(); out.disconnect(); }, 600);
+        setTimeout(() => { wind.stop(); swell.stop(); for (const r of rain) r.stop(); out.disconnect(); }, 600);
       },
     };
   }
@@ -299,9 +320,11 @@ const EFFECTS: Record<string, Voice> = {
   },
   gas: (s, at, out) => s.noise(out, at, { filter: 'highpass', hz: 4200, to: 2200, gain: 0.16, attack: 0.15, decay: 1 }),
   steps: (s, at, out, seconds) => {
-    // Boots in mud, about four a second for as long as the model is on its way.
+    // Boots in mud (sucked out of it when it is wet, crunching in snow), about four a second for as long as the model is on its way.
     for (let i = 0, n = Math.max(1, Math.round(seconds / 0.24)); i < n; i++) {
       s.noise(out, at, { filter: 'lowpass', hz: vary(i % 2 ? 520 : 400), gain: 0.22, at: (i + 0.5) * (seconds / n), attack: 0.012, decay: 0.07 });
+      if (s.sky === 'rain') s.noise(out, at, { filter: 'bandpass', hz: vary(650), to: 1500, q: 3, gain: 0.16, at: (i + 0.62) * (seconds / n), attack: 0.02, decay: 0.07 });
+      if (s.sky === 'snow') for (const d of [0, 0.03]) s.noise(out, at, { filter: 'bandpass', hz: vary(2600), q: 1.2, gain: 0.06, at: (i + 0.5) * (seconds / n) + d, decay: 0.035 });
     }
   },
   fall: (s, at, out) => {

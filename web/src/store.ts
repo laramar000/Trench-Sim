@@ -111,8 +111,8 @@ export const highGraphics = (): boolean => {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
   return !!gl && !/swiftshader|llvmpipe|software/i.test(chip);
 };
-// Weather (rain, ash, smoke beyond the table): the player's choice, else on with High graphics and off otherwise.
-export const weatherOn = (high: boolean): boolean => { const v = read('trenches.weather'); return v ? v === 'on' : high; };
+// Weather (rain, snow, fog, and the smoke beyond the table): on unless the player turns it off.
+export const weatherOn = (): boolean => read('trenches.weather') !== 'off';
 export const setWeatherOn = (on: boolean): void => write('trenches.weather', on ? 'on' : 'off');
 export const setHighGraphics = (on: boolean): void => write('trenches.graphics', on ? 'high' : 'classic');
 

@@ -45,6 +45,8 @@ const OPENS = { dead: 0.16, down: 0.34 }, STUNNED = 0.2, GATHERS = 1.1;
  *  up with the other, and how long it is kept out after. */
 const DRAW = { early: 0.34, reach: 0.2, up: 0.26, keep: 0.55 };
 
+type Footfall = (x: number, y: number, z: number, yaw: number, tall: number) => void;
+
 /** A body on the ground: its fall, how it came to lie there, and what it let go of. */
 interface Lie {
   frames: number[]; x: number; y: number; standing: number; dead: boolean;
@@ -61,7 +63,9 @@ interface Lie {
 // from one redraw of the table to the next (a redraw makes a new Unit). It is always in one of three states: up, going down
 // or getting up, or lying. The state layer decides that and outranks the rest; a body goes on lying just as it fell.
 export class Performer {
-  constructor(private readonly table: () => Pick<Stage, 'level' | 'brinks'>) {}
+  /** Where each foot last stood. */
+  private readonly soles: { x: number; z: number }[] = [];
+  constructor(private readonly table: () => Pick<Stage, 'level' | 'brinks'> & { onStep?: Footfall }) {}
   unit!: Unit;
   playing: Playing[] = [];
   /** The way it faces, once it is known: it goes on facing where its last motion left it, whatever the board would guess. */
@@ -258,7 +262,9 @@ export class Performer {
       this.carry(t, breath, true);
       const lays = LAYERS.flatMap((layer) => this.playing.filter((m) => m.motion.layer === layer && m.motion.lay && t > m.t0 && t < m.t1).map((m) => m.motion.lay!(m, f)));
       if (typeof arming === 'function') lays.push(arming);
-      body.pose(t, breath, lays, this.ground(f), f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
+      const ground = this.ground(f);
+      if (ground) this.tread(ground, f.walk !== null);
+      body.pose(t, breath, lays, ground, f.walk ? f.walk.weight * (0.4 + 0.6 * f.walk.run) : 0);
       if (this.was) u.rig.easeBody(this.was.body, 1 - smooth((t - this.was.t0) / DRAW.up));
       this.shown = 'moving';
       if (falls) this.track(t);
@@ -266,6 +272,19 @@ export class Performer {
     }
     if (this.shown !== 'rest' && !(breath !== 0 && this.shown === 'breath')) this.rest(t, breath);
     return false;
+  }
+
+  /** Says when a foot comes down on a walk. */
+  private tread({ feet }: Ground, walks: boolean): void {
+    const u = this.unit;
+    feet.forEach((o, i) => {
+      if (o.lift > u.tall * 0.012) return;
+      // (By how far it has come, not by its being seen in the air: a slow page draws few frames of a step.)
+      const was = this.soles[i];
+      if (was && Math.hypot(o.x - was.x, o.z - was.z) < u.tall * 0.12) return;
+      if (walks && was) this.table().onStep?.(o.x, u.standing + (o.h ?? 0), o.z, o.yaw, u.tall);
+      this.soles[i] = { x: o.x, z: o.z };
+    });
   }
 
   /** Its feet on the table, for its body to stand on (null: it floats). */

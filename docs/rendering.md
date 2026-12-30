@@ -69,13 +69,38 @@ up by itself. If the file does not load, plain boxes are drawn
   same table, and neighbours differ. The whole table is one mesh, one instanced mesh of sandbags, one of water and the
   smoke's points.
 - `trench.ts`: the trenches, a whole network at a time (below).
-- `theme.ts`: a table is mud, flooded, ash, snow or scorched, also from its layout: ground, what lies on things, haze,
-  sky, rain or snow. Water, snow and ash are decoration, never terrain. Classic is always mud.
+- `theme.ts`: a table's land is mud, flooded, ash or scorched, also from its layout; the weather (below) lies over it.
+  Water, snow and ash are decoration, never terrain. Classic's land is always mud.
 - `scenery.ts`: the shelled country behind and beside the table; the front stays low so the view is open.
 
 Decoration only: every piece stays inside the rules' footprint and height (a ladder, a wire belt and smoke stand a
 little higher, `spare` in `build.ts`), and the pointer still lands on the same unseen boxes. Posts in Cover are open
 inside, with a floor and stores, because models in Cover stand on the ground.
+
+### Weather
+
+Each match is clear (40%), rain (22%), snow (20%) or fog (18%): `skyOf` in `theme.ts` works it out from the match's own name, its
+seed in hot-seat and its code online, so both players, every redraw and a rejoin agree and nothing is sent or recorded.
+Settings, **Weather** turns it off (then the match is clear, for this player only); High contrast does too. `?weather=rain` (snow,
+fog, clear) shows one kind. No rule reads any of it.
+
+- Rain (`weather.ts`): darker shining ground with more puddles, pools on trench floors, splashes, mud prints and kicked mud.
+- Snow: ground, spoil, sandbags, terrain tops and scenery are white, prints stay for the match; zone tints and labels are stronger.
+- Fog: thin sheets of mist, evenly over the table and thicker beyond it, so it never looks like something that blocks sight. In weather
+  the haze does not thicken as the camera stands back.
+- Sounds (when on) are made in code: rain, and boots in mud or snow. High and Classic both show all of it; phones draw fewer drops.
+
+### Air, wear and colour grade
+
+- Ash, dust and a few embers drift on dry and foggy days, wisps rise from the shell holes round the table (Weather off stops these too).
+  A smoke column that would stand between the camera and the table sinks away, so the table is clear from every side.
+- `noise.ts`: in High, ground and terrain vary by place (light, rust, mud up the foot), so tiles do not show; `ground/relief.png`
+  (Poly Haven, CC0) gives the painted mud its clods and cracks.
+- High's haze (`high.ts`, "the air") cools with distance and lies thicker near the ground, starting past the table; `lid` in the theme
+  is how evenly grey the sky is.
+- High's grade (`grade` in the theme, `graded` in `high.ts`): earth is drained and tinted for each sky, with dark corners and grain; plain red,
+  blue, gold and fire keep their colour, so team marks and zones stay readable. Phones get one setting inside the tone curve. High
+  contrast has none. The curve under it is ACES: AgX washed out the darks and the reds, Neutral lost the terrain in the dark.
 
 ### Trenches
 
@@ -96,7 +121,7 @@ own board (`--shots <folder>` for frames, `--deep 1.25`, `--figures`, `--classic
 
 `node tools/web/terrain-check.mjs` dresses every map in `content/maps` and six made-up tables and checks footprint,
 height and repeatability; `--maps <folder>` adds generated ones, `--shots <folder>` (with `--close`, `--turn`) takes
-pictures, `--classic` draws Classic.
+pictures, `--classic` draws Classic, `--sky rain` (snow, fog) puts weather over it.
 
 What a frame costs (High, the whole table in view, 2026-12-23; the sun's shadow, redrawn only when something moves,
 doubles the triangles). Before is the same check on the old dressing code.

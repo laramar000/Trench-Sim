@@ -161,6 +161,7 @@ expansions; a fan companion app is a cross-check only.
 ## Current state (2026-12-26)
 
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
+- Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
   (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
 - Added the night of 2026-12-23: random battlefield button; new terrain kit and scenery; walk and weapon animation
@@ -192,8 +193,8 @@ expansions; a fan companion app is a cross-check only.
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate's other six (above), and some mercenaries.
 - Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
-- Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
+- Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
-- Not checked on a real GPU, phone or Windows.
+
 Only the owner can: add a card at fly.io so the match server stays up; replace any keys or tokens pasted into chat; look
 at tonight's work (the rebuilt figures included) on their PC and phone; say when `m7-client` should catch up.

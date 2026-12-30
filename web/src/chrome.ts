@@ -58,9 +58,9 @@ export class Chrome {
     const graphics = el('graphics') as HTMLSelectElement;
     graphics.value = this.d.board.high ? 'high' : 'classic';
     const weather = el('weatherbox') as HTMLInputElement;
-    weather.checked = weatherOn(this.d.board.high);
-    weather.addEventListener('change', () => { setWeatherOn(weather.checked); this.d.board.weather.enabled = weather.checked; });
-    graphics.addEventListener('change', () => { setHighGraphics(graphics.value === 'high'); weather.checked = weatherOn(graphics.value === 'high'); void this.d.board.setGraphics(graphics.value === 'high'); });
+    weather.checked = weatherOn();
+    weather.addEventListener('change', () => { setWeatherOn(weather.checked); void this.d.board.setWeather(weather.checked); });
+    graphics.addEventListener('change', () => { setHighGraphics(graphics.value === 'high'); void this.d.board.setGraphics(graphics.value === 'high'); });
     el('measure').addEventListener('click', () => {
       const out = el('measured');
       if (!this.d.board.stats.terrain) { out.textContent = 'Start a match first.'; return; }

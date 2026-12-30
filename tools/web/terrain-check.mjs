@@ -1,4 +1,4 @@
-// Terrain check (docs/rendering.md, Terrain kit): node tools/web/terrain-check.mjs [--shots <dir>] [--only <name,...>] [--classic] [--close]
+// Terrain check (docs/rendering.md, Terrain kit): node tools/web/terrain-check.mjs [--shots <dir>] [--only <name,...>] [--classic] [--close] [--sky rain|snow|fog]
 // Draws every map of content/maps and a few made-up layouts through the page's own board (no rules engine needed) and
 // checks the dressing: nothing outside a piece's footprint or over its height, the same layout always the same, different
 // layouts different, no script errors. Prints draw calls and triangles. web/public must be filled (scripts/prepare.mjs).
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.resolve(here, '../..'), web = path.join(root, 'web');
 const args = process.argv.slice(2), flag = (n) => args.includes(n), value = (n) => (flag(n) ? args[args.indexOf(n) + 1] : null);
-const shots = value('--shots'), only = value('--only')?.split(','), port = Number(value('--port') ?? 5233), high = !flag('--classic');
+const shots = value('--shots'), only = value('--only')?.split(','), port = Number(value('--port') ?? 5233), high = !flag('--classic'), sky = value('--sky') ?? 'clear';
 const require = createRequire(import.meta.url);
 let playwright;
 try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
@@ -82,17 +82,18 @@ try {
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type()) && !/GPU stall|ReadPixels|vite/i.test(m.text())) problems.push(m.text()); });
   await page.route('**/terrain-table.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><style>body{margin:0}.tag{display:none}</style><canvas id="view"></canvas>' }));
   await page.goto(`http://localhost:${port}/terrain-table.html`);
-  await page.evaluate(async (high) => {
+  await page.evaluate(async ([high, sky]) => {
     const { Board } = await import('/src/board.ts');
     const board = window.board = new Board(document.getElementById('view'), location.origin + '/');
-    board.weather.enabled = false;
+    board.weather.enabled = sky !== 'clear';
+    board.forced = sky;
     if (board.high !== high) await board.setGraphics(high);
     await board.load();
     board.renderer.setAnimationLoop(null);
     window.dressReport = null;
-    if (board.kit) { const { dressReport } = await import('/src/build.ts'); window.dressReport = (s) => dressReport(board.kit, s); }
+    if (board.kit) { const { dressReport } = await import('/src/build.ts'); window.dressReport = (s) => dressReport(board.kit, s, sky); }
     window.frames = (n) => { for (let i = 0; i < n; i++) { board.controls.update(); board.draw(); } };
-  }, high);
+  }, [high, sky]);
   await page.waitForTimeout(1500);
   const seen = new Map();
   for (const map of tables) {

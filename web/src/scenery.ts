@@ -129,7 +129,8 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
   const camp = (x: number, z: number) => { const put = about(x, z, turn(), 1.7); for (let i = 0; i < 3; i++) put('tent', (i - 1) * 1.3, 0, Math.abs(i - 1) * 0.4, { yaw: Math.PI / 2 + b(-0.2, 0.2) }); put('brazier', 0, 0, 1.3); put(pick(roll, ['cart', 'well']), 1.7, 0, 1.8, { yaw: turn() }); put('logpile', -1.6, 0, 1.4, { yaw: 0.5 }); put('banner', -0.7, 0, 0.9); };
   const belt = (x: number, z: number, side: boolean) => { const put = about(x, z, (side ? Math.PI / 2 : 0) + b(-0.2, 0.2), 1.6); for (let i = -3; i <= 3; i++) { if (roll() < 0.12) continue; put(roll() < 0.75 ? 'wire' : 'cheval', i, 0, Math.sin(i * 1.4) * 0.15, { yaw: Math.cos(i) * 0.1 }); if (i % 2) put('picket', i, 0, 0, { scale: 1.3 }); } };
   const gallows = (x: number, z: number) => { const put = about(x, z, b(-0.6, 0.6), 2.6); for (let i = 0; i < 3; i++) put('gibbet', (i - 1) * 1.1, 0, b(-0.2, 0.2), { yaw: b(-0.4, 0.4), roll: b(-0.06, 0.06) }); put('mound', 0.4, 0, 0.7, { yaw: 1.2 }); };
-  const pit = (x: number, z: number) => { const s = b(2, 4); g.put('crater', x, 0, z, { yaw: turn(), scale: [s, 0.7, s] }); };
+  const pits: [number, number][] = group.userData.pits = [];   // where they smoke (weather.ts)
+  const pit = (x: number, z: number) => { const s = b(2, 4); if (pits.length < 6) pits.push([x, z]); g.put('crater', x, 0, z, { yaw: turn(), scale: [s, 0.7, s] }); };
   const dump = (x: number, z: number) => { const put = about(x, z, turn(), 1.5); for (let i = 0; i < 6; i++) put(pick(roll, ['crate', 'barrel', 'shells', 'tarpaulin', 'cart', 'logpile', 'searchlight']), b(-1.9, 1.9), 0, b(-1.3, 1.3), { yaw: turn() }); };
   const post = (x: number, z: number) => {
     // A pillbox under bags and turf.
@@ -160,7 +161,7 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
   // ---- trees, stumps, and what lies about ----
   for (let i = 0; i < 22; i++) {
     const at = place(1.1, 1.5, 30, 'nnnewew');
-    if (at) { const kind = Math.floor(roll() * 3); g.put(`tree_${kind}`, at.x, 0, at.z, { yaw: turn(), scale: b(3.6, 8) / [5.2, 4, 2.6][kind], tint: theme.name === 'scorched' ? 0.5 : 0.95 }); }
+    if (at) { const kind = Math.floor(roll() * 3); g.put(`tree_${kind}`, at.x, 0, at.z, { yaw: turn(), scale: b(3.6, 8) / [5.2, 4, 2.6][kind], tint: theme.land === 'scorched' ? 0.5 : 0.95 }); }
   }
   for (let i = 0; i < 60; i++) {
     const side = 'nnewss'[Math.floor(roll() * 6)], off = 0.8 + 16 * roll() * roll(), x = side === 'w' ? -off : side === 'e' ? W + off : b(-14, W + 14), z = side === 'n' ? -off : side === 's' ? D + off : b(-8, D + 8);
@@ -178,8 +179,8 @@ export function scenery(kit: Kit, scene: Scene, theme: Theme): THREE.Group {
 let land: { key: string; group: THREE.Group } | null = null;
 
 /** The land round the table, built once for a layout and handed out again on every redraw. Without the kit, only the ground runs on. */
-export function surroundings(kit: Kit | null, scene: Scene, theme: Theme, mud: (() => THREE.Material) | null): THREE.Group {
-  const key = `${layoutOf(scene)}${mud ? ' high' : ''}${kit ? ' kit' : ''}`;
+export function surroundings(kit: Kit | null, scene: Scene, theme: Theme, mud: (() => THREE.Material) | null, high: boolean): THREE.Group {
+  const key = `${theme.name} ${layoutOf(scene)}${high ? ' high' : ''}${kit ? ' kit' : ''}`;
   if (land?.key !== key) {
     land?.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
     const group = kit ? scenery(kit, scene, theme) : new THREE.Group(), W = scene.width, D = scene.depth, far = 210, at: number[] = [], uv: number[] = [];
