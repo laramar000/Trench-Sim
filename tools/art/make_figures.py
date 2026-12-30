@@ -10252,6 +10252,7 @@ exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_observer.py")).read(), "figures_pilgrims_observer.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_witchburner.py")).read(), "figures_pilgrims_witchburner.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_sultanate_yuzbasi.py")).read(), "figures_sultanate_yuzbasi.py", "exec"), globals())
+exec(compile(open(os.path.join(HERE, "figures_mercenary_combat_biologist.py")).read(), "figures_mercenary_combat_biologist.py", "exec"), globals())
 {**COURT, **FIG_SULTANATE, "anti-tank-hunter": anti_tank_hunter, "ammunition-monk": ammunition_monk, "battlefield-sister": battlefield_sister, "observer": observer, "witchburner": witchburner, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
@@ -10592,7 +10593,7 @@ allp = [(o.matrix_world @ v.co) for o in ALL for v in o.data.vertices]
 w = max(max(p.x for p in allp)-min(p.x for p in allp), max(p.y for p in allp)-min(p.y for p in allp))
 # feet: how far the body's lowest point stands above the figure's (0: the feet are on the ground, not held up by a part hanging lower)
 print(f"FIG {role} " + " ".join(f"{n}={tris(o)}" for n, o in OBJS.items()) + f" total={sum(tris(o) for o in ALL)} height={max(p.z for p in allp):.3f} raw={top:.3f} width={w:.3f} feet={min(v.co.z for v in B.data.vertices):.3f}")
-HULLED = ("mechanized-heavy-infantry", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion")   # no man's body in them: hulls over joints set by hand
+HULLED = ("mechanized-heavy-infantry", "combat-biologist", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion")   # no man's body in them: hulls over joints set by hand
 def rig_figure(k, low):
     # Ragdoll skeleton: eleven bones on the main body's posed joints, carried through the same warps, turn and scaling as
     # every vertex (WARP, TWIST/LOOK on the body, the floor and the 1.2 scale), so the finished figure is unchanged at

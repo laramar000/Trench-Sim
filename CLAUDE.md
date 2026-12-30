@@ -176,6 +176,7 @@ expansions; a fan companion app is a cross-check only.
   and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
   back to the old one") and the Sapper. Sultanate figures done: Azeb, Yuzbasi, Janissary, Sapper (the owner: start them without asking again).
   Still to do: Sultanate Assassin, Lion of Jabir, Jabirean Alchemist, Brazen Bull, Wind Amasser, Yeniceri Agha (builders in `figures_sultanate.py`).
+- Combat Biologist (mercenary) built 2026-12-30, awaiting the owner's approval (`figures_mercenary_combat_biologist.py`).
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").

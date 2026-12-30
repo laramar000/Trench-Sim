@@ -102,6 +102,7 @@ const FIGURES: Record<string, Entry> = {
   'anti-tank-hunter': { body: 'soldier', hold: 'rifle', style: 'pilgrims' },   // (for hire: the Pilgrims' too)
   'ammunition-monk': { body: 'shuffling', hold: 'none', style: 'pilgrims', also: { two: true, bare: true, stride: 0.55, bulk: 0.22 } },   // (for hire too: both hands on his casket, which rides his chest; no weapon)
   'battlefield-sister': { body: 'robed', hold: 'oneHand', style: 'pilgrims', also: { stride: 0.5 } },   // (for hire; her long hem would dip under the ground in a longer stride)
+  'combat-biologist': { body: 'robed', hold: 'oneHand', style: 'sultanate', also: { stride: 0.8, pack: 0.14 } },   // (for hire too)
   observer: { body: 'robed', hold: 'oneHand', style: 'pilgrims', also: { stride: 0.8, pack: 0.075 } },   // (for hire too)
   witchburner: { body: 'robed', hold: 'oneHand', style: 'pilgrims' },   // (for hire too)
   'blind-marksman': { body: 'soldier', hold: 'rifle', style: 'principality' },
