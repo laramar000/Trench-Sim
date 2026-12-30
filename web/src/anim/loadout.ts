@@ -16,9 +16,10 @@ const KIT = new Map<string, Class>([
   ...list('hip', 'anti-materiel-rifle', 'machine-gun', 'flamethrower', 'heavy-flamethrower', 'serpent-assault-gun', 'bound-gatling-gun'),
   ...list('tube', 'rocket-propelled-grenade'),
   ...list('pistol', 'pistol', 'automatic-pistol', 'silenced-pistol', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'bull-cannon', 'bull-field-cannon', 'bull-bombard', 'bull-flame-cannon'), ...list('chain', 'tormentor-chain'), ...list('bomb', 'infernal-bomb', 'gas-bombs'),
-  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone', 'gavel-of-justice'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
+  ...list('sword', 'sword-axe', 'shotel', 'kilij', 'stinger-sword', 'headtaker', 'sacrificial-blade', 'barbed-sword'), ...list('club', 'trench-club', 'donkeys-jawbone', 'gavel-of-justice'), ...list('knife', 'trench-knife', 'misericordia', 'mercy-blade', 'bayonet', 'assassins-dagger', 'golden-khanjar'), ...list('flail', 'flail-scourge'), ...list('staff', 'blasphemous-staff'),
   ...list('greatsword', 'great-sword-axe', 'tank-splitter-sword', 'forked-abyssal-sword', 'hellblade', 'titan-twin-blade', 'bull-cleaver'), ...list('maul', 'great-hammer-maul', 'anti-tank-hammer', 'coin-hammer'), ...list('greataxe', 'executioners-axe', 'lochaber-axe', 'bull-shovel'), ...list('polearm', 'torture-instrument', 'vivisector'), ...list('greatflail', 'iron-maiden-flail'), ...list('grenade', 'jaws-of-iron'), ...list('bow', 'bow-of-lethe'),
-  ...list('polearm', 'polearm', 'barbed-spear'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
+  ...list('polearm', 'polearm', 'barbed-spear', 'stinger-glaive'), ...list('greatflail', 'great-flail-scourge'), ...list('claws', 'abyssal-claws'), ...list('spade', 'shovel', 'bronze-shovel'),
+  ...list('rifle', 'infested-rifle', 'putrid-shotgun', 'swarm-caster'), ...list('hip', 'corruption-belcher', 'viscera-cannon'), ...list('sword', 'plague-blade'), ...list('greataxe', 'plague-lords-axe'), ...list('shield', 'plague-shield'), ...list('grenade', 'parasite-grenades'),
   ...list('shield', 'trench-shield', 'heavy-ballistic-shield', 'holy-icon-shield', 'fire-shield', 'wall-shard-kalkan', 'bitten-shield', 'studded-shield', 'round-shield'),
   ...list('grenade', 'frag-grenades', 'gas-grenades', 'incendiary-grenades', 'holy-grenade', 'molotov-cocktail', 'satchel-charge', 'demonic-aura-grenade', 'warcross'),
 ]);
@@ -27,14 +28,16 @@ export const KIND = (model: string): string => KIT.get(model) ?? 'knife';
 /** A bayonet goes under the muzzle of a gun that has a lug for it. */
 const BAYONET = 'bayonet';
 /** What it can be fixed to (each has a lug); with none of them it is held like a knife. */
-const FIXES = new Set(['bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'shotgun', 'automatic-shotgun', 'musket']);
+const FIXES = new Set(['bolt-action-rifle', 'semi-automatic-rifle', 'automatic-rifle', 'shotgun', 'automatic-shotgun', 'musket', 'infested-rifle', 'putrid-shotgun']);
 /** Which file a model is in, for the page to fetch only what a match needs. */
 const STRAPS = new Set(['holster', 'scabbard', 'frog', 'strap']);
 const BLADES = new Set<Class>(['sword', 'club', 'knife', 'flail', 'staff', 'greatsword', 'maul', 'greataxe', 'polearm', 'greatflail', 'claws', 'spade']);
 /** The Court's own. */
 const COURT = new Set(['ophidian-rifle', 'serpent-assault-gun', 'bound-gatling-gun', 'torture-instrument', 'iron-maiden-flail', 'jaws-of-iron', 'bow-of-lethe']);
 const SULTANATE = new Set(['alaybozan', 'bow-of-the-mountain', 'flame-cannon', 'thunder-bombard', 'grand-cannon', 'mobile-grand-cannon', 'assassins-dagger', 'golden-khanjar', 'titan-twin-blade', 'vivisector', 'bronze-shovel', 'wall-shard-kalkan']);
-export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'mercy-blade' ? 'sister' : model === 'barbed-spear' ? 'observer' : model === 'gavel-of-justice' ? 'gavel' : model === 'bitten-shield' ? 'yuzbasi' : model === 'studded-shield' ? 'sapper' : model === 'round-shield' ? 'round-shield' : model.startsWith('bull-') ? 'brazen-bull' : COURT.has(model) ? 'court' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
+/** The Cult's own. */
+const CULT = new Set(['infested-rifle', 'putrid-shotgun', 'swarm-caster', 'corruption-belcher', 'viscera-cannon', 'plague-blade', 'plague-lords-axe', 'plague-shield', 'parasite-grenades']);
+export const chestOf = (model: string): string => { const c = KIT.get(model); return `weapons/${STRAPS.has(model) ? 'straps' : model === 'barbed-sword' ? 'praetor' : model === 'mercy-blade' ? 'sister' : model === 'barbed-spear' ? 'observer' : model === 'gavel-of-justice' ? 'gavel' : model === 'bitten-shield' ? 'yuzbasi' : model === 'studded-shield' ? 'sapper' : model === 'round-shield' ? 'round-shield' : model.startsWith('bull-') ? 'brazen-bull' : model.startsWith('stinger-') ? 'plague-knight' : COURT.has(model) ? 'court' : CULT.has(model) ? 'cult' : SULTANATE.has(model) ? 'sultanate' : model === BAYONET || (c && BLADES.has(c)) ? 'blades' : c === 'shield' || c === 'grenade' || c === 'bomb' ? 'shields' : 'armoury'}.glb`; };
 
 /** The figures that are armed at run time, by their file. bare: another file of the same figure, built with empty hands and nothing cut away
  *  (make_figures.py: "-bare"), and its height in inches as the catalogue gives heights; it is stood on its feet or its knee here. The others
@@ -57,6 +60,8 @@ const READY: Record<string, Ready> = {
   // Heretics
   'units/heretic-trooper.glb': { drops: (part, c) => /Hip|Chest/.test(part) && Math.hypot(c.x - 0.092, (c.y - 0.735) / 2, c.z - 0.149) < 0.012 }, 'units/heretic-priest.glb': {}, 'units/brand-sworn-heavy-infantry.glb': { big: 1.15, small: 1.4 }, 'units/wretched.glb': {}, 'units/chorister.glb': { keeps: (part) => /Weapon2/.test(part) },
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { girdle: true, small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { girdle: true, small: 1.4, drops: (part) => /Accent/.test(part) },
+  // The Cult
+  'units/plague-knight.glb': { big: 1.12, small: 1.4, usual: ['polearm'], stances: { polearm: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.16, -0.48, 0.52], way: [0.42, 0.86, 0.06] }] } }, own: { polearm: 'stinger-glaive', 'sword-axe': 'stinger-sword' } },
   // The Court
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3, girth: 0.62, keeps: (part) => /Weapon2/.test(part) }, 'units/shadow-hunter.glb': { grown: 'bow-of-lethe', stances: { bow: { chest: [0, 0, 0], head: [0, 0, 0] } } },
   'units/chain-fiend.glb': { big: 1.15, small: 1.6, strong: true }, 'units/fallen-saint.glb': { big: 1.9, small: 2, strong: true, third: { at: [0.436, 0.565, 0.195], way: [0.5, 0.6, 0.62] } },

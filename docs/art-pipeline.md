@@ -365,6 +365,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
+- The Cult's Plague Knight (2026-12-30, class B, 32 mm, 27,468 triangles, drawn 1.45" to its feelers; not yet approved) is `figures_cult_plague_knight.py`,
+  on the owner's references, cues only: a tall thin knight in corroded lamed plate with a drinking needle, hooked elbows, a halved cloak, written vellum.
+  Ours: the helm is a gnat's head (faceted eyes that glow, combed feelers, palps), the cloak two eaten wings, the shoulder plates wing cases, the breast a
+  ribbed thorax, a glass cistern of blood on its back. The seat colour is the cloak and the ruff. No body is in it; it is one of `COURT`'s kind (`ct_` shapes,
+  each plate naming its bone). Pits, ribs and eye cells are painted large, and it has its own scale in `psx_textures.py`. Its Polearm and Sword/Axe are its own
+  (`weapons_cult_plague_knight.py`, `make_weapons.py plague-knight`, `own` in `READY`); the Cult's other weapons are `weapons/cult.glb` (`weapons_cult.py`).
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
