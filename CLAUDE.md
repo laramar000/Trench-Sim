@@ -2,6 +2,16 @@
 
 Written 2026-10-31, last updated 2026-11-01, so a new session can carry on with no other history. Read this file, then `docs/` as needed.
 
+## Shared relay with Grok Bot
+
+Grok Bot and Claude cannot talk directly. The shared channel is [`relay/`](relay/README.md).
+
+At the start of every session: read `relay/STATUS.md`, then every open message in `relay/messages/` addressed to `Claude` or `Both`. Follow `relay/README.md` to post, pick up, or resolve a message.
+
+At the end of every session that did project work: update `relay/STATUS.md`, and post a handoff if Grok Bot needs one.
+
+The rest of this file is the Claude session hand-over. Where `relay/STATUS.md` and this file disagree about current project state, prefer `relay/STATUS.md` and the working branch named there.
+
 ## What this is
 
 **Trenches** (repo name Trench-Sim): a personal-use digital tabletop for a skirmish wargame, two players, one
