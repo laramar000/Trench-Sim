@@ -1,3 +1,4 @@
+import { clears } from './brink';
 import * as THREE from 'three';
 import { direct } from './director';
 import { Performer, type FallOf } from './performer';
@@ -35,13 +36,15 @@ export class Animator {
   level: (x: number, y: number) => number = () => 0;
   /** Where that jumps (the sides of its trenches). Set with it. */
   brinks: readonly Brink[] = [];
+  /** The low walls before the trenches' steps. */
+  low: ReturnType<typeof import('../trench').parapets> = null;
   private breathing = false;
   private turnOf = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
   stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0, falls: 0, walks: 0 };
 
   constructor(stage: THREE.Scene, private readonly now: () => number = () => performance.now() / 1000) {
-    this.effects = new Effects(stage, { unit: (id) => this.unit(id), units: () => this.units.values(), aimed: (id) => !!this.performers.get(id)?.aimed(this.now()), live: () => this.live, now: () => this.now(), timeScale: () => this.timeScale });
+    this.effects = new Effects(stage, { unit: (id) => this.unit(id), units: () => this.units.values(), aimed: (id) => !!this.performers.get(id)?.aimed(this.now()), live: () => this.live, clears: (from, to) => (this.brinks.length === 0 ? -Infinity : clears(from, to, this.level)), now: () => this.now(), timeScale: () => this.timeScale });
   }
 
   /** How much longer than the engine's plan everything plays (Full is slowed so each step can be followed; Fast is as planned). */
