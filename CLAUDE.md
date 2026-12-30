@@ -175,7 +175,7 @@ expansions; a fan companion app is a cross-check only.
 - Approved 2026-12-26 ("Publish and continue"): the Battlefield Sister, the Observer (with its barbed spear), the Witchburner (with its gavel)
   and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
   back to the old one") and the Sapper. Sultanate figures done: Azeb, Yuzbasi, Janissary, Sapper (the owner: start them without asking again).
-  Still to do: Sultanate Assassin, Lion of Jabir, Jabirean Alchemist, Brazen Bull, Wind Amasser, Yeniceri Agha (builders in `figures_sultanate.py`).
+  Built 2026-12-30, waiting for the owner's yes: the Sultanate Assassin (`figures_sultanate_assassin.py`). Still to do: Lion of Jabir, Jabirean Alchemist, Brazen Bull, Wind Amasser, Yeniceri Agha (builders in `figures_sultanate.py`).
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
@@ -191,7 +191,7 @@ expansions; a fan companion app is a cross-check only.
   accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
   are not modelled (the Court's and the Sultanate's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
-- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate's other six (above), and some mercenaries.
+- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Sultanate's others (above), and some mercenaries.
 - Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
