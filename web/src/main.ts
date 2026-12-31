@@ -141,6 +141,15 @@ async function main(): Promise<void> {
     // After the redraw, so a roll stands over the model as it is now.
     rolls.schedule(v.anim?.rolls, board.animator.timeScale);
     if (holdEnd) watchDiceThenShow();
+    // A model that has just acted, or has just become the active model, is brought under the camera.
+    const active = v.scene?.models.find((m) => m.active)?.id ?? null;
+    if (looked && !board.aiming) {
+      const actor = v.anim && !v.anim.skip ? v.anim.beats.find((b) => b.model)?.model : undefined;
+      if (actor) board.watch(actor);
+      else if (active && active !== lastActive) board.watch(active);
+    }
+    looked = true;
+    lastActive = active;
     board.setSelected(v.selected);
     overlay.draw(v);
     aimSync(v);
@@ -172,6 +181,7 @@ async function main(): Promise<void> {
     if (!board.aimAt(aimShooter, t)) aimShooter = null; else aimSync(now);
   };
   aimbtn.addEventListener('click', () => { if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); });
+  let looked = false, lastActive: string | null = null;
   let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: params.get('map') ?? '', rosterOne: '', rosterTwo: '', computer: params.has('computer') };
   let versus = false; // the computer has the other seat
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
@@ -206,7 +216,7 @@ async function main(): Promise<void> {
     board.reset(`seed ${seed}`);
     rolls.reset(); errors.reset(); clearHold();
     applySpeed();
-    heardSeq = -1; wasMyMove = false; heardTurn = '';
+    heardSeq = -1; wasMyMove = false; heardTurn = ''; looked = false; lastActive = null;
     document.body.classList.remove('online');
     sceneKey = '';
     fitted = false;
@@ -234,7 +244,7 @@ async function main(): Promise<void> {
     board.reset(`code ${code}`);
     rolls.reset(); errors.reset(); clearHold();
     applySpeed();
-    heardSeq = -1; wasMyMove = false; heardTurn = '';
+    heardSeq = -1; wasMyMove = false; heardTurn = ''; looked = false; lastActive = null;
     document.body.classList.add('online');
     sceneKey = '';
     fitted = false;

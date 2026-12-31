@@ -193,7 +193,7 @@ expansions; a fan companion app is a cross-check only.
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: the Cult's Bloated Lord and Amalgam, and some mercenaries.
 - Shared one-off limit (U243, 2026-12-30): host picks 700/800/900/1000 and a Glory toggle before the code; both rosters are held to it. Builder can raise the same sizes. Field Strength and 1,000-ducat unlocks are still not checked.
-- The first screen shows a loading bar and percent while the rules engine, rules data and table art download.
+- The first screen shows a loading bar and percent while the rules engine, rules data and table art download. When a model acts, the camera centres on it.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 

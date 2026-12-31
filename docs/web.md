@@ -226,7 +226,7 @@ The owner's choice (mock-up 3A): rough blocks of ink for what is pressed or read
   (`skin/halftone.ts`) is the page's own portrait cut to the same inks: the unit card, the roster builder, the campaign.
 - **Match screen:** turn, seat and objectives held (top left), whose move between the two shields of Victory Points (top centre), three icons
   (scenario, log, Menu), the action bar, the unit card (bottom left; a click or U opens the rest). F, Shift+F and Home, or a double-click on
-  bare ground, move the camera; a touch screen has "Fit the table" in the Menu. Drawers lie over the action bar, which keeps out of their way.
+  bare ground, move the camera; a touch screen has "Fit the table" in the Menu. When a model acts, or becomes the active model, the camera centres on it and follows it until the action ends; a drag, pan, zoom or Fit leaves it. The aim view keeps the camera. Drawers lie over the action bar, which keeps out of their way.
 - **Choices:** a rule choice that is neither on the decision card, nor on the action bar, nor a click on a unit would show in the Menu
   (`HintView.OnTable`). None is known.
 - **High contrast** (Settings) drops paper and ink for solid black, white text and white borders.
