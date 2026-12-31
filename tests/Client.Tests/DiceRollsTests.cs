@@ -110,7 +110,7 @@ public class DiceRollsTests
     {
         var roll = DiceRolls.Of(new MoraleCheckRolled(Seat.Two, new SuccessRollResult(new RollRecord([2, 3], [2, 3]), 0, risky: false), 2, 4, false))!;
         Assert.Null(roll.Model);
-        Assert.Equal("Seat Two: morale check", roll.Title);
+        Assert.Equal("Seat B: morale check", roll.Title);
         Assert.Equal("✗ FAILS 5", roll.Result);
         var held = DiceRolls.Of(new MoraleCheckRolled(Seat.One, new SuccessRollResult(new RollRecord([4, 4], [4, 4]), 0, risky: false), 2, 4, false))!;
         Assert.Equal("✓ HOLDS 8", held.Result);
@@ -181,7 +181,7 @@ public class DiceRollsTests
         Assert.Equal([3, 3, 2, 5], roll.Faces);
         Assert.Equal([false, false, true, true], roll.Dice.Select(d => d.Kept));
         Assert.Contains("1 tie rolled again", roll.Rule, StringComparison.Ordinal);
-        Assert.Equal("• SEAT TWO WINS 5-2", roll.Result);
+        Assert.Equal("• SEAT B WINS 5-2", roll.Result);
     }
 
     [Fact]

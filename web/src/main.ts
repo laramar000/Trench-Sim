@@ -202,6 +202,7 @@ async function main(): Promise<void> {
   ui.onPoint = (ids) => board.pointOut(ids);
   ui.onLocal = (what) => {
     if (what === 'events') { document.getElementById('logbtn')!.click(); return; }
+    if (what === 'mainmenu') { leave('home'); return; }
     const h = view?.result?.hash; if (h) void navigator.clipboard?.writeText(h).catch(() => {});
   };
 
@@ -300,8 +301,8 @@ async function main(): Promise<void> {
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
-  const leave = (): void => {
-    const back = last.campaign && !online ? 'campaign' : 'home';
+  const leave = (to?: 'home'): void => {
+    const back = to ?? (last.campaign && !online ? 'campaign' : 'home');
     if (online) leaveOnline();
     playing = false;
     sounds.inMatch = false;

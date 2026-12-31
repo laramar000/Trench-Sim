@@ -71,7 +71,7 @@ public sealed partial class TransportTests
         var two = SaveRoster("Plain", ("lieutenant", []));
         var prepared = RosterMatch.Prepare(Path.Combine(_dir.FullName, "rosters"), one, two);
         Assert.Null(prepared.Json);
-        Assert.Contains("Seat One's roster Lookouts has what the game cannot play yet", prepared.Problem, StringComparison.Ordinal);
+        Assert.Contains("Seat A's roster Lookouts has what the game cannot play yet", prepared.Problem, StringComparison.Ordinal);
         Assert.Contains("choose its element", prepared.Problem, StringComparison.Ordinal);
     }
 

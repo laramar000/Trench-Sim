@@ -213,9 +213,9 @@ public sealed record SampleShape(string Id, double X, double Y, int Count, bool 
 // Relic Hunt (U177): a Reliquary still on the table, and the seat that claimed it this Turn (or null). Drawn only.
 public sealed record RelicShape(string Id, double X, double Y, Seat? ClaimedBy)
 {
-    public string Mark => $"R{Id[(Id.LastIndexOf('-') + 1)..]}{(ClaimedBy is { } seat ? $" {seat}" : "")}";
+    public string Mark => $"R{Id[(Id.LastIndexOf('-') + 1)..]}{(ClaimedBy is { } seat ? $" {Words.SeatLetter(seat)}" : "")}";
 
-    public string Text => $"Reliquary {Id} at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}){(ClaimedBy is { } seat ? $", claimed by {seat} this Turn" : "")}.";
+    public string Text => $"Reliquary {Id} at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}){(ClaimedBy is { } seat ? $", claimed by {Words.Seat(seat)} this Turn" : "")}.";
 }
 
 // Supply Raid (U176): a Supply Cache on the table, intact or destroyed. Drawn only; the server decides attacks on it.
@@ -241,7 +241,7 @@ public sealed record ShrineShape(string Id, double X, double Y, double Radius, S
     // In inches.
     public double Height { get; init; } = 1.1;
 
-    public string Text => $"{(Mark == "Shrine" ? "Field Shrine" : Mark)} {Id} ({Seat}) at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}).";
+    public string Text => $"{(Mark == "Shrine" ? "Field Shrine" : Mark)} {Id} ({Words.Seat(Seat)}) at ({BoardScene.Inch(X)}, {BoardScene.Inch(Y)}).";
 }
 
 public sealed record CacheShape(string Id, double X, double Y, bool Destroyed)
@@ -363,7 +363,7 @@ public sealed record BoardScene(double Width, double Depth, IReadOnlyList<ZoneSh
         var field = Rules.Core.TurnSequence.FieldLeft(state)!;
         var zones = field.Zones.Select(z =>
         {
-            var owner = new[] { Seat.One, Seat.Two }.Where(s => state.SeatFor(s).ZoneId == z.ZoneId).Select(s => $", {Words.Seat(s)} [{Words.SeatLetter(s)}]").FirstOrDefault();
+            var owner = new[] { Seat.One, Seat.Two }.Where(s => state.SeatFor(s).ZoneId == z.ZoneId).Select(s => $", {Words.Seat(s)}").FirstOrDefault();
             var letter = new[] { Seat.One, Seat.Two }.Where(s => state.SeatFor(s).ZoneId == z.ZoneId).Select(Words.SeatLetter).FirstOrDefault();
             return new ZoneShape(z.ZoneId, TableRect.Of(z.Area.Bounds), $"Zone {z.ZoneId}{owner}", letter);
         }).ToList();

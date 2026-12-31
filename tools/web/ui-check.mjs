@@ -345,7 +345,7 @@ try {
         const e = document.getElementById('end'), r = t.view.result;
         const waitUntil = performance.now() + 8000;
         while (getComputedStyle(e).display === 'none' && performance.now() < waitUntil) await new Promise((q) => setTimeout(q, 80));
-        endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent) };
+        endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent), menu: /Main menu/.test(e.textContent), vp: !r?.score || e.querySelector('.score')?.textContent.startsWith('VP ') };
         e.querySelector('button[data-a*=details]')?.click(); await new Promise((q) => setTimeout(q, 100));
         endBox.opens = /Final hash/.test(e.textContent) && /Event list/.test(e.textContent);
         endBox.oneHash = !!r?.hash && e.textContent.split(r.hash).length === 2;
@@ -357,7 +357,7 @@ try {
     return { states: seen.size, ends, endedNow: t.view.ended, endBox };
   });
   check('auto-play keeps the match going', auto.states > 5, JSON.stringify(auto));
-  check('the end of a match is a compact top-centre box with the result, Rematch and a closed Details tab that opens', !!auto.endBox && auto.endBox.shown && auto.endBox.top && auto.endBox.full && auto.endBox.headline && auto.endBox.rematch && auto.endBox.details && auto.endBox.closed && auto.endBox.opens && auto.endBox.oneHash, JSON.stringify(auto.endBox));
+  check('the end of a match is a compact top-centre box with the result, Rematch and a closed Details tab that opens', !!auto.endBox && auto.endBox.shown && auto.endBox.top && auto.endBox.full && auto.endBox.headline && auto.endBox.rematch && auto.endBox.menu && auto.endBox.vp && auto.endBox.details && auto.endBox.closed && auto.endBox.opens && auto.endBox.oneHash, JSON.stringify(auto.endBox));
   check('auto-play starts a new match when one ends', auto.ends > 0 && !auto.endedNow, JSON.stringify(auto));
   check('no script or shader errors', problems.length === 0, problems.join(' | ').slice(0, 300));
   await browser.close();

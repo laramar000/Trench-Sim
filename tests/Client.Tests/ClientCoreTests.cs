@@ -271,7 +271,7 @@ public class ClientCoreTests
         Assert.NotNull(wrong.Problem);
         Assert.Contains("does not match", wrong.Problem);
         Assert.Equal("a1", wrong.Of(new ModelId("a1")));
-        Assert.Equal("Seat One", wrong.WarbandOf(Seat.One));
+        Assert.Equal("Seat A", wrong.WarbandOf(Seat.One));
 
         var unknown = ContentNames.For("no-such-scenario", setups["ranged"]);
         Assert.Contains("no content", unknown.Problem);
@@ -364,7 +364,7 @@ public class ClientCoreTests
         var won = new MatchOutcome(Seat.One, OutcomeReason.VictoryPoints);
         Assert.StartsWith("You won", Words.Outcome(won, Seat.One));
         Assert.StartsWith("You lost", Words.Outcome(won, Seat.Two));
-        Assert.StartsWith("Seat One won", Words.Outcome(won, null));
+        Assert.StartsWith("Seat A won", Words.Outcome(won, null));
         Assert.StartsWith("Draw", Words.Outcome(new MatchOutcome(null, OutcomeReason.VictoryPoints), Seat.Two));
         Assert.NotEqual(Words.SeatLetter(Seat.One), Words.SeatLetter(Seat.Two));
     }

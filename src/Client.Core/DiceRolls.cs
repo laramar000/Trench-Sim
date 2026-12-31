@@ -215,7 +215,7 @@ public static class DiceRolls
             _ => "initiative",
         };
         var ties = r.Rounds.Length - 1;
-        var rule = "1 die each, Seat One then Seat Two; the higher wins" + (ties > 0 ? $"; {ties} tie{(ties == 1 ? "" : "s")} rolled again" : "");
+        var rule = "1 die each, Seat A then Seat B; the higher wins" + (ties > 0 ? $"; {ties} tie{(ties == 1 ? "" : "s")} rolled again" : "");
         var winner = r.Winner == Seat.One ? last.SeatOne : last.SeatTwo;
         var loser = r.Winner == Seat.One ? last.SeatTwo : last.SeatOne;
         return new(null, $"Roll-off: {what}", dice, rule, $"• {Words.Seat(r.Winner).ToUpperInvariant()} WINS {winner}-{loser}", RollVerdict.Neutral);

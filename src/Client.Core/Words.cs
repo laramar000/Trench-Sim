@@ -7,7 +7,7 @@ namespace Client.Core;
 // Plain words for the rules' enums, so the screen never shows a raw identifier where a player needs to read it.
 public static class Words
 {
-    public static string Seat(Seat seat) => seat == Rules.Core.State.Seat.One ? "Seat One" : "Seat Two";
+    public static string Seat(Seat seat) => seat == Rules.Core.State.Seat.One ? "Seat A" : "Seat B";
 
     // A letter that tells the seats apart without colour (accessibility: never colour alone).
     public static string SeatLetter(Seat seat) => seat == Rules.Core.State.Seat.One ? "A" : "B";

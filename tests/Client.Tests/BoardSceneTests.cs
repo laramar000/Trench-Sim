@@ -152,8 +152,8 @@ public class BoardSceneTests
         var state = States.Value.First(s => s.SeatFor(Seat.One).ZoneId is not null);
         var scene = BoardScene.Of(state, Seat.One, ContentNames.None)!;
         var zone = scene.Zones.Single(z => z.Id == state.SeatFor(Seat.One).ZoneId);
-        Assert.EndsWith(", Seat One [A]", zone.Label);
-        Assert.Contains(scene.Zones, z => z.Label.EndsWith(", Seat Two [B]", StringComparison.Ordinal));
+        Assert.EndsWith(", Seat A", zone.Label);
+        Assert.Contains(scene.Zones, z => z.Label.EndsWith(", Seat B", StringComparison.Ordinal));
     }
 
     [Fact]

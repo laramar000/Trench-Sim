@@ -29,7 +29,7 @@ export class Ui {
   private detailsOpen = false;
   private last: PlayView | null = null;
   onPoint: (ids: string[]) => void = () => {};
-  onLocal: (what: 'hash' | 'events') => void = () => {};
+  onLocal: (what: 'hash' | 'events' | 'mainmenu') => void = () => {};
   private redraw(): void { if (this.last) this.update(this.last); }
 
   constructor(private readonly act: Act) {
@@ -43,7 +43,7 @@ export class Ui {
       if (!b || b.disabled) return;
       const a = JSON.parse(b.dataset.a!);
       if (a.a === 'details') { this.detailsOpen = !this.detailsOpen; this.shown.delete('end'); this.redraw(); return; }
-      if (a.a === 'hash' || a.a === 'events') { this.onLocal(a.a); return; }
+      if (a.a === 'hash' || a.a === 'events' || a.a === 'mainmenu') { this.onLocal(a.a); return; }
       this.act(a);
     });
   }
@@ -67,12 +67,12 @@ export class Ui {
     // Only what the table does not already show (the owner: every piece of on-screen text must fight for its existence):
     // the seat badge replaces the seat's words, "Activation" and the activating model go without saying (ring and bar),
     // and an objective is listed only once someone holds it.
-    const left = v.hud.left.split(' · ').filter((p) => p !== 'Activation' && !(v.seat && p.startsWith('[')));
+    const left = v.hud.left.split(' · ').filter((p) => p !== 'Activation' && p !== 'ended' && !(v.seat && p.startsWith('SEAT ')));
     const held = left.filter((p) => p.startsWith('objectives now:')).flatMap((p) => [...p.matchAll(/(\S+) ([AB])(?= |$)/g)])
       .map((m) => `<span class="ink ${m[2] === 'A' ? 'one' : 'two'}" title="Seat ${m[2]} holds it">${esc(m[1])}</span>`).join('');
     const blocks = left.filter((p) => !p.startsWith('objectives now:')).map((p) => {
       const turn = /^(Turn \d+)(?: (.+))?$/.exec(p);
-      return turn ? `<span class="ink bone">${esc(turn[1])}</span>${turn[2] ? `<span class="ink">${esc(turn[2])}</span>` : ''}` : `<span class="ink">${esc(p)}</span>`;
+      return turn ? `<span class="ink bone">${esc(turn[1])}</span>${turn[2] && !v.ended ? `<span class="ink">${esc(turn[2])}</span>` : ''}` : `<span class="ink">${esc(p)}</span>`;
     }).join('');
     const status = v.hud.status.split(' · ').filter((p) => !p.startsWith('activating ')).join(' · ');
     const asked = v.hints.some((h) => h.decision);
@@ -81,12 +81,13 @@ export class Ui {
     // Whose move it is, between the two shields with the Victory Points.
     const [move, points] = v.hud.centre.split(' · VP ');
     const vp = /^A (\S+) – B (\S+)$/.exec(points ?? '');
-    const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n} Victory Points">${esc(n)}</span>`);
+    const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n} Victory Points">${esc(n)}<small>VP</small></span>`);
     this.put('topcentre', v.hud.centre && !(v.result && !this.holdEnd) ? `${crest(vp?.[1], 'one', 'A')}<span class="ink bone move">${esc(move.charAt(0) + move.slice(1).toLowerCase())}</span>${crest(vp?.[2], 'two', 'B')}` : '', 'flex');
 
     // The action bar: only the choices that make sense now.
     // Kept small so it is not in the way: the keys are in the buttons' tips and on the key sheet.
-    const items = v.bar.items.map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.key ? `${i.tip} (key ${i.key})` : i.tip, i.kind.toLowerCase() + (i.on ? ' on' : ''))).join('');
+    // "Not activated yet" goes without saying: nothing on the table has changed.
+    const items = v.bar.items.filter((i) => i.label !== 'Not activated yet').map((i) => Ui.btn(i.key ? i.label : compass(i.label), { a: 'bar', i: i.index }, i.enabled, i.key ? `${clean(i.tip)} (key ${i.key})` : clean(i.tip), i.kind.toLowerCase() + (i.on ? ' on' : ''))).join('');
     this.put('bar', items ? `<div class="row">${items}</div>${v.bar.stats ? `<div class="stats">${esc(v.bar.stats)}</div>` : ''}` : '', 'block');
 
     // The Combat menu: the acting model's attacks, before any target.
@@ -143,10 +144,10 @@ export class Ui {
       const det = this.detailsOpen
         ? `<div class="details">${r.details.filter((t) => !r.hash || !t.includes(r.hash)).map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
           `${r.summary.map((t) => `<div>${esc(t)}</div>`).join('')}${Ui.btn('Event list', { a: 'events' })}</div>` : '';
-      this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
-        `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');
+      this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">VP ${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
+        `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}${Ui.btn('Main menu', { a: 'mainmenu' })}</div>${det}`, 'block');
     } else {
-      this.put('end', !this.holdEnd && v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}` : '', 'block');
+      this.put('end', !this.holdEnd && v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}${Ui.btn('Main menu', { a: 'mainmenu' })}` : '', 'block');
     }
 
     if (v.bannerSeq !== this.bannerSeq) {

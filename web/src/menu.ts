@@ -28,6 +28,8 @@ const sizedId = (game: string, size: string): string => (size ? game.replace(/^m
 const gameName = (label: string): string => named(label).replace(/ · guns and blades$/, '');
 // The published page cannot reach a server on the player's own computer: offer the hosted one instead.
 const HOSTED = 'wss://trenches-match.fly.dev/match';
+// The host's copy-and-paste text is far longer than any match code, spaces and dashes and all.
+const pastedText = (value: string): boolean => value.replace(/[\s-]/g, '').length > 32;
 const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
 // ?dev with a server address plays on that server; everyone else's matches are hosted by a player's page.
 const hostedServer = (): boolean => dev() && /^wss?:\/\//.test(onlineChoices().url.trim());
@@ -268,8 +270,8 @@ export class Menu {
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
     const rostered = !!(choices.one && choices.two);
     return `<div class="setup"><div>${this.scenarioFields(scenario.id, !rostered, false)}
-      ${this.warband(computer ? 'You play' : 'Seat One plays', 'one', choices.one)}
-      ${this.warband(computer ? 'Computer plays' : 'Seat Two plays', 'two', choices.two)}
+      ${this.warband(computer ? 'You play' : 'Seat A plays', 'one', choices.one)}
+      ${this.warband(computer ? 'Computer plays' : 'Seat B plays', 'two', choices.two)}
       ${rostered ? sizePick('ducats', choices.ducats, choices.glory) : ''}</div>
       <div>${this.mapField(scenario, false)}</div></div>
       ${Menu.b('Start', computer ? 'start-computer' : 'start', '', 'big primary', !blocked)}
@@ -299,12 +301,17 @@ export class Menu {
     const phone = window.matchMedia('(pointer: coarse)').matches ? `<p class="small" data-id="phone-host">Keep this phone's screen on while you host.</p>` : '';
     return `${seat ? `<div class="saved"><span data-id="online-saved">Your last match: seat ${esc(seat.seat === 'One' ? 'A' : 'B')}, code ${esc(seat.code)}.</span>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'primary')}${Menu.b('Forget it', 'forget-saved')}</div>` : ''}
       ${address}${this.warband('You play', 'oroster', mine.roster)}
-      <div class="field join"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="20" autocapitalize="characters" spellcheck="false">${Menu.b('Join', 'join', '', 'primary')}</div>
-      <div class="field join"><label>Or paste</label><input data-field="paste" value="${esc(this.pasteDraft)}" spellcheck="false" placeholder="Host's text">${Menu.b('Join', 'join-paste')}</div>
+      <div class="field join"><label>Code</label><input data-field="code" value="${esc(this.pasteDraft || mine.code)}" autocapitalize="characters" spellcheck="false" placeholder="or host's text">${Menu.b('Join', 'join', '', 'primary')}</div>
       ${note}
       <h3>Host</h3>
       ${phone}
       <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${mine.roster ? sizePick('oducats', mine.ducats, mine.glory) : ''}${Menu.b('Host a match', 'host', '', 'big primary')}${Menu.b('Host by paste', 'host-paste')}</div><div>${this.mapField(scenario, false)}</div></div>`;
+  }
+
+  // A match code, or the host's whole text (copy and paste), which is not kept or upper-cased.
+  private typeCode(value: string, mine: { code: string }): void {
+    this.pasteDraft = pastedText(value) ? value : '';
+    mine.code = this.pasteDraft ? '' : value.toUpperCase();
   }
 
   private async goOnline(host: boolean, paste = false): Promise<void> {
@@ -319,7 +326,6 @@ export class Menu {
       }
       if (this.verdicts.get(mine.roster)) { this.draw(); return; }
     }
-    if (!host && paste && !this.pasteDraft.trim()) { this.onlineNote = 'Paste the host\'s text first.'; this.draw(); return; }
     if (!host && !paste && !mine.code.trim()) { this.onlineNote = 'Type the match code first.'; this.draw(); return; }
     const text = this.pasteDraft.trim();
     this.pasteMode = paste;
@@ -411,7 +417,7 @@ export class Menu {
   // ---- roster builder ----
 
   // A change of faction or list that would clear the warband, waiting for the player's word.
-  private wipe: { a: string; id: string } | null = null;
+  private wipe: Record<string, unknown> | null = null;
 
   private act(action: Record<string, unknown>): void {
     this.wipe = null;
@@ -422,7 +428,7 @@ export class Menu {
 
   private rosterScreen(): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, open: this.openKit, wipe: !!this.wipe });
+    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, open: this.openKit, wipe: this.wipe ? (this.wipe.a === 'load' ? 'Replace the warband' : 'Clear the warband') : '' });
   }
 
   // ---- events ----
@@ -440,8 +446,7 @@ export class Menu {
       case 'against': { const c = playChoices(); c.against = id as Against; savePlayChoices(c); this.playNote = this.onlineNote = ''; this.draw(); break; }
       case 'host': void this.goOnline(true); break;
       case 'host-paste': void this.goOnline(true, true); break;
-      case 'join': void this.goOnline(false); break;
-      case 'join-paste': void this.goOnline(false, true); break;
+      case 'join': void this.goOnline(false, pastedText(this.pasteDraft)); break;
       case 'copy-blob': void this.copy('blob'); break;
       case 'paste-reply': void this.reply(); break;
       case 'rejoin-saved': void this.rejoinSaved(); break;
@@ -475,12 +480,7 @@ export class Menu {
       case 'import': (this.root.querySelector('[data-import=roster]') as HTMLInputElement | null)?.click(); break;
       case 'load': {
         const name = el.dataset.name!;
-        const text = savedRosters()[name];
-        this.wipe = null;
-        this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
-        this.keepDraft();
-        this.rosterNote = this.roster.message ?? '';
-        this.draw();
+        this.load(savedRosters()[name]);
         break;
       }
       case 'delete': deleteRoster(el.dataset.name!); this.verdicts.delete(el.dataset.name!); this.rosterNote = `Deleted ${el.dataset.name}.`; this.draw(); break;
@@ -513,7 +513,7 @@ export class Menu {
     if (field === 'url' || field === 'oroster' || field === 'code' || field === 'oducats' || field === 'oglory') {
       const mine = onlineChoices();
       if (field === 'url') mine.url = el.value;
-      else if (field === 'code') mine.code = el.value.toUpperCase();
+      else if (field === 'code') this.typeCode(el.value, mine);
       else if (field === 'oducats') mine.ducats = Number(el.value);
       else if (field === 'oglory') mine.glory = (el as HTMLInputElement).checked;
       else { mine.roster = el.value; if (el.value) this.checkRoster(el.value); }
@@ -550,7 +550,7 @@ export class Menu {
     const el = e.target as HTMLInputElement;
     if (this.screen === 'play' && (el.dataset.field === 'url' || el.dataset.field === 'code')) {
       const mine = onlineChoices();
-      if (el.dataset.field === 'url') mine.url = el.value; else mine.code = el.value.toUpperCase();
+      if (el.dataset.field === 'url') mine.url = el.value; else this.typeCode(el.value, mine);
       saveOnlineChoices(mine);
       return;
     }
@@ -571,11 +571,19 @@ export class Menu {
   }
 
   private async importRoster(file: File): Promise<void> {
-    const text = await file.text();
-    this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
-    this.keepDraft();
-    this.rosterNote = this.roster.message ?? '';
-    this.draw();
+    this.load(await file.text());
+  }
+
+  // A saved or imported warband takes the place of the open one: asked first when that one has unsaved work.
+  private load(text: string): void {
+    this.wipe = null;
+    this.rosterNote = '';
+    const change = { a: 'load', text };
+    if (this.roster!.models.length > 0 && this.rosterUnsaved() && text !== this.host.RosterText()) {
+      this.wipe = change;
+      this.draw();
+      this.root.querySelector('[role=alert]')?.scrollIntoView({ block: 'nearest' });
+    } else this.act(change);
   }
 
   private async startScenario(scenario: string): Promise<void> {

@@ -43,7 +43,7 @@ public static class TopHud
         ArgumentNullException.ThrowIfNull(log);
         var parts = new List<(string Text, Place Place)>
         {
-            (you is { } me ? $"[{Words.SeatLetter(me)}] {Words.Seat(me).ToUpperInvariant()}" : "WATCHING", Place.Left),
+            (you is { } me ? Words.Seat(me).ToUpperInvariant() : "WATCHING", Place.Left),
             (Move(view), Place.Centre),
         };
         if (view.Turn.Length > 0)

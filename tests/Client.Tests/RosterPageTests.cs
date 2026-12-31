@@ -175,6 +175,6 @@ public sealed class RosterPageTests
             maps: ScenarioCatalog.Maps, rosters: RosterMatches.FromContent(ScenarioCatalog.Maps)));
         var problem = await Assert.ThrowsAsync<LocalServerException>(() =>
             HotSeat.StartWithRostersAsync(() => Controller(server), "{\"nonsense\":true}", "{}", null, timeout.Token));
-        Assert.StartsWith("Seat One's roster:", problem.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Seat A's roster:", problem.Message, StringComparison.Ordinal);
     }
 }
