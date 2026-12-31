@@ -22,7 +22,7 @@ export function thingsOf(figure: THREE.Object3D, R: (j: number) => THREE.Vector3
   if (!first) return [null, null];
   const was = known.get(first);
   if (was) return was;
-  const made = ([0, 1] as Side[]).map((s) => (b.bare || b.wheels ? null : thing(figure, s, R(s === 0 ? J.HandL : J.HandR))));
+  const made = ([0, 1] as Side[]).map((s) => (b.bare || b.wheels || b.grown ? null : thing(figure, s, R(s === 0 ? J.HandL : J.HandR))));
   known.set(first, made);
   return made;
 }

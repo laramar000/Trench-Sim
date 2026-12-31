@@ -68,6 +68,7 @@
     "unit:Plague Hound": { "file": "units/plague-hound.glb", "height": 1.12 },
     "unit:Bloated Lord": { "file": "units/bloated-lord.glb", "height": 2.0 },
     "unit:Fly Herald": { "file": "units/fly-herald.glb", "height": 1.57 },
+    "unit:Amalgam": { "file": "units/amalgam.glb", "height": 2.3 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },

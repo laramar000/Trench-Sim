@@ -427,17 +427,24 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   with a narrow torn pennon on either side (the seat colour; nothing on its back or rump: the owner, 2026-12-31, "Why does a hound need pants").
   It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
   rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
-- The Fly Herald (2026-12-31, class C, 40 mm, about 35,500 triangles, drawn 1.57"; awaiting approval) is `figures_cult_fly_herald.py`, on the owner's
+- The Fly Herald (2026-12-31, class C, 40 mm, about 35,500 triangles, drawn 1.57"; approved 2026-12-31) is `figures_cult_fly_herald.py`, on the owner's
   references, cues only: a pale, boil-covered man grown into a fly, two teal eyes for a head, a red barbed lance for a mouth, an abdomen slung behind him.
   Ours: wings like church windows (their panes are the seat colour, some broken out) and rusted organ pipes in the abdomen. He wears nothing. He hovers.
   The page binds his wings and abdomen to three bones of their own (`Wings` in `cloth.ts`): the wings beat and fall open, the abdomen comes to lie along
   the ground. `stings` in `profile.ts` says where the point of the mouth is: he strikes with that, whatever he holds.
-- The Bloated Lord (2026-12-31, class D, 50 mm, about 43,500 triangles, drawn 2.0" to his horns, about 1.8" to the helm; awaiting approval) is
+- The Bloated Lord (2026-12-31, class D, 50 mm, about 43,500 triangles, drawn 2.0" to his horns, about 1.8" to the helm; approved 2026-12-31) is
   `figures_cult_bloated_lord.py`, on the owner's references, cues only: a giant in a robe to the ground, a mountain of sores on his right shoulder, a small
   horned brass helm, one starved arm in a long bronze sleeve and one bloated. Ours: the helm is a bell with a barred, lit face and a stag beetle's jaws
   for horns; a tabernacle is let into his belly, its doors open on the grubs in the light; a dish on a bracket at his hip catches what his shoulder sheds
   (the owner: no servants at his side). The seat colour is his mantle, cowl and stole. His flesh is a `Field` as the Lion's, the open sores and the
   tabernacle cut out of it. Bruises on him are soft: hard-edged blotches read as camouflage. `boards` holds his shield out so that his belly shows.
+- The Amalgam (2026-12-31, class E, 60 mm, about 54,000 triangles, drawn 2.3" to its staff's point, about 1.85" to its hump; approved 2026-12-31) is
+  `figures_cult_amalgam.py`, on the owner's references, cues only: a giant grown out of many dead men and their arms, its belly open and its bowels out,
+  men's arms hanging from it, gun barrels standing out of its back. Ours: no head but a siege mortar risen up its throat, teeth and gums closed round the
+  muzzle and gas alight in it; ribs for a second jaw; the men's helmets still on them where they sank in; the hide sewn of many skins; half a gun
+  carriage's wheel; their colours on a broken staff. The seat colour is that flag, the shroud over the left shoulder and the rags. Its Devouring Arsenal is
+  part of it: the right arm is a sheaf of guns (`Weapon`), the left three fists with a blade in each. `grown` in `profile.ts`: it never lets go of them.
+  Its belt of rounds rides a mixture of chest and gun arm (`"chest:0.4+lowerarm.R:0.6"`), so that it gives as the arm goes out.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Mamluk Faris, the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last six in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

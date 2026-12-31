@@ -174,7 +174,7 @@ expansions; a fan companion app is a cross-check only.
   back to the old one") and the Sapper (the owner: start the Sultanate's figures without asking again).
   Approved 2026-12-30: Brazen Bull, Alchemical Lion, Assassin, Alchemist, Combat Biologist and the Plague Thrall.
   Approved 2026-12-31: Mamluk Faris, and the Cult's Corpse Guard (with the Cult's own weapons), Plague Knight and Plague Hound.
-  Awaiting approval (2026-12-31): the Cult's Fly Herald and Bloated Lord.
+  Approved 2026-12-31: the Cult's Fly Herald, Bloated Lord and Amalgam.
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures ("Do level A"): run `tools/art/psx_textures.py` after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
@@ -191,7 +191,7 @@ expansions; a fan companion app is a cross-check only.
   accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
   are not modelled (the Court's, the Sultanate's and the Cult's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
-- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: the Cult's Amalgam, and some mercenaries.
+- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: some mercenaries.
 - Shared one-off limit (U243, 2026-12-30): host picks 700/800/900/1000 and a Glory toggle before the code; both rosters are held to it. Builder can raise the same sizes. Field Strength and 1,000-ducat unlocks are still not checked.
 - The first screen shows a loading bar and percent while the rules engine, rules data and table art download. When a model acts, the camera centres on it.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
