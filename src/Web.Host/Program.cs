@@ -1,9 +1,11 @@
 using System.Runtime.InteropServices.JavaScript;
 using System.Text;
+using Match.Client;
 using Match.Protocol;
 using Match.Server;
 using Client.Core;
 using Rules.Core.Dice;
+using Rules.Core.State;
 
 // The in-page match host (web pivot, docs/web.md): the server's Lobby running inside the page, with no sockets.
 // The page writes the content files into the WebAssembly file system under /content (AppContext.BaseDirectory),
@@ -318,6 +320,75 @@ public static partial class Host
             await game.DisposeAsync();
         }
     }
+
+    // Player-hosted matches (docs/web.md): "ok<TAB>code" or the problem in words. The host's page runs the Lobby.
+    [JSExport]
+    public static Task<string> PeerHostStart(string scenario, string map, string roster) =>
+        PeerStart(() => WebGame.StartPeerHostAsync(scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster));
+
+    [JSExport]
+    public static Task<string> PeerHostRestore(string journal, int seed, int rolls, string code, string matchId, string seat, string token) =>
+        PeerStart(() => WebGame.RestorePeerHostAsync(journal, seed, rolls, code, matchId, seat, token));
+
+    [JSExport]
+    public static Task<string> PeerGuestStart(string roster, string code) =>
+        PeerStart(() => WebGame.StartPeerGuestAsync(roster, code, saved: null));
+
+    [JSExport]
+    public static Task<string> PeerGuestRejoin(string code, string matchId, string seat, string token) =>
+        PeerStart(() => WebGame.StartPeerGuestAsync("", code, new SavedSeat("peer://guest", code, matchId, Enum.Parse<Seat>(seat), token)));
+
+    private static async Task<string> PeerStart(Func<Task<WebGame>> start)
+    {
+        try
+        {
+            await OnlineLeave();
+            _game = await start();
+            _game.Speed = _speed;
+            return "ok\t" + _game.Code;
+        }
+        catch (Exception problem)
+        {
+            return problem is LocalServerException ? problem.Message : problem.GetType().Name + ": " + problem.Message;
+        }
+    }
+
+    // The host's side of its guest. A new connection replaces the last one.
+    [JSExport]
+    public static void PeerGuestOpen() => _game?.Peer?.OpenGuest();
+
+    [JSExport]
+    public static void PeerGuestGone() => _game?.Peer?.DropGuest();
+
+    // False when the guest has been dropped for what it sent.
+    [JSExport]
+    public static bool PeerGuestReceive(string json) => _game?.Peer?.GuestReceive(json) ?? false;
+
+    [JSExport]
+    public static bool PeerGuestSeated() => _game?.Peer?.GuestIsSeated ?? false;
+
+    [JSExport]
+    public static bool PeerWaiting() => _game?.Peer?.IsWaiting ?? false;
+
+    // False when this guest's dice are already agreed or the match has begun.
+    [JSExport]
+    public static bool PeerUseSeed(int seed) => _game?.Peer?.UseDice(seed) ?? false;
+
+    [JSExport]
+    public static string PeerDrainGuest() => _game?.Peer?.DrainGuest() ?? "";
+
+    [JSExport]
+    public static void PeerTick() => _game?.Peer?.Tick();
+
+    [JSExport]
+    public static string PeerSnapshot(string known) => _game?.PeerSnapshotJson(known) ?? "";
+
+    // The guest's side of its host.
+    [JSExport]
+    public static void PeerDeliver(string json) => ChannelSocket.Deliver(json);
+
+    [JSExport]
+    public static void PeerClosed() => ChannelSocket.RemoteClose();
 
     // Checks a saved roster for a match before the menu offers it: "ok<TAB>what it plays without" or "no<TAB>why".
     [JSExport]

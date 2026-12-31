@@ -98,7 +98,17 @@ internal sealed class MatchJournal : IDisposable
     {
         try
         {
-            DurableFile.Write(path, [.. Line(header), .. Line(first)], faults);
+            var bytes = (byte[])[.. Line(header), .. Line(first)];
+            // The browser's file system has no libc fsync; a player-hosted match keeps the same journal format
+            // and the page copies it to IndexedDB after every command.
+            if (OperatingSystem.IsBrowser())
+            {
+                File.WriteAllBytes(path, bytes);
+            }
+            else
+            {
+                DurableFile.Write(path, bytes, faults);
+            }
             return new MatchJournal(path, OpenAtEnd(path, null), faults, log);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

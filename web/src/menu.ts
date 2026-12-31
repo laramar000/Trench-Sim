@@ -10,6 +10,8 @@ import titleWide from './skin/img/title-wide.webp';
 import titleWidePhone from './skin/img/title-wide-phone.webp';
 import { mapPreview, menuInfo, parseRoster, type Host } from './host';
 import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, type Against } from './store';
+import { peerPaste, peerRole, takeReply } from './peer/session';
+import { forgetPeer } from './peer/store';
 import type { MapPreview, MenuInfo, RosterView } from './types';
 
 // The engine's scenario names are built for test lists ("melee with towers (shooting and close combat)"); say what a player picks.
@@ -27,16 +29,18 @@ const gameName = (label: string): string => named(label).replace(/ · guns and b
 // The published page cannot reach a server on the player's own computer: offer the hosted one instead.
 const HOSTED = 'wss://trenches-match.fly.dev/match';
 const reachable = (url: string): string => (!url || /\/\/(localhost|127\.)/.test(url)) && !/^(localhost|127\.)/.test(location.hostname) ? HOSTED : url;
+// ?dev with a server address plays on that server; everyone else's matches are hosted by a player's page.
+const hostedServer = (): boolean => dev() && /^wss?:\/\//.test(onlineChoices().url.trim());
 
 // The screens before a match (P4): main menu, Play (against whom, scenario, map, a roster or the practice warband for each
 // seat; online, hosting and joining too), Campaign, Rosters and Settings. Plain DOM. The rules about lists, kit and prices stay in the engine (RosterPage).
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
   computer?: boolean; // the computer plays Seat Two
-  // Online (P8): one seat on a hosted server. An empty code hosts a match; a code joins it.
+  // Online: one seat of a match with another page. An empty code hosts a match; a code joins it.
   // The open campaign's next match: the engine knows its scenario, map and forces.
   campaign?: boolean;
-  online?: { url: string; roster: string; code: string; rejoin?: boolean };
+  online?: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string }; // paste: "" hosts by copy and paste, the host's text joins
 }
 
 // Developer's tools show only with ?dev or ?auto=1 (main.ts marks the page).
@@ -52,6 +56,9 @@ export class Menu {
   private onlineNote = '';
   private waiting: string | null = null;
   private copyNote = '';
+  private pasteMode = false;
+  private pasteDraft = '';
+  private shownBlob = '';
   private roster: RosterView | null = null;
   private playNote = '';
   private rosterNote = '';
@@ -61,6 +68,7 @@ export class Menu {
 
   // The last map drawn from above, so a redraw does not ask for it again.
   private seen: { scenario: string; map: string; view: MapPreview | null } | null = null;
+  private generating = false;
 
   // Set by the page: leaves the online match being waited for.
   cancelOnline: (() => void) | null = null;
@@ -99,6 +107,8 @@ export class Menu {
     this.playNote = '';
     this.onlineNote = '';
     this.waiting = null;
+    this.pasteMode = false;
+    this.shownBlob = '';
     if (screen === 'roster') this.roster = parseRoster(this.host.RosterView());
     if (screen === 'play') { const c = playChoices(); for (const n of [c.one, c.two, onlineChoices().roster]) if (n) this.checkRoster(n); }
     this.draw();
@@ -178,25 +188,32 @@ export class Menu {
   private mapField(scenario: MenuInfo['scenarios'][number], waiting: boolean): string {
     const choices = playChoices();
     const own = scenario.maps.some((m) => m.id === choices.map);
-    if (this.seen?.scenario !== scenario.id || this.seen.map !== choices.map) this.seen = { scenario: scenario.id, map: choices.map, view: mapPreview(this.host, scenario.id, choices.map) };
-    if (choices.map && !this.seen.view) {
+    if (!this.generating && (this.seen?.scenario !== scenario.id || this.seen.map !== choices.map)) this.seen = { scenario: scenario.id, map: choices.map, view: mapPreview(this.host, scenario.id, choices.map) };
+    if (!this.generating && choices.map && !this.seen?.view) {
       choices.map = '';
       savePlayChoices(choices);
       this.seen = { scenario: scenario.id, map: '', view: mapPreview(this.host, scenario.id, '') };
     }
     const random = choices.map !== '' && !own;
-    const view = this.seen.view;
-    const table = view ? mapSvg(view, choices.map) : '';
-    return `<div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
+    const view = this.seen?.view ?? null;
+    const table = view ? mapSvg(view, this.seen!.map) : '';
+    const wait = this.generating ? '<p class="generating" data-id="generating">Generating…</p>' : '';
+    return `<div class="field"><label>Map</label><select data-field="map" ${waiting || this.generating ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
       scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('') +
-      (random ? `<option value="${esc(choices.map)}" selected>${esc(view!.name)}</option>` : '') + `</select></div>
-      <div class="map">${table}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', '', !waiting)}</div>`;
+      (random ? `<option value="${esc(choices.map)}" selected>${esc(view?.name ?? choices.map)}</option>` : '') + `</select></div>
+      <div class="map">${table}${wait}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', '', !waiting && !this.generating)}</div>`;
   }
 
-  private rollMap(): void {
+  private async rollMap(): Promise<void> {
+    if (this.generating) return;
+    this.generating = true;
+    this.draw();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const choices = playChoices();
     choices.map = this.host.RandomMap(this.scenario().id);
     savePlayChoices(choices);
+    this.generating = false;
+    this.draw();
   }
 
   private play(): string {
@@ -241,30 +258,42 @@ export class Menu {
     // The server's address is a developer's setting; a player only ever meets the hosted one.
     const address = dev() ? `<div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>` : '';
     if (waiting) {
-      return `<div class="waiting"><h3 data-id="online-waiting">Your code: <b>${esc(this.waiting)}</b></h3><p>Waiting for your opponent.</p>
-        <div class="grid">${Menu.b('Copy code', 'copy-code', '', 'primary')}${Menu.b('Copy invite message', 'copy-invite')}${Menu.b('Cancel', 'online-cancel')}</div><p class="small" data-id="copy-note">${esc(this.copyNote)}</p></div>${note}`;
+      const cancel = Menu.b('Cancel', 'online-cancel'), copied = `<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>`;
+      if (!this.pasteMode) return `<div class="waiting"><h3 data-id="online-waiting">Your code: <b>${esc(this.waiting)}</b></h3><p>Waiting for your opponent.</p>
+        <div class="grid">${Menu.b('Copy code', 'copy-code', '', 'primary')}${Menu.b('Copy invite message', 'copy-invite')}${cancel}</div>${copied}</div>${note}`;
+      return `<div class="waiting"><p>Send this to your opponent${peerRole() === 'host' ? ' and paste the reply' : ' and wait'}.</p>
+        <textarea data-field="blob" readonly data-id="paste-blob">${esc(this.shownBlob)}</textarea>
+        <div class="grid">${Menu.b('Copy', 'copy-blob', '', 'primary')}${cancel}</div>${copied}
+        ${peerRole() === 'host' ? `<div class="field join"><label>Reply</label><input data-field="paste" value="${esc(this.pasteDraft)}" spellcheck="false">${Menu.b('Connect', 'paste-reply', '', 'primary')}</div>` : ''}</div>${note}`;
     }
     const scenario = this.scenario();
+    const phone = window.matchMedia('(pointer: coarse)').matches ? `<p class="small" data-id="phone-host">Keep this phone's screen on while you host.</p>` : '';
     return `${seat ? `<div class="saved"><span data-id="online-saved">Your last match: seat ${esc(seat.seat === 'One' ? 'A' : 'B')}, code ${esc(seat.code)}.</span>${Menu.b('Rejoin that match', 'rejoin-saved', '', 'primary')}${Menu.b('Forget it', 'forget-saved')}</div>` : ''}
       ${address}${this.warband('You play', 'oroster', mine.roster)}
-      <div class="field join"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="12" autocapitalize="characters" spellcheck="false">${Menu.b('Join', 'join', '', 'primary')}</div>
+      <div class="field join"><label>Code</label><input data-field="code" value="${esc(mine.code)}" maxlength="20" autocapitalize="characters" spellcheck="false">${Menu.b('Join', 'join', '', 'primary')}</div>
+      <div class="field join"><label>Or paste</label><input data-field="paste" value="${esc(this.pasteDraft)}" spellcheck="false" placeholder="Host's text">${Menu.b('Join', 'join-paste')}</div>
       ${note}
       <h3>Host</h3>
-      <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${Menu.b('Host a match', 'host', '', 'big primary')}</div><div>${this.mapField(scenario, false)}</div></div>`;
+      ${phone}
+      <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${Menu.b('Host a match', 'host', '', 'big primary')}${Menu.b('Host by paste', 'host-paste')}</div><div>${this.mapField(scenario, false)}</div></div>`;
   }
 
-  private async goOnline(host: boolean): Promise<void> {
+  private async goOnline(host: boolean, paste = false): Promise<void> {
     const mine = onlineChoices();
     const choices = playChoices();
     if (mine.roster) { this.checkRoster(mine.roster); if (this.verdicts.get(mine.roster)) { this.draw(); return; } }
-    if (!host && !mine.code.trim()) { this.onlineNote = 'Type the match code first.'; this.draw(); return; }
-    this.onlineNote = host ? 'Contacting the server…' : 'Joining…';
+    if (!host && paste && !this.pasteDraft.trim()) { this.onlineNote = 'Paste the host\'s text first.'; this.draw(); return; }
+    if (!host && !paste && !mine.code.trim()) { this.onlineNote = 'Type the match code first.'; this.draw(); return; }
+    const text = this.pasteDraft.trim();
+    this.pasteMode = paste;
+    this.pasteDraft = '';
+    this.onlineNote = host ? 'One moment…' : 'Joining…';
     this.draw();
     const problem = await this.start({
       scenario: this.scenario().id, map: choices.map, rosterOne: '', rosterTwo: '',
-      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host ? '' : mine.code.trim() },
+      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host || paste ? '' : mine.code.trim(), hosted: hostedServer(), paste: !paste ? undefined : host ? '' : text },
     });
-    if (problem) { this.onlineNote = problem; this.waiting = null; this.draw(); }
+    if (problem) { this.onlineNote = problem; this.waiting = null; this.pasteMode = false; this.draw(); }
   }
 
   private async rejoinSaved(): Promise<void> {
@@ -286,13 +315,13 @@ export class Menu {
     }
   }
 
-  // Hosting: the code to give out while the opponent has not come yet.
-  // Puts the code (or a whole invite message) on the clipboard, and says so on the page.
-  private async copy(codeOnly: boolean, url: string): Promise<void> {
-    const code = this.waiting ?? '';
+  // Hosting: the code (or a whole invite message, or the text of copy and paste) to give out while the opponent has not come.
+  private async copy(what: 'code' | 'invite' | 'blob'): Promise<void> {
+    const code = this.waiting ?? '', url = onlineChoices().url;
     const page = new URL('.', document.baseURI).href;
-    const text = codeOnly ? code : url === HOSTED ? `Join my Trenches match: open ${page}, choose Play, then Online, enter the code ${code} and press Join.`
-      : `Join my Trenches match: open ${page}?dev, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`;
+    const text = what === 'blob' ? this.shownBlob : what === 'code' ? code
+      : hostedServer() ? `Join my Trenches match: open ${page}?dev, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`
+      : `Join my Trenches match: open ${page}, choose Play, then Online, enter the code ${code} and press Join.`;
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch {
       const box = document.createElement('textarea');
@@ -300,7 +329,15 @@ export class Menu {
       try { ok = document.execCommand('copy'); } catch { ok = false; }
       box.remove();
     }
-    this.copyNote = ok ? (codeOnly ? `Copied the code ${code}.` : 'Copied the invite message.') : `Could not copy; the code is ${code}.`;
+    this.copyNote = !ok ? 'Could not copy: select it and copy it yourself.' : what === 'blob' ? 'Copied.' : what === 'code' ? `Copied the code ${code}.` : 'Copied the invite message.';
+    this.draw();
+  }
+
+  private async reply(): Promise<void> {
+    this.onlineNote = '';
+    this.copyNote = 'Connecting…';
+    try { await takeReply(this.pasteDraft); this.pasteDraft = ''; }
+    catch (e) { this.copyNote = ''; this.onlineNote = e instanceof Error ? e.message : String(e); }
     this.draw();
   }
 
@@ -308,6 +345,15 @@ export class Menu {
     this.waiting = code;
     this.copyNote = '';
     this.onlineNote = '';
+    this.shownBlob = peerPaste();
+    this.draw();
+  }
+
+  refreshPaste(): void {
+    const blob = peerPaste();
+    if (!this.waiting || blob === this.shownBlob) return;
+    this.shownBlob = blob;
+    this.copyNote = '';
     this.draw();
   }
 
@@ -344,17 +390,21 @@ export class Menu {
       case 'go-play': this.go('play'); break;
       case 'against': { const c = playChoices(); c.against = id as Against; savePlayChoices(c); this.playNote = this.onlineNote = ''; this.draw(); break; }
       case 'host': void this.goOnline(true); break;
+      case 'host-paste': void this.goOnline(true, true); break;
       case 'join': void this.goOnline(false); break;
+      case 'join-paste': void this.goOnline(false, true); break;
+      case 'copy-blob': void this.copy('blob'); break;
+      case 'paste-reply': void this.reply(); break;
       case 'rejoin-saved': void this.rejoinSaved(); break;
-      case 'forget-saved': forgetSeat(); this.draw(); break;
-      case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code', reachable(onlineChoices().url)); break;
-      case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.onlineNote = ''; this.draw(); break;
+      case 'forget-saved': forgetSeat(); forgetPeer(); this.draw(); break;
+      case 'copy-code': case 'copy-invite': void this.copy(what === 'copy-code' ? 'code' : 'invite'); break;
+      case 'online-cancel': this.cancelOnline?.(); this.waiting = null; this.pasteMode = false; this.onlineNote = ''; this.draw(); break;
       case 'go-roster': this.rosterNote = ''; this.go('roster'); break;
       case 'go-campaign': this.go('campaign'); break;
       case 'go-settings': this.go('settings'); break;
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
-      case 'random-map': this.rollMap(); this.draw(); break;
+      case 'random-map': void this.rollMap(); break;
       case 'start': case 'start-computer': void this.begin(what === 'start-computer'); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
@@ -389,6 +439,7 @@ export class Menu {
       if (field === 'faction' || field === 'variant') { this.rosterNote = ''; this.act({ a: field, id: el.value }); }
       return;
     }
+    if (field === 'paste' || field === 'blob') return;
     if (field === 'url' || field === 'oroster' || field === 'code') {
       const mine = onlineChoices();
       if (field === 'url') mine.url = el.value; else if (field === 'code') mine.code = el.value.toUpperCase(); else { mine.roster = el.value; if (el.value) this.checkRoster(el.value); }
@@ -404,7 +455,12 @@ export class Menu {
       const wanted = field === 'size' ? sizedId(gameOf(was.id), el.value) : sizedId(el.value, sizeOf(was.id));
       choices.scenario = this.info.scenarios.some((s) => s.id === wanted) ? wanted : el.value;
       // A new size is the same table; another game needs another map.
-      if (field === 'game') choices.map = random ? this.host.RandomMap(choices.scenario) : '';
+      if (field === 'game' && random) {
+        savePlayChoices(choices);
+        void this.rollMap();
+        return;
+      }
+      if (field === 'game') choices.map = '';
     }
     else if (field === 'map') choices.map = el.value;
     else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
@@ -421,6 +477,7 @@ export class Menu {
       saveOnlineChoices(mine);
       return;
     }
+    if (this.screen === 'play' && el.dataset.field === 'paste') { this.pasteDraft = el.value; return; }
     if (this.screen === 'roster' && el.dataset.field === 'name') {
       this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'name', text: el.value })));
     }

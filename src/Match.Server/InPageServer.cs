@@ -13,7 +13,7 @@ namespace Match.Server;
 public sealed class InPageServer
 {
     private readonly object _gate = new();
-    private readonly Dictionary<long, LoopbackSocket> _sockets = [];
+    private readonly Dictionary<long, Action<byte[]?>> _ends = [];
     private long _next;
 
     // makeLobby gets the Outbox that delivers to this server's sockets.
@@ -31,7 +31,7 @@ public sealed class InPageServer
         {
             lock (_gate)
             {
-                return _sockets.Count;
+                return _ends.Count;
             }
         }
     }
@@ -43,41 +43,63 @@ public sealed class InPageServer
         {
             var id = new ConnectionId(++_next);
             var socket = new LoopbackSocket(this, id);
-            _sockets[id.Value] = socket;
+            _ends[id.Value] = message =>
+            {
+                if (message is null)
+                {
+                    socket.CloseFromServer(WebSocketCloseStatus.PolicyViolation, "seat token");
+                    return;
+                }
+                socket.Enqueue(message);
+            };
             return socket;
         }
     }
 
-    // Time passing (rejoin windows, join time-outs), for the page to call about once a second.
-    public void Tick() => Lobby.Tick();
-
-    private LoopbackSocket? Find(ConnectionId id)
+    // A connection carried by something else (a player-hosted match's guest). deliver gets each message, then null for the
+    // Lobby's policy close; it is called under the Lobby's lock, so it only queues.
+    internal ConnectionId Attach(Action<byte[]?> deliver)
     {
         lock (_gate)
         {
-            return _sockets.GetValueOrDefault(id.Value);
+            var id = new ConnectionId(++_next);
+            _ends[id.Value] = deliver;
+            return id;
         }
     }
 
-    private void Deliver(ConnectionId to, ServerMessage message) => Find(to)?.Enqueue(Codec.Encode(message));
+    internal void Detach(ConnectionId id) => Forget(id, disconnect: true);
+
+    // Time passing (rejoin windows, join time-outs), for the page to call about once a second.
+    public void Tick() => Lobby.Tick();
+
+    private Action<byte[]?>? Find(ConnectionId id)
+    {
+        lock (_gate)
+        {
+            return _ends.GetValueOrDefault(id.Value);
+        }
+    }
+
+    private void Deliver(ConnectionId to, ServerMessage message) => Find(to)?.Invoke(Codec.Encode(message));
 
     private void DeliverBacklog(ConnectionId to, IReadOnlyList<ServerMessage> messages)
     {
-        var socket = Find(to);
+        var end = Find(to);
         foreach (var message in messages)
         {
-            socket?.Enqueue(Codec.Encode(message));
+            end?.Invoke(Codec.Encode(message));
         }
     }
 
     // The Lobby's policy close: what is queued is delivered first, then the Close frame.
-    private void Close(ConnectionId id) => Find(id)?.CloseFromServer(WebSocketCloseStatus.PolicyViolation, "seat token");
+    private void Close(ConnectionId id) => Find(id)?.Invoke(null);
 
     private void Forget(ConnectionId id, bool disconnect)
     {
         lock (_gate)
         {
-            if (!_sockets.Remove(id.Value))
+            if (!_ends.Remove(id.Value))
             {
                 return;
             }

@@ -222,7 +222,7 @@ public sealed class Campaign
 
     public int Threshold(CampaignSide side) => Budget(FactionOf(side), side.Variant).Ducats + CampaignTables.DucatsPerMatch * Math.Min(State.Played, State.Length - 1);
 
-    public int Strength => CampaignTables.StartingStrength + Math.Min(State.Played, State.Length - 1);
+    public int Strength => Math.Min(CampaignTables.MostModels, CampaignTables.StartingStrength + Math.Min(State.Played, State.Length - 1));
 
     public bool MayFight(CampaignModel m) => m is { Misses: 0, Ransom: 0 };
 

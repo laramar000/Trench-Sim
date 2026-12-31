@@ -53,6 +53,7 @@ What is there:
 - **Board** (`web/src/board.ts`): ground (catalog texture, tiled), zones tinted by seat, terrain boxes at the rules' heights with the catalog textures, trenches as dark recesses (real pits wait), objectives, mines, craters, gas, bases with a grimdark seat rim, and the painted figures from the catalog at their catalog heights, facing the table's middle. Orbit camera. Nothing decides anything.
 - **PSX shader** (`web/src/psx.ts`): a port of `psx_figure.gdshader` (vertex snap, affine textures, colour steps and dither, grimdark grade, glowing texels, `fade`); the Accent parts take the seat colour. The figures carry a 16-bone ragdoll skeleton: for now each skinned mesh is drawn as a plain mesh in the bind pose (poses and ragdoll come with P5).
 - **Checks:** `tools/web/host-smoke.mjs` (now 15 checks, with the board JSON) and `tools/web/page-check.mjs <publish-dir> [scenario]` (Vite + Playwright Chromium on software GL: the page starts, every model has its figure, the picture is not blank, no script or shader errors). Run here on `ranged`, `ranged-towers` and `melee-trench-warfare`: PASS.
+- **Loading:** the first screen shows a bar and a percent while the rules engine, rules data and table art download. The menu opens after the table art is in.
 
 Cleaned up the same day (everything the first slice listed as missing, apart from asset size):
 - **Real pits.** The ground is cut into cells at every trench edge: trench floors lie at the rules' depth, with the sides standing between (overlapping trench parts are fine). Models in a trench stand on the floor.
@@ -107,6 +108,20 @@ text and wasm. Try it: `node scripts/serve.mjs release` then open http://localho
 `node tools/web/release-check.mjs` (serves the folder from a sub-folder, loads the page, checks for 4xx and errors).
 v1 is hot-seat and the roster builder only; saved rosters live in the visitor's browser (localStorage); matches write
 unsigned local records. It is published to GitHub Pages by `.github/workflows/web-pages.yml` (see "Hosting"), online play included.
+
+## Player-hosted online play
+
+Play, Online needs no match server of ours. One player's page runs the real `Lobby` (`Match.Server/PeerPageServer`), the other joins over a WebRTC data channel that carries the ordinary protocol JSON. The page's side is `web/src/peer/`: `session.ts` (hosting, joining, coming back), `rtc.ts` (the channel), `signal.ts` (the introduction), `fair.ts` (the dice), `store.ts` (what the host keeps).
+
+**Meeting.** The code is 12 characters. Both pages use every public service at once (PeerJS's cloud and three Nostr relays), so they meet if they can reach one in common. The room's name and an AES-GCM key are both made from the code (PBKDF2, 600,000 rounds), so the services see neither the code nor the offer and answer, which hold the players' addresses. The other player always sees them: a direct connection cannot hide them. The guest repeats its offer until it is answered, under a new name each time it tries. Copy and paste needs no service: the host's text, then the guest's reply; it is not sealed, so it should go only to the opponent. If no service answers, no host answers, or the direct connection is blocked, the page says which. STUN is Google's public one. A player's own TURN relay can be set by hand in localStorage, `trenches.turn` = `turn:host:port user password`; without both of the last two it is ignored.
+
+**The guest is not trusted.** One connection at a time: while it stands no other offer is answered. A new connection is a new connection to the `Lobby`; in a match that has begun it can only take a seat back with that seat's token. Before the dice are agreed nothing else is heard, and only Join, Rejoin, TokenSaved and SubmitCommand ever are. Anything else, a flood of messages (over 50 a second for long), or no seat within 30 seconds, and the guest is dropped; the match goes on waiting, or paused.
+
+**Dice.** Commit and reveal: each side sends the SHA-256 of a 32-byte seed, then the seed. Exactly one commit and one reveal, agreed with the guest that joins and never again once the match has begun. The two seeds make the seed of `CountingSeededDice` on the host. What this does not stop: both pages know every coming roll once the seeds are shown, and a side that dislikes the result can leave before the match begins and try again.
+
+**Coming back.** The host keeps the match's journal, dice seed and roll count in IndexedDB, written when they change; only the newest match, dropped when it ends. A reloaded host goes on with it, and a guest whose page stayed open finds it again by itself (it tries for five minutes, as long as the match waits). After copy and paste, coming back needs one of the services. If the host does not come back the match is over: the guest cannot take over hosting.
+
+The hosted WebSocket server is still there with `?dev` and a server address. Checks (stand-ins for the services, so no network is needed; `--live` on the second and fourth uses the real ones): `peer-fair-check` (no browser), `peer-check`, `peer-attack-check` (hostile guests), `peer-nostr-check`, `peer-paste-check`, all `node tools/web/<name>.mjs <publish-dir>`.
 
 ## Online play (P8)
 

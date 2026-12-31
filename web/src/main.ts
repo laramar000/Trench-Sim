@@ -8,9 +8,11 @@ import { Ui } from './ui';
 import { Chrome } from './chrome';
 import { Sounds } from './sound';
 import { loadHost, parseView, type Host } from './host';
+import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
-import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
+import { animationSpeed, forgetSeat, highGraphics, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
+import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch } from './peer/session';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -35,9 +37,21 @@ const params = new URLSearchParams(location.search);
 if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
 
 async function main(): Promise<void> {
+  let stage = 'Loading the rules engine…';
+  let got = 0, total = 0, shown = 0;
+  const paint = (seen = total) => {
+    const n = seen > 0 ? Math.min(99, Math.round((100 * got) / seen)) : 0;
+    shown = Math.max(shown, n);
+    showLoad(stage, shown, 100);
+  };
+  showLoad(stage, 0, 100);
+  total = await expectedLoad(base, highGraphics());
+  const stopWatch = watchDownloads(total, (n, seen) => { got = n; paint(seen); });
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
-  const host = await loadHost(base, (text) => { status.textContent = text; });
-  status.textContent = 'Setting up the table…';
+  const host = await loadHost(base, (text) => { stage = text; paint(); });
+  installPeer(host);
+  stage = 'Setting up the table…';
+  paint();
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
   const errors = new Errors();
@@ -135,7 +149,9 @@ async function main(): Promise<void> {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
       if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); }
-      return render(parseView(await host.PlayAct(JSON.stringify(a))), a.a as string);
+      const viewNow = parseView(await host.PlayAct(JSON.stringify(a)));
+      drainHost();
+      return render(viewNow, a.a as string);
     });
     queue = next.catch(() => undefined);
     return next;
@@ -197,27 +213,43 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string }, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
-    const started = seat
-      ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
-      : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+    // A saved seat goes back to where it was; a new match is on a player's page unless the developer set a server.
+    const peer = seat ? seat.server.startsWith('peer:') : !o.hosted;
+    // The problem in words, with nothing left behind: trying again starts clean.
+    const giveUp = async (why: string): Promise<string> => { leavePeer(); await host.OnlineLeave(); return why; };
+    let started: string;
+    try {
+      if (!peer) started = seat
+        ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
+        : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+      else started = `ok\t${await (seat ? (seat.server.startsWith('peer://host') ? rehostMatch(seat) : rejoinMatch(seat))
+        : o.code ? joinMatch(o.code, o.roster) : o.paste ? joinByPaste(o.paste, o.roster)
+        : hostMatch(request.scenario, request.map, o.roster, o.paste === ''))}`;
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      if (seat && neverBegan(why)) forgetSeat(seat.matchId, seat.seat);
+      return giveUp(why);
+    }
     const [ok, code] = started.split('\t');
     if (ok !== 'ok') return started;
     const token = ++waitToken;
     menu.showWaiting(code);
     for (;;) {
+      menu.refreshPaste();
+      if (peerError()) return giveUp(peerError());
       const status = JSON.parse(host.OnlineStatus() || '{}') as { started?: boolean; connection?: string; text?: string };
       if (token !== waitToken) return null;
       if (status.started) break;
-      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); return status.text ?? 'The connection was lost.'; }
+      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) return giveUp(status.text ?? 'The connection was lost.');
       await new Promise((r) => setTimeout(r, 600));
     }
     await enterMatch(code);
     return null;
   };
-  const leaveOnline = (): void => { waitToken++; online = false; void host.OnlineLeave(); };
+  const leaveOnline = (): void => { waitToken++; online = false; leavePeer(); void host.OnlineLeave(); };
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
@@ -387,13 +419,16 @@ async function main(): Promise<void> {
     const problem = await begin(last);
     if (problem) throw new Error(problem);
   } else {
+    await boardReady;
     menu.show('home');
   }
+  stopWatch();
+  showLoad('Ready', 100, 100);
   status.classList.add('done');
 }
 
 main().catch((problem) => {
   status.classList.remove('done');
-  status.textContent = `Could not start: ${problem instanceof Error ? problem.message : String(problem)}`;
+  showLoad(`Could not start: ${problem instanceof Error ? problem.message : String(problem)}`, 0, 100);
   console.error(problem);
 });
