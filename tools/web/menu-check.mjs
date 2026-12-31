@@ -180,6 +180,7 @@ try {
   // Closing the tab with a roster that is not saved asks first. A saved roster does not.
   await click('#menubtn');
   await click('#tomenu');
+  await click('#tomenu');
   await click('[data-do=go-roster]');
   await click('[data-do=clear]');
   await page.fill('[data-field=name]', 'Unsaved Line');
