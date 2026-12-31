@@ -325,8 +325,10 @@ try {
       if (t.view.ended && !lastEnded) ends++;
       if (t.view.ended && !lastEnded) {
         const e = document.getElementById('end'), r = t.view.result;
+        const waitUntil = performance.now() + 8000;
+        while (getComputedStyle(e).display === 'none' && performance.now() < waitUntil) await new Promise((q) => setTimeout(q, 80));
         endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent) };
-        e.querySelector('button[data-a*=details]').click(); await new Promise((q) => setTimeout(q, 100));
+        e.querySelector('button[data-a*=details]')?.click(); await new Promise((q) => setTimeout(q, 100));
         endBox.opens = /Final hash/.test(e.textContent) && /Event list/.test(e.textContent);
       }
       lastEnded = t.view.ended;
