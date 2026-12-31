@@ -90,6 +90,13 @@ export function stride(build: Build, { phase, run, flight, push, bank, look, bac
     p.hand[i].p.set(out(i) * by * (0.05 * back - 0.16 * ahead), by * (0.1 * run + 0.22 * ahead + 0.1 * back), by * (0.06 + 0.3 * late));
     p.hand[i].q.copy(turn(-(16 * fore + 6) * k * swing * (axis[i] ? 0.45 : 1), 0, 0));
   }
+  if (b.bend) {
+    // A tower on two short legs: it leans out over the one that carries, comes down hard on each, and what stands on it and hangs from it sways after.
+    const fell = (late: number) => { const x = phase - late, q = x / Math.PI - Math.floor(x / Math.PI); return smooth(q / 0.16) * Math.exp(-3.6 * q) * (1 - smooth((q - 0.8) / 0.2)); }, st = fell(0), st1 = fell(0.35), hard = 0.75 + 0.5 * run;
+    p.hip.x += 0.075 * L * s; p.hip.y -= 0.085 * L * st * hard;
+    p.hipQ.multiply(turn(2.4 * st * hard, 0, -6.5 * s)); p.chestQ.multiply(turn(5 * st1 * hard, 0, -5.5 * Math.sin(phase - 0.55))); p.headQ.multiply(turn(12 * fell(0.6) * hard, 0, -15 * Math.sin(phase - 1)));
+    for (const i of [0, 1] as Side[]) { p.hand[i].p.y -= 0.035 * L * st1 * hard; p.hand[i].p.x += 0.03 * L * Math.sin(phase - 0.8); p.hand[i].q.multiply(turn((i === 0 ? 4 : 8) * fell(0.5) * hard, 0, 4 * Math.sin(phase - 0.9))); }
+  }
   return p;
 }
 

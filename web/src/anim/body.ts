@@ -211,6 +211,11 @@ export class Mover {
     const clear = (i: Side, x: THREE.Vector3): number => (shell ? Math.max(0, deep(x) - this.standing(i)) : 0);
     if (shell && b.two) at[lead].addScaledVector(ahead, Math.max(clear(lead, at[lead]), clear(off, hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(at[lead]))));
     else if (shell) at[lead].addScaledVector(ahead, clear(lead, at[lead]));
+    // A shield as great as a wheel is held up off the ground however the hull sinks.
+    if (b.bend && b.guard && ground && this.outline[0].length > 0) {
+      const f = ground.feet[0], floor = V(f.x, ground.level + (f.h ?? 0), f.z).applyMatrix4(ground.into).y, low = Math.min(...this.outline[0].map((x) => x.clone().applyQuaternion(held[0]).y)) + at[0].y - floor;
+      if (low < 0.05) at[0].y += 0.05 * Math.exp((low - 0.05) / 0.05) - low;
+    }
     within(lead);
     const over = !fours && ground?.over ? this.over(ground) : null;
     if (over) { over(lead, at[lead], held[lead]); within(lead); if (!b.two) { over(lead, at[lead], held[lead], true); within(lead); } }

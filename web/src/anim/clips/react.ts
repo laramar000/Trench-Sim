@@ -43,6 +43,13 @@ export function hurt(under: Pose, build: Build, h: Hurt, way: { x: number; z: nu
     o.hand[i].p.set((b.two ? -way.x * 0.2 : out(i) * 0.4) * a * f, a * (0.3 * f - (held && i === lead ? 0.2 : 0.14) * nHand), a * (-way.z * 0.3 * f + 0.1 * nHand));
     o.hand[i].q.copy(turn(-16 * f + (held ? 17 : 12) * nHand, 0, -out(i) * 10 * f));
   }
+  if (b.bend) {
+    // A tower that is hit: the hull is driven over by it, and rocks from leg to leg before it stands still.
+    const rock = (s1: number) => (s1 <= 0 ? 0 : smooth(s1 / 0.12) * Math.exp(-3.2 * s1) * Math.sin(s1 * 17) * (1 - smooth((s - 0.75) / 0.25))), far = (0.35 + 0.65 * h.pain) * side;
+    o.hipQ.multiply(turn(0.4 * way.z * K * hips, 0, 7 * far * rock(s))); o.chestQ.multiply(turn(0.6 * way.z * K * hips, 0, 10 * far * rock(s - 0.03))); o.headQ.multiply(turn(-0.8 * way.z * K * neck, 0, 34 * far * rock(s - 0.07)));
+    o.hip.x += -0.05 * L * far * rock(s);
+    o.hand[1].q.multiply(turn(16 * rock(s - 0.05) * h.pain, 0, 0));
+  }
   if (b.guard) uprightShield(o);
   const made = add(under, o);
   // A hand to where it hurts: low on the front of the trunk, on the side that was struck.
