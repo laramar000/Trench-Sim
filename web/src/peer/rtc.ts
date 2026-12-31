@@ -1,107 +1,91 @@
-import { turnUrl } from './store';
-import type { SignalMsg, Signalling } from './signal';
+import { turnServer } from './store';
 
-export const NAT_FAIL = 'Could not make a direct connection. Some networks block this. Copy-and-paste only introduces the two pages; it does not get through a blocked network. Try another network, such as a phone hotspot.';
+export const NAT_FAIL = 'Found the other player, but a network blocks the direct connection. Try another network, such as a phone hotspot.';
 
-function iceServers(): RTCIceServer[] {
-  const servers: RTCIceServer[] = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' },
-  ];
-  const turn = turnUrl().trim();
-  if (turn) servers.push({ urls: turn });
-  return servers;
-}
+const GATHER_MS = 5000;
+const AWAY_MS = 6000;
 
+// One data channel to the other page. One side makes the offer, the other the answer; each text holds every address
+// found, so one of each is all that has to be carried between them.
 export class PeerLink {
-  pc: RTCPeerConnection;
-  channel: RTCDataChannel | null = null;
   onOpen: (() => void) | null = null;
   onMessage: ((text: string) => void) | null = null;
+  // Once: the link failed or was closed by the other side.
   onClose: (() => void) | null = null;
-  private pending: RTCIceCandidateInit[] = [];
-  private opened = false;
-  private readonly trickle: boolean;
-  private readonly offerer: boolean;
+  private readonly pc: RTCPeerConnection;
+  private channel: RTCDataChannel | null = null;
+  private ended = false;
+  private away = 0;
 
-  constructor(private readonly signalling: Signalling, role: 'host' | 'guest', opts?: { trickle?: boolean; offerer?: boolean }) {
-    this.trickle = opts?.trickle !== false;
-    this.offerer = opts?.offerer ?? role === 'guest';
-    this.pc = new RTCPeerConnection({ iceServers: iceServers() });
-    this.pc.onicecandidate = (e) => {
-      if (this.trickle && e.candidate) void this.signalling.send({ t: 'ice', candidate: e.candidate.toJSON() });
-    };
+  // patient: the other side may take minutes to answer (copy and paste), so failing to reach it yet is not the end.
+  constructor(patient = false) {
+    const iceServers: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+    const turn = turnServer();
+    if (turn) iceServers.push(turn);
+    try { this.pc = new RTCPeerConnection({ iceServers }); }
+    catch { this.pc = new RTCPeerConnection({ iceServers: iceServers.slice(0, 1) }); } // a TURN address the browser cannot read
     this.pc.onconnectionstatechange = () => {
-      if (this.pc.connectionState === 'failed' || this.pc.connectionState === 'disconnected') this.onClose?.();
+      clearTimeout(this.away);
+      if (patient && !this.channel) return;
+      if (this.pc.connectionState === 'failed') this.end();
+      // It may come back by itself in a moment.
+      else if (this.pc.connectionState === 'disconnected') this.away = window.setTimeout(() => this.end(), AWAY_MS);
     };
-    if (!this.offerer) this.pc.ondatachannel = (e) => this.bind(e.channel);
+    this.pc.ondatachannel = (e) => { if (this.channel) e.channel.close(); else this.bind(e.channel); };
   }
 
-  async start(): Promise<void> {
-    if (!this.offerer) return;
+  get isOpen(): boolean { return !this.ended && this.channel?.readyState === 'open'; }
+
+  async offer(): Promise<string> {
     this.bind(this.pc.createDataChannel('trench', { ordered: true }));
-    const offer = await this.pc.createOffer();
-    await this.pc.setLocalDescription(offer);
-    await this.signalling.send({ t: 'offer', sdp: await this.localSdp(offer.sdp ?? '') });
+    await this.pc.setLocalDescription(await this.pc.createOffer());
+    return this.gathered();
   }
 
-  async hear(msg: SignalMsg): Promise<void> {
-    if (msg.t === 'offer' && !this.offerer) {
-      await this.pc.setRemoteDescription({ type: 'offer', sdp: msg.sdp });
-      if (this.trickle) await this.flushIce();
-      const answer = await this.pc.createAnswer();
-      await this.pc.setLocalDescription(answer);
-      await this.signalling.send({ t: 'answer', sdp: await this.localSdp(answer.sdp ?? '') });
-    } else if (msg.t === 'answer' && this.offerer) {
-      await this.pc.setRemoteDescription({ type: 'answer', sdp: msg.sdp });
-      if (this.trickle) await this.flushIce();
-    } else if (msg.t === 'ice' && this.trickle) {
-      if (this.pc.remoteDescription) await this.pc.addIceCandidate(msg.candidate);
-      else this.pending.push(msg.candidate);
-    }
+  async answer(offer: string): Promise<string> {
+    await this.pc.setRemoteDescription({ type: 'offer', sdp: offer });
+    await this.pc.setLocalDescription(await this.pc.createAnswer());
+    return this.gathered();
+  }
+
+  async accept(answer: string): Promise<void> {
+    await this.pc.setRemoteDescription({ type: 'answer', sdp: answer });
   }
 
   send(text: string): void {
-    if (this.channel?.readyState === 'open') this.channel.send(text);
+    if (this.isOpen) this.channel!.send(text);
   }
 
+  // This side's own close: no onClose. What was sent just before still goes out.
   close(): void {
-    try { this.channel?.close(); } catch { /* */ }
-    try { this.pc.close(); } catch { /* */ }
-    this.signalling.close();
+    this.onClose = null;
+    this.end();
   }
 
-  waitOpen(ms = 20000): Promise<void> {
-    if (this.opened) return Promise.resolve();
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error(NAT_FAIL)), ms);
-      const was = this.onOpen;
-      this.onOpen = () => { clearTimeout(timer); was?.(); resolve(); };
-    });
+  private end(): void {
+    if (this.ended) return;
+    this.ended = true;
+    clearTimeout(this.away);
+    this.onOpen = this.onMessage = null;
+    try { this.channel?.close(); } catch { /* gone */ }
+    setTimeout(() => this.pc.close(), 1000);
+    this.onClose?.();
   }
 
   private bind(channel: RTCDataChannel): void {
     this.channel = channel;
-    channel.onopen = () => { this.opened = true; this.onOpen?.(); };
-    channel.onmessage = (e) => this.onMessage?.(String(e.data));
-    channel.onclose = () => this.onClose?.();
+    channel.onopen = () => this.onOpen?.();
+    channel.onmessage = (e) => { if (typeof e.data === 'string') this.onMessage?.(e.data); else this.end(); };
+    channel.onclose = () => this.end();
   }
 
-  private async flushIce(): Promise<void> {
-    for (const c of this.pending) await this.pc.addIceCandidate(c);
-    this.pending = [];
-  }
-
-  private async localSdp(fallback: string): Promise<string> {
-    if (this.trickle) return fallback;
+  private async gathered(): Promise<string> {
     if (this.pc.iceGatheringState !== 'complete') {
       await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, 8000);
-        this.pc.onicegatheringstatechange = () => {
-          if (this.pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); }
-        };
+        const timer = setTimeout(resolve, GATHER_MS);
+        this.pc.onicegatheringstatechange = () => { if (this.pc.iceGatheringState === 'complete') { clearTimeout(timer); resolve(); } };
       });
     }
-    return this.pc.localDescription?.sdp ?? fallback;
+    return this.pc.localDescription!.sdp;
   }
 }

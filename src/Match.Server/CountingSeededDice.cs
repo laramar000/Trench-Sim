@@ -42,6 +42,8 @@ public sealed class DeferredDice : IDiceSource
 
     public void Use(int seed, int skip = 0) => _inner = new CountingSeededDice(seed, skip);
 
+    public void Clear() => _inner = null;
+
     public int RollD6() =>
         _inner?.RollD6() ?? throw new InvalidOperationException("The match dice are not ready yet.");
 }

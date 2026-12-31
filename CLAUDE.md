@@ -78,6 +78,7 @@ once.** Do not leave Vite servers running.
 | `campaign-check` | a whole campaign with real clicks |
 | `random-map-check` | random battlefields, hot-seat and online (first `dotnet build src/Match.Server -c Release`) |
 | `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
+| `peer-check`, `-attack-`, `-nostr-`, `-paste-`, `-fair-check` | player-hosted matches, hostile guests (stand-in services; takes `PORT`) |
 | `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`); page checks take `PORT` |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
 | `trench-check` | moves, shots and fights in and across a trench, and twelve kits kept out of earth, body and foe (`docs/rendering.md`, Trenches; `--kits`); no publish folder, as `terrain-check` |
@@ -164,11 +165,8 @@ expansions; a fan companion app is a cross-check only.
 - Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
   (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
-- Added the night of 2026-12-23: random battlefield button; new terrain kit and scenery; walk and weapon animation
-  fixes; all 32 figures rebuilt sharper plus a Dragon model; far bulkier heavy infantry; climbing the Dragon, the train's
-  banks and bridge, jumps and hills, placing terrain; campaign mode; a stronger computer opponent (`src/Sim/SmartBot.cs`,
-  "Play against the computer"); more gear and abilities played (U204-U207); phone speed and sounds;
-  online matches survive a server restart; play-test fixes; saved `.blend` files removed.
+- Added the night of 2026-12-23: new terrain kit; all 32 figures rebuilt and a Dragon; climbing and jumps; the stronger computer
+  opponent (`src/Sim/SmartBot.cs`); more gear and abilities (U204-U207); online matches survive a server restart.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with its flesh bow, sound and arrow, Hell
   Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb, the Sultanate's weapons, the Anti-Tank Hunter and Ammunition Monk.
 - Approved 2026-12-26 ("Publish and continue"): the Battlefield Sister, the Observer (with its barbed spear), the Witchburner (with its gavel)
@@ -177,13 +175,13 @@ expansions; a fan companion app is a cross-check only.
   Approved 2026-12-30: Brazen Bull, Alchemical Lion, Assassin, Alchemist, Combat Biologist and the Plague Thrall.
   Approved 2026-12-31: Mamluk Faris, and the Cult's Corpse Guard (with the Cult's own weapons), Plague Knight and Plague Hound.
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
-- Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
-  `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
+- Low-resolution textures ("Do level A"): run `tools/art/psx_textures.py` after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
 ## Open items
 
 - Match server: fly.io refuses deploys until the owner adds a card (2026-12-26); it lacks everything after 4aefa11.
-- Player-hosted online play is on pull request 20: PeerJS, then signed Nostr, then copy-and-paste. Host migration is still open.
+- Player-hosted online play (`docs/web.md`): built by Grok, reviewed and fixed 2026-12-31. Open: the dice scheme (the owner decides),
+  a lost host, a try between two homes and on a phone.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a

@@ -1,52 +1,70 @@
-// Two pages, player-hosted WebRTC: node tools/web/peer-check.mjs <publish-dir>
-import { spawn, execFileSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+// A match hosted by a player's page: node tools/web/peer-check.mjs <publish-dir> [--live]
+// Two pages meet by the code, through every way there is, play, and come back after each is closed. The services that
+// introduce them are stand-ins unless --live. Hostile guests: peer-attack-check.
+import { check, finish, player, services, sleep, withPages } from './peer-lib.mjs';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(here, '../../web');
-const publish = path.resolve(process.argv[2] ?? '');
-const require = createRequire(import.meta.url);
-let playwright;
-try { playwright = require('playwright'); } catch { playwright = require(path.join(execFileSync('npm', ['root', '-g']).toString().trim(), 'playwright')); }
-execFileSync('node', ['scripts/prepare.mjs', publish], { cwd: web, stdio: 'inherit' });
-const port = Number(process.env.PORT ?? 5194);
-const vite = spawn(path.join(web, 'node_modules/.bin/vite'), ['--port', String(port), '--strictPort'], { cwd: web, stdio: 'ignore' });
-vite.on('exit', (code) => { if (code && !vite.killed) { console.error(`Vite did not start: is port ${port} taken?`); process.exit(1); } });
-let failures = 0;
-const check = (name, ok, note = '') => { console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${note}`); if (!ok) failures++; };
-try {
-  for (let i = 0; i < 60; i++) { try { await fetch(`http://localhost:${port}/`); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
-  const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  const open = async (name) => {
-    const page = await (await browser.newContext({ viewport: { width: 1000, height: 700 } })).newPage();
-    await page.addInitScript(() => { window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500); });
-    const problems = [];
-    page.on('pageerror', (e) => problems.push(`${name}: ${e.message}`));
-    await page.goto(`http://localhost:${port}/`);
-    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
-    await page.click('[data-do=go-play]');
-    await page.click('[data-do=against][data-id=online]');
-    return { page, problems };
-  };
-  const a = await open('host'), b = await open('guest');
-  await a.page.selectOption('[data-field=game]', 'melee');
-  await a.page.click('[data-do=host]');
-  await a.page.waitForSelector('[data-id=online-waiting]', { timeout: 60000 });
-  const code = (await a.page.textContent('[data-id=online-waiting]')).replace(/^.*:\s*/, '').trim();
-  check('hosting in the page shows a code', /^[A-Z0-9]{4,12}$/.test(code), code);
-  await b.page.fill('[data-field=code]', code);
-  await b.page.click('[data-do=join]');
-  await a.page.waitForFunction(() => !document.getElementById('menu') || document.getElementById('menu').style.display === 'none', null, { timeout: 90000 });
-  await b.page.waitForFunction(() => !document.getElementById('menu') || document.getElementById('menu').style.display === 'none', null, { timeout: 90000 });
-  check('both pages enter the match', true);
+const live = process.argv.includes('--live');
+await withPages(process.argv[2], 5194, async (browser, base) => {
+  const hub = live ? undefined : await services();
+  const a = await player(browser, base, 'host', { hub }), b = await player(browser, base, 'guest', { hub });
+  const code = await a.host();
+  check('hosting shows a code of 12', /^[A-HJ-NP-Z2-9]{12}$/.test(code), code);
+  await b.join(`${code.slice(0, 4)}-${code.slice(4, 8)} ${code.slice(8).toLowerCase()}`);
+  check('both pages enter the match, the code typed in groups', await a.inMatch() && await b.inMatch());
+
+  const hash = (p) => p.page.evaluate(() => window.trenches.host.PlayAct('{"a":"poll"}').then((v) => JSON.parse(v).log.length));
+  await sleep(2000);
+  check('both see the same events', await hash(a) === await hash(b), `${await hash(a)} ${await hash(b)}`);
+  const writes = await a.page.evaluate(async () => {
+    let n = 0;
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...x) { n++; return put.apply(this, x); };
+    await new Promise((r) => setTimeout(r, 3000));
+    IDBObjectStore.prototype.put = put;
+    return n;
+  });
+  check('an idle match is not written again', writes === 0, `${writes} writes in 3 s`);
+
+  const before = await a.kept();
+  await b.reload();
+  await b.page.click('[data-do=rejoin-saved]');
+  check('the guest closes its page and rejoins', await b.inMatch(60000) && (await b.status()).connection === 'Connected', await b.note(100));
+
+  await sleep(1000);
+  await a.reload();
+  await a.page.click('[data-do=rejoin-saved]');
+  check('the host closes its page and goes on with the match', await a.inMatch(60000), await a.note(100));
+  const after = await a.kept();
+  check('on the same dice', after.seed === before.seed && after.rolls === before.rolls && before.seed > 0, JSON.stringify([before, after]));
+  // Its page stayed open: the engine finds the host again by itself.
+  let back = {};
+  for (let i = 0; i < 90; i++) { back = await b.status(); if (back.connection === 'Connected' && !back.away && !(await a.status()).away) break; await sleep(1000); }
+  check('the guest finds the host again by itself', back.connection === 'Connected' && !back.away && !(await a.status()).away, JSON.stringify([back, await a.status()]));
   check('no page errors', a.problems.length + b.problems.length === 0, [...a.problems, ...b.problems].join(' | '));
-  await browser.close();
-} catch (e) {
-  check('peer match', false, e instanceof Error ? e.message : String(e));
-} finally {
-  vite.kill();
-}
-console.log(failures === 0 ? 'peer check: PASS' : `peer check: ${failures} FAIL`);
-process.exit(failures === 0 ? 0 : 1);
+  await a.ctx.close(); await b.ctx.close();
+  if (live) return;
+
+  // Each page is cut off from a different service: they still share one.
+  const c = await player(browser, base, 'host', { hub, block: ['peerjs'] }), d = await player(browser, base, 'guest', { hub });
+  await d.join(await c.host());
+  check('a host without PeerJS and a guest with it still meet', await c.inMatch(60000) && await d.inMatch(10000), await d.note(100));
+  await c.ctx.close(); await d.ctx.close();
+
+  const e = await player(browser, base, 'mistyped', { hub, query: '?signal=peerjs', init: () => localStorage.setItem('trenches.turn', 'turn:turn.example.org:3478') });
+  await e.join('ABCDEFGHJKLM');
+  const first = await e.note();
+  check('a mistyped code says so, not that a network blocks it', /code/.test(first) && !/network/i.test(first), first);
+  await e.join('ABCDEFGHJKLM');
+  const again = await e.note();
+  check('trying again gives the same answer', again === first, again);
+  await e.join('ABCD');
+  check('half a code is refused at once', /12/.test(await e.note(3000)), await e.note(100));
+  check('a TURN address without a password does not stop hosting', /^\w{12}$/.test(await e.host().catch(async () => await e.note(100))));
+  // Closed before anybody came: there is nothing to go back to.
+  await e.reload();
+  await e.page.click('[data-do=rejoin-saved]');
+  const never = await e.note();
+  check('a match that never began is not offered again', /never began/.test(never) && await e.page.locator('[data-do=rejoin-saved]').count() === 0, never);
+  await e.ctx.close();
+});
+finish('peer check');

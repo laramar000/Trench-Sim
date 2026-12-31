@@ -15,19 +15,15 @@ internal sealed class WebGame
 {
     private readonly InPageServer? _server;
     private readonly PeerPageServer? _peer;
-    private readonly PeerRecorder? _peerRecorder;
-    private readonly DeferredDice? _dice;
     private readonly HotSeat _hot;
     private readonly Bot _bot;
     private readonly string _code;
     private SmartBot? _computer;
 
-    private WebGame(InPageServer? server, HotSeat hot, Bot bot, string code, PeerPageServer? peer = null, PeerRecorder? peerRecorder = null, DeferredDice? dice = null)
+    private WebGame(InPageServer? server, HotSeat hot, Bot bot, string code, PeerPageServer? peer = null)
     {
         _server = server;
         _peer = peer;
-        _peerRecorder = peerRecorder;
-        _dice = dice;
         _hot = hot;
         _bot = bot;
         _code = code;
@@ -98,53 +94,36 @@ internal sealed class WebGame
 
     public bool IsOnline => _hot.IsOnline;
 
-    public bool IsPeerHost => _peer is not null;
+    // The match this page hosts for another player, if it does.
+    public PeerPageServer? Peer => _peer;
 
-    public void UseDice(int seed, int skip = 0) => _dice?.Use(seed, skip);
-
-    public string DrainGuest() => _peer?.DrainGuest() ?? "";
-
-    public string GuestReceive(string json)
+    // The match as it stands, for the page to keep; "" when it has not begun or nothing is new since the mark, "over"
+    // when there is nothing to come back to.
+    public string PeerSnapshotJson(string known)
     {
-        if (_peer is null)
+        if (_peer is null || _peer.IsWaiting)
         {
             return "";
         }
-        _peer.OpenGuest();
-        _peer.GuestReceive(json);
-        return _peer.DrainGuest();
-    }
-
-    public string GuestGone()
-    {
-        _peer?.DisconnectGuest();
-        return _peer?.DrainGuest() ?? "";
-    }
-
-    public string PeerTick()
-    {
-        _peer?.Tick();
-        return _peer?.DrainGuest() ?? "";
-    }
-
-    // Journal, dice seed and rolls, for the page to keep after every command. Empty when this is not a peer host.
-    public string PeerSnapshot()
-    {
-        if (_peerRecorder is null || _dice is null)
+        if (_peer.Snapshot(known) is not { } kept)
         {
-            return "";
+            return "over";
         }
-        return $"{{\"journal\":\"{_peerRecorder.Snapshot()}\",\"seed\":{_dice.Seed},\"rolls\":{_dice.Rolls},\"code\":\"{_code}\"}}";
+        return kept.Journal is not { } journal ? "" : JsonSerializer.Serialize(new Dictionary<string, object>
+        {
+            ["mark"] = kept.Mark,
+            ["journal"] = Convert.ToBase64String(journal),
+            ["seed"] = kept.Seed,
+            ["rolls"] = kept.Rolls,
+        }, Options);
     }
+
+    private static PeerPageServer NewPeer() => new(ScenarioCatalog.FromContent(), "/peer/live", ScenarioCatalog.Maps, RosterMatches.FromContent(ScenarioCatalog.Maps));
 
     // The host's page runs the Lobby; the host's own seat talks to it over the loopback.
     public static async Task<WebGame> StartPeerHostAsync(string scenario, string? map, string? roster)
     {
-        var dice = new DeferredDice();
-        var recorder = new PeerRecorder();
-        var maps = ScenarioCatalog.Maps;
-        var peer = new PeerPageServer(outbox => new Lobby(
-            ScenarioCatalog.FromContent(), () => dice, outbox, recorder: recorder, maps: maps, rosters: RosterMatches.FromContent(maps)));
+        var peer = NewPeer();
         var controller = PeerHostController(peer);
         try
         {
@@ -155,7 +134,7 @@ internal sealed class WebGame
             {
                 throw new LocalServerException(answer is Rejected no ? no.Text : "The match did not start.");
             }
-            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code, peer, recorder, dice);
+            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code, peer);
         }
         catch
         {
@@ -165,26 +144,23 @@ internal sealed class WebGame
     }
 
     // Puts a journal kept in the page back into a new Lobby, paused until both seats rejoin.
-    public static async Task<WebGame> RestorePeerHostAsync(string journal, int seed, int rolls, string server, string code, string matchId, string seat, string token)
+    public static async Task<WebGame> RestorePeerHostAsync(string journal, int seed, int rolls, string code, string matchId, string seat, string token)
     {
-        var dice = new DeferredDice();
-        dice.Use(seed, rolls);
-        var recorder = new PeerRecorder();
-        var saved = recorder.RestoreFile(journal, out var problem) ?? throw new LocalServerException(problem.Length == 0 ? "The saved match cannot be read." : problem);
-        var maps = ScenarioCatalog.Maps;
-        var peer = new PeerPageServer(outbox => new Lobby(
-            ScenarioCatalog.FromContent(), () => dice, outbox, recorder: recorder, maps: maps, rosters: RosterMatches.FromContent(maps)));
-        peer.Lobby.Restore(saved, recorder.Reopen(saved));
+        var peer = NewPeer();
+        if (peer.Restore(matchId, Convert.FromBase64String(journal), seed, rolls) is { } problem)
+        {
+            throw new LocalServerException($"The saved match cannot be read: {problem}.");
+        }
         var controller = PeerHostController(peer);
         try
         {
-            var savedSeat = new SavedSeat(server, code, matchId, Enum.Parse<Seat>(seat), token);
+            var savedSeat = new SavedSeat("peer://host", code, matchId, Enum.Parse<Seat>(seat), token);
             var answer = await controller.RejoinSavedAsync(savedSeat, CancellationToken.None);
             if (answer is not Welcome welcome)
             {
                 throw new LocalServerException(answer is Rejected no ? RejoinWords(no) : "The match did not take the seat back.");
             }
-            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code, peer, recorder, dice);
+            return new WebGame(null, HotSeat.Online(controller), new Bot(new Random(0)), welcome.Code, peer);
         }
         catch
         {
@@ -203,9 +179,8 @@ internal sealed class WebGame
     });
 
     // The guest: the same online client, over the data channel instead of a hosted server's WebSocket.
-    public static async Task<WebGame> StartPeerGuestAsync(string roster, string? code, SavedSeat? saved)
+    public static async Task<WebGame> StartPeerGuestAsync(string roster, string code, SavedSeat? saved)
     {
-        await PeerLink.Open();
         var controller = new MatchController(new MatchControllerOptions
         {
             Endpoint = new Uri("peer://guest"),
@@ -225,15 +200,11 @@ internal sealed class WebGame
             {
                 answer = await controller.RejoinSavedAsync(saved, CancellationToken.None);
             }
-            else if (code is { Length: > 0 })
+            else
             {
                 answer = roster.Length == 0
                     ? await controller.JoinAsync(code, CancellationToken.None)
                     : await controller.JoinAsync(code, roster, CancellationToken.None);
-            }
-            else
-            {
-                throw new LocalServerException("Type the match code first.");
             }
             if (answer is not Welcome welcome)
             {

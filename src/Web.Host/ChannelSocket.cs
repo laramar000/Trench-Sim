@@ -18,8 +18,11 @@ internal sealed class ChannelSocket : WebSocket
 
     public static ChannelSocket Attach()
     {
-        _live?.Abort();
-        return _live = new ChannelSocket();
+        var old = _live;
+        _live = new ChannelSocket();
+        // Only the live socket closes the page's connection, so the old one's end leaves the new connection alone.
+        old?.Abort();
+        return _live;
     }
 
     public static void Deliver(string json) => _live?.Enqueue(Encoding.UTF8.GetBytes(json));
@@ -29,9 +32,7 @@ internal sealed class ChannelSocket : WebSocket
     public override WebSocketCloseStatus? CloseStatus => _closeStatus;
     public override string? CloseStatusDescription => _closeText;
     public override WebSocketState State => _state;
-    public override string? SubProtocol => ClientSessionProtocol;
-
-    private const string ClientSessionProtocol = "trench-sim.v2";
+    public override string? SubProtocol => "trench-sim.v2";
 
     private void Enqueue(byte[] message) => _incoming.Writer.TryWrite(message);
 
@@ -119,14 +120,20 @@ internal sealed class ChannelSocket : WebSocket
                 _state = WebSocketState.Closed;
             }
         }
-        try { PeerLink.Close(); } catch (Exception e) when (e is JSException or InvalidOperationException) { }
+        LeavePage();
         _incoming.Writer.TryWrite(null);
         _incoming.Writer.TryComplete();
-        if (ReferenceEquals(_live, this))
-        {
-            _live = null;
-        }
         return Task.CompletedTask;
+    }
+
+    private void LeavePage()
+    {
+        if (!ReferenceEquals(_live, this))
+        {
+            return;
+        }
+        _live = null;
+        try { PeerLink.Close(); } catch (Exception e) when (e is JSException or InvalidOperationException) { }
     }
 
     public override Task CloseAsync(WebSocketCloseStatus closeStatus, string? statusDescription, CancellationToken cancellationToken) =>
@@ -139,10 +146,7 @@ internal sealed class ChannelSocket : WebSocket
             _state = WebSocketState.Aborted;
         }
         _incoming.Writer.TryComplete();
-        if (ReferenceEquals(_live, this))
-        {
-            _live = null;
-        }
+        LeavePage();
     }
 
     public override void Dispose()

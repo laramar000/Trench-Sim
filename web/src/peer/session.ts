@@ -1,282 +1,322 @@
+// A match one player's page hosts for another (docs/web.md, "Player-hosted online play"). The engine runs the match and
+// checks what the guest sends; this file makes the connection, agrees the dice and keeps the host's copy of the match.
 import type { Host } from '../host';
-import { combinedSeed, commitMatches, hashSeed, isFair, randomSeed } from './fair';
-import { PeerLink, NAT_FAIL } from './rtc';
-import { ManualSignalling, openSignalling, readPaste, type SignalMsg, type Signalling } from './signal';
-import { loadPeer, savePeer } from './store';
+import { asFair, FairAgreement } from './fair';
+import { NAT_FAIL, PeerLink } from './rtc';
+import { Meeting, readCode, readPaste, writePaste, type SignalMsg } from './signal';
+import { forgetPeer, loadPeer, savePeer } from './store';
 
-export { NAT_FAIL };
+export interface Rejoin { code: string; matchId: string; seat: string; token: string }
 
-type HostFns = Host & {
-  PeerHostStart(scenario: string, map: string, roster: string): Promise<string>;
-  PeerHostRestore(journal: string, seed: number, rolls: number, code: string, matchId: string, seat: string, token: string): Promise<string>;
-  PeerGuestStart(roster: string, code: string): Promise<string>;
-  PeerGuestRejoin(code: string, matchId: string, seat: string, token: string): Promise<string>;
-  PeerUseSeed(seed: number, rolls: number): void;
-  PeerGuestReceive(json: string): string;
-  PeerDrainGuest(): string;
-  PeerGuestGone(): string;
-  PeerTick(): string;
-  PeerSnapshot(): string;
-  PeerDeliver(json: string): void;
-  PeerClosed(): void;
-};
+const NOBODY = 'Nobody answered to that code. Check it, and that the other player is still waiting.';
+const TURNED_AWAY = 'The other player\'s page closed the connection. Its match may have two players already.';
+const NEVER_BEGAN = 'That match never began. Host a new one.';
 
-let host: HostFns | null = null;
-let link: PeerLink | null = null;
-let signalling: Signalling | null = null;
+let engine: Host;
 let role: 'host' | 'guest' | null = null;
-let pumping = 0;
-let hostSeed = '';
-let guestSeed = '';
-let hostHash = '';
-let guestHash = '';
-let diceReady = false;
-let fairWait: (() => void) | null = null;
-let lastError = '';
-let manualBlob = '';
-let manual = false;
-export function peerError(): string { return lastError; }
-export function peerBlob(): string { return manualBlob; }
-export function pasteCode(text: string): string { return readPaste(text).code; }
+let code = '';
+let life = 0; // one hosting or joining, from its start until leavePeer
+let failure = '';
+let toPaste = '';
+let awake: WakeLockSentinel | null = null;
 
-export function bindHost(h: Host): void { host = h as HostFns; }
+export const peerError = (): string => failure;
+export const peerRole = (): 'host' | 'guest' | null => role;
+// Copy and paste: the text to send to the other player, "" when there is none.
+export const peerPaste = (): string => toPaste;
 
-export function isPhone(): boolean {
-  return window.matchMedia('(pointer: coarse)').matches || /Mobi|Android/i.test(navigator.userAgent);
-}
+const words = (e: unknown): string => e instanceof Error ? e.message : String(e);
 
-function sendGuestLines(text: string): void {
-  for (const line of text.split('\n').filter(Boolean)) {
-    if (line === 'close') { link?.close(); continue; }
-    link?.send(line);
-  }
-}
-
-function persistHost(): void {
-  if (!host || role !== 'host') return;
-  try {
-    const snap = JSON.parse(host.PeerSnapshot() || '{}') as { journal?: string; seed?: number; rolls?: number; code?: string };
-    if (snap.code && snap.journal) void savePeer({ role: 'host', code: snap.code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls });
-  } catch { /* snapshot empty before the match starts */ }
-}
-
-async function handshake(asHost: boolean): Promise<void> {
-  diceReady = false;
-  const done = new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('The dice agreement timed out.')), 15000);
-    fairWait = () => { clearTimeout(timer); resolve(); };
-  });
-  if (link?.channel?.readyState === 'open') link.send(JSON.stringify({ peer: 1, t: 'commit', hash: asHost ? hostHash : guestHash }));
-  await done;
-}
-
-async function onFair(msg: { t: string; hash?: string; seed?: string }, asHost: boolean): Promise<void> {
-    if (msg.t === 'commit' && msg.hash) {
-    if (asHost) guestHash = msg.hash;
-    else hostHash = msg.hash;
-    // Reveal only after both commits are in, so neither side sees a seed before committing.
-    if (hostHash && guestHash) link!.send(JSON.stringify({ peer: 1, t: 'reveal', seed: asHost ? hostSeed : guestSeed }));
-  } else if (msg.t === 'reveal' && msg.seed) {
-    if (asHost) {
-      guestSeed = msg.seed;
-      if (!(await commitMatches(guestHash, guestSeed))) throw new Error('The other player\'s dice seed did not match its hash.');
-    } else {
-      hostSeed = msg.seed;
-      if (!(await commitMatches(hostHash, hostSeed))) throw new Error('The host\'s dice seed did not match its hash.');
-    }
-    if (hostSeed && guestSeed && host && asHost) {
-      const seed = await combinedSeed(hostSeed, guestSeed);
-      host.PeerUseSeed(seed, 0);
-      diceReady = true;
-      fairWait?.();
-    } else if (hostSeed && guestSeed && !asHost) {
-      diceReady = true;
-      fairWait?.();
-    }
-  }
-}
-
-function attachChannel(asHost: boolean): void {
-  if (!link || !host) return;
-  link.onOpen = () => {
-    if (!diceReady && (hostHash || guestHash)) {
-      link!.send(JSON.stringify({ peer: 1, t: 'commit', hash: asHost ? hostHash : guestHash }));
-    }
-  };
-  link.onMessage = (text) => {
-    const fair = isFair(text);
-    if (fair) { void onFair(fair, asHost); return; }
-    if (asHost) {
-      sendGuestLines(host!.PeerGuestReceive(text));
-      persistHost();
-    } else {
-      host!.PeerDeliver(text);
-    }
-  };
-  link.onClose = () => {
-    if (asHost) sendGuestLines(host!.PeerGuestGone());
-    else host!.PeerClosed();
-  };
-}
-
-function startPump(): void {
-  stopPump();
-  pumping = window.setInterval(() => {
-    if (!host || role !== 'host') return;
-    sendGuestLines(host.PeerTick());
-    sendGuestLines(host.PeerDrainGuest());
-    persistHost();
-  }, 400);
-}
-
-function stopPump(): void {
-  if (pumping) { clearInterval(pumping); pumping = 0; }
-}
-
-async function makeLink(code: string, asHost: boolean, paste?: ManualSignalling): Promise<void> {
-  role = asHost ? 'host' : 'guest';
-  manual = !!paste;
-  manualBlob = '';
-  const pending: SignalMsg[] = [];
-  const onMsg = (msg: SignalMsg) => { if (link) void link.hear(msg); else pending.push(msg); };
-  signalling = paste ?? await openSignalling(code, asHost ? 'host' : 'guest', () => { void link?.start(); }, onMsg);
-  if (paste) {
-    paste.onLocal = (text) => { manualBlob = text; };
-    if (asHost) await paste.host(code, () => {}, onMsg);
-    else await paste.join(code, onMsg);
-  }
-  const offerer = paste ? asHost : !asHost;
-  link = new PeerLink(signalling, asHost ? 'host' : 'guest', { trickle: !paste, offerer });
-  attachChannel(asHost);
-  for (const msg of pending) void link.hear(msg);
-  if (offerer) await link.start();
-}
-
-async function waitLinked(asHost: boolean): Promise<void> {
-  if (!link) throw new Error('The connection to the other player is not open.');
-  await link.waitOpen(asHost || manual ? 10 * 60 * 1000 : 25000);
-}
-
-export async function hostMatch(scenario: string, map: string, roster: string, restore?: { journal: string; seed: number; rolls: number; code: string; matchId: string; seat: string; token: string }, paste = false): Promise<string> {
-  if (!host) throw new Error('The rules engine is not ready.');
-  lastError = '';
-  const started = restore
-    ? await host.PeerHostRestore(restore.journal, restore.seed, restore.rolls, restore.code, restore.matchId, restore.seat, restore.token)
-    : await host.PeerHostStart(scenario, map, roster);
-  const [ok, code] = started.split('\t');
-  if (ok !== 'ok') throw new Error(started);
-  persistHost();
-  try {
-    await navigator.wakeLock?.request('screen');
-  } catch { /* optional */ }
-  if (!restore) {
-    hostSeed = randomSeed();
-    hostHash = await hashSeed(hostSeed);
-  }
-  await makeLink(code, true, paste ? new ManualSignalling() : undefined);
-  void waitLinked(true).then(async () => {
-    if (!restore) await handshake(true);
-    else if (restore.seed) host!.PeerUseSeed(restore.seed, restore.rolls);
-    startPump();
-  }).catch((e) => { lastError = e instanceof Error ? e.message : String(e); console.warn(e); });
-  return code;
-}
-
-export async function joinMatch(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }, paste?: string): Promise<string> {
-  if (!host) throw new Error('The rules engine is not ready.');
-  lastError = '';
-  if (!rejoin) {
-    guestSeed = randomSeed();
-    guestHash = await hashSeed(guestSeed);
-  }
-  const hand = paste ? new ManualSignalling() : undefined;
-  const offer = paste ? readPaste(paste) : null;
-  if (offer && offer.type !== 'offer') throw new Error('Paste the host\'s text first.');
-  const room = offer?.code ?? code;
-  await makeLink(room, false, hand);
-  if (hand && offer) {
-    hand.takeRemote(paste!);
-    await waitBlob();
-    void finishGuest(room, roster, rejoin);
-    return room;
-  }
-  await waitLinked(false);
-  return enterGuest(room, roster, rejoin);
-}
-
-async function waitBlob(): Promise<void> {
-  const until = Date.now() + 30000;
-  while (!manualBlob && Date.now() < until) await new Promise((r) => setTimeout(r, 50));
-  if (!manualBlob) throw new Error('Could not make a reply to paste back.');
-}
-
-async function finishGuest(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }): Promise<void> {
-  try {
-    await waitLinked(false);
-    await enterGuest(code, roster, rejoin);
-  } catch (e) {
-    lastError = e instanceof Error ? e.message : String(e);
-  }
-}
-
-async function enterGuest(code: string, roster: string, rejoin?: { matchId: string; seat: string; token: string }): Promise<string> {
-  if (!host) throw new Error('The rules engine is not ready.');
-  if (!rejoin) await handshake(false);
-  const started = rejoin
-    ? await host.PeerGuestRejoin(code, rejoin.matchId, rejoin.seat, rejoin.token)
-    : await host.PeerGuestStart(roster, code);
-  const [ok, got] = started.split('\t');
-  if (ok !== 'ok') throw new Error(started);
-  const saved = await loadPeer(code);
-  void saved;
-  return got;
-}
-
-export async function restoreHostIfAny(seat: { code: string; matchId: string; seat: string; token: string; server: string }): Promise<string | null> {
-  if (!seat.server.startsWith('peer:')) return null;
-  const saved = await loadPeer(seat.code);
-  if (!saved?.journal) return null;
-  return hostMatch('', '', '', { journal: saved.journal, seed: saved.seed ?? 0, rolls: saved.rolls ?? 0, code: seat.code, matchId: seat.matchId, seat: seat.seat, token: seat.token });
-}
-
-export function drainHost(): void {
-  if (host && role === 'host') {
-    sendGuestLines(host.PeerDrainGuest());
-    persistHost();
-  }
+function begin(as: 'host' | 'guest', matchCode: string): void {
+  leavePeer();
+  role = as;
+  code = matchCode;
 }
 
 export function leavePeer(): void {
-  stopPump();
-  link?.close();
-  signalling?.close();
-  link = null;
-  signalling = null;
+  life++;
   role = null;
-  manual = false;
-  manualBlob = '';
+  failure = toPaste = mark = '';
+  clearInterval(pump);
+  meeting?.close();
+  meeting = null;
+  seen.clear();
+  const g = guest, h = hostLink;
+  guest = hostLink = null;
+  if (g) { clearTimeout(g.timer); g.link.close(); }
+  h?.close();
+  void awake?.release().catch(() => undefined);
+  awake = null;
 }
 
-export function peerRole(): 'host' | 'guest' | null { return role; }
+// ---- the host ----
 
-// The guest engine asks the page to open, send and close the data channel.
-export function installPeerBridge(): void {
-  const g = globalThis as unknown as {
-    trenchPeerSend: (json: string) => void;
-    trenchPeerClose: () => void;
-    trenchPeerOpen: () => Promise<void>;
-  };
-  g.trenchPeerSend = (json) => { link?.send(json); };
-  g.trenchPeerClose = () => { link?.close(); };
-  g.trenchPeerOpen = async () => {
-    if (link?.channel?.readyState === 'open') return;
-    if (!link) throw new Error('The connection to the host is not open.');
-    await link.waitOpen();
-  };
+interface Guest { link: PeerLink; id: string; answer: string; replies: ((msg: SignalMsg) => void)[]; fair: FairAgreement | null; inbox: Promise<void>; timer: number; opened: boolean }
+
+const SEAT_MS = 30000; // to agree the dice and take a seat, or to take one back
+
+let guest: Guest | null = null;
+let meeting: Meeting | null = null;
+let byPaste = false;
+let pump = 0;
+let mark = '';
+const seen = new Set<string>(); // offers already answered: one that comes again later is an echo
+
+async function startHost(started: string): Promise<string> {
+  const [ok, matchCode] = started.split('\t');
+  if (ok !== 'ok') throw new Error(started);
+  begin('host', matchCode);
+  keep();
+  pump = window.setInterval(() => { engine.PeerTick(); drainHost(); }, 400);
+  const now = life;
+  void navigator.wakeLock?.request('screen').then((lock) => { if (life === now) awake = lock; else void lock.release(); }).catch(() => undefined);
+  return matchCode;
 }
 
-export function pastePeer(text: string): void {
-  if (!(signalling instanceof ManualSignalling)) throw new Error('This match is not using copy and paste.');
-  const blob = signalling.takeRemote(text);
-  if (blob.type !== 'answer') throw new Error('Paste the opponent\'s reply.');
+export async function hostMatch(scenario: string, map: string, roster: string, paste: boolean): Promise<string> {
+  const matchCode = await startHost(await engine.PeerHostStart(scenario, map, roster));
+  byPaste = paste;
+  if (paste) await offerPaste(); else await listen();
+  return matchCode;
+}
+
+// Goes on with the match this page hosted before it was closed.
+export async function rehostMatch(seat: Rejoin): Promise<string> {
+  const saved = await loadPeer(seat.code);
+  if (!saved) throw new Error(NEVER_BEGAN);
+  const matchCode = await startHost(await engine.PeerHostRestore(saved.journal, saved.seed, saved.rolls, seat.code, seat.matchId, seat.seat, seat.token));
+  byPaste = false;
+  void keepListening();
+  return matchCode;
+}
+
+export const neverBegan = (problem: string): boolean => problem === NEVER_BEGAN;
+
+async function listen(): Promise<void> {
+  const now = life;
+  const m = await Meeting.open(code, 'host', (msg, reply) => { if (life === now) void onOffer(msg, reply); });
+  if (life === now && !meeting) meeting = m; else m.close();
+}
+
+// In a match that has begun, a guest that dropped finds the way back here.
+async function keepListening(): Promise<void> {
+  const now = life;
+  while (life === now && !meeting) await listen().catch(() => undefined);
+}
+
+async function onOffer(msg: SignalMsg, reply: (msg: SignalMsg) => void): Promise<void> {
+  if (msg.t !== 'offer') return;
+  if (guest?.id === msg.id) {
+    if (guest.answer) reply({ t: 'answer', id: msg.id, sdp: guest.answer }); else guest.replies.push(reply);
+    return;
+  }
+  // One guest at a time: a connection that stands is never replaced from outside.
+  if (guest?.link.isOpen || seen.has(msg.id)) return;
+  seen.add(msg.id);
+  const g = newGuest(msg.id);
+  g.replies.push(reply);
+  try {
+    g.answer = await g.link.answer(msg.sdp);
+    if (guest === g) for (const r of g.replies) r({ t: 'answer', id: g.id, sdp: g.answer });
+  } catch { drop(g); }
+}
+
+function newGuest(id: string): Guest {
+  if (guest) drop(guest);
+  const g: Guest = { link: new PeerLink(), id, answer: '', replies: [], fair: null, inbox: Promise.resolve(), timer: 0, opened: false };
+  guest = g;
+  g.link.onOpen = () => {
+    g.opened = true;
+    engine.PeerGuestOpen();
+    // The dice are agreed with the guest that comes to join, never again in a match that has begun.
+    if (engine.PeerWaiting()) g.inbox = FairAgreement.begin(true, (text) => g.link.send(text)).then((fair) => { g.fair = fair; });
+    g.timer = window.setTimeout(() => { if (!engine.PeerGuestSeated()) drop(g); }, SEAT_MS);
+  };
+  // In order, one at a time: checking a seed takes a moment and the join is right behind it.
+  g.link.onMessage = (text) => { g.inbox = g.inbox.then(() => guest === g ? fromGuest(g, text) : undefined).catch(() => drop(g)); };
+  g.link.onClose = () => drop(g);
+  return g;
+}
+
+async function fromGuest(g: Guest, text: string): Promise<void> {
+  const fair = asFair(text);
+  if (fair) {
+    const seed = g.fair ? await g.fair.take(fair) : undefined;
+    if (guest !== g) return;
+    if (seed === undefined || (seed !== null && !engine.PeerUseSeed(seed))) drop(g);
+    return;
+  }
+  if (!engine.PeerGuestReceive(text)) { drop(g); return; }
+  drainHost();
+}
+
+// The guest is gone, or is sent away: the match waits for another connection.
+function drop(g: Guest): void {
+  if (guest !== g) return;
+  guest = null;
+  clearTimeout(g.timer);
+  g.link.close();
+  engine.PeerGuestGone();
+  if (!byPaste) return;
+  if (!engine.PeerWaiting()) void keepListening();
+  else if (g.opened) void offerPaste().catch((e) => { failure = words(e); });
+  else failure = NAT_FAIL;
+}
+
+// Copy and paste: a new text for the other player, answered by one reply.
+async function offerPaste(): Promise<void> {
+  const g = newGuest('');
+  toPaste = '';
+  const sdp = await g.link.offer();
+  if (guest === g) toPaste = writePaste(code, 'offer', sdp);
+}
+
+export async function takeReply(text: string): Promise<void> {
+  const reply = readPaste(text, 'answer');
+  if (!guest || readCode(reply.code) !== code) throw new Error('That reply is for another match.');
+  await guest.link.accept(reply.sdp).catch(() => { throw new Error('That reply is not for the text shown here.'); });
+}
+
+// Sends what the engine has for the guest and keeps the match as it now stands.
+export function drainHost(): void {
+  if (role !== 'host') return;
+  keep();
+  for (const line of engine.PeerDrainGuest().split('\n')) {
+    if (line === 'close') { if (guest) drop(guest); } else if (line) guest?.link.send(line);
+  }
+}
+
+function keep(): void {
+  const text = engine.PeerSnapshot(mark);
+  if (!text) return;
+  if (text === 'over') { if (mark) forgetPeer(); mark = ''; return; }
+  const snap = JSON.parse(text) as { mark: string; journal: string; seed: number; rolls: number };
+  mark = snap.mark;
+  savePeer({ code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls });
+}
+
+// ---- the guest ----
+
+let hostLink: PeerLink | null = null;
+let reaching: Promise<void> | null = null;
+
+const FIND_MS = 15000, CONNECT_MS = 15000, AGREE_MS = 15000;
+
+export async function joinMatch(typed: string, roster: string): Promise<string> {
+  const matchCode = readCode(typed);
+  if (!matchCode) throw new Error('A match code has 12 letters and digits.');
+  begin('guest', matchCode);
+  await reach(true);
+  return started(await engine.PeerGuestStart(roster, matchCode));
+}
+
+export async function rejoinMatch(seat: Rejoin): Promise<string> {
+  begin('guest', seat.code);
+  await reach(false);
+  return started(await engine.PeerGuestRejoin(seat.code, seat.matchId, seat.seat, seat.token));
+}
+
+// Answers at once with the text to send back (peerPaste); the match is joined when the host has pasted it.
+export async function joinByPaste(text: string, roster: string): Promise<string> {
+  const offer = readPaste(text, 'offer');
+  begin('guest', readCode(offer.code)!);
+  const now = life;
+  const link = new PeerLink(true);
+  const ready = wire(link, true, 10 * 60 * 1000, () => NAT_FAIL);
+  void ready.then(async () => { started(await engine.PeerGuestStart(roster, code)); }).catch((e) => { if (life === now) failure = words(e); });
+  toPaste = writePaste(code, 'answer', await link.answer(offer.sdp).catch(() => { throw new Error('That text cannot be used. Ask the host for a new one.'); }));
+  return code;
+}
+
+function started(answer: string): string {
+  const [ok, matchCode] = answer.split('\t');
+  if (ok !== 'ok') throw new Error(answer);
+  return matchCode;
+}
+
+// Finds the host by the code and opens a new connection to it.
+async function reach(agree: boolean): Promise<void> {
+  const now = life;
+  const id = crypto.randomUUID();
+  const link = new PeerLink();
+  let found = false;
+  let timer = 0;
+  let m: Meeting | null = null;
+  try {
+    m = await Meeting.open(code, 'guest', (msg) => {
+      if (msg.t !== 'answer' || msg.id !== id || found) return;
+      found = true;
+      void link.accept(msg.sdp).catch(() => undefined);
+    });
+    const sdp = await link.offer();
+    if (life !== now) throw new Error(TURNED_AWAY);
+    const ready = wire(link, agree, FIND_MS, () => found ? '' : NOBODY);
+    // Again and again until it is heard: the host may be on a service that is only now coming up.
+    const say = (): void => { if (!found) void m?.send({ t: 'offer', id, sdp }); };
+    say();
+    timer = window.setInterval(say, 2000);
+    await ready;
+  } catch (e) {
+    if (hostLink === link) hostLink = null;
+    link.close();
+    throw e;
+  } finally {
+    clearInterval(timer);
+    m?.close();
+  }
+}
+
+// Resolves once the link is open and, for a new match, the dice are agreed. late says why it is given up after ms, or ""
+// to allow the connection itself some more time.
+function wire(link: PeerLink, agree: boolean, ms: number, late: () => string): Promise<void> {
+  hostLink?.close();
+  hostLink = link;
+  return new Promise((resolve, reject) => {
+    let fair: FairAgreement | null = null;
+    let inbox: Promise<unknown> = Promise.resolve();
+    let opened = false;
+    const fail = (why: string): void => {
+      clearTimeout(timer);
+      reject(new Error(why));
+      link.close();
+      if (hostLink === link) { hostLink = null; engine.PeerClosed(); }
+    };
+    let timer = window.setTimeout(() => {
+      const why = late();
+      if (why) fail(why); else timer = window.setTimeout(() => fail(NAT_FAIL), CONNECT_MS);
+    }, ms);
+    link.onOpen = () => {
+      opened = true;
+      clearTimeout(timer);
+      if (!agree) { resolve(); return; }
+      timer = window.setTimeout(() => fail(TURNED_AWAY), AGREE_MS);
+      inbox = FairAgreement.begin(false, (text) => link.send(text)).then((f) => { fair = f; });
+    };
+    link.onMessage = (text) => {
+      inbox = inbox.then(async () => {
+        if (hostLink !== link) return;
+        const m = asFair(text);
+        if (!m) { engine.PeerDeliver(text); return; }
+        if (!fair) throw new Error('The dice could not be agreed.');
+        if (await fair.take(m) !== null) { clearTimeout(timer); resolve(); }
+      }).catch((e) => fail(words(e)));
+    };
+    link.onClose = () => fail(opened ? TURNED_AWAY : NAT_FAIL);
+  });
+}
+
+// ---- the page's side of the guest engine's socket (ChannelSocket) ----
+
+export function installPeer(host: Host): void {
+  engine = host;
+  Object.assign(globalThis, {
+    trenchPeerSend: (json: string) => { hostLink?.send(json); },
+    trenchPeerClose: () => { const link = hostLink; hostLink = null; link?.close(); },
+    // Joining has made the connection already; after a drop the engine asks for a new one.
+    trenchPeerOpen: async () => {
+      if (hostLink?.isOpen) return;
+      if (role !== 'guest') throw new Error(TURNED_AWAY);
+      await (reaching ??= reach(false).finally(() => { reaching = null; }));
+    },
+  });
 }

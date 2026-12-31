@@ -11,7 +11,7 @@ import { loadHost, parseView, type Host } from './host';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
-import { bindHost, drainHost, hostMatch, installPeerBridge, joinMatch, leavePeer, peerError, restoreHostIfAny } from './peer/session';
+import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch } from './peer/session';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -38,8 +38,7 @@ if (params.has('dev') || params.get('auto') === '1') document.body.classList.add
 async function main(): Promise<void> {
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
   const host = await loadHost(base, (text) => { status.textContent = text; });
-  bindHost(host);
-  installPeerBridge();
+  installPeer(host);
   status.textContent = 'Setting up the table…';
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
@@ -202,39 +201,37 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: boolean; blob?: string }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string }, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
-    const peer = !o.hosted && !(seat && /^wss?:/.test(seat.server));
+    // A saved seat goes back to where it was; a new match is on a player's page unless the developer set a server.
+    const peer = seat ? seat.server.startsWith('peer:') : !o.hosted;
+    // The problem in words, with nothing left behind: trying again starts clean.
+    const giveUp = async (why: string): Promise<string> => { leavePeer(); await host.OnlineLeave(); return why; };
     let started: string;
     try {
-      if (peer && seat) {
-        const restored = seat.server.startsWith('peer://host') ? await restoreHostIfAny(seat) : null;
-        started = restored ? `ok\t${restored}` : (await joinMatch(seat.code, '', { matchId: seat.matchId, seat: seat.seat, token: seat.token }), `ok\t${seat.code}`);
-      } else if (peer && !o.code) {
-        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster, undefined, !!o.paste)}`;
-      } else if (peer) {
-        started = `ok\t${await joinMatch(o.code, o.roster, undefined, o.paste ? o.blob : undefined)}`;
-      } else {
-        started = seat
-          ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
-          : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
-      }
+      if (!peer) started = seat
+        ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
+        : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+      else started = `ok\t${await (seat ? (seat.server.startsWith('peer://host') ? rehostMatch(seat) : rejoinMatch(seat))
+        : o.code ? joinMatch(o.code, o.roster) : o.paste ? joinByPaste(o.paste, o.roster)
+        : hostMatch(request.scenario, request.map, o.roster, o.paste === ''))}`;
     } catch (e) {
-      return e instanceof Error ? e.message : String(e);
+      const why = e instanceof Error ? e.message : String(e);
+      if (seat && neverBegan(why)) forgetSeat(seat.matchId, seat.seat);
+      return giveUp(why);
     }
     const [ok, code] = started.split('\t');
     if (ok !== 'ok') return started;
     const token = ++waitToken;
     menu.showWaiting(code);
     for (;;) {
-      drainHost();
       menu.refreshPaste();
-      if (peerError()) { const why = peerError(); leavePeer(); await host.OnlineLeave(); return why; }
+      if (peerError()) return giveUp(peerError());
       const status = JSON.parse(host.OnlineStatus() || '{}') as { started?: boolean; connection?: string; text?: string };
       if (token !== waitToken) return null;
       if (status.started) break;
-      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) { await host.OnlineLeave(); leavePeer(); return status.text ?? 'The connection was lost.'; }
+      if (status.connection && !['Connected', 'NotConnected'].includes(status.connection)) return giveUp(status.text ?? 'The connection was lost.');
       await new Promise((r) => setTimeout(r, 600));
     }
     await enterMatch(code);
