@@ -26,7 +26,7 @@ export class Animator {
   readonly shake = new Shake();
   /** Works a body's fall out (the host's Client.Core solver): flat joint frames, or null without a table. Set by the page. */
   simulate: ((model: string, joints: number[], ground: number, push: [number, number, number], height: number, hit: number, down: boolean) => number[] | null) | null = null;
-  /** Whether resting figures breathe and the camera feels a blast (Full only, and not where the player wants less motion). */
+  /** Whether resting figures breathe and the camera feels a blast (on unless animations are Off, and not where the player wants less motion). */
   get idle(): boolean { return this.breathing; }
   set idle(on: boolean) {
     if (this.breathing && !on) for (const u of this.units.values()) { const p = this.performers.get(u.id); if (p?.shown === 'breath') p.rest(0, 0); }
@@ -49,7 +49,7 @@ export class Animator {
     this.effects = new Effects(stage, { unit: (id) => this.unit(id), units: () => this.units.values(), aimed: (id) => !!this.performers.get(id)?.aimed(this.now()), live: () => this.live, clears: (from, to) => (this.brinks.length === 0 ? -Infinity : clears(from, to, this.level)), now: () => this.now(), timeScale: () => this.timeScale });
   }
 
-  /** How much longer than the engine's plan everything plays (Full is slowed so each step can be followed; Fast is as planned). */
+  /** How much longer than the engine's plan everything plays (Full is 2.6; Fast is the old Full pace, 2). */
   timeScale = 1;
 
   get fx(): THREE.Group { return this.effects.group; }

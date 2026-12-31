@@ -46,6 +46,7 @@ export class CampaignScreen {
   private note = '';
   private deleting = '';
   private busy = false;
+  private generating = false;
   private readonly open = new Set<string>(); // sections left open
 
   constructor(private readonly host: Host, root: HTMLElement, private readonly draw: () => void, private readonly play: () => Promise<string | null>) {
@@ -120,9 +121,10 @@ export class CampaignScreen {
     const map = mapPreview(this.host, n.create, n.map);
     const choice = n.choices.length < 2 ? `<b>${esc(n.name)}</b>` : `<select ${data({ c: 'scenario' })} aria-label="Scenario">${n.choices.map((c) => `<option value="${esc(c.id)}" ${c.id === n.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
       <small>${n.chooser ? `${esc(n.chooser)} chooses.` : 'Change it only if you both agree.'}</small>`;
-    return `<div class="nextmatch">${map ? mapSvg(map, n.map) : ''}<div>${choice}
-      <div>${button(n.map ? 'Roll again' : 'Random battlefield', 'randommap')}${n.map ? button("Scenario's own map", 'ownmap') : ''}</div>
-      ${button('Fight', 'play', {}, 'primary fight', !v.ready || this.busy)}</div></div>`;
+    const wait = this.generating ? '<p class="generating" data-id="generating">Generating…</p>' : '';
+    return `<div class="nextmatch">${map ? mapSvg(map, n.map) : ''}${wait}<div>${choice}
+      <div>${button(n.map ? 'Roll again' : 'Random battlefield', 'randommap', {}, '', this.generating)}${n.map ? button("Scenario's own map", 'ownmap', {}, '', this.generating) : ''}</div>
+      ${button('Fight', 'play', {}, 'primary fight', !v.ready || this.busy || this.generating)}</div></div>`;
   }
 
   private side(s: Side, i: number, over: boolean): string {
@@ -251,7 +253,7 @@ export class CampaignScreen {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
         break;
       }
-      case 'randommap': this.act({ a: 'map', id: this.host.RandomMap(this.view!.next!.create) }); break;
+      case 'randommap': void this.rollMap(); break;
       case 'ownmap': this.act({ a: 'map', id: '' }); break;
       case 'play': {
         this.busy = true;
@@ -263,5 +265,14 @@ export class CampaignScreen {
       }
       case 'act': this.act({ a: d.does, side: Number(d.side ?? 0), id: d.id, model: Number(d.model ?? 0), index: Number(d.index ?? -1) }); break;
     }
+  }
+
+  private async rollMap(): Promise<void> {
+    if (this.generating || !this.view?.next) return;
+    this.generating = true;
+    this.draw();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    this.generating = false;
+    this.act({ a: 'map', id: this.host.RandomMap(this.view.next.create) });
   }
 }

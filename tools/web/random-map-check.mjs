@@ -42,6 +42,15 @@ try {
   };
   const ready = async (page, load) => { await load(); await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 }); };
   const chosen = (p) => p.evaluate(() => ({ map: document.getElementById('mapview')?.dataset.map ?? null, name: document.getElementById('mapview')?.getAttribute('aria-label'), rects: document.querySelectorAll('#mapview rect').length, drawn: document.getElementById('mapview')?.innerHTML }));
+  const rolled = async (p) => {
+    await p.evaluate(() => {
+      window.sawGenerating = false;
+      new MutationObserver(() => { if (document.querySelector('[data-id=generating]')) window.sawGenerating = true; }).observe(document.body, { childList: true, subtree: true });
+    });
+    await p.click('[data-do=random-map]');
+    await p.waitForFunction(() => /^generated-/.test(document.getElementById('mapview')?.dataset.map ?? '') && !document.querySelector('[data-id=generating]'), null, { timeout: 30000 });
+    return p.evaluate(() => window.sawGenerating);
+  };
   const playing = (p) => p.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.scene, null, { timeout: 60000 });
   // Whether the match's table is the one drawn from above: every rectangle the same.
   const same = (p, scenario, map) => p.evaluate(([s, m]) => {
@@ -60,12 +69,12 @@ try {
   for (const scenario of scenarios) {
     await a.selectOption('[data-field=game]', scenario);
     const t0 = Date.now();
-    await a.click('[data-do=random-map]');
+    const said = await rolled(a);
     const one = await chosen(a);
     slow.push(Date.now() - t0);
-    await a.click('[data-do=random-map]');
+    await rolled(a);
     const two = await chosen(a);
-    check(`${scenario}: a random battlefield, and another when rolled again`, /^generated-.*-v\d+-\d+$/.test(one.map) && one.rects > 10 && one.map !== two.map && one.drawn !== two.drawn, `${one.map} ${one.name} | ${two.name}`);
+    check(`${scenario}: a random battlefield, and another when rolled again`, said && /^generated-.*-v\d+-\d+$/.test(one.map) && one.rects > 10 && one.map !== two.map && one.drawn !== two.drawn, `${one.map} ${one.name} | ${two.name}`);
   }
   console.log(`one roll: at most ${Math.max(...slow)} ms`);
   await a.selectOption('[data-field=map]', '');
@@ -73,7 +82,7 @@ try {
 
   // Hot-seat, on the map shown; the choice survives a reload.
   await a.selectOption('[data-field=game]', 'melee-trench-warfare');
-  await a.click('[data-do=random-map]');
+  await rolled(a);
   const shown = await chosen(a);
   await ready(a, () => a.reload());
   await a.click('[data-do=go-play]');
@@ -91,7 +100,7 @@ try {
   await a.click('[data-do=go-play]');
   await a.click('[data-do=against][data-id=online]');
   await a.selectOption('[data-field=game]', 'melee');
-  await a.click('[data-do=random-map]');
+  await rolled(a);
   const hosted = await chosen(a);
   await a.fill('[data-field=url]', `ws://localhost:${serverPort}/match`);
   if (shots) await a.screenshot({ path: path.join(shots, 'random-online.png') });

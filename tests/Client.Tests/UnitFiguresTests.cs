@@ -73,6 +73,7 @@ public class UnitFiguresTests
         Assert.Contains("Corpse Guard", known);
         Assert.Contains("Plague Knight", known);
         Assert.Contains("Plague Hound", known);
+        Assert.Contains("Fly Herald", known);
         Assert.Contains("Heretic Trooper", known);
         Assert.Contains("Heretic Priest", known);
         Assert.Contains("Brand-Sworn Heavy Infantry", known);
@@ -103,7 +104,7 @@ public class UnitFiguresTests
         Assert.Contains("Mamluk Faris (Pistol and Sword/Axe)", known);
         var units = Catalog.Entries.Keys.Where(k => k.StartsWith("unit:", StringComparison.Ordinal)).Select(k => k["unit:".Length..]).ToList();
         Assert.All(units, u => Assert.Contains(u, known));
-        Assert.Equal(58, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
+        Assert.Equal(59, Catalog.Entries.Where(e => e.Key.StartsWith("unit:", StringComparison.Ordinal)).Select(e => e.Value).Distinct().Count());
     }
 
     // The figures are read at run time, so the editor never imports them: an import would write their textures out as
@@ -200,6 +201,7 @@ public class UnitFiguresTests
         { "units/corpse-guard.glb", 33000, 2048, 0.9f },
         { "units/plague-knight.glb", 30000, 2048, 1.0f },   // (2026-12-30: drawn 1.38" on a 32 mm base; lamed plate, its cloak and needle solid)
         { "units/plague-hound.glb", 45000, 2048, 2.45f },   // (2026-12-30: drawn 1.12", so 2.45 is 2.29" along its 30 x 60 mm base, 2.36" long)
+        { "units/fly-herald.glb", 36000, 2048, 1.15f },   // (2026-12-31: drawn 1.57" and it hovers; 1.09 across is 1.42", on a 40 mm base)
     };
 
     // Ragdoll (2026-11-24): every figure with a body of its own carries the 16-bone skeleton the client lets go limp (its

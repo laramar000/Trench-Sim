@@ -55,6 +55,7 @@ try {
   await page.click('[data-c="create"]');
   await page.waitForSelector('.cp');
   check('a campaign starts with both warbands', (await page.locator('.cp .man').count()) === 9 && await page.isEnabled('[data-c="play"]'), await page.innerText('.cp header'));
+  check('the first match is limited to 700 ducats and 10 models', (await page.innerText('.cp section[data-side="0"] .force')).includes('/ 700 ducats') && (await page.innerText('.cp section[data-side="0"] .force')).includes('/ 10 models'));
   await shot('start');
 
   const enabled = (sel) => page.locator(`${sel}:enabled`).first();
@@ -101,8 +102,13 @@ try {
   await shot('camp');
 
   // A match left half-way changes nothing and is offered again.
+  await page.evaluate(() => {
+    window.sawGenerating = false;
+    new MutationObserver(() => { if (document.querySelector('[data-id=generating]')) window.sawGenerating = true; }).observe(document.body, { childList: true, subtree: true });
+  });
   await page.click('[data-c="randommap"]');
-  check('a random battlefield is offered', await page.isVisible('[data-c="ownmap"]'));
+  await page.waitForSelector('[data-c="ownmap"]');
+  check('a random battlefield is offered', await page.evaluate(() => window.sawGenerating) && await page.isVisible('[data-c="ownmap"]'));
   await fight();
   await page.evaluate(() => window.trenches.host.GameBot(12));
   await page.click('#menubtn');

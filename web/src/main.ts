@@ -8,9 +8,10 @@ import { Ui } from './ui';
 import { Chrome } from './chrome';
 import { Sounds } from './sound';
 import { loadHost, parseView, type Host } from './host';
+import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
-import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
+import { animationSpeed, forgetSeat, highGraphics, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
 import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch } from './peer/session';
 
 declare global {
@@ -36,10 +37,21 @@ const params = new URLSearchParams(location.search);
 if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
 
 async function main(): Promise<void> {
+  let stage = 'Loading the rules engine…';
+  let got = 0, total = 0, shown = 0;
+  const paint = (seen = total) => {
+    const n = seen > 0 ? Math.min(99, Math.round((100 * got) / seen)) : 0;
+    shown = Math.max(shown, n);
+    showLoad(stage, shown, 100);
+  };
+  showLoad(stage, 0, 100);
+  total = await expectedLoad(base, highGraphics());
+  const stopWatch = watchDownloads(total, (n, seen) => { got = n; paint(seen); });
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
-  const host = await loadHost(base, (text) => { status.textContent = text; });
+  const host = await loadHost(base, (text) => { stage = text; paint(); });
   installPeer(host);
-  status.textContent = 'Setting up the table…';
+  stage = 'Setting up the table…';
+  paint();
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
   const errors = new Errors();
@@ -61,6 +73,28 @@ async function main(): Promise<void> {
   let sceneKey = '';
   let fitted = false;
   let playing = false;
+  // After a roll that ends the match, keep the result box off until those dice have been seen.
+  const SEE_DICE_MS = 2000;
+  const HOLD_CAP_MS = 45000;
+  let holdEnd = false, seeingDice = false, holdTimer = 0, holdCap = 0;
+  const clearHold = (): void => {
+    holdEnd = false; seeingDice = false;
+    clearTimeout(holdTimer); clearTimeout(holdCap); holdTimer = 0; holdCap = 0;
+  };
+  const revealEnd = (): void => {
+    if (!holdEnd) return;
+    clearHold();
+    if (playing && view) { ui.holdEnd = false; ui.update(view); }
+  };
+  const watchDiceThenShow = (fromFlush = false): void => {
+    if (!holdEnd) return;
+    if (fromFlush) seeingDice = false;
+    if (!fromFlush && seeingDice && !rolls.waiting) return;
+    clearTimeout(holdTimer);
+    if (rolls.waiting) { seeingDice = false; holdTimer = window.setTimeout(() => watchDiceThenShow(), 40); return; }
+    seeingDice = true;
+    holdTimer = window.setTimeout(revealEnd, SEE_DICE_MS);
+  };
 
   // Every action goes to the rules engine one at a time; the view that comes back is what is drawn.
   let queue: Promise<unknown> = Promise.resolve();
@@ -70,6 +104,13 @@ async function main(): Promise<void> {
     // A campaign match that has just ended is counted at once, so closing the page loses nothing.
     ui.campaign = !!last.campaign && !online;
     if (v.ended && ui.campaign) menu.campaignEnded();
+    if (!v.ended) clearHold();
+    else if ((v.anim?.rolls?.length ?? 0) > 0) {
+      holdEnd = true; seeingDice = false;
+      clearTimeout(holdTimer); clearTimeout(holdCap);
+      holdCap = window.setTimeout(revealEnd, HOLD_CAP_MS);
+    }
+    ui.holdEnd = holdEnd;
     ui.update(v);
     errors.update(v, action);
     chrome?.update(v);
@@ -99,6 +140,7 @@ async function main(): Promise<void> {
     }
     // After the redraw, so a roll stands over the model as it is now.
     rolls.schedule(v.anim?.rolls, board.animator.timeScale);
+    if (holdEnd) watchDiceThenShow();
     board.setSelected(v.selected);
     overlay.draw(v);
     aimSync(v);
@@ -136,7 +178,7 @@ async function main(): Promise<void> {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
-      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); }
+      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); if (holdEnd) watchDiceThenShow(true); }
       const viewNow = parseView(await host.PlayAct(JSON.stringify(a)));
       drainHost();
       return render(viewNow, a.a as string);
@@ -162,7 +204,7 @@ async function main(): Promise<void> {
     const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus, request.limitDucats ?? 0, request.limitGlory ?? 0);
     if (started !== 'ok') return started;
     board.reset(`seed ${seed}`);
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.remove('online');
@@ -178,14 +220,19 @@ async function main(): Promise<void> {
     await render(parseView(host.PlayView()));
     return null;
   };
-  // Full plays everything twice as slowly as the engine plans it, so each step can be followed; Fast is the plan as it stands.
-  const applySpeed = (): void => { host.GameSpeed(speedChoice.value); board.animator.timeScale = speedChoice.value === 'full' ? 2 : 1; board.animator.idle = speedChoice.value === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  // Full plays the engine's Full plan about 30% slower than the old default; Fast is that old default; Off is unchanged.
+  const applySpeed = (): void => {
+    const choice = speedChoice.value;
+    host.GameSpeed(choice === 'off' ? 'off' : 'full');
+    board.animator.timeScale = choice === 'full' ? 2.6 : choice === 'fast' ? 2 : 1;
+    board.animator.idle = choice !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
   // ---- online (P8): one seat on a hosted server ----
   let online = false;
   let waitToken = 0;
   const enterMatch = async (code: string): Promise<void> => {
     board.reset(`code ${code}`);
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.add('online');
@@ -247,7 +294,7 @@ async function main(): Promise<void> {
     playing = false;
     sounds.inMatch = false;
     document.body.classList.remove('playing');
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     menu.show(back);
   };
   // The corner icons, connection icon, unit card, Menu, key sheet and scenario card.
@@ -265,6 +312,7 @@ async function main(): Promise<void> {
     board.animator.finish();
     rolls.flush();
     sounds.stop();
+    if (holdEnd) watchDiceThenShow(true);
   });
   // A soft click for every button (when sound is on).
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest?.('button')) sounds.play('Click'); });
@@ -330,7 +378,11 @@ async function main(): Promise<void> {
     try { wakeLock = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { wakeLock = null; }
     while (autoBox.checked) {
       if (!playing || online || !view) { await pause(500); continue; }
-      if (view.ended) { await pause(4000); if (autoBox.checked && view.ended) await act({ a: 'new' }); continue; }
+      if (view.ended) {
+        const end = document.getElementById('end');
+        if (end && getComputedStyle(end).display === 'none') { await pause(120); continue; }
+        await pause(4000); if (autoBox.checked && view.ended) await act({ a: 'new' }); continue;
+      }
       if (board.animator.busy) { await pause(120); continue; }
       const step = queue.then(async () => {
         if (!autoBox.checked || online || view.ended) return;
@@ -407,13 +459,16 @@ async function main(): Promise<void> {
     const problem = await begin(last);
     if (problem) throw new Error(problem);
   } else {
+    await boardReady;
     menu.show('home');
   }
+  stopWatch();
+  showLoad('Ready', 100, 100);
   status.classList.add('done');
 }
 
 main().catch((problem) => {
   status.classList.remove('done');
-  status.textContent = `Could not start: ${problem instanceof Error ? problem.message : String(problem)}`;
+  showLoad(`Could not start: ${problem instanceof Error ? problem.message : String(problem)}`, 0, 100);
   console.error(problem);
 });

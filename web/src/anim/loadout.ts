@@ -68,6 +68,9 @@ const READY: Record<string, Ready> = {
   'units/plague-knight.glb': { big: 1.12, small: 1.4, usual: ['polearm'], stances: { polearm: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.30, -0.52, 0.50], way: [0.62, 0.74, 0.10] }] } }, own: { polearm: 'stinger-glaive', 'sword-axe': 'stinger-sword' } },
   // The Court
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3, girth: 0.62, keeps: (part) => /Weapon2/.test(part) }, 'units/shadow-hunter.glb': { grown: 'bow-of-lethe', stances: { bow: { chest: [0, 0, 0], head: [0, 0, 0] } } },
+  // The Cult
+  'units/fly-herald.glb': { fists: true, stances: { rifle: { chest: [0, 0, 0], head: [0, 0, 0] }, hip: { chest: [0, 0, 0], head: [0, 0, 0] }, tube: { chest: [0, 0, 0], head: [0, 0, 0] }, pistol: { chest: [0, 0, 0], head: [0, 0, 0] }, oneHand: { chest: [0, 0, 0], head: [0, 0, 0] } } },   // (its trunk is not turned: its wings go with it)
+  // The Court, further
   'units/chain-fiend.glb': { big: 1.15, small: 1.6, strong: true }, 'units/fallen-saint.glb': { big: 1.9, small: 2, strong: true, third: { at: [0.436, 0.565, 0.195], way: [0.5, 0.6, 0.62] } },
   // The Sultanate
   'units/azeb.glb': {},

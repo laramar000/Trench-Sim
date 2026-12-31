@@ -151,7 +151,7 @@ try {
   });
   check('terrain says what it is', tips.length > 0 && tips.every((x) => x.text.length > 20), `${tips.length} tips, e.g. ${JSON.stringify(tips[0]?.text)}`);
 
-  // 3. Full is slower than Fast: the same match (same seed, same bot) takes twice as long to play out.
+  // 3. Full is slower than Fast: the same match (same seed, same bot) takes about 30% longer to play out.
   const times = await page.evaluate(async () => {
     const t = window.trenches, out = {};
     const sel = document.getElementById('anim');
@@ -170,8 +170,8 @@ try {
     }
     return out;
   });
-  check('Full plays at twice the plan, Fast as planned', times.full.scale === 2 && times.fast.scale === 1, JSON.stringify(times));
-  check('Full takes several times as long as Fast', times.full.total > times.fast.total * 1.7 && times.full.total < times.fast.total * 30, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
+  check('Full plays at 2.6 times the plan, Fast at the old Full pace', times.full.scale === 2.6 && times.fast.scale === 2, JSON.stringify(times));
+  check('Full takes about 30% longer than Fast', times.full.total > times.fast.total * 1.15 && times.full.total < times.fast.total * 1.6, `total full ${times.full.total.toFixed(1)} s, fast ${times.fast.total.toFixed(1)} s; longest update ${times.full.longest.toFixed(1)} s / ${times.fast.longest.toFixed(1)} s`);
 
   // 3b. The match screen's furniture: three corner icons, the connection icon, the unit card, one overlay at a time, Esc order.
   await page.evaluate(async () => { const sel = document.getElementById('anim'); sel.value = 'fast'; sel.dispatchEvent(new Event('change')); await window.trenches.act({ a: 'new' }); });
@@ -325,8 +325,10 @@ try {
       if (t.view.ended && !lastEnded) ends++;
       if (t.view.ended && !lastEnded) {
         const e = document.getElementById('end'), r = t.view.result;
+        const waitUntil = performance.now() + 8000;
+        while (getComputedStyle(e).display === 'none' && performance.now() < waitUntil) await new Promise((q) => setTimeout(q, 80));
         endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent) };
-        e.querySelector('button[data-a*=details]').click(); await new Promise((q) => setTimeout(q, 100));
+        e.querySelector('button[data-a*=details]')?.click(); await new Promise((q) => setTimeout(q, 100));
         endBox.opens = /Final hash/.test(e.textContent) && /Event list/.test(e.textContent);
       }
       lastEnded = t.view.ended;

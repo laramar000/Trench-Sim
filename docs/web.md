@@ -53,6 +53,7 @@ What is there:
 - **Board** (`web/src/board.ts`): ground (catalog texture, tiled), zones tinted by seat, terrain boxes at the rules' heights with the catalog textures, trenches as dark recesses (real pits wait), objectives, mines, craters, gas, bases with a grimdark seat rim, and the painted figures from the catalog at their catalog heights, facing the table's middle. Orbit camera. Nothing decides anything.
 - **PSX shader** (`web/src/psx.ts`): a port of `psx_figure.gdshader` (vertex snap, affine textures, colour steps and dither, grimdark grade, glowing texels, `fade`); the Accent parts take the seat colour. The figures carry a 16-bone ragdoll skeleton: for now each skinned mesh is drawn as a plain mesh in the bind pose (poses and ragdoll come with P5).
 - **Checks:** `tools/web/host-smoke.mjs` (now 15 checks, with the board JSON) and `tools/web/page-check.mjs <publish-dir> [scenario]` (Vite + Playwright Chromium on software GL: the page starts, every model has its figure, the picture is not blank, no script or shader errors). Run here on `ranged`, `ranged-towers` and `melee-trench-warfare`: PASS.
+- **Loading:** the first screen shows a bar and a percent while the rules engine, rules data and table art download. The menu opens after the table art is in.
 
 Cleaned up the same day (everything the first slice listed as missing, apart from asset size):
 - **Real pits.** The ground is cut into cells at every trench edge: trench floors lie at the rules' depth, with the sides standing between (overlapping trench parts are fine). Models in a trench stand on the floor.
@@ -181,7 +182,7 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
 ## Page polish (2026-12-19, Jason's play-test)
 
 - **Action bar above the model:** the bar (and the attack menu above it) stands above the head of the model it belongs to (`bar.anchor`), follows it as the camera moves, and drops under the model's feet when there is no room above (`main.ts` `board.onFrame`, `Board.project`).
-- **Slower Full:** the page plays Full at twice the engine's plan (`Animator.timeScale`; beats, lengths and effects all stretch together); Fast is the plan as it stands; Off is unchanged.
+- **Slower Full:** the page plays Full at 2.6 times the engine's Full plan (`Animator.timeScale`; beats, lengths and effects all stretch together), about 30% slower than the old default. Fast is that old default: the Full plan at twice its length. Off is unchanged.
 - **Terrain hover:** pointing at a terrain piece shows what it is and what it does (`terrain.ts`: the rules engine's own label plus a line for each effect: cover, sight, difficult, dangerous, impassable, Objective, ladders).
 - **Auto-play (developer mode):** the "Auto-play (dev)" box (hot-seat only) or `?auto=1` lets the bots play both seats at the chosen animation speed and starts a new match when one ends, so a game keeps running while you do something else (asks for a screen wake lock where the browser allows).
 - Check: `node tools/web/ui-check.mjs <publish-dir>` (10 checks; menu, page and anim checks still PASS).
