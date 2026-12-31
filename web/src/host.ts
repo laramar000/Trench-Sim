@@ -12,11 +12,11 @@ export interface Host {
   KeySheet(): string;
   RulesGaps(): string;
   GameSpeed(speed: string): void;
-  OnlineStart(url: string, scenario: string, map: string, roster: string, code: string): Promise<string>;
+  OnlineStart(url: string, scenario: string, map: string, roster: string, code: string, limitDucats: number, limitGlory: number): Promise<string>;
   OnlineRejoin(url: string, server: string, code: string, matchId: string, seat: string, token: string): Promise<string>;
   OnlineStatus(): string;
   OnlineLeave(): Promise<void>;
-  PeerHostStart(scenario: string, map: string, roster: string): Promise<string>;
+  PeerHostStart(scenario: string, map: string, roster: string, limitDucats: number, limitGlory: number): Promise<string>;
   PeerHostRestore(journal: string, seed: number, rolls: number, code: string, matchId: string, seat: string, token: string): Promise<string>;
   PeerGuestStart(roster: string, code: string): Promise<string>;
   PeerGuestRejoin(code: string, matchId: string, seat: string, token: string): Promise<string>;
@@ -35,9 +35,9 @@ export interface Host {
   MenuInfo(): string;
   RandomMap(scenario: string): string;
   MapPreview(scenario: string, map: string): string;
-  GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string, computer: boolean): Promise<string>;
+  GameStartWith(scenario: string, seed: number, map: string, rosterOne: string, rosterTwo: string, computer: boolean, limitDucats: number, limitGlory: number): Promise<string>;
   GameComputer(): Promise<string>;
-  RosterCheck(text: string, name: string): string;
+  RosterCheck(text: string, name: string, ducats: number, glory: number): string;
   RosterView(): string;
   RosterAct(action: string): string;
   RosterText(): string;

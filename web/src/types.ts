@@ -79,6 +79,7 @@ export interface MapPreview {
 
 export interface RosterView {
   name: string; factionId: string; variantId: string; listName: string; total: string; source: string;
+  budgetDucats: number; budgetGlory: number; gloryOn: boolean; limitChoices: number[];
   factions: { id: string; name: string }[];
   variants: { id: string; name: string }[];
   rules: string[];

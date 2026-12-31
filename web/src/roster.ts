@@ -16,12 +16,19 @@ export function rosterHtml({ view: r, saved, note, open, wipe }: RosterScreenSta
   const money = /(\d+) of (\d+) ducats/.exec(r.total);
   const spent = money ? Math.min(100, (100 * Number(money[1])) / Math.max(1, Number(money[2]))) : 0;
   const problems = [...r.check, ...r.match];
+  const sizes = (r.limitChoices ?? [r.budgetDucats]).map((n) => `<option value="${n}" ${n === r.budgetDucats ? 'selected' : ''}>${n} ducats</option>`).join('');
   const header = `<header><button data-do="go-home" class="back">Back</button>
     <input data-field="name" value="${esc(r.name)}" maxlength="60" aria-label="Warband name">
     <select data-field="faction" aria-label="Faction">${options(r.factions, r.factionId)}</select>
     <select data-field="variant" aria-label="List">${options(r.variants, r.variantId)}</select>
+    <select data-field="budget" aria-label="Point limit">${sizes}</select>
+    <label class="glory"><input type="checkbox" data-field="glory" ${r.gloryOn ? 'checked' : ''}> Glory</label>
     <div class="budget ${r.check.length ? 'over' : ''}"><span data-id="total">${esc(r.total.replace(/ · legal$/, ''))}</span><i><b style="width:${spent}%"></b></i></div>
     <button data-do="save" class="primary">Save</button>
+    <button data-do="export">Export</button>
+    <button data-do="import">Import</button>
+    <input data-import="roster" type="file" accept=".json,application/json" hidden>
+    <button data-do="clear" class="danger">Clear roster</button>
     ${wipe ? '<div role="alert"><button data-do="wipe" class="confirm">Clear the warband</button> <button data-do="wipe-no">Keep it</button></div>' : ''}</header>`;
 
   // Mercenaries are hired with Glory and are not the list's own units, so they stand apart, after them.

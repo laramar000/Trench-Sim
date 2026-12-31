@@ -39,7 +39,9 @@ public static class RosterMatch
     public static Prepared PrepareOne(string folder, string file) => PrepareText(File.ReadAllText(Path.Combine(folder, file)), file);
 
     // The same from the roster's text (the browser keeps saved rosters as text); name is what the problem calls it.
-    public static Prepared PrepareText(string text, string name)
+    public static Prepared PrepareText(string text, string name) => PrepareText(text, name, null);
+
+    public static Prepared PrepareText(string text, string name, MatchLimit? limit)
     {
         var builder = RosterBuilder.Shipped();
         if (builder.LoadText(text) is { } problem)
@@ -54,6 +56,14 @@ public static class RosterMatch
         if (ready.Refused.Count > 0)
         {
             return new(null, $"Your roster {builder.Name} has what the game cannot play yet: {string.Join("; ", ready.Refused)}", []);
+        }
+        if (limit is { } cap)
+        {
+            var check = builder.Check();
+            if (cap.Over(check.Ducats, check.Glory) is { } over)
+            {
+                return new(null, $"Your roster {builder.Name} is over this match's limit: {over}.", []);
+            }
         }
         var json = builder.Roster.ToJson();
         return System.Text.Encoding.UTF8.GetByteCount(json) > MaxRosterBytes

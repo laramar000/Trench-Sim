@@ -78,7 +78,7 @@ Still open: asset size (P6: figures load only when a model needs them, but the f
 - **For developers:** `?dev` (or `?auto=1`) shows the developer screen (every scenario, the saved seat, the version), the server's address on Play Online, the graphics cost measure, the rules in this build (F1) and auto-play. None of it shows otherwise.
 - **Licences:** `web/licences.txt` (three.js, .NET, the fonts, the art) is copied beside the page by `scripts/prepare.mjs`; `CreditsTests` holds it to `ASSETS.md` and to the fonts shipped.
 - **Roster builder logic:** `src/Client.Core/RosterPage.cs` wraps `RosterBuilder` like `PlayScreen` wraps the match (`View()` for the page, `Act(...)`: faction, variant, name, add, remove, select, kit, unkit, upgrade, ammo, clear, load). `RosterBuilder.LoadText` and `RosterMatch.PrepareText` read a roster from its text (files stay for Godot). The faction rules, prices, checks and "For a match" lines are the engine's; the page draws them.
-- **Saved rosters** live in the browser (`web/src/store.ts`: localStorage, kept as each roster's file text, with an in-memory fallback when storage is refused); the last Play choices too. A saved roster loads back into the builder and plays in a match.
+- **Saved rosters** live in the browser (`web/src/store.ts`: localStorage, kept as each roster's file text, with an in-memory fallback when storage is refused); the last Play choices too. A saved roster loads back into the builder and plays in a match. The open roster is also kept as a draft after every change, and comes back on the next visit. Closing the tab with a roster that is not saved asks first. Export writes a `.roster.json` file; Import reads one. Clear roster empties the open warband.
 - **Roster hot-seat in the page:** `HotSeat.StartWithRostersAsync` (Seat One creates with its roster, Seat Two joins with its own; the server checks both: the online path of roster stage 5c, so no server process and no `--warbands` file); a refusal comes back as "Seat One's roster: ...". The match plays the scenario of the chosen map (U171). Host exports `MenuInfo`, `GameStartWith`, `RosterCheck`, `RosterView`, `RosterAct`, `RosterText`. `Web.Host` is now a trimmer root (its JSON classes lost their properties otherwise; anonymous types cannot be read by the trimmed build).
 - **Fixed on the way:** the builder said "Matches with your own roster come in a later stage" under a ready roster; it no longer does.
 - **Tests:** `tests/Client.Tests/RosterPageTests.cs` (7: view, faction change, text round trip, playable flag, the menu check, two rosters played hot-seat over the in-page server, a refused roster in words); `tools/web/host-smoke.mjs` (menu, builder, roster match start), `tools/web/menu-check.mjs <publish-dir>` (real clicks: Settings, the licences, the developer screen, build and save two rosters, reload keeps them, load, delete, one-roster refusal, a roster match starts, Menu button, practice match). Existing page checks still PASS.
@@ -128,8 +128,8 @@ The hosted WebSocket server is still there with `?dev` and a server address. Che
 The page can play one seat of a match on a hosted match server, using the same client logic as the desktop game
 (`MatchController` over the browser's own WebSocket: `ClientSession.ConnectAsync` skips the HTTP handler in the browser).
 Play, Online: the server address (only with `?dev`; otherwise the hosted server, or `ws://localhost:5080/match` for a page served from this computer; kept in the browser), "You play" (a saved roster or
-the practice warband), Host a match (scenario and map from the Play page) shows a code; the other player types it and
-joins. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
+the practice warband), Host a match (scenario and map from the Play page, and the point limit and Glory toggle when a roster is chosen) shows a code; the other player types it and
+joins. The invite message names the limit. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
 hot-seat (no seat switching). The page polls for the opponent's moves every 0.7 s and, while hosting, for the opponent to
 arrive. Host exports `OnlineStart`, `OnlineStatus`, `OnlineLeave`. Check: `node tools/web/online-check.mjs <publish-dir>`
 (needs `dotnet build src/Match.Server -c Release`; starts a real server and two pages: code, join, both place models,
@@ -182,7 +182,7 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
 ## Page polish (2026-12-19, Jason's play-test)
 
 - **Action bar above the model:** the bar (and the attack menu above it) stands above the head of the model it belongs to (`bar.anchor`), follows it as the camera moves, and drops under the model's feet when there is no room above (`main.ts` `board.onFrame`, `Board.project`).
-- **Slower Full:** the page plays Full at twice the engine's plan (`Animator.timeScale`; beats, lengths and effects all stretch together); Fast is the plan as it stands; Off is unchanged.
+- **Slower Full:** the page plays Full at 2.6 times the engine's Full plan (`Animator.timeScale`; beats, lengths and effects all stretch together), about 30% slower than the old default. Fast is that old default: the Full plan at twice its length. Off is unchanged.
 - **Terrain hover:** pointing at a terrain piece shows what it is and what it does (`terrain.ts`: the rules engine's own label plus a line for each effect: cover, sight, difficult, dangerous, impassable, Objective, ladders).
 - **Auto-play (developer mode):** the "Auto-play (dev)" box (hot-seat only) or `?auto=1` lets the bots play both seats at the chosen animation speed and starts a new match when one ends, so a game keeps running while you do something else (asks for a screen wake lock where the browser allows).
 - Check: `node tools/web/ui-check.mjs <publish-dir>` (10 checks; menu, page and anim checks still PASS).
@@ -226,7 +226,7 @@ The owner's choice (mock-up 3A): rough blocks of ink for what is pressed or read
   (`skin/halftone.ts`) is the page's own portrait cut to the same inks: the unit card, the roster builder, the campaign.
 - **Match screen:** turn, seat and objectives held (top left), whose move between the two shields of Victory Points (top centre), three icons
   (scenario, log, Menu), the action bar, the unit card (bottom left; a click or U opens the rest). F, Shift+F and Home, or a double-click on
-  bare ground, move the camera; a touch screen has "Fit the table" in the Menu. Drawers lie over the action bar, which keeps out of their way.
+  bare ground, move the camera; a touch screen has "Fit the table" in the Menu. When a model acts, or becomes the active model, the camera centres on it and follows it until the action ends; a drag, pan, zoom or Fit leaves it. The aim view keeps the camera. Drawers lie over the action bar, which keeps out of their way.
 - **Choices:** a rule choice that is neither on the decision card, nor on the action bar, nor a click on a unit would show in the Menu
   (`HintView.OnTable`). None is known.
 - **High contrast** (Settings) drops paper and ink for solid black, white text and white borders.

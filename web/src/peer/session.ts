@@ -75,8 +75,8 @@ async function startHost(started: string): Promise<string> {
   return matchCode;
 }
 
-export async function hostMatch(scenario: string, map: string, roster: string, paste: boolean): Promise<string> {
-  const matchCode = await startHost(await engine.PeerHostStart(scenario, map, roster));
+export async function hostMatch(scenario: string, map: string, roster: string, paste: boolean, limitDucats = 0, limitGlory = 0): Promise<string> {
+  const matchCode = await startHost(await engine.PeerHostStart(scenario, map, roster, roster ? limitDucats : 0, roster ? limitGlory : 0));
   byPaste = paste;
   if (paste) await offerPaste(); else await listen();
   return matchCode;

@@ -65,6 +65,10 @@ try {
     }
   };
   await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await click('[data-do=go-roster]');
+  check('an unsaved roster is still there after a reload', (await page.inputValue('[data-field=name]')) === 'Iron Line' && (await page.textContent('#menu')).includes('Lieutenant'));
   const text = await page.textContent('#menu');
   check('the builder shows the model, its kit and a total', text.includes('Lieutenant') && /ducats/.test(await page.textContent('[data-id=total]')), await page.textContent('[data-id=total]'));
   check('the check says the roster is ready for a match', (await page.textContent('[data-id=check]')).includes('ready'), (await page.textContent('[data-id=check]')).slice(0, 120));
@@ -108,6 +112,14 @@ try {
   check('saved rosters are still there after a reload', await page.locator('[data-do=load][data-name="Iron Line"]').count() === 1 && await page.locator('[data-do=load][data-name="Mud Saints"]').count() === 1);
   await click('[data-do=load][data-name="Iron Line"]');
   check('loading brings the roster back', (await page.textContent('#menu')).includes('Loaded Iron Line') && (await page.inputValue('[data-field=name]')) === 'Iron Line');
+  check('the builder offers export, import and clear', (await page.locator('[data-do=export]').count()) === 1 && (await page.locator('[data-do=import]').count()) === 1 && (await page.locator('[data-do=clear]').count()) === 1);
+  const exported = await page.evaluate(() => window.trenches.host.RosterText());
+  await page.setInputFiles('[data-import=roster]', { name: 'Iron Line.roster.json', mimeType: 'application/json', buffer: Buffer.from(exported) });
+  await page.waitForFunction(() => (document.querySelector('[data-id=roster-note]')?.textContent ?? '').includes('Loaded'));
+  check('import brings a roster file back', (await page.inputValue('[data-field=name]')) === 'Iron Line' && (await page.textContent('#menu')).includes('Lieutenant'));
+  await click('[data-do=clear]');
+  check('clear roster empties the warband', await page.locator('[data-do=remove]').count() === 0);
+  await click('[data-do=load][data-name="Iron Line"]');
   await click('[data-do=go-home]');
 
   // The picker: a size and a game, mixed warbands only, and an older guns-only choice carries over.
@@ -165,6 +177,24 @@ try {
   await click('[data-do=start]');
   await page.waitForFunction(() => document.body.classList.contains('playing') && window.trenches.view?.phase, null, { timeout: 60000 });
   check('the practice warbands start a match', (await page.evaluate(() => window.trenches.view.scene.models.length)) >= 0);
+  // Closing the tab with a roster that is not saved asks first. A saved roster does not.
+  await click('#menubtn');
+  await click('#tomenu');
+  await click('[data-do=go-roster]');
+  await click('[data-do=clear]');
+  await page.fill('[data-field=name]', 'Unsaved Line');
+  await click('[data-do=add][data-id=lieutenant]');
+  let asked = '';
+  page.once('dialog', async (d) => { asked = d.type(); await d.dismiss(); });
+  await page.reload({ timeout: 5000 }).catch(() => {});
+  check('closing the tab with an unsaved roster asks first', asked === 'beforeunload', asked);
+  const accept = async (d) => { await d.accept(); };
+  page.on('dialog', accept);
+  await page.reload({ timeout: 120000 });
+  page.off('dialog', accept);
+  await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  await click('[data-do=go-roster]');
+  check('the unsaved roster is still there after that close', (await page.inputValue('[data-field=name]')) === 'Unsaved Line' && (await page.locator('[data-do=remove]').count()) === 1);
   const real = problems.filter(p => !/GPU stall|ReadPixels|vite/i.test(p));
   check('no script or shader errors', real.length === 0, real.slice(0, 3).join(' | '));
   await browser.close();

@@ -26,6 +26,7 @@ public sealed class RosterPage
 
     public sealed record RosterPageView(
         string Name, string FactionId, string VariantId, string ListName, string Total, string Source,
+        int BudgetDucats, int BudgetGlory, bool GloryOn, IReadOnlyList<int> LimitChoices,
         IReadOnlyList<FactionView> Factions, IReadOnlyList<VariantView> Variants, IReadOnlyList<string> Rules,
         IReadOnlyList<EntryView> Entries, IReadOnlyList<ModelView> Models, int Selected, string? SelectedTitle,
         IReadOnlyList<CarriedView> Carried, IReadOnlyList<UpgradeView> Upgrades, IReadOnlyList<AmmoView> Ammunition,
@@ -42,6 +43,7 @@ public sealed class RosterPage
         var ready = b.MatchCheck();
         return new RosterPageView(
             b.Name, b.Faction.Id, b.Variant ?? "", b.ListName, b.TotalText, RosterBuilder.SourceNote,
+            b.BudgetDucats, b.BudgetGlory, b.GloryOn, b.LimitChoices,
             [.. b.Factions.Select(f => new FactionView(f.Id, f.Name))],
             [.. b.Variants.Select(v => new VariantView(v?.Id ?? "", v is null ? "Standard list" : v.Name))],
             b.RuleLines,
@@ -57,13 +59,14 @@ public sealed class RosterPage
 
     // One action from the page: faction, variant, name, add, remove, select, kit, unkit, upgrade, ammo, clear, load (text).
     // Returns null, or the words to show when the action could not be done.
-    public string? Act(string action, string? id = null, int index = -1, string? text = null)
+    public string? Act(string action, string? id = null, int index = -1, string? text = null, int ducats = 0, bool glory = false)
     {
         _message = null;
         switch (action)
         {
             case "faction": _builder.ChooseFaction(id ?? ""); break;
             case "variant": _builder.ChooseVariant(string.IsNullOrEmpty(id) ? null : id); break;
+            case "limit": _builder.SetLimit(ducats > 0 ? ducats : _builder.BudgetDucats, glory); break;
             case "name": _builder.Name = text ?? ""; break;
             case "add": _builder.Add(id ?? ""); break;
             case "remove": _builder.Remove(index); break;

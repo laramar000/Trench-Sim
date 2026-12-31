@@ -37,6 +37,9 @@ export class Rolls {
     }
   }
 
+  /** True while a roll still waits for its animation. */
+  get waiting(): boolean { return this.pending.length > 0; }
+
   /** What still waits for its animation shows now (the animation was cut short). */
   flush(): void {
     for (const e of this.pending.splice(0)) { clearTimeout(e.timer); this.pop(e.roll); }

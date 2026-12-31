@@ -175,7 +175,8 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
 ## Later stages
 
 - Stage 3 (done): the builder screen, Build Your Own Roster on the main menu (docs/client.md). It shows the shipped
-  factions, the chosen list's special rules and its budget (a variant's own budget when it has one).
+  factions, the chosen list's special rules and its budget (a variant's own budget when it has one). Raised sizes
+  800, 900 and 1000 and a Glory toggle are on the builder (U243). A match holds both warbands to the host's shared limit.
 - Stage 4: the official data for the six factions. Not entered: Mercenaries (hired with Glory; the format has no
   mercenary hiring yet). Gaps filled after 4b: the Trench Dog (1 Glory) with Loyal Hound and its Special Training
   (+1 Glory each, only the trainings a faction may take); the Amalgam's six arms and the Fallen Saint's three; kit

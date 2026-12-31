@@ -168,6 +168,47 @@ public class RosterOnlineTests
     }
 
     [Fact]
+    public void TheLimitFieldsAreLeftOutWhenNotSent()
+    {
+        var create = new CreateMatch(RosterText.Scenario) { Roster = IronLine };
+        Assert.DoesNotContain("limitDucats", Encoding.UTF8.GetString(Codec.Encode(create)), StringComparison.Ordinal);
+        var raised = new CreateMatch(RosterText.Scenario) { Roster = IronLine, LimitDucats = 900, LimitGlory = 8 };
+        Assert.Equal(raised, Codec.ParseClient(Codec.Encode(raised), out _));
+    }
+
+    [Fact]
+    public void BothRostersAreHeldToTheHostsSharedLimit()
+    {
+        static string Big(string name)
+        {
+            var models = new List<RosterModel> { new("lieutenant", null, [], []) };
+            for (var i = 0; i < 22; i++)
+            {
+                models.Add(new RosterModel("yeoman", null, [], []));
+            }
+            return new WarbandRoster(name, "principality", null, 900, 0, models).ToJson();
+        }
+
+        var harness = NewHarness();
+        var host = harness.Connect();
+        host.Send(new CreateMatch(RosterText.Scenario) { Roster = Big("Wide Line"), LimitDucats = 700, LimitGlory = 0 });
+        Assert.Contains("over this match's limit", Assert.IsType<Rejected>(host.LastAnswer).Text, StringComparison.Ordinal);
+
+        host = harness.Connect();
+        host.Send(new CreateMatch(RosterText.Scenario) { Roster = IronLine, LimitDucats = 700, LimitGlory = 0 });
+        var guest = harness.Connect();
+        guest.Send(new JoinMatch(host.Welcome!.Code) { Roster = Big("Wide Saints") });
+        Assert.Contains("over this match's limit", Assert.IsType<Rejected>(guest.LastAnswer).Text, StringComparison.Ordinal);
+
+        host = harness.Connect();
+        host.Send(new CreateMatch(RosterText.Scenario) { Roster = Big("Wide Line"), LimitDucats = 900, LimitGlory = 0 });
+        Assert.IsType<Welcome>(host.Welcome);
+        guest = harness.Connect();
+        guest.Send(new JoinMatch(host.Welcome!.Code) { Roster = MudSaints });
+        Assert.Equal(MatchStatus.Playing, harness.Lobby.StatusOf(host.Welcome.Code));
+    }
+
+    [Fact]
     public void AServerWithoutRosterDataRefusesRosters()
     {
         var one = new Harness().Connect();

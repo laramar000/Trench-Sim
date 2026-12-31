@@ -282,7 +282,17 @@ public sealed class Lobby
                 Refuse(from, ProtocolError.RosterRefused, $"A roster is sent with the scenario \"{RosterText.Scenario}\".");
                 return;
             }
-            if (CheckRoster(from, rosterText) is not { } first)
+            MatchLimit? limit = null;
+            if (create.LimitDucats is not null || create.LimitGlory is not null)
+            {
+                limit = MatchLimit.FromWire(create.LimitDucats, create.LimitGlory);
+                if (limit.WireProblem() is { } badLimit)
+                {
+                    Refuse(from, ProtocolError.RosterRefused, badLimit);
+                    return;
+                }
+            }
+            if (CheckRoster(from, rosterText, limit) is not { } first)
             {
                 return;
             }
@@ -348,6 +358,7 @@ public sealed class Lobby
         };
         if (waiting is not null)
         {
+            host.Limit = create.LimitDucats is null && create.LimitGlory is null ? null : MatchLimit.FromWire(create.LimitDucats, create.LimitGlory);
             host.WaitForRoster(waiting, placeholderNames!);
         }
         _matches.Add(code, host);
@@ -379,7 +390,7 @@ public sealed class Lobby
                 Refuse(from, ProtocolError.RosterRefused, "This match is played with rosters: join with one of your saved rosters.");
                 return;
             }
-            if (CheckRoster(from, rosterText) is not { } second)
+            if (CheckRoster(from, rosterText, host.Limit) is not { } second)
             {
                 return;
             }
@@ -441,7 +452,7 @@ public sealed class Lobby
     }
 
     // The server's own check of a roster a player sent; refused by name when it cannot be played.
-    private RosterData.Entry? CheckRoster(ConnectionId from, string rosterText)
+    private RosterData.Entry? CheckRoster(ConnectionId from, string rosterText, MatchLimit? limit = null)
     {
         if (_rosters is null)
         {
@@ -451,7 +462,7 @@ public sealed class Lobby
         RosterData.Entry entry;
         try
         {
-            entry = _rosters.Data.Check(rosterText);
+            entry = _rosters.Data.Check(rosterText, limit);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

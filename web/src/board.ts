@@ -118,6 +118,8 @@ export class Board {
     // One finger pans; two fingers are read here (gestures), as a map app does: pinch, twist and tilt.
     this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: null };
     this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+    // A drag, orbit or zoom by the player leaves the model that was being followed.
+    this.controls.addEventListener('start', () => { this.watching = null; });
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     let down = { x: 0, y: 0 };
     let dragged = false;   // moved since the press, even if it came back: a drag, not a click
@@ -246,7 +248,7 @@ export class Board {
   }
 
   private loop(): void {
-    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.controls.update(); this.sightStep(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
+    this.renderer.setAnimationLoop(() => { this.animator.frame(); this.beast?.frame(this.animator.idle); this.pulse(); this.cameraStep(); this.follow(); this.controls.update(); this.sightStep(); this.aimReticle(); this.draw(); this.labels.render(this.stage, this.camera); this.onFrame(); });
   }
 
   /** The haze over the table is never thicker for standing farther back (an upright phone), so it hides nothing on it. */
@@ -388,12 +390,33 @@ export class Board {
     this.controls.update();
   }
 
+  /** The model the camera is following while it acts; null when the player has the camera. */
+  private watching: string | null = null;
+
+  /** Centres on a model and follows it while its action plays. The aim view keeps the camera. */
+  watch(id: string): void {
+    if (this.aim) return;
+    this.watching = id;
+    this.follow();
+  }
+
+  /** Where the camera is looking, in table inches. */
+  looking(): { x: number; y: number } { return { x: this.controls.target.x, y: this.controls.target.z }; }
+
+  /** Keeps the followed model under the camera while it moves, then lets the camera stay where the action ended. */
+  private follow(): void {
+    if (!this.watching || this.aim || this.tween) return;
+    const u = this.units.get(this.watching);
+    if (u) this.centreAt(u.group.position.x, u.group.position.z);
+    if (!this.animator.moving) this.watching = null;
+  }
+
   /** Looks at the middle of the table without changing the camera's angle or distance. */
   centre(scene: Scene): void { this.centreAt(scene.width / 2, scene.depth / 2); }
 
   /** Angled, facing north, the whole table (the Godot client's Reset view). Fit does the same: it undoes any orbit. */
   fit(scene: Scene): void { this.resetView(scene); }
-  resetView(scene: Scene): void { this.topDown = false; this.settle(); this.frame(scene); }
+  resetView(scene: Scene): void { this.watching = null; this.topDown = false; this.settle(); this.frame(scene); }
 
   private frame(scene: Scene): void {
     const cx = scene.width / 2, cz = scene.depth / 2;
@@ -436,6 +459,7 @@ export class Board {
 
   /** A double-click: centre on a model or an objective keeping the zoom; on what is already centred, zoom in a step (down to 8 inches). */
   focus(key: string, x: number, y: number): void {
+    this.watching = null;
     const t = this.controls.target;
     const centred = this.focusKey === key && Math.hypot(t.x - x, t.z - y) < 0.3;
     this.centreAt(x, y);
@@ -447,6 +471,7 @@ export class Board {
 
   /** The arrow keys: pan along the table as the screen sees it (up is away from the camera). */
   pan(right: number, away: number): void {
+    this.watching = null;
     const f = new THREE.Vector3(this.controls.target.x - this.camera.position.x, 0, this.controls.target.z - this.camera.position.z);
     if (f.lengthSq() < 1e-6) f.set(0, 0, -1);
     f.normalize();
@@ -458,6 +483,7 @@ export class Board {
 
   /** Q and E: turn the view a quarter turn round what it looks at. */
   turn(quarters: number): void {
+    this.watching = null;
     const t = this.controls.target, a = quarters * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
     const ox = this.camera.position.x - t.x, oz = this.camera.position.z - t.z;
     this.camera.position.x = t.x + ox * c - oz * s;
@@ -478,6 +504,7 @@ export class Board {
 
   /** + and -: closer or further, towards what the camera looks at. */
   zoom(factor: number): void {
+    this.watching = null;
     const t = this.controls.target;
     this.camera.position.sub(t).multiplyScalar(factor).add(t);
     this.controls.update();

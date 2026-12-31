@@ -25,6 +25,7 @@ export class Ui {
 
   private readonly openSteps = new Set<number>();
   campaign = false; // the match belongs to a campaign: no rematch, back to the campaign
+  holdEnd = false; // the last dice are still being shown; the result box waits
   private detailsOpen = false;
   private last: PlayView | null = null;
   onPoint: (ids: string[]) => void = () => {};
@@ -81,7 +82,7 @@ export class Ui {
     const [move, points] = v.hud.centre.split(' · VP ');
     const vp = /^A (\S+) – B (\S+)$/.exec(points ?? '');
     const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n} Victory Points">${esc(n)}</span>`);
-    this.put('topcentre', v.hud.centre && !v.result ? `${crest(vp?.[1], 'one', 'A')}<span class="ink bone move">${esc(move.charAt(0) + move.slice(1).toLowerCase())}</span>${crest(vp?.[2], 'two', 'B')}` : '', 'flex');
+    this.put('topcentre', v.hud.centre && !(v.result && !this.holdEnd) ? `${crest(vp?.[1], 'one', 'A')}<span class="ink bone move">${esc(move.charAt(0) + move.slice(1).toLowerCase())}</span>${crest(vp?.[2], 'two', 'B')}` : '', 'flex');
 
     // The action bar: only the choices that make sense now.
     // Kept small so it is not in the way: the keys are in the buttons' tips and on the key sheet.
@@ -136,7 +137,7 @@ export class Ui {
     this.put('link', link.join(''));
 
     // The end of the match: a compact box at the top centre (result large and coloured, score, why), Rematch (hot-seat) and a Details tab, closed at first.
-    const r = v.result;
+    const r = this.holdEnd ? null : v.result;
     if (r) {
       const score = r.score ? esc(r.score).replace(/\bA\b/g, '<span class="one">A</span>').replace(/\bB\b/g, '<span class="two">B</span>') : '';
       const det = this.detailsOpen
@@ -145,7 +146,7 @@ export class Ui {
       this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
         `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');
     } else {
-      this.put('end', v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}` : '', 'block');
+      this.put('end', !this.holdEnd && v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}` : '', 'block');
     }
 
     if (v.bannerSeq !== this.bannerSeq) {

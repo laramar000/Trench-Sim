@@ -9,7 +9,7 @@ import titleLongPhone from './skin/img/title-long-phone.webp';
 import titleWide from './skin/img/title-wide.webp';
 import titleWidePhone from './skin/img/title-wide-phone.webp';
 import { mapPreview, menuInfo, parseRoster, type Host } from './host';
-import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, type Against } from './store';
+import { clearRosterDraft, deleteRoster, forgetSeat, onlineChoices, rosterDraft, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, saveRosterDraft, savedRosters, saveRoster, type Against } from './store';
 import { peerPaste, peerRole, takeReply } from './peer/session';
 import { forgetPeer } from './peer/store';
 import type { MapPreview, MenuInfo, RosterView } from './types';
@@ -37,11 +37,19 @@ const hostedServer = (): boolean => dev() && /^wss?:\/\//.test(onlineChoices().u
 export interface StartRequest {
   scenario: string; map: string; rosterOne: string; rosterTwo: string;
   computer?: boolean; // the computer plays Seat Two
+  limitDucats?: number; limitGlory?: number;
   // Online: one seat of a match with another page. An empty code hosts a match; a code joins it.
   // The open campaign's next match: the engine knows its scenario, map and forces.
   campaign?: boolean;
-  online?: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string }; // paste: "" hosts by copy and paste, the host's text joins
+  online?: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string; limitDucats?: number; limitGlory?: number }; // paste: "" hosts by copy and paste, the host's text joins
 }
+
+const SIZES = [700, 800, 900, 1000];
+const gloryFor = (ducats: number, on: boolean): number => !on ? 0 : ducats <= 800 ? 6 : ducats === 900 ? 8 : 10;
+const limitWords = (ducats: number, glory: boolean): string => glory ? `${ducats} ducats and ${gloryFor(ducats, true)} Glory` : `${ducats} ducats, no Glory`;
+const sizePick = (field: string, ducats: number, glory: boolean): string =>
+  `<div class="field"><label>Point limit</label><select data-field="${field}">${SIZES.map((n) => `<option value="${n}" ${n === ducats ? 'selected' : ''}>${n} ducats</option>`).join('')}</select></div>` +
+  `<label class="glory"><input type="checkbox" data-field="${field === 'ducats' ? 'glory' : 'oglory'}" ${glory ? 'checked' : ''}> Glory (${gloryFor(ducats, true)})</label>`;
 
 // Developer's tools show only with ?dev or ?auto=1 (main.ts marks the page).
 const dev = (): boolean => document.body.classList.contains('dev');
@@ -86,6 +94,23 @@ export class Menu {
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => this.change(e));
     this.root.addEventListener('input', (e) => this.input(e));
+    const draft = rosterDraft();
+    if (draft) this.host.RosterAct(JSON.stringify({ a: 'load', text: draft }));
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.rosterUnsaved()) return;
+      e.preventDefault();
+      e.returnValue = 'Your roster will be deleted.';
+    });
+  }
+
+  private keepDraft(): void { saveRosterDraft(this.host.RosterText()); }
+
+  // A roster with models, or a name other than the builder's first name, that is not the saved copy of that name.
+  private rosterUnsaved(): boolean {
+    const view = parseRoster(this.host.RosterView());
+    const name = view.name.trim();
+    if (view.models.length === 0 && (name === '' || name === 'New warband')) return false;
+    return !name || savedRosters()[name] !== this.host.RosterText();
   }
 
   show(screen: Screen = 'home'): void {
@@ -241,9 +266,11 @@ export class Menu {
     const mixed = (choices.one === '') !== (choices.two === '');
     const blocked = mixed || [choices.one, choices.two].some((n) => n && (this.verdicts.get(n) ?? '') !== '');
     const note = mixed ? 'Choose a saved roster for both seats, or the practice warband for both.' : this.playNote;
-    return `<div class="setup"><div>${this.scenarioFields(scenario.id, !(choices.one && choices.two), false)}
+    const rostered = !!(choices.one && choices.two);
+    return `<div class="setup"><div>${this.scenarioFields(scenario.id, !rostered, false)}
       ${this.warband(computer ? 'You play' : 'Seat One plays', 'one', choices.one)}
-      ${this.warband(computer ? 'Computer plays' : 'Seat Two plays', 'two', choices.two)}</div>
+      ${this.warband(computer ? 'Computer plays' : 'Seat Two plays', 'two', choices.two)}
+      ${rostered ? sizePick('ducats', choices.ducats, choices.glory) : ''}</div>
       <div>${this.mapField(scenario, false)}</div></div>
       ${Menu.b('Start', computer ? 'start-computer' : 'start', '', 'big primary', !blocked)}
       <p class="bad" data-id="play-note">${esc(note)}</p>`;
@@ -260,10 +287,11 @@ export class Menu {
     const address = dev() ? `<div class="field"><label>Server address</label><input data-field="url" value="${esc(reachable(mine.url))}" placeholder="wss://example.org/match" spellcheck="false" ${waiting ? 'disabled' : ''}></div>` : '';
     if (waiting) {
       const cancel = Menu.b('Cancel', 'online-cancel'), copied = `<p class="small" data-id="copy-note">${esc(this.copyNote)}</p>`;
-      if (!this.pasteMode) return `<div class="waiting"><h3 data-id="online-waiting">Your code: <b>${esc(this.waiting)}</b></h3><p>Waiting for your opponent.</p>
+      const limit = mine.roster ? `<p class="small" data-id="online-limit">${esc(limitWords(mine.ducats, mine.glory))}</p>` : '';
+      if (!this.pasteMode) return `<div class="waiting"><h3 data-id="online-waiting">Your code: <b>${esc(this.waiting)}</b></h3>${limit}<p>Waiting for your opponent.</p>
         <div class="grid">${Menu.b('Copy code', 'copy-code', '', 'primary')}${Menu.b('Copy invite message', 'copy-invite')}${cancel}</div>${copied}</div>${note}`;
       return `<div class="waiting"><p>Send this to your opponent${peerRole() === 'host' ? ' and paste the reply' : ' and wait'}.</p>
-        <textarea data-field="blob" readonly data-id="paste-blob">${esc(this.shownBlob)}</textarea>
+        ${limit}<textarea data-field="blob" readonly data-id="paste-blob">${esc(this.shownBlob)}</textarea>
         <div class="grid">${Menu.b('Copy', 'copy-blob', '', 'primary')}${cancel}</div>${copied}
         ${peerRole() === 'host' ? `<div class="field join"><label>Reply</label><input data-field="paste" value="${esc(this.pasteDraft)}" spellcheck="false">${Menu.b('Connect', 'paste-reply', '', 'primary')}</div>` : ''}</div>${note}`;
     }
@@ -276,13 +304,21 @@ export class Menu {
       ${note}
       <h3>Host</h3>
       ${phone}
-      <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${Menu.b('Host a match', 'host', '', 'big primary')}${Menu.b('Host by paste', 'host-paste')}</div><div>${this.mapField(scenario, false)}</div></div>`;
+      <div class="setup"><div>${this.scenarioFields(scenario.id, !mine.roster, false)}${mine.roster ? sizePick('oducats', mine.ducats, mine.glory) : ''}${Menu.b('Host a match', 'host', '', 'big primary')}${Menu.b('Host by paste', 'host-paste')}</div><div>${this.mapField(scenario, false)}</div></div>`;
   }
 
   private async goOnline(host: boolean, paste = false): Promise<void> {
     const mine = onlineChoices();
     const choices = playChoices();
-    if (mine.roster) { this.checkRoster(mine.roster); if (this.verdicts.get(mine.roster)) { this.draw(); return; } }
+    if (mine.roster) {
+      this.checkRoster(mine.roster);
+      if (host) {
+        const text = savedRosters()[mine.roster] ?? '';
+        const [kind, detail] = this.host.RosterCheck(text, mine.roster, mine.ducats, gloryFor(mine.ducats, mine.glory)).split('\t');
+        if (kind !== 'ok') this.verdicts.set(mine.roster, detail);
+      }
+      if (this.verdicts.get(mine.roster)) { this.draw(); return; }
+    }
     if (!host && paste && !this.pasteDraft.trim()) { this.onlineNote = 'Paste the host\'s text first.'; this.draw(); return; }
     if (!host && !paste && !mine.code.trim()) { this.onlineNote = 'Type the match code first.'; this.draw(); return; }
     const text = this.pasteDraft.trim();
@@ -292,7 +328,7 @@ export class Menu {
     this.draw();
     const problem = await this.start({
       scenario: this.scenario().id, map: choices.map, rosterOne: '', rosterTwo: '',
-      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host || paste ? '' : mine.code.trim(), hosted: hostedServer(), paste: !paste ? undefined : host ? '' : text },
+      online: { url: reachable(mine.url.trim()), roster: mine.roster ? savedRosters()[mine.roster] ?? '' : '', code: host || paste ? '' : mine.code.trim(), hosted: hostedServer(), paste: !paste ? undefined : host ? '' : text, limitDucats: mine.roster ? mine.ducats : 0, limitGlory: mine.roster ? gloryFor(mine.ducats, mine.glory) : 0 },
     });
     if (problem) { this.onlineNote = problem; this.waiting = null; this.pasteMode = false; this.draw(); }
   }
@@ -320,9 +356,11 @@ export class Menu {
   private async copy(what: 'code' | 'invite' | 'blob'): Promise<void> {
     const code = this.waiting ?? '', url = onlineChoices().url;
     const page = new URL('.', document.baseURI).href;
+    const mine = onlineChoices();
+    const size = mine.roster ? ` This match is ${limitWords(mine.ducats, mine.glory)}.` : '';
     const text = what === 'blob' ? this.shownBlob : what === 'code' ? code
-      : hostedServer() ? `Join my Trenches match: open ${page}?dev, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.`
-      : `Join my Trenches match: open ${page}, choose Play, then Online, enter the code ${code} and press Join.`;
+      : hostedServer() ? `Join my Trenches match: open ${page}?dev, choose Play, then Online, enter the server address ${url} and the code ${code}, and press Join.${size}`
+      : `Join my Trenches match: open ${page}, choose Play, then Online, enter the code ${code} and press Join.${size}`;
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch {
       const box = document.createElement('textarea');
@@ -361,7 +399,12 @@ export class Menu {
   private checkRoster(name: string): void {
     const text = savedRosters()[name];
     if (text === undefined) { this.verdicts.set(name, 'This roster is no longer saved.'); return; }
-    const [kind, detail] = this.host.RosterCheck(text, name).split('\t');
+    const play = playChoices();
+    const online = this.screen === 'play' && play.against === 'online';
+    const mine = onlineChoices();
+    const ducats = online ? mine.ducats : play.ducats;
+    const glory = gloryFor(ducats, online ? mine.glory : play.glory);
+    const [kind, detail] = this.host.RosterCheck(text, name, ducats, glory).split('\t');
     this.verdicts.set(name, kind === 'ok' ? '' : detail);
   }
 
@@ -373,6 +416,7 @@ export class Menu {
   private act(action: Record<string, unknown>): void {
     this.wipe = null;
     this.roster = parseRoster(this.host.RosterAct(JSON.stringify(action)));
+    this.keepDraft();
     this.draw();
   }
 
@@ -420,16 +464,21 @@ export class Menu {
         const name = r.name.trim();
         if (!name) { this.rosterNote = 'Give the warband a name first.'; this.draw(); break; }
         saveRoster(name, this.host.RosterText());
+        this.keepDraft();
         this.verdicts.delete(name);
         this.rosterNote = `Saved as ${name}.`;
         this.draw();
         break;
       }
+      case 'clear': this.rosterNote = ''; this.act({ a: 'clear' }); clearRosterDraft(); this.keepDraft(); break;
+      case 'export': this.exportRoster(); break;
+      case 'import': (this.root.querySelector('[data-import=roster]') as HTMLInputElement | null)?.click(); break;
       case 'load': {
         const name = el.dataset.name!;
         const text = savedRosters()[name];
         this.wipe = null;
         this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
+        this.keepDraft();
         this.rosterNote = this.roster.message ?? '';
         this.draw();
         break;
@@ -441,6 +490,7 @@ export class Menu {
   private change(e: Event): void {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     if (el instanceof HTMLInputElement && el.dataset.do === 'upgrade') { this.rosterNote = ''; this.act({ a: 'upgrade', id: el.dataset.id }); return; }
+    if (el instanceof HTMLInputElement && el.dataset.import === 'roster' && el.files?.[0]) { void this.importRoster(el.files[0]); el.value = ''; return; }
     const field = el.dataset.field;
     if (!field) return;
     if (this.screen === 'roster') {
@@ -450,14 +500,25 @@ export class Menu {
         // The units of one list are not another's, so the warband goes: asked first, unless it is empty or saved as it stands.
         if (this.roster!.models.length > 0 && savedRosters()[this.roster!.name.trim()] !== this.host.RosterText()) { this.wipe = change; this.draw(); } else this.act(change);
       }
+      if (field === 'budget' || field === 'glory') {
+        const view = this.roster!;
+        const ducats = field === 'budget' ? Number(el.value) : view.budgetDucats;
+        const glory = field === 'glory' ? (el as HTMLInputElement).checked : view.gloryOn;
+        this.rosterNote = '';
+        this.act({ a: 'limit', ducats, glory });
+      }
       return;
     }
     if (field === 'paste' || field === 'blob') return;
-    if (field === 'url' || field === 'oroster' || field === 'code') {
+    if (field === 'url' || field === 'oroster' || field === 'code' || field === 'oducats' || field === 'oglory') {
       const mine = onlineChoices();
-      if (field === 'url') mine.url = el.value; else if (field === 'code') mine.code = el.value.toUpperCase(); else { mine.roster = el.value; if (el.value) this.checkRoster(el.value); }
+      if (field === 'url') mine.url = el.value;
+      else if (field === 'code') mine.code = el.value.toUpperCase();
+      else if (field === 'oducats') mine.ducats = Number(el.value);
+      else if (field === 'oglory') mine.glory = (el as HTMLInputElement).checked;
+      else { mine.roster = el.value; if (el.value) this.checkRoster(el.value); }
       saveOnlineChoices(mine);
-      if (field === 'oroster') this.draw();
+      if (field === 'oroster' || field === 'oducats' || field === 'oglory') { if (mine.roster) this.checkRoster(mine.roster); this.draw(); }
       return;
     }
     const choices = playChoices();
@@ -477,7 +538,10 @@ export class Menu {
     }
     else if (field === 'map') choices.map = el.value;
     else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
+    else if (field === 'ducats') choices.ducats = Number(el.value);
+    else if (field === 'glory') choices.glory = (el as HTMLInputElement).checked;
     savePlayChoices(choices);
+    if (field === 'ducats' || field === 'glory') { for (const n of [choices.one, choices.two]) if (n) this.checkRoster(n); }
     this.draw();
   }
 
@@ -493,7 +557,25 @@ export class Menu {
     if (this.screen === 'play' && el.dataset.field === 'paste') { this.pasteDraft = el.value; return; }
     if (this.screen === 'roster' && el.dataset.field === 'name') {
       this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'name', text: el.value })));
+      this.keepDraft();
     }
+  }
+
+  private exportRoster(): void {
+    const name = (this.roster?.name ?? '').trim() || 'warband';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([this.host.RosterText()], { type: 'application/json' }));
+    link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, '_')}.roster.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  private async importRoster(file: File): Promise<void> {
+    const text = await file.text();
+    this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
+    this.keepDraft();
+    this.rosterNote = this.roster.message ?? '';
+    this.draw();
   }
 
   private async startScenario(scenario: string): Promise<void> {
@@ -511,7 +593,8 @@ export class Menu {
     }
     this.playNote = 'Starting the match…';
     this.draw();
-    const problem = await this.start({ scenario: this.scenario().id, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two), computer });
+    const rostered = !!(choices.one && choices.two);
+    const problem = await this.start({ scenario: this.scenario().id, map: choices.map, rosterOne: text(choices.one), rosterTwo: text(choices.two), computer, limitDucats: rostered ? choices.ducats : 0, limitGlory: rostered ? gloryFor(choices.ducats, choices.glory) : 0 });
     if (problem) { this.playNote = problem; this.draw(); }
   }
 }
