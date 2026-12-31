@@ -217,4 +217,22 @@ public class RosterBuilderTests
         Assert.Equal("1 Glory", builder.KitChoices.Single(k => k.Id == "trench-dog").CostText);
         Assert.Contains("needs trench dog", builder.KitChoices.Single(k => k.Id == "mercy-dog").Rules, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void RaisedLimitsAndTheGloryToggleChangeTheBudget()
+    {
+        var builder = RosterBuilder.Shipped();
+        Assert.Equal((700, 0, false), (builder.BudgetDucats, builder.BudgetGlory, builder.GloryOn));
+        Assert.Equal([700, 800, 900, 1000], builder.LimitChoices);
+        builder.SetLimit(900, true);
+        Assert.Equal((900, 8, true), (builder.BudgetDucats, builder.BudgetGlory, builder.GloryOn));
+        Assert.Equal((900, 8), (builder.Roster.BudgetDucats, builder.Roster.BudgetGlory));
+        builder.SetLimit(800, false);
+        Assert.Equal((800, 0), (builder.BudgetDucats, builder.BudgetGlory));
+        builder.ChooseVariant("pontifical-task-force");
+        Assert.Equal((500, 11, true), (builder.BudgetDucats, builder.BudgetGlory, builder.GloryOn));
+        Assert.Equal([500, 700, 800, 900, 1000], builder.LimitChoices);
+        builder.SetLimit(700, true);
+        Assert.Equal((700, 6), (builder.BudgetDucats, builder.BudgetGlory));
+    }
 }

@@ -52,7 +52,11 @@ public sealed class RosterData
     public sealed record Entry(string? Name, MatchReady? Ready, string? Problem);
 
     // A roster file's text as a player sent it: the roster's name and what it plays as, or why it cannot be played.
-    public Entry Check(string json)
+    public Entry Check(string json) => Check(json, null);
+
+    // The same check, then the shared match limit when one is given (U243). The roster file's own budget still has to
+    // hold; a warband built for a larger game is refused when this match is smaller.
+    public Entry Check(string json, MatchLimit? limit)
     {
         var parsed = WarbandRoster.Parse(json);
         if (parsed.Value is not { } roster)
@@ -83,6 +87,14 @@ public sealed class RosterData
         if (ready.Models.Count == 0)
         {
             return Refuse($"The roster {roster.Name} has no models.");
+        }
+        if (limit is { } cap)
+        {
+            var priced = RosterValidator.Check(roster with { BudgetDucats = int.MaxValue, BudgetGlory = int.MaxValue }, faction, _catalogue);
+            if (cap.Over(priced.Ducats, priced.Glory) is { } over)
+            {
+                return Refuse($"The roster {roster.Name} is over this match's limit: {over}.");
+            }
         }
         return new(roster.Name, ready, null);
     }

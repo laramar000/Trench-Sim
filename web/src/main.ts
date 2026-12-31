@@ -160,7 +160,7 @@ async function main(): Promise<void> {
     online = false;
     const seed = Number(params.get('seed') ?? Math.floor(Math.random() * 1e6));
     versus = !request.campaign && !!request.computer;
-    const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus);
+    const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus, request.limitDucats ?? 0, request.limitGlory ?? 0);
     if (started !== 'ok') return started;
     board.reset(`seed ${seed}`);
     rolls.reset(); errors.reset();
@@ -202,7 +202,7 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: boolean; blob?: string }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: NonNullable<StartRequest['online']>, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
     const peer = !o.hosted && !(seat && /^wss?:/.test(seat.server));
@@ -212,13 +212,13 @@ async function main(): Promise<void> {
         const restored = seat.server.startsWith('peer://host') ? await restoreHostIfAny(seat) : null;
         started = restored ? `ok\t${restored}` : (await joinMatch(seat.code, '', { matchId: seat.matchId, seat: seat.seat, token: seat.token }), `ok\t${seat.code}`);
       } else if (peer && !o.code) {
-        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster, undefined, !!o.paste)}`;
+        started = `ok\t${await hostMatch(request.scenario, request.map, o.roster, undefined, !!o.paste, o.limitDucats ?? 700, o.limitGlory ?? 0)}`;
       } else if (peer) {
         started = `ok\t${await joinMatch(o.code, o.roster, undefined, o.paste ? o.blob : undefined)}`;
       } else {
         started = seat
           ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
-          : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+          : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code, o.limitDucats ?? 0, o.limitGlory ?? 0);
       }
     } catch (e) {
       return e instanceof Error ? e.message : String(e);

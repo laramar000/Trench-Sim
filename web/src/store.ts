@@ -29,15 +29,15 @@ export function deleteRoster(name: string): void {
 
 // Who the match is against: the computer, someone at this screen, or someone online.
 export type Against = 'computer' | 'screen' | 'online';
-export interface PlayChoices { scenario: string; map: string; one: string; two: string; against: Against }
+export interface PlayChoices { scenario: string; map: string; one: string; two: string; against: Against; ducats: number; glory: boolean }
 
 export function playChoices(): PlayChoices {
   try {
-    const kept = { scenario: 'melee', map: '', one: '', two: '', against: 'computer' as Against, ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) };
+    const kept = { scenario: 'melee', map: '', one: '', two: '', against: 'computer' as Against, ducats: 700, glory: false, ...(JSON.parse(read('trenches.play') ?? '{}') as Partial<PlayChoices>) };
     // Guns-only games are no longer offered: the same size and game with mixed warbands.
     kept.scenario = kept.scenario.replace(/^ranged(?=-|$)/, 'melee');
     return kept;
-  } catch { return { scenario: 'melee', map: '', one: '', two: '', against: 'computer' }; }
+  } catch { return { scenario: 'melee', map: '', one: '', two: '', against: 'computer', ducats: 700, glory: false }; }
 }
 
 export function savePlayChoices(choices: PlayChoices): void {
@@ -53,10 +53,10 @@ export function animationSpeed(): string {
 export function setAnimationSpeed(speed: string): void { write('trenches.anim', speed); }
 
 // Online (P8): the server's address, the code last typed and the roster chosen for "You play".
-export interface OnlineChoices { url: string; roster: string; code: string }
+export interface OnlineChoices { url: string; roster: string; code: string; ducats: number; glory: boolean }
 
 export function onlineChoices(): OnlineChoices {
-  const base = { url: 'ws://localhost:5080/match', roster: '', code: '' };
+  const base = { url: 'ws://localhost:5080/match', roster: '', code: '', ducats: 700, glory: false };
   try { return { ...base, ...(JSON.parse(read('trenches.online') ?? '{}') as Partial<OnlineChoices>) }; } catch { return base; }
 }
 

@@ -57,6 +57,7 @@ public sealed class RosterBuilder
         _factions = factions;
         Faction = factions[0];
         Name = "New warband";
+        ResetLimit();
     }
 
     // The faction files shipped in Client.Core (content/roster/factions), in the order the screen lists them.
@@ -127,6 +128,7 @@ public sealed class RosterBuilder
     {
         Faction = _factions.First(f => f.Id == id);
         Variant = null;
+        ResetLimit();
         Clear();
     }
 
@@ -137,6 +139,7 @@ public sealed class RosterBuilder
             throw new ArgumentException($"{Faction.Name} has no variant {id}.", nameof(id));
         }
         Variant = id;
+        ResetLimit();
         Clear();
     }
 
@@ -399,9 +402,42 @@ public sealed class RosterBuilder
     private global::Roster.Variant? ChosenVariant => Variant is null ? null : Faction.Variants.First(v => v.Id == Variant);
 
     // A variant may set its own starting budget (e.g. 500 ducats and 11 Glory); otherwise the faction's.
-    public int BudgetDucats => ChosenVariant?.BudgetDucats ?? Faction.BudgetDucats;
+    public int ListDucats => ChosenVariant?.BudgetDucats ?? Faction.BudgetDucats;
 
-    public int BudgetGlory => ChosenVariant?.BudgetGlory ?? 0;
+    public int ListGlory => ChosenVariant?.BudgetGlory ?? 0;
+
+    // Raised one-off sizes and the Glory toggle (U243).
+    private int _limitDucats;
+    private bool _gloryOn;
+
+    public int BudgetDucats => _limitDucats;
+
+    public int BudgetGlory => !_gloryOn ? 0 : _limitDucats == ListDucats && ListGlory > 0 ? ListGlory : MatchLimit.GloryWhenOn(_limitDucats);
+
+    public bool GloryOn => _gloryOn;
+
+    public IReadOnlyList<int> LimitChoices =>
+        MatchLimit.DucatSizes.Where(n => n >= ListDucats).Prepend(ListDucats).Distinct().ToList();
+
+    public void SetLimit(int ducats, bool gloryOn)
+    {
+        if (ducats < ListDucats)
+        {
+            throw new ArgumentOutOfRangeException(nameof(ducats), "A warband cannot be built under its list's start.");
+        }
+        if (ducats != ListDucats && !MatchLimit.DucatSizes.Contains(ducats))
+        {
+            throw new ArgumentOutOfRangeException(nameof(ducats), "A warband is built at the list start or a raised match size.");
+        }
+        _limitDucats = ducats;
+        _gloryOn = gloryOn;
+    }
+
+    private void ResetLimit()
+    {
+        _limitDucats = ListDucats;
+        _gloryOn = ListGlory > 0;
+    }
 
     // The list's own special rules: the faction's, then the chosen variant's, as "Name: summary (p. N)".
     public IReadOnlyList<string> RuleLines =>
@@ -516,6 +552,8 @@ public sealed class RosterBuilder
         Faction = faction;
         Variant = roster.Variant;
         Name = roster.Name;
+        _limitDucats = roster.BudgetDucats;
+        _gloryOn = roster.BudgetGlory > 0;
         _models.Clear();
         _models.AddRange(roster.Models);
         Selected = _models.Count > 0 ? 0 : -1;

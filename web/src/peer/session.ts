@@ -7,7 +7,7 @@ import { loadPeer, savePeer } from './store';
 export { NAT_FAIL };
 
 type HostFns = Host & {
-  PeerHostStart(scenario: string, map: string, roster: string): Promise<string>;
+  PeerHostStart(scenario: string, map: string, roster: string, limitDucats: number, limitGlory: number): Promise<string>;
   PeerHostRestore(journal: string, seed: number, rolls: number, code: string, matchId: string, seat: string, token: string): Promise<string>;
   PeerGuestStart(roster: string, code: string): Promise<string>;
   PeerGuestRejoin(code: string, matchId: string, seat: string, token: string): Promise<string>;
@@ -157,12 +157,12 @@ async function waitLinked(asHost: boolean): Promise<void> {
   await link.waitOpen(asHost || manual ? 10 * 60 * 1000 : 25000);
 }
 
-export async function hostMatch(scenario: string, map: string, roster: string, restore?: { journal: string; seed: number; rolls: number; code: string; matchId: string; seat: string; token: string }, paste = false): Promise<string> {
+export async function hostMatch(scenario: string, map: string, roster: string, restore?: { journal: string; seed: number; rolls: number; code: string; matchId: string; seat: string; token: string }, paste = false, limitDucats = 700, limitGlory = 0): Promise<string> {
   if (!host) throw new Error('The rules engine is not ready.');
   lastError = '';
   const started = restore
     ? await host.PeerHostRestore(restore.journal, restore.seed, restore.rolls, restore.code, restore.matchId, restore.seat, restore.token)
-    : await host.PeerHostStart(scenario, map, roster);
+    : await host.PeerHostStart(scenario, map, roster, roster ? limitDucats : 0, roster ? limitGlory : 0);
   const [ok, code] = started.split('\t');
   if (ok !== 'ok') throw new Error(started);
   persistHost();

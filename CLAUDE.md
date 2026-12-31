@@ -158,12 +158,12 @@ private to the owner and never goes in this repo. Faction display names: The Pri
 Heretics, The Cult, The Court. No copied rule text, price tables or catalogues beyond what the data files need; no paid
 expansions; a fan companion app is a cross-check only.
 
-## Current state (2026-12-26)
+## Current state (2026-12-30)
 
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
 - Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
-  (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
+  (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics; shared one-off limit (U243).
 - Added the night of 2026-12-23: random battlefield button; new terrain kit and scenery; walk and weapon animation
   fixes; all 32 figures rebuilt sharper plus a Dragon model; far bulkier heavy infantry; climbing the Dragon, the train's
   banks and bridge, jumps and hills, placing terrain; campaign mode; a stronger computer opponent (`src/Sim/SmartBot.cs`,
@@ -191,9 +191,8 @@ expansions; a fan companion app is a cross-check only.
 - Weapons: every model is drawn with what it carries (`docs/art-pipeline.md`, "Weapons"). A drawn weapon changes in one frame (the owner
   accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
   are not modelled (the Court's and the Sultanate's are).
-- A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
-- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Mamluk Faris, the Sultanate's other unbuilt ones, and some mercenaries.
-- Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
+- A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`). Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Mamluk Faris, the Sultanate's other unbuilt ones, and some mercenaries.
+- Shared one-off limit (U243, 2026-12-30): host picks 700/800/900/1000 and a Glory toggle before the code; both rosters are held to it. Builder can raise the same sizes. Field Strength and 1,000-ducat unlocks are still not checked.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 

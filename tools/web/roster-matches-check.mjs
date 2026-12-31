@@ -44,7 +44,7 @@ try {
         if (best) break;
       }
       v = view();
-      rosters[f.id] = { text: h.RosterText(), total: v.total, check: h.RosterCheck ? String(h.RosterCheck(h.RosterText())).slice(0, 100) : '' };
+      rosters[f.id] = { text: h.RosterText(), total: v.total, check: h.RosterCheck ? String(h.RosterCheck(h.RosterText(), f.id, 0, 0)).slice(0, 100) : '' };
     }
     return rosters;
   });
@@ -55,7 +55,7 @@ try {
   for (const [a, b] of pairs) {
     const r = await page.evaluate(async ([ta, tb, scen]) => {
       const h = window.trenches.host;
-      const started = await h.GameStartWith(scen, 11, '', ta, tb, false);
+      const started = await h.GameStartWith(scen, 11, '', ta, tb, false, 0, 0);
       if (started !== 'ok') return { started: String(started).slice(0, 200) };
       const sent = await h.GameBot(400);
       const v = JSON.parse(h.PlayView());

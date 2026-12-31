@@ -2,6 +2,7 @@ using System.Text.Json;
 using Client.Core;
 using Rules.Core.Geometry;
 using Match.Server;
+using Roster;
 using Sim;
 
 // The menu and the roster builder for the page (web pivot P4): Client.Core's own data and RosterPage, as JSON.
@@ -84,9 +85,12 @@ internal static class WebMenu
         t.IsTower ? "tower" : t.IsTrench ? "trench" : t.Smoke ? "smoke" : t.Profile == TerrainProfile.Wall ? "wall"
         : map.RuinIds.Contains(t.Id) ? "ruin" : t.Profile == TerrainProfile.Cover ? "cover" : t.IsDifficult ? "rough" : "low";
 
-    public static string Check(string text, string name)
+    public static string Check(string text, string name) => Check(text, name, 0, 0);
+
+    public static string Check(string text, string name, int ducats, int glory)
     {
-        var prepared = RosterMatch.PrepareText(text, name);
+        var limit = ducats > 0 ? new MatchLimit(ducats, glory) : null;
+        var prepared = RosterMatch.PrepareText(text, name, limit);
         return prepared.Problem is not null ? "no\t" + prepared.Problem.Replace('\t', ' ') : "ok\t" + string.Join("; ", prepared.PlayedWithout).Replace('\t', ' ');
     }
 
@@ -110,7 +114,9 @@ internal static class WebMenu
             var a = doc.RootElement;
             string? Text(string name) => a.TryGetProperty(name, out var v) ? v.GetString() : null;
             var index = a.TryGetProperty("index", out var i) ? i.GetInt32() : -1;
-            Roster.Act(Text("a") ?? "", Text("id"), index, Text("text"));
+            var ducats = a.TryGetProperty("ducats", out var d) ? d.GetInt32() : 0;
+            var glory = a.TryGetProperty("glory", out var g) && g.ValueKind == JsonValueKind.True;
+            Roster.Act(Text("a") ?? "", Text("id"), index, Text("text"), ducats, glory);
             return RosterViewJson();
         }
         catch (Exception problem)

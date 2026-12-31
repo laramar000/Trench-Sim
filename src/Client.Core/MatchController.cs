@@ -194,7 +194,10 @@ public sealed class MatchController : IAsyncDisposable
 
     // Roster stage 5c: host or join with the text of a saved roster file.
     public Task<ServerMessage> CreateWithRosterAsync(string roster, string? map, CancellationToken cancellationToken = default) =>
-        StartAsync((s, ct) => s.CreateWithRosterAsync(roster, map, ct), cancellationToken);
+        CreateWithRosterAsync(roster, map, null, null, cancellationToken);
+
+    public Task<ServerMessage> CreateWithRosterAsync(string roster, string? map, int? limitDucats, int? limitGlory, CancellationToken cancellationToken = default) =>
+        StartAsync((s, ct) => s.CreateWithRosterAsync(roster, map, limitDucats, limitGlory, ct), cancellationToken);
 
     public Task<ServerMessage> JoinAsync(string code, string? roster, CancellationToken cancellationToken = default) =>
         StartAsync((s, ct) => s.JoinAsync(code, roster, ct), cancellationToken);

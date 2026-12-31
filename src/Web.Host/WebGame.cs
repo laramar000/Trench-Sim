@@ -35,7 +35,7 @@ internal sealed class WebGame
 
     // Online (P8): one seat of a match on a hosted server. Hosting (no code) creates it and waits for the opponent; with a
     // code it joins. The match screen works once the match has begun (`Started`).
-    public static async Task<WebGame> StartOnlineAsync(string url, string scenario, string? map, string? roster, string? code)
+    public static async Task<WebGame> StartOnlineAsync(string url, string scenario, string? map, string? roster, string? code, int limitDucats = 0, int limitGlory = 0)
     {
         var controller = Controller(url);
         try
@@ -44,7 +44,7 @@ internal sealed class WebGame
                 ? await (roster is null ? controller.JoinAsync(code, CancellationToken.None) : controller.JoinAsync(code, roster, CancellationToken.None))
                 : roster is null
                     ? await controller.CreateAsync(scenario, map, CancellationToken.None)
-                    : await controller.CreateWithRosterAsync(roster, MapChoices.RosterMap(scenario, map), CancellationToken.None);
+                    : await controller.CreateWithRosterAsync(roster, MapChoices.RosterMap(scenario, map), limitDucats > 0 ? limitDucats : null, limitDucats > 0 ? limitGlory : null, CancellationToken.None);
             if (answer is not Welcome welcome)
             {
                 throw new LocalServerException(answer is Rejected no ? no.Text : "The server did not take the request.");
@@ -138,7 +138,7 @@ internal sealed class WebGame
     }
 
     // The host's page runs the Lobby; the host's own seat talks to it over the loopback.
-    public static async Task<WebGame> StartPeerHostAsync(string scenario, string? map, string? roster)
+    public static async Task<WebGame> StartPeerHostAsync(string scenario, string? map, string? roster, int limitDucats = 0, int limitGlory = 0)
     {
         var dice = new DeferredDice();
         var recorder = new PeerRecorder();
@@ -150,7 +150,7 @@ internal sealed class WebGame
         {
             var answer = roster is null
                 ? await controller.CreateAsync(scenario, string.IsNullOrEmpty(map) ? null : map, CancellationToken.None)
-                : await controller.CreateWithRosterAsync(roster, MapChoices.RosterMap(scenario, map), CancellationToken.None);
+                : await controller.CreateWithRosterAsync(roster, MapChoices.RosterMap(scenario, map), limitDucats > 0 ? limitDucats : null, limitDucats > 0 ? limitGlory : null, CancellationToken.None);
             if (answer is not Welcome welcome)
             {
                 throw new LocalServerException(answer is Rejected no ? no.Text : "The match did not start.");
@@ -265,7 +265,7 @@ internal sealed class WebGame
         }, Options);
     }
 
-    public static async Task<WebGame> StartAsync(LocalRecorder recorder, string scenario, int seed, string? map = null, string? rosterOne = null, string? rosterTwo = null)
+    public static async Task<WebGame> StartAsync(LocalRecorder recorder, string scenario, int seed, string? map = null, string? rosterOne = null, string? rosterTwo = null, int limitDucats = 0, int limitGlory = 0)
     {
         var maps = ScenarioCatalog.Maps;
         var server = new InPageServer(outbox => new Lobby(
@@ -278,7 +278,7 @@ internal sealed class WebGame
         });
         // With rosters both seats bring one and the match plays the scenario of its map (U171); otherwise the practice warbands.
         var hot = rosterOne is not null && rosterTwo is not null
-            ? await HotSeat.StartWithRostersAsync(Controller, rosterOne, rosterTwo, MapChoices.RosterMap(scenario, map), CancellationToken.None)
+            ? await HotSeat.StartWithRostersAsync(Controller, rosterOne, rosterTwo, MapChoices.RosterMap(scenario, map), limitDucats > 0 ? limitDucats : null, limitDucats > 0 ? limitGlory : null, CancellationToken.None)
             : await HotSeat.StartAsync(Controller, scenario, map, null, CancellationToken.None);
         string? code = null;
         for (var wait = 0; code is null && wait < 2000; wait++)

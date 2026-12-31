@@ -225,12 +225,12 @@ public static partial class Host
 
     // A hot-seat match from the menu: the chosen scenario and map, practice warbands or a saved roster (text) for each seat.
     [JSExport]
-    public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo, bool computer)
+    public static async Task<string> GameStartWith(string scenario, int seed, string map, string rosterOne, string rosterTwo, bool computer, int limitDucats, int limitGlory)
     {
         try
         {
             _game = await WebGame.StartAsync(_recorder, scenario, seed, map.Length == 0 ? null : map,
-                rosterOne.Length == 0 ? null : rosterOne, rosterTwo.Length == 0 ? null : rosterTwo);
+                rosterOne.Length == 0 ? null : rosterOne, rosterTwo.Length == 0 ? null : rosterTwo, limitDucats, limitGlory);
             _game.Speed = _speed;
             if (computer)
             {
@@ -261,7 +261,7 @@ public static partial class Host
     // Online (P8): host (empty code) or join (the code) a match on a server at the given ws:// or wss:// address, with a
     // saved roster (text) or the practice warband. "ok<TAB>code" or the problem in words.
     [JSExport]
-    public static async Task<string> OnlineStart(string url, string scenario, string map, string roster, string code)
+    public static async Task<string> OnlineStart(string url, string scenario, string map, string roster, string code, int limitDucats, int limitGlory)
     {
         try
         {
@@ -270,7 +270,7 @@ public static partial class Host
                 _game = null;
                 await old.DisposeAsync();
             }
-            _game = await WebGame.StartOnlineAsync(url, scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster, code.Length == 0 ? null : code);
+            _game = await WebGame.StartOnlineAsync(url, scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster, code.Length == 0 ? null : code, limitDucats, limitGlory);
             _game.Speed = _speed;
             return "ok\t" + _game.Code;
         }
@@ -323,7 +323,7 @@ public static partial class Host
 
     // Player-hosted match: the host's page runs the Lobby. "ok<TAB>code" or the problem in words.
     [JSExport]
-    public static async Task<string> PeerHostStart(string scenario, string map, string roster)
+    public static async Task<string> PeerHostStart(string scenario, string map, string roster, int limitDucats, int limitGlory)
     {
         try
         {
@@ -332,7 +332,7 @@ public static partial class Host
                 _game = null;
                 await old.DisposeAsync();
             }
-            _game = await WebGame.StartPeerHostAsync(scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster);
+            _game = await WebGame.StartPeerHostAsync(scenario, map.Length == 0 ? null : map, roster.Length == 0 ? null : roster, limitDucats, limitGlory);
             _game.Speed = _speed;
             return "ok\t" + _game.Code;
         }
@@ -439,7 +439,7 @@ public static partial class Host
 
     // Checks a saved roster for a match before the menu offers it: "ok<TAB>what it plays without" or "no<TAB>why".
     [JSExport]
-    public static string RosterCheck(string text, string name) => WebMenu.Check(text, name);
+    public static string RosterCheck(string text, string name, int ducats, int glory) => WebMenu.Check(text, name, ducats, glory);
 
     // The roster builder (P4): its view as JSON, and one action (JSON) that returns the view again.
     [JSExport]

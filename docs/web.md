@@ -123,8 +123,8 @@ Host migration (the guest becoming host if the host is gone) is not in this pass
 The page can play one seat of a match on a hosted match server, using the same client logic as the desktop game
 (`MatchController` over the browser's own WebSocket: `ClientSession.ConnectAsync` skips the HTTP handler in the browser).
 Play, Online: the server address (only with `?dev`; otherwise the hosted server, or `ws://localhost:5080/match` for a page served from this computer; kept in the browser), "You play" (a saved roster or
-the practice warband), Host a match (scenario and map from the Play page) shows a code; the other player types it and
-joins. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
+the practice warband), Host a match (scenario and map from the Play page, and the point limit and Glory toggle when a roster is chosen) shows a code; the other player types it and
+joins. The invite message names the limit. The server decides everything; `HotSeat.Online` wraps the one controller so the match screen is the same one as in
 hot-seat (no seat switching). The page polls for the opponent's moves every 0.7 s and, while hosting, for the opponent to
 arrive. Host exports `OnlineStart`, `OnlineStatus`, `OnlineLeave`. Check: `node tools/web/online-check.mjs <publish-dir>`
 (needs `dotnet build src/Match.Server -c Release`; starts a real server and two pages: code, join, both place models,
