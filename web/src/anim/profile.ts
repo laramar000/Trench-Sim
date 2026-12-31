@@ -65,6 +65,10 @@ export interface Carriage {
   /** What it wears and bears stands this far (a share of its height) out from its trunk, before and behind: down, it rests
    *  on that, not sunk in the ground (clips/lying.ts: prop). */
   bulk?: number;
+  /** What it lets go of comes to lie along its side, one thing on each, and never under it (long weapons and a wide coat). */
+  lays?: boolean;
+  /** A lean dog: its back works as it goes, it runs in bounds, and it springs to strike with what is in its jaws. */
+  hound?: boolean;
   /** Its gun is a cannon: it does not lift it to its face to look it over (clips/stand.ts). */
   cannon?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
@@ -161,6 +165,11 @@ const FIGURES: Record<string, Entry> = {
   'alchemical-lion': { body: 'beast', hold: 'none', style: 'sultanate', also: { fling: 'hurl', blow: 'claw', low: true, ape: true } },
   assassin: { body: 'soldier', hold: 'none', style: 'stalking' },
   alchemist: { body: 'soldier', hold: 'none', style: 'sultanate', also: { fling: 'fire', stride: 0.85, pack: 0.115 } },
+  'mamluk-faris': { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.85, bulk: 0.08, lays: true } },
+  // The Cult
+  'corpse-guard': { body: 'heavy', hold: 'none', style: 'cult' },
+  'plague-knight': { body: 'soldier', hold: 'none', style: 'cult', also: { stride: 0.95, pack: 0.1 } },
+  'plague-hound': { body: 'beast', hold: 'none', style: 'cult', also: { fling: 'hurl', blow: 'claw', low: true, hound: true } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
@@ -169,7 +178,7 @@ const FIGURES: Record<string, Entry> = {
 };
 
 /** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
-const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'beside' || k === 'bulk' || k === 'cannon'));
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'beside' || k === 'bulk' || k === 'cannon' || k === 'lays'));
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 

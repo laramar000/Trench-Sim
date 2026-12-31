@@ -6,8 +6,8 @@ import { aimSide, type Build } from './build';
 
 // Going: the body over its feet (the feet themselves: gait.ts, feet.ts). Standing is in stand.ts.
 
-/** Whether one that goes like an ape bounds at this speed: both paws together, then both hind feet. */
-export const bounds = (b: Build['b'], run: number) => !!b.ape && run > 0.55;
+/** Whether one that goes like an ape or a dog bounds at this speed: both paws together, then both hind feet. */
+export const bounds = (b: Build['b'], run: number) => (!!b.ape || !!b.hound) && run > 0.55;
 
 /** A walk under way: phase in steps times pi (0 as the left foot comes down, pi the right), weight fading it in and out, run 0
  *  (a walk) to 1 (flat out), how much of the time both feet are off the ground (0..1), how hard it gathers speed (1) or pulls up
@@ -44,6 +44,15 @@ export function stride(build: Build, { phase, run, flight, push, bank, look, bac
     p.hipQ.copy(turn(w * (3 * Math.sin(phase * 2 + 0.5) - 3 * push) - (s > 0 ? 20 : 3) * s * g, 11 * c * w, 8 * s * w - roll * 0.5));
     p.chestQ.copy(turn(w * (-4 * Math.sin(phase * 2 + 0.5) + 3 * push) + 5 * Math.sin(phase + 0.7) * g, -17 * c * w, -13 * s * w));
     p.headQ.copy(turn(w * 4 * Math.sin(phase * 2 + 1.4) + 9 * s * g, 8 * c * w + look * DEG * 0.6, 5 * s * w));
+    return p;
+  }
+  if (b.hound) {
+    // Going, shoulders and rump swing against each other and the head nods low from side to side; running, its back bends and is flung out straight.
+    const g = bounds(b, run) ? 1 : 0, w = 1 - g, c2 = Math.cos(phase * 2 + 0.3), bent = Math.sin(phase + 0.9);
+    p.hip.set(0.06 * L * s * w, L * (0.055 * c2 * w + 0.13 * s * g), L * 0.05 * c * g);
+    p.hipQ.copy(turn(w * (4 * Math.sin(phase * 2 + 0.5) - 3 * push) - 12 * s * g + 6 * bent * g, 10 * c * w, 7 * s * w - roll * 0.5));
+    p.chestQ.copy(turn(w * (-6 * Math.sin(phase * 2 + 0.5) + 3 * push) - 9 * bent * g, -17 * c * w, -10 * s * w));
+    p.headQ.copy(turn(w * (7 * Math.sin(phase * 2 + 1.4) - 4) + (9 * s - 8) * g, 13 * Math.cos(phase - 0.5) * w + look * DEG * 0.6, 6 * s * w));
     return p;
   }
   if (b.gait === 'fours') {
