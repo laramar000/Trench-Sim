@@ -432,6 +432,13 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   Ours: wings like church windows (their panes are the seat colour, some broken out) and rusted organ pipes in the abdomen. He wears nothing. He hovers.
   The page binds his wings and abdomen to three bones of their own (`Wings` in `cloth.ts`): the wings beat and fall open, the abdomen comes to lie along
   the ground. `stings` in `profile.ts` says where the point of the mouth is: he strikes with that, whatever he holds.
+- The Amalgam (2026-12-31, class E, 60 mm, about 54,000 triangles, drawn 2.3" to its staff's point, about 1.85" to its hump; awaiting approval) is
+  `figures_cult_amalgam.py`, on the owner's references, cues only: a giant grown out of many dead men and their arms, its belly open and its bowels out,
+  men's arms hanging from it, gun barrels standing out of its back. Ours: no head but a siege mortar risen up its throat, teeth and gums closed round the
+  muzzle and gas alight in it; ribs for a second jaw; the men's helmets still on them where they sank in; the hide sewn of many skins; half a gun
+  carriage's wheel; their colours on a broken staff. The seat colour is that flag, the shroud over the left shoulder and the rags. Its Devouring Arsenal is
+  part of it: the right arm is a sheaf of guns (`Weapon`), the left three fists with a blade in each. `grown` in `profile.ts`: it never lets go of them.
+  Its belt of rounds rides a mixture of chest and gun arm (`"chest:0.4+lowerarm.R:0.6"`), so that it gives as the arm goes out.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Mamluk Faris, the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last six in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

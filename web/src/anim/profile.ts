@@ -71,6 +71,8 @@ export interface Carriage {
   lays?: boolean;
   /** A lean dog: its back works as it goes, it runs in bounds, and it springs to strike with what is in its jaws. */
   hound?: boolean;
+  /** Its arm has grown into its gun: it is never let go of. */
+  grown?: boolean;
   /** Its gun is a cannon: it does not lift it to its face to look it over (clips/stand.ts). */
   cannon?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
@@ -152,6 +154,7 @@ const FIGURES: Record<string, Entry> = {
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
   'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 1, lurch: true, bulk: 0.1 } },   // (no weapon ever: it claws)
   'fly-herald': { body: 'floating', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stings: [0.69, 0.56], pack: 0.2 } },   // (a gun or nothing in its hands; it fights with its mouth)
+  amalgam: { body: 'heavy', hold: 'pistol', style: 'cult', also: { strike: 0, blow: 'claw', fling: 'hurl', grown: true, stride: 0.8, stoop: 14, bulk: 0.14, cannon: true } },   // (its right arm is its guns, its left its blades)
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },
