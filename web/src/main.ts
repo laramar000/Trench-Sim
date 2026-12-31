@@ -8,9 +8,10 @@ import { Ui } from './ui';
 import { Chrome } from './chrome';
 import { Sounds } from './sound';
 import { loadHost, parseView, type Host } from './host';
+import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
-import { animationSpeed, forgetSeat, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
+import { animationSpeed, forgetSeat, highGraphics, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
 import { bindHost, drainHost, hostMatch, installPeerBridge, joinMatch, leavePeer, peerError, restoreHostIfAny } from './peer/session';
 
 declare global {
@@ -36,11 +37,22 @@ const params = new URLSearchParams(location.search);
 if (params.has('dev') || params.get('auto') === '1') document.body.classList.add('dev');
 
 async function main(): Promise<void> {
+  let stage = 'Loading the rules engine…';
+  let got = 0, total = 0, shown = 0;
+  const paint = () => {
+    const n = total > 0 ? Math.min(99, Math.round((100 * got) / total)) : 0;
+    shown = Math.max(shown, n);
+    showLoad(stage, shown, 100);
+  };
+  showLoad(stage, 0, 100);
+  total = await expectedLoad(base, highGraphics());
+  const stopWatch = watchDownloads(total, (n) => { got = n; paint(); });
   const board = new Board(document.getElementById('view') as HTMLCanvasElement, base);
-  const host = await loadHost(base, (text) => { status.textContent = text; });
+  const host = await loadHost(base, (text) => { stage = text; paint(); });
   bindHost(host);
   installPeerBridge();
-  status.textContent = 'Setting up the table…';
+  stage = 'Setting up the table…';
+  paint();
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
   const errors = new Errors();
@@ -410,13 +422,16 @@ async function main(): Promise<void> {
     const problem = await begin(last);
     if (problem) throw new Error(problem);
   } else {
+    await boardReady;
     menu.show('home');
   }
+  stopWatch();
+  showLoad('Ready', 100, 100);
   status.classList.add('done');
 }
 
 main().catch((problem) => {
   status.classList.remove('done');
-  status.textContent = `Could not start: ${problem instanceof Error ? problem.message : String(problem)}`;
+  showLoad(`Could not start: ${problem instanceof Error ? problem.message : String(problem)}`, 0, 100);
   console.error(problem);
 });
