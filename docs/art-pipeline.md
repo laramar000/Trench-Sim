@@ -365,7 +365,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
-- The Cult's Plague Knight (2026-12-30, class B, 32 mm, 29,466 triangles, drawn 1.38"; not yet approved) is `figures_cult_plague_knight.py`,
+- The Cult's Plague Knight (2026-12-30, class B, 32 mm, 29,858 triangles, drawn 1.38"; not yet approved) is `figures_cult_plague_knight.py`,
   on the owner's references, cues only: a tall thin knight in corroded lamed plate whose round rusted helm is punched with holes and ends in a long barbed needle (the owner's picture, 2026-12-30, in place of a gnat's head), hooked elbows, a halved cloak, a strip of vellum.
   Ours: the cloak two ragged wings, the shoulder plates wing cases, the breast a
   ribbed thorax, a gnat's belly full of blood growing out of its back. The seat colour is the cloak and the ruff. No body is in it; it is one of `COURT`'s kind (`ct_` shapes,

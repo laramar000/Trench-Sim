@@ -2,7 +2,7 @@
 #
 # On the owner's references, cues only: a tall, thin knight in corroded lamed plate; a round closed helm of rusted iron, punched with breathing holes, drawn
 # out into a long barbed needle with wire hung on it, over a high lamed neck; hooked elbows, a torn cloak in two halves, a strip of vellum. Ours: the cloak is
-# cut as two folded, veined wings; the shoulder plates are wing cases that end in a hook; the breastplate is ribbed as a thorax over a wasp's waist; and out of
+# cut as two folded, veined wings; the shoulder plates are wing cases, sloping down over the arms; the breastplate is ribbed as a thorax over a wasp's waist; and out of
 # its back grows a gnat's belly, swollen with what it has drunk. No mark or emblem on it. The rust is thickest on the head and thins down the armour.
 # The seat colour is the wings and the ruff. No man's body is in it: every plate names the bone it rides (web/src/anim/plated.ts), the cloth names none and
 # the page hangs it. Its hands are empty: the page arms it (web/src/anim/loadout.ts).
@@ -118,18 +118,18 @@ def plague_knight():
         def lame(z_, r, dip): return [_V((sn(q) * r, 0.004 - 0.022 * (z_ - 1.56) / 0.23 - cs(q) * r * (1 + 0.16 * max(0.0, cs(q)) ** 6), z_ - dip * max(0.0, cs(q)) ** 5)) for q in (2 * pi * i / 24 for i in range(24))]
         ct_loft([lame(a, r0 - 0.012, 0.034), lame(a + 0.003, r0 + 0.004, 0.034), lame(a + 0.016, r0 + 0.002, 0.030), lame(z - 0.004, r1, 0.012), lame(z, r1 - 0.016, 0.010)], IRON, b, sharp=34)
 
-    # ================ the shoulder plates: wing cases, a hook at the end of each ================
+    # ================ the shoulder plates: wing cases, sloping down over the arms ================
     module("Pauldrons")
     for s, x in (("L", 1), ("R", -1)):
         sh, el = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"]; ad = (el - sh).normalized(); up_ = -ad; o_ = (X * x - ad * ad.x * x).normalized(); fb = _V((0, -1, 0)); fb = (fb - ad * fb.dot(ad) - o_ * fb.dot(o_)).normalized(); c0 = sh - X * x * 0.020
         way = lambda f, t: (up_ * cs(f) + o_ * sn(f)) * cs(t) + fb * sn(t); ua = f"upperarm.{s}"
-        for f0, f1, R, tip, b in ((40, 100, 0.108, 0.0, ua), (-40, 58, 0.126, 0.040, f"{ua}:0.6+chest:0.4")):
+        for f0, bend, down, R, b in ((58, 0.34, 0.215, 0.104, f"{ua}:0.9+chest:0.1"), (-46, 0.62, 0.120, 0.124, f"{ua}:0.6+chest:0.4")):   # over the shoulder, then straight down the arm to a blunt point: the under one a lame longer
             def shell(u, v):
-                t = (2 * u - 1) * rad(84 if tip else 66 - 16 * v); f = rad(lerp(f0, f1, v)); mid = max(0.0, 1 - abs(2 * u - 1) * 1.15); r = R + 0.012 * v * v + 0.014 * max(0.0, 1 - abs(2 * u - 1) * 4) + (tip * 0.75 * sstep((v - 0.45) / 0.55) * mid ** 1.5)
-                return c0 + way(f, t) * r * 1.0 + (o_ * 1.15 - Z * 0.10) * (tip * mid ** 1.6 * sstep((v - 0.5) / 0.5)) + fb * 0.010 * sn(t)
-            _, e, g = ct_sheet(shell, 14, 9 if tip else 4, CASE, b, 0.010, inward=c0, sharp=44)
-            if tip: rim(e, 0.0110, b, True)
-        ct_studs([(c0 + way(rad(8), rad(t)) * 0.137, way(rad(8), rad(t))) for t in (-52, 52)], GOLD, f"{ua}:0.6+chest:0.4", 0.019)
+                q = 2 * u - 1; t = q * rad(80 - 14 * v); mid = 1 - abs(q) ** 1.4; k = min(1.0, v / bend); d = max(0.0, (v - bend) / (1 - bend))
+                r = R + 0.012 * max(0.0, 1 - abs(q) * 4) + 0.016 * d; return c0 + way(rad(lerp(f0, 90, k)), t) * r + ad * d * down * (0.52 + 0.48 * mid)
+            _, e, g = ct_sheet(shell, 14, 10 if f0 < 0 else 6, CASE, b, 0.010, inward=c0 + ad * 0.04, sharp=44)
+            if f0 < 0: rim(e, 0.0110, b, True)
+        ct_studs([(c0 + way(rad(8), rad(t)) * 0.135, way(rad(8), rad(t))) for t in (-52, 52)], GOLD, f"{ua}:0.6+chest:0.4", 0.019)
 
     # ================ the helm: a round iron head drawn out into a needle ================
     module("Helmet")
