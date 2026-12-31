@@ -9,6 +9,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p));
 const smooth = (p: number) => { const c = clamp01(p); return c * c * (3 - 2 * c); };
 const UP = V(0, 1, 0);
+const RAD = Math.PI / 180;
 
 /** The figure's legs at rest: hips, knees and the points on the ground under the ankles, left then right. */
 export interface Legs { hip: [THREE.Vector3, THREE.Vector3]; knee: [THREE.Vector3, THREE.Vector3]; ankle: [THREE.Vector3, THREE.Vector3]; chest: THREE.Vector3 }
@@ -53,7 +54,7 @@ export interface Cut {
 
 /** Finds the skirts of a figure and hangs them on the ring (null: it wears none). `first`: the ring's first bone number. */
 export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first: number): Cut | null {
-  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'plague-hound') return null;   // one hangs in the air as one piece, the others go on all fours
+  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'plague-hound' || name === 'fly-herald') return null;   // one hangs in the air as one piece, the others go on all fours
   interface Part { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; rest: number[][] }
   const parts: Part[] = [];
   figure.traverse((o) => {
@@ -360,6 +361,91 @@ export class Skirt {
 
 /** A flail's ball, a bunch of bells, a rag on a spear: what hangs from a weapon, by which bone, where, and which way at rest. */
 export interface Hung { bone: number; hinge: THREE.Vector3; way: THREE.Vector3 }
+
+/** What is a wing on a figure: the parts it is made of, and where its left one is joined on (the right is the mirror). tail: where an
+ *  abdomen slung behind it hangs from (up, back), how many degrees it stands out behind at rest, and over what depth the body goes over into it. */
+export interface Winged { part: RegExp; at: [number, number, number]; tail: { at: [number, number]; out: number; from: [number, number] } }
+const WINGED: Record<string, Winged> = { 'fly-herald': { part: /Accent|Wings/, at: [0.084, 0.858, -0.057], tail: { at: [0.53, -0.15], out: 30, from: [-0.15, -0.25] } } };
+/** Binds the wings of a figure, and its abdomen, to three bones of their own, numbered from `first` (null: it has none). Done once per loaded figure. */
+export function wingsOf(figure: THREE.Object3D, name: string, first: number): Winged | null {
+  const what = WINGED[name];
+  if (!what) return null;
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const wing = what.part.test(`${mesh.name} ${mesh.parent?.name ?? ''}`), hips = mesh.skeleton.bones.findIndex((b) => /pelvis/i.test(b.name));
+    const at = mesh.geometry.getAttribute('position'), index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+    for (let i = 0; i < at.count; i++) {
+      if (wing) { index.setXYZW(i, first + (at.getX(i) > 0 ? 0 : 1), 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); continue; }
+      const { from } = what.tail, w = smooth((at.getZ(i) - from[0]) / (from[1] - from[0]));
+      if (w === 0) continue;
+      const bones = [0, 1, 2, 3].map((c) => index.getComponent(i, c)), shares = [0, 1, 2, 3].map((c) => weight.getComponent(i, c)), c = bones.findIndex((b, n) => b === hips && shares[n] > 0), spare = shares.indexOf(Math.min(...shares));
+      if (c < 0) continue;
+      if (spare === c || w === 1) { index.setComponent(i, c, first + 2); continue; }
+      index.setComponent(i, spare, first + 2); weight.setComponent(i, c, shares[c] * (1 - w)); weight.setComponent(i, spare, shares[spare] + shares[c] * w);
+    }
+    index.needsUpdate = weight.needsUpdate = true;
+  });
+  return what;
+}
+
+/** Wings that shiver as it hangs in the air, beat as it goes, and fall open when it does. */
+export class Wings {
+  private readonly bones = [0, 1, 2].map((i) => { const b = new THREE.Bone(); b.name = i < 2 ? `wing${i}` : 'abdomen'; return b; });
+  private readonly rest0 = [0, 1, 2].map(() => new THREE.Quaternion());
+  private readonly hung = V();
+  private readonly metre = V(1, 1, 1);
+
+  constructor(private readonly what: Winged, figure: THREE.Object3D, chest: THREE.Object3D, hips: THREE.Object3D, first: number) {
+    figure.updateWorldMatrix(true, true);   // (its parents too: it may just have been put on the table)
+    const made = new Map<THREE.Skeleton, THREE.Skeleton>();
+    let space: THREE.Matrix4 | null = null;
+    figure.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!space && m.isSkinnedMesh) space = m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]); });   // (from the shape's own measure to the world, at rest)
+    if (!space) return;
+    this.bones.forEach((b, i) => {
+      const on = i < 2 ? chest : hips, spot = i < 2 ? V(what.at[0] * (i === 0 ? 1 : -1), what.at[1], what.at[2]) : V(0, ...what.tail.at);
+      b.position.copy(on.worldToLocal(spot.applyMatrix4(space!)));
+      b.quaternion.copy(on.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(figure.getWorldQuaternion(new THREE.Quaternion())));
+      this.rest0[i].copy(b.quaternion);
+      on.add(b); b.updateMatrixWorld(true);
+    });
+    this.hung.copy(this.bones[2].position); this.metre.setFromMatrixScale(space).divide(hips.getWorldScale(V()));
+    figure.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      let own = made.get(mesh.skeleton);
+      if (!own) {
+        const bones = [...mesh.skeleton.bones], bind = [...mesh.skeleton.boneInverses];
+        while (bones.length < first) { bones.push(bones[0]); bind.push(bind[0]); }
+        made.set(mesh.skeleton, own = new THREE.Skeleton([...bones, ...this.bones], [...bind, ...this.bones.map((b) => b.matrixWorld.clone().invert().multiply(space!))]));
+      }
+      mesh.bind(own, mesh.bindMatrix);
+    });
+  }
+
+  /** up: how far the tips are raised (degrees); ahead: how far they are brought forward. */
+  private set(up: number, ahead: number): void {
+    this.bones.slice(0, 2).forEach((b, i) => { const o = i === 0 ? 1 : -1; b.quaternion.copy(this.rest0[i]).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -ahead * o * RAD, up * o * RAD, 'YXZ'))); });
+  }
+  /** The abdomen swung back and up by so many degrees, and shifted (up, ahead) from where it hangs. */
+  private sling(by: number, up = 0, ahead = 0): void {
+    const b = this.bones[2];
+    b.quaternion.copy(this.rest0[2]).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), by * RAD));
+    b.position.copy(V(0, up, ahead).multiply(this.metre).applyQuaternion(this.rest0[2])).add(this.hung);
+  }
+  rest(): void { this.set(0, 0); this.sling(0); }
+  /** At moment t; air: how hard it goes (0..1). */
+  beat(t: number, air: number): void { const w = Math.sin(t * Math.PI * 2 * 5.3); this.set((4.5 + 13 * air) * w + 3 * Math.sin(t * 2.3) + 4 * air, -5 * air * Math.cos(t * Math.PI * 2 * 5.3)); this.sling(2.5 * Math.sin(t * 2.3 - 0.9) + 9 * air); }
+  /** On a body that falls: torso, how far that has turned from upright; high: how far its hips are over its lowest joint. The abdomen
+   *  comes to lie along the ground: out behind one that sits, between the legs of one on its back. */
+  limp(torso: THREE.Quaternion, high: number): void {
+    const up = UP.clone().applyQuaternion(torso).y, front = V(0, 0, 1).applyQuaternion(torso).y, w = clamp01((0.95 - up) / 0.7), low = 1 - smooth((high - 0.2) / 0.2), back = smooth((front - 0.1) / 0.3);
+    this.set(-24 * w, 26 * w);
+    const flat = Math.atan2(up, -front) / RAD, sits = (flat < 0 ? flat + 180 : flat) - this.what.tail.out, lies = flat - 188 - this.what.tail.out, lift = 0.16 * low * clamp01(1 + 1.6 * front);   // (the turns that lay it level behind, and ahead)
+    this.sling(low * clamp01(1 + 1.6 * front) * ((1 - back) * Math.min(100, sits) + back * lies), lift * up, lift * front);
+  }
+}
+
 
 /** Swings it: a weight on a cord that comes after the hand, falls back and settles as sculpted. */
 export class Dangle {
