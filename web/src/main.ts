@@ -61,6 +61,28 @@ async function main(): Promise<void> {
   let sceneKey = '';
   let fitted = false;
   let playing = false;
+  // After a roll that ends the match, keep the result box off until those dice have been seen.
+  const SEE_DICE_MS = 2000;
+  const HOLD_CAP_MS = 45000;
+  let holdEnd = false, seeingDice = false, holdTimer = 0, holdCap = 0;
+  const clearHold = (): void => {
+    holdEnd = false; seeingDice = false;
+    clearTimeout(holdTimer); clearTimeout(holdCap); holdTimer = 0; holdCap = 0;
+  };
+  const revealEnd = (): void => {
+    if (!holdEnd) return;
+    clearHold();
+    if (playing && view) { ui.holdEnd = false; ui.update(view); }
+  };
+  const watchDiceThenShow = (fromFlush = false): void => {
+    if (!holdEnd) return;
+    if (fromFlush) seeingDice = false;
+    if (!fromFlush && seeingDice && !rolls.waiting) return;
+    clearTimeout(holdTimer);
+    if (rolls.waiting) { seeingDice = false; holdTimer = window.setTimeout(() => watchDiceThenShow(), 40); return; }
+    seeingDice = true;
+    holdTimer = window.setTimeout(revealEnd, SEE_DICE_MS);
+  };
 
   // Every action goes to the rules engine one at a time; the view that comes back is what is drawn.
   let queue: Promise<unknown> = Promise.resolve();
@@ -70,6 +92,13 @@ async function main(): Promise<void> {
     // A campaign match that has just ended is counted at once, so closing the page loses nothing.
     ui.campaign = !!last.campaign && !online;
     if (v.ended && ui.campaign) menu.campaignEnded();
+    if (!v.ended) clearHold();
+    else if ((v.anim?.rolls?.length ?? 0) > 0) {
+      holdEnd = true; seeingDice = false;
+      clearTimeout(holdTimer); clearTimeout(holdCap);
+      holdCap = window.setTimeout(revealEnd, HOLD_CAP_MS);
+    }
+    ui.holdEnd = holdEnd;
     ui.update(v);
     errors.update(v, action);
     chrome?.update(v);
@@ -99,6 +128,7 @@ async function main(): Promise<void> {
     }
     // After the redraw, so a roll stands over the model as it is now.
     rolls.schedule(v.anim?.rolls, board.animator.timeScale);
+    if (holdEnd) watchDiceThenShow();
     board.setSelected(v.selected);
     overlay.draw(v);
     aimSync(v);
@@ -136,7 +166,7 @@ async function main(): Promise<void> {
     const next = queue.then(async () => {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
-      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); }
+      if (a.a !== 'hover' && a.a !== 'tick' && a.a !== 'poll') { board.animator.finish(); sounds.stop(); rolls.flush(); if (holdEnd) watchDiceThenShow(true); }
       const viewNow = parseView(await host.PlayAct(JSON.stringify(a)));
       drainHost();
       return render(viewNow, a.a as string);
@@ -162,7 +192,7 @@ async function main(): Promise<void> {
     const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus);
     if (started !== 'ok') return started;
     board.reset(`seed ${seed}`);
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.remove('online');
@@ -185,7 +215,7 @@ async function main(): Promise<void> {
   let waitToken = 0;
   const enterMatch = async (code: string): Promise<void> => {
     board.reset(`code ${code}`);
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     applySpeed();
     heardSeq = -1; wasMyMove = false; heardTurn = '';
     document.body.classList.add('online');
@@ -247,7 +277,7 @@ async function main(): Promise<void> {
     playing = false;
     sounds.inMatch = false;
     document.body.classList.remove('playing');
-    rolls.reset(); errors.reset();
+    rolls.reset(); errors.reset(); clearHold();
     menu.show(back);
   };
   // The corner icons, connection icon, unit card, Menu, key sheet and scenario card.
@@ -265,6 +295,7 @@ async function main(): Promise<void> {
     board.animator.finish();
     rolls.flush();
     sounds.stop();
+    if (holdEnd) watchDiceThenShow(true);
   });
   // A soft click for every button (when sound is on).
   document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest?.('button')) sounds.play('Click'); });
@@ -330,7 +361,11 @@ async function main(): Promise<void> {
     try { wakeLock = await (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock?.request('screen') ?? null; } catch { wakeLock = null; }
     while (autoBox.checked) {
       if (!playing || online || !view) { await pause(500); continue; }
-      if (view.ended) { await pause(4000); if (autoBox.checked && view.ended) await act({ a: 'new' }); continue; }
+      if (view.ended) {
+        const end = document.getElementById('end');
+        if (end && getComputedStyle(end).display === 'none') { await pause(120); continue; }
+        await pause(4000); if (autoBox.checked && view.ended) await act({ a: 'new' }); continue;
+      }
       if (board.animator.busy) { await pause(120); continue; }
       const step = queue.then(async () => {
         if (!autoBox.checked || online || view.ended) return;
