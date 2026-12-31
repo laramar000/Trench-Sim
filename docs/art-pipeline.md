@@ -421,6 +421,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   ribbed thorax, a gnat's belly full of blood growing out of its back. The seat colour is the cloak and the ruff. No body is in it; it is one of `COURT`'s kind (`ct_` shapes,
   each plate naming its bone). Rust, ribs and the helm's holes are large, and it has no small pocks or stripes (they read as pattern), and it has its own scale in `psx_textures.py`. Its Polearm and Sword/Axe are its own
   (`weapons_cult_plague_knight.py`, `make_weapons.py plague-knight`, `own` in `READY`); the Cult's other weapons are `weapons/cult.glb` (`weapons_cult.py`).
+- The Plague Hound (2026-12-30, class F, 30 x 60 mm, about 38,000 triangles, drawn 1.12"; approved 2026-12-31) is `figures_cult_plague_hound.py`, on the
+  owner's references, cues only: a starved, eyeless hound, its hide eaten into holes, a sac of blood in a net of sinew under the loins. Ours: a dog's pale
+  skull with torn ears and open jaws, the ringed lance for a tongue, bare ribs and loin bones, a leper's bell, a broad studded collar
+  with a narrow torn pennon on either side (the seat colour; nothing on its back or rump: the owner, 2026-12-31, "Why does a hound need pants").
+  It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
+  rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last five in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

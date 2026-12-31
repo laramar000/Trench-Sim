@@ -65,6 +65,7 @@
     "unit:Mamluk Faris (Pistol and Sword/Axe)": { "file": "units/mamluk-faris.glb", "height": 1.36 },
     "unit:Corpse Guard": { "file": "units/corpse-guard.glb", "height": 1.41 },
     "unit:Plague Knight": { "file": "units/plague-knight.glb", "height": 1.38 },
+    "unit:Plague Hound": { "file": "units/plague-hound.glb", "height": 1.12 },
     "unit:Captain": { "file": "units/lieutenant.glb", "height": 1.32 },
     "unit:Soldier": { "file": "units/rifleman.glb", "height": 1.19 },
     "unit:Raider": { "file": "units/skirmisher.glb", "height": 1.07 },

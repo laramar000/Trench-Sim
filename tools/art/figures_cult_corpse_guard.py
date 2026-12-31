@@ -254,5 +254,5 @@ def corpse_guard():
     module("Body")
 
 
-FIG_CULT = {"corpse-guard": corpse_guard}
+FIG_CULT = {**globals().get("FIG_CULT", {}), "corpse-guard": corpse_guard}   # (another file may have made it first)
 RAGDOLL.update(FIG_CULT)

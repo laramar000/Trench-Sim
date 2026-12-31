@@ -67,6 +67,8 @@ export interface Carriage {
   bulk?: number;
   /** What it lets go of comes to lie along its side, one thing on each, and never under it (long weapons and a wide coat). */
   lays?: boolean;
+  /** A lean dog: its back works as it goes, it runs in bounds, and it springs to strike with what is in its jaws. */
+  hound?: boolean;
   /** Its gun is a cannon: it does not lift it to its face to look it over (clips/stand.ts). */
   cannon?: boolean;
   /** Claws and gauntlets are part of the arm, not held. */
@@ -167,6 +169,7 @@ const FIGURES: Record<string, Entry> = {
   // The Cult
   'corpse-guard': { body: 'heavy', hold: 'none', style: 'cult' },
   'plague-knight': { body: 'soldier', hold: 'none', style: 'cult', also: { stride: 0.95, pack: 0.1 } },
+  'plague-hound': { body: 'beast', hold: 'none', style: 'cult', also: { fling: 'hurl', blow: 'claw', low: true, hound: true } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },

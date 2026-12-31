@@ -105,7 +105,7 @@ export class Mover {
     const b = this.b, k = b.stride ?? 1, fours = b.gait === 'fours', L = this.build.leg, rest = [this.soles[0].ankle.clone(), this.soles[1].ankle.clone()];
     const under = rest.map((a, i) => { const hip = this.R(i === 0 ? J.HipL : J.HipR); return fours ? a.clone() : V(a.x + (hip.x - a.x) * 0.5, 0, hip.z - 0.02 * L); });
     if (fours) { const mid = (rest[0].z + rest[1].z) / 2; under.forEach((u) => { u.z = mid; }); for (const j of [J.HandL, J.HandR]) { const h = this.R(j); rest.push(h); under.push(V(h.x, 0, (this.R(J.HandL).z + this.R(J.HandR).z) / 2)); } }
-    return { floats: this.floats, kneels: Math.min(this.R(J.KneeL).y, this.R(J.KneeR).y) < L * 0.3, rest, under, hold: L * (0.74 + 0.08 * run) * (b.ape ? 0.88 : fours ? 0.7 : Math.pow(k, 0.5)), lift: L * (0.16 + 0.26 * run) * (b.ape ? 1.35 : 1) * Math.pow(k, b.stout ? 0.3 : 1.3), heel: (48 + 28 * run) * Math.sqrt(k) * (b.stout ? 0.45 : 1), toe: b.stout ? 5 : 13 };   // (plate treads flat: the whole boot is picked up and set down)
+    return { floats: this.floats, kneels: Math.min(this.R(J.KneeL).y, this.R(J.KneeR).y) < L * 0.3, rest, under, hold: L * (0.74 + 0.08 * run) * (b.ape ? 0.88 : fours ? 0.7 : Math.pow(k, 0.5)), lift: L * (0.16 + 0.26 * run) * (b.ape ? 1.35 : 1) * Math.pow(k, b.stout ? 0.3 : 1.3), heel: (48 + 28 * run) * Math.sqrt(k) * (b.stout ? 0.45 : 1), toe: b.stout || b.hound ? 5 : 13 };   // (plate treads flat: the whole boot is picked up and set down)
   }
   get floats(): boolean { return this.b.gait === 'float'; }
 
