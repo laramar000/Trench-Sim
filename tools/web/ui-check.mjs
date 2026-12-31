@@ -237,6 +237,24 @@ try {
   const before = await cam();
   await page.evaluate(() => { for (let i = 0; i < 3; i++) window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); });
   const panned = await cam();
+  // A model that acts is brought under the camera, even after the player has panned away.
+  const followed = await page.evaluate(async () => {
+    const t = window.trenches;
+    t.board.pan(10, 0);
+    const away = t.board.looking();
+    let look = away, near = null;
+    for (let i = 0; i < 16 && Math.hypot(look.x - away.x, look.y - away.y) < 1; i++) {
+      await t.host.GameBot(1);
+      await t.act({ a: 'hover', x: 1, y: 1 });
+      const t0 = performance.now();
+      while (t.board.animator.moving && performance.now() - t0 < 8000) await new Promise((r) => setTimeout(r, 50));
+      await new Promise((r) => setTimeout(r, 80));
+      look = t.board.looking();
+    }
+    near = t.view.scene.models.map((m) => ({ id: m.id, d: Math.hypot(m.x - look.x, m.y - look.y), active: m.active })).sort((a, b) => a.d - b.d)[0];
+    return { away, look, near, moved: Math.hypot(look.x - away.x, look.y - away.y) };
+  });
+  check('an action brings the camera to the model that acted', followed.moved > 1 && !!followed.near && followed.near.d < 2.5, JSON.stringify(followed));
   check('the arrow keys pan the view', Math.hypot(panned.tx - before.tx, panned.tz - before.tz) > 3 && Math.abs(panned.d - before.d) < 0.01, JSON.stringify([before, panned]));
   const spot = await page.evaluate(async () => {
     const t = window.trenches; const onScreen = (x) => { const q = t.board.project(x.x, x.standing, x.y); return q && q.x > 80 && q.x < innerWidth - 80 && q.y > 100 && q.y < innerHeight - 100; };
