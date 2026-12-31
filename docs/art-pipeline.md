@@ -408,7 +408,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   bound to the flesh under it (`RIG_SKIN` names `Accent` too). The head is the palest part and the growth darker, so that the head is seen from above.
   He lurches as he walks (`lurch` in `profile.ts`, used in `walk.ts`; nobody else has it).
   He has no weapon in the lists, so no line in `loadout.ts`: he claws. One figure for all of them: the page has no variants.
-- The Corpse Guard (2026-12-30, class B, 32 mm, about 33,000 triangles, drawn 1.41"; not yet approved) is `figures_cult_corpse_guard.py`, the Cult's
+- The Corpse Guard (2026-12-30, class B, 32 mm, about 33,000 triangles, drawn 1.41"; approved 2026-12-31) is `figures_cult_corpse_guard.py`, the Cult's
   first own figure. Its flesh is a `Field` as the Lion's; the legs, waist and left arm are bronze gone green, laid over joints set in the file, each
   plate on one bone. The brass helm is the brightest thing on it and the armour's rims are duller, so that the head is found first from above; the
   worm on its right shoulder is the second thing seen. Its hands are empty: the Cult's weapons (`weapons_cult.py`, `make_weapons.py cult`,
@@ -427,7 +427,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   with a narrow torn pennon on either side (the seat colour; nothing on its back or rump: the owner, 2026-12-31, "Why does a hound need pants").
   It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
   rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
-- The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last five in files of their own); the first file also holds builders for figures not yet
+- The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Mamluk Faris, the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last six in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
 

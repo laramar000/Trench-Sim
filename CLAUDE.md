@@ -158,7 +158,7 @@ private to the owner and never goes in this repo. Faction display names: The Pri
 Heretics, The Cult, The Court. No copied rule text, price tables or catalogues beyond what the data files need; no paid
 expansions; a fan companion app is a cross-check only.
 
-## Current state (2026-12-26)
+## Current state (2026-12-31)
 
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
 - Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
@@ -175,8 +175,7 @@ expansions; a fan companion app is a cross-check only.
   and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
   back to the old one") and the Sapper (the owner: start the Sultanate's figures without asking again).
   Approved 2026-12-30: Brazen Bull, Alchemical Lion, Assassin, Alchemist, Combat Biologist and the Plague Thrall.
-  Still to approve or build: the Mamluk Faris and Biologist,
-  and the Cult's Corpse Guard with the Cult's own weapons (`weapons/cult.glb`).
+  Approved 2026-12-31: Mamluk Faris, and the Cult's Corpse Guard (with the Cult's own weapons), Plague Knight and Plague Hound.
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures on every figure and weapon (the owner, 2026-12-25: "Do level A"; textures only, meshes unchanged):
   `tools/art/psx_textures.py`. Run it after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
@@ -190,9 +189,9 @@ expansions; a fan companion app is a cross-check only.
   step (bot thinking on the page seems the likely cause; not confirmed). Also seen before split movement.
 - Weapons: every model is drawn with what it carries (`docs/art-pipeline.md`, "Weapons"). A drawn weapon changes in one frame (the owner
   accepts that); carried ones show in holsters, loops and on straps. Units with no figure show no weapon, and the weapons only they can have
-  are not modelled (the Court's and the Sultanate's are).
+  are not modelled (the Court's, the Sultanate's and the Cult's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
-- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: most of the Cult, the Mamluk Faris, the Sultanate's other unbuilt ones, and some mercenaries.
+- Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: the Cult's Bloated Lord, Fly Herald and Amalgam, and some mercenaries.
 - Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
