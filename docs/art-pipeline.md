@@ -415,6 +415,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   `weapons/cult.glb`) are pale iron with a ground white edge, green bronze and gilt, to be told apart at the table.
   The owner had it made bulkier (2026-12-30): about a quarter broader and deeper in the trunk, limbs and armour, on the same height, head and base.
   It holds its shield out to its left (`boards` in `web/src/anim/loadout.ts`), so that its chest and helm show; a dropped shield lies beside the body (`drop.ts`).
+- The Cult's Plague Knight (2026-12-30, class B, 32 mm, 29,858 triangles, drawn 1.38"; approved 2026-12-31) is `figures_cult_plague_knight.py`,
+  on the owner's references, cues only: a tall thin knight in corroded lamed plate whose round rusted helm is punched with holes and ends in a long barbed needle (the owner's picture, 2026-12-30, in place of a gnat's head), hooked elbows, a halved cloak, a strip of vellum.
+  Ours: the cloak two ragged wings, the shoulder plates wing cases, the breast a
+  ribbed thorax, a gnat's belly full of blood growing out of its back. The seat colour is the cloak and the ruff. No body is in it; it is one of `COURT`'s kind (`ct_` shapes,
+  each plate naming its bone). Rust, ribs and the helm's holes are large, and it has no small pocks or stripes (they read as pattern), and it has its own scale in `psx_textures.py`. Its Polearm and Sword/Axe are its own
+  (`weapons_cult_plague_knight.py`, `make_weapons.py plague-knight`, `own` in `READY`); the Cult's other weapons are `weapons/cult.glb` (`weapons_cult.py`).
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last five in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

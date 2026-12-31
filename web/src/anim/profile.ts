@@ -166,6 +166,7 @@ const FIGURES: Record<string, Entry> = {
   'mamluk-faris': { body: 'soldier', hold: 'none', style: 'sultanate', also: { stride: 0.85, bulk: 0.08, lays: true } },
   // The Cult
   'corpse-guard': { body: 'heavy', hold: 'none', style: 'cult' },
+  'plague-knight': { body: 'soldier', hold: 'none', style: 'cult', also: { stride: 0.95, pack: 0.1 } },
   // The practice warbands
   rifleman: { body: 'soldier', hold: 'rifle', style: 'none' },
   skirmisher: { body: 'soldier', hold: 'rifle', style: 'none' },
