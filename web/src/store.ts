@@ -27,6 +27,14 @@ export function deleteRoster(name: string): void {
   write('trenches.rosters', JSON.stringify(all));
 }
 
+// The roster open in the builder, kept after every change so closing the page does not drop it.
+export function rosterDraft(): string | null { return read('trenches.rosterDraft'); }
+export function saveRosterDraft(text: string): void { write('trenches.rosterDraft', text); }
+export function clearRosterDraft(): void {
+  memory.delete('trenches.rosterDraft');
+  try { localStorage.removeItem('trenches.rosterDraft'); } catch { /* nothing kept */ }
+}
+
 // Who the match is against: the computer, someone at this screen, or someone online.
 export type Against = 'computer' | 'screen' | 'online';
 export interface PlayChoices { scenario: string; map: string; one: string; two: string; against: Against; ducats: number; glory: boolean }

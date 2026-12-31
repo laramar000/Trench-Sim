@@ -24,7 +24,11 @@ export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): s
     <select data-field="budget" aria-label="Point limit">${sizes}</select>
     <label class="glory"><input type="checkbox" data-field="glory" ${r.gloryOn ? 'checked' : ''}> Glory</label>
     <div class="budget ${r.check.length ? 'over' : ''}"><span data-id="total">${esc(r.total.replace(/ · legal$/, ''))}</span><i><b style="width:${spent}%"></b></i></div>
-    <button data-do="save" class="primary">Save</button></header>`;
+    <button data-do="save" class="primary">Save</button>
+    <button data-do="export">Export</button>
+    <button data-do="import">Import</button>
+    <input data-import="roster" type="file" accept=".json,application/json" hidden>
+    <button data-do="clear" class="danger">Clear roster</button></header>`;
 
   // Mercenaries are hired with Glory and are not the list's own units, so they stand apart, after them.
   const hired = (mercenary: boolean) => r.entries.filter((e) => e.mercenary === mercenary).map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');
