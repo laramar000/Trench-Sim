@@ -77,6 +77,25 @@ public class CampaignTests
     }
 
     [Fact]
+    public void ATwelveMatchCampaignGrowsFromSevenHundredDucatsAndTenModels()
+    {
+        var c = Start(12);
+        Assert.Equal((700, 10), (c.Threshold(c.State.Sides[0]), c.Strength));
+        for (var played = 1; played < 12; played++)
+        {
+            Assert.NotNull(c.BeginMatch());
+            Assert.Null(c.Report(c.State.Ticket, Result(0)));
+            ToCamp(c);
+            Assert.Equal((700 + 100 * played, Math.Min(22, 10 + played)), (c.Threshold(c.State.Sides[0]), c.Strength));
+        }
+        Assert.Equal((1800, 21), (c.Threshold(c.State.Sides[0]), c.Strength));
+        Assert.NotNull(c.BeginMatch());
+        Assert.Null(c.Report(c.State.Ticket, Result(0)));
+        Assert.True(c.Over);
+        Assert.Equal((1800, 21), (c.Threshold(c.State.Sides[0]), c.Strength));
+    }
+
+    [Fact]
     public void ElitesWhoFoughtGainExperienceAndADeedDoublesIt()
     {
         var c = Fought(Result(-1, deeds: [new CampaignDeed(0, 0, "Sniper")]));

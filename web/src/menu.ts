@@ -68,6 +68,7 @@ export class Menu {
 
   // The last map drawn from above, so a redraw does not ask for it again.
   private seen: { scenario: string; map: string; view: MapPreview | null } | null = null;
+  private generating = false;
 
   // Set by the page: leaves the online match being waited for.
   cancelOnline: (() => void) | null = null;
@@ -187,25 +188,32 @@ export class Menu {
   private mapField(scenario: MenuInfo['scenarios'][number], waiting: boolean): string {
     const choices = playChoices();
     const own = scenario.maps.some((m) => m.id === choices.map);
-    if (this.seen?.scenario !== scenario.id || this.seen.map !== choices.map) this.seen = { scenario: scenario.id, map: choices.map, view: mapPreview(this.host, scenario.id, choices.map) };
-    if (choices.map && !this.seen.view) {
+    if (!this.generating && (this.seen?.scenario !== scenario.id || this.seen.map !== choices.map)) this.seen = { scenario: scenario.id, map: choices.map, view: mapPreview(this.host, scenario.id, choices.map) };
+    if (!this.generating && choices.map && !this.seen?.view) {
       choices.map = '';
       savePlayChoices(choices);
       this.seen = { scenario: scenario.id, map: '', view: mapPreview(this.host, scenario.id, '') };
     }
     const random = choices.map !== '' && !own;
-    const view = this.seen.view;
-    const table = view ? mapSvg(view, choices.map) : '';
-    return `<div class="field"><label>Map</label><select data-field="map" ${waiting ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
+    const view = this.seen?.view ?? null;
+    const table = view ? mapSvg(view, this.seen!.map) : '';
+    const wait = this.generating ? '<p class="generating" data-id="generating">Generating…</p>' : '';
+    return `<div class="field"><label>Map</label><select data-field="map" ${waiting || this.generating ? 'disabled' : ''}><option value="">${esc(this.info.defaultMap)}</option>` +
       scenario.maps.map((m) => `<option value="${esc(m.id)}" ${choices.map === m.id ? 'selected' : ''}>${esc(m.name)}</option>`).join('') +
-      (random ? `<option value="${esc(choices.map)}" selected>${esc(view!.name)}</option>` : '') + `</select></div>
-      <div class="map">${table}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', '', !waiting)}</div>`;
+      (random ? `<option value="${esc(choices.map)}" selected>${esc(view?.name ?? choices.map)}</option>` : '') + `</select></div>
+      <div class="map">${table}${wait}${Menu.b(random ? 'Roll again' : 'Random battlefield', 'random-map', '', '', !waiting && !this.generating)}</div>`;
   }
 
-  private rollMap(): void {
+  private async rollMap(): Promise<void> {
+    if (this.generating) return;
+    this.generating = true;
+    this.draw();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const choices = playChoices();
     choices.map = this.host.RandomMap(this.scenario().id);
     savePlayChoices(choices);
+    this.generating = false;
+    this.draw();
   }
 
   private play(): string {
@@ -396,7 +404,7 @@ export class Menu {
       case 'go-settings': this.go('settings'); break;
       case 'go-developer': this.go('developer'); break;
       case 'dev-start': void this.startScenario(id); break;
-      case 'random-map': this.rollMap(); this.draw(); break;
+      case 'random-map': void this.rollMap(); break;
       case 'start': case 'start-computer': void this.begin(what === 'start-computer'); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
@@ -447,7 +455,12 @@ export class Menu {
       const wanted = field === 'size' ? sizedId(gameOf(was.id), el.value) : sizedId(el.value, sizeOf(was.id));
       choices.scenario = this.info.scenarios.some((s) => s.id === wanted) ? wanted : el.value;
       // A new size is the same table; another game needs another map.
-      if (field === 'game') choices.map = random ? this.host.RandomMap(choices.scenario) : '';
+      if (field === 'game' && random) {
+        savePlayChoices(choices);
+        void this.rollMap();
+        return;
+      }
+      if (field === 'game') choices.map = '';
     }
     else if (field === 'map') choices.map = el.value;
     else if (field === 'one' || field === 'two') { choices[field] = el.value; if (el.value) this.checkRoster(el.value); }
