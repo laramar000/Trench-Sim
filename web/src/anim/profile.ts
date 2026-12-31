@@ -151,6 +151,7 @@ const FIGURES: Record<string, Entry> = {
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
   'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 1, lurch: true, bulk: 0.1 } },   // (no weapon ever: it claws)
+  'bloated-lord': { body: 'robed', hold: 'claws', style: 'cult', also: { fling: 'hurl', stride: 0.8, stout: true, stoop: 16, bulk: 0.12 } },
   'fly-herald': { body: 'floating', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stings: [0.69, 0.56], pack: 0.2 } },   // (a gun or nothing in its hands; it fights with its mouth)
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },

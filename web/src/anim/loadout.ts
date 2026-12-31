@@ -65,6 +65,7 @@ const READY: Record<string, Ready> = {
   'units/night-commando.glb': {}, 'units/bombard-witch.glb': {}, 'units/scripture-guardian.glb': { girdle: true, small: 1.6, keeps: (part, c) => /Chest/.test(part) && c.z > 0.2 && c.y > 0.55, drops: (part, c) => (/Chest/.test(part) && c.z > 0.2 && c.y > 0.55) || (/Accent/.test(part) && c.z > 0.2) }, 'units/barbed-wire-banshee.glb': { girdle: true, small: 1.4, drops: (part) => /Accent/.test(part) },
   // The Cult
   'units/corpse-guard.glb': { boards: { at: [0.5, -0.62, 0.26], way: [0.8, 0, 0.6] }, big: 1.2, small: 1.3, usual: ['plague-blade', 'plague-shield'] },
+  'units/bloated-lord.glb': { boards: { at: [0.62, -0.6, 0.2], way: [0.85, 0, 0.5] }, big: 1.45, small: 1.9, strong: true },
   'units/plague-knight.glb': { big: 1.12, small: 1.4, usual: ['polearm'], stances: { polearm: { chest: [3, -12, 0], head: [2, 12, 0], hand: [null, { at: [0.30, -0.52, 0.50], way: [0.62, 0.74, 0.10] }] } }, own: { polearm: 'stinger-glaive', 'sword-axe': 'stinger-sword' } },
   // The Court
   'units/hell-knight.glb': { big: 1.15, small: 1.6, strong: true }, 'units/praetor.glb': { big: 1.15, small: 1.4, strong: true, own: { 'sword-axe': 'barbed-sword' }, palm: /Flame/, cups: { at: [0.51, -0.37, 0.42], way: [0, 0, 1], still: true }, raises: { at: [0.74, 0.11, 0.3], way: [0.16, 1, 0.1], still: true } }, 'units/sorcerer.glb': { big: 1.05, small: 1.3, girth: 0.62, keeps: (part) => /Weapon2/.test(part) }, 'units/shadow-hunter.glb': { grown: 'bow-of-lethe', stances: { bow: { chest: [0, 0, 0], head: [0, 0, 0] } } },
