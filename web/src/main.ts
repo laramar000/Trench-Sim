@@ -178,8 +178,13 @@ async function main(): Promise<void> {
     await render(parseView(host.PlayView()));
     return null;
   };
-  // Full plays everything twice as slowly as the engine plans it, so each step can be followed; Fast is the plan as it stands.
-  const applySpeed = (): void => { host.GameSpeed(speedChoice.value); board.animator.timeScale = speedChoice.value === 'full' ? 2 : 1; board.animator.idle = speedChoice.value === 'full' && !matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  // Full plays the engine's Full plan about 30% slower than the old default; Fast is that old default; Off is unchanged.
+  const applySpeed = (): void => {
+    const choice = speedChoice.value;
+    host.GameSpeed(choice === 'off' ? 'off' : 'full');
+    board.animator.timeScale = choice === 'full' ? 2.6 : choice === 'fast' ? 2 : 1;
+    board.animator.idle = choice !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
   // ---- online (P8): one seat on a hosted server ----
   let online = false;
   let waitToken = 0;
