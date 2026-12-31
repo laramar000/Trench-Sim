@@ -27,6 +27,7 @@ button:hover:not(:disabled) { filter: brightness(1.25); color: #fff6dc; }
 button:disabled { opacity: 0.42; cursor: default; }
 button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible, summary:focus-visible { outline: 3px solid #d9b765; outline-offset: 1px; }
 button.primary, button.confirm, button.on { border-image-source: url(./img/red.webp); }
+button.danger { border-image-source: url(./img/red.webp); color: #ffd2c8; }
 button.endactivation { border-image-source: url(./img/bone.webp); color: var(--ink); } button.endactivation:hover:not(:disabled) { color: #000; filter: brightness(1.08); }
 button.cancel { color: #eaa08e; }
 .ink { display: inline-block; padding: 5px 11px 6px; border-image: url(./img/ink.webp) 18 fill / 7px / 1px stretch; white-space: nowrap; }

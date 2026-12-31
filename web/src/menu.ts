@@ -9,7 +9,7 @@ import titleLongPhone from './skin/img/title-long-phone.webp';
 import titleWide from './skin/img/title-wide.webp';
 import titleWidePhone from './skin/img/title-wide-phone.webp';
 import { mapPreview, menuInfo, parseRoster, type Host } from './host';
-import { deleteRoster, forgetSeat, onlineChoices, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, savedRosters, saveRoster, type Against } from './store';
+import { clearRosterDraft, deleteRoster, forgetSeat, onlineChoices, rosterDraft, savedSeat, playChoices, saveOnlineChoices, savePlayChoices, saveRosterDraft, savedRosters, saveRoster, type Against } from './store';
 import { peerPaste, peerRole, takeReply } from './peer/session';
 import { forgetPeer } from './peer/store';
 import type { MapPreview, MenuInfo, RosterView } from './types';
@@ -86,6 +86,23 @@ export class Menu {
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('change', (e) => this.change(e));
     this.root.addEventListener('input', (e) => this.input(e));
+    const draft = rosterDraft();
+    if (draft) this.host.RosterAct(JSON.stringify({ a: 'load', text: draft }));
+    window.addEventListener('beforeunload', (e) => {
+      if (!this.rosterUnsaved()) return;
+      e.preventDefault();
+      e.returnValue = 'Your roster will be deleted.';
+    });
+  }
+
+  private keepDraft(): void { saveRosterDraft(this.host.RosterText()); }
+
+  // A roster with models, or a name other than the builder's first name, that is not the saved copy of that name.
+  private rosterUnsaved(): boolean {
+    const view = parseRoster(this.host.RosterView());
+    const name = view.name.trim();
+    if (view.models.length === 0 && (name === '' || name === 'New warband')) return false;
+    return !name || savedRosters()[name] !== this.host.RosterText();
   }
 
   show(screen: Screen = 'home'): void {
@@ -368,6 +385,7 @@ export class Menu {
 
   private act(action: Record<string, unknown>): void {
     this.roster = parseRoster(this.host.RosterAct(JSON.stringify(action)));
+    this.keepDraft();
     this.draw();
   }
 
@@ -413,15 +431,20 @@ export class Menu {
         const name = r.name.trim();
         if (!name) { this.rosterNote = 'Give the warband a name first.'; this.draw(); break; }
         saveRoster(name, this.host.RosterText());
+        this.keepDraft();
         this.verdicts.delete(name);
         this.rosterNote = `Saved as ${name}.`;
         this.draw();
         break;
       }
+      case 'clear': this.rosterNote = ''; this.act({ a: 'clear' }); clearRosterDraft(); this.keepDraft(); break;
+      case 'export': this.exportRoster(); break;
+      case 'import': (this.root.querySelector('[data-import=roster]') as HTMLInputElement | null)?.click(); break;
       case 'load': {
         const name = el.dataset.name!;
         const text = savedRosters()[name];
         this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
+        this.keepDraft();
         this.rosterNote = this.roster.message ?? '';
         this.draw();
         break;
@@ -433,6 +456,7 @@ export class Menu {
   private change(e: Event): void {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     if (el instanceof HTMLInputElement && el.dataset.do === 'upgrade') { this.rosterNote = ''; this.act({ a: 'upgrade', id: el.dataset.id }); return; }
+    if (el instanceof HTMLInputElement && el.dataset.import === 'roster' && el.files?.[0]) { void this.importRoster(el.files[0]); el.value = ''; return; }
     const field = el.dataset.field;
     if (!field) return;
     if (this.screen === 'roster') {
@@ -480,7 +504,25 @@ export class Menu {
     if (this.screen === 'play' && el.dataset.field === 'paste') { this.pasteDraft = el.value; return; }
     if (this.screen === 'roster' && el.dataset.field === 'name') {
       this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'name', text: el.value })));
+      this.keepDraft();
     }
+  }
+
+  private exportRoster(): void {
+    const name = (this.roster?.name ?? '').trim() || 'warband';
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([this.host.RosterText()], { type: 'application/json' }));
+    link.download = `${name.replace(/[^\p{L}\p{N} _-]/gu, '_')}.roster.json`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+
+  private async importRoster(file: File): Promise<void> {
+    const text = await file.text();
+    this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
+    this.keepDraft();
+    this.rosterNote = this.roster.message ?? '';
+    this.draw();
   }
 
   private async startScenario(scenario: string): Promise<void> {
