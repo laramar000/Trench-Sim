@@ -252,7 +252,7 @@ public static class UnitPanel
         ArgumentNullException.ThrowIfNull(objective);
         return
         [
-            objective.Controller is { } seat ? $"Controlled now: {Words.Seat(seat)} [{Words.SeatLetter(seat)}] (if scored now)" : "Controlled now: nobody (if scored now)",
+            objective.Controller is { } seat ? $"Controlled now: {Words.Seat(seat)} (if scored now)" : "Controlled now: nobody (if scored now)",
             $"{Rules.Core.Objectives.PointsPerObjective} VP to its controller at the end of each turn",
             lastScoring is null ? "Not scored yet" : $"Last scoring: {lastScoring}",
         ];
@@ -269,7 +269,7 @@ public static class UnitPanel
         var infection = state.FindModel(unit.Id)?.InfectionMarkers ?? 0;
         var blessing = state.FindModel(unit.Id)?.BlessingMarkers ?? 0;
         var sin = state.FindModel(unit.Id)?.SinMarkers ?? 0;
-        return $"{Words.Seat(unit.Seat)} [{unit.SeatLetter}]{(unit.Yours ? " (yours)" : "")} · {(unit.Status == ModelStatus.Down ? $"{ModelShape.DownMark} " : "")}{Words.Status(unit.Status)}" +
+        return $"{Words.Seat(unit.Seat)}{(unit.Yours ? " (yours)" : "")} · {(unit.Status == ModelStatus.Down ? $"{ModelShape.DownMark} " : "")}{Words.Status(unit.Status)}" +
             (markers > 0 ? $" · {ModelShape.MarkerMark}{markers} Blood Marker{(markers == 1 ? "" : "s")}" : "") +
             (infection > 0 ? $" · {infection} Infection Marker{(infection == 1 ? "" : "s")} (+1 each activation)" : "") +
             (blessing > 0 ? $" · {blessing} Blessing Marker{(blessing == 1 ? "" : "s")}" : "") +

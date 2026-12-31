@@ -11,11 +11,11 @@ await withPages(process.argv[2], 5196, async (browser, base) => {
   await a.page.selectOption('[data-field=game]', 'melee');
   await a.page.click('[data-do=host-paste]');
   const offer = await text(a);
-  await b.page.fill('[data-field=paste]', offer.slice(0, 200));
-  await b.page.click('[data-do=join-paste]');
+  await b.page.fill('[data-field=code]', offer.slice(0, 200));
+  await b.page.click('[data-do=join]');
   check('half a text is refused in words', /whole text/.test(await b.note()), await b.note(100));
-  await b.page.fill('[data-field=paste]', offer);
-  await b.page.click('[data-do=join-paste]');
+  await b.page.fill('[data-field=code]', offer);
+  await b.page.click('[data-do=join]');
   const answer = await text(b);
   check('the guest has a reply to send back', answer !== offer);
   await a.page.fill('[data-field=paste]', offer);

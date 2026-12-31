@@ -82,7 +82,7 @@ public class PointingTests
             {
                 var lines = UnitPanel.PointingAt(state, interaction, unit, other);
                 Assert.Equal(UnitPanelView.PointingPrefix + UnitPanel.Heading(other), lines[0]);
-                Assert.StartsWith($"{Words.Seat(other.Seat)} [{other.SeatLetter}]", lines[1], StringComparison.Ordinal);
+                Assert.StartsWith($"{Words.Seat(other.Seat)}{(other.Yours ? " (yours)" : "")} · ", lines[1], StringComparison.Ordinal);
                 Assert.Contains(Words.Status(other.Status), lines[1], StringComparison.Ordinal);
                 var markers = state.FindModel(other.Id)!.BloodMarkers;
                 Assert.Equal(markers > 0, lines[1].Contains("Blood Marker", StringComparison.Ordinal));

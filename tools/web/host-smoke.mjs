@@ -74,6 +74,6 @@ check('adding a model selects it and offers kit', roster.models.length === 1 && 
 const rosterText = H.RosterText();
 check('the roster is a file text a match can check', H.RosterCheck(rosterText, 'Test', 0, 0).split('\t')[0] === 'ok' || H.RosterCheck(rosterText, 'Test', 0, 0).split('\t')[0] === 'no');
 check('a roster hot-seat match starts from two texts', (await H.GameStartWith('ranged', 1, '', rosterText, rosterText, false, 700, 0)) === 'ok');
-check('a roster the server refuses is said in words', (await H.GameStartWith('ranged', 1, '', '{}', '{}', false, 700, 0)).startsWith("Seat One's roster"));
+check('a roster the server refuses is said in words', (await H.GameStartWith('ranged', 1, '', '{}', '{}', false, 700, 0)).startsWith("Seat A's roster"));
 console.log(failures === 0 ? 'host smoke: PASS' : `host smoke: ${failures} FAIL`);
 process.exit(failures === 0 ? 0 : 1);

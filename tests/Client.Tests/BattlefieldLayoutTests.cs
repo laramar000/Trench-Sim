@@ -29,7 +29,7 @@ public class BattlefieldLayoutTests
                     var pieces = new[] { left, status, centre }.Where(p => p.Length > 0).SelectMany(p => p.Split(" · ")).Order(StringComparer.Ordinal);
                     Assert.Equal(whole.Split(" · ").Order(StringComparer.Ordinal), pieces);
                     // The seat, turn and phase on the left; the prompt and a waiting command on the status line (stage U2).
-                    Assert.StartsWith(seat is { } s ? $"[{Words.SeatLetter(s)}] " : "WATCHING", left, StringComparison.Ordinal);
+                    Assert.StartsWith(seat is { } s ? $"SEAT {Words.SeatLetter(s)}" : "WATCHING", left, StringComparison.Ordinal);
                     Assert.Contains(view.Phase, left.Split(" · "));
                     Assert.Contains("a prompt", status.Split(" · "));
                     Assert.Equal(waiting, status.EndsWith(TopHud.Waiting, StringComparison.Ordinal));

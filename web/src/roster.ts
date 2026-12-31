@@ -5,8 +5,10 @@ import type { RosterView } from './types';
 // The rules stay in the engine.
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const short = (cost: string): string => cost.replace(/ ducats$/, '');
+// Rulebook page numbers say nothing the player can use.
+const noPage = (s: string): string => s.replace(/\s*\((?:(?:core rulebook|core rules|Warbands) )?pp?\. [\d, -]+\)|, (?:(?:core rulebook|Warbands) )?pp?\. [\d, -]+(?=\))/g, '');
 
-export interface RosterScreenState { view: RosterView; saved: string[]; note: string; open: Set<string>; wipe: boolean }
+export interface RosterScreenState { view: RosterView; saved: string[]; note: string; open: Set<string>; wipe: string }
 
 // The kit sections, in the order they are listed. A category not named here goes under Special.
 export const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
@@ -29,7 +31,7 @@ export function rosterHtml({ view: r, saved, note, open, wipe }: RosterScreenSta
     <button data-do="import">Import</button>
     <input data-import="roster" type="file" accept=".json,application/json" hidden>
     <button data-do="clear" class="danger">Clear roster</button>
-    ${wipe ? '<div role="alert"><button data-do="wipe" class="confirm">Clear the warband</button> <button data-do="wipe-no">Keep it</button></div>' : ''}</header>`;
+    ${wipe ? `<div role="alert"><button data-do="wipe" class="confirm">${wipe}</button> <button data-do="wipe-no">Keep it</button></div>` : ''}</header>`;
 
   // Mercenaries are hired with Glory and are not the list's own units, so they stand apart, after them.
   const hired = (mercenary: boolean) => r.entries.filter((e) => e.mercenary === mercenary).map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');
@@ -44,15 +46,15 @@ export function rosterHtml({ view: r, saved, note, open, wipe }: RosterScreenSta
     ...r.ammunition.map((a) => (a.canChange ? `<button class="line" data-do="ammo" data-index="${a.index}" title="Change the gun"><span>${esc(a.label)}</span><em>⇄</em></button>` : `<div class="line fixed"><span>${esc(a.label)}</span></div>`)),
   ];
   const kit = r.selected < 0 ? '' : (carriedLines.length ? `<div class="items">${carriedLines.join('')}</div>` : '') +
-    GROUPS.map(([title, cats]) => group(title, r.kit.filter((k) => cats.includes(k.category.toLowerCase()) || (title === 'Special' && !known.includes(k.category.toLowerCase()))).map((k) => item(k.name, k.cost, `data-do="kit" data-id="${esc(k.id)}" data-tip="${esc(k.rules)}"`, false)))).join('') +
-    group('Upgrades', r.upgrades.map((u) => `<label class="line ${u.bought ? 'on' : ''}" ${u.rules ? `data-tip="${esc(u.rules)}"` : ''}><span class="${u.rules ? 'term' : ''}"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)}</span><em>${esc(short(u.cost))}</em></label>`));
+    GROUPS.map(([title, cats]) => group(title, r.kit.filter((k) => cats.includes(k.category.toLowerCase()) || (title === 'Special' && !known.includes(k.category.toLowerCase()))).map((k) => item(k.name, k.cost, `data-do="kit" data-id="${esc(k.id)}" data-tip="${esc(noPage(k.rules))}"`, false)))).join('') +
+    group('Upgrades', r.upgrades.map((u) => `<label class="line ${u.bought ? 'on' : ''}" ${u.rules ? `data-tip="${esc(noPage(u.rules))}"` : ''}><span class="${u.rules ? 'term' : ''}"><input type="checkbox" data-do="upgrade" data-id="${esc(u.id)}" ${u.bought ? 'checked' : ''}> ${esc(u.name)}</span><em>${esc(short(u.cost))}</em></label>`));
 
   // An ability: bold and underlined; hovering it (or tapping it) says what it does.
   const abilities = (m: RosterView['models'][number]) => (m.abilities.length ? `<div class="abilities">${m.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '');
   const carried = (m: RosterView['models'][number]) => esc(m.kit.join(' · '));
   const remove = (i: number) => `<button class="x" data-do="remove" data-index="${i}" title="Remove">×</button>`;
-  const notes = `<div class="checks ${r.check.length ? 'bad' : ''}" data-id="check">${problems.map((l) => `<p>${esc(l)}</p>`).join('')}</div>
-    <p class="note" data-id="roster-note">${esc(note || r.message || '')}</p>`;
+  const notes = `<div class="checks ${r.check.length ? 'bad' : ''}" data-id="check">${problems.map((l) => `<p>${esc(noPage(l))}</p>`).join('')}</div>
+    <p class="note" data-id="roster-note">${esc(noPage(note || r.message || ''))}</p>`;
   const files = saved.length ? `<h4>Saved</h4>${saved.map((n) => `<div class="saved"><button class="line" data-do="load" data-name="${esc(n)}"><span>${esc(n)}</span></button><button class="x" data-do="delete" data-name="${esc(n)}" title="Delete">×</button></div>`).join('')}` : '';
   const rules = r.rules.length ? `<details><summary>List rules</summary>${r.rules.map((l) => `<p>${esc(l)}</p>`).join('')}</details>` : '';
 
