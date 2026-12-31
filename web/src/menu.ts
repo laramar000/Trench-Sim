@@ -104,6 +104,7 @@ export class Menu {
 
   private go(screen: Screen): void {
     this.screen = screen;
+    this.wipe = null;
     this.playNote = '';
     this.onlineNote = '';
     this.waiting = null;
@@ -366,14 +367,18 @@ export class Menu {
 
   // ---- roster builder ----
 
+  // A change of faction or list that would clear the warband, waiting for the player's word.
+  private wipe: { a: string; id: string } | null = null;
+
   private act(action: Record<string, unknown>): void {
+    this.wipe = null;
     this.roster = parseRoster(this.host.RosterAct(JSON.stringify(action)));
     this.draw();
   }
 
   private rosterScreen(): string {
     const saved = Object.keys(savedRosters()).sort((a, b) => a.localeCompare(b));
-    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, open: this.openKit });
+    return rosterHtml({ view: this.roster!, saved, note: this.rosterNote, open: this.openKit, wipe: !!this.wipe });
   }
 
   // ---- events ----
@@ -408,6 +413,8 @@ export class Menu {
       case 'start': case 'start-computer': void this.begin(what === 'start-computer'); break;
       case 'add': case 'kit': this.rosterNote = ''; this.act({ a: what, id }); break;
       case 'select': case 'remove': case 'unkit': case 'ammo': this.rosterNote = ''; this.act({ a: what, index }); break;
+      case 'wipe': if (this.wipe) this.act(this.wipe); break;
+      case 'wipe-no': this.wipe = null; this.draw(); break;
       case 'save': {
         const r = this.roster!;
         const name = r.name.trim();
@@ -421,6 +428,7 @@ export class Menu {
       case 'load': {
         const name = el.dataset.name!;
         const text = savedRosters()[name];
+        this.wipe = null;
         this.roster = parseRoster(this.host.RosterAct(JSON.stringify({ a: 'load', text })));
         this.rosterNote = this.roster.message ?? '';
         this.draw();
@@ -436,7 +444,12 @@ export class Menu {
     const field = el.dataset.field;
     if (!field) return;
     if (this.screen === 'roster') {
-      if (field === 'faction' || field === 'variant') { this.rosterNote = ''; this.act({ a: field, id: el.value }); }
+      if (field === 'faction' || field === 'variant') {
+        this.rosterNote = '';
+        const change = { a: field, id: el.value };
+        // The units of one list are not another's, so the warband goes: asked first, unless it is empty or saved as it stands.
+        if (this.roster!.models.length > 0 && savedRosters()[this.roster!.name.trim()] !== this.host.RosterText()) { this.wipe = change; this.draw(); } else this.act(change);
+      }
       return;
     }
     if (field === 'paste' || field === 'blob') return;

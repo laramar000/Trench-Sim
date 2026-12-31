@@ -113,6 +113,7 @@ try {
   await page.evaluate(() => window.trenches.host.GameBot(12));
   await page.click('#menubtn');
   await page.click('#tomenu');
+  if (await page.evaluate(() => document.body.classList.contains('playing'))) await page.click('#tomenu'); // it asks first while the match is on
   await page.waitForSelector('.cp [data-c="play"]:enabled');
   check('a match left half-way is offered again', await page.getAttribute('.cp', 'data-played') === '0');
 

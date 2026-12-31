@@ -93,7 +93,7 @@ try {
   await playing(a);
   check('the hot-seat match is on the map that was shown', await same(a, 'melee-trench-warfare', shown.map), shown.map);
   if (shots) { await a.waitForTimeout(3000); await a.screenshot({ path: path.join(shots, 'random-match.png') }); }
-  await a.evaluate(() => document.getElementById('tomenu').click());
+  await a.evaluate(() => { for (let i = 0; i < 2 && document.body.classList.contains('playing'); i++) document.getElementById('tomenu').click(); });
 
   // Online: the host rolls, both see the same table, and so does the guest after closing the page and rejoining.
   const b = await open('two');

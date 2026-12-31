@@ -65,10 +65,13 @@ export class Rolls {
   frame(): void {
     // Not over the action bar where it stands beside a model: such a roll goes just above it.
     const bar = document.getElementById('bar'), b = bar && !bar.classList.contains('docked') && this.shown.length ? bar.getBoundingClientRect() : null;
+    // On a phone held upright the line under the shields reaches the middle: a warband's roll goes below it.
+    const strip = this.shown.some((s) => !s.model) ? document.getElementById('strip')?.getBoundingClientRect() : undefined;
+    const middle = strip && strip.right > window.innerWidth / 2 - 90 ? Math.max(120, strip.bottom + 30) : 120;
     const above = new Map<string | null, number>();
     for (let i = this.shown.length - 1; i >= 0; i--) {
       const s = this.shown[i]!;
-      const at = s.model ? this.head(s.model) : { x: window.innerWidth / 2, y: 120 };
+      const at = s.model ? this.head(s.model) : { x: window.innerWidth / 2, y: middle };
       s.el.style.display = at ? '' : 'none';
       if (!at) continue;
       const n = above.get(s.model) ?? 0;

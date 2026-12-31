@@ -6,12 +6,12 @@ import type { RosterView } from './types';
 const esc = (t: unknown): string => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
 const short = (cost: string): string => cost.replace(/ ducats$/, '');
 
-export interface RosterScreenState { view: RosterView; saved: string[]; note: string; open: Set<string> }
+export interface RosterScreenState { view: RosterView; saved: string[]; note: string; open: Set<string>; wipe: boolean }
 
 // The kit sections, in the order they are listed. A category not named here goes under Special.
 export const GROUPS: [string, string[]][] = [['Ranged weapons', ['ranged']], ['Melee weapons', ['melee']], ['Grenades', ['grenade']], ['Armour and shields', ['armour', 'shield']], ['Equipment', ['equipment']], ['Special', ['special']]];
 
-export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): string {
+export function rosterHtml({ view: r, saved, note, open, wipe }: RosterScreenState): string {
   const options = (list: { id: string; name: string }[], on: string) => list.map((o) => `<option value="${esc(o.id)}" ${o.id === on ? 'selected' : ''}>${esc(o.name)}</option>`).join('');
   const money = /(\d+) of (\d+) ducats/.exec(r.total);
   const spent = money ? Math.min(100, (100 * Number(money[1])) / Math.max(1, Number(money[2]))) : 0;
@@ -21,7 +21,8 @@ export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): s
     <select data-field="faction" aria-label="Faction">${options(r.factions, r.factionId)}</select>
     <select data-field="variant" aria-label="List">${options(r.variants, r.variantId)}</select>
     <div class="budget ${r.check.length ? 'over' : ''}"><span data-id="total">${esc(r.total.replace(/ · legal$/, ''))}</span><i><b style="width:${spent}%"></b></i></div>
-    <button data-do="save" class="primary">Save</button></header>`;
+    <button data-do="save" class="primary">Save</button>
+    ${wipe ? '<div role="alert"><button data-do="wipe" class="confirm">Clear the warband</button> <button data-do="wipe-no">Keep it</button></div>' : ''}</header>`;
 
   // Mercenaries are hired with Glory and are not the list's own units, so they stand apart, after them.
   const hired = (mercenary: boolean) => r.entries.filter((e) => e.mercenary === mercenary).map((e) => `<button class="line" data-do="add" data-id="${esc(e.id)}"><span>${esc(e.name)}<small>${esc(e.limit)}</small></span><em>${esc(short(e.cost))}</em></button>`).join('');

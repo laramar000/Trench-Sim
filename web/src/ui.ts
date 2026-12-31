@@ -140,7 +140,7 @@ export class Ui {
     if (r) {
       const score = r.score ? esc(r.score).replace(/\bA\b/g, '<span class="one">A</span>').replace(/\bB\b/g, '<span class="two">B</span>') : '';
       const det = this.detailsOpen
-        ? `<div class="details">${r.details.map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
+        ? `<div class="details">${r.details.filter((t) => !r.hash || !t.includes(r.hash)).map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
           `${r.summary.map((t) => `<div>${esc(t)}</div>`).join('')}${Ui.btn('Event list', { a: 'events' })}</div>` : '';
       this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
         `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}</div>${det}`, 'block');

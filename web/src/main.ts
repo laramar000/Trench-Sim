@@ -144,7 +144,9 @@ async function main(): Promise<void> {
   aimbtn.addEventListener('click', () => { if (board.aiming) { board.leaveAim(); aimShooter = null; } else void enterAim(); });
   let last: StartRequest = { scenario: params.get('scenario') ?? 'ranged', map: params.get('map') ?? '', rosterOne: '', rosterTwo: '', computer: params.has('computer') };
   let versus = false; // the computer has the other seat
+  let waiting = 0; // actions asked for and not yet drawn
   const act = (a: Record<string, unknown>): Promise<PlayView> => {
+    waiting++;
     const next = queue.then(async () => {
       if (a.a === 'new') { if (last.campaign && !online) leave(); else if (!online) await begin(last); return view; }
       // Any command, key or click finishes what is playing at once; hover and the auto-end tick do not.
@@ -152,7 +154,7 @@ async function main(): Promise<void> {
       const viewNow = parseView(await host.PlayAct(JSON.stringify(a)));
       drainHost();
       return render(viewNow, a.a as string);
-    });
+    }).finally(() => { waiting--; });
     queue = next.catch(() => undefined);
     return next;
   };
@@ -361,6 +363,8 @@ async function main(): Promise<void> {
   autoBox.addEventListener('change', () => { if (autoBox.checked) void autoLoop(); });
   if (params.get('auto') === '1') { autoBox.checked = true; void autoLoop(); }
 
+  // While a spot on the ground may be wanted, a click on a name tag goes through to it.
+  board.tagsClick = () => !!view && !view.placing && !view.mines && !(view.pending && view.yourMove) && (view.mode === 'None' || view.isTarget);
   board.onClick = (at, shift) => { if (playing) void act({ a: 'click', x: at.x, y: at.y, shift }); };
   board.onDoubleClick = (at) => { if (playing) chrome?.doubleClick(at); };
   board.onRightClick = () => { if (playing) void act({ a: 'right' }); };
@@ -394,9 +398,12 @@ async function main(): Promise<void> {
     e.preventDefault();
     void act({ a: 'key', k: e.key, shift: e.shiftKey });
   });
+  // Asked for by the page itself, so only while nothing else is waiting: these must never pile up in front of a click.
+  const quiet = (): boolean => playing && !!view && !view.ended && waiting === 0 && !board.animator.busy;
   // Online, the opponent's moves arrive on their own: ask for the view now and then.
-  setInterval(() => { if (playing && online && view && !view.ended && !board.animator.busy) void act({ a: 'poll' }); }, 700);
-  setInterval(() => { if (playing && view && !view.ended && view.autoEnd !== undefined && !board.animator.busy) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
+  setInterval(() => { if (online && quiet()) void act({ a: 'poll' }); }, 700);
+  // The first tick of a finished activation brings the autoEnd note, so it cannot wait for one: any activation of yours is ticked.
+  setInterval(() => { if (quiet() && (view.autoEnd || (view.yourMove && view.activation))) void act({ a: 'tick', t: performance.now() / 1000 }); }, 400);
 
   // The computer's moves, one at a time and each played out before the next.
   let thinking = false;

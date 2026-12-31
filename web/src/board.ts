@@ -68,7 +68,7 @@ export class Board {
   readonly animator: Animator;
   readonly weather: Weather;
   private scene: Scene | null = null;
-  private readonly picks: { id: string; x: number; y: number; radius: number; oval?: Oval | null; standing: number }[] = [];
+  private readonly picks: { id: string; x: number; y: number; radius: number; oval?: Oval | null; standing: number; tag: HTMLElement }[] = [];
   private readonly ray = new THREE.Raycaster();
   /** The model picked by clicking its base (display only: picking decides nothing). */
   selected: string | null = null;
@@ -146,7 +146,7 @@ export class Board {
         // (When it was pressed, not when a busy page got round to it.)
         const now = e.timeStamp, second = now - lastUp.t < 400 && Math.hypot(e.clientX - lastUp.x, e.clientY - lastUp.y) < 8;
         lastUp = second ? { t: -1e9, x: 0, y: 0 } : { t: now, x: e.clientX, y: e.clientY };
-        const at = this.pointAt(e.clientX, e.clientY);
+        const at = this.tagAt(e.clientX, e.clientY) ?? this.pointAt(e.clientX, e.clientY);
         if (!at) return;
         if (second) this.onDoubleClick(at); // the second press of a double-click is never a click
         else this.onClick(at, e.shiftKey);
@@ -597,6 +597,17 @@ export class Board {
     return hit ? { x: hit.x, y: hit.z, model: null } : null;
   }
 
+  /** The model whose name tag is drawn on top at a place on the page, while its tag counts as the model (tagsClick). */
+  private tagAt(clientX: number, clientY: number): { x: number; y: number; model: string } | null {
+    if (!this.tagsClick()) return null;
+    let best: { x: number; y: number; model: string } | null = null, top = -Infinity;
+    for (const p of this.picks) {
+      const r = p.tag.getBoundingClientRect(), z = Number(p.tag.style.zIndex);
+      if (r.width > 0 && clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom && z > top) { top = z; best = { x: p.x, y: p.y, model: p.id }; }
+    }
+    return best;
+  }
+
   /** Where on the page a model's head is now, as it is drawn (mid-walk too); null when it is not on screen. */
   headOf(id: string): { x: number; y: number } | null {
     const u = this.units.get(id);
@@ -629,6 +640,8 @@ export class Board {
   }
 
   onClick: (at: { x: number; y: number; model: string | null }, shift: boolean) => void = () => {};
+  /** Whether a click on a name tag is a click on its model now (the page says). */
+  tagsClick: () => boolean = () => false;
   onRightClick: () => void = () => {};
   onDoubleClick: (at: { x: number; y: number; model: string | null }) => void = () => {};
   onHover: (at: { x: number; y: number }) => void = () => {};
@@ -1035,9 +1048,10 @@ export class Board {
       rim.position.set(0, 0.075, 0);
       holder.add(rim);
       if (m.active) { rim.userData.base = new THREE.Color(seat); this.pulses.push(rim); }
-      this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, oval: m.oval, standing });
       const marks = `${m.id.toUpperCase()}${m.activated && !m.active ? ' ✓' : ''}${m.status === 'down' ? ' ↓' : ''}`;
-      addMarkers(this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`), m);
+      const tag = this.label(unit, marks, 0, lying ? 0.8 : 1.95, 0, `tag unit ${m.seat}${m.active ? ' active' : ''}`);
+      addMarkers(tag, m);
+      this.picks.push({ id: m.id, x: m.x, y: m.y, radius: m.radius, oval: m.oval, standing, tag });
     }
     const found = (m.type && this.catalog.entries[`unit:${m.type}`]) || this.catalog.entries['unit:default'];
     const entry = typeof found === 'object' ? found : undefined;

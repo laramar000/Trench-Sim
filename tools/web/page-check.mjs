@@ -54,6 +54,7 @@ try {
     let v = await view();
     check('the match opens on a decision card', /YOUR CHOICE/.test(v.decisionTitle ?? ''), v.decisionTitle);
     await page.click('#decision button'); await page.waitForTimeout(300);
+    check('with no unit selected there is no unit card', !(await page.evaluate(() => window.trenches.view.selected)) && await page.isHidden('#unitcard'));
     let placed = 0;
     for (let guard = 0; guard < 40; guard++) {
       v = await view();
@@ -80,6 +81,26 @@ try {
     for (let g = 0; g < 6 && v.hints.some(h => h.decision); g++) { await page.click('#decision button'); await page.waitForTimeout(300); v = await view(); }
     const mine = v.scene.models.find(m => m.yours && m.eligible);
     if (mine) {
+      // A name tag stands above its model, over other ground: a click on it is a click on the model.
+      const tag = await page.evaluate(() => {
+        const t = window.trenches, tags = [...document.querySelectorAll('.tag.unit')].map((e) => ({ id: e.textContent.trim().split(/\s/)[0], r: e.getBoundingClientRect() })).filter((q) => q.r.width > 0);
+        for (const m of t.view.scene.models.filter((q) => q.yours && q.eligible)) {
+          const own = tags.find((q) => q.id === m.id.toUpperCase());
+          if (!own) continue;
+          const x = own.r.left + own.r.width / 2, y = own.r.top + own.r.height / 2;
+          if (tags.some((q) => q !== own && x >= q.r.left && x <= q.r.right && y >= q.r.top && y <= q.r.bottom)) continue;
+          if (document.elementFromPoint(x, y)?.id !== 'view' || t.board.pointAt(x, y)?.model === m.id) continue;
+          return { id: m.id, x, y };
+        }
+        return null;
+      });
+      if (!tag) check('a click on a name tag selects its model', false, 'no tag stands clear to click');
+      else {
+        await page.mouse.click(tag.x, tag.y); await page.waitForTimeout(400);
+        check('a click on a name tag selects its model', (await view()).selected === tag.id, `wanted ${tag.id}, selected ${(await view()).selected}`);
+        await page.mouse.click(tag.x, tag.y); await page.waitForTimeout(600);
+        check('and a second click keeps it', (await view()).selected === tag.id, `${(await view()).selected}`);
+      }
       const s = await screenOf(mine.x, mine.y, 0.5); await page.mouse.click(s.x, s.y); await page.waitForTimeout(300);
       v = await view();
       check('clicking a model chooses it and the unit card names it', v.selected === mine.id && !/No unit/.test(v.panel.tab) && (await page.evaluate(() => document.querySelector('#unittab .name').textContent)) === v.panel.tab.split(' · ').slice(0, 2).join('') && (await page.locator('#unittab .stats b').count()) === 3, v.panel.tab);

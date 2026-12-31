@@ -402,7 +402,7 @@ public sealed class MatchController : IAsyncDisposable
             var locked = LockedReason();
             var hints = locked is null ? ActionHints.For(state, seat, _names) : [];
             var away = _opponentAwayUntil is { } until && _connection == ConnectionState.Connected
-                ? $"Your opponent disconnected. The match is paused until they rejoin, at the latest {until:HH:mm:ss} UTC (server time). If they do not, the match is aborted with no result."
+                ? $"Your opponent disconnected. The match is paused until they rejoin, at the latest {until:HH:mm:ss} UTC. If they do not, the match is aborted with no result."
                 : null;
             var canRejoin = _connection is ConnectionState.Reconnecting or ConnectionState.GaveUp or ConnectionState.TakenOver or ConnectionState.CopyFailed
                 || (_connection == ConnectionState.Refused && _refusedCode is null);

@@ -549,17 +549,7 @@ internal sealed class WebGame
         }
         if (_server is null)
         {
-            // Online: the answer to a command comes with the events it made; give the last ones a moment to land.
-            var session = _hot.One.Session;
-            for (var i = 0; session is not null && i < 20; i++)
-            {
-                var seen = session.Mirror.Events;
-                await Task.Delay(25);
-                if (session.Mirror.Events == seen && i > 0)
-                {
-                    break;
-                }
-            }
+            // Online: the server sends a command's events ahead of its answer (MatchHost.Commit, then the reply), so they are here already.
             return;
         }
         var count = _server.Lobby.LogOf(_code)!.Count;

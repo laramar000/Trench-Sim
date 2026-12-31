@@ -68,6 +68,21 @@ try {
   const text = await page.textContent('#menu');
   check('the builder shows the model, its kit and a total', text.includes('Lieutenant') && /ducats/.test(await page.textContent('[data-id=total]')), await page.textContent('[data-id=total]'));
   check('the check says the roster is ready for a match', (await page.textContent('[data-id=check]')).includes('ready'), (await page.textContent('[data-id=check]')).slice(0, 120));
+  // Another faction cannot take the warband along: it asks before anything unsaved is lost.
+  const faction = () => page.inputValue('[data-field=faction]');
+  const other = await page.locator('[data-field=faction] option').evaluateAll((o) => o.map((x) => x.value).find((x) => x !== 'principality'));
+  await page.selectOption('[data-field=faction]', other);
+  check('another faction does not wipe the warband unasked', (await page.locator('[data-do=select]').count()) === 1 && (await faction()) === 'principality', await faction());
+  if (await page.locator('[data-do=wipe]').count()) {
+    await click('[data-do=wipe-no]');
+    check('keeping it changes nothing', (await page.locator('[data-do=select]').count()) === 1 && (await faction()) === 'principality' && (await page.locator('[data-do=wipe]').count()) === 0);
+    await page.selectOption('[data-field=faction]', other);
+    await click('[data-do=wipe]');
+    check('clearing it takes the other faction', (await page.locator('[data-do=select]').count()) === 0 && (await faction()) === other && (await page.locator('[data-do=wipe]').count()) === 0, await faction());
+    await page.selectOption('[data-field=faction]', 'principality');
+    check('an empty warband changes faction at once', (await faction()) === 'principality');
+  } else check('the question can be answered', false);
+  await build('Iron Line', ['lieutenant'], ['bolt-action-rifle', 'standard-armour']);
   // Mercenaries stand apart, after the list's own units, in the recruit list and in the warband, priced in Glory.
   const apart = page.locator('#menu [data-id=mercenaries]');
   check('mercenaries are listed in their own section, in Glory', (await apart.count()) === 1 && (await apart.locator('[data-do=add][data-id=observer]').count()) === 1 && (await apart.locator('[data-do=add][data-id=lieutenant]').count()) === 0 && /Glory/.test(await apart.textContent()));
@@ -120,6 +135,12 @@ try {
   check('the picked size is the size played', /, 6 models/.test(three), three.slice(-160));
   await click('#menubtn');
   await click('#tomenu');
+  check('leaving a match asks first', await page.evaluate(() => document.body.classList.contains('playing')));
+  await click('#menubtn');
+  await click('#menubtn');
+  await click('#tomenu');
+  check('closing the Menu takes the question back', await page.evaluate(() => document.body.classList.contains('playing')));
+  await click('#tomenu');
 
   // Play: one seat with a roster and one without is refused in words; both with rosters starts the match.
   await click('[data-do=go-play]');
@@ -135,6 +156,7 @@ try {
   check('the board is drawn for the roster match', await page.evaluate(() => window.trenches.board.stats.terrain > 0));
   // Menu button returns, and the practice warbands start too.
   await click('#menubtn');
+  await click('#tomenu');
   await click('#tomenu');
   check('the Menu button returns to the main menu', (await on('home')) === 1);
   await click('[data-do=go-play]');

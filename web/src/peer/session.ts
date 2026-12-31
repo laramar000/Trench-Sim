@@ -127,11 +127,14 @@ function newGuest(id: string): Guest {
   if (guest) drop(guest);
   const g: Guest = { link: new PeerLink(), id, answer: '', replies: [], fair: null, inbox: Promise.resolve(), timer: 0, opened: false };
   guest = g;
+  // A browser may hand over a message before it says the channel is open: it waits for that, and for this side's own seed.
+  let ready!: (go: void | Promise<void>) => void;
+  g.inbox = new Promise<void>((r) => { ready = r; });
   g.link.onOpen = () => {
     g.opened = true;
     engine.PeerGuestOpen();
     // The dice are agreed with the guest that comes to join, never again in a match that has begun.
-    if (engine.PeerWaiting()) g.inbox = FairAgreement.begin(true, (text) => g.link.send(text)).then((fair) => { g.fair = fair; });
+    ready(engine.PeerWaiting() ? FairAgreement.begin(true, (text) => g.link.send(text)).then((fair) => { g.fair = fair; }) : undefined);
     g.timer = window.setTimeout(() => { if (!engine.PeerGuestSeated()) drop(g); }, SEAT_MS);
   };
   // In order, one at a time: checking a seed takes a moment and the join is right behind it.
@@ -282,7 +285,9 @@ function wire(link: PeerLink, agree: boolean, ms: number, late: () => string): P
   hostLink = link;
   return new Promise((resolve, reject) => {
     let fair: FairAgreement | null = null;
-    let inbox: Promise<unknown> = Promise.resolve();
+    // As the host's: a message that comes before the channel is said to be open waits for it.
+    let ready!: (go: void | Promise<void>) => void;
+    let inbox: Promise<unknown> = new Promise<void>((r) => { ready = r; });
     let opened = false;
     const fail = (why: string): void => {
       clearTimeout(timer);
@@ -297,9 +302,9 @@ function wire(link: PeerLink, agree: boolean, ms: number, late: () => string): P
     link.onOpen = () => {
       opened = true;
       clearTimeout(timer);
-      if (!agree) { resolve(); return; }
+      if (!agree) { ready(); resolve(); return; }
       timer = window.setTimeout(() => fail(TURNED_AWAY), AGREE_MS);
-      inbox = FairAgreement.begin(false, (text) => link.send(text)).then((f) => { fair = f; });
+      ready(FairAgreement.begin(false, (text) => link.send(text)).then((f) => { fair = f; }));
     };
     link.onMessage = (text) => {
       inbox = inbox.then(async () => {

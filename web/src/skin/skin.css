@@ -235,7 +235,7 @@ summary { list-style: none; } summary::-webkit-details-marker { display: none; }
 }
 /* Upright: whose move it is goes under the icons' row, and the poster stacks. */
 @media (max-width: 700px) {
-  #topcentre { top: 50px; } #end { top: 50px; } #strip .held { margin-top: 66px; } #strip { max-width: calc(100vw - 150px); } #link, #errline, #aimhud { top: 112px; } #aimbtn { top: 104px; } #mines { top: 112px; }
+  #topcentre { top: 50px; } #end { top: 50px; } #strip .blocks + * { margin-top: 66px; } #strip { max-width: calc(100vw - 150px); } #link, #aimhud { top: 112px; } #errline { top: 158px; } #aimbtn { top: 104px; } #mines { top: 112px; }
   #bar:not(.anchored) { width: max-content; bottom: 128px; } #log, #menupanel { top: auto; left: 2px; width: auto; height: 58vh; }
   .setup, .seg { gap: 4px; } .setup { grid-template-columns: 1fr; } #menu .field label, .setup > div + div .field label { width: 112px !important; } #menu .field.join { flex-wrap: wrap; } #mapview { max-height: 240px; } #menu button.big { width: 100%; }
 }

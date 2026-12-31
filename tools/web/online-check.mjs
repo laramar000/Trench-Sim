@@ -162,7 +162,7 @@ try {
   await playing(b);
   check('a second rejoin works with the newer token', true);
   // A match the server no longer has is said in words and the saved seat goes away.
-  await b.evaluate(() => { document.getElementById('tomenu').click(); });
+  await b.evaluate(() => { for (let i = 0; i < 2 && document.body.classList.contains('playing'); i++) document.getElementById('tomenu').click(); });
   await b.evaluate(() => { const s = JSON.parse(localStorage.getItem('trenches.seat')); s.code = 'ZZZZZZ'; localStorage.setItem('trenches.seat', JSON.stringify(s)); });
   await b.reload();
   await b.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
@@ -170,7 +170,7 @@ try {
   await b.click('[data-do=rejoin-saved]');
   await b.waitForFunction(() => /no longer on the server|\S/.test(document.querySelector('[data-id=online-note]')?.textContent ?? '') && !/Rejoining/.test(document.querySelector('[data-id=online-note]').textContent), null, { timeout: 30000 });
   check('a match the server does not have is refused in words', /\S/.test(await text(b, 'online-note')), await text(b, 'online-note'));
-  const gone = await a.evaluate(() => { document.getElementById('tomenu').click(); return true; });
+  const gone = await a.evaluate(() => { for (let i = 0; i < 2 && document.body.classList.contains('playing'); i++) document.getElementById('tomenu').click(); return true; });
   void gone;
   check('no script errors', problems.length === 0, problems.slice(0, 3).join(' | '));
   await browser.close();

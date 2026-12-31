@@ -88,7 +88,11 @@ export class Chrome {
       const go = (t.closest('[data-go]') as HTMLElement | null)?.dataset.go;
       if (go === 'keys' || go === 'rules') this.setOpen(go);
       else if (go === 'fit') { this.setOpen(null); this.fit(); }
-      else if (go === 'leave') { this.setOpen(null); this.d.leave(); }
+      else if (go === 'leave') {
+        // Twice while the match is on: the first press turns the button into the question.
+        if (!this.leaving && !this.d.view()?.ended) this.askLeave(true);
+        else if (e.detail < 2) { this.setOpen(null); this.d.leave(); } // (not the second half of a double-click)
+      }
       else if (go === 'switch') this.d.act({ a: 'switch' });
       else if (go === 'copy') void this.copyCode();
       const row = (t.closest('[data-row]') as HTMLElement | null)?.dataset.row;
@@ -98,8 +102,17 @@ export class Chrome {
 
   get current(): Open { return this.open; }
 
+  private leaving = false;
+  private askLeave(on: boolean): void {
+    if (this.leaving === on) return;
+    this.leaving = on;
+    const v = this.d.view();
+    if (v) this.menu(v);
+  }
+
   setOpen(what: Open): void {
     this.open = what;
+    this.askLeave(false);
     const b = document.body.classList;
     b.toggle('logopen', what === 'log');
     b.toggle('menuopen', what === 'menu');
@@ -218,13 +231,17 @@ export class Chrome {
     // The unit card: who it is, its three numbers and its abilities; a click or U opens the rest under them.
     this.unit(v);
 
+    this.menu(v);
+    if (this.open === 'scenario') this.refreshScenario();
+  }
+
+  private menu(v: PlayView): void {
     // The Menu: the match, and any choice the rules offer now that the table itself does not (none is known; the decisions have
     // their own card in the middle, everything else is on the action bar or a click on a unit).
     const hints = v.hints.filter((h) => !h.onTable).map((h) => `<button data-a='${esc(JSON.stringify({ a: 'hint', i: h.index })).replace(/'/g, '&#39;')}'>${esc(h.label)}</button>`).join('');
     const code = this.d.online() ? '<button data-go="copy">Copy code</button>' : '';
     const seat = !this.d.online() && !this.d.versus() && v.seat ? '<button data-go="switch">Switch seat</button>' : '';
-    this.put('menubody', `<h4>Match</h4>${hints}${code}${seat}<button data-go="fit" class="touch">Fit the table</button><button data-go="keys" class="keyed">Keys</button>${dev() ? '<button data-go="rules">Rules in this build</button>' : ''}<button id="tomenu" data-go="leave">Leave the match</button>`);
-    if (this.open === 'scenario') this.refreshScenario();
+    this.put('menubody', `<h4>Match</h4>${hints}${code}${seat}<button data-go="fit" class="touch">Fit the table</button><button data-go="keys" class="keyed">Keys</button>${dev() ? '<button data-go="rules">Rules in this build</button>' : ''}<button id="tomenu" data-go="leave"${this.leaving ? ' class="confirm">Leave now?' : '>Leave the match'}</button>`);
   }
 
   private unit(v: PlayView): void {
@@ -244,13 +261,13 @@ export class Chrome {
     this.put('unitface', m?.type ? nicheSvg(m.type, m.arms ?? []) : '');
     if (m?.type) fillPosters(el('unitface'));
     this.put('unittab', m ? `<span class="name"><i class="ink ${m.seat}">${esc(id)}</i>${esc(name ?? '')}</span>${state[0] && state[0] !== 'Standing' ? `<span class="state">${esc(state[0])}</span>` : ''}
-      <span class="stats"><span><b>${inches('Move')}</b>Move</span><span><b>${inches('Range')}</b>Range</span><span><b>${armour}</b>Armour</span></span>` : `<span class="name">${esc(v.panel.tab)}</span>`);
+      <span class="stats"><span><b>${inches('Move')}</b>Move</span><span><b>${inches('Range')}</b>Range</span><span><b>${armour}</b>Armour</span></span>` : '');
     this.put('unitable', v.panel.abilities.length ? `<div class="abilities">${v.panel.abilities.map((a) => `<span tabindex="0" data-tip="${esc(a.summary)}">${esc(a.name)}</span>`).join('')}</div>` : '');
     this.put('card', rest.map((l) => `<div>${esc(clean(l))}</div>`).join(''));
     el('unittab').setAttribute('aria-expanded', String(this.unitOpen));
     el('unitcard').classList.toggle('open', this.unitOpen);
     el('unitcard').classList.toggle('plain', !m?.type);
-    el('unitcard').style.display = m || rest.length ? '' : 'none';
+    el('unitcard').style.display = m ? '' : 'none';
     el('card').style.display = this.unitOpen && rest.length ? 'block' : 'none';
   }
 

@@ -57,6 +57,27 @@ try {
       const pm = await page.evaluate(() => { const m = document.getElementById('menu'); const bad = [...m.querySelectorAll('button, input, select')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > window.innerWidth + 1 || r.left < -1); }).map((e) => e.dataset.do || e.dataset.field || e.tagName); return { sw: m.scrollWidth, W: window.innerWidth, bad }; });
       check(`${shape.name}: the ${name} page fits the width`, pm.sw <= pm.W + 1 && pm.bad.length === 0, `scrollWidth ${pm.sw} of ${pm.W}; off: ${pm.bad.slice(0, 5).join(', ')}`);
     }
+    // Placing the first model: the line that says so is clear of the shields and whose move it is.
+    await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=7`);
+    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+    const prompt = await page.evaluate(async () => {
+      const t = window.trenches;
+      for (let i = 0; i < 10 && t.view.mode !== 'Place'; i++) {
+        const hint = t.view.hints.find((h) => h.decision);
+        await t.act(hint ? { a: 'hint', i: hint.index } : { a: 'key', k: 'l' });
+      }
+      const line = document.querySelector('#strip .statusline');
+      if (!line) return { text: '', over: ['no line'] };
+      const range = document.createRange(); range.selectNodeContents(line);
+      const words = [...range.getClientRects()], over = [];
+      for (const e of document.querySelectorAll('#topcentre > *, #icons button, #strip .blocks')) {
+        const r = e.getBoundingClientRect();
+        if (words.some((w) => w.left < r.right - 1 && w.right > r.left + 1 && w.top < r.bottom - 1 && w.bottom > r.top + 1)) over.push(e.textContent.trim() || e.id);
+      }
+      return { text: line.textContent, over };
+    });
+    check(`${shape.name}: the line for placing a model runs under nothing`, prompt.over.length === 0, `"${prompt.text}" under: ${prompt.over.join(', ')}`);
+    if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `place-${shape.width}.png`) });
     // Then a match: the bot plays until a model can act.
     await page.goto(`http://localhost:${port}/?scenario=${scenario}&seed=7&bot=40`);
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
