@@ -16,8 +16,8 @@ def corpse_guard():
     ACCENT_LIFT = lambda p: 0.78   # (his cloth lies in deep folds: at the table the seat colour has to be seen)
     UV_ANGLE = 70; TEX_MOST = {"Body": 1536, "Helmet": 768, "Chest": 1024, "Pauldrons": 768, "Back": 768, "Robe": 768, "Accent": 1024}
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3; sn_, cs, rad_, pi = math.sin, math.cos, math.radians, math.pi
-    J = ct_joints((0.285, 0.015, 1.530), (0.425, 0.060, 1.245), (0.455, -0.120, 1.015), (0.125, 0.0, 0.985), (0.205, -0.135, 0.555), (0.225, -0.050, 0.100), (0, -0.050, 1.620), (0, -0.140, 1.985),
-                  right={"lowerleg01": (-0.215, -0.050, 0.555), "foot": (-0.245, 0.100, 0.100)})
+    J = ct_joints((0.345, 0.015, 1.530), (0.520, 0.060, 1.250), (0.555, -0.140, 1.015), (0.150, 0.0, 0.985), (0.235, -0.135, 0.555), (0.255, -0.050, 0.100), (0, -0.050, 1.620), (0, -0.140, 1.985),
+                  right={"lowerleg01": (-0.245, -0.050, 0.555), "foot": (-0.275, 0.100, 0.100)})
     HIPS = _V((0, 0.0, 0.985)); RIG_PTS["hips"] = HIPS.copy()
 
     # ---- the paints: few and bold, for the low-resolution pass ----
@@ -43,24 +43,30 @@ def corpse_guard():
     MEAT = ct_mat(lambda p, n, ao, e: psx_lit(C["meat"] if _nz.noise(p * 34) > -0.1 and ao > 0.45 else C["meatd"], n, 1, metal=_nz.noise(p * 40) > 0.3, p=p))
 
     # ================ the flesh ================
-    F = Field(); boils = []
-    F.ball((0, 0.015, 1.390), (0.255, 0.170, 0.215), "chest").ball((0, 0.0, 1.150), (0.190, 0.145, 0.170), "chest", 0.08).ball((0, 0.010, 1.000), (0.185, 0.145, 0.110), "pelvis", 0.06)
-    F.cone((0, 0.02, 1.52), (0, -0.075, 1.72), 0.100, 0.078, "chest", 0.05).cone((0, -0.06, 1.68), (0, -0.10, 1.78), 0.070, 0.070, "head", 0.03)
+    F = Field(); boils = []; BX, BY, BR_ = 1.27, 1.30, 1.24   # how much broader and deeper his trunk is than a big man's, and its muscles
+    W = lambda p: _V((p[0] * BX, p[1] * BY, p[2]))
+    class trunk:
+        def ball(self, c, rad, bone, *k): F.ball(W(c), (rad[0] * BX, rad[1] * BY, rad[2] * 1.06), bone, *k); return self
+        def cone(self, a, b, r0, r1, bone, *k): F.cone(W(a), W(b), r0 * BR_, r1 * BR_, bone, *k); return self
+    T_ = trunk()
+    T_.ball((0, 0.015, 1.390), (0.255, 0.170, 0.215), "chest").ball((0, -0.012, 1.150), (0.200, 0.156, 0.170), "chest", 0.08).ball((0, 0.010, 1.000), (0.185, 0.145, 0.110), "pelvis", 0.06)
+    F.cone((0, 0.02, 1.52), (0, -0.075, 1.72), 0.135, 0.098, "chest", 0.05).cone((0, -0.06, 1.68), (0, -0.10, 1.78), 0.080, 0.075, "head", 0.03)
     for x in (1, -1):
-        F.ball((0.115 * x, -0.105, 1.445), (0.125, 0.072, 0.092), "chest", 0.014)                             # breast
-        F.cone((0.06 * x, 0.06, 1.62), (0.235 * x, 0.04, 1.565), 0.070, 0.078, "chest", 0.04)                   # neck to shoulder
-        F.cone((0.185 * x, 0.075, 1.44), (0.115 * x, 0.075, 1.17), 0.105, 0.060, "chest", 0.02)                 # the back's broad muscle
-        F.cone((0.038 * x, 0.150, 1.50), (0.040 * x, 0.120, 1.05), 0.050, 0.040, "chest", 0.02)               # beside the spine
-        for i in range(3): F.cone((0.196 * x, -0.045 - 0.010 * i, 1.335 - 0.058 * i), (0.105 * x, -0.128 + 0.004 * i, 1.300 - 0.058 * i), 0.026, 0.018, "chest", 0.032)   # ribs
-        for i in range(2): F.ball((0.045 * x, -0.135, 1.265 - 0.085 * i), (0.046, 0.030, 0.042), "chest", 0.010)
+        T_.ball((0.115 * x, -0.105, 1.445), (0.125, 0.072, 0.092), "chest", 0.014)                             # breast
+        T_.cone((0.06 * x, 0.06, 1.62), (0.235 * x, 0.04, 1.565), 0.070, 0.078, "chest", 0.04)                   # neck to shoulder
+        T_.cone((0.185 * x, 0.075, 1.44), (0.115 * x, 0.075, 1.17), 0.105, 0.060, "chest", 0.02)                 # the back's broad muscle
+        T_.cone((0.038 * x, 0.150, 1.50), (0.040 * x, 0.120, 1.05), 0.050, 0.040, "chest", 0.02)               # beside the spine
+        for i in range(3): T_.cone((0.196 * x, -0.045 - 0.010 * i, 1.335 - 0.058 * i), (0.105 * x, -0.128 + 0.004 * i, 1.300 - 0.058 * i), 0.026, 0.018, "chest", 0.032)   # ribs
+        for i in range(2): T_.ball((0.052 * x, -0.142, 1.288 - 0.064 * i), (0.037, 0.026, 0.027), "chest", 0.010)
+    for s in "LR": F.cone(J[f"upperleg01.{s}"].lerp(J[f"lowerleg01.{s}"], 0.22), J[f"upperleg01.{s}"].lerp(J[f"lowerleg01.{s}"], 0.36), 0.124, 0.120, f"upperleg.{s}", 0.05)   # his thighs in their breeches: seen when he lies with the skirt thrown open
     ARM = {}
     for s, x in (("L", 1), ("R", -1)):
-        sh, el, wr = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; ua, la = f"upperarm.{s}", f"lowerarm.{s}"; d = (el - sh).normalized(); e = (wr - el).normalized(); k = 1.0 if x < 0 else 0.70   # (the left lies inside its armour)
-        o = _V((x, 0.1, 0.35)); o = (o - d * o.dot(d)).normalized(); f = _V((0, -1, 0)); f = (f - d * f.dot(d) - o * f.dot(o)).normalized(); g = 1.0 if x < 0 else 0.40; ab = lambda t, a=0.0, b=0.0: sh.lerp(el, t) + o * (a * g) + f * (b * g)
+        sh, el, wr = J[f"upperarm01.{s}"], J[f"lowerarm01.{s}"], J[f"wrist.{s}"]; ua, la = f"upperarm.{s}", f"lowerarm.{s}"; d = (el - sh).normalized(); e = (wr - el).normalized(); k = 1.36 if x < 0 else 0.92   # (the left lies inside its armour)
+        o = _V((x, 0.1, 0.35)); o = (o - d * o.dot(d)).normalized(); f = _V((0, -1, 0)); f = (f - d * f.dot(d) - o * f.dot(o)).normalized(); g = 1.30 if x < 0 else 0.45; ab = lambda t, a=0.0, b=0.0: sh.lerp(el, t) + o * (a * g) + f * (b * g)
         F.cone(ab(-0.05), ab(0.98), 0.088 * k, 0.058 * k, ua, 0.05).ball(ab(0.03, 0.026, 0.022), (0.092 * k, 0.092 * k, 0.105 * k), ua, 0.014).ball(ab(0.05, 0.020, -0.040), (0.080 * k, 0.080 * k, 0.095 * k), ua, 0.012)
         F.line([ab(0.32, -0.004, 0.034), ab(0.62, -0.002, 0.048), ab(0.98, 0, 0.026)], [0.034 * k, 0.058 * k, 0.028 * k], ua, 0.008).line([ab(0.25, 0.012, -0.036), ab(0.58, 0.012, -0.046), ab(0.95, 0, -0.026)], [0.036 * k, 0.055 * k, 0.030 * k], ua, 0.008)
-        o2 = _V((x, 0.2, 0.2)); o2 = (o2 - e * o2.dot(e)).normalized(); f2 = e.cross(o2); f2 = f2 if f2.y < 0 else -f2; ac = lambda t, a=0.0, b=0.0: el.lerp(wr, t) + o2 * a + f2 * b
-        F.cone(ac(0), ac(1.02), 0.058 * k, 0.036, la, 0.03).line([ac(-0.02, 0.018, 0.010), ac(0.30, 0.030, 0.012), ac(0.72, 0.012, 0.004)], [0.038 * k, 0.058 * k, 0.034], la, 0.008).line([ac(0.02, -0.014, -0.012), ac(0.32, -0.026, -0.012), ac(0.75, -0.010, 0.0)], [0.036 * k, 0.050 * k, 0.030], la, 0.008)
+        o2 = _V((x, 0.2, 0.2)); o2 = (o2 - e * o2.dot(e)).normalized(); f2 = e.cross(o2); f2 = f2 if f2.y < 0 else -f2; ac = lambda t, a=0.0, b=0.0: el.lerp(wr, t) + (o2 * a + f2 * b) * k
+        F.cone(ac(0), ac(1.02), 0.058 * k, 0.036 * (1.25 if x < 0 else 1.0), la, 0.03).line([ac(-0.02, 0.018, 0.010), ac(0.30, 0.030, 0.012), ac(0.72, 0.012, 0.004)], [0.038 * k, 0.058 * k, 0.034], la, 0.008).line([ac(0.02, -0.014, -0.012), ac(0.32, -0.026, -0.012), ac(0.75, -0.010, 0.0)], [0.036 * k, 0.050 * k, 0.030], la, 0.008)
         ARM[s] = (sh, el, wr, o, f, ab, ac)
     B0 = Field(); B0.parts = list(F.parts); TR = Field(); TR.parts = [p for p in F.parts if p[2] in ("chest", "pelvis")]
     # sores over his right shoulder, arm and breast: a few large ones, some small beside them
@@ -68,16 +74,20 @@ def corpse_guard():
     for c, dr, r in ((ab(0.04), (-0.60, -0.50, 0.62), 0.050), (ab(0.34), (-0.95, -0.35, 0.1), 0.038), (ab(0.66), (-0.8, -0.6, 0.1), 0.028), (ac(0.36), (-0.9, 0.0, 0.4), 0.032),
                      (_V((-0.13, 0, 1.44)), (-0.25, -1, 0.28), 0.040), (_V((-0.15, 0, 1.30)), (-0.85, -0.7, 0), 0.028)):
         q = B0.cast(c, _V(dr), -0.35 * r, 0.4); boils.append((q, r)); b_ = B0.bones(_np.array([list(q)])); F.ball(q, (r, r, r), b_[0][int(b_[1][0].argmax())], 0.012)
-    WR_ = _V((-0.072, 0.165, 1.305)); wax = _V((-0.33, 0.62, 0.70)).normalized(); wa = wax.cross(X).normalized(); wb = wax.cross(wa)   # where the worm comes out: the flesh swollen and torn round it
-    for i in range(9): a_ = 2 * pi * i / 9; F.ball(WR_ + (wa * cs(a_) + wb * sn_(a_)) * 0.098, (0.040 + 0.010 * (i % 2),) * 3, "chest", 0.022)
-    HOLE = _V((0.118, -0.150, 1.225)); HR = _V((0.066, 0.085, 0.092))   # what is gone from his left side
+    WR_ = _V((-0.090, 0.208, 1.305)); wax = _V((-0.33, 0.62, 0.70)).normalized(); wa = wax.cross(X).normalized(); wb = wax.cross(wa)   # where the worm comes out: the flesh swollen and torn round it
+    for i in range(9): a_ = 2 * pi * i / 9; F.ball(WR_ + (wa * cs(a_) + wb * sn_(a_)) * 0.112, (0.046 + 0.011 * (i % 2),) * 3, "chest", 0.022)
+    HOLE = _V((0.150, -0.195, 1.225)); HR = _V((0.082, 0.108, 0.096))   # what is gone from his left side
     def inside(p): q = p - HOLE; return math.sqrt((q.x / HR.x) ** 2 + (q.y / HR.y) ** 2 + (q.z / HR.z) ** 2)
+    def seat(p, n, ao, e):   # his breeches (flat colour: they face the ground until he lies on his back)
+        return C["leatherd"] if abs(p.x + 0.006 * _nz.noise(p * 30)) < 0.008 or abs(p.y - 0.05) < 0.007 else C["leather"].lerp(C["leatherl"], 0.8 if _nz.noise(p * 12) > -0.1 else 0.3)
+    SEAT = ct_mat(seat)
     def hide(p, n, ao, e):
         s = n.dot(PSX_LIGHT) + 0.10 * _nz.noise(p * 16); h = inside(p)
+        if p.z < 0.985 and abs(p.x) < 0.34 and (abs(p.x) < 0.30 or p.z < 0.90): return seat(p, n, ao, e)
         if h < 1.06: return psx_lit(C["meat"] if _nz.noise(p * 30) > 0.0 and h > 0.80 else C["meatd"], n, 1, p=p)
         if h < 1.30: return psx_lit(C["sore"], n, 1, p=p)
         w = (p - WR_).length + 0.018 * _nz.noise(p * 24)
-        if w < 0.185: return psx_lit(C["meatd"] if w < 0.095 else (C["meat"] if w < 0.135 or _nz.noise(p * 40) > 0.25 else C["sore"].lerp(C["skind"], 0.3)), n, 1, metal=w < 0.15, p=p)
+        if w < 0.205: return psx_lit(C["meatd"] if w < 0.108 else (C["meat"] if w < 0.150 or _nz.noise(p * 40) > 0.25 else C["sore"].lerp(C["skind"], 0.3)), n, 1, metal=w < 0.15, p=p)
         q, r = min(boils, key=lambda b: (p - b[0]).length - b[1]); t = (p - q).length / r
         if t < 1.08 and n.dot((p - q).normalized()) > 0.55:
             k = max(0.0, n.dot(_V((-0.25, -0.45, 0.85)).normalized())); return psx_lit(C["pusl"] if k > 0.80 else C["pus"], n, 1, p=p)
@@ -92,50 +102,51 @@ def corpse_guard():
         q = (P - P0) / P1; h = (_np.linalg.norm(q, axis=1) - 1) * 0.066
         return _np.maximum.reduce([F.at(P), -h, 0.985 - P[:, 2] + 0.0 * P[:, 0]]) if False else _np.maximum(F.at(P), -h)
     keep = Field(); keep.parts = [p for p in F.parts if p[2] != "head"]
-    ln_mesh(skin_at, (-0.62, -0.30, 0.86), (0.62, 0.32, 1.80), step, 10550, HIDE, None, 1)
+    ln_mesh(skin_at, (-0.76, -0.40, 0.70), (0.76, 0.42, 1.80), step, 10350, HIDE, None, 1)
     RIG_SKIN = (lambda P: F.bones(P, 0.022), {"Body"})
-    ct_fist("R", HIDE, "lowerarm.R", 1.16)
+    ct_fist("R", HIDE, "lowerarm.R", 1.30)
     # the ribs across the hole
     RIB = ct_mat(lambda p, n, ao, e: psx_lit(C["bone"] if n.dot(PSX_LIGHT) > 0.35 and _nz.noise(p * 50) < 0.3 else C["boned"], n, max(ao, 0.6), p=p))
     for i, z in enumerate((1.275, 1.228, 1.180)):
-        a = [HOLE + _V((-0.085, -0.004, z - HOLE.z + 0.006)), _V((0.118, -0.172 + 0.010 * i, z)), HOLE + _V((0.074, 0.055, z - HOLE.z + 0.016))]; ct_tube(a, [0.0085, 0.0125, 0.0100], RIB, "chest", 6, 3, flat=1.5)
+        a = [HOLE + _V((-0.106, -0.006, z - HOLE.z + 0.006)), _V((0.150, -0.226 + 0.010 * i, z)), HOLE + _V((0.094, 0.070, z - HOLE.z + 0.016))]; ct_tube(a, [0.0105, 0.0150, 0.0120], RIB, "chest", 6, 3, flat=1.5)
 
     # ================ the legs: bronze from hip to toe ================
     def rim(pts, r, bone, m=None, closed=False): ct_bead(pts, r, m or OLD, bone, closed, 5)
-    def lame(a, b, t0, t1, r0, r1, bone, front, arc=360, th=0.012, bulge=0.012, keel=0.0, n=20, up=0.0):   # a plate round part of a limb, its lower edge rolled
+    def lame(a, b, t0, t1, r0, r1, bone, front, arc=360, th=0.016, bulge=0.016, keel=0.0, n=20, up=0.0):   # a plate round part of a limb, its lower edge rolled
         d, s, f = ct_frame(a, b, front); A = rad_(arc / 2)
         def P(u, v):
             q = -A + 2 * A * u; r = r0 + (r1 - r0) * v + bulge * sn_(pi * v) + keel * math.exp(-(q / 0.30) ** 2); return a + d * (t0 + (t1 - t0) * v + up * abs(q / A) ** 2 * (1 - v)) + (s * sn_(q) + f * cs(q)) * r
-        o_, edge, g = ct_sheet(P, n, 4, VERD, bone, th, inward=tuple(a + d * (t0 + t1) / 2)); rim([p + ((p - (a + d * (p - a).dot(d))).normalized()) * th * 0.6 for p in g[-1]], 0.0115, bone); return g
+        o_, edge, g = ct_sheet(P, n, 4, VERD, bone, th, inward=tuple(a + d * (t0 + t1) / 2)); rim([p + ((p - (a + d * (p - a).dot(d))).normalized()) * th * 0.6 for p in g[-1]], 0.0140, bone); return g
     for s, x in (("L", 1), ("R", -1)):
         hp, kn, an = J[f"upperleg01.{s}"], J[f"lowerleg01.{s}"], J[f"foot.{s}"]; ul, ll = f"upperleg.{s}", f"lowerleg.{s}"; T, S = (kn - hp).length, (an - kn).length
         fr = _V((0.30 * x, -1, 0)).normalized(); DK = ct_mat(ct_dark, "ctdark") if "ctdark" not in CT_FN else "ctdark"
-        ct_turned(hp - Z * 0.0, kn, [(-0.03, 0.085), (0.10, 0.100), (T - 0.03, 0.070)], STRAP, ul, 12, fr); ct_turned(kn, an, [(-0.02, 0.066), (S, 0.052)], STRAP, ll, 10, fr)
-        lame(hp, kn, 0.23, 0.36, 0.106, 0.092, ul, fr, 250, up=0.03); lame(hp, kn, 0.10, 0.25, 0.122, 0.106, ul, fr, 235, up=0.05)
+        ct_turned(hp - Z * 0.0, kn, [(-0.03, 0.105), (0.10, 0.124), (T - 0.03, 0.088)], STRAP, ul, 12, fr); ct_turned(kn, an, [(-0.02, 0.084), (S, 0.066)], STRAP, ll, 10, fr)
+        lame(hp, kn, 0.23, 0.36, 0.146, 0.128, ul, fr, 250, up=0.03); lame(hp, kn, 0.10, 0.25, 0.168, 0.148, ul, fr, 235, up=0.05)
         # the greave: keeled, its calf behind
-        ct_turned(kn, an, [(0.045, 0.070), (0.052, 0.092), (0.15, 0.104), (0.26, 0.088), (S - 0.07, 0.068), (S - 0.035, 0.076), (S - 0.030, 0.060)], VERD, ll, 20, fr, beak=0.26, sharp=34)
-        d, sd, f_ = ct_frame(kn, an, fr); rim([kn + d * (S - 0.036) + (sd * sn_(q) + f_ * cs(q) * (1 + 0.26 * max(0, cs(q)) ** 5)) * 0.078 for q in (2 * pi * i / 16 for i in range(16))], 0.0120, ll, closed=True)
+        ct_turned(kn, an, [(0.045, 0.090), (0.052, 0.126), (0.15, 0.147), (0.26, 0.126), (S - 0.07, 0.092), (S - 0.035, 0.098), (S - 0.030, 0.076)], VERD, ll, 20, fr, beak=0.26, sharp=34)
+        d, sd, f_ = ct_frame(kn, an, fr); rim([kn + d * (S - 0.036) + (sd * sn_(q) + f_ * cs(q) * (1 + 0.26 * max(0, cs(q)) ** 5)) * 0.100 for q in (2 * pi * i / 16 for i in range(16))], 0.0145, ll, closed=True)
         # the knee: a domed cop with a wing outward
         kf = (fr + Z * 0.22).normalized(); ku = (Z - kf * kf.z).normalized(); kx = ku.cross(kf); kx = kx if kx.x * x > 0 else -kx; kc = kn + kf * 0.020; bn = f"{ul}+{ll}"
-        ct_loft([[kc + kf * h + (kx * sn_(q) * r * 1.04 + ku * cs(q) * r * 1.12) for q in (2 * pi * i / 16 for i in range(16))] for h, r in ((-0.030, 0.092), (0.030, 0.096), (0.062, 0.078), (0.084, 0.044), (0.092, 0.012))], VERD, bn)
-        rim([kc + kf * 0.028 + (kx * sn_(q) * 1.04 + ku * cs(q) * 1.12) * 0.099 for q in (2 * pi * i / 18 for i in range(18))], 0.0120, bn, closed=True)
-        fan = [kn + kx * 0.095 + kx * (r * sn_(a)) * 0.35 + (ku * cs(a) * 1.0 - kf * (0.55 - 0.45 * sn_(a)) * 0.6) * r for a, r in ((rad_(20 + 28 * i), (0.080, 0.105, 0.090, 0.105, 0.080, 0.070)[i]) for i in range(6))]
-        ct_solid([p + kx * h for h in (-0.007, 0.007) for p in fan + [kn + kx * 0.085 - kf * -0.02]], [tuple(range(7)), tuple(range(13, 6, -1))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], VERD, bn, 30)
-        ct_studs([(kc + kf * 0.090, kf)], GOLD, bn, 0.020)
-        ct_sabaton(an, _V((0.34 * x, -1, 0)), VERD, ll, claw=False, w=0.088, long=0.255, high=0.135)
+        ct_loft([[kc + kf * h + (kx * sn_(q) * r * 1.04 + ku * cs(q) * r * 1.12) for q in (2 * pi * i / 16 for i in range(16))] for h, r in ((-0.036, 0.114), (0.040, 0.119), (0.082, 0.097), (0.108, 0.055), (0.118, 0.015))], VERD, bn)
+        rim([kc + kf * 0.038 + (kx * sn_(q) * 1.04 + ku * cs(q) * 1.12) * 0.123 for q in (2 * pi * i / 18 for i in range(18))], 0.0145, bn, closed=True)
+        fan = [kn + kx * 0.118 + kx * (r * sn_(a)) * 0.35 + (ku * cs(a) * 1.0 - kf * (0.55 - 0.45 * sn_(a)) * 0.6) * r for a, r in ((rad_(20 + 28 * i), (0.100, 0.130, 0.112, 0.130, 0.100, 0.088)[i]) for i in range(6))]
+        ct_solid([p + kx * h for h in (-0.007, 0.007) for p in fan + [kn + kx * 0.106 - kf * -0.02]], [tuple(range(7)), tuple(range(13, 6, -1))] + [(i, (i + 1) % 7, 7 + (i + 1) % 7, 7 + i) for i in range(7)], VERD, bn, 30)
+        ct_studs([(kc + kf * 0.116, kf)], GOLD, bn, 0.020)
+        ct_sabaton(an, _V((0.34 * x, -1, 0)), VERD, ll, claw=False, w=0.112, long=0.285, high=0.158)
 
     # ================ the waist: lames under a broad belt ================
     module("Chest")
     wring = lambda z, up, n=28: [TR.cast(_V((0, 0.005, z)), _V((sn_(q), -cs(q), 0)), up, 0.5) for q in (2 * pi * i / n for i in range(n))]
-    for z0, z1, u0, u1 in ((1.060, 1.150, 0.026, 0.012), (0.985, 1.075, 0.036, 0.022)):
+    for z0, z1, u0, u1 in ((1.060, 1.150, 0.030, 0.015), (0.985, 1.075, 0.042, 0.026)):
         a, m_, b = wring(z1, u1), wring((z0 + z1) / 2, (u0 + u1) / 2 + 0.008), wring(z0, u0)
         for r in (a, m_, b):
             for _ in range(2): r[:] = [(r[i - 1] + 2 * r[i] + r[(i + 1) % 28]) / 4 for i in range(28)]
         for i, p in enumerate(a): p.z += 0.030 * max(0.0, cs(2 * pi * i / 28)) ** 6   # drawn up to a point before
-        ct_loft([a, m_, b, [p * 1.0 + _V((-p.x, -p.y, 0)) * 0.10 for p in b]], VERD, "chest:0.5000+pelvis:0.5000" if z1 > 1.1 else "pelvis", caps=(False, False)); rim([p + Z * 0.002 for p in a], 0.0115, "chest:0.5000+pelvis:0.5000" if z1 > 1.1 else "pelvis", closed=True)
-    BR = [(0.220, 0.182)]; belt = lambda q, z, up=0.0: _V((sn_(q) * (0.222 + up), 0.004 - cs(q) * (0.180 + up), z))
+        ct_loft([a, m_, b, [p * 1.0 + _V((-p.x, -p.y, 0)) * 0.10 for p in b]], VERD, "chest:0.5000+pelvis:0.5000" if z1 > 1.1 else "pelvis", caps=(False, False)); rim([p + Z * 0.002 for p in a], 0.0140, "chest:0.5000+pelvis:0.5000" if z1 > 1.1 else "pelvis", closed=True)
+    BR = [(0.220, 0.182)]; belt = lambda q, z, up=0.0: _V((sn_(q) * (0.284 + up), 0.004 - cs(q) * (0.238 + up), z))
     ct_loft([[belt(2 * pi * i / 30, z, u) for i in range(30)] for z, u in ((0.930, -0.014), (0.934, 0.010), (0.990, 0.012), (0.994, -0.014))], STRAP, "pelvis", caps=(False, False))
-    bc = belt(0, 0.962, 0.008); ct_turned(bc, bc - Y, [(-0.01, 0.066), (0.012, 0.068), (0.022, 0.060), (0.018, 0.046), (0.036, 0.034), (0.046, 0.010)], GOLD, "pelvis", 16, Z)
+    ct_loft([[_V((sn_(q) * a, 0.004 - cs(q) * b, z)) for q in (2 * pi * i / 18 for i in range(18))] for z, a, b in ((0.950, 0.276, 0.230), (0.905, 0.262, 0.219), (0.865, 0.205, 0.180), (0.838, 0.095, 0.095))], SEAT, "pelvis", caps=(False, True), sharp=70)   # the seat of his breeches, up under the belt: seen when he lies with the skirt thrown open
+    bc = belt(0, 0.962, 0.008); ct_turned(bc, bc - Y, [(-0.01, 0.078), (0.012, 0.080), (0.024, 0.071), (0.020, 0.054), (0.040, 0.040), (0.052, 0.012)], GOLD, "pelvis", 16, Z)
     ct_studs([(belt(rad_(a), 0.962, 0.012), _V((sn_(rad_(a)), -cs(rad_(a)), 0))) for a in (-150, -125, -75, -50, -30, 30, 50, 75, 125, 150)], GOLD, "pelvis", 0.0165)
     # the bell, cracked, on his left hip; a flat case behind the right
     bt = belt(rad_(62), 0.935, 0.055); bd = -Z; BF = _V((sn_(rad_(62)), -cs(rad_(62)), 0))
@@ -145,25 +156,25 @@ def corpse_guard():
     pb = belt(rad_(-128), 0.930, 0.034); pn = _V((sn_(rad_(-128)), -cs(rad_(-128)), 0)); pt = Z.cross(pn); ct_block(pb, (0.120, 0.060, 0.100), STRAP, "pelvis", (pt, pn, Z), 0.012); ct_block(pb + Z * 0.026 + pn * 0.006, (0.128, 0.064, 0.050), STRAP, "pelvis", (pt, pn, Z), 0.012); ct_studs([(pb + pn * 0.040, pn)], GOLD, "pelvis", 0.016)
 
     # ================ his left arm, in armour ================
-    module("Pauldrons"); sh, el, wr, o, f, ab, ac = ARM["L"]; pc = sh + _V((0.012, -0.004, -0.030))
+    module("Pauldrons"); sh, el, wr, o, f, ab, ac = ARM["L"]; pc = sh + _V((0.016, -0.004, -0.034))
     def cap(ph, th, R): return pc + _V((sn_(ph) * cs(th) * 1.04, sn_(th) * 1.10, cs(ph) * cs(th))) * R
-    for p0, p1, R, T0, bone in ((96, 122, 0.134, 60, "upperarm.L"), (66, 101, 0.144, 66, "upperarm.L"), (-30, 72, 0.156, 70, "chest:0.3000+upperarm.L:0.7000")):
-        nv = 9 if p0 < 0 else 3; _, edge, g = ct_sheet(lambda u, v: cap(rad_(p0 + (p1 - p0) * v), rad_(T0 * (2 * u - 1)), R + 0.010 * sn_(pi * v) * (nv == 3)), 14, nv, VERD, bone, 0.013, inward=tuple(pc))
-        rim([p + (p - pc).normalized() * 0.009 for p in g[-1]], 0.0130, bone)
+    for p0, p1, R, T0, bone in ((96, 122, 0.170, 60, "upperarm.L"), (66, 101, 0.183, 66, "upperarm.L"), (-30, 72, 0.198, 70, "chest:0.3000+upperarm.L:0.7000")):
+        nv = 9 if p0 < 0 else 3; _, edge, g = ct_sheet(lambda u, v: cap(rad_(p0 + (p1 - p0) * v), rad_(T0 * (2 * u - 1)), R + 0.010 * sn_(pi * v) * (nv == 3)), 14, nv, VERD, bone, 0.017, inward=tuple(pc))
+        rim([p + (p - pc).normalized() * 0.009 for p in g[-1]], 0.0155, bone)
         if p0 < 0:
             low, top = g[0], [p + _V((-0.030, 0, 0.075 * cs(rad_(90 * (2 * i / 14 - 1))) + 0.004)) for i, p in enumerate(g[0])]   # a guard standing up before the neck
-            ct_sheet(lambda u, v: low[int(round(u * 14))].lerp(top[int(round(u * 14))], v), 14, 2, VERD, bone, 0.012, inward=(1, 0, 1.6)); rim(top, 0.0130, bone)
-            c = cap(rad_(28), 0, R + 0.014); dr = (c - pc).normalized(); ct_turned(c, c + dr, [(-0.012, 0.050), (0.010, 0.050), (0.020, 0.036), (0.016, 0.026), (0.040, 0.016), (0.052, 0.003)], GOLD, bone, 14, Y)
-    ct_turned(sh, el, [(0.13, 0.060), (0.135, 0.080), ((el - sh).length - 0.05, 0.072), ((el - sh).length - 0.045, 0.055)], VERD, "upperarm.L", 16)
+            ct_sheet(lambda u, v: low[int(round(u * 14))].lerp(top[int(round(u * 14))], v), 14, 2, VERD, bone, 0.012, inward=(1, 0, 1.6)); rim(top, 0.0155, bone)
+            c = cap(rad_(28), 0, R + 0.014); dr = (c - pc).normalized(); ct_turned(c, c + dr, [(-0.014, 0.060), (0.012, 0.060), (0.024, 0.044), (0.020, 0.032), (0.052, 0.020), (0.070, 0.003)], GOLD, bone, 14, Y)
+    ct_turned(sh, el, [(0.13, 0.080), (0.135, 0.106), ((el - sh).length - 0.05, 0.096), ((el - sh).length - 0.045, 0.074)], VERD, "upperarm.L", 16)
     d, sd, f_ = ct_frame(sh, el); oe = (el - (sh + wr) / 2).normalized()
-    ct_turned(el - oe * 0.012, el + oe, [(-0.02, 0.080), (0.022, 0.082), (0.052, 0.058), (0.072, 0.026), (0.078, 0.005)], VERD, "upperarm.L+lowerarm.L", 16, d); rim([el + oe * 0.010 + (d * cs(q) + d.cross(oe) * sn_(q)) * 0.085 for q in (2 * pi * i / 16 for i in range(16))], 0.0115, "upperarm.L+lowerarm.L", closed=True)
-    L2 = (wr - el).length; ct_turned(el, wr, [(0.050, 0.055), (0.052, 0.078), (0.12, 0.080), (L2 - 0.065, 0.060), (L2 - 0.030, 0.074), (L2 - 0.026, 0.050)], VERD, "lowerarm.L", 16); d, sd, f_ = ct_frame(el, wr)
-    for t, r in ((0.056, 0.080), (L2 - 0.031, 0.076)): rim([el + d * t + (sd * sn_(q) + f_ * cs(q)) * r for q in (2 * pi * i / 16 for i in range(16))], 0.0115, "lowerarm.L", closed=True)
-    ct_fist("L", IRON, "lowerarm.L", 1.16)
-    sh, el, wr, o, f, ab, ac = ARM["R"]; ct_turned(el, wr, [(L2 * 0.70, 0.046), (L2 * 0.72, 0.056), (L2 * 0.95, 0.052), (L2 * 0.97, 0.042)], STRAP, "lowerarm.R", 14)
+    ct_turned(el - oe * 0.012, el + oe, [(-0.02, 0.104), (0.028, 0.106), (0.066, 0.076), (0.090, 0.034), (0.098, 0.006)], VERD, "upperarm.L+lowerarm.L", 16, d); rim([el + oe * 0.010 + (d * cs(q) + d.cross(oe) * sn_(q)) * 0.110 for q in (2 * pi * i / 16 for i in range(16))], 0.0140, "upperarm.L+lowerarm.L", closed=True)
+    L2 = (wr - el).length; ct_turned(el, wr, [(0.050, 0.075), (0.052, 0.104), (0.12, 0.108), (L2 - 0.065, 0.082), (L2 - 0.030, 0.098), (L2 - 0.026, 0.062)], VERD, "lowerarm.L", 16); d, sd, f_ = ct_frame(el, wr)
+    for t, r in ((0.056, 0.106), (L2 - 0.031, 0.100)): rim([el + d * t + (sd * sn_(q) + f_ * cs(q)) * r for q in (2 * pi * i / 16 for i in range(16))], 0.0140, "lowerarm.L", closed=True)
+    ct_fist("L", IRON, "lowerarm.L", 1.30)
+    sh, el, wr, o, f, ab, ac = ARM["R"]; ct_turned(el, wr, [(L2 * 0.70, 0.062), (L2 * 0.72, 0.076), (L2 * 0.95, 0.070), (L2 * 0.97, 0.054)], STRAP, "lowerarm.R", 14)
 
     # ================ the worm ================
-    module("Back"); path = [_V(p) for p in ((-0.030, 0.085, 1.235), (-0.080, 0.200, 1.330), (-0.140, 0.225, 1.500), (-0.200, 0.175, 1.680), (-0.240, 0.070, 1.815), (-0.250, -0.050, 1.850), (-0.245, -0.150, 1.800), (-0.238, -0.200, 1.745))]
+    module("Back"); path = [_V(p) for p in ((-0.040, 0.120, 1.235), (-0.100, 0.255, 1.330), (-0.175, 0.285, 1.500), (-0.235, 0.225, 1.690), (-0.268, 0.090, 1.830), (-0.276, -0.050, 1.862), (-0.272, -0.160, 1.810), (-0.266, -0.215, 1.750))]
     wl = ct_line(path, 8); long = [0.0]
     for a, b in zip(wl, wl[1:]): long.append(long[-1] + (b - a).length)
     from mathutils.kdtree import KDTree
@@ -180,7 +191,7 @@ def corpse_guard():
     WORM = ct_mat(worm); N = len(fine); rings = []; side = None
     for i in range(0, N, 3):
         q = fine[i]; dd = (fine[min(i + 1, N - 1)] - fine[max(i - 1, 0)]).normalized(); side = dd.cross(Z) if side is None else side; side = (side - dd * side.dot(dd)).normalized(); up = side.cross(dd); t = fl[i] / fl[-1]
-        r = 0.060 + 0.036 * sn_(min(1, t * 1.5) * pi * 0.62) - 0.010 * max(0, t - 0.75) / 0.25; r *= 0.80 + 0.24 * abs(sn_(pi * fl[i] / SEG)) ** 0.7; rings.append([q + (side * cs(a) + up * sn_(a)) * r for a in (2 * pi * j / 12 for j in range(12))])
+        r = 0.070 + 0.042 * sn_(min(1, t * 1.5) * pi * 0.62) - 0.010 * max(0, t - 0.75) / 0.25; r *= 0.80 + 0.24 * abs(sn_(pi * fl[i] / SEG)) ** 0.7; rings.append([q + (side * cs(a) + up * sn_(a)) * r for a in (2 * pi * j / 12 for j in range(12))])
     ct_loft(rings, WORM, "chest", sharp=70, worn=False)
     for a0, l_, w0 in ((0.4, 0.17, 0.020), (2.2, 0.23, 0.024), (3.7, 0.15, 0.018), (5.2, 0.21, 0.022)):   # the skin of his back drawn up it in strings
         P_ = []
@@ -227,18 +238,18 @@ def corpse_guard():
     def tatter(u, seed, deep):   # how far up a hem is torn
         k = (u * 5.0 + seed) % 1.0; return deep * (abs(2 * k - 1) ** 1.3) * (0.55 + 0.65 * abs(_nz.noise(_V((math.floor(u * 5 + seed) * 2.7, seed, 0)))))
     def tab(u, v):
-        w = 2 * u - 1; z = 0.952 - (0.640 - tatter(u, 0.5, 0.15)) * v; half = 0.105 + 0.050 * v; return _V((half * w + 0.018 * sn_(v * 4), -0.186 - 0.070 * sn_(v * pi * 0.55) - 0.028 * sn_(w * 4.6 + v * 2.2) * (0.3 + v), z))
+        w = 2 * u - 1; z = 0.952 - (0.640 - tatter(u, 0.5, 0.15)) * v; half = 0.128 + 0.055 * v; return _V((half * w + 0.018 * sn_(v * 4), -0.246 - 0.060 * sn_(v * pi * 0.55) - 0.028 * sn_(w * 4.6 + v * 2.2) * (0.3 + v), z))
     ct_sheet(tab, 16, 10, "accentcloth", None, 0.012, sharp=70, inward=(0, 0.2, 0.7))
     def skirt(u, v):
-        a = rad_(66 + 228 * u); z = 0.955 - (0.700 - tatter(u * 1.8, 0.2, 0.20)) * v; r = 1 + 0.21 * sn_(u * 2 * pi * 4.5 + 0.6) * v ** 0.8; return _V((sn_(a) * (0.226 + 0.130 * v) * r, 0.006 - cs(a) * (0.186 + 0.190 * v) * r, z))
+        a = rad_(66 + 228 * u); z = 0.955 - (0.700 - tatter(u * 1.8, 0.2, 0.20)) * v; r = 1 + 0.21 * sn_(u * 2 * pi * 4.5 + 0.6) * v ** 0.8; return _V((sn_(a) * (0.288 + 0.125 * v) * r, 0.006 - cs(a) * (0.244 + 0.175 * v) * r, z))
     ct_sheet(skirt, 42, 9, "accentcloth", None, 0.012, sharp=70, inward=(0, 0, 0.6))
     module("Chest"); nk = _V((0, -0.035, 1.600)); d, sd, f_ = ct_frame(nk, nk + _V((0, -0.22, 1)))
-    for i_, (z, rx, ry, r_) in enumerate(((-0.040, 0.192, 0.186, 0.034), (0.000, 0.172, 0.176, 0.036), (0.040, 0.146, 0.156, 0.032))):   # the cowl's three rolls, slack and creased: their ends lapped behind, under the cape
+    for i_, (z, rx, ry, r_) in enumerate(((-0.040, 0.226, 0.218, 0.040), (0.004, 0.198, 0.200, 0.041), (0.046, 0.160, 0.166, 0.034))):   # the cowl's three rolls, slack and creased: their ends lapped behind, under the cape
         loop = [nk + d * (z - (0.030 + 0.007 * i_) * cs(q) + 0.012 * sn_(3 * q + i_ * 2)) + sd * (rx * sn_(q)) + f_ * (ry * cs(q)) for q in (pi - 0.15 + (2 * pi + 0.3) * i / 26 for i in range(27))]
         ct_tube(loop, [r_ * (1 + 0.24 * sn_(i * 1.7 + i_ * 2)) for i in range(27)], "accentcloth", "chest", 10, 2, flat=1.25, bumps=lambda j, q: 1 + 0.24 * sn_(q * 3 + j * 0.30))
     UP = Field(); UP.parts = [p_ for p_ in F.parts if p_[2] in ("chest", "pelvis")]
     def cape(u, v):
-        x_ = 0.008 + 0.262 * u + 0.02 * v; z = 1.590 - (0.560 - tatter(u, 0.3, 0.16)) * v; q = UP.cast(_V((x_ * 0.55, 0, min(z, 1.52))), _V((x_ * 0.45, 0.25, max(0, z - 1.52) * 1.2)), 0.020, 0.5); y = min(max(q.y, 0.205 if v > 0.25 else 0.0), 0.232) if x_ < 0.24 else q.y; return _V((x_, y + 0.040 * sn_(u * 17 + 0.5) * min(1.0, 0.25 + v * 1.4) + 0.045 * v + 0.012, z))
+        x_ = 0.012 + 0.318 * u + 0.02 * v; z = 1.590 - (0.560 - tatter(u, 0.3, 0.16)) * v; q = UP.cast(_V((x_ * 0.55, 0, min(z, 1.52))), _V((x_ * 0.45, 0.25, max(0, z - 1.52) * 1.2)), 0.020, 0.5); y = min(max(q.y, 0.262 if v > 0.25 else 0.0), 0.296) if x_ < 0.29 else q.y; return _V((x_, y + 0.040 * sn_(u * 17 + 0.5) * min(1.0, 0.25 + v * 1.4) + 0.045 * v + 0.012, z))
     ct_sheet(cape, 30, 10, "accentcloth", "chest", 0.012, sharp=70, inward=(0.1, -0.1, 1.35))
     module("Body")
 

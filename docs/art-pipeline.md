@@ -370,6 +370,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   plate on one bone. The brass helm is the brightest thing on it and the armour's rims are duller, so that the head is found first from above; the
   worm on its right shoulder is the second thing seen. Its hands are empty: the Cult's weapons (`weapons_cult.py`, `make_weapons.py cult`,
   `weapons/cult.glb`) are pale iron with a ground white edge, green bronze and gilt, to be told apart at the table.
+  The owner had it made bulkier (2026-12-30): about a quarter broader and deeper in the trunk, limbs and armour, on the same height, head and base.
   It holds its shield out to its left (`boards` in `web/src/anim/loadout.ts`), so that its chest and helm show; a dropped shield lies beside the body (`drop.ts`).
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
