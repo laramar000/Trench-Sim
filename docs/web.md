@@ -182,7 +182,7 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
 ## Page polish (2026-12-19, Jason's play-test)
 
 - **Action bar above the model:** the bar (and the attack menu above it) stands above the head of the model it belongs to (`bar.anchor`), follows it as the camera moves, and drops under the model's feet when there is no room above (`main.ts` `board.onFrame`, `Board.project`).
-- **Slower Full:** the page plays Full at twice the engine's plan (`Animator.timeScale`; beats, lengths and effects all stretch together); Fast is the plan as it stands; Off is unchanged.
+- **Slower Full:** the page plays Full at 2.6 times the engine's Full plan (`Animator.timeScale`; beats, lengths and effects all stretch together), about 30% slower than the old default. Fast is that old default: the Full plan at twice its length. Off is unchanged.
 - **Terrain hover:** pointing at a terrain piece shows what it is and what it does (`terrain.ts`: the rules engine's own label plus a line for each effect: cover, sight, difficult, dangerous, impassable, Objective, ladders).
 - **Auto-play (developer mode):** the "Auto-play (dev)" box (hot-seat only) or `?auto=1` lets the bots play both seats at the chosen animation speed and starts a new match when one ends, so a game keeps running while you do something else (asks for a screen wake lock where the browser allows).
 - Check: `node tools/web/ui-check.mjs <publish-dir>` (10 checks; menu, page and anim checks still PASS).
