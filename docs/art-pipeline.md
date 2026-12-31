@@ -427,6 +427,11 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   with a narrow torn pennon on either side (the seat colour; nothing on its back or rump: the owner, 2026-12-31, "Why does a hound need pants").
   It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
   rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
+- The Fly Herald (2026-12-31, class C, 40 mm, about 35,500 triangles, drawn 1.57"; awaiting approval) is `figures_cult_fly_herald.py`, on the owner's
+  references, cues only: a pale, boil-covered man grown into a fly, two teal eyes for a head, a red barbed lance for a mouth, an abdomen slung behind him.
+  Ours: wings like church windows (their panes are the seat colour, some broken out) and rusted organ pipes in the abdomen. He wears nothing. He hovers.
+  The page binds his wings and abdomen to three bones of their own (`Wings` in `cloth.ts`): the wings beat and fall open, the abdomen comes to lie along
+  the ground. `stings` in `profile.ts` says where the point of the mouth is: he strikes with that, whatever he holds.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Mamluk Faris, the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last six in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.

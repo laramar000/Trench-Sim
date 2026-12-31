@@ -97,7 +97,7 @@ export class Mover {
     this.clips = shape.clips; this.soles = shape.soles; this.shell = shape.shell; this.outline = shape.held;
     this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
     this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
-    this.wings = shape.wings ? new Wings(shape.wings, figure, rig.chestBone, BONES) : null;
+    this.wings = shape.wings ? new Wings(shape.wings, figure, rig.chestBone, rig.hipsBone, BONES) : null;
     const leg = (far(J.HipL, J.KneeL, J.FootL) + far(J.HipR, J.KneeR, J.FootR)) / 2;
     this.build = { R: this.R, chest: this.chest, arm: this.arm, leg, axis: shape.axis, b, style: this.profile.style };
   }

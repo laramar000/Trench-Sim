@@ -78,7 +78,7 @@ export function blow(build: Build, heft = 1): Clip {
     ({ at, chest: turn(chest[0] * n * heft, y(chest[1]) * Math.sqrt(heft)), hipQ: turn(hip[0] * n * heft, y(hip[1]) * Math.sqrt(heft)), hip: V(0, shift[0] * build.leg * heft, shift[1] * build.leg * n), reach: V(...reach), dir: dir ? V(...dir) : null });
   if (b.stings) {
     // Drawn up and back in the air, its arms opening, and then the whole of it goes in behind its mouth; it drinks, and pulls free.
-    const made = keys(build, [k(0, [-16, 5], [-14, 4], [0.22, -0.34], [0.34, -0.42, 0.30], null), k(1, [15, 0], [27, 0], [0.02, 0.36], [0.42, -0.62, 0.10], null), k(2, [19, 0], [31, 0], [-0.06, 0.42], [0.42, -0.62, 0.06], null), k(3, [2, -3], [2, -2], [0.10, -0.04], [0.26, -0.60, 0.26], null)], side);
+    const made = keys(build, [k(0, [-16, 5], [-14, 4], [0.22, -0.34], [0.34, -0.42, 0.30], null), k(1, [13, 0], [19, 0], [0.02, 0.26], [0.42, -0.62, 0.10], null), k(2, [16, 0], [22, 0], [-0.05, 0.31], [0.42, -0.62, 0.06], null), k(3, [2, -3], [2, -2], [0.10, -0.04], [0.26, -0.60, 0.26], null)], side);
     [10, -30, -32, -2].forEach((d, n) => made[n].pose.headQ.copy(turn(d)));
     if (!b.two) { const i = (side === 0 ? 1 : 0) as Side, a = build.arm[i], w = out(i); made[0].pose.hand[i].p.set(w * 0.22 * a, 0.18 * a, 0.02 * a); made[1].pose.hand[i].p.set(w * 0.10 * a, 0.10 * a, 0.12 * a); made[2].pose.hand[i].p.set(w * 0.04 * a, 0.06 * a, 0.10 * a); made[3].pose.hand[i].p.set(w * 0.05 * a, 0.05 * a, 0); }
     return made;
