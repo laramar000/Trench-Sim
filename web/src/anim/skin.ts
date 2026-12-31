@@ -110,7 +110,7 @@ export const BONES = 16;
 
 /** The same for a beast's forepaws: bound to the forearm in the file, given here to the hand's own bone, so they tread level. */
 export function standPaws(figure: THREE.Object3D, R: (j: number) => THREE.Vector3, name: string): void {
-  const [low, fade, reach] = name === 'alchemical-lion' ? [0.085, 0.05, 0.36] : [0.05, 0.04, 0.17];   // (its hands are as long as a man's leg)
+  const [low, fade, reach] = name === 'alchemical-lion' ? [0.085, 0.05, 0.36] : name === 'plague-hound' ? [0.09, 0.05, 0.24] : [0.05, 0.04, 0.17];   // (its hands are as long as a man's leg)
   const hands = [R(J.HandL), R(J.HandR)];
   figure.traverse((o) => {
     const mesh = o as THREE.SkinnedMesh;
@@ -155,8 +155,8 @@ export function standFeet(figure: THREE.Object3D, R: (j: number) => THREE.Vector
     // The toes' way over the ground (a kneeling foot points back: it turns under, not round).
     const ahead = tip.z > 0 ? V(tip.x, 0, tip.z).normalize() : V(0, 0, 1), along = tip.dot(ahead);
     const now = Math.atan2(-tip.y, along), flat = Math.asin(clamp01((high - 0.012) / Math.max(tip.length(), high)));
-    const by = walker || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
-    return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: stout || name === 'alchemical-lion' ? Math.min(high * 3, Math.max(high * 1.5, 0.8 * Math.max(0, ...points[s].filter((p) => p.y < high * 0.5).map((p) => p.clone().sub(ankle).dot(ahead))))) : high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
+    const by = walker || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'plague-hound' || Math.abs(now - flat) < 6 * RAD ? 0 : flat - now;
+    return { ankle, high: by === 0 ? ankle.y : high, toe: ahead, ball: stout || name === 'alchemical-lion' || name === 'plague-hound' ? Math.min(high * 3, Math.max(high * 1.5, 0.8 * Math.max(0, ...points[s].filter((p) => p.y < high * 0.5).map((p) => p.clone().sub(ankle).dot(ahead))))) : high * 1.5, flat: Q().setFromAxisAngle(V(0, 1, 0).cross(ahead), by) };
   }) as [Sole, Sole];
   const up = soles.map((o) => V(0, 1, 0).applyQuaternion(o.flat.clone().invert()));
   each((p, s, i, index, weight, [own, foot]) => {

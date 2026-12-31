@@ -80,6 +80,14 @@ export function blow(build: Build, heft = 1): Clip {
     made[0].pose.headQ.copy(turn(36, y(-10))); made[1].pose.headQ.copy(turn(14, y(10))); made[2].pose.headQ.copy(turn(-2, y(18))); made[3].pose.headQ.copy(turn(-2, y(4)));
     return made;
   }
+  if (b.hound) {
+    // Crouched back on its haunches, it springs up at the other, the head flung forward and what is in its jaws with it, a paw raking after; then it tears loose sideways.
+    const made = keys(build, [k(0, [9, 10], [-13, 6], [-0.20, -0.36], [0.02, -0.55, 0.45], null), k(1, [-5, -8], [-12, -4], [0.06, 0.16], [-0.10, -0.15, 0.92], null), k(2, [2, -20], [-4, -10], [0.0, 0.10], [-0.25, -0.55, 0.62], null), k(3, [1, -5], [0, -3], [-0.03, 0], [0.05, -0.68, 0.5], null)], side);
+    const other = (side === 0 ? 1 : 0) as Side, a = build.arm[other];
+    made[1].pose.hand[other].p.set(0, 0.42 * a, 0.30 * a);
+    made[0].pose.headQ.copy(turn(-6, y(-8))); made[1].pose.headQ.copy(turn(-14, y(4))); made[2].pose.headQ.copy(turn(-8, y(34), y(16))); made[3].pose.headQ.copy(turn(-3, y(6)));
+    return made;
+  }
   if (b.gait === 'fours') {
     // Rears up on its hind legs, comes down with the leading claw and tears back.
     const dip = b.low ? 0.15 : 1, up = b.low ? 0.16 : 0;   // up: the paw set down flat, not through the ground
@@ -155,6 +163,13 @@ export function barge(build: Build): Clip {
     const made = keys(build, [k(0, [-12, 0], [-28, 0], [0.3, -0.34], [0, 0, 0], null), k(1, [0, 0], [-28, 0], [0.32, -0.36], [0, 0, 0], null), k(2, [5, 0], [-18, 0], [0.16, -0.36], [0, 0, 0], null), k(3, [0, 0], [-1, 0], [-0.03, -0.08], [0, 0, 0], null)], side);
     made.forEach((m, n) => { for (const i of [0, 1] as Side[]) { const [x, up, on] = [[0.12, 1.15, 0.35], [-0.1, 0.95, 0.5], [-0.05, 0.4, 0.3], [0, 0, 0]][n], a = build.arm[i]; m.pose.hand[i].p.set(out(i) * x * a, up * a, on * a); } });
     made[0].pose.headQ.copy(turn(40)); made[1].pose.headQ.copy(turn(18)); made[2].pose.headQ.copy(turn(-4)); made[3].pose.headQ.copy(turn(-2));
+    return made;
+  }
+  if (b.hound) {
+    // It throws its breast at them, checked and reared, the head flung up and aside so that its long snout goes past them and not through.
+    const made = keys(build, [k(0, [-4, 0], [-6, 0], [0, -0.2], [0, 0, 0], null), k(1, [-12, 10], [-14, 4], [0.10, -0.06], [0, 0, 0], null), k(2, [-7, 6], [-8, 2], [0.03, -0.12], [0, 0, 0], null), k(3, [-3, 3], [0, 0], [-0.04, 0], [0, 0, 0], null)], side);
+    for (const m of made) m.pose.hand[side].p.set(0, 0, 0);
+    made[0].pose.headQ.copy(turn(-8, 6)); made[1].pose.headQ.copy(turn(-22, 34)); made[2].pose.headQ.copy(turn(-14, 26)); made[3].pose.headQ.copy(turn(-10, -4));
     return made;
   }
   if (b.gait === 'fours') {
