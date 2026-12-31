@@ -2,7 +2,7 @@
 """Builds the weapons a figure can be given in play (docs/art-pipeline.md, "Weapons"): one file and one sheet of texture for
 the guns, one for the blades, one for shields and grenades, one for the straps and holsters they are worn in; one mesh node a weapon, in the figures' painted PSX look.
 
-    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel|yuzbasi|sapper|janissary|bull|assassin|alchemist|biologist|faris ...] [--out folder] [--px 2048]
+    /path/to/python-with-bpy tools/art/make_weapons.py [guns|blades|others|straps|court|praetor|observer|sultanate|sister|gavel|yuzbasi|sapper|janissary|bull|assassin|alchemist|biologist|faris|cult ...] [--out folder] [--px 2048]
 
 The shapes are in weapon_shapes.py. What the page needs to know is written on each node (glTF extras).
 """
@@ -10,7 +10,7 @@ import math
 import os
 import sys
 
-GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel", "yuzbasi": "yuzbasi", "sapper": "sapper", "janissary": "round-shield", "bull": "brazen-bull", "assassin": "assassin", "alchemist": "alchemist", "biologist": "biologist", "faris": "faris"}   # the group, its file
+GROUPS = {"guns": "armoury", "blades": "blades", "others": "shields", "straps": "straps", "court": "court", "praetor": "praetor", "observer": "observer", "sultanate": "sultanate", "sister": "sister", "gavel": "gavel", "yuzbasi": "yuzbasi", "sapper": "sapper", "janissary": "round-shield", "bull": "brazen-bull", "assassin": "assassin", "alchemist": "alchemist", "biologist": "biologist", "faris": "faris", "cult": "cult"}   # the group, its file
 asked = [a for a in sys.argv[1:] if a in GROUPS] or list(GROUPS)
 if len(asked) > 1:   # one process each: they paint side by side
     import subprocess
@@ -41,6 +41,7 @@ import weapons_yuzbasi  # noqa: E402
 import weapons_brazen_bull  # noqa: E402
 import weapons_alchemist  # noqa: E402
 import weapons_faris  # noqa: E402
+import weapons_cult  # noqa: E402
 
 BIG = ws.BIG
 
@@ -53,11 +54,12 @@ HEX = dict(wood="4f3a26", woodd="35261a", woodl="6a4e32", steel="3b3c3a", steell
            scale="2c3430", scalel="55665a", scaled="141816", venom="4c7a24", venoml="b4e04a", venomd="24400f", stone="6e6756", stonel="8f8872", stoned="4a4539", ghost="8fc4d8", ghostl="e2f6ff", horn="2a2426", hornl="5a4c4a", hornd="141012",
            blade="6c6f6e", bladel="a9aba6", bladed="464948", bright="868b8a", brightl="b9bebb", brightd="565b5c",
            gleam="a3a8a9", gleaml="e6eaea", gleamd="6d7375")
+HEX |= weapons_cult.HEX
 C = {k: Vector(tuple(min(1.0, int(h[i:i + 2], 16) / 255 * 1.25) for i in (0, 2, 4))) for k, h in HEX.items()}
 
 # ---- built, laid out on one sheet ----
 built = {}
-for name, make in {"alchemist": weapons_alchemist.ALCHEMIST, "guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL, "yuzbasi": weapons_yuzbasi.SHAPES, "sapper": weapons_sultanate.SAPPER, "janissary": weapons_sultanate.JANISSARY, "bull": weapons_brazen_bull.SHAPES, "assassin": weapons_sultanate.ASSASSIN, "biologist": weapons_biologist.GLAIVE, "faris": weapons_faris.SHAPES}[asked[0]].items():
+for name, make in {"alchemist": weapons_alchemist.ALCHEMIST, "guns": ws.GUNS, "blades": ws.BLADES, "others": ws.OTHERS, "straps": weapon_straps.STRAPS, "court": weapons_court.COURT, "praetor": weapons_court.PRAETOR, "observer": weapons_observer.SPEAR, "sultanate": weapons_sultanate.SHAPES, "sister": weapons_pilgrims.SISTER, "gavel": weapons_pilgrims_gavel.GAVEL, "yuzbasi": weapons_yuzbasi.SHAPES, "sapper": weapons_sultanate.SAPPER, "janissary": weapons_sultanate.JANISSARY, "bull": weapons_brazen_bull.SHAPES, "assassin": weapons_sultanate.ASSASSIN, "biologist": weapons_biologist.GLAIVE, "faris": weapons_faris.SHAPES, "cult": weapons_cult.CULT}[asked[0]].items():
     ws.PARTS.clear()
     extras = make()
     bpy.ops.object.select_all(action='DESELECT')
@@ -104,6 +106,9 @@ def paint(m, p, n, ao, edge):
     """p: the point in Blender's frame, metres. edge: how far the nearest hard edge is."""
     s = n.dot(LIGHT)
     along = -p.y   # the weapon's z
+    own = weapons_cult.paint(m, p, n, ao, C, lit, s)
+    if own is not None:
+        return own
     if m == "ember":   # it lights itself: hot in the hollows, crusted on the outside
         g = noise.noise(p * 70) + 0.5 * noise.noise(p * 180)
         return C["emberl"] if g > 0.22 else (C["ember"] if g > -0.28 else C["emberd"])

@@ -9,7 +9,7 @@ import type { Side } from './pose';
 
 /** A thing held, in the figure's rest space: where it is gripped, its middle (from there), its thinnest way and half its
  *  thickness that way, and how far it reaches from its middle. */
-export interface Thing { side: Side; grip: THREE.Vector3; mid: THREE.Vector3; thin: THREE.Vector3; half: number; reach: number; long: THREE.Vector3 }
+export interface Thing { side: Side; grip: THREE.Vector3; mid: THREE.Vector3; thin: THREE.Vector3; half: number; reach: number; long: THREE.Vector3; /** A broad thing (a shield): half its breadth, across its longest and its thinnest way; else 0. */ broad: number }
 /** Where a thing is: its grip and how it is turned from rest, in the world. */
 export interface Lies { p: THREE.Vector3; q: THREE.Quaternion }
 
@@ -51,7 +51,11 @@ function thing(figure: THREE.Object3D, side: Side, grip: THREE.Vector3): Thing |
   let lo = Infinity, hi = -Infinity;
   for (const x of all) { const d = x.dot(long); lo = Math.min(lo, d); hi = Math.max(hi, d); }
   const mid = mean.clone().addScaledVector(thin, middle - mean.dot(thin)).addScaledVector(long, (lo + hi) / 2 - mean.dot(long));
-  return { side, grip: grip.clone(), mid: mid.sub(grip), thin, half, reach: (hi - lo) / 2, long };
+  const over = long.clone().cross(thin), reach = (hi - lo) / 2;
+  let from = Infinity, to = -Infinity;
+  for (const x of all) { const d = x.dot(over); from = Math.min(from, d); to = Math.max(to, d); }
+  const breadth = (to - from) / 2;
+  return { side, grip: grip.clone(), mid: mid.sub(grip), thin, half, reach, broad: breadth > reach * 0.35 ? breadth : 0, long };
 }
 
 /** A thing's way from the hand to the ground: when it is let go, where it was, how fast it went and where it comes to lie. */
@@ -67,7 +71,7 @@ export function letGo(thing: Thing, scale: number, from: Lies, speed: THREE.Vect
   if (near) { const wide = V(mid1.x - near.x, 0, mid1.z - near.z), over = wide.length() - tall * 0.1 - thing.reach * scale * 0.4; if (over > 0) mid1.addScaledVector(wide.normalize(), -over); }
   // Clear of the body: moved off to the side it falls on.
   const [a, b] = body.map((p) => p.clone().setY(0)), ab = b.clone().sub(a), flat = mid1.clone().setY(0), n = clamp01(flat.clone().sub(a).dot(ab) / Math.max(ab.lengthSq(), 1e-6)), off = flat.clone().sub(a.clone().addScaledVector(ab, n));
-  const need = thick + thing.half * scale;
+  const need = thick + Math.max(thing.half, thing.broad * 0.9) * scale;   // (a shield is not lain on)
   if (off.length() < need) { const way = off.lengthSq() > 1e-6 ? off.clone().normalize() : V(ab.z, 0, -ab.x).normalize(); mid1.addScaledVector(way, need - off.length()); }
   if (beside > 0 && ab.lengthSq() > 1e-6) {
     const way = off.lengthSq() > 1e-6 ? off.clone().addScaledVector(ab, -off.dot(ab) / ab.lengthSq()) : V(); if (way.lengthSq() < 1e-6) way.set(ab.z, 0, -ab.x);
