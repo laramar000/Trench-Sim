@@ -239,6 +239,26 @@ a fresh publish it does not. **Publish `Web.Host` again and run `prepare.mjs` be
 What the shrine needs from its model: a bone for the wheel, and longer or freer legs. The switched-off extras (below) were not
 worked on and stay off.
 
+**Beasts, shrine and heavy armour** (2026-12-31; sheets, `snap` and `audit` only, never watched moving on a real screen). This table wins
+over those above. "Jump" is what `snap` gives.
+
+| Motion | Was | Now | What changed; what still holds it back |
+|---|---|---|---|
+| Beast: flinch, wound | 7 | **8** | back on its haunches, the struck shoulder gives, that paw held up, the head round to the wound, then it shakes itself; deeper by strength |
+| Beast: stone, grenade | 7, 4 | **8** | the grenade goes like the stone now, not over the shoulder like a man's; jump 0.38" to 0.10" |
+| Beast: walk, dash, charge | 7 | **8** | paws drawn up softly (charge 0.19" to 0.13"); shoulders and head roll; it stops before the other, not in it. The Pit Locust's elbow still jumps 0.23" in a charge |
+| Beast: blow | 7 | **8** | it draws back to have room; its head no longer goes through the one it strikes |
+| Beast: climb, getting up | 7 | **8** | a short step is a low one (0.23" to 0.15"); a heave that fails, the haunches first, a shake |
+| Beast: actions | 6 | 7 | stands off and noses the one it tends; still no hand to do it with |
+| Shrine: walk, dash, charge | 7 | **8** | waddles from leg to leg, drops on each, spire and mace sway after. The wheel is a shield held askew: it does not turn |
+| Shrine: flinch, wound | 7 | **8** | rocks like a tower that is hit |
+| Shrine: blow, climb | 7 | 7 | the wheel no longer goes into the ground |
+| Shrine: fall | 5 to 6 | 7 | the legs no longer fly out (0.65" to 0.18"); still a wreck in a heap |
+| Heavy: wound | 7 | **8** | sinks over the struck side, by strength, and is up again in two goes |
+| Heavy: casualty, fall | 8, biggest 7 | 8, biggest 7 | feet stay under it as the knees go (`heavyLegs`): 0.42" to 0.10"; the Brazen Bull 0.69" to 0.26", but 0.42" shot from behind, and struck down in its own blow worse (0.19" to 0.38") |
+| Heavy: blow at one lying down | 6 | 7 | the great gun points at the body (`Frame.down`); it is drawn out sideways over it |
+| Heavy: climb | 7 | 7 | heavier pulls; one arm still does all of it |
+
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 

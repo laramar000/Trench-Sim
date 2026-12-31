@@ -99,8 +99,34 @@ export class Body {
   }
 }
 
+/** How far the solver throws the feet from under the body in its first pictures (inches a picture), where a crouched suit is wider than it thinks. */
+function flung(frames: number[]): number {
+  const F = JOINTS * 3; let most = 0;
+  for (let f = 1; f < Math.min(4, frames.length / F); f++) { const by = (j: number) => Math.hypot(...[0, 1, 2].map((k) => frames[f * F + j * 3 + k] - frames[(f - 1) * F + j * 3 + k])); most = Math.max(most, Math.max(by(J.FootL), by(J.FootR)) - by(J.Hips)); }
+  return most;
+}
+
+/** Legs in plate are too heavy to be flung out as the trunk comes down on them: the feet stay where they stood while the knees fold, and go over
+ *  little by little to where the solver has them, evened out; every bone as long as it was. */
+function heavyLegs(frames: number[]): number[] {
+  const made = frames.slice(), F = JOINTS * 3, n = frames.length / F, at = (f: number, j: number) => V(frames[f * F + j * 3], frames[f * F + j * 3 + 1], frames[f * F + j * 3 + 2]), put = (f: number, j: number, p: THREE.Vector3) => { made[f * F + j * 3] = p.x; made[f * F + j * 3 + 1] = p.y; made[f * F + j * 3 + 2] = p.z; };
+  for (const [hip, knee, foot] of LEGS) {
+    const l1 = at(0, hip).distanceTo(at(0, knee)), l2 = at(0, knee).distanceTo(at(0, foot)), stood = at(0, foot), low = stood.y;
+    for (let f = 1; f < n - 1; f++) {
+      const half = Math.min(6, f, n - 1 - f), even = (j: number) => { const p = V(); let sum = 0; for (let k = -half; k <= half; k++) { const w = half + 1 - Math.abs(k); p.addScaledVector(at(f + k, j), w); sum += w; } return p.divideScalar(sum); };
+      const from = at(f, hip), w = smooth(f / 20), to = stood.clone().lerp(even(foot), w), way = to.sub(from), d = Math.min(Math.max(way.length(), Math.abs(l1 - l2) + 0.25 * Math.min(l1, l2)), (l1 + l2) * 0.999), dir = way.normalize();
+      const bend = at(0, knee).sub(at(0, hip)).lerp(even(knee).sub(from), w); bend.addScaledVector(dir, -bend.dot(dir)).normalize();
+      const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), end = from.clone().addScaledVector(dir, d);
+      end.y = Math.max(end.y, low);
+      put(f, knee, from.clone().addScaledVector(dir, x).addScaledVector(bend, Math.sqrt(Math.max(0, l1 * l1 - x * x)))); put(f, foot, end);
+    }
+  }
+  return made;
+}
+
 /** The solver's frames for one with bulk: all of it is raised by that as the trunk goes over, the legs by less (LEGS_UP). */
 export function prop(frames: number[], tall: number, b: Carriage): number[] {
+  if (b.stout && (b.bend || flung(frames) > 0.075 * tall)) frames = heavyLegs(frames);
   if (!b.bulk) return frames;
   const out = frames.slice(), feet: number[] = [J.FootL, J.FootR], knees: number[] = [J.KneeL, J.KneeR];
   for (let f = 0; f < out.length; f += JOINTS * 3) {

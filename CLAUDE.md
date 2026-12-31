@@ -184,7 +184,7 @@ expansions; a fan companion app is a cross-check only.
 - Player-hosted online play (`docs/web.md`): built by Grok, reviewed and fixed 2026-12-31. Open: the dice scheme (the owner decides),
   a lost host, a try between two homes and on a phone.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
-  still on: most of the beast and the walking shrine, some heavy armour. Never watched on a real screen.
+  still on: beasts' actions; the shrine's blow, climb and fall; heavy armour's climb and blow at one lying down. Never watched on a real screen.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a
   step (bot thinking on the page seems the likely cause; not confirmed). Also seen before split movement.
 - Weapons: every model is drawn with what it carries (`docs/art-pipeline.md`, "Weapons"). A drawn weapon changes in one frame (the owner

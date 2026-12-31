@@ -205,7 +205,7 @@ export class Performer {
     const u = this.unit, glide = this.playing.find((m) => m.beat.kind === 'Glide' && m.beat.from)?.beat, first = glide?.from, laid = this.playing.find((m) => m.motion.layer === 'state');
     const f: Frame = {
       t, unit: u, x: first?.x ?? u.x, y: first?.y ?? u.y, yaw: this.yaw ?? u.yaw, up: glide ? (glide.heights?.[0].y ?? this.stood) - u.standing : 0, stood: this.stood, shift: { x: 0, y: 0 }, pitch: 0, crouch: 1,
-      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, laid: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y, h = u.standing + f.up) => aside(stage.brinks, x, y, u.tall, h, (a, b) => stage.level(a, b)), stance: 0,
+      knock: { x: 0, y: 0, pitch: 0, most: 0, steepest: 0, held: 1 }, walk: null, going: null, feat: null, turning: null, tread: [], grip: [null, null], raised: 0, laid: 0, down: 0, still: false, aside: { x: 0, y: 0 }, clear: (x, y, h = u.standing + f.up) => aside(stage.brinks, x, y, u.tall, h, (a, b) => stage.level(a, b)), stance: 0,
       // Before the first fall or rise of an update it is as that finds it, not as the server has it at the end.
       limp: laid ? (laid.beat.kind === 'Rise' || (laid.beat.kind === 'Casualty' && !laid.beat.hit) ? 1 : 0) : u.lying ? 1 : 0, body: null, rising: null,
     };
@@ -290,7 +290,7 @@ export class Performer {
   /** Its feet on the table, for its body to stand on (null: it floats). */
   private ground(f: Frame): Ground | null {
     const u = this.unit, feet = feetOf(f);
-    return feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig!.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x, grip: f.grip, over: this.edges(), laid: f.laid };
+    return feet && { feet, level: u.standing + u.pivot.position.y, into: u.rig!.into(), turn: u.pivot.quaternion.clone().invert(), scale: u.copy.scale.x, grip: f.grip, over: this.edges(), laid: f.laid, down: f.down };
   }
 
   /** What it holds is kept out of the sides of a trench it is by (brink.ts). */

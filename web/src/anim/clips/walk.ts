@@ -130,8 +130,9 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
   const hipY = (R(J.HipL).y + R(J.HipR).y) / 2;
   // Each pull: it sinks on to the lower leg, then heaves itself up over the arm that holds.
   const pull = Math.pow(Math.abs(s), 1.5);
-  o.hip.set(0.09 * L * c, Math.min(0.1, 0.86 * L - hipY) + 0.04 * L - 0.13 * L * (1 - pull) - 0.2 * L * over, -0.06 * L);
-  o.hipQ.copy(turn(4 + 26 * over + 5 * (1 - pull), 8 * c, 8 * c)); o.chestQ.copy(turn(-5 + 30 * over + 9 * pull, -12 * c, -12 * c)); o.headQ.copy(turn(-24 + 6 * over, 6 * c, 5 * c));
+  const heft = b.stout && !b.bend ? 1.45 : 1;   // (plate has to be hauled up)
+  o.hip.set(0.09 * L * c * heft, Math.min(0.1, 0.86 * L - hipY) + 0.04 * L - 0.13 * L * (1 - pull) * heft - 0.2 * L * over, -0.06 * L);
+  o.hipQ.copy(turn(4 + 26 * over + 5 * (1 - pull) * heft, 8 * c * heft, 8 * c * heft)); o.chestQ.copy(turn(-5 + 30 * over + 9 * pull * heft, -12 * c * heft, -12 * c * heft)); o.headQ.copy(turn(-24 + 6 * over, 6 * c, 5 * c));
   if (b.gait === 'fours') { const up = 1 - smooth((p - 0.6) / 0.24); o.hip.set(0.05 * L * c, -0.1 * L * (1 - pull) * up, -0.4 * L * up); o.hipQ.copy(turn(-26 * up + 8 * pull * up, 0, 5 * c * up)); o.chestQ.copy(turn(-6 * up, 7 * c * up)); o.headQ.copy(turn(14 * up)); return mix(under, o, w); }
   const keeps: Side | null = b.two ? aimSide(b) : b.guard ? 0 : null;
   for (const i of [0, 1] as Side[]) {

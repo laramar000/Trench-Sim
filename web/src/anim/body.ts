@@ -22,7 +22,7 @@ import { easy, stand } from './clips/stand';
 
 /** The feet now, in the world, and the way from there into the skeleton's space. */
 export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn: THREE.Quaternion; scale: number; /** Its hands on an edge (motion.ts). */ grip?: readonly (Grip | null)[];
-  /** How high what it holds has to be at a place (brink.ts; null: no edge is near). */ over?: ((x: number, y: number) => number) | null; /** How far it is lifted over an edge as it points, not tipped up (0..1). */ laid?: number }
+  /** How high what it holds has to be at a place (brink.ts; null: no edge is near). */ over?: ((x: number, y: number) => number) | null; /** How far it is lifted over an edge as it points, not tipped up (0..1). */ laid?: number; /** A great gun at the hip is driven down at one who lies (0..1), so it may point there. */ down?: number }
 /** One layer of a figure's pose, laid over what is under it. */
 export type Lay = (under: Pose, body: Mover) => Pose;
 
@@ -202,8 +202,8 @@ export class Mover {
     const lead = aimSide(b), off = across(lead);
     // A great gun at the hip is kept off the ground however the trunk bends over it.
     if (b.two && b.shot === 'hip' && this.build.axis[lead]) {
-      const dir = this.build.axis[lead]!.dir.clone().applyQuaternion(held[lead]).normalize(), low = -0.32 - dir.y;
-      if (low > 0) { const y = -0.32 - 0.22 * (1 - Math.exp(-low / 0.22)), flat = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - y * y) / flat; held[lead].premultiply(arc(dir, flat < 0.15 ? V(0, y, 1) : V(dir.x * k, y, dir.z * k))); }
+      const dir = this.build.axis[lead]!.dir.clone().applyQuaternion(held[lead]).normalize(), free = 0.34 * (ground?.down ?? 0), low = -0.32 - free - dir.y;
+      if (low > 0) { const y = -0.32 - free - 0.22 * (1 - Math.exp(-low / 0.22)), flat = Math.hypot(dir.x, dir.z) || 1, k = Math.sqrt(1 - y * y) / flat; held[lead].premultiply(arc(dir, flat < 0.15 ? V(0, y, 1) : V(dir.x * k, y, dir.z * k))); }
     }
     // How far a point must come forward to be clear of its body, as that is turned now; and on that way.
     const { shell } = this, toChest = chestQ.clone().invert(), toHip = p.hipQ.clone().invert(), ahead = V(0, 0, 1).applyQuaternion(chestQ);

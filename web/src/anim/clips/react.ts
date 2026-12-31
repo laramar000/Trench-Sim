@@ -50,6 +50,13 @@ export function hurt(under: Pose, build: Build, h: Hurt, way: { x: number; z: nu
     o.hip.x += -0.05 * L * far * rock(s);
     o.hand[1].q.multiply(turn(16 * rock(s - 0.05) * h.pain, 0, 0));
   }
+  else if (b.stout && !b.gait) {
+    // Plate does not fold: it is a weight that starts to go. It sinks over the leg on the side that was struck, the deeper the harder the hit, hangs there, and is heaved up again in two goes.
+    const deep = h.steps === 2 ? 1 : h.steps === 1 ? 0.6 : 0.2, slips = 0.3 * smooth((s - 0.6) / 0.07) * (1 - smooth((s - 0.68) / 0.12)), w = deep * (ache(s) + slips * deep), late = deep * (ache(s - 0.05) + slips * deep);
+    o.hip.y -= 0.17 * L * w; o.hip.x += 0.1 * side * L * w;
+    if (b.two) o.hand[lead].p.y += 0.16 * arm[lead] * w;   // (what it carries is kept off the ground)
+    o.hipQ.multiply(turn(5 * w, -9 * side * w, -7 * side * w)); o.chestQ.multiply(turn(5 * late, -10 * side * late, -10 * side * late)); o.headQ.multiply(turn(8 * late, 6 * side * late, -9 * side * late));
+  }
   if (b.guard) uprightShield(o);
   const made = add(under, o);
   // A hand to where it hurts: low on the front of the trunk, on the side that was struck.

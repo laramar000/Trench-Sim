@@ -78,6 +78,7 @@ const attack = ({ clip, lead, tail }: Kind): Motion => ({
     const ran = stage.playing.some((o) => o.beat.kind === 'Glide' && Math.abs(o.beat.t1 - m.beat.t0) < 0.05), from = ran ? m.beat.t0 : m.hit - (m.hit - m.t0) * 0.5, L = m.hit - from, T = m.t1 - m.hit, t = f.t;
     if (t < from) return;
     const body = trip(t, from, m.hit + 0.03 * T, m.hit + 0.46 * T, m.hit + 0.92 * T);
+    const one = stage.unit(m.beat.other); if (one && lies(one)) f.down = Math.max(f.down, smooth((t - from) / Math.max(m.hit - from, 1e-6)) * (1 - smooth((t - m.hit - 0.3 * T) / (0.4 * T))));
     f.shift.x += b.x * b.far * body.w; f.shift.y += b.z * b.far * body.w;
     if (!mover) { f.pitch += 0.3 * Math.sin(Math.PI * clamp01((t - m.t0) / (m.t1 - m.t0))); return; }
     // The front foot comes down just before the blow; the other turns up on its ball behind it and gathers after.

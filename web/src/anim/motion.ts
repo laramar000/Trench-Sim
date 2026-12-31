@@ -73,7 +73,7 @@ export interface Frame {
   /** A hand on the ground's edge, in the world: where its wrist is, and how far it is held there (0..1). */
   grip: [Grip | null, Grip | null];
   /** How far a fighter has stepped up the side before it (inches). */
-  raised: number; /** How far its gun is laid level over an edge (0..1). */ laid: number;
+  raised: number; /** How far its gun is laid level over an edge (0..1). */ laid: number; /** How far a great gun is driven down at one who lies before it (0..1). */ down: number;
   /** How far aside of a place on the table the figure stands there (h: how high that is; as it is now), clear of a trench's side (brink.ts); and of where it is now. */
   clear(x: number, y: number, h?: number): Point; aside: Point;
   /** Its base stays where it is while it is off its place. */
