@@ -57,8 +57,9 @@ export function stride(build: Build, { phase, run, flight, push, bank, look, bac
   }
   if (b.gait === 'fours') {
     const f = 0.4 + 0.6 * run;
-    p.hip.set(0.02 * L * s, L * f * 0.07 * Math.cos(phase * 2), 0);
-    p.hipQ.copy(turn(5 * f * Math.sin(phase * 2 + 0.5) - 3 * push, 5 * f * c, 3 * s - roll * 0.5)); p.chestQ.copy(turn(-7 * f * Math.sin(phase * 2 + 0.5) + 3 * push, -9 * f * c, -4 * s)); p.headQ.copy(turn(3 * f * Math.sin(phase * 2 + 1.4), 4 * f * c + look * DEG * 0.6, 0));
+    const k1 = b.low ? 1 : 1.7;   // (long forelegs: the shoulders roll over the paw that carries, and the long head swings after them)
+    p.hip.set(0.02 * k1 * L * s, L * f * 0.07 * Math.cos(phase * 2), 0);
+    p.hipQ.copy(turn(5 * f * Math.sin(phase * 2 + 0.5) - 3 * push, 5 * k1 * f * c, 3 * k1 * s - roll * 0.5)); p.chestQ.copy(turn(-7 * f * Math.sin(phase * 2 + 0.5) + 3 * push, -9 * k1 * f * c, -4 * k1 * k1 * s)); p.headQ.copy(turn(3 * k1 * f * Math.sin(phase * 2 + 1.4), 4 * k1 * k1 * f * Math.cos(phase - 0.4) + look * DEG * 0.6, (k1 - 1) * 6 * Math.sin(phase - 0.5)));
     return p;
   }
   const hipY = (R(J.HipL).y + R(J.HipR).y) / 2;

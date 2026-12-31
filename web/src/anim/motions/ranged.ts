@@ -52,7 +52,7 @@ const THROW = { full: 0.45, land: 0, lead: 0.42, tail: 0.7 };
 export const throws: Motion = {
   layer: 'act', times: THROW,
   whole(f, m) { step(f, m); },
-  lay: (m, f) => (under, body) => hurl(under, body.clip('throw'), m, f.t, low(f)),
+  lay: (m, f) => (under, body) => (body.build.b.gait === 'fours' ? slung(under, body.build, m, f.t, low(f)) : hurl(under, body.clip('throw'), m, f.t, low(f))),
 };
 /** The front foot goes out under a throw and comes back. */
 function step(f: Frame, m: Playing): void {

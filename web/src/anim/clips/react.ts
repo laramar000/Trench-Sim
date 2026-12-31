@@ -31,7 +31,7 @@ export function hurt(under: Pose, build: Build, h: Hurt, way: { x: number; z: nu
   o.chestQ.copy(turn(pitch + 23 * n + shake, side * K * 0.85 * k * (way.z < 0 ? -1 : 1) - 7 * side * n, roll * k - 5 * side * n));
   // The head stays where it was as the chest goes, then is thrown after it.
   o.headQ.copy(turn(way.z * K * (1.25 * neck - 0.9 * k) + 15 * nHead, -side * K * 0.5 * k * (way.z < 0 ? -1 : 1) + side * 8 * nHead, -way.x * K * (1.1 * neck - 0.8 * k) + 4 * side * nHead));
-  if (b.gait === 'fours') { o.hip.set(way.x * 0.05 * L * k, -L * (0.05 * k + 0.1 * n), way.z * 0.05 * L * k); o.chestQ.copy(turn(-0.4 * K * k + 6 * n, side * K * 0.7 * k, roll * 0.5 * k)); o.headQ.copy(turn(-K * 1.1 * neck + 12 * nHead, side * K * 1.6 * neck, side * K * 0.7 * neck)); return add(under, o); }
+  if (b.gait === 'fours') return add(under, mauled(o, build, h, way, side, s, K));
   if (b.gait === 'float') o.hip.y = -L * (0.03 * k + 0.12 * n);
   else o.hip.set(way.x * 0.05 * L * hips, -L * ((0.05 + 0.002 * K) * hips * (h.steps ? 1.3 : 1) + 0.19 * n), way.z * 0.04 * L * hips);
   const lead = aimSide(b), off = across(lead), arm = build.arm, held = b.two || b.asIs || b.guard;
@@ -52,6 +52,19 @@ export function hurt(under: Pose, build: Build, h: Hurt, way: { x: number; z: nu
     made.hand[off].p.lerp(belly.sub(hand), w); made.hand[off].q.slerp(turn(-20, -out(off) * 30), w * (b.bare ? 0 : 0.6));
   }
   return made;
+}
+
+/** A beast's: it is thrown back on its haunches with its head whipped aside; then the shoulder that was struck gives way, that paw is
+ *  held up off the ground and the head comes round to the wound; it sets the paw down again and shakes itself. */
+function mauled(o: Pose, build: Build, h: Hurt, way: { x: number; z: number }, side: 1 | -1, s: number, K: number): Pose {
+  const { b, leg: L, arm } = build, k = shock(s), hips = shock(s - 0.03), neck = shock(s - 0.045), n = h.pain * ache(s), late = h.pain * ache(s - 0.05), deep = b.ape ? 0.65 : b.hound ? 0.5 : b.low ? 0.3 : 1;   // (deep: a head that hangs low has nowhere to go)
+  const limp = smooth((h.pain - 0.25) / 0.6) * smooth((s - 0.1) / 0.17) * (1 - smooth((s - 0.56) / 0.24)), off = smooth((s - 0.62) / 0.08) * (1 - smooth((s - 0.8) / 0.16)) * smooth((h.pain - 0.3) / 0.6), shake = off * Math.sin((s - 0.62) * 62), ahead = way.z < 0 ? 1 : -0.6;
+  o.hip.set(way.x * 0.08 * L * hips - side * 0.07 * L * limp, -L * (0.09 * hips + 0.13 * n), way.z * 0.12 * L * hips);
+  o.hipQ.copy(turn(-0.45 * K * hips * ahead + 3 * n, side * K * 0.3 * hips - 4 * side * n, -5 * side * n + 2 * shake));
+  o.chestQ.copy(turn(-0.5 * K * k * ahead + 11 * n * deep, side * K * 0.8 * k - 5 * side * late, -way.x * K * 0.6 * k - 11 * side * n - 5 * shake));
+  o.headQ.copy(turn(-K * 1.2 * neck * ahead + 8 * late * deep, side * K * 1.7 * neck + 30 * side * late * (1 - off), side * K * 0.8 * neck + 14 * shake));
+  const i: Side = side === 1 ? 0 : 1; o.hand[i].p.set(-out(i) * 0.05, 0.3, -0.12).multiplyScalar(arm[i] * limp);
+  return o;
 }
 
 /** How far off its place it is now (0..1), and each foot: whether it leads the stagger or follows. */

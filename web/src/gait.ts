@@ -19,7 +19,7 @@ export interface Steps { n: number; far: (u: number) => number; over: number }
 export const overlap = (step: number, hold: number): number => Math.min(0.38, Math.max(-0.16, (1 - hold / Math.max(step, 1e-6)) / 2));
 
 /** How a foot is picked up: how high, how far the heel comes up behind, and how much the toes point up as it lands (degrees). */
-export interface Swing { lift: number; heel: number; toe: number }
+export interface Swing { lift: number; heel: number; toe: number; /** Drawn up from the ground, not snatched off it (1: a beast's long leg), and set down as gently too (2). */ soft?: 1 | 2 }
 
 /** One foot, u steps in. `turn` 0: it takes the first step, 1: the second. `under`: where it is set down when the body is so
  *  far along; `first` and `last`: where it stands before and after. */
@@ -31,7 +31,7 @@ export function footAt({ n, far, over }: Steps, u: number, turn: 0 | 1, under: (
     const a = far(on), to = final ? last : under(a + (far(next) - a) * 0.44), flatTo = final ? 0 : 1;
     if (u < off) return { ...from, lift: 0, pitch: swing.heel * 0.62 * smooth(((u - down) / Math.max(off - down, 1e-6) - 0.45) / 0.55) * (flat || 0.4), flat };
     if (u < on) {
-      const q = (u - off) / Math.max(on - off, 1e-6), w = smooth(q * 0.94 + 0.06 * q * q), up = Math.sin(Math.PI * Math.pow(q, 0.72)), h = (from.h ?? 0) + ((to.h ?? 0) - (from.h ?? 0)) * smooth(q * 1.6), uphill = Math.max(0.3, 1 - Math.max(0, (to.h ?? 0) - (from.h ?? 0)) / Math.max(swing.lift, 1e-6));   // (the rise is lift enough)
+      const q = (u - off) / Math.max(on - off, 1e-6), w = smooth(q * 0.94 + 0.06 * q * q), up = swing.soft ? Math.sin(Math.PI * Math.pow(q, 0.85)) * smooth(q / 0.3) * (swing.soft === 2 ? smooth((1 - q) / 0.35) : 1) : Math.sin(Math.PI * Math.pow(q, 0.72)), h = (from.h ?? 0) + ((to.h ?? 0) - (from.h ?? 0)) * smooth(q * 1.6), uphill = Math.max(0.3, 1 - Math.max(0, (to.h ?? 0) - (from.h ?? 0)) / Math.max(swing.lift, 1e-6));   // (the rise is lift enough)
       // The heel goes on up behind for the first third, comes down as the knee passes, and the foot reaches for the ground.
       const heel = swing.heel * (flat || 0.4) * (0.62 + 0.38 * Math.sin(Math.PI * clamp01(q / 0.6))) * (1 - smooth((q - 0.18) / 0.5)) * (0.5 + 0.5 * uphill);
       return { x: from.x + (to.x - from.x) * w, z: from.z + (to.z - from.z) * w, yaw: mixYaw(from.yaw, to.yaw, w), h, lift: swing.lift * up * uphill * (final && n > 2 ? 0.7 : 1) + 0.12 * Math.abs((to.h ?? 0) - (from.h ?? 0)) * up,

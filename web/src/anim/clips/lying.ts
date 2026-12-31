@@ -219,7 +219,13 @@ export function rising(body: Body, f: Fallen, from: Lying, p: number): Lying {
   if (p >= 1) return to;
   const part = (a: number, z: number) => smooth((p - a) / (z - a));
   if (b.wheels) { const w = part(0.05, 0.85), o = between(from, to, w); o.trunk.multiply(turn(5 * Math.sin(Math.PI * clamp01((p - 0.75) / 0.25)))); return o; }
-  if (b.gait === 'fours') { const o = between(from, to, part(0.2, 0.95), part(0, 0.45), [part(0.3, 0.75), part(0.45, 0.9)], part(0.02, 0.7)); o.hips.y -= 0.12 * L * Math.sin(Math.PI * part(0.3, 0.9)); return o; }
+  if (b.gait === 'fours') { const o = between(from, to, part(0.2, 0.95), part(0, 0.45), [part(0.3, 0.75), part(0.45, 0.9)], part(0.02, 0.7));
+    // A heave that fails, then the haunches are up before the shoulders follow, and it shakes itself.
+    const hump = (a: number, z: number) => Math.sin(Math.PI * clamp01((p - a) / (z - a))), k = b.hound ? 0.25 : b.low ? 0.6 : 1, tries = k * hump(0.06, 0.3), rump = hump(0.34, 0.86), shake = k * hump(0.78, 1) * Math.sin((p - 0.78) * 85);
+    o.hips.y += L * (0.07 * tries - 0.12 * Math.sin(Math.PI * part(0.3, 0.9)) + 0.1 * rump * k);
+    o.trunk.multiply(turn((-7 * tries + 13 * rump) * k, 0, 4 * shake)); o.head.applyQuaternion(turn(-12 * tries - 14 * rump * k, 0, 13 * shake));
+    return o;
+  }
   if (b.gait === 'float') {
     // Drawn up by the chest, the head and the arms hanging till the last.
     const o = between(from, to, part(0.05, 0.85), part(0.4, 1), part(0.2, 0.8), part(0.1, 0.75)), hang = Math.sin(Math.PI * clamp01(p * 1.1));
