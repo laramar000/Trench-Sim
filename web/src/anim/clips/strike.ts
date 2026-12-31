@@ -165,11 +165,17 @@ export function barge(build: Build): Clip {
     made[0].pose.headQ.copy(turn(40)); made[1].pose.headQ.copy(turn(18)); made[2].pose.headQ.copy(turn(-4)); made[3].pose.headQ.copy(turn(-2));
     return made;
   }
+  if (b.hound) {
+    // It throws its breast at them, checked and reared, the head flung up and aside so that its long snout goes past them and not through.
+    const made = keys(build, [k(0, [-4, 0], [-6, 0], [0, -0.2], [0, 0, 0], null), k(1, [-12, 10], [-14, 4], [0.10, -0.06], [0, 0, 0], null), k(2, [-7, 6], [-8, 2], [0.03, -0.12], [0, 0, 0], null), k(3, [-3, 3], [0, 0], [-0.04, 0], [0, 0, 0], null)], side);
+    for (const m of made) m.pose.hand[side].p.set(0, 0, 0);
+    made[0].pose.headQ.copy(turn(-8, 6)); made[1].pose.headQ.copy(turn(-22, 34)); made[2].pose.headQ.copy(turn(-14, 26)); made[3].pose.headQ.copy(turn(-10, -4));
+    return made;
+  }
   if (b.gait === 'fours') {
     const made = keys(build, [k(0, [-10, 0], [-6, 0], [-0.1, -0.15], [0, 0, 0], null), k(1, [8, 4], [6, 0], [0.02, 0.24], [0, 0, 0], null), k(2, [3, -8], [2, -3], [-0.08, 0.14], [0, 0, 0], null), k(3, [-3, 3], [0, 0], [-0.04, 0], [0, 0, 0], null)], side);
     for (const m of made) m.pose.hand[side].p.set(0, 0, 0);
     made[0].pose.headQ.copy(turn(14)); made[1].pose.headQ.copy(turn(-14)); made[2].pose.headQ.copy(turn(6, 16)); made[3].pose.headQ.copy(turn(-4, -6));
-    if (b.hound) made.forEach((m, n) => m.pose.headQ.premultiply(turn([-8, -22, -20, -8][n])));   // (what hangs from its jaws stays out of the ground)
     return made;
   }
   if (b.wheels) return [[0, 0, -0.03, -1.5], [1, 0, 0.05, 3.5], [2, 0, -0.02, -1.6], [3, 0, 0, 0.4]].map(([at, y, z, tip]) => { const p = rest(); p.hip.set(0, y * L, z * L); p.hipQ.copy(turn(tip)); p.chestQ.copy(turn(tip * 0.5)); return { at, pose: p }; });

@@ -7,8 +7,8 @@ FIG_CULT = {}
 def plague_hound():
     # Plague Hound: a starved, blind dog, all legs, its hide a pale sack eaten into holes over bare ribs, its back bristling. A dog's
     # skull with sewn-up pits for eyes and torn ears; out of the open jaws comes a ringed, blood-dark lance of a tongue. Slung under the
-    # drawn-in loins, a great sac of blood in a net of sinew. Ours: the ears and the jaws, the leper's bell at its throat, the collar and
-    # the winding-sheet tied over its rump, which are the seat colour.
+    # drawn-in loins, a great sac of blood in a net of sinew. Ours: the ears and the jaws, the leper's bell at its throat, the broad collar and
+    # the torn pennons hung from it, which are the seat colour. (No cloth on its back: the owner, 2026-12-31.)
     global UV_ANGLE, HIPS, RIG_SKIN, TEX_MOST
     ct_begin(tex=512, body=40000, bruise="5e5a3a", skin="8e8263", skind="46382a", skinl="b3a67e", raw="7e261d", rawd="3e0e0e", sore="5a1210", blood="6a0f0c", bloodd="280506", sac="5c0d10", sacd="260407", sacl="a32a1c", net="b98a62",
              scab="3a2620", scabd="1a0f0d", bone="c4b083", boned="6e5637", bonel="e6d8b2", horn="2c2320", hornd="120d0c", hornl="6e5a48", gold="7a5a28", goldd="33240f", goldl="b8924c", leather="3a2418", leatherd="1a100b", leatherl="5e4028", mud="2e261e")
@@ -33,6 +33,9 @@ def plague_hound():
         for i in range(7):   # its ribs stand out, from the spine round and back
             y = -0.235 + 0.060 * i; l_ = [TR.cast(_V((0, y + 0.030 * math.sin(a * 1.1), 0.80)), _V((x * math.sin(a), 0, math.cos(a))), 0.000, 0.4) for a in (math.radians(20 + (150 - 9 * i) * k / 6) for k in range(7))]
             F.line(l_, [0.009, 0.0165, 0.0185, 0.0185, 0.0170, 0.0145, 0.008], "chest" if i < 5 else "pelvis", 0.006); RIBS.append(l_)
+        for i in range(5):   # the short bones of its loins, bare of flesh
+            y = 0.215 + 0.052 * i; l_ = [TR.cast(_V((0, y + 0.012 * k, 0.86)), _V((x * math.sin(a), 0, math.cos(a))), 0.0, 0.4) for k, a in enumerate(math.radians(18 + 26 * j) for j in range(4))]
+            F.line(l_, [0.010, 0.0165, 0.0165, 0.008], "pelvis", 0.006); RIBS.append(l_)
         F.cone((0.062 * x, 0.40, 0.905), (0.125 * x, 0.51, 0.77), 0.036, 0.050, "pelvis", 0.010).line([(0.050 * x, 0.18, 0.955), (0.070 * x, 0.32, 0.93), (0.074 * x, 0.42, 0.88)], [0.022, 0.030, 0.026], "pelvis", 0.010)                    # the hip bones, the cords of the loins
     tail = ct_line([(0, 0.62, 0.83), (0, 0.76, 0.94), (0.03, 0.90, 0.97), (0.09, 1.02, 0.90), (0.16, 1.09, 0.78)], 4)
     F.line(tail, [0.046 * (1 - i / (len(tail) - 1)) ** 0.8 + 0.009 for i in range(len(tail))], "pelvis", 0.03)
@@ -86,7 +89,7 @@ def plague_hound():
         if p.y > 0.66 and p.z > 0.72: t = (p.y - 0.66) / 0.30 + 0.4 * g; 
         else: t = 0
         c = C["skinl"] if s > 0.55 else (C["skin"] if s > -0.10 else C["skin"].lerp(C["skind"], 0.55))
-        dr = rt.find(p)[2]; ribs = -0.25 < p.y < 0.19 and p.z < 0.95
+        dr = rt.find(p)[2]; ribs = (-0.25 < p.y < 0.19 and p.z < 0.95) or (0.19 <= p.y < 0.45 and p.z > 0.80 and abs(p.x) > 0.022)
         if ribs and 0.0185 < dr < 0.034 and rt.find(p)[0].z > 0.665: c = C["raw"].lerp(C["rawd"], 0.75 if ao < 0.75 or g > 0.2 else 0.25)      # raw between its ribs
         elif -0.66 < p.y < -0.46 and p.z > 0.70 and st > 0.05: c = c.lerp(C["raw"], 0.75)                                                 # the neck: raw cords
         elif ao < 0.55: c = c.lerp(C["rawd"], 0.6)
@@ -105,6 +108,7 @@ def plague_hound():
     def thorn(p, d, long, r, bone, back=0.35): d = d.normalized(); ct_horn([p - d * 0.02, p + d * long * 0.55, p + (d + Y * back).normalized() * long], r, None, bone, 6, 4, 2)
     for i in range(8):
         y = -0.385 + 0.078 * i; big = (0.110, 0.145, 0.165, 0.160, 0.145, 0.120, 0.100, 0.080)[i]; p = F.cast(_V((0, y, 0.80)), Z, -0.004, 0.4); thorn(p, _V((0.10 * (-1) ** i, 0.42, 1)), big, 0.021, "chest" if y < 0.10 else "pelvis", 0.45)
+    for y, big in ((0.300, 0.072), (0.375, 0.064), (0.450, 0.056), (0.525, 0.048)): thorn(F.cast(_V((0, y, 0.80)), _V((0, 0.35 if y > 0.44 else 0.1, 1)), -0.004, 0.4), _V((0.10, 0.55, 1)), big, 0.017, "pelvis", 0.45)   # smaller and smaller over the bare rump
     for x in (1, -1):
         for y, a, big in ((-0.33, 0.62, 0.095), (-0.18, 0.60, 0.080), (0.02, 0.62, 0.060)): d = _V((a * x, 0, 0.8)).normalized(); thorn(F.cast(_V((0, y, 0.80)), d, -0.004, 0.4), d + Y * 0.20, big, 0.015, "chest" if y < 0 else "pelvis", 0.25)
         thorn(J[f"lowerarm01.{'L' if x > 0 else 'R'}"] + _V((0, 0.060, 0.012)), _V((0.1 * x, 1, 0.45)), 0.065, 0.016, f"lowerarm.{'L' if x > 0 else 'R'}", 0)
@@ -209,25 +213,24 @@ def plague_hound():
             return b + go * (L_ * v - 0.025) + ac * (o * w - notch) + no * (0.030 * o * o * (1 - v) - 0.055 * v * v)
         ct_sheet(leaf, 6, 9, ct_mat(ear), "head", 0.011, sharp=60)
 
-    # ---- the seat colour: a collar and a torn sheet over the rump; a leper's bell ----
-    BF = Field(); BF.parts = [p for p in F.parts if p[2] in ("chest", "pelvis")]; NK = Field(); NK.parts = [p for p in F.parts if p[2] == "chest"]
+    # ---- the seat colour: a dog's collar with a torn pennon on either side; a leper's bell ----
+    IRON = ct_mat(ct_metal("horn")); NK = Field(); NK.parts = [p for p in F.parts if p[2] == "chest"]
     module("Accent"); a_, b_ = _V((0, -0.455, 0.835)), _V((0, -0.56, 0.840)); d = (b_ - a_).normalized(); s1 = X; s2 = d.cross(s1)
     if s2.z < 0: s2 = -s2
-    def collar(u, v): q = 2 * math.pi * u; dr = s1 * math.sin(q) + s2 * math.cos(q); o = a_ + d * (-0.035 + 0.105 * v); return NK.cast(o, dr, 0.012 + 0.008 * math.sin(math.pi * v) + 0.005 * math.sin(u * 44 + v * 5), 0.35)
-    ct_sheet(collar, 26, 4, "accentcloth", "chest", 0.010, sharp=60, inward=tuple(a_ + s2 * -0.0))
-    k0 = NK.cast(a_ + d * 0.015, (s1 * 0.95 + s2 * 0.25).normalized(), 0.022, 0.35); ct_block(k0, (0.050, 0.060, 0.055), "accentcloth", "chest", (d, s2, d.cross(s2)), 0.014)   # its knot, two ends hanging
-    KF = Field(); KF.parts = NK.parts + [p for p in F.parts if p[2] == "upperarm.L"]
-    for j in (0, 1): ct_sheet(lambda u, v, j=j: KF.on(k0 + _V((0.010, -0.012 - 0.050 * v + (0.055 - 0.02 * v) * j, -0.018 - (0.170 - 0.045 * j) * v)) + _V((0.25, 1, 0)).normalized() * (u - 0.5) * (0.040 + 0.030 * v), 0.014 + 0.010 * v + 0.004 * j), 3, 7, "accentcloth", "chest", 0.008, sharp=60, inward=(0, -0.2, 0.75))   # (down its neck, clear of the shoulder that swings behind)
-    HB = Field(); HB.parts = [p for p in BF.parts if not (p[0] == "cone" and p[1][2] < 0.0465 and p[1][0][1] > 0.55)] + [p for p in F.parts if p[2] in ("upperleg.L", "upperleg.R")]   # (not its tail)
-    def sheet(u, v):   # laid over loins and rump, longer on its left, the edge in rags
-        w = 2 * u - 1; y = 0.235 + 0.385 * v + 0.018 * math.sin(u * 23) * v; a = math.radians(w * (104 if w > 0 else 88) + 5 * math.sin(v * 13)); rag = 0.10 * abs(math.sin(u * 31 + 1)) if v > 0.99 else 0
-        y -= rag * 0.5; up = 0.016 + 0.010 * (1 + math.sin(u * 50 + v * 4)) * abs(w) ** 0.7; q = HB.cast(_V((0, y, 0.80)), _V((math.sin(a), 0, math.cos(a))), up, 0.45); return q
-    ct_sheet(sheet, 34, 12, "accentcloth", "pelvis", 0.009, sharp=60, inward=(0, 0.42, 0.75))
-    module("Chest"); ROPE = ct_mat(lambda p, n, ao, e: psx_lit(C["leatherl"] if math.sin((p.x + p.y * 0.6 + p.z) * 260) > -0.2 else C["leatherd"], n, max(ao, 0.7), p=p))
-    LO = Field(); LO.parts = [p for p in TR.parts]
-    CLO = lambda y, a, up: LO.cast(_V((0, y, 0.80)), _V((math.sin(a), 0, math.cos(a))), up, 0.45)
-    ct_bead([CLO(0.275, 2 * math.pi * i / 36, 0.043 if abs(((i + 18) % 36) - 18) < 13 else 0.014) for i in range(36)], 0.0135, ROPE, "pelvis", True, 6)      # a rope round the loins ties it down
-    bt = NK.cast(a_, -s2, 0.022, 0.35); bc = bt + _V((0, -0.022, -0.012)); bd = _V((0, -0.10, -1)).normalized(); BRASS = ct_mat(ct_metal("gold"))
+    NF = Field(); NF.line([(0, -0.36, 0.83), (0, -0.50, 0.845), (0, -0.62, 0.825)], [0.125, 0.092, 0.076], "chest", 0.06)
+    def ring(q, at, up): o = a_ + d * at; dr = s1 * math.sin(q) + s2 * math.cos(q); n = NF.cast(o, dr, 0, 0.35); c = NK.cast(o, dr, 0, 0.35); return n + dr * (min(0.035, max(0.0, (c - n).dot(dr))) + up)   # round the neck alone, never out over the breast
+    ct_sheet(lambda u, v: ring(2 * math.pi * u, 0.002 + 0.128 * v, 0.018), 28, 3, "accentcloth", "chest", 0.020, sharp=60, inward=tuple(a_ + d * 0.06))      # a dog's collar, broad and thick
+    for x in (1, -1):   # a narrow torn pennon hung from it on either side
+        k0 = ring(math.pi / 2 * x * 1.12, 0.066, 0.030); L_ = 0.215 if x > 0 else 0.185
+        def flag(u, v, k0=k0, x=x, L_=L_):
+            o = u - 0.5; end = 1.0 if v < 0.99 else (1.0, 0.74, 0.62, 0.78, 0.94)[int(round(u * 4)) % 5]
+            return k0 + _V((x * (0.004 + 0.020 * v + 0.007 * math.sin(v * 7 + u * 2)), o * (0.066 - 0.006 * v) - 0.012 * v, 0.006 - L_ * v * end))
+        ct_sheet(flag, 4, 6, "accentcloth", "chest", 0.009, sharp=60, inward=(0, k0.y, 0.72))
+    module("Chest")
+    for at in (0.006, 0.126): ct_bead([ring(2 * math.pi * i / 28, at, 0.020) for i in range(28)], 0.0105, IRON, "chest", True, 5)                             # bound with iron at both edges
+    for i in range(10):
+        q = 2 * math.pi * (i + 0.5) / 10; b = ring(q, 0.066, 0.014); o = (b - (a_ + d * 0.066)).normalized(); ct_horn([b, b + o * 0.024, b + o * 0.046], 0.017, IRON, "chest", 6, 2, 2)                             # studs
+    bt = ring(math.pi, 0.066, 0.016); bc = bt + _V((0, -0.022, -0.012)); bd = _V((0, -0.10, -1)).normalized(); BRASS = ct_mat(ct_metal("gold"))
     ct_turned(bc, bc + bd, [(-0.004, 0.012), (0.004, 0.030), (0.022, 0.043), (0.060, 0.050), (0.088, 0.060), (0.100, 0.072), (0.104, 0.066), (0.085, 0.045)], BRASS, "chest", 16, sharp=45)
     ct_tube([bc - bd * 0.045, bc - bd * 0.02 + X * 0.018, bc + bd * 0.004], [0.007, 0.007, 0.007], BRASS, "chest", 5, 3); ct_tube([bc - bd * 0.045, bc - bd * 0.02 - X * 0.018, bc + bd * 0.004], [0.007, 0.007, 0.007], BRASS, "chest", 5, 3)
     ct_tube([bc + bd * 0.03, bc + bd * 0.112], [0.010, 0.016], ct_mat(ct_metal("horn")), "chest", 6, 1)

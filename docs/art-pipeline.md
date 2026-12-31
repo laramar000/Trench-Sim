@@ -365,9 +365,10 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   the page it goes on all fours as an ape (`beast` with `ape` in `profile.ts`): it rolls from paw to paw, bounds when it runs, rears to strike, comes
   down on its belly when it falls (`sprawl` in `lying.ts`), and lies on its palms. `standPaws` in `skin.ts` has its own measures for its long hands.
   Head ruff brown, crest black, back bare, so head, neck and trunk part at a glance; every disc sits on leather with its straps. It carries no weapon.
-- The Plague Hound (2026-12-30, class F, 30 x 60 mm, about 39,000 triangles, drawn 1.12"; not yet approved) is `figures_cult_plague_hound.py`, on the
+- The Plague Hound (2026-12-30, class F, 30 x 60 mm, about 38,000 triangles, drawn 1.12"; not yet approved) is `figures_cult_plague_hound.py`, on the
   owner's references, cues only: a starved, eyeless hound, its hide eaten into holes, a sac of blood in a net of sinew under the loins. Ours: a dog's pale
-  skull with torn ears and open jaws, the ringed lance for a tongue, bare ribs, a leper's bell, the collar and the sheet over its rump (the seat colour).
+  skull with torn ears and open jaws, the ringed lance for a tongue, bare ribs and loin bones, a leper's bell, a broad studded collar
+  with a narrow torn pennon on either side (the seat colour; nothing on its back or rump: the owner, 2026-12-31, "Why does a hound need pants").
   It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
   rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Yuzbasi, the Janissary and the Sapper have figures (the last three in files of their own); the first file also holds builders for figures not yet
