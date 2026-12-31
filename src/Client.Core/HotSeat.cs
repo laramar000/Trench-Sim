@@ -110,14 +110,18 @@ public sealed class HotSeat : IAsyncDisposable
     // Web pivot P4: both seats bring a roster (the text of a saved roster file each), on the plain map or another; the server
     // checks both and sets the match up when the second seat has joined (roster stage 5c, the same path as online play).
     public static async Task<HotSeat> StartWithRostersAsync(Func<MatchController> newController, string rosterOne, string rosterTwo, string? map,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await StartWithRostersAsync(newController, rosterOne, rosterTwo, map, null, null, cancellationToken);
+
+    public static async Task<HotSeat> StartWithRostersAsync(Func<MatchController> newController, string rosterOne, string rosterTwo, string? map,
+        int? limitDucats, int? limitGlory, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(newController);
         var one = newController();
         MatchController? two = null;
         try
         {
-            var created = await one.CreateWithRosterAsync(rosterOne, map, cancellationToken);
+            var created = await one.CreateWithRosterAsync(rosterOne, map, limitDucats, limitGlory, cancellationToken);
             if (created is not Welcome welcome)
             {
                 throw new LocalServerException(created is Rejected no ? "Seat One's roster: " + no.Text : "The server did not create the match.");
