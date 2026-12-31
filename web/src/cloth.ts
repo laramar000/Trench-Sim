@@ -9,6 +9,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp01 = (p: number) => Math.min(1, Math.max(0, p));
 const smooth = (p: number) => { const c = clamp01(p); return c * c * (3 - 2 * c); };
 const UP = V(0, 1, 0);
+const RAD = Math.PI / 180;
 
 /** The figure's legs at rest: hips, knees and the points on the ground under the ankles, left then right. */
 export interface Legs { hip: [THREE.Vector3, THREE.Vector3]; knee: [THREE.Vector3, THREE.Vector3]; ankle: [THREE.Vector3, THREE.Vector3]; chest: THREE.Vector3 }
@@ -53,7 +54,7 @@ export interface Cut {
 
 /** Finds the skirts of a figure and hangs them on the ring (null: it wears none). `first`: the ring's first bone number. */
 export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first: number): Cut | null {
-  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion') return null;   // one hangs in the air as one piece, the others go on all fours
+  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'fly-herald') return null;   // one hangs in the air as one piece, the others go on all fours
   interface Part { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; rest: number[][] }
   const parts: Part[] = [];
   figure.traverse((o) => {
@@ -360,6 +361,65 @@ export class Skirt {
 
 /** A flail's ball, a bunch of bells, a rag on a spear: what hangs from a weapon, by which bone, where, and which way at rest. */
 export interface Hung { bone: number; hinge: THREE.Vector3; way: THREE.Vector3 }
+
+/** What is a wing on a figure: the parts it is made of, where its left one is joined on (the right is the mirror) and which part of it. */
+export interface Winged { part: RegExp; at: [number, number, number] }
+const WINGED: Record<string, Winged> = { 'fly-herald': { part: /Accent|Wings/, at: [0.084, 0.858, -0.057] } };
+/** Binds the wings of a figure to two bones of their own, numbered from `first` (null: it has none). Done once per loaded figure. */
+export function wingsOf(figure: THREE.Object3D, name: string, first: number): Winged | null {
+  const what = WINGED[name];
+  if (!what) return null;
+  figure.traverse((o) => {
+    const mesh = o as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh || !what.part.test(`${mesh.name} ${mesh.parent?.name ?? ''}`)) return;
+    const at = mesh.geometry.getAttribute('position'), index = mesh.geometry.getAttribute('skinIndex') as THREE.BufferAttribute, weight = mesh.geometry.getAttribute('skinWeight') as THREE.BufferAttribute;
+    for (let i = 0; i < at.count; i++) { index.setXYZW(i, first + (at.getX(i) > 0 ? 0 : 1), 0, 0, 0); weight.setXYZW(i, 1, 0, 0, 0); }
+    index.needsUpdate = weight.needsUpdate = true;
+  });
+  return what;
+}
+
+/** Wings that shiver as it hangs in the air, beat as it goes, and fall open when it does. */
+export class Wings {
+  private readonly bones = [0, 1].map((i) => { const b = new THREE.Bone(); b.name = `wing${i}`; return b; });
+  private readonly rest0 = new THREE.Quaternion();
+
+  constructor(what: Winged, figure: THREE.Object3D, chest: THREE.Object3D, first: number) {
+    figure.updateMatrixWorld(true);
+    const made = new Map<THREE.Skeleton, THREE.Skeleton>();
+    let space: THREE.Matrix4 | null = null;
+    figure.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!space && m.isSkinnedMesh) space = m.skeleton.bones[0].matrixWorld.clone().multiply(m.skeleton.boneInverses[0]); });   // (from the shape's own measure to the world, at rest)
+    if (!space) return;
+    this.bones.forEach((b, i) => {
+      b.position.copy(chest.worldToLocal(V(what.at[0] * (i === 0 ? 1 : -1), what.at[1], what.at[2]).applyMatrix4(space!)));
+      b.quaternion.copy(chest.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(figure.getWorldQuaternion(new THREE.Quaternion())));
+      chest.add(b); b.updateMatrixWorld(true);
+    });
+    this.rest0.copy(this.bones[0].quaternion);
+    figure.traverse((o) => {
+      const mesh = o as THREE.SkinnedMesh;
+      if (!mesh.isSkinnedMesh) return;
+      let own = made.get(mesh.skeleton);
+      if (!own) {
+        const bones = [...mesh.skeleton.bones], bind = [...mesh.skeleton.boneInverses];
+        while (bones.length < first) { bones.push(bones[0]); bind.push(bind[0]); }
+        made.set(mesh.skeleton, own = new THREE.Skeleton([...bones, ...this.bones], [...bind, ...this.bones.map((b) => b.matrixWorld.clone().invert().multiply(space!))]));
+      }
+      mesh.bind(own, mesh.bindMatrix);
+    });
+  }
+
+  /** up: how far the tips are raised (degrees); ahead: how far they are brought forward. */
+  private set(up: number, ahead: number): void {
+    this.bones.forEach((b, i) => { const o = i === 0 ? 1 : -1; b.quaternion.copy(this.rest0).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -ahead * o * RAD, up * o * RAD, 'YXZ'))); });
+  }
+  rest(): void { this.set(0, 0); }
+  /** At moment t; air: how hard it goes (0..1). */
+  beat(t: number, air: number): void { const w = Math.sin(t * Math.PI * 2 * 5.3); this.set((4.5 + 13 * air) * w + 3 * Math.sin(t * 2.3) + 4 * air, -5 * air * Math.cos(t * Math.PI * 2 * 5.3)); }
+  /** On a body that falls: torso, how far that has turned from upright. */
+  limp(torso: THREE.Quaternion): void { const w = clamp01((0.95 - UP.clone().applyQuaternion(torso).y) / 0.7); this.set(-24 * w, 26 * w); }
+}
+
 
 /** Swings it: a weight on a cord that comes after the hand, falls back and settles as sculpted. */
 export class Dangle {

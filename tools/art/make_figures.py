@@ -10246,7 +10246,7 @@ def pilgrim():
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
 exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
-for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_assassin.py", "figures_sultanate_alchemist.py", "figures_sultanate_brazen_bull.py", "figures_sultanate_lion.py", "figures_cult_plague_thrall.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_assassin.py", "figures_sultanate_alchemist.py", "figures_sultanate_brazen_bull.py", "figures_sultanate_lion.py", "figures_cult_plague_thrall.py", "figures_cult_fly_herald.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_anti_tank_hunter.py")).read(), "figures_pilgrims_anti_tank_hunter.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_ammunition_monk.py")).read(), "figures_pilgrims_ammunition_monk.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).read(), "figures_pilgrims_battlefield_sister.py", "exec"), globals())
@@ -10594,7 +10594,7 @@ allp = [(o.matrix_world @ v.co) for o in ALL for v in o.data.vertices]
 w = max(max(p.x for p in allp)-min(p.x for p in allp), max(p.y for p in allp)-min(p.y for p in allp))
 # feet: how far the body's lowest point stands above the figure's (0: the feet are on the ground, not held up by a part hanging lower)
 print(f"FIG {role} " + " ".join(f"{n}={tris(o)}" for n, o in OBJS.items()) + f" total={sum(tris(o) for o in ALL)} height={max(p.z for p in allp):.3f} raw={top:.3f} width={w:.3f} feet={min(v.co.z for v in B.data.vertices):.3f}")
-HULLED = ("mechanized-heavy-infantry", "combat-biologist", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion", "plague-thrall")   # no man's body in them: hulls over joints set by hand
+HULLED = ("mechanized-heavy-infantry", "combat-biologist", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion", "plague-thrall", "fly-herald")   # no man's body in them: hulls over joints set by hand
 def rig_figure(k, low):
     # Ragdoll skeleton: eleven bones on the main body's posed joints, carried through the same warps, turn and scaling as
     # every vertex (WARP, TWIST/LOOK on the body, the floor and the 1.2 scale), so the finished figure is unchanged at

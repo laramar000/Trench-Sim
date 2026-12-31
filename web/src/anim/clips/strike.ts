@@ -54,11 +54,15 @@ export function strikeAt(under: Pose, build: Build, clip: Clip, a: Timed, t: num
   return mix(under, made, w, legs * low);
 }
 
-const thrusts = (build: Build) => build.b.gait !== 'fours' && build.b.blow === 'stab';
+const thrusts = (build: Build) => build.b.gait !== 'fours' && (build.b.blow === 'stab' || !!build.b.stings);
 
 /** Where a blow lands, in the figure's own units: how far ahead and how high its point or its head is. most: how much of the
  *  thrust the arms make. */
 export function lands(build: Build, clip: Clip, most = 1): { z: number; y: number } {
+  if (build.b.stings) {
+    const p = play(clip, most), pelvis = build.R(J.Hips), neck = build.R(J.Neck), chestQ = p.hipQ.clone().multiply(p.chestQ), chestAt = build.chest.clone().sub(pelvis).applyQuaternion(p.hipQ).add(pelvis).add(p.hip);
+    const at = V(0, ...build.b.stings).sub(neck).applyQuaternion(chestQ.clone().multiply(p.headQ)).add(neck.sub(build.chest).applyQuaternion(chestQ).add(chestAt)); return { z: at.z, y: at.y };
+  }
   const p = { ...play(clip, 1), hand: play(clip, most).hand }, side = strikeSide(build.b), pelvis = build.R(J.Hips), hand = build.R(side === 0 ? J.HandL : J.HandR), axis = build.axis[side], chestQ = p.hipQ.clone().multiply(p.chestQ);
   if (build.b.gait === 'fours') { const h = hand.add(p.hand[side].p); return { z: h.z, y: h.y }; }
   const chestAt = build.chest.clone().sub(pelvis).applyQuaternion(p.hipQ).add(pelvis).add(p.hip), h = hand.add(p.hand[side].p).sub(build.chest).applyQuaternion(chestQ).add(chestAt);
@@ -72,6 +76,13 @@ export function blow(build: Build, heft = 1): Clip {
   const { b } = build, side = strikeSide(b), o = out(side), n = b.swing ?? 1, two = b.two ? 1 : 0, y = (d: number) => o * d * n;
   const k = (at: number, chest: [number, number], hip: [number, number], shift: [number, number], reach: [number, number, number], dir: [number, number, number] | null): Key =>
     ({ at, chest: turn(chest[0] * n * heft, y(chest[1]) * Math.sqrt(heft)), hipQ: turn(hip[0] * n * heft, y(hip[1]) * Math.sqrt(heft)), hip: V(0, shift[0] * build.leg * heft, shift[1] * build.leg * n), reach: V(...reach), dir: dir ? V(...dir) : null });
+  if (b.stings) {
+    // Drawn up and back in the air, its arms opening, and then the whole of it goes in behind its mouth; it drinks, and pulls free.
+    const made = keys(build, [k(0, [-16, 5], [-14, 4], [0.22, -0.34], [0.34, -0.42, 0.30], null), k(1, [15, 0], [27, 0], [0.02, 0.36], [0.42, -0.62, 0.10], null), k(2, [19, 0], [31, 0], [-0.06, 0.42], [0.42, -0.62, 0.06], null), k(3, [2, -3], [2, -2], [0.10, -0.04], [0.26, -0.60, 0.26], null)], side);
+    [10, -30, -32, -2].forEach((d, n) => made[n].pose.headQ.copy(turn(d)));
+    if (!b.two) { const i = (side === 0 ? 1 : 0) as Side, a = build.arm[i], w = out(i); made[0].pose.hand[i].p.set(w * 0.22 * a, 0.18 * a, 0.02 * a); made[1].pose.hand[i].p.set(w * 0.10 * a, 0.10 * a, 0.12 * a); made[2].pose.hand[i].p.set(w * 0.04 * a, 0.06 * a, 0.10 * a); made[3].pose.hand[i].p.set(w * 0.05 * a, 0.05 * a, 0); }
+    return made;
+  }
   if (b.ape) {
     // It rears back on its hind legs, clear of the other, and one great paw comes down from over its head.
     const made = keys(build, [k(0, [-16, 18], [-34, 8], [0.42, -0.5], [0.45, 0.62, 0.3], null), k(1, [0, -14], [-20, -8], [0.2, -0.34], [-0.05, -0.1, 0.92], null), k(2, [8, -20], [-8, -10], [0.04, -0.3], [-0.35, -0.6, 0.62], null), k(3, [0, -5], [-2, -3], [0, -0.1], [0.0, -0.72, 0.5], null)], side);
@@ -137,7 +148,7 @@ function watched(made: Clip): Clip {
 /** A blow with nothing to strike with: a long gun's butt swung up from under; else the same arm, with less behind it. */
 export function butt(build: Build): Clip {
   const { b } = build, side = strikeSide(b), o = out(side), L = build.leg;
-  if (!(b.two && b.shot === 'shoulder')) return blow(build, 0.75);
+  if (b.stings || !(b.two && b.shot === 'shoulder')) return blow(build, 0.75);
   const k = (at: number, chest: [number, number], hip: [number, number], shift: [number, number], reach: [number, number, number], dir: [number, number, number]): Key =>
     ({ at, chest: turn(chest[0], o * chest[1]), hipQ: turn(hip[0], o * hip[1]), hip: V(0, shift[0] * L, shift[1] * L), reach: V(...reach), dir: V(...dir) });
   return watched(keys(build, [k(0, [4, 30], [-2, 14], [-0.1, -0.12], [0.1, -0.55, 0.0], [-0.35, 0.9, 0.25]), k(0.5, [8, 4], [4, 0], [-0.12, 0.04], [-0.02, -0.4, 0.45], [-0.45, 0.85, -0.1]), k(1, [9, -30], [7, -16], [-0.1, 0.15], [-0.2, 0.05, 0.72], [-0.45, 0.35, -0.85]),

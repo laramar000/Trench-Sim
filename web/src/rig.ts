@@ -69,6 +69,7 @@ export class Rig {
     this.bones.forEach((b, i) => { b.position.copy(this.restLocal[i].p); b.quaternion.copy(this.restLocal[i].q); b.scale.copy(this.restLocal[i].s); });
     this.mover?.skirt?.rest();
     this.mover?.dangle?.rest();
+    this.mover?.wings?.rest();
   }
 
   /** The way from the world into the skeleton's space (its parents' placing must be set; their matrices are brought up to date). */
@@ -168,11 +169,13 @@ export class Rig {
       if (shoulder === J.HipL || shoulder === J.HipR) { thighs.push(upper); shins.push(lower); }
     }
     this.apply(pose);
+    this.mover.wings?.limp(torso);
     this.mover.skirt?.limp(torso, R(J.Hips), P(J.Hips), thighs, shins);
   }
 
   /** A joint's and the chest's place at rest, in the skeleton's space. */
   jointRest(j: number): THREE.Vector3 { return this.restGlobal[this.joint[j]].p.clone(); }
+  get chestBone(): THREE.Bone { return this.bones[this.chest]; }
   chestRest(): THREE.Vector3 { return this.restGlobal[this.chest].p.clone(); }
 
   /** A pose given bone by bone: how far each is turned from rest and where it starts, in the skeleton's space. */

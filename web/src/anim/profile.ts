@@ -49,6 +49,8 @@ export interface Carriage {
   stoop?: number;
   /** It lurches: thrown from leg to leg, its weight coming after it, one step longer in the falling than the other. */
   lurch?: boolean;
+  /** Its mouth is a lance: whatever it holds, it strikes with that. Where the point is (up, ahead) as its file has it. */
+  stings?: [number, number];
   /** On all fours like a great ape, its forelegs the longer: it rolls from paw to paw, bounds when it runs, rears to strike
    *  and comes down on its belly when it falls, whichever way it is thrown. */
   ape?: boolean;
@@ -145,6 +147,7 @@ const FIGURES: Record<string, Entry> = {
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
   'plague-thrall': { body: 'shuffling', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stride: 1, lurch: true, bulk: 0.1 } },   // (no weapon ever: it claws)
+  'fly-herald': { body: 'floating', hold: 'claws', style: 'cult', also: { shot: 'none', fling: 'hurl', stings: [0.69, 0.56], pack: 0.17 } },   // (a gun or nothing in its hands; it fights with its mouth)
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },
@@ -169,7 +172,7 @@ const FIGURES: Record<string, Entry> = {
 };
 
 /** What stays a figure's own whatever it holds: its stride, its reach, and what it sends when it holds no gun. */
-const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'beside' || k === 'bulk' || k === 'cannon'));
+const own = (also: Carriage = {}): Carriage => Object.fromEntries(Object.entries(also).filter(([k]) => k === 'stride' || k === 'swing' || k === 'fling' || k === 'stoop' || k === 'pack' || k === 'beside' || k === 'bulk' || k === 'cannon' || k === 'stings'));
 
 export interface Profile { name: string; known: boolean; carriage: Carriage; style: Style }
 

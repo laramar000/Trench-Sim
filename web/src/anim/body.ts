@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { J, type Rig } from '../rig';
-import { Dangle, Skirt, cutSkirt, hangOn, type Cut, type Hung } from '../cloth';
+import { Dangle, Skirt, Wings, cutSkirt, hangOn, wingsOf, type Cut, type Hung, type Winged } from '../cloth';
 import type { Foot } from '../gait';
 import type { Grip } from './motion';
 import { Q, RAD, V, arc, clamp01, smooth, turn } from './maths';
@@ -26,7 +26,7 @@ export interface Ground { feet: Foot[]; level: number; into: THREE.Matrix4; turn
 /** One layer of a figure's pose, laid over what is under it. */
 export type Lay = (under: Pose, body: Mover) => Pose;
 
-interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null; shell: Shell | null; /** The outline of what each hand holds, from that hand. */ held: [THREE.Vector3[], THREE.Vector3[]] }
+interface Shape { axis: (Axis | null)[]; clips: Map<string, Clip>; soles: [Sole, Sole]; cut: Cut | null; hung: Hung | null; wings: Winged | null; shell: Shell | null; /** The outline of what each hand holds, from that hand. */ held: [THREE.Vector3[], THREE.Vector3[]] }
 const CLIPS = { shoot: aimed, strike: (b) => blow(b), heavy: (b) => blow(b, 1.35), butt, barge, ward, throw: lob, draw: drawn, load } satisfies Record<string, (build: Build) => Clip>;
 
 /** The outline of what each hand holds, as at rest from that hand: the outermost points of a few slices along it. A weapon in both is told from either. */
@@ -65,6 +65,8 @@ export class Mover {
   private readonly shell: Shell | null;
   /** What hangs from the weapon on a chain or a cord. */
   readonly dangle: Dangle | null;
+  /** Its wings, for one that flies by them. */
+  readonly wings: Wings | null;
   /** What it stands with: its wounds and its spirits (clips/stand.ts). */
   bearing = easy();
   private clock = 0;
@@ -89,12 +91,13 @@ export class Mover {
       const soles = standFeet(figure, this.R, name, !!b.stout), pair = (l: number, r: number): [THREE.Vector3, THREE.Vector3] => [this.R(l), this.R(r)];
       const cut = cutSkirt(figure, name, { hip: pair(J.HipL, J.HipR), knee: pair(J.KneeL, J.KneeR), ankle: [soles[0].ankle.clone(), soles[1].ankle.clone()], chest: this.chest.clone() }, BONES);
       if (cut) hangOn(cut, meshes);
-      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null, held: outlines(meshes, [this.R(J.HandL), this.R(J.HandR)], !!b.two) };
+      shape = { axis: armed ? axesOf(armed) : holdWeapons(figure, name, [this.R(J.HandL), this.R(J.HandR)], b), clips: new Map(), soles, cut, hung: armed ? hungOf(armed) : hangLoose(figure, name), wings: wingsOf(figure, name, BONES), shell: armed && b.gait !== 'fours' && name !== 'mechanized-heavy-infantry' ? new Shell(meshes, armed.metre) : null, held: outlines(meshes, [this.R(J.HandL), this.R(J.HandR)], !!b.two) };
       if (first) (first as THREE.BufferGeometry).userData.shape = shape;
     }
     this.clips = shape.clips; this.soles = shape.soles; this.shell = shape.shell; this.outline = shape.held;
     this.skirt = shape.cut ? new Skirt(shape.cut, figure, space) : null;
     this.dangle = shape.hung ? new Dangle(shape.hung, figure, space) : null;
+    this.wings = shape.wings ? new Wings(shape.wings, figure, rig.chestBone, BONES) : null;
     const leg = (far(J.HipL, J.KneeL, J.FootL) + far(J.HipR, J.KneeR, J.FootR)) / 2;
     this.build = { R: this.R, chest: this.chest, arm: this.arm, leg, axis: shape.axis, b, style: this.profile.style };
   }
@@ -296,6 +299,7 @@ export class Mover {
     }
     rig.end();
     this.skirt?.hang(p.hipQ, pelvis, hipAt, knees, ankles, V(0, 0, -air));
+    this.wings?.beat(this.clock, air);
     this.dangle?.swing(this.clock, this.dangle.hung.hinge.clone().sub(hands[1]).applyQuaternion(held[1]).add(at[1]));
   }
 
