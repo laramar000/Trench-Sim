@@ -145,14 +145,31 @@ public sealed class RestartTests : IAsyncLifetime
             {
                 File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
             }
-            catch (FileNotFoundException)
+            catch (Exception e) when (e is FileNotFoundException || (e is IOException && IsTemp(file)))
             {
-                // A temporary file the running server renamed between the listing and the copy.
+                // A temporary file the running server renamed, or still holds open, between the listing and the copy.
             }
         }
         foreach (var folder in Directory.EnumerateDirectories(from))
         {
             Copy(folder, Path.Combine(to, Path.GetFileName(folder)));
+        }
+    }
+
+    private static bool IsTemp(string path)
+    {
+        var name = Path.GetFileName(path);
+        return name.StartsWith('.') && name.EndsWith(".tmp", StringComparison.Ordinal);
+    }
+
+    // Pair returns once both clients have the events. The seats line is written when each client confirms its token,
+    // which can land after that. The journal is not ready to damage until that line is there.
+    private async Task WaitForSavedSeats(string matchId)
+    {
+        var path = Journal(Data, matchId);
+        while (!File.Exists(path) || File.ReadAllLines(path).Length <= 3)
+        {
+            await Task.Delay(10, Token);
         }
     }
 
@@ -358,6 +375,7 @@ public sealed class RestartTests : IAsyncLifetime
         var server = await Start();
         var (_, _, welcome) = await Pair(server);
         Assert.True(await server.Records!.DrainAsync(TimeSpan.FromSeconds(30)));
+        await WaitForSavedSeats(welcome.MatchId);
         var data = CrashImage();
         var path = Journal(data, welcome.MatchId);
         var lines = File.ReadAllLines(path);
