@@ -112,6 +112,16 @@ try {
   check('saved rosters are still there after a reload', await page.locator('[data-do=load][data-name="Iron Line"]').count() === 1 && await page.locator('[data-do=load][data-name="Mud Saints"]').count() === 1);
   await click('[data-do=load][data-name="Iron Line"]');
   check('loading brings the roster back', (await page.textContent('#menu')).includes('Loaded Iron Line') && (await page.inputValue('[data-field=name]')) === 'Iron Line');
+  await page.fill('[data-field=name]', 'Not Saved');
+  await click('[data-do=load][data-name="Mud Saints"]');
+  check('loading over unsaved work asks first', (await page.locator('[data-do=wipe]').count()) === 1 && (await page.textContent('[data-do=wipe]')) === 'Replace the warband' && (await page.inputValue('[data-field=name]')) === 'Not Saved', JSON.stringify([await page.locator('[data-do=wipe]').allTextContents(), await page.inputValue('[data-field=name]'), await page.locator('[data-do=remove]').count()]));
+  await click('[data-do=wipe-no]');
+  check('keeping it leaves the unsaved warband', (await page.inputValue('[data-field=name]')) === 'Not Saved' && (await page.locator('[data-do=wipe]').count()) === 0);
+  await click('[data-do=load][data-name="Mud Saints"]');
+  await click('[data-do=wipe]');
+  check('replacing it loads the saved one', (await page.inputValue('[data-field=name]')) === 'Mud Saints');
+  await click('[data-do=load][data-name="Iron Line"]');
+  check('loading over a saved warband does not ask', (await page.locator('[data-do=wipe]').count()) === 0 && (await page.inputValue('[data-field=name]')) === 'Iron Line');
   check('the builder offers export, import and clear', (await page.locator('[data-do=export]').count()) === 1 && (await page.locator('[data-do=import]').count()) === 1 && (await page.locator('[data-do=clear]').count()) === 1);
   const exported = await page.evaluate(() => window.trenches.host.RosterText());
   await page.setInputFiles('[data-import=roster]', { name: 'Iron Line.roster.json', mimeType: 'application/json', buffer: Buffer.from(exported) });

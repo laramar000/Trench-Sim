@@ -12,7 +12,7 @@ public static class RosterMatch
     {
         var warbands = new List<(string, string, MatchReady)>();
         var without = new List<string>();
-        foreach (var (file, seat) in new[] { (fileOne, "Seat One"), (fileTwo, "Seat Two") })
+        foreach (var (file, seat) in new[] { (fileOne, "Seat A"), (fileTwo, "Seat B") })
         {
             var builder = RosterBuilder.Shipped();
             if (builder.Load(folder, file) is { } problem)

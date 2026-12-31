@@ -39,7 +39,7 @@ public sealed partial class TransportTests
         Assert.Equal(Seat.One, hot.Active);
         Assert.Same(hot.One, hot.Controller);
         Assert.Equal(hot.One.Snapshot().Code, hot.Two.Snapshot().Code);
-        Assert.Contains("you control Seat One [A]", hot.Banner());
+        Assert.Contains("you control Seat A.", hot.Banner());
 
         // Following the turn shows the seat that must act, only when the shown one has nothing to do.
         var mover = hot.One.Snapshot().View.YourMove ? Seat.One : Seat.Two;
@@ -54,7 +54,7 @@ public sealed partial class TransportTests
         Assert.True(hot.Switch());
         Assert.Equal(mover.Opponent(), hot.Active);
         Assert.Equal(mover.Opponent(), hot.Controller.Snapshot().Seat);
-        Assert.Contains($"you control {Words.Seat(mover.Opponent())} [{Words.SeatLetter(mover.Opponent())}]", hot.Banner());
+        Assert.Contains($"you control {Words.Seat(mover.Opponent())}.", hot.Banner());
         Assert.Contains($"{Words.Seat(mover)} to move.", hot.Banner());
         Assert.False(hot.FollowIfNeeded());
         Assert.Equal(mover.Opponent(), hot.Active);

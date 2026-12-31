@@ -41,7 +41,7 @@ public class TopHudTests
                 var view = MatchView.Of(state, seat, Names);
                 var line = Hud(state, seat);
                 var parts = line.Split(" · ");
-                Assert.Equal($"[{Words.SeatLetter(seat)}] {Words.Seat(seat).ToUpperInvariant()}", parts[0]);
+                Assert.Equal(Words.Seat(seat).ToUpperInvariant(), parts[0]);
                 // Whose move in words, not by colour alone.
                 Assert.Equal(view.YourMove ? "YOUR MOVE" : view.WhoseMove.StartsWith("Opponent's move", StringComparison.Ordinal) ? "OPPONENT'S MOVE" : view.WhoseMove.TrimEnd('.'), parts[1]);
                 Assert.Equal(view.Turn, parts[2]);

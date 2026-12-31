@@ -441,7 +441,7 @@ public sealed class RosterBuilder
 
     // The list's own special rules: the faction's, then the chosen variant's, as "Name: summary (p. N)".
     public IReadOnlyList<string> RuleLines =>
-        Faction.SpecialRules.Concat(ChosenVariant?.SpecialRules ?? []).Select(r => $"{r.Name}: {r.Summary} (p. {r.Page})").ToList();
+        Faction.SpecialRules.Concat(ChosenVariant?.SpecialRules ?? []).Select(r => $"{r.Name}: {r.Summary}").ToList();
 
     public WarbandRoster Roster => new(Name, Faction.Id, Variant, BudgetDucats, BudgetGlory, _models.ToList());
 

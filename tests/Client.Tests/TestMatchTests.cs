@@ -47,7 +47,7 @@ public class TestMatchTests
     public void TheTitleNamesTheWindowAndSeat()
     {
         var test = new TestMatch("join", "ws://x/match", "ranged", "ABC", "B", null);
-        Assert.Equal("Trench Sim test match: window B (Seat Two)", test.Title(Seat.Two));
+        Assert.Equal("Trench Sim test match: window B (Seat B)", test.Title(Seat.Two));
         Assert.Equal("Trench Sim test match: window B", test.Title(null));
     }
 
