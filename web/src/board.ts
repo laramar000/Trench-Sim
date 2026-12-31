@@ -913,7 +913,10 @@ export class Board {
     const make = (positions: number[], colour: number): THREE.Mesh => {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / 6, (positions[i * 3 + 2] + positions[i * 3 + 1]) / 6]).flat(), 2));
+      // Classic clear weather used to tile the ground picture every 6 inches, so its pale blotch repeated in a grid.
+      // One copy covers the table. High replaces these UVs.
+      const tile = this.high ? 6 : Math.max(scene.width, scene.depth);
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: positions.length / 3 }, (_, i) => [positions[i * 3] / tile, (positions[i * 3 + 2] + positions[i * 3 + 1]) / tile]).flat(), 2));
       g.computeVertexNormals();
       return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: texture ? colour : 0x4a3f2e, map: texture, side: THREE.DoubleSide }));
     };
