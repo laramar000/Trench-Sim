@@ -50,6 +50,8 @@ export interface Carriage {
   /** On all fours like a great ape, its forelegs the longer: it rolls from paw to paw, bounds when it runs, rears to strike
    *  and comes down on its belly when it falls, whichever way it is thrown. */
   ape?: boolean;
+  /** A lean dog: its back works as it goes, it runs in bounds, and it springs to strike with what is in its jaws. */
+  hound?: boolean;
   /** What it has on its back stands so far out from it (a share of its height): fallen on its back it lies propped on that, not sunk to it. */
   pack?: number;
   /** In heavy plate: a hit moves it less, and its hands do not reach its wounds. */
@@ -139,6 +141,7 @@ const FIGURES: Record<string, Entry> = {
   // The Cult and the Court
   'sin-eater': { body: 'heavy', hold: 'twoHands', style: 'court', also: { fling: 'hurl', blow: 'heave', flip: true } },
   'barbed-wire-banshee': { body: 'floating', hold: 'oneHand', style: 'cult', also: { fling: 'fire', blow: 'stab' } },
+  'plague-hound': { body: 'beast', hold: 'none', style: 'cult', also: { fling: 'hurl', blow: 'claw', low: true, hound: true } },
   praetor: { body: 'soldier', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   sorcerer: { body: 'floating', hold: 'oneHand', style: 'court', also: { fling: 'fire' } },
   'shadow-hunter': { body: 'soldier', hold: 'pistol', style: 'court' },

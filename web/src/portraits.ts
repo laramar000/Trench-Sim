@@ -57,7 +57,14 @@ async function draw(unit: string, arms: string[]): Promise<string | null> {
     if (!(o instanceof THREE.Mesh)) return;
     for (let i = 0; i < o.geometry.getAttribute('position').count; i++) seen.expandByPoint(o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
   });
-  const size = seen.getSize(new THREE.Vector3()), mid = seen.getCenter(new THREE.Vector3()), half = Math.max(size.y * 0.52, size.x * 0.52 * (4 / 3));
+  const size = seen.getSize(new THREE.Vector3()), mid = seen.getCenter(new THREE.Vector3()); let half = Math.max(size.y * 0.52, size.x * 0.52 * (4 / 3));
+  // A long low hound is shown by its head: the card's window would otherwise hold only its ribs.
+  const head = entry.file === 'units/plague-hound.glb' ? root.getObjectByName('Helmet') : undefined;
+  if (head instanceof THREE.Mesh) {
+    const face = new THREE.Box3();
+    for (let i = 0; i < head.geometry.getAttribute('position').count; i++) face.expandByPoint(head.getVertexPosition(i, v).applyMatrix4(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse));
+    half = face.getSize(v).y * 0.95; face.getCenter(mid); mid.y -= half * 0.35;
+  }
   camera.left = mid.x - half * 0.75; camera.right = mid.x + half * 0.75; camera.top = mid.y + half; camera.bottom = mid.y - half;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);

@@ -80,6 +80,14 @@ export function blow(build: Build, heft = 1): Clip {
     made[0].pose.headQ.copy(turn(36, y(-10))); made[1].pose.headQ.copy(turn(14, y(10))); made[2].pose.headQ.copy(turn(-2, y(18))); made[3].pose.headQ.copy(turn(-2, y(4)));
     return made;
   }
+  if (b.hound) {
+    // Crouched back on its haunches, it springs up at the other, the head flung forward and what is in its jaws with it, a paw raking after; then it tears loose sideways.
+    const made = keys(build, [k(0, [9, 10], [-13, 6], [-0.20, -0.36], [0.02, -0.55, 0.45], null), k(1, [-5, -8], [-12, -4], [0.06, 0.16], [-0.10, -0.15, 0.92], null), k(2, [2, -20], [-4, -10], [0.0, 0.10], [-0.25, -0.55, 0.62], null), k(3, [1, -5], [0, -3], [-0.03, 0], [0.05, -0.68, 0.5], null)], side);
+    const other = (side === 0 ? 1 : 0) as Side, a = build.arm[other];
+    made[1].pose.hand[other].p.set(0, 0.42 * a, 0.30 * a);
+    made[0].pose.headQ.copy(turn(-6, y(-8))); made[1].pose.headQ.copy(turn(-14, y(4))); made[2].pose.headQ.copy(turn(-8, y(34), y(16))); made[3].pose.headQ.copy(turn(-3, y(6)));
+    return made;
+  }
   if (b.gait === 'fours') {
     // Rears up on its hind legs, comes down with the leading claw and tears back.
     const dip = b.low ? 0.15 : 1, up = b.low ? 0.16 : 0;   // up: the paw set down flat, not through the ground
@@ -161,6 +169,7 @@ export function barge(build: Build): Clip {
     const made = keys(build, [k(0, [-10, 0], [-6, 0], [-0.1, -0.15], [0, 0, 0], null), k(1, [8, 4], [6, 0], [0.02, 0.24], [0, 0, 0], null), k(2, [3, -8], [2, -3], [-0.08, 0.14], [0, 0, 0], null), k(3, [-3, 3], [0, 0], [-0.04, 0], [0, 0, 0], null)], side);
     for (const m of made) m.pose.hand[side].p.set(0, 0, 0);
     made[0].pose.headQ.copy(turn(14)); made[1].pose.headQ.copy(turn(-14)); made[2].pose.headQ.copy(turn(6, 16)); made[3].pose.headQ.copy(turn(-4, -6));
+    if (b.hound) made.forEach((m, n) => m.pose.headQ.premultiply(turn([-8, -22, -20, -8][n])));   // (what hangs from its jaws stays out of the ground)
     return made;
   }
   if (b.wheels) return [[0, 0, -0.03, -1.5], [1, 0, 0.05, 3.5], [2, 0, -0.02, -1.6], [3, 0, 0, 0.4]].map(([at, y, z, tip]) => { const p = rest(); p.hip.set(0, y * L, z * L); p.hipQ.copy(turn(tip)); p.chestQ.copy(turn(tip * 0.5)); return { at, pose: p }; });
