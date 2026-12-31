@@ -432,6 +432,12 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   Ours: wings like church windows (their panes are the seat colour, some broken out) and rusted organ pipes in the abdomen. He wears nothing. He hovers.
   The page binds his wings and abdomen to three bones of their own (`Wings` in `cloth.ts`): the wings beat and fall open, the abdomen comes to lie along
   the ground. `stings` in `profile.ts` says where the point of the mouth is: he strikes with that, whatever he holds.
+- The Bloated Lord (2026-12-31, class D, 50 mm, about 43,500 triangles, drawn 2.0" to his horns, about 1.8" to the helm; awaiting approval) is
+  `figures_cult_bloated_lord.py`, on the owner's references, cues only: a giant in a robe to the ground, a mountain of sores on his right shoulder, a small
+  horned brass helm, one starved arm in a long bronze sleeve and one bloated. Ours: the helm is a bell with a barred, lit face and a stag beetle's jaws
+  for horns; a tabernacle is let into his belly, its doors open on the grubs in the light; a dish on a bracket at his hip catches what his shoulder sheds
+  (the owner: no servants at his side). The seat colour is his mantle, cowl and stole. His flesh is a `Field` as the Lion's, the open sores and the
+  tabernacle cut out of it. Bruises on him are soft: hard-edged blotches read as camouflage. `boards` holds his shield out so that his belly shows.
 - The Sultanate: the Azeb (`figures_sultanate.py`, approved 2026-12-25), the Mamluk Faris, the Yuzbasi, the Janissary, the Sapper, the Assassin and the Alchemist have figures (the last six in files of their own); the first file also holds builders for figures not yet
   approved, whose files are not in the repository (they draw as plain cylinders). The Sultanate's own weapons are `weapons/sultanate.glb`
   (`weapons_sultanate.py`, `make_weapons.py sultanate`). The practice list's Captain, Soldier, Raider and Bruiser use the practice warbands' figures.
