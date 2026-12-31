@@ -33,7 +33,7 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
   const room = far - (bout.met === 'block' || bout.met === 'parry' ? 0.3 : 0.1) * other.tall;
   if (!mover || !clip) { bout.far = Math.max(0.1, Math.min(0.6, room - 0.5 * f.unit.tall)); return bout; }
   // A charger comes in behind the shoulder, or what it holds before it.
-  if (body) { const { b, chest } = mover.build, z = lands(mover.build, clip).z, hand = b.two || b.bare || b.blow === 'claw' ? z : 0; bout.far = Math.max(b.ape ? -0.2 * f.unit.tall : 0.08, Math.min(0.42 * f.unit.tall, room - Math.max(chest.z + (b.guard ? 0.34 : 0.24), hand) * f.unit.copy.scale.x)); return bout; }
+  if (body) { const { b, chest } = mover.build, z = lands(mover.build, clip).z, hand = b.hound ? mover.build.R(J.HeadTop).z : b.two || b.bare || b.blow === 'claw' ? z : 0; bout.far = Math.max(b.ape || b.hound ? -0.2 * f.unit.tall : 0.08, Math.min(0.42 * f.unit.tall, room - Math.max(chest.z + (b.guard ? 0.34 : 0.24), hand) * f.unit.copy.scale.x)); return bout; }
   const k = f.unit.copy.scale.x, L = lands(mover.build, clip), hinge = mover.build.chest.y * k, high = L.y * k - hinge, reach = Math.hypot(L.z * k, high);
   // A foot goes up on the side of a trench, and the whole body with it, so that even a short weapon comes over the edge.
   const gap = other.standing - f.unit.standing, side = gap > 0.35 && !body && mover.build.b.gait !== 'fours' && !mover.floats && !mover.build.b.wheels ? sideOf(f, stage, bout, far) : null;
@@ -41,8 +41,8 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
   const aim = gap - (bout.side?.lift ?? 0) + (down ? 0.12 : 0.6) * other.tall - hinge, low = Math.max(-reach * 0.75, Math.min(reach * 0.6, aim));
   // (The hinge is the middle of the back; the arms do some of it too.)
   if (mover.build.b.gait !== 'fours') bout.drop = Math.max(bout.side ? -34 : -22, Math.min(mover.build.b.stoop ?? 46, (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9));
-  const ahead = Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
-  const least = mover.build.b.ape ? -0.2 * f.unit.tall : mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
+  const ahead = mover.build.b.hound ? mover.build.R(J.HeadTop).z * k : Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
+  const least = mover.build.b.ape || mover.build.b.hound ? -0.2 * f.unit.tall : mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
   bout.far = Math.max(least, Math.min(most, room - ahead));
   // Up out of a trench: its side is in the way of the legs, so it is the arms and back that reach.
   if (bout.side) bout.far = Math.max(-0.1, bout.side.wall - 0.24 * f.unit.tall); else if (gap > 0.35) bout.far = Math.min(bout.far, 0.12 * f.unit.tall);

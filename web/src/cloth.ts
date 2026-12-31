@@ -54,7 +54,7 @@ export interface Cut {
 
 /** Finds the skirts of a figure and hangs them on the ring (null: it wears none). `first`: the ring's first bone number. */
 export function cutSkirt(figure: THREE.Object3D, name: string, legs: Legs, first: number): Cut | null {
-  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'fly-herald') return null;   // one hangs in the air as one piece, the others go on all fours
+  if (name === 'barbed-wire-banshee' || name === 'assault-beast' || name === 'pit-locust' || name === 'alchemical-lion' || name === 'plague-hound' || name === 'fly-herald') return null;   // one hangs in the air as one piece, the others go on all fours
   interface Part { mesh: THREE.SkinnedMesh; w: Weld; skirts: number[][]; rest: number[][] }
   const parts: Part[] = [];
   figure.traverse((o) => {

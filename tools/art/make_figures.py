@@ -14,7 +14,7 @@ Blender once per figure. The texture bake is not byte-for-byte repeatable, so a 
 slightly different texture pixels.
 """
 import os, subprocess, sys
-FIGURES = ("rifleman", "skirmisher", "shield", "standard", "trench-pilgrim", "stigmatic-nun", "ecclesiastic-prisoner", "war-prophet", "castigator", "reliquary-walker", "sanctified-giant", "yeoman", "shock-trooper", "lieutenant", "blind-marksman", "trench-cleric", "combat-engineer", "mechanized-heavy-infantry", "combat-medic", "holy-warrior", "heretic-trooper", "heretic-priest", "brand-sworn-heavy-infantry", "anti-tank-hunter", "ammunition-monk", "battlefield-sister", "observer", "witchburner")   # "pilgrim" is built with --figure until a unit uses it
+FIGURES = ("rifleman", "skirmisher", "shield", "standard", "trench-pilgrim", "stigmatic-nun", "ecclesiastic-prisoner", "war-prophet", "castigator", "reliquary-walker", "sanctified-giant", "yeoman", "shock-trooper", "lieutenant", "blind-marksman", "trench-cleric", "combat-engineer", "mechanized-heavy-infantry", "combat-medic", "holy-warrior", "heretic-trooper", "heretic-priest", "brand-sworn-heavy-infantry", "anti-tank-hunter", "ammunition-monk", "battlefield-sister", "observer", "witchburner", "corpse-guard")   # "pilgrim" is built with --figure until a unit uses it
 MAKEHUMAN = "a8bc2d54ff0ac92e78ff71431b1023eda42bf482"
 HERE = os.path.dirname(os.path.abspath(__file__))
 if len(sys.argv) < 4 or sys.argv[-4] != "--figure":
@@ -6225,6 +6225,7 @@ def hose(pts, r, m="rubber", sides=6):   # a flexible pipe through pts, smoothed
     return out
 
 RIG_SKIN = None   # a figure whose skin is a field of muscles binds each point by it: (points as built -> bone names, shares), the nodes that is for
+RIG_OFF_ARMS = set()   # the nodes of a figure that hang so near its hands that they would be bound to its arms, and must not be
 RIG_BONES = []   # the bone (or "a+b", half each) a rigid plate rides, by the number in its points' "bone" attribute less one (0: bound by distance)
 def ride(o, bone):   # an armour plate rides one bone whole, so it never bends (rig_figure reads it)
     if bone not in RIG_BONES: RIG_BONES.append(bone)
@@ -10246,15 +10247,16 @@ def pilgrim():
 
 exec(compile(open(os.path.join(HERE, "figures_court.py")).read(), os.path.join(HERE, "figures_court.py"), "exec"), globals())   # the Court's: COURT
 exec(compile(open(os.path.join(HERE, "figures_court_praetor.py")).read(), os.path.join(HERE, "figures_court_praetor.py"), "exec"), globals())
-for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_assassin.py", "figures_sultanate_alchemist.py", "figures_sultanate_brazen_bull.py", "figures_sultanate_lion.py", "figures_cult_plague_thrall.py", "figures_cult_fly_herald.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
+for f_ in ("figures_sultanate.py", "figures_sultanate_sapper.py", "figures_sultanate_janissary.py", "figures_sultanate_assassin.py", "figures_sultanate_alchemist.py", "figures_sultanate_brazen_bull.py", "figures_sultanate_lion.py", "figures_cult_plague_thrall.py", "figures_sultanate_mamluk_faris.py", "figures_cult_plague_knight.py", "figures_cult_plague_hound.py", "figures_cult_fly_herald.py"): exec(compile(open(os.path.join(HERE, f_)).read(), f_, "exec"), globals())   # figures in files of their own, written in this one's names
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_anti_tank_hunter.py")).read(), "figures_pilgrims_anti_tank_hunter.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_ammunition_monk.py")).read(), "figures_pilgrims_ammunition_monk.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_battlefield_sister.py")).read(), "figures_pilgrims_battlefield_sister.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_observer.py")).read(), "figures_pilgrims_observer.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_pilgrims_witchburner.py")).read(), "figures_pilgrims_witchburner.py", "exec"), globals())
+exec(compile(open(os.path.join(HERE, "figures_cult_corpse_guard.py")).read(), "figures_cult_corpse_guard.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_sultanate_yuzbasi.py")).read(), "figures_sultanate_yuzbasi.py", "exec"), globals())
 exec(compile(open(os.path.join(HERE, "figures_mercenary_combat_biologist.py")).read(), "figures_mercenary_combat_biologist.py", "exec"), globals())
-{**COURT, **FIG_SULTANATE, "anti-tank-hunter": anti_tank_hunter, "ammunition-monk": ammunition_monk, "battlefield-sister": battlefield_sister, "observer": observer, "witchburner": witchburner, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
+{**COURT, **FIG_SULTANATE, **FIG_CULT, "anti-tank-hunter": anti_tank_hunter, "ammunition-monk": ammunition_monk, "battlefield-sister": battlefield_sister, "observer": observer, "witchburner": witchburner, "rifleman": rifleman, "skirmisher": skirmisher, "shield": shield, "standard": standard, "pilgrim": pilgrim, "trench-pilgrim": trench_pilgrim, "stigmatic-nun": stigmatic_nun, "ecclesiastic-prisoner": ecclesiastic_prisoner, "war-prophet": war_prophet, "castigator": castigator, "reliquary-walker": reliquary_walker, "sanctified-giant": sanctified_giant, "yeoman": yeoman, "shock-trooper": shock_trooper, "lieutenant": lieutenant, "blind-marksman": blind_marksman, "trench-cleric": trench_cleric, "combat-engineer": combat_engineer, "mechanized-heavy-infantry": mechanized_heavy_infantry, "combat-medic": combat_medic, "holy-warrior": holy_warrior, "heretic-trooper": heretic_trooper, "heretic-priest": heretic_priest, "brand-sworn-heavy-infantry": brand_sworn, "assault-beast": assault_beast, "wretched": wretched, "night-commando": night_commando, "chorister": chorister, "bombard-witch": bombard_witch, "goetic-warlock": goetic_warlock, "sin-eater": sin_eater, "scripture-guardian": scripture_guardian, "barbed-wire-banshee": barbed_wire_banshee}[role]()
 def join(objs, name):
     for o in objs:
         bpy.context.view_layer.objects.active = o
@@ -10594,7 +10596,7 @@ allp = [(o.matrix_world @ v.co) for o in ALL for v in o.data.vertices]
 w = max(max(p.x for p in allp)-min(p.x for p in allp), max(p.y for p in allp)-min(p.y for p in allp))
 # feet: how far the body's lowest point stands above the figure's (0: the feet are on the ground, not held up by a part hanging lower)
 print(f"FIG {role} " + " ".join(f"{n}={tris(o)}" for n, o in OBJS.items()) + f" total={sum(tris(o) for o in ALL)} height={max(p.z for p in allp):.3f} raw={top:.3f} width={w:.3f} feet={min(v.co.z for v in B.data.vertices):.3f}")
-HULLED = ("mechanized-heavy-infantry", "combat-biologist", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion", "plague-thrall", "fly-herald")   # no man's body in them: hulls over joints set by hand
+HULLED = ("mechanized-heavy-infantry", "combat-biologist", "ammunition-monk", "yuzbasi", "battlefield-sister", "observer", "witchburner", "brazen-bull", "alchemical-lion", "plague-thrall", "corpse-guard", "plague-hound", "fly-herald")   # no man's body in them: hulls over joints set by hand
 def rig_figure(k, low):
     # Ragdoll skeleton: eleven bones on the main body's posed joints, carried through the same warps, turn and scaling as
     # every vertex (WARP, TWIST/LOOK on the body, the floor and the 1.2 scale), so the finished figure is unchanged at
@@ -10663,7 +10665,7 @@ def rig_figure(k, low):
                     for n, w_ in zip(names_, share_[v.index]):
                         if w_ > 0: groups[n].add([v.index], float(w_), 'REPLACE')
                     continue
-                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not (role in COURT and name in ("Accent", "Robe") and "arm" in n))   # (hanging cloth is not the arm's that rests by it)
+                d = sorted((seg(v.co, h, t), n) for n, (h, t, _) in weighted.items() if not ("arm" in n and (name in RIG_OFF_ARMS or (role in COURT and name in ("Accent", "Robe")))))   # (hanging cloth is not the arm's that rests by it)
                 (d0, n0), (d1, n1) = d[0], d[1]
                 # the nearer bone has it alone unless the second is nearly as close (a joint): then a smooth blend
                 w1 = max(0.0, 1 - (d1 - d0) / max(0.02, d0 * 0.6)) * 0.5
