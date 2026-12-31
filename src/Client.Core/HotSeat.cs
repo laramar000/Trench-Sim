@@ -124,13 +124,13 @@ public sealed class HotSeat : IAsyncDisposable
             var created = await one.CreateWithRosterAsync(rosterOne, map, limitDucats, limitGlory, cancellationToken);
             if (created is not Welcome welcome)
             {
-                throw new LocalServerException(created is Rejected no ? "Seat One's roster: " + no.Text : "The server did not create the match.");
+                throw new LocalServerException(created is Rejected no ? "Seat A's roster: " + no.Text : "The server did not create the match.");
             }
             two = newController();
             var joined = await two.JoinAsync(welcome.Code, rosterTwo, cancellationToken);
             if (joined is not Welcome)
             {
-                throw new LocalServerException(joined is Rejected no ? "Seat Two's roster: " + no.Text : "The second seat could not join the match.");
+                throw new LocalServerException(joined is Rejected no ? "Seat B's roster: " + no.Text : "The second seat could not join the match.");
             }
             return new HotSeat(one, two, null);
         }
@@ -207,7 +207,7 @@ public sealed class HotSeat : IAsyncDisposable
             : other.View.YourMove ? $"{Words.Seat(Active.Opponent())} to move."
             : shown.View.WhoseMove;
         var follow = FollowTurn ? "the seat follows the turn" : "switching is by hand";
-        return $"HOT-SEAT: you control {Words.Seat(Active)} [{Words.SeatLetter(Active)}]. {(whose.Length == 0 ? "" : whose + " ")}" +
+        return $"HOT-SEAT: you control {Words.Seat(Active)}. {(whose.Length == 0 ? "" : whose + " ")}" +
             $"Switch to {Words.Seat(Active.Opponent())} with F2 ({follow}).";
     }
 

@@ -23,7 +23,7 @@ public class ObjectivePanelTests
                 var panel = UnitPanel.Of(state, scene, interaction, Seat.One, null, objective: objective, lastScoring: "obj-1 to One");
                 Assert.Equal($"◆{id[4..]} · Objective {id}", panel.Title);
                 var now = Objectives.ControllerNow(state, id);
-                Assert.Equal(now is { } seat ? $"Controlled now: {Words.Seat(seat)} [{Words.SeatLetter(seat)}] (if scored now)" : "Controlled now: nobody (if scored now)", panel.Unit[0]);
+                Assert.Equal(now is { } seat ? $"Controlled now: {Words.Seat(seat)} (if scored now)" : "Controlled now: nobody (if scored now)", panel.Unit[0]);
                 Assert.Equal($"{Objectives.PointsPerObjective} VP to its controller at the end of each turn", panel.Unit[1]);
                 Assert.Equal("Last scoring: obj-1 to One", panel.Unit[2]);
                 Assert.Contains(UnitPanel.ObjectiveRule, panel.Details);

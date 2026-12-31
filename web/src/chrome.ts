@@ -255,8 +255,8 @@ export class Chrome {
     // numbers.
     const rest = v.panel.lines.slice(1).flatMap((l) => {
       if (l === profile) return [facts.filter((f) => !/^(Move [\d.]+"$|Range |No ranged|Armour )/.test(f)).join(' · ')];
-      if (/^Seat (One|Two) \[/.test(l)) return [l.split(' · ').slice(1).filter((p) => p !== 'Standing').join(' · ')];
-      return l === '● Activating now' || /^(Actions|DONE): /.test(l) ? [] : [l]; // the ring and the action bar say these
+      if (/^Seat [AB]( \(yours\))? · /.test(l)) return [l.split(' · ').slice(1).filter((p) => p !== 'Standing').join(' · ')];
+      return l === '● Activating now' || l.startsWith('◌ Chosen') || /^(Actions|DONE): /.test(l) ? [] : [l]; // the ring and the action bar say these
     }).filter((l) => l);
     this.put('unitface', m?.type ? nicheSvg(m.type, m.arms ?? []) : '');
     if (m?.type) fillPosters(el('unitface'));
