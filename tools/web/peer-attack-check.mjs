@@ -82,6 +82,28 @@ await withPages(process.argv[2], 5197, async (browser, base) => {
     await stillOpenTo('create', open, a, code);
   });
 
+  await run('flood', async (open, cheat) => {
+    const a = await open('host'), code = await a.host(), b = await cheat(null);
+    await b.join(code);
+    check('flood: the match begins', await a.inMatch() && await b.inMatch());
+    await sleep(3000);
+    const before = await a.kept();
+    // The longest the host's page goes without running a timer.
+    await a.page.evaluate(() => { let last = performance.now(); window.stall = 0; setInterval(() => { const now = performance.now(); window.stall = Math.max(window.stall, now - last); last = now; }, 50); });
+    await b.page.evaluate(async () => {
+      const ch = window.links[0], text = JSON.stringify({ v: 2, type: 'SubmitCommand', commandId: 'x', seq: 999, knownEvents: 1, command: { type: 'EndActivation', seat: 'Two' } });
+      for (let i = 0; i < 40000 && ch.readyState === 'open'; i++) { window.raw(ch, text); if (i % 1000 === 999) await new Promise((r) => setTimeout(r)); }
+    }).catch(() => {}); // cut off while it sends
+    check('flood: a guest that floods is cut off', await closed(b, 10000));
+    await sleep(3000);
+    const stall = Math.round(await a.page.evaluate(() => window.stall));
+    check('flood: the host\'s page keeps running', stall < 2500, `longest stall ${stall} ms`);
+    let on = {};
+    for (let i = 0; i < 40; i++) { on = await a.status(); if (!on.away) break; await sleep(1000); }
+    const after = await a.kept();
+    check('flood: the match is unharmed and the seat can be taken back', on.connection === 'Connected' && !on.away && after.seed === before.seed && after.rolls === before.rolls, JSON.stringify([on, before, after]));
+  });
+
   await run('third', async (open, cheat, hub) => {
     const a = await open('host'), code = await a.host(), b = await open('guest');
     await b.join(code);

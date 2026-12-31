@@ -571,7 +571,6 @@ public sealed class PlayScreen
             Turn = view.Turn,
             Phase = view.Phase,
             YourMove = view.YourMove,
-            Seats = [.. view.Seats.Select(x => x.Text)],
             Activation = view.Activation,
             Pending = view.Pending,
             Roll = view.Roll,
@@ -683,7 +682,6 @@ public sealed class PlayView
     public string Turn { get; init; } = "";
     public string Phase { get; init; } = "";
     public bool YourMove { get; init; }
-    public IReadOnlyList<string> Seats { get; init; } = [];
     public string? Activation { get; init; }
     public string? Pending { get; init; }
     public string? Roll { get; init; }

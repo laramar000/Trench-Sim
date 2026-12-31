@@ -53,6 +53,8 @@ export function leavePeer(): void {
 
 interface Guest { link: PeerLink; id: string; answer: string; replies: ((msg: SignalMsg) => void)[]; fair: FairAgreement | null; inbox: Promise<void>; timer: number; opened: boolean }
 
+// Far more than a player's page sends (a command and its answer at a time). A guest that sends faster is flooding.
+const BURST = 200, PER_SECOND = 50;
 const SEAT_MS = 30000; // to agree the dice and take a seat, or to take one back
 
 let guest: Guest | null = null;
@@ -133,7 +135,14 @@ function newGuest(id: string): Guest {
     g.timer = window.setTimeout(() => { if (!engine.PeerGuestSeated()) drop(g); }, SEAT_MS);
   };
   // In order, one at a time: checking a seed takes a moment and the join is right behind it.
-  g.link.onMessage = (text) => { g.inbox = g.inbox.then(() => guest === g ? fromGuest(g, text) : undefined).catch(() => drop(g)); };
+  let allowed = BURST, counted = performance.now();
+  g.link.onMessage = (text) => {
+    const now = performance.now();
+    allowed = Math.min(BURST, allowed + (now - counted) / 1000 * PER_SECOND) - 1;
+    counted = now;
+    if (allowed < 0) { drop(g); return; } // before anything is read or queued
+    g.inbox = g.inbox.then(() => guest === g ? fromGuest(g, text) : undefined).catch(() => drop(g));
+  };
   g.link.onClose = () => drop(g);
   return g;
 }

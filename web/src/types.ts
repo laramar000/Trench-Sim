@@ -38,7 +38,7 @@ export interface LogEntry { seq: number; text: string; dice: string | null; face
 export interface Hud { left: string; status: string; centre: string }
 export interface ResultBox { headline: string; tone: string; score: string | null; reason: string; deeds: string | null; details: string[]; summary: string[]; hash: string | null; aborted: boolean }
 export interface PlayView {
-  rev: number; seat: string; connected: boolean; linkText: string | null; canRejoin: boolean; opponentAway: string | null; status: string; turn: string; phase: string; yourMove: boolean; seats: string[];
+  rev: number; seat: string; connected: boolean; linkText: string | null; canRejoin: boolean; opponentAway: string | null; status: string; turn: string; phase: string; yourMove: boolean;
   activation: string | null; pending: string | null; roll: string | null; outcome: string | null; ended: boolean;
   banner: string | null; bannerSeq: number; scene: Scene | null; selected: string | null; selectedText: string | null;
   bar: { anchor: string | null; stats: string | null; items: BarItem[] };
