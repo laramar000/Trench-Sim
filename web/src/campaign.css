@@ -11,6 +11,7 @@
 .cp .nextmatch > div > div { display: flex; gap: 6px; }
 .cp .nextmatch select { font-size: calc(24px * var(--ts, 1)); padding-right: 42px; }
 .cp #mapview { width: 200px; }
+.cp .generating { align-self: center; margin: 0; font-weight: 600; }
 .cp .fight { font-size: calc(32px * var(--ts, 1)); padding: 10px 50px 14px; }
 .cp .victor { text-align: center; padding: 28px 0; font: 400 calc(44px * var(--ts, 1)) / 1.1 var(--title); color: var(--blood); }
 .cp main { display: grid; grid-template-columns: 1fr 1fr; }

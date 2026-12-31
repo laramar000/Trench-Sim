@@ -44,7 +44,7 @@
 <button id="aimbtn" title="Aim over the shoulder (` key)">Aim view</button>
 <div id="aimhud"></div>
 <label id="auto" title="Developer mode: the bots play both seats, and a new match starts when one ends"><input type="checkbox" id="autobox"> Auto-play (dev)</label>
-<div id="status">Loading the rules engine…</div>
+<div id="status"><div class="load"><p id="status-text">Loading the rules engine…</p><div class="loadbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="status-text"><b id="status-bar"></b></div><p id="status-pct">0%</p></div></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

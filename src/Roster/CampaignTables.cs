@@ -4,7 +4,7 @@ namespace Roster;
 public static class CampaignTables
 {
     public const int WinPoints = 15, DrawPoints = 10, LossPoints = 7;
-    public const int StartingStrength = 10, DucatsPerMatch = 100;
+    public const int StartingStrength = 10, DucatsPerMatch = 100, MostModels = 22;
     public const int MaximumScars = 3, FailsUntilSure = 5, CareCost = 10;
     public const int LimitedXp = 7;
     public const string FinalScenario = "great-war";

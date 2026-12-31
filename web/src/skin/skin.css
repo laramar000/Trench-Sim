@@ -155,6 +155,10 @@ body.aiming #leftcol, body.aiming .tag, body.aiming #bar { opacity: 0.9; }
 #reticle i:nth-child(1) { left: -22px; top: -1px; width: 14px; height: 2px; } #reticle i:nth-child(2) { left: 8px; top: -1px; width: 14px; height: 2px; } #reticle i:nth-child(3) { left: -1px; top: -22px; width: 2px; height: 14px; } #reticle i:nth-child(4) { left: -1px; top: 8px; width: 2px; height: 14px; }
 #auto { position: fixed; right: 14px; bottom: 14px; display: none; align-items: center; gap: 8px; padding: 6px 12px; cursor: pointer; user-select: none; border-image: url(./img/ink.webp) 18 fill / 7px / 2px stretch; } body:not(.menu).playing:not(.online).dev #auto { display: flex; } #auto input { outline: 1px solid var(--bone); }
 #status { position: fixed; inset: 0; display: grid; place-items: center; font: 400 24px / 1.2 var(--head); background: var(--ink); z-index: 40; } #status.done { display: none; }
+#status .load { width: min(420px, 82vw); text-align: center; } #status .load p { margin: 0; }
+#status .loadbar { height: 14px; margin: 16px 0 10px; background: rgba(221, 205, 166, 0.22); border: 2px solid var(--bone); }
+#status .loadbar b { display: block; height: 100%; width: 0; background: var(--red); }
+#status #status-pct { font: 600 18px / 1 var(--body); color: var(--bone); }
 
 /* ---- the poster (main menu) and the screens before a match ---- */
 body.menu #view, body.menu #rolls, body.menu #errline, body.menu .panel, body.menu #icons, body.menu #signal, body.menu .dialog, body.menu #tip { display: none !important; }
@@ -177,6 +181,7 @@ body.menu #view, body.menu #rolls, body.menu #errline, body.menu .panel, body.me
 .setup { display: grid; grid-template-columns: 1fr 290px; gap: 4px 34px; } .setup > * { min-width: 0; }
 #menu .field { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; } #menu .field label { width: 128px; flex: none; font-weight: 600; } #menu .field select, #menu .field input { flex: 1; } select[data-field=size] { font-family: var(--body); font-weight: 600; } .setup > div + div .field label { width: auto !important; }
 .map { display: grid; gap: 10px; justify-items: stretch; } #mapview { display: block; width: 100%; max-height: 290px; background: #a08a62; outline: 4px solid var(--ink); outline-offset: -1px; }
+.generating { margin: 0; font-weight: 600; }
 #mapview .zone { fill: #8a7448; } #mapview .wall { fill: #17110d; } #mapview .tower { fill: #94281a; } #mapview .trench { fill: #3a2818; } #mapview .smoke { fill: #ddcda6; } #mapview .ruin { fill: #5c5140; } #mapview .cover { fill: #5c5636; } #mapview .rough { fill: #6e5230; } #mapview .low { fill: #6b5a3a; } #mapview circle { fill: #ddcda6; stroke: #17110d; stroke-width: 0.4; }
 #menu .grid, .devlist { display: flex; flex-wrap: wrap; gap: 8px; } #menu .row { display: flex; gap: 6px; margin: 8px 0; } #menu .grow { flex: 1; text-align: left; } #menu .grow small { font: 500 calc(16px * var(--ts, 1)) / 1.2 var(--body); }
 #menu .saved { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; } .setup ~ p { margin-top: 10px; } #menu [data-screen=play] > .saved { border-bottom: 3px solid; padding-bottom: 12px; margin-bottom: 14px; } #menu [data-screen=play] .saved span { flex: 1 1 260px; font-weight: 600; }

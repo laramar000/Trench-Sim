@@ -93,7 +93,7 @@ moves any version 2 or 3 map must raise `MapGenerator.LatestVersion` and keep bo
   are clear, a 60 mm base cannot get everywhere on the ground, or the set-up checks (`MapLayout`) fail.
 
 On the web page: "Random battlefield" on the Play and online pages (then "Roll again"), with the chosen map drawn from
-above. The page picks the seed and sends the map's id, so both players, a rejoin and the match's record have that map; a
+above. While that map is being drawn, "Generating…" sits beside it. The page picks the seed and sends the map's id, so both players, a rejoin and the match's record have that map; a
 hosted server must be a build that has the same generator version, or it answers "No such map on this server".
 Check: `node tools/web/random-map-check.mjs <publish-dir>`.
 
