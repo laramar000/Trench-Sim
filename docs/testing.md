@@ -80,3 +80,39 @@ Tab and Shift+Tab with Godot's own next focus (`FindNextValidFocus`/`FindPrevVal
 was typed. A miss is written as `MARK input-tab-astray` / `MARK input-typing-lost` (with whether the window had the
 system focus) and made again from the same place, at most twice; where the game itself moves the focus, the retries land
 alike and that result stands. The runner's `detail/summary.md` lists every such line under "Input made again".
+
+## Web checks
+
+`Web.Host` is outside the solution. After touching it or `web/`, publish and run the checks for what changed. They need Playwright's Chromium. They use fixed ports, so run one at a time.
+
+```sh
+dotnet publish src/Web.Host -c Release -o <dir>
+node tools/web/<check>.mjs <dir>
+```
+
+| Check | What it covers |
+|---|---|
+| `host-smoke` | the in-page host under Node: create, join, play, menus |
+| `page-check [scenario]` | the board comes up; real-mouse deployment and a move |
+| `ui-check [scenario]` | page features: action bar, hover, drawers, keys, settings |
+| `menu-check` | menus and the roster builder, a roster match |
+| `anim-check [scenario]` | animations, ragdoll, walk, gun effects |
+| `aim-check` | aim view |
+| `split-check [scenario]` | a move split into legs round a wall, by mouse and by touch (takes `PORT`) |
+| `phone-check [scenario]` | phone screens and touch |
+| `setup-check` | placing terrain in turns; hills, banks, the Dragon |
+| `scenarios-check [names]` | every scenario opens and plays |
+| `roster-matches-check` | twelve matches between the six factions |
+| `computer-check` | playing against the computer |
+| `campaign-check` | a whole campaign with real clicks |
+| `random-map-check` | random battlefields, hot-seat and online (first `dotnet build src/Match.Server -c Release`) |
+| `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
+| `peer-check`, `peer-attack-check`, `peer-nostr-check`, `peer-paste-check`, `peer-fair-check` | player-hosted matches and hostile guests (stand-in services; takes `PORT`) |
+| `oval-check` | oval bases: outline, facing, a click on the nose, and the base after a move |
+| `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`) |
+| `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
+| `trench-check` | moves, shots and fights in and across a trench (`--kits`); no publish folder, as `terrain-check` |
+| `trench-match-check` | the same in real matches, every picture measured (slow; `--want`, `--maps`, `--shots`; takes `PORT`) |
+| `release-check` | the folder made by `node web/scripts/release.mjs`, served from a sub-folder |
+
+`peer-lib.mjs` is shared by the player-hosted checks. `optimise_assets.py` re-encodes art; it is not a check.
