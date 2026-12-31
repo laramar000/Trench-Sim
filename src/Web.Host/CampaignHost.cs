@@ -50,7 +50,7 @@ public static partial class Host
         {
             return "Both warbands must be ready first.";
         }
-        var started = await GameStartWith(match.Scenario, seed, match.Map, match.One, match.Two, false);
+        var started = await GameStartWith(match.Scenario, seed, match.Map, match.One, match.Two, false, 0, 0);
         (_campaignGame, _ticket) = started == "ok" ? (_game, match.Ticket) : (null, "");
         return started;
     }

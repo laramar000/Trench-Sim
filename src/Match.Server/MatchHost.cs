@@ -108,6 +108,8 @@ internal sealed class MatchHost
     // Roster stage 5c: Seat One's roster while the match waits for a second player with one (the setup until then is
     // only a placeholder), and the models' names once both rosters are in, sent in every Welcome.
     public WaitingRoster? WaitingRoster { get; private set; }
+    // U243: the shared ducat and Glory limit both rosters are held to. Null: each roster's own file budget (campaign, old clients).
+    public Roster.MatchLimit? Limit { get; set; }
     public string? Warbands { get; private set; }
 
     public MatchStatus Status { get; private set; } = MatchStatus.Waiting;

@@ -16,10 +16,13 @@ export function rosterHtml({ view: r, saved, note, open }: RosterScreenState): s
   const money = /(\d+) of (\d+) ducats/.exec(r.total);
   const spent = money ? Math.min(100, (100 * Number(money[1])) / Math.max(1, Number(money[2]))) : 0;
   const problems = [...r.check, ...r.match];
+  const sizes = (r.limitChoices ?? [r.budgetDucats]).map((n) => `<option value="${n}" ${n === r.budgetDucats ? 'selected' : ''}>${n} ducats</option>`).join('');
   const header = `<header><button data-do="go-home" class="back">Back</button>
     <input data-field="name" value="${esc(r.name)}" maxlength="60" aria-label="Warband name">
     <select data-field="faction" aria-label="Faction">${options(r.factions, r.factionId)}</select>
     <select data-field="variant" aria-label="List">${options(r.variants, r.variantId)}</select>
+    <select data-field="budget" aria-label="Point limit">${sizes}</select>
+    <label class="glory"><input type="checkbox" data-field="glory" ${r.gloryOn ? 'checked' : ''}> Glory</label>
     <div class="budget ${r.check.length ? 'over' : ''}"><span data-id="total">${esc(r.total.replace(/ · legal$/, ''))}</span><i><b style="width:${spent}%"></b></i></div>
     <button data-do="save" class="primary">Save</button></header>`;
 

@@ -159,7 +159,7 @@ async function main(): Promise<void> {
     online = false;
     const seed = Number(params.get('seed') ?? Math.floor(Math.random() * 1e6));
     versus = !request.campaign && !!request.computer;
-    const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus);
+    const started = request.campaign ? await host.CampaignPlay(seed) : await host.GameStartWith(request.scenario, seed, request.map, request.rosterOne, request.rosterTwo, versus, request.limitDucats ?? 0, request.limitGlory ?? 0);
     if (started !== 'ok') return started;
     board.reset(`seed ${seed}`);
     rolls.reset(); errors.reset();
@@ -201,7 +201,7 @@ async function main(): Promise<void> {
   };
   // Hosting waits for the opponent (the code is shown); joining usually starts at once. Null once the table is drawn
   // or when the wait was cancelled; otherwise the problem in words.
-  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string }, request: StartRequest): Promise<string | null> => {
+  const beginOnline = async (o: { url: string; roster: string; code: string; rejoin?: boolean; hosted?: boolean; paste?: string; limitDucats?: number; limitGlory?: number }, request: StartRequest): Promise<string | null> => {
     const seat = o.rejoin ? savedSeat() : null;
     if (o.rejoin && !seat) return 'There is no saved match.';
     // A saved seat goes back to where it was; a new match is on a player's page unless the developer set a server.
@@ -212,10 +212,10 @@ async function main(): Promise<void> {
     try {
       if (!peer) started = seat
         ? await host.OnlineRejoin(seat.server, seat.server, seat.code, seat.matchId, seat.seat, seat.token)
-        : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code);
+        : await host.OnlineStart(o.url, request.scenario, request.map, o.roster, o.code, o.limitDucats ?? 0, o.limitGlory ?? 0);
       else started = `ok\t${await (seat ? (seat.server.startsWith('peer://host') ? rehostMatch(seat) : rejoinMatch(seat))
         : o.code ? joinMatch(o.code, o.roster) : o.paste ? joinByPaste(o.paste, o.roster)
-        : hostMatch(request.scenario, request.map, o.roster, o.paste === ''))}`;
+        : hostMatch(request.scenario, request.map, o.roster, o.paste === '', o.limitDucats ?? 0, o.limitGlory ?? 0))}`;
     } catch (e) {
       const why = e instanceof Error ? e.message : String(e);
       if (seat && neverBegan(why)) forgetSeat(seat.matchId, seat.seat);

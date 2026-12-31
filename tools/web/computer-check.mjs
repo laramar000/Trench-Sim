@@ -74,7 +74,7 @@ try {
         for (let i = 0; i < 5; i++) {
           act({ a: 'add', id: pick.id });
           const total = view().total, cost = parseInt(total);
-          if (/ legal/.test(total) && !/problem/.test(total) && cost > most && /^ok/.test(h.RosterCheck(h.RosterText(), id))) { most = cost; made[id] = h.RosterText(); }
+          if (/ legal/.test(total) && !/problem/.test(total) && cost > most && /^ok/.test(h.RosterCheck(h.RosterText(), id, 0, 0))) { most = cost; made[id] = h.RosterText(); }
         }
       }
     }
@@ -85,7 +85,7 @@ try {
     ['melee-great-war', 'heretics', 'court'], ['ranged', 'court', 'heretics']]) {
     const r = await page.evaluate(async ([name, one, two]) => {
       const h = window.trenches.host, times = [];
-      const started = await h.GameStartWith(name, 5, '', one, two, true);
+      const started = await h.GameStartWith(name, 5, '', one, two, true, 0, 0);
       if (started !== 'ok') return { started };
       const deadline = performance.now() + 240000;
       while (performance.now() < deadline) {

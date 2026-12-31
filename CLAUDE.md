@@ -164,7 +164,7 @@ expansions; a fan companion app is a cross-check only.
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
 - Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
 - Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
-  (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics.
+  (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics; shared one-off limit (U243).
 - Added the night of 2026-12-23: new terrain kit; all 32 figures rebuilt and a Dragon; climbing and jumps; the stronger computer
   opponent (`src/Sim/SmartBot.cs`); more gear and abilities (U204-U207); online matches survive a server restart.
 - Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with its flesh bow, sound and arrow, Hell
@@ -191,7 +191,7 @@ expansions; a fan companion app is a cross-check only.
   are not modelled (the Court's, the Sultanate's and the Cult's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: the Cult's Bloated Lord, Fly Herald and Amalgam, and some mercenaries.
-- Points-sized games are not built. A match checks a roster against its own file's budget; enforce a shared limit with that work.
+- Shared one-off limit (U243, 2026-12-30): host picks 700/800/900/1000 and a Glory toggle before the code; both rosters are held to it. Builder can raise the same sizes. Field Strength and 1,000-ducat unlocks are still not checked.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 

@@ -41,6 +41,12 @@ public sealed record CreateMatch : ClientMessage
     }
 
     private readonly string? _roster;
+
+    // Shared match limit (U243, optional, left off when null): the ducats and Glory both seats may spend. Missing means
+    // 700 ducats and no Glory. The host picks these before the match code is made.
+    public int? LimitDucats { get; init; }
+
+    public int? LimitGlory { get; init; }
 }
 
 // Join a match by its code. The sender takes the seat still free; nobody chooses a seat.

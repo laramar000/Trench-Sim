@@ -41,7 +41,7 @@ Version 2 (M6) replaces version 1; the server speaks only version 2.
 
 | type | fields | meaning |
 |---|---|---|
-| `CreateMatch` | `scenario`, optional `map` | Creates a match of a named scenario (`ranged`, `melee`). The sender takes seat One. With `map` (trench-maps stage S5, left out when not given), the scenario's models play on that server map instead; a map the server lacks is refused `UnknownMap`, one not made for the scenario or not fitting it `MapDoesNotFit`. With `roster` (roster stage 5c, left out when not given, scenario `roster` only): the text of the sender's saved roster file. The server checks it itself with its own roster data (legal, and nothing the engine cannot play, else `RosterRefused` with the reason by name). Until a second player joins with a roster of their own, the match waits with a placeholder setup (Seat One's roster on both sides); when they join, the server replaces it with the real setup and sends Seat One a new `Welcome` with `replayFrom` 0, then seats Seat Two. Only the real match is recorded. |
+| `CreateMatch` | `scenario`, optional `map` | Creates a match of a named scenario (`ranged`, `melee`). The sender takes seat One. With `map` (trench-maps stage S5, left out when not given), the scenario's models play on that server map instead; a map the server lacks is refused `UnknownMap`, one not made for the scenario or not fitting it `MapDoesNotFit`. With `roster` (roster stage 5c, left out when not given, scenario `roster` only): the text of the sender's saved roster file. The server checks it itself with its own roster data (legal, and nothing the engine cannot play, else `RosterRefused` with the reason by name). Optional `limitDucats` and `limitGlory` (U243, left out when not given): the shared ducat and Glory limit both seats are held to; missing means each roster is checked against its own file budget. Until a second player joins with a roster of their own, the match waits with a placeholder setup (Seat One's roster on both sides); when they join, the server replaces it with the real setup and sends Seat One a new `Welcome` with `replayFrom` 0, then seats Seat Two. Only the real match is recorded. |
 | `JoinMatch` | `code`, optional `roster` | Joins by match code. The sender takes seat Two. No message can choose a seat. With `roster` (roster stage 5c, left out when not given): the sender's saved roster, needed to join a match hosted with one and refused `RosterRefused` for a match hosted with the practice warbands. |
 | `SubmitCommand` | `commandId`, `seq`, `knownEvents`, `command` | A command for the sender's own seat. |
 | `Rejoin` | `code`, `seatToken`, `knownEvents`, `knownHash` | Takes a seat back after a lost connection. See Rejoining. |
@@ -284,7 +284,7 @@ The server sends events in log order, one message each, to both players, through
 ## Rosters online (roster stage 5c)
 
 - Optional fields, each left out when not used, so every message without them is written exactly as before and the
-  protocol version stays 2: `CreateMatch.roster`, `JoinMatch.roster` and `Welcome.warbands`.
+  protocol version stays 2: `CreateMatch.roster`, `CreateMatch.limitDucats`, `CreateMatch.limitGlory`, `JoinMatch.roster` and `Welcome.warbands`.
 - `Welcome.warbands`: in a match played with rosters sent online, the models' names in the warband content format
   (both warbands, Seat One first). Names only; a client uses them only if every profile in them equals the setup's.
 - `RosterRefused` (new error code): a roster that cannot be read or played (the text says why, by name), a roster sent

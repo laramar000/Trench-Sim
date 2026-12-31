@@ -34,7 +34,7 @@ try {
     };
     const one = roster('cult', 'plague-hound', 3, 'plague-thrall'), two = roster('court', 'pit-locust', 1);
     const start = h.GameStartWith.bind(h);
-    h.GameStartWith = (scenario, seed, map) => start(scenario, 11, map, one.text, two.text, false);
+    h.GameStartWith = (scenario, seed, map) => start(scenario, 11, map, one.text, two.text, false, 0, 0);
     await window.trenches.act({ a: 'new' });
     return { one: one.total, two: two.total, title: window.trenches.view.phase };
   });

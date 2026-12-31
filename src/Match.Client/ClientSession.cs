@@ -175,7 +175,10 @@ public sealed class ClientSession : IAsyncDisposable
     // Roster stage 5c: create a match with the text of a saved roster file (the scenario "roster"), on the plain map or
     // another map; the server checks the roster and sets the match up once the second player joins with theirs.
     public async Task<ServerMessage> CreateWithRosterAsync(string roster, string? map, CancellationToken cancellationToken = default) =>
-        await RequestAsync(new CreateMatch(RosterText.Scenario) { Map = map, Roster = roster }, cancellationToken);
+        await CreateWithRosterAsync(roster, map, null, null, cancellationToken);
+
+    public async Task<ServerMessage> CreateWithRosterAsync(string roster, string? map, int? limitDucats, int? limitGlory, CancellationToken cancellationToken = default) =>
+        await RequestAsync(new CreateMatch(RosterText.Scenario) { Map = map, Roster = roster, LimitDucats = limitDucats, LimitGlory = limitGlory }, cancellationToken);
 
     // Roster stage 5c: join a match made with a roster, sending this player's own.
     public async Task<ServerMessage> JoinAsync(string code, string? roster, CancellationToken cancellationToken = default) =>
