@@ -70,8 +70,7 @@ body.online #strip { left: 62px; }
 .seat { padding: 0 8px; }
 #topcentre { left: 50%; top: 6px; transform: translateX(-50%); padding: 0; border: 0; border-image: none; z-index: 1; align-items: flex-start; white-space: nowrap; } body:not(.playing) #topcentre { display: none !important; }
 #topcentre .move { font-size: calc(28px * var(--ts, 1)); height: calc(48px * var(--ts, 1)); margin: 7px -7px 0; padding: 0 28px 3px; display: grid; place-items: center; }
-#topcentre .crest { width: 70px; height: 82px; flex: none; z-index: 1; background: center / 100% 100% no-repeat; font: 400 46px / 1 var(--head); color: #efe2c0; text-align: center; padding-top: 14px; }
-#topcentre .crest small { display: block; font-size: .3em; line-height: 1; }
+#topcentre .crest { width: 70px; height: 82px; flex: none; z-index: 1; background: center / 100% 100% no-repeat; font: 400 46px / 1 var(--head); color: #efe2c0; text-align: center; padding-top: 20px; }
 #topcentre .crest.one { background-image: url(./img/crest-one.webp); } #topcentre .crest.two { background-image: url(./img/crest-two.webp); }
 #icons { position: fixed; right: 14px; top: 12px; display: none; gap: 6px; z-index: 7; } body:not(.menu).playing #icons { display: flex; }
 #icons button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; }
@@ -227,7 +226,7 @@ summary { list-style: none; } summary::-webkit-details-marker { display: none; }
 @media (max-width: 900px), (max-height: 500px) {
   :root { --bar: 34px; }
   #strip { left: 8px; top: 6px; } body.online #strip { left: 50px; } #strip .blocks .ink { font-size: calc(17px * var(--ts, 1)); padding: 0 9px 2px; } #strip .blocks .ink.bone { font-size: calc(21px * var(--ts, 1)); }
-  #topcentre { top: 3px; } #topcentre .crest { width: 46px; height: 54px; font-size: 30px; padding-top: 9px; } #topcentre .move { font-size: calc(20px * var(--ts, 1)); height: calc(34px * var(--ts, 1)); margin: 4px -5px 0; padding: 0 17px 2px; }
+  #topcentre { top: 3px; } #topcentre .crest { width: 46px; height: 54px; font-size: 30px; padding-top: 13px; } #topcentre .move { font-size: calc(20px * var(--ts, 1)); height: calc(34px * var(--ts, 1)); margin: 4px -5px 0; padding: 0 17px 2px; }
   #icons { right: 7px; top: 6px; gap: 4px; } #icons button { width: 40px; height: 40px; } #icons svg { width: 25px; height: 25px; } #signal { left: 5px; top: 6px; width: 38px; height: 38px; }
   #link, #errline, #aimhud { top: 62px; } #aimbtn { right: 7px; top: 54px; }
   #bar button { font-size: calc(18px * var(--ts, 1)); padding: 7px 11px 8px; } #bar, #combat, #bar.anchored, #combat.anchored { max-width: calc(100vw - 16px); } #combat { max-height: 60vh; overflow-y: auto; }
