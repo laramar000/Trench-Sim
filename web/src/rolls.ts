@@ -8,8 +8,8 @@ const TUMBLE_MS = 90;
 const HANG_MS = 50;
 const PIPS: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
-const paint = (d: HTMLElement, face: number): void => {
-  const on = PIPS[Math.abs(face)] ?? [];
+const paint = (d: HTMLElement, face: number, shown = face): void => {
+  const on = PIPS[Math.abs(shown)] ?? [];
   d.dataset.face = String(Math.abs(face));
   d.className = `pip${face < 0 ? ' out' : ''}`;
   for (let k = 0; k < d.children.length; k++) d.children[k]!.className = on.includes(k) ? 'on' : '';
@@ -22,7 +22,7 @@ const die = (face: number): HTMLElement => {
   return d;
 };
 
-interface Shown { el: HTMLElement; model: string | null; roll: RollPop; dice: HTMLElement[]; timers: number[]; landed: boolean }
+interface Shown { el: HTMLElement; model: string | null; roll: RollPop; dice: HTMLElement[]; timers: number[]; fade: number; landed: boolean }
 
 export class Rolls {
   private readonly layer: HTMLElement;
@@ -57,7 +57,7 @@ export class Rolls {
 
   reset(): void {
     for (const e of this.pending.splice(0)) clearTimeout(e.timer);
-    for (const s of this.shown.splice(0)) { for (const t of s.timers) clearTimeout(t); s.el.remove(); }
+    for (const s of this.shown.splice(0)) { for (const t of s.timers) { clearTimeout(t); clearInterval(t); } clearTimeout(s.fade); s.el.remove(); }
   }
 
   private pop(roll: RollPop): void {
@@ -69,9 +69,9 @@ export class Rolls {
     const dice = roll.faces.map((face) => die(face));
     el.append(word, ...dice);
     this.layer.append(el);
-    const entry: Shown = { el, model: roll.model, roll, dice, timers: [], landed: false };
+    const entry: Shown = { el, model: roll.model, roll, dice, timers: [], fade: 0, landed: false };
     this.shown.push(entry);
-    entry.timers.push(window.setTimeout(() => { el.remove(); const n = this.shown.indexOf(entry); if (n >= 0) this.shown.splice(n, 1); }, SHOWN_MS));
+    entry.fade = window.setTimeout(() => { el.remove(); const n = this.shown.indexOf(entry); if (n >= 0) this.shown.splice(n, 1); }, SHOWN_MS);
     if (!this.lively() || roll.faces.length === 0) this.land(entry);
     else this.tumble(entry);
     this.frame();
@@ -81,7 +81,7 @@ export class Rolls {
     s.el.classList.add('tumbling');
     const spin = (): void => {
       if (s.landed) return;
-      s.dice.forEach((d, i) => paint(d, (s.roll.faces[i]! < 0 ? -1 : 1) * (1 + Math.floor(Math.random() * 6))));
+      s.dice.forEach((d, i) => paint(d, s.roll.faces[i]!, (s.roll.faces[i]! < 0 ? -1 : 1) * (1 + Math.floor(Math.random() * 6))));
     };
     spin();
     const tick = window.setInterval(spin, 40);
@@ -98,6 +98,7 @@ export class Rolls {
     if (s.landed) return;
     s.landed = true;
     for (const t of s.timers) { clearTimeout(t); clearInterval(t); }
+    s.timers = [];
     s.dice.forEach((d, i) => paint(d, s.roll.faces[i]!));
     s.el.classList.remove('tumbling', 'hanging');
     s.el.classList.add('landed');
