@@ -1,8 +1,8 @@
 # Hand-over for the next Claude session (Trenches / Trench-Sim)
 
-Read this, then `docs/` as needed. The dated log of everything before 2026-12-24 is in [docs/history.md](docs/history.md)
-(history only: where it disagrees with this file, this file wins). Keep this file short (under 200 lines) and current:
-update "Current state" and "Open items" when you push; do not grow a diary here.
+Read this, then `docs/` as needed. Other agents also read `AGENTS.md` and `relay/README.md`. The dated log before
+2026-12-24 is in [docs/history.md](docs/history.md) (history only: where it disagrees with this file, this file wins).
+Keep this file short (under 200 lines) and current: update "Current state" and "Open items" when you push.
 
 ## What this is
 
@@ -159,21 +159,17 @@ private to the owner and never goes in this repo. Faction display names: The Pri
 Heretics, The Cult, The Court. No copied rule text, price tables or catalogues beyond what the data files need; no paid
 expansions; a fan companion app is a cross-check only.
 
-## Current state (2026-12-31)
+## Current state (2027-01-01)
 
 - Trench networks on random maps (generator v3, fire steps, U237-U241; drawing in web/src/trench.ts); match server NOT updated (deploy of f9bfc60 failed: fly.io trial ended).
 - Random weather per match (rain, snow, fog or dry; Settings, Weather), drifting ash, and High's colour grade: `docs/rendering.md`, "Weather" on.
-- Built: rules 1.1; all campaign-table scenarios; hot-seat, online and computer play; roster builder; campaign mode
-  (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic graphics; shared one-off limit (U243).
-- Added the night of 2026-12-23: new terrain kit; all 32 figures rebuilt and a Dragon; climbing and jumps; the stronger computer
-  opponent (`src/Sim/SmartBot.cs`); more gear and abilities (U204-U207); online matches survive a server restart.
-- Approved and merged 2026-12-25: the Court's figures and weapons (Praetor, Sorcerer, Shadow Hunter with its flesh bow, sound and arrow, Hell
-  Knight with its great sword, Pit Locust, Chain Fiend, Fallen Saint), the Azeb, the Sultanate's weapons, the Anti-Tank Hunter and Ammunition Monk.
-- Approved 2026-12-26 ("Publish and continue"): the Battlefield Sister, the Observer (with its barbed spear), the Witchburner (with its gavel)
-  and the Ammunition Monk's fall fix (the Pilgrims' figures are complete), and then the Yuzbasi, the Janissary (his first mask; the owner: "Go
-  back to the old one") and the Sapper (the owner: start the Sultanate's figures without asking again).
-  Approved 2026-12-30: Brazen Bull, Alchemical Lion, Assassin, Alchemist, Combat Biologist and the Plague Thrall.
-  Approved 2026-12-31: Mamluk Faris, and the whole Cult: Corpse Guard, Plague Knight and Hound, Fly Herald, Bloated Lord, Amalgam.
+- Built: rules 1.1; all campaign-table scenarios; hot-seat, online (hosted server and player-hosted) and computer play;
+  roster builder; campaign mode (`docs/campaign.md`); random battlefields and placing terrain in turns; High and Classic
+  graphics; shared one-off limit (U243). An unknown `?scenario=` name opens the first screen. Classic ground uses one copy
+  of the picture across the table.
+- Added 2026-12-23: new terrain kit; figures rebuilt and a Dragon; climbing and jumps; SmartBot; more gear (U204-U207);
+  online matches survive a server restart. Later approved figures (Court, Sultanate, Pilgrims, Cult, and others) are in
+  `docs/art-pipeline.md` and `docs/history.md`.
 - The page's look (the owner's choice): a holy war poster (`docs/web.md`, "The look"); no Credits screen or how-to-play; developer's things with `?dev`.
 - Low-resolution textures ("Do level A"): run `tools/art/psx_textures.py` after any figure rebuild (`docs/art-pipeline.md`, "Low-resolution pass").
 
@@ -193,7 +189,7 @@ expansions; a fan companion app is a cross-check only.
 - Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: some mercenaries.
 - Shared one-off limit (U243): Glory amounts owner-confirmed 2027-01-01 (6 at 700/800, 8 at 900, 10 at 1000). Field Strength and 1,000-ducat unlocks are still not checked. Fire steps (U237) owner-approved the same day.
 - The first screen shows a loading bar and percent while the rules engine, rules data and table art download. When a model acts, the camera centres on it.
-- Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
+- Not checked on a real GPU, phone or Windows. A phone held upright shows a small table.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.
 
 Only the owner can: add a card at fly.io so the match server stays up; replace any keys or tokens pasted into chat; look at tonight's work (the rebuilt figures included) on their PC and phone; say when `m7-client` should catch up.

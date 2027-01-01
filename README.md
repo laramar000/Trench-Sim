@@ -2,31 +2,54 @@
 
 **[Play in your browser](https://laramar000.github.io/Trench-Sim/)**
 
-A personal-use digital tabletop for a skirmish wargame, played with friends: two players, one authoritative server, rules measured in inches.
+A personal-use digital tabletop for a skirmish wargame, played with friends: two players, rules measured in inches. The live game is the web page. Hot-seat runs fully in the browser. Online play uses either a hosted match server or a match hosted by one player's page.
 
 This is an unofficial fan project, not affiliated with or endorsed by any game publisher. The source code is public.
 
 ## Status
 
-Milestone M6: reconnects and signed match records, awaiting review. A player who loses their connection can rejoin within five minutes with a saved seat token, and the match pauses meanwhile. Every match that started is saved as a signed record that `trench-cli verify` checks offline (`docs/records.md`); a valid signature does not prove the dice were fair. Before that, M5: an authoritative WebSocket match server and a terminal client. Two players can play a whole match over the network; the server rolls every die and is the only source of events, and each client checks the server's state hash after every event. The protocol (version 2) is in `docs/protocol.md`. Before that, M4 Slice B (a simulated full match with ranged and melee combat: placement, Move, Dash, Shoot, Charge, Retreat, Fight, shooting into melee, Blood Marker spending, injuries, objectives and victory, with a console simulator; `--melee` uses warbands with Melee Weapons). Slice B is a checkpoint awaiting approval; Bloodbath Rolls, Glorious Deeds and other scenarios are not done. The project follows a plan of nine milestones, M0 to M8. Each milestone is finished and verified before the next starts.
+The current game is the page at https://laramar000.github.io/Trench-Sim/. It plays rules 1.1: the campaign-table scenarios, hot-seat, online and computer opponents, the roster builder, campaign mode, random battlefields, and placing terrain in turns. High and Classic graphics are on the page. Distances stay in inches. The server (or the hosting page) decides; the other page only shows state and sends commands.
+
+The Godot client in `client/` is no longer updated. Its art in `client/assets` is what the page draws. Signed match records and `trench-cli verify` remain for matches played through the hosted server (`docs/records.md`). A valid signature does not prove the dice were fair.
+
+Work lives on `claude/adoring-hamilton-s5yohc`. `main` is behind that branch.
+
+## Play
+
+Open the live page. **Play** starts a match on the same screen, against the computer, or online. **Rosters** builds a warband. **Campaign** plays a series of matches from two saved rosters.
+
+`?auto=1` lets the bots play both seats (developer mode). Online with the hosted server uses `wss://trenches-match.fly.dev/match` unless a developer sets another address.
 
 ## Prerequisites
 
 - .NET SDK 10 (`dotnet --version` should print 10.x)
+- Node.js 22, for the web page
 - Git
+
+The WebAssembly host also needs `dotnet workload install wasm-tools`.
 
 ## Verify
 
-**Easiest:** double-click **Test Trench Sim** in this folder (Windows) or run `./test-trench-sim.sh` (Linux). The test center runs every check and a guided test match, and ends with PASS, FAIL or NOT RUN for each check; see `docs/testing.md`.
+**Easiest:** double-click **Test Trench Sim** in this folder (Windows) or run `./test-trench-sim.sh` (Linux). The test center runs the checks it can on this computer; see `docs/testing.md`.
 
 By hand, from the repository root:
 
 ```sh
-dotnet --version
-dotnet test
+dotnet build TrenchSim.sln -c Debug -warnaserror
+dotnet test TrenchSim.sln
 ```
 
-`dotnet test` should report every test passing (see the checkpoint report for the current count), including four checks that the rules engine uses no Godot, networking, UI or other framework, package or project (its project file, imported build files, restored packages and compiled references).
+For the page:
+
+```sh
+dotnet workload install wasm-tools
+(cd web && npm ci && npm run build)
+dotnet publish src/Web.Host -c Release -o /tmp/trench-wasm
+node tools/web/host-smoke.mjs /tmp/trench-wasm
+node tools/web/page-check.mjs /tmp/trench-wasm ranged
+```
+
+The browser checks need Playwright's Chromium. They use fixed ports, so run one at a time. The full list is in `docs/testing.md` and `CLAUDE.md`.
 
 To play one simulated match, or twenty, to the end:
 
@@ -35,56 +58,25 @@ dotnet run --project src/Sim -- --seed 42
 dotnet run --project src/Sim -- --seeds 1-20
 ```
 
-Each line shows the outcome, Victory Points and counts; the program exits with an error if a match fails to finish.
-
-To play over the network, start the server and two terminal clients (each in its own terminal):
-
-```sh
-dotnet run --project src/Match.Server -- --port 5080
-dotnet run --project src/Match.Cli -- --server ws://127.0.0.1:5080/match create ranged
-dotnet run --project src/Match.Cli -- --server ws://127.0.0.1:5080/match join <code>
-```
-
-The first client prints the match code for the second. Type `help` for commands, or add `--bot <seed>` to let the simulator's bot play a seat.
-
-Server options: `--address`, `--port`, `--join-timeout <seconds>`, `--rejoin-window <seconds>` (300 by default; 0 aborts a match at once when a player drops), `--data <folder>` (records and the signing key, `~/.trench-sim/server` by default) and `--new-signing-key`. On first start the server prints its signing key id and public key.
-
-If a client loses its connection, rejoin with the seat saved in `~/.trench-sim/sessions/`:
-
-```sh
-dotnet run --project src/Match.Cli -- --server ws://127.0.0.1:5080/match rejoin <code>
-```
-
-Add `--seat One` or `--seat Two` if both seats of that match were played from this machine.
-
-To check a saved match record (copy the server's `keys/signing.pub` to `~/.trench-sim/trusted-keys/`, or pass `--key`):
-
-```sh
-dotnet run --project src/Match.Cli -- verify ~/.trench-sim/server/matches/<id>.json --key ~/.trench-sim/server/keys/signing.pub
-```
-
-It exits 0 only for a completed match whose signature and every event check out; see `docs/records.md` for the other verdicts.
+The hosted match server, terminal clients, reconnect and record verify are still in the tree (`docs/protocol.md`, `docs/records.md`).
 
 ## Layout
 
 ```text
 TrenchSim.sln
 src/Rules.Core/      rules engine: no Godot, no networking, no game-specific names
-src/Sim/             console simulator: two bots play whole matches; reads content/*.json
-src/Match.Protocol/  protocol v2 messages, strict JSON codec, client replay, match records and their verifier
-                     (Rules.Core, System.Text.Json and System.Security.Cryptography only)
-src/Match.Server/    authoritative match server: transport-free Lobby/MatchHost, the WebSocket host, record storage
-src/Match.Cli/       terminal client (trench-cli): interactive or bot play, rejoin, verify
-src/Roster/          roster builder data: battlekit catalogue format, keyword vocabulary, format checks (docs/roster.md)
-content/             original test warbands (placeholder content)
-tests/Rules.Tests/   xUnit tests for the rules engine
-tests/Server.Tests/  codec, server pipeline, records, reconnect and real-WebSocket integration tests
-tests/Roster.Tests/  format tests for the roster data (invented data only)
-docs/protocol.md     the match protocol, version 2
-docs/records.md      signed match records, the verifier and the server's data folder
-docs/rules-notes.md  where each rule lives in the 1.0.2 rulebook
-docs/interpretations.md  rulebook-confirmed requirements versus software interpretations
-docs/known-gaps.md   what is left out
+src/Sim/             console simulator and the page's computer opponent
+src/Match.Protocol/  protocol messages, codec, records and verifier
+src/Match.Server/    authoritative match server
+src/Match.Cli/       terminal client (trench-cli)
+src/Client.Core/     screen logic without drawing
+src/Roster/          roster builder data (docs/roster.md)
+src/Web.Host/        WebAssembly facade used by the page (outside the solution)
+web/                 the page: Vite, TypeScript, three.js
+client/assets/       figures, weapons, terrain and ground art
+content/             maps, roster lists and practice warbands
+tools/web/           browser checks
+docs/                web, rules readings, maps, roster, protocol, records, testing
 ```
 
 ## Repository rules
@@ -103,9 +95,9 @@ That license covers only material written for this project. It does not cover, a
 ### Legal notes
 
 - **Unofficial and non-commercial.** This is a fan project, made and shared without charge and not for profit. It is not affiliated with, endorsed or sponsored by any game publisher.
-- **No builds, no game content.** No playable builds are distributed. The repository contains no rules text, artwork or logos taken from the game's publisher; the rules engine is written from the owner's own reading of the published rules, and its data holds only the numbers and keywords a match needs.
+- **No game content from the publisher.** The repository contains no rules text, artwork or logos taken from the game's publisher; the rules engine is written from the owner's own reading of the published rules, and its data holds only the numbers and keywords a match needs. The live page is a personal-use fan tabletop, not a publisher product.
 - **Names.** Generic names are kept; distinctive names of factions, units and equipment are replaced with original ones. All trademarks, product names and setting names belong to their respective owners, and their mention here implies no endorsement.
 - **Takedown requests.** A rights holder who believes something here infringes their rights can open an issue on GitHub or contact the repository owner through GitHub. The material will be reviewed and removed promptly where the request is valid.
 - **No warranty.** Everything here is provided as is, without warranty of any kind, as the Apache License 2.0 also states.
 
-The test project uses the third-party packages Microsoft.NET.Test.Sdk, xunit and xunit.runner.visualstudio, which keep their own licenses; they are restored from NuGet and are not included here. The rules engine (`src/Rules.Core`) and the protocol library (`src/Match.Protocol`) use no third-party packages; the server uses only the ASP.NET Core shared framework that ships with .NET.
+The test project uses the third-party packages Microsoft.NET.Test.Sdk, xunit and xunit.runner.visualstudio, which keep their own licenses; they are restored from NuGet and are not included here. The rules engine (`src/Rules.Core`) and the protocol library (`src/Match.Protocol`) use no third-party packages; the server uses only the ASP.NET Core shared framework that ships with .NET. The page uses three.js and the Noble hashes and curves packages.
