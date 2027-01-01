@@ -345,7 +345,7 @@ try {
         const e = document.getElementById('end'), r = t.view.result;
         const waitUntil = performance.now() + 8000;
         while (getComputedStyle(e).display === 'none' && performance.now() < waitUntil) await new Promise((q) => setTimeout(q, 80));
-        endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent), menu: /Main menu/.test(e.textContent), vp: !r?.score || e.querySelector('.score')?.textContent.startsWith('VP ') };
+        endBox = { shown: getComputedStyle(e).display !== 'none', top: e.getBoundingClientRect().top < 120, full: e.getBoundingClientRect().width < innerWidth * 0.8, headline: !!r && e.textContent.includes(r.headline), rematch: /Rematch/.test(e.textContent), details: /Details ▸/.test(e.textContent), closed: !/Final hash/.test(e.textContent), menu: /Main menu/.test(e.textContent), vp: !r?.score || (e.querySelector('.score')?.textContent.trim() === r.score && !/\bVP\b/.test(e.querySelector('.score')?.textContent ?? '')) };
         e.querySelector('button[data-a*=details]')?.click(); await new Promise((q) => setTimeout(q, 100));
         endBox.opens = /Final hash/.test(e.textContent) && /Event list/.test(e.textContent);
         endBox.oneHash = !!r?.hash && e.textContent.split(r.hash).length === 2;

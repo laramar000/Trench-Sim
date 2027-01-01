@@ -79,10 +79,10 @@ export class Ui {
     const asked = v.hints.some((h) => h.decision);
     this.put('strip', `<div class="blocks">${blocks}${seat}</div>${held ? `<div class="held">${held}</div>` : ''}` + (status && !asked ? `<div class="statusline">${esc(status)}</div>` : '') +
       (v.pending && !asked ? `<div class="act">${esc(v.pending)}</div>` : '') + (v.roll ? `<div>${esc(v.roll)}</div>` : ''));
-    // Whose move it is, between the two shields with the Victory Points.
+    // Whose move it is, between the two shields with each seat's points.
     const [move, points] = v.hud.centre.split(' · VP ');
     const vp = /^A (\S+) – B (\S+)$/.exec(points ?? '');
-    const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n} Victory Points">${esc(n)}<small>VP</small></span>`);
+    const crest = (n: string | undefined, cls: string, letter: string) => (n === undefined ? '' : `<span class="crest ${cls}" title="Seat ${letter}: ${n}">${esc(n)}</span>`);
     this.put('topcentre', v.hud.centre && !(v.result && !this.holdEnd) ? `${crest(vp?.[1], 'one', 'A')}<span class="ink bone move">${esc(move.charAt(0) + move.slice(1).toLowerCase())}</span>${crest(vp?.[2], 'two', 'B')}` : '', 'flex');
 
     // The action bar: only the choices that make sense now.
@@ -147,7 +147,7 @@ export class Ui {
       const det = this.detailsOpen
         ? `<div class="details">${r.details.filter((t) => !r.hash || !t.includes(r.hash)).map((t) => `<div>${esc(t)}</div>`).join('')}${r.hash ? `<div class="hash">Final hash ${esc(r.hash)}</div>${Ui.btn('Copy final hash', { a: 'hash' })}` : ''}` +
           `${r.summary.map((t) => `<div>${esc(t)}</div>`).join('')}${Ui.btn('Event list', { a: 'events' })}</div>` : '';
-      this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">VP ${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
+      this.put('end', `<div class="big tone-${esc(r.tone)}">${esc(r.headline)}</div>${score ? `<div class="score">${score}</div>` : ''}<div>${esc(r.reason)}</div>${r.deeds ? `<div class="note">${esc(r.deeds)}</div>` : ''}` +
         `<div class="endrow">${r.aborted ? '' : Ui.btn(this.campaign ? 'Campaign' : 'Rematch', { a: 'new' })}${Ui.btn(this.detailsOpen ? 'Details ▾' : 'Details ▸', { a: 'details' })}${Ui.btn('Main menu', { a: 'mainmenu' })}</div>${det}`, 'block');
     } else {
       this.put('end', !this.holdEnd && v.ended ? `<div class="big">${esc(v.outcome ?? 'The match has ended.')}</div>${Ui.btn('Play again', { a: 'new' })}${Ui.btn('Main menu', { a: 'mainmenu' })}` : '', 'block');
