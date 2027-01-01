@@ -6,7 +6,7 @@ next. Main menu, **Campaign**. Hot-seat only.
 - **Rules between matches:** `src/Roster/Campaign.cs` (operations), `CampaignTables.cs` (numbers), `CampaignState.cs`
   (what is saved), `CampaignMarks.cs` (what a skill or injury changes in a match). No engine rule changed.
 - **Screen logic:** `src/Client.Core/CampaignPage.cs` (view, actions, a finished match turned into a report).
-- **Page:** `src/Web.Host/CampaignHost.cs`, `web/src/campaign.ts`, `campaign.css`.
+- **Page:** `src/Web.Host/CampaignHost.cs`, `web/src/campaign.ts`, `web/src/campaign.css`.
 - **Tests:** `tests/Roster.Tests/CampaignTests.cs`, `tests/Client.Tests/CampaignPageTests.cs`,
   `tools/web/campaign-check.mjs` (whole campaign with real clicks).
 
