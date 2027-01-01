@@ -23,6 +23,7 @@ public class ClientAuthorityTest
         "System.Memory",
         "System.Net.Http",
         "System.Net.Primitives",
+        "System.Net.Sockets",
         "System.Net.WebSockets",
         "System.Net.WebSockets.Client",
         "System.Security.Cryptography",
