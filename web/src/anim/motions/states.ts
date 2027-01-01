@@ -59,8 +59,8 @@ const DEATHS: Record<Cause, Death> = {
   // Shot: the part that is hit goes first, and everything after it.
   shot: {
     lead: 0.11, short: 0.11, stout: [0.62, 0.42], shove: (h) => ({ ...h, strength: h.strength * 0.7 }),
-    // (Plate rocks with it, stands a moment, and the knees go.)
-    pose: (s0, _, side, m, f) => (under0, body) => { const plate = body.build.b.stout, s = plate ? Math.min(1, s0 / 0.22) * (1 - 0.7 * smooth((s0 - 0.3) / 0.4)) : s0, under = plate ? crumple(under0, body.build, clamp01((s0 - 0.24) / 0.76), side) : under0, h = m.beat.impact, c = Math.cos(f.yaw), n = Math.sin(f.yaw); return hurt(under, body.build, SHOT, h ? { x: h.dx * c - h.dy * n, z: h.dx * n + h.dy * c } : { x: 0, z: -1 }, side, s * 0.075); },
+    // (A hull is rocked back on its heels, hangs there, and its one leg gives under it. Plate rocks with it, stands a moment, and the knees go.)
+    pose: (s0, _, side, m, f) => (under0, body) => { const plate = body.build.b.stout, hull = !!body.build.b.bend, s = hull ? 1.25 * smooth(s0 / 0.4) * (1 - 0.3 * smooth((s0 - 0.45) / 0.3)) : plate ? Math.min(1, s0 / 0.22) * (1 - 0.7 * smooth((s0 - 0.3) / 0.4)) : s0, under = plate ? crumple(under0, body.build, clamp01((s0 - 0.24) / 0.76), side) : under0, h = m.beat.impact, c = Math.cos(f.yaw), n = Math.sin(f.yaw); return hurt(under, body.build, SHOT, h ? { x: h.dx * c - h.dy * n, z: h.dx * n + h.dy * c } : { x: 0, z: -1 }, side, s * 0.075); },
   },
   blade: { lead: 0.62, short: 0.4, pose: (s, _, side) => (under, body) => runThrough(under, body.build, s, side), shove: forward(0.18) },
   // A great weapon does not leave time for anything.

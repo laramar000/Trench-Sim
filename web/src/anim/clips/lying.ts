@@ -106,7 +106,7 @@ function flung(frames: number[]): number {
   return most;
 }
 
-/** The most a knee in plate swings round its leg from one of the solver's pictures to the next (radians). A hull's short iron legs are not held to it. */
+/** The most a knee in plate swings round its leg from one of the solver's pictures to the next (radians). A hull's short iron legs swing half as far again. */
 const SWING = 0.2;
 
 /** Legs in plate are too heavy to be flung out as the trunk comes down on them: the feet stay where they stood while the knees fold, and go over
@@ -133,12 +133,14 @@ function heavyLegs(frames: number[], swing: number): number[] {
 
 /** The solver's frames for one with bulk: all of it is raised by that as the trunk goes over, the legs by less (LEGS_UP). */
 export function prop(frames: number[], tall: number, b: Carriage): number[] {
-  if (b.stout && (b.bend || flung(frames) > 0.075 * tall)) frames = heavyLegs(frames, b.bend ? Infinity : SWING);
+  if (b.stout && (b.bend || flung(frames) > 0.075 * tall)) frames = heavyLegs(frames, b.bend ? SWING * 1.5 : SWING);
   if (!b.bulk) return frames;
   const out = frames.slice(), feet: number[] = [J.FootL, J.FootR], knees: number[] = [J.KneeL, J.KneeR];
+  // (A hull's iron arms lie on the ground beside it.)
+  const arms: Record<number, number> = b.bend ? { [J.HandL]: 0.1, [J.HandR]: 0.1, [J.ElbowL]: 0.5, [J.ElbowR]: 0.5 } : {};
   for (let f = 0; f < out.length; f += JOINTS * 3) {
     const up = [0, 1, 2].map((k) => out[f + J.Neck * 3 + k] - out[f + J.Hips * 3 + k]), over = 1 - clamp01(up[1] / (Math.hypot(up[0], up[1], up[2]) || 1));
-    for (let j = 0; j < JOINTS; j++) out[f + j * 3 + 1] += tall * b.bulk * over * (feet.includes(j) ? LEGS_UP.foot : knees.includes(j) ? LEGS_UP.knee : 1);
+    for (let j = 0; j < JOINTS; j++) out[f + j * 3 + 1] += tall * b.bulk * over * (arms[j] ?? (feet.includes(j) ? LEGS_UP.foot : knees.includes(j) ? LEGS_UP.knee : 1));
   }
   return out;
 }

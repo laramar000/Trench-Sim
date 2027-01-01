@@ -23,6 +23,7 @@ export function runThrough(under: Pose, build: Build, s: number, side: 1 | -1): 
   const { b, leg: L } = build, o = rest(), g = give(build), fold = smooth(s / 0.42), sink = Math.pow(clamp01(s), 1.8), sway = Math.sin(s * 5) * s;
   if (b.wheels) { o.hipQ.copy(turn(3 * fold, 0, 3 * side * sway)); return add(under, o); }
   o.hipQ.copy(turn(12 * fold + 6 * sink, 4 * side * fold, 5 * side * sway)); o.chestQ.copy(turn((30 * fold + 10 * sink) * g, -9 * side * fold, 6 * side * sway)); o.headQ.copy(turn(-22 * smooth(s / 0.25) + 50 * smooth((s - 0.4) / 0.5), 6 * side * fold));
+  if (b.bend) { o.hip.set(0.1 * L * side * sway, -0.12 * L * sink, 0.05 * L * sink); return add(under, o); }
   if (b.gait === 'fours') { o.hip.y = -0.3 * L * sink; o.chestQ.copy(turn(14 * fold, 0, 8 * side * sway)); return add(under, o); }
   o.hip.set(0.05 * L * side * sway, -L * (0.12 * fold + 0.4 * sink), -0.08 * L * fold + 0.1 * L * sink);
   const made = add(under, o);
@@ -79,6 +80,8 @@ export function crumple(under: Pose, build: Build, s: number, side: 1 | -1): Pos
   o.headQ.copy(turn(32 * a, 0, 10 * side * a)); o.chestQ.copy(turn(18 * c, 8 * side * c, 7 * side * c)); o.hipQ.copy(turn(-6 * d, 0, 6 * side * d));
   if (b.wheels) return add(under, o);
   o.hip.set(0.06 * L * side * d, -0.4 * L * d, -0.08 * L * d);
+  // (A hull does not fold: it leans over the leg that gives, the spire after it.)
+  if (b.bend) { o.headQ.copy(turn(0, 0, 7 * side * c)); o.chestQ.copy(turn(3 * c, 0, 5 * side * c)); o.hipQ.copy(turn(0, 5 * side * d, 15 * side * d)); o.hip.x *= 2; o.hip.y = -0.12 * L * d; return add(under, o); }
   if (b.gait === 'fours') o.hip.y *= 0.6;
   else for (const i of [0, 1] as Side[]) { o.hand[i].p.set(0, -0.2 * build.arm[i] * c, 0); o.hand[i].q.copy(turn(22 * c)); }
   return add(under, o);

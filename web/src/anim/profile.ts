@@ -89,7 +89,7 @@ const BODIES = {
   beast: { gait: 'fours', bare: true },
   floating: { gait: 'float' },
   /** A hull on two short iron legs. */
-  hull: { stride: 0.62, stout: true, swing: 0.8, bend: [0.62, 0.22] },
+  hull: { stride: 0.62, stout: true, swing: 0.8, bend: [0.62, 0.22], bulk: 0.12 },
 } satisfies Record<string, Carriage>;
 
 const HOLDS = {

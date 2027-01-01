@@ -126,11 +126,11 @@ export function round(under: Pose, build: Build, far: number, p: number): Pose {
  *  a knee follows. p: 0 at the foot, 1 on top (backwards for a way down); n: in how many pulls. One hand keeps a two-handed
  *  weapon or a shield. */
 export function climb(under: Pose, build: Build, p: number, n: number): Pose {
-  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / 0.12) * (1 - smooth((p - 0.82) / 0.18)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2)) * (b.stout ? 0.6 : 1);
+  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / (b.bend ? 0.3 : b.stout ? 0.2 : 0.12)) * (1 - smooth((p - 0.82) / 0.18)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2)) * (b.stout ? 0.6 : 1);
   const hipY = (R(J.HipL).y + R(J.HipR).y) / 2;
   // Each pull: it sinks on to the lower leg, then heaves itself up over the arm that holds.
   const pull = Math.pow(Math.abs(s), 1.5);
-  const heft = b.stout && !b.bend ? 1.45 : 1;   // (plate has to be hauled up)
+  const heft = b.stout ? 1.45 : 1;   // (plate has to be hauled up)
   o.hip.set(0.09 * L * c * heft, Math.min(0.1, 0.86 * L - hipY) + 0.04 * L - 0.13 * L * (1 - pull) * heft - 0.2 * L * over, -0.06 * L);
   o.hipQ.copy(turn(4 + 26 * over + 5 * (1 - pull) * heft, 8 * c * heft, 8 * c * heft)); o.chestQ.copy(turn(-5 + 30 * over + 9 * pull * heft, -12 * c * heft, -12 * c * heft)); o.headQ.copy(turn(-24 + 6 * over, 6 * c, 5 * c));
   if (b.gait === 'fours') { const up = 1 - smooth((p - 0.6) / 0.24); o.hip.set(0.05 * L * c, -0.1 * L * (1 - pull) * up, -0.4 * L * up); o.hipQ.copy(turn(-26 * up + 8 * pull * up, 0, 5 * c * up)); o.chestQ.copy(turn(-6 * up, 7 * c * up)); o.headQ.copy(turn(14 * up)); return mix(under, o, w); }

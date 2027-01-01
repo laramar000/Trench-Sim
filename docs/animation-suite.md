@@ -265,6 +265,9 @@ table wins over those above.
 | Motion | Was | Now | What changed; what still holds it back |
 |---|---|---|---|
 | Beast: actions | 7 | **8** | scores of its own (`clips/beast.ts`), with muzzle, two paws and weight: it digs paw over paw, buries a mine, drags a barricade in its jaws, licks and nudges the one it tends, bows and bares its throat in prayer, bays an order. Jump 0.08" at most. Nothing is seen in its jaws; the Pit Locust moves all at once as it draws back from a friend |
+| Shrine: blow | 7 | **8** | it stands off as far as its mace is long, rears and brings it down on the other, standing or lying; the hull no longer stands over them |
+| Shrine: climb | 7 | **8** | the mace laid over the edge, the hull hauled up after it, swaying at each pull. Down: jump 0.29" to 0.08"; start of a climb 0.13" to 0.03" (SEAM). Its legs are too short to be seen to help |
+| Shrine: fall | 7 | **8** | rocked on its heels, it hangs there, one leg gives and it goes over; lies on the ground, not in it (up to 0.31" below, now 0.18" at most). Jump, shot: 0.22" to 0.14"; shot from behind 0.23" (the loose mace). A casualty by a blast stays 7 (an arm, 0.29") |
 
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.

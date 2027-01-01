@@ -94,8 +94,10 @@ function plan(f: Frame, m: Playing): Way {
   }
   const all: typeof cuts = [];
   let far = 0;
-  for (const c of cuts) { if (c.d0 - far > 0.12) all.push({ kind: 'go', d0: far, d1: c.d0, h0: ground(far), h1: c.h0, wall: 0 }); else c.d0 = Math.max(0, far); all.push(c); far = c.d1; }
-  if (length - far > 0.12 || all.length === 0) all.push({ kind: 'go', d0: far, d1: length, h0: ground(far), h1: ground(length), wall: 0 }); else all[all.length - 1].d1 = length;
+  // (Plate does not fit two quick steps into a hand's breadth before a wall: it is at it already.)
+  const least = u.rig?.mover.build.b.stout && !float && u.rig.mover.build.b.gait !== 'fours' ? Math.max(0.12, 0.22 * tall) : 0.12;
+  for (const c of cuts) { if (c.d0 - far > least) all.push({ kind: 'go', d0: far, d1: c.d0, h0: ground(far), h1: c.h0, wall: 0 }); else c.d0 = Math.max(0, far); all.push(c); far = c.d1; }
+  if (length - far > least || all.length === 0) all.push({ kind: 'go', d0: far, d1: length, h0: ground(far), h1: ground(length), wall: 0 }); else all[all.length - 1].d1 = length;
   // How long each would like, and what there is.
   const wish = all.map((s) => (s.kind === 'climb' ? (s.h1 < s.h0 ? 0.6 : s.h1 - s.h0 < 0.95 * tall ? 0.7 : 0.35) + Math.abs(s.h1 - s.h0) / 2.6 : s.kind === 'leap' ? (intoTrench(s) ? 0.95 : 0.55) + 0.12 * Math.sqrt(Math.max(0, s.h0 - s.h1)) + 0.04 * (s.d1 - s.d0) : 0.12 + (s.d1 - s.d0) / 6.5));
   const low = (s: typeof all[number]): Stretch['low'] => (u.rig?.mover.build.b.gait === 'fours' ? null : s.kind === 'climb' && s.h1 > s.h0 && s.h1 - s.h0 < 0.95 * tall && s.d1 - s.d0 > reach ? 'up' : s.kind === 'leap' && b.act !== 'Dive' && b.act !== 'Jump' && intoTrench(s) ? 'down' : null);
