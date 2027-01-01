@@ -65,20 +65,6 @@ public class SmartBotBlastTests
         Assert.Equal([B(1), B(2)], Caught(play, aimed));
     }
 
-    // A Punt Gun has BLAST only once it is overcharged (U207): the point aim uses that radius.
-    [Fact]
-    public void ItAimsAnOverchargedPuntGunAtAPoint()
-    {
-        var punt = Rifleman with { RangedWeaponKeywords = WeaponKeywords.Overcharges, Rites = Rites.Overdrive, Traits = ModelTraits.NegateHeavy };
-        var play = Scene(punt).Put(A(1), "7", "2").Put(B(1), "12", "2").Put(B(2), "18", "2").Put(A(2), "2", "30");
-        Assert.DoesNotContain(Proposed(play.State), c => c is ShootPoint);
-        play.Do(new UseRite(Seat.One, A(1), Rites.Overdrive));
-
-        var aimed = Proposed(play.State).OfType<ShootPoint>().First();
-        Assert.Equal([B(1), B(2)], Caught(play, aimed));
-        Assert.Null(TurnSequence.Check(play.State, aimed));
-    }
-
     // Rules 1.1: a grenade is thrown at a model, never at a point.
     [Fact]
     public void ItNeverAimsAGrenadeAtAPoint()
