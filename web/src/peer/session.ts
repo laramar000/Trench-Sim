@@ -1,11 +1,11 @@
 // A match one player's page hosts for another (docs/web.md, "Player-hosted online play"). The engine runs the match and
 // checks what the guest sends; this file makes the connection, agrees the dice and keeps the host's copy of the match.
 import type { Host } from '../host';
-import { asFair, FairAgreement } from './fair';
+import { asFair, asKeep, FairAgreement } from './fair';
 import { NAT_FAIL, PeerLink } from './rtc';
 import { Meeting, readCode, readPaste, writePaste, type SignalMsg } from './signal';
-import { savedSeat } from '../store';
-import { forgetPeer, isHosting, loadPeer, peerKept, savePeer, setHosting, takeHosting } from './store';
+import { savedSeat, storeSeat } from '../store';
+import { forgetPeer, isHosting, loadPeer, peerKept, savePeer, savePeerNow, setHosting, takeHosting } from './store';
 
 export interface Rejoin { code: string; matchId: string; seat: string; token: string }
 
@@ -22,11 +22,22 @@ let failure = '';
 let toPaste = '';
 let awake: WakeLockSentinel | null = null;
 let letGo: (() => void) | null = null; // of hosting, which one tab does at a time
+let gen = 0; // hosting generation: a takeover is one higher, and the lower host yields
+let claimed = 0;
+let awaySince = 0; // when the guest lost the host; 0 while they are together
+let kept: { journal: string; seed: number; rolls: number; matchId: string; gen: number } | null = null;
+let freshKeep = false;
+const TAKEOVER_MS = Math.max(3, Number(new URLSearchParams(location.search).get('takeover') ?? 45)) * 1000;
+const FOLLOW = 'trenches.follow';
 
 export const peerError = (): string => failure;
 export const peerRole = (): 'host' | 'guest' | null => role;
 // Copy and paste: the text to send to the other player, "" when there is none.
 export const peerPaste = (): string => toPaste;
+// The guest may take over once the host has been gone long enough and a copy of the match is kept.
+export const peerTakeOverReady = (): boolean => role === 'guest' && !!kept && awaySince > 0 && Date.now() - awaySince >= TAKEOVER_MS;
+export const peerFollow = (): boolean => { try { return sessionStorage.getItem(FOLLOW) === '1'; } catch { return false; } };
+export function clearPeerFollow(): void { try { sessionStorage.removeItem(FOLLOW); } catch { /* nothing kept */ } }
 
 const words = (e: unknown): string => e instanceof Error ? e.message : String(e);
 
@@ -40,6 +51,11 @@ export function leavePeer(): void {
   life++;
   role = null;
   failure = toPaste = mark = '';
+  gen = 0;
+  claimed = 0;
+  awaySince = 0;
+  kept = null;
+  freshKeep = false;
   clearInterval(pump);
   meeting?.close();
   meeting = null;
@@ -72,16 +88,19 @@ let pump = 0;
 let mark = '';
 const seen = new Set<string>(); // offers already answered: one that comes again later is an echo
 
-async function startHost(start: () => Promise<string>): Promise<string> {
+async function startHost(start: () => Promise<string>, hostingGen = 0): Promise<string> {
   leavePeer();
-  const release = await takeHosting();
+  let release: (() => void) | null = null;
+  for (let i = 0; i < 12 && !release; i++) { release = await takeHosting(); if (!release) await new Promise((r) => setTimeout(r, 250)); }
   if (!release) throw new Error(OTHER_TAB);
   try {
     const answer = await start(), [ok, matchCode] = answer.split('\t');
     if (ok !== 'ok') throw new Error(answer);
     begin('host', matchCode);
+    gen = hostingGen;
     letGo = release;
     keep();
+    void claim();
     let beat = Date.now();
     pump = window.setInterval(() => {
       // A page in front whose clock has jumped was asleep with the computer.
@@ -89,6 +108,7 @@ async function startHost(start: () => Promise<string>): Promise<string> {
       beat = Date.now();
       engine.PeerTick();
       drainHost();
+      if (Date.now() - claimed > 2000) { claimed = Date.now(); void claim(); }
     }, 400);
     stayAwake();
     return matchCode;
@@ -118,9 +138,22 @@ export async function hostMatch(scenario: string, map: string, roster: string, p
 export async function rehostMatch(seat: Rejoin): Promise<string> {
   const saved = await loadPeer(seat.code);
   if (!saved) throw new Error(NEVER_BEGAN);
-  const matchCode = await startHost(() => engine.PeerHostRestore(saved.journal, saved.seed, saved.rolls, seat.code, seat.matchId, seat.seat, saved.token ?? seat.token));
+  // A second tab of this browser must fail before any probe that could look like a join. A closed host may keep the
+  // lock for a moment, so a takeover waits briefly; a second tab still hears the refusal.
+  let held: (() => void) | null = null;
+  for (let i = 0; i < 12 && !held; i++) { held = await takeHosting(); if (!held) await new Promise((r) => setTimeout(r, 250)); }
+  if (!held) throw new Error(OTHER_TAB);
+  held();
+  // The first host, coming back, looks for a page that already took over. A later host (gen > 0) restores and claims.
+  if ((saved.gen ?? 0) === 0 && await someoneHosts(seat.code)) {
+    storeSeat({ ...seat, server: 'peer://guest' });
+    setHosting(null);
+    return rejoinMatch({ ...seat, server: 'peer://guest' } as Rejoin);
+  }
+  const matchCode = await startHost(() => engine.PeerHostRestore(saved.journal, saved.seed, saved.rolls, seat.code, seat.matchId, seat.seat, saved.token ?? seat.token), saved.gen ?? 0);
   byPaste = false;
   void keepListening();
+  void claim();
   return matchCode;
 }
 
@@ -131,8 +164,51 @@ export const neverBegan = (problem: string): boolean => problem === NEVER_BEGAN;
 
 async function listen(): Promise<void> {
   const now = life;
-  const m = await Meeting.open(code, 'host', (msg, reply) => { if (life === now) void onOffer(msg, reply); });
-  if (life === now && !meeting) meeting = m; else m.close();
+  const m = await Meeting.open(code, 'host', (msg, reply) => {
+    if (life !== now) return;
+    if (msg.t === 'claim') { if (msg.gen > gen) void yieldHosting(); return; }
+    void onOffer(msg, reply);
+  });
+  if (life === now && !meeting) { meeting = m; void claim(); } else m.close();
+}
+
+async function claim(): Promise<void> {
+  if (role !== 'host' || !meeting) return;
+  await meeting.send({ t: 'claim', gen }).catch(() => undefined);
+}
+
+// Looks for a page already hosting this code. Used when a former host comes back, so it does not start a second match.
+async function someoneHosts(matchCode: string): Promise<boolean> {
+  const id = crypto.randomUUID();
+  const link = new PeerLink();
+  let found = false;
+  let m: Meeting | null = null;
+  try {
+    m = await Meeting.open(matchCode, 'guest', (msg) => {
+      if (msg.t === 'claim') found = true;
+      if (msg.t !== 'answer' || msg.id !== id) return;
+      found = true;
+      void link.accept(msg.sdp).catch(() => undefined);
+    });
+    const sdp = await link.offer();
+    const until = Date.now() + 4000;
+    while (!found && Date.now() < until) {
+      await m.send({ t: 'offer', id, sdp });
+      await new Promise((r) => setTimeout(r, 400));
+    }
+    return found || link.isOpen;
+  } catch { return false; }
+  finally { link.close(); m?.close(); }
+}
+
+async function yieldHosting(): Promise<void> {
+  const seat = savedSeat();
+  if (!seat || role !== 'host') return;
+  storeSeat({ ...seat, server: 'peer://guest' });
+  setHosting(null);
+  try { sessionStorage.setItem(FOLLOW, '1'); } catch { /* the menu still offers Rejoin */ }
+  leavePeer();
+  location.reload();
 }
 
 // In a match that has begun, a guest that dropped finds the way back here.
@@ -169,7 +245,7 @@ function newGuest(id: string): Guest {
     g.opened = true;
     engine.PeerGuestOpen();
     // The dice are agreed with the guest that comes to join, never again in a match that has begun.
-    ready(engine.PeerWaiting() ? FairAgreement.begin(true, (text) => g.link.send(text)).then((fair) => { g.fair = fair; }) : undefined);
+    ready(engine.PeerWaiting() ? FairAgreement.begin(true, (text) => g.link.send(text)).then((fair) => { g.fair = fair; }) : sendKeep(g));
     g.timer = window.setTimeout(() => { if (!engine.PeerGuestSeated()) drop(g); }, SEAT_MS);
   };
   // In order, one at a time: checking a seed takes a moment and the join is right behind it.
@@ -231,13 +307,37 @@ export function drainHost(): void {
   if (role !== 'host') return;
   keep();
   const text = engine.PeerDrainGuest(), g = guest;
-  if (!text || !g) return;
+  if (!g || (!text && !freshKeep)) return;
   sending = sending.then(peerKept).then(() => {
-    for (const line of text.split('\n')) {
-      if (guest !== g) return;
-      if (line === 'close') drop(g); else if (line) g.link.send(line);
-    }
-  });
+    try {
+      if (freshKeep) { sendKeep(g); freshKeep = false; }
+      if (!text) return;
+      for (const line of text.split('\n')) {
+        if (guest !== g) return;
+        if (line === 'close') drop(g); else if (line) g.link.send(line);
+      }
+    } catch { drop(g); }
+  }).catch(() => undefined);
+}
+
+// The guest takes the match over from its kept copy. The page reloads as the host; the old host, if it returns, joins as the guest.
+export async function takeOverHosting(): Promise<void> {
+  const seat = savedSeat();
+  const saved = seat ? await loadPeer(seat.code) : kept;
+  if (!seat || !saved?.journal) throw new Error('This page has no copy of the match to host.');
+  try {
+    await reach(false);
+    return; // the host answered: stay the guest
+  } catch { /* still gone: take the match */ }
+  const next = (saved.gen ?? kept?.gen ?? 0) + 1;
+  await savePeerNow({ code: seat.code, journal: saved.journal, seed: saved.seed, rolls: saved.rolls, token: seat.token, gen: next, matchId: seat.matchId });
+  const hostSeat = { ...seat, server: 'peer://host' };
+  storeSeat(hostSeat);
+  setHosting(seat.matchId);
+  await engine.OnlineLeave();
+  leavePeer();
+  // Host at once, without a reload: the old host must find this page already listening.
+  await rehostMatch(hostSeat);
 }
 
 function keep(): void {
@@ -247,8 +347,16 @@ function keep(): void {
   const snap = JSON.parse(text) as { mark: string; journal: string; seed: number; rolls: number };
   mark = snap.mark;
   const seat = savedSeat();
-  savePeer({ code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls, token: seat?.code === code ? seat.token : undefined });
+  savePeer({ code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls, token: seat?.code === code ? seat.token : undefined, gen, matchId: seat?.matchId });
+  kept = { journal: snap.journal, seed: snap.seed, rolls: snap.rolls, matchId: seat?.matchId ?? kept?.matchId ?? '', gen };
+  freshKeep = true;
   if (seat?.code === code) setHosting(seat.matchId);
+}
+
+function sendKeep(g: Guest | null): void {
+  if (!g || !kept?.journal || !kept.matchId) return;
+  try { g.link.send(JSON.stringify({ peer: 1, t: 'keep', journal: kept.journal, seed: kept.seed, rolls: kept.rolls, matchId: kept.matchId, gen: kept.gen })); }
+  catch { drop(g); }
 }
 
 // ---- the guest ----
@@ -354,12 +462,23 @@ function wire(link: PeerLink, agree: boolean, ms: number, late: () => string): P
       inbox = inbox.then(async () => {
         if (hostLink !== link) return;
         const m = asFair(text);
-        if (!m) { engine.PeerDeliver(text); return; }
+        if (!m) { engine.PeerDeliver(text); awaySince = 0; return; }
+        const copy = asKeep(m);
+        if (copy) {
+          kept = { journal: copy.journal, seed: copy.seed, rolls: copy.rolls, matchId: copy.matchId, gen: copy.gen };
+          savePeer({ code, journal: copy.journal, seed: copy.seed, rolls: copy.rolls, token: savedSeat()?.token, gen: copy.gen, matchId: copy.matchId });
+          awaySince = 0;
+          return;
+        }
+        if (fair?.done) return;
         if (!fair) throw new Error('The dice could not be agreed.');
         if (await fair.take(m) !== null) { clearTimeout(timer); resolve(); }
       }).catch((e) => fail(words(e)));
     };
-    link.onClose = () => fail(opened ? TURNED_AWAY : NAT_FAIL);
+    link.onClose = () => {
+      if (opened && role === 'guest' && awaySince === 0) awaySince = Date.now();
+      fail(opened ? TURNED_AWAY : NAT_FAIL);
+    };
   });
 }
 
@@ -372,12 +491,14 @@ export function installPeer(host: Host): void {
   window.addEventListener('pagehide', (e) => { if (!e.persisted) { guest?.link.hangUp(); hostLink?.hangUp(); } });
   Object.assign(globalThis, {
     trenchPeerSend: (json: string) => { hostLink?.send(json); },
-    trenchPeerClose: () => { const link = hostLink; hostLink = null; link?.close(); },
+    trenchPeerClose: () => { const link = hostLink; hostLink = null; if (role === 'guest' && awaySince === 0) awaySince = Date.now(); link?.close(); },
     // Joining has made the connection already; after a drop the engine asks for a new one.
     trenchPeerOpen: async () => {
-      if (hostLink?.isOpen) return;
+      if (hostLink?.isOpen) { awaySince = 0; return; }
       if (role !== 'guest') throw new Error(TURNED_AWAY);
+      if (awaySince === 0) awaySince = Date.now();
       await (reaching ??= reach(false).finally(() => { reaching = null; }));
+      awaySince = 0;
     },
   });
 }

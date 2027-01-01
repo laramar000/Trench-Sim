@@ -12,7 +12,7 @@ import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, highGraphics, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
-import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leaveHosting, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch, wasHosting } from './peer/session';
+import { clearPeerFollow, drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leaveHosting, leavePeer, neverBegan, peerError, peerFollow, peerTakeOverReady, rehostMatch, rejoinMatch, takeOverHosting, wasHosting } from './peer/session';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -84,7 +84,7 @@ async function main(): Promise<void> {
   const revealEnd = (): void => {
     if (!holdEnd) return;
     clearHold();
-    if (playing && view) { ui.holdEnd = false; ui.update(view); }
+    if (playing && view) { ui.holdEnd = false; ui.takeOver = peerTakeOverReady(); ui.update(view); }
   };
   const watchDiceThenShow = (fromFlush = false): void => {
     if (!holdEnd) return;
@@ -111,6 +111,7 @@ async function main(): Promise<void> {
       holdCap = window.setTimeout(revealEnd, HOLD_CAP_MS);
     }
     ui.holdEnd = holdEnd;
+    ui.takeOver = peerTakeOverReady();
     ui.update(v);
     errors.update(v, action);
     chrome?.update(v);
@@ -203,8 +204,13 @@ async function main(): Promise<void> {
   ui.onLocal = (what) => {
     if (what === 'events') { document.getElementById('logbtn')!.click(); return; }
     if (what === 'mainmenu') { leave('home'); return; }
+    if (what === 'takeover') {
+      void takeOverHosting().then(() => enterMatch(savedSeat()?.code ?? '')).catch((e) => { failureHint(e); });
+      return;
+    }
     const h = view?.result?.hash; if (h) void navigator.clipboard?.writeText(h).catch(() => {});
   };
+  const failureHint = (e: unknown): void => { console.warn(e); };
 
   // Starts a hot-seat match; the problem in words, or null once the table is drawn.
   const begin = async (request: StartRequest): Promise<string | null> => {
@@ -482,7 +488,7 @@ async function main(): Promise<void> {
     await boardReady;
     menu.show('home');
     // A second tab beside the one that hosts is refused, and stays in the menu.
-    if (wasHosting(savedSeat())) await menu.resume();
+    if (wasHosting(savedSeat()) || peerFollow()) { clearPeerFollow(); await menu.resume(); }
   }
   stopWatch();
   showLoad('Ready', 100, 100);

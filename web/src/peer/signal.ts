@@ -3,7 +3,7 @@
 // room name made from the match code and sealed text, never the code or the players' addresses. Or by copy and paste.
 import { makeSigner } from './nostr';
 
-export type SignalMsg = { t: 'offer' | 'answer'; id: string; sdp: string };
+export type SignalMsg = { t: 'offer' | 'answer'; id: string; sdp: string } | { t: 'claim'; gen: number };
 export type Role = 'host' | 'guest';
 
 export const NO_SERVICE = 'Could not reach a service that introduces the two pages. Check the network, or use copy and paste.';
@@ -45,6 +45,7 @@ export async function roomOf(code: string): Promise<Room> {
         const box = fromBase64(text);
         const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: box.subarray(0, 12), additionalData: utf8(from) }, key, box.subarray(12));
         const m = JSON.parse(new TextDecoder().decode(plain)) as SignalMsg;
+        if (m.t === 'claim' && typeof m.gen === 'number' && Number.isInteger(m.gen) && m.gen >= 0 && m.gen < 1000) return m;
         return (m.t === 'offer' || m.t === 'answer') && typeof m.id === 'string' && typeof m.sdp === 'string' ? m : null;
       } catch { return null; }
     },
@@ -182,7 +183,9 @@ export class Meeting {
     let ready!: () => void;
     const first = new Promise<void>((resolve) => { ready = resolve; });
     const heard: Heard = (text, reply) => {
-      void room.open(role === 'host' ? 'guest' : 'host', text).then((msg) => {
+      // A claim may come from either side (a guest that took over hosts with a higher generation).
+      void Promise.all([room.open('guest', text), room.open('host', text)]).then(([fromGuest, fromHost]) => {
+        const msg = fromGuest ?? fromHost;
         if (msg) onMsg(msg, (back) => { void room.seal(role, back).then(reply); });
       });
     };

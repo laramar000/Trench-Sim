@@ -86,13 +86,14 @@ public class CampaignTests
             Assert.NotNull(c.BeginMatch());
             Assert.Null(c.Report(c.State.Ticket, Result(0)));
             ToCamp(c);
-            Assert.Equal((700 + 100 * played, Math.Min(22, 10 + played)), (c.Threshold(c.State.Sides[0]), c.Strength));
+            var last = played == 11;
+            Assert.Equal((700 + 100 * (last ? 12 : played), Math.Min(22, 10 + (last ? 12 : played))), (c.Threshold(c.State.Sides[0]), c.Strength));
         }
-        Assert.Equal((1800, 21), (c.Threshold(c.State.Sides[0]), c.Strength));
+        Assert.Equal((1900, 22), (c.Threshold(c.State.Sides[0]), c.Strength));
         Assert.NotNull(c.BeginMatch());
         Assert.Null(c.Report(c.State.Ticket, Result(0)));
         Assert.True(c.Over);
-        Assert.Equal((1800, 21), (c.Threshold(c.State.Sides[0]), c.Strength));
+        Assert.Equal((1900, 22), (c.Threshold(c.State.Sides[0]), c.Strength));
     }
 
     [Fact]

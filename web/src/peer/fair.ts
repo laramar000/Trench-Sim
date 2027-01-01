@@ -23,6 +23,19 @@ export function asFair(raw: string): Record<string, unknown> | null {
   } catch { return null; }
 }
 
+// The host's copy of the match, sent to the guest so it can take over if the host does not come back. Not a protocol
+// message and not a change to the dice: the same seed and roll count the host already keeps.
+export interface KeepMsg { peer: 1; t: 'keep'; journal: string; seed: number; rolls: number; matchId: string; gen: number }
+
+export function asKeep(m: Record<string, unknown>): KeepMsg | null {
+  return m.t === 'keep' && typeof m.journal === 'string' && m.journal.length > 0 && m.journal.length < 90_000_000
+    && typeof m.seed === 'number' && Number.isInteger(m.seed) && m.seed >= 0
+    && typeof m.rolls === 'number' && Number.isInteger(m.rolls) && m.rolls >= 0
+    && typeof m.matchId === 'string' && m.matchId.length > 0 && m.matchId.length < 80
+    && typeof m.gen === 'number' && Number.isInteger(m.gen) && m.gen >= 0 && m.gen < 1000
+    ? m as unknown as KeepMsg : null;
+}
+
 // One side of one agreement: exactly one commit from the other side, then exactly one reveal that matches it. Anything
 // else, at any time, fails it for good (take throws).
 export class FairAgreement {

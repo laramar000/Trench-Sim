@@ -78,7 +78,7 @@ once.** Do not leave Vite servers running.
 | `campaign-check` | a whole campaign with real clicks |
 | `random-map-check` | random battlefields, hot-seat and online (first `dotnet build src/Match.Server -c Release`) |
 | `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
-| `peer-check`, `-attack-`, `-nostr-`, `-paste-`, `-host-`, `-fair-check` | player-hosted matches, hostile guests (stand-in services; takes `PORT`) |
+| `peer-check`, `-attack-`, `-nostr-`, `-paste-`, `-host-`, `-fair-`, `-takeover-check` | player-hosted matches, hostile guests, guest takeover (stand-in services; takes `PORT`) |
 | `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`); page checks take `PORT` |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |
 | `trench-check` | moves, shots and fights in and across a trench, and twelve kits kept out of earth, body and foe (`docs/rendering.md`, Trenches; `--kits`); no publish folder, as `terrain-check` |
@@ -180,8 +180,8 @@ expansions; a fan companion app is a cross-check only.
 ## Open items
 
 - Match server: fly.io refuses deploys until the owner adds a card (2026-12-26); it lacks everything after 4aefa11.
-- Player-hosted online play (`docs/web.md`): built by Grok, reviewed and fixed 2026-12-31. Open: the dice scheme (the owner decides),
-  a try between two homes and on a phone (a lost host comes back since 2027-01-01).
+- Player-hosted online play (`docs/web.md`): built by Grok, reviewed and fixed 2026-12-31. Guest takeover is built (2027-01-01).
+  Dice: owner decided cheat-proof per-roll dice are Claude's; do not change the dice scheme. A try between two homes and on a phone.
 - Animation suite built (`docs/animation-suite.md`, bar 8 of 10; section 7 lists what the owner should look at). Under 8 and
   still on: the biggest suits' fall, and the shrine as a casualty of a blast. Never watched on a real screen.
 - `scenarios-check melee-armoured-train` sometimes fails with 4-5 states: in the failing run auto-play took about 10 s a
@@ -191,7 +191,7 @@ expansions; a fan companion app is a cross-check only.
   are not modelled (the Court's, the Sultanate's and the Cult's are).
 - A few pieces of gear and abilities are still played without because their rule text is missing (`docs/known-gaps.md`).
 - Relic Hunt relics and Supply Raid caches are plain shapes. Many units have no figure and draw as plain cylinders: some mercenaries.
-- Shared one-off limit (U243, 2026-12-30): host picks 700/800/900/1000 and a Glory toggle before the code; both rosters are held to it. Builder can raise the same sizes. Field Strength and 1,000-ducat unlocks are still not checked.
+- Shared one-off limit (U243): Glory amounts owner-confirmed 2027-01-01 (6 at 700/800, 8 at 900, 10 at 1000). Field Strength and 1,000-ducat unlocks are still not checked. Fire steps (U237) owner-approved the same day.
 - The first screen shows a loading bar and percent while the rules engine, rules data and table art download. When a model acts, the camera centres on it.
 - Not checked on a real GPU, phone or Windows. Classic graphics: the ground shows a repeating blotch. A phone held upright shows a small table. An unknown `?scenario=` name leaves the page loading.
 - Figure and weapon files are about 52 MB together since the low-resolution pass (about 164 MB before); fetched only as a match needs them.

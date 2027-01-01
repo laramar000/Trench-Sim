@@ -220,9 +220,14 @@ public sealed class Campaign
 
     // ---- The next match ----
 
-    public int Threshold(CampaignSide side) => Budget(FactionOf(side), side.Variant).Ducats + CampaignTables.DucatsPerMatch * Math.Min(State.Played, State.Length - 1);
+    // Growth is +100 ducats and +1 model for each match already played. The last match also takes the unused
+    // increment that would otherwise land after the campaign ends, so a 12-match campaign's last fight is 22 models
+    // and 1,900 ducats from a 700-ducat start (owner, 2027-01-01).
+    private int Grown => State.Played >= State.Length - 1 ? State.Length : State.Played;
 
-    public int Strength => Math.Min(CampaignTables.MostModels, CampaignTables.StartingStrength + Math.Min(State.Played, State.Length - 1));
+    public int Threshold(CampaignSide side) => Budget(FactionOf(side), side.Variant).Ducats + CampaignTables.DucatsPerMatch * Grown;
+
+    public int Strength => Math.Min(CampaignTables.MostModels, CampaignTables.StartingStrength + Grown);
 
     public bool MayFight(CampaignModel m) => m is { Misses: 0, Ransom: 0 };
 
