@@ -4,13 +4,15 @@ import type { Host } from '../host';
 import { asFair, FairAgreement } from './fair';
 import { NAT_FAIL, PeerLink } from './rtc';
 import { Meeting, readCode, readPaste, writePaste, type SignalMsg } from './signal';
-import { forgetPeer, loadPeer, savePeer } from './store';
+import { savedSeat } from '../store';
+import { forgetPeer, isHosting, loadPeer, peerKept, savePeer, setHosting, takeHosting } from './store';
 
 export interface Rejoin { code: string; matchId: string; seat: string; token: string }
 
 const NOBODY = 'Nobody answered to that code. Check it, and that the other player is still waiting.';
 const TURNED_AWAY = 'The other player\'s page closed the connection. Its match may have two players already.';
 const NEVER_BEGAN = 'That match never began. Host a new one.';
+const OTHER_TAB = 'You are hosting a match in another tab.';
 
 let engine: Host;
 let role: 'host' | 'guest' | null = null;
@@ -19,6 +21,7 @@ let life = 0; // one hosting or joining, from its start until leavePeer
 let failure = '';
 let toPaste = '';
 let awake: WakeLockSentinel | null = null;
+let letGo: (() => void) | null = null; // of hosting, which one tab does at a time
 
 export const peerError = (): string => failure;
 export const peerRole = (): 'host' | 'guest' | null => role;
@@ -47,7 +50,12 @@ export function leavePeer(): void {
   h?.close();
   void awake?.release().catch(() => undefined);
   awake = null;
+  letGo?.();
+  letGo = null;
 }
+
+// The player has left the match of their own will: the page does not go back to it by itself. They still can.
+export function leaveHosting(): void { if (role === 'host') setHosting(null); leavePeer(); }
 
 // ---- the host ----
 
@@ -64,19 +72,43 @@ let pump = 0;
 let mark = '';
 const seen = new Set<string>(); // offers already answered: one that comes again later is an echo
 
-async function startHost(started: string): Promise<string> {
-  const [ok, matchCode] = started.split('\t');
-  if (ok !== 'ok') throw new Error(started);
-  begin('host', matchCode);
-  keep();
-  pump = window.setInterval(() => { engine.PeerTick(); drainHost(); }, 400);
-  const now = life;
-  void navigator.wakeLock?.request('screen').then((lock) => { if (life === now) awake = lock; else void lock.release(); }).catch(() => undefined);
-  return matchCode;
+async function startHost(start: () => Promise<string>): Promise<string> {
+  leavePeer();
+  const release = await takeHosting();
+  if (!release) throw new Error(OTHER_TAB);
+  try {
+    const answer = await start(), [ok, matchCode] = answer.split('\t');
+    if (ok !== 'ok') throw new Error(answer);
+    begin('host', matchCode);
+    letGo = release;
+    keep();
+    let beat = Date.now();
+    pump = window.setInterval(() => {
+      // A page in front whose clock has jumped was asleep with the computer.
+      if (!document.hidden && Date.now() - beat > ASLEEP_MS) woke();
+      beat = Date.now();
+      engine.PeerTick();
+      drainHost();
+    }, 400);
+    stayAwake();
+    return matchCode;
+  } catch (e) { release(); throw e; }
 }
 
+const ASLEEP_MS = 15000;
+
+// The browser takes the lock back whenever the page is hidden, so it is asked for again each time the page is shown.
+function stayAwake(): void {
+  const now = life;
+  if (role !== 'host' || document.hidden || (awake && !awake.released)) return;
+  void navigator.wakeLock?.request('screen').then((lock) => { if (life === now) awake = lock; else void lock.release(); }).catch(() => undefined);
+}
+
+// Back from a sleep or on a new network: the guest looks for this page at the services, so be there again at once.
+function woke(): void { if (role === 'host' && !guest?.link.isOpen) meeting?.redial(); }
+
 export async function hostMatch(scenario: string, map: string, roster: string, paste: boolean, limitDucats = 0, limitGlory = 0): Promise<string> {
-  const matchCode = await startHost(await engine.PeerHostStart(scenario, map, roster, roster ? limitDucats : 0, roster ? limitGlory : 0));
+  const matchCode = await startHost(() => engine.PeerHostStart(scenario, map, roster, roster ? limitDucats : 0, roster ? limitGlory : 0));
   byPaste = paste;
   if (paste) await offerPaste(); else await listen();
   return matchCode;
@@ -86,11 +118,14 @@ export async function hostMatch(scenario: string, map: string, roster: string, p
 export async function rehostMatch(seat: Rejoin): Promise<string> {
   const saved = await loadPeer(seat.code);
   if (!saved) throw new Error(NEVER_BEGAN);
-  const matchCode = await startHost(await engine.PeerHostRestore(saved.journal, saved.seed, saved.rolls, seat.code, seat.matchId, seat.seat, seat.token));
+  const matchCode = await startHost(() => engine.PeerHostRestore(saved.journal, saved.seed, saved.rolls, seat.code, seat.matchId, seat.seat, saved.token ?? seat.token));
   byPaste = false;
   void keepListening();
   return matchCode;
 }
+
+// True when this page was closed or reloaded while it hosted the match of this seat.
+export const wasHosting = (seat: { server: string; matchId: string } | null): boolean => !!seat && seat.server.startsWith('peer://host') && isHosting(seat.matchId);
 
 export const neverBegan = (problem: string): boolean => problem === NEVER_BEGAN;
 
@@ -189,22 +224,31 @@ export async function takeReply(text: string): Promise<void> {
   await guest.link.accept(reply.sdp).catch(() => { throw new Error('That reply is not for the text shown here.'); });
 }
 
-// Sends what the engine has for the guest and keeps the match as it now stands.
+// Keeps the match as it now stands and sends what the engine has for the guest, in that order: a host that dies between
+// the two must never come back to a match that is behind what the guest has seen.
+let sending: Promise<void> = Promise.resolve();
 export function drainHost(): void {
   if (role !== 'host') return;
   keep();
-  for (const line of engine.PeerDrainGuest().split('\n')) {
-    if (line === 'close') { if (guest) drop(guest); } else if (line) guest?.link.send(line);
-  }
+  const text = engine.PeerDrainGuest(), g = guest;
+  if (!text || !g) return;
+  sending = sending.then(peerKept).then(() => {
+    for (const line of text.split('\n')) {
+      if (guest !== g) return;
+      if (line === 'close') drop(g); else if (line) g.link.send(line);
+    }
+  });
 }
 
 function keep(): void {
   const text = engine.PeerSnapshot(mark);
   if (!text) return;
-  if (text === 'over') { if (mark) forgetPeer(); mark = ''; return; }
+  if (text === 'over') { if (mark) { forgetPeer(); setHosting(null); } mark = ''; return; }
   const snap = JSON.parse(text) as { mark: string; journal: string; seed: number; rolls: number };
   mark = snap.mark;
-  savePeer({ code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls });
+  const seat = savedSeat();
+  savePeer({ code, journal: snap.journal, seed: snap.seed, rolls: snap.rolls, token: seat?.code === code ? seat.token : undefined });
+  if (seat?.code === code) setHosting(seat.matchId);
 }
 
 // ---- the guest ----
@@ -323,6 +367,9 @@ function wire(link: PeerLink, agree: boolean, ms: number, late: () => string): P
 
 export function installPeer(host: Host): void {
   engine = host;
+  window.addEventListener('online', woke);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { stayAwake(); woke(); } });
+  window.addEventListener('pagehide', (e) => { if (!e.persisted) { guest?.link.hangUp(); hostLink?.hangUp(); } });
   Object.assign(globalThis, {
     trenchPeerSend: (json: string) => { hostLink?.send(json); },
     trenchPeerClose: () => { const link = hostLink; hostLink = null; link?.close(); },

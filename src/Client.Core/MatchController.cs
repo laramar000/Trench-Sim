@@ -117,6 +117,10 @@ public sealed class MatchControllerOptions
 
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
+    // The match runs in a player's page (docs/web.md, "Player-hosted online play"): it waits for whoever is away with no
+    // deadline worth telling, and the connection is taken up again without a click for as long as the policy tries.
+    public bool PlayerHosted { get; init; }
+
     // After a Stale refusal, how long to wait for the missing events before offering a deliberate resync.
     public TimeSpan StaleWait { get; init; } = TimeSpan.FromSeconds(5);
 
@@ -405,9 +409,11 @@ public sealed class MatchController : IAsyncDisposable
             var locked = LockedReason();
             var hints = locked is null ? ActionHints.For(state, seat, _names) : [];
             var away = _opponentAwayUntil is { } until && _connection == ConnectionState.Connected
-                ? $"Your opponent disconnected. The match is paused until they rejoin, at the latest {until:HH:mm:ss} UTC. If they do not, the match is aborted with no result."
+                ? _options.PlayerHosted ? "Your opponent is away. The match waits."
+                : $"Your opponent disconnected. The match is paused until they rejoin, at the latest {until:HH:mm:ss} UTC. If they do not, the match is aborted with no result."
                 : null;
-            var canRejoin = _connection is ConnectionState.Reconnecting or ConnectionState.GaveUp or ConnectionState.TakenOver or ConnectionState.CopyFailed
+            var canRejoin = (_connection == ConnectionState.Reconnecting && !_options.PlayerHosted)
+                || _connection is ConnectionState.GaveUp or ConnectionState.TakenOver or ConnectionState.CopyFailed
                 || (_connection == ConnectionState.Refused && _refusedCode is null);
             return new ScreenState(
                 _version,
@@ -700,7 +706,7 @@ public sealed class MatchController : IAsyncDisposable
             switch (decision)
             {
                 case ReconnectDecision.Reconnect:
-                    SetConnection(ConnectionState.Reconnecting, "Connection lost; reconnecting…");
+                    SetConnection(ConnectionState.Reconnecting, _options.PlayerHosted ? "The host is away. Reconnecting…" : "Connection lost; reconnecting…");
                     break;
                 case ReconnectDecision.TakenOver:
                     SetConnection(ConnectionState.TakenOver, "This seat was opened from another window. This window will not take it back on its own.");

@@ -25,6 +25,16 @@ await withPages(process.argv[2], 5196, async (browser, base) => {
   await a.page.fill('[data-field=paste]', answer);
   await a.page.click('[data-do=paste-reply]');
   check('both pages enter the match by copy and paste', await a.inMatch() && await b.inMatch(), `${await a.note(100)} ${await b.note(100)}`);
+  // The host's page reloads with no service to be found at: both wait. As soon as the services answer they meet again.
+  await sleep(1500);
+  await a.page.reload();
+  check('the host is back in the match by itself', await a.inMatch(60000));
+  await sleep(25000);
+  check('with no service the guest waits', (await b.status()).connection === 'Reconnecting', JSON.stringify(await b.status()));
+  block.length = 0;
+  let met = false;
+  for (let i = 0; i < 120 && !met; i++) { const s = [await a.status(), await b.status()]; met = s.every((x) => x.connection === 'Connected' && !x.away); await sleep(1000); }
+  check('with a service they are together again with no click', met, JSON.stringify([await a.status(), await b.status()]));
   check('no page errors', a.problems.length + b.problems.length === 0, [...a.problems, ...b.problems].join(' | '));
 });
 finish('peer paste');

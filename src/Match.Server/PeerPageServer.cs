@@ -15,6 +15,9 @@ public sealed class PeerPageServer
     // Longer than the hosted server's codes: the page also makes the key that hides the two pages' introduction from it.
     public const int CodeLength = 12;
 
+    // How long a paused match waits. Nobody else needs the room, and each player can leave when they have waited enough.
+    public static readonly TimeSpan RejoinWindow = TimeSpan.FromDays(7);
+
     private const string CodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private readonly InPageServer _server;
@@ -32,7 +35,7 @@ public sealed class PeerPageServer
     {
         _recorder = new PeerRecorder(folder);
         _server = new InPageServer(outbox => new Lobby(scenarios, () => _dice, outbox, newCode: () => Code, maxMatches: 1,
-            time: time, recorder: _recorder, maps: maps, rosters: rosters));
+            time: time, rejoinWindow: RejoinWindow, recorder: _recorder, maps: maps, rosters: rosters));
     }
 
     public string Code { get; private set; } = RandomNumberGenerator.GetString(CodeAlphabet, CodeLength);

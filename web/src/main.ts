@@ -12,7 +12,7 @@ import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
 import { animationSpeed, forgetSeat, highGraphics, savedSeat, setAnimationSpeed, storeSeat, type SavedSeat } from './store';
-import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch } from './peer/session';
+import { drainHost, hostMatch, installPeer, joinByPaste, joinMatch, leaveHosting, leavePeer, neverBegan, peerError, rehostMatch, rejoinMatch, wasHosting } from './peer/session';
 
 declare global {
   interface Window { trenches: { board: Board; host: Host; view: PlayView; sounds: Sounds; act: (a: Record<string, unknown>) => Promise<PlayView> } }
@@ -297,7 +297,7 @@ async function main(): Promise<void> {
     await enterMatch(code);
     return null;
   };
-  const leaveOnline = (): void => { waitToken++; online = false; leavePeer(); void host.OnlineLeave(); };
+  const leaveOnline = (): void => { waitToken++; online = false; leaveHosting(); void host.OnlineLeave(); };
 
   const menu = new Menu(host, (request) => { const next = queue.then(() => begin(request)); queue = next.catch(() => undefined); return next; });
   menu.cancelOnline = leaveOnline;
@@ -479,6 +479,8 @@ async function main(): Promise<void> {
   } else {
     await boardReady;
     menu.show('home');
+    // A second tab beside the one that hosts is refused, and stays in the menu.
+    if (wasHosting(savedSeat())) await menu.resume();
   }
   stopWatch();
   showLoad('Ready', 100, 100);

@@ -39,11 +39,13 @@ export async function withPages(publish, defaultPort, work) {
 export async function services() {
   const noble = (file) => import(pathToFileURL(path.join(web, 'node_modules/@noble', file)).href);
   const { schnorr } = await noble('curves/secp256k1.js'), { sha256 } = await noble('hashes/sha2.js'), { hexToBytes, bytesToHex } = await noble('hashes/utils.js');
-  const names = new Map(), subs = new Set();
-  const hub = { names, text: [], unsigned: 0, async attach(ctx, block = []) {
+  const names = new Map(), subs = new Set(), open = new Set();
+  // block is read at each connection: cut off a page in play by filling its list, then drop() what it has open.
+  const hub = { names, text: [], unsigned: 0, drop(block) { for (const o of open) if (o.block === block) o.ws.close(); }, async attach(ctx, block = []) {
     await ctx.routeWebSocket(/0\.peerjs\.com/, (ws) => {
       if (block.includes('peerjs')) { ws.close(); return; }
-      const id = new URL(ws.url()).searchParams.get('id');
+      const id = new URL(ws.url()).searchParams.get('id'), mine = { ws, block };
+      open.add(mine);
       hub.text.push(ws.url());
       if (names.has(id)) { ws.send(JSON.stringify({ type: 'ID-TAKEN', payload: { msg: 'ID is taken' } })); ws.close(); return; }
       names.set(id, ws);
@@ -55,12 +57,13 @@ export async function services() {
         names.get(d.dst)?.send(JSON.stringify({ ...d, src: id }));
       });
       // The real service keeps a name for a while after its page is gone.
-      ws.onClose(() => { setTimeout(() => { if (names.get(id) === ws) names.delete(id); }, 5000); });
+      ws.onClose(() => { open.delete(mine); setTimeout(() => { if (names.get(id) === ws) names.delete(id); }, 5000); });
     });
     await ctx.routeWebSocket(/damus|nos\.lol|primal/, (ws) => {
       if (block.includes('nostr')) { ws.close(); return; }
-      const sub = { url: ws.url(), ws, id: '', tag: '' };
-      ws.onClose(() => subs.delete(sub));
+      const sub = { url: ws.url(), ws, block, id: '', tag: '' };
+      open.add(sub);
+      ws.onClose(() => { subs.delete(sub); open.delete(sub); });
       ws.onMessage((m) => {
         hub.text.push(String(m));
         const [what, a, b] = JSON.parse(m);
@@ -79,20 +82,26 @@ export async function services() {
 export async function player(browser, base, name, { hub, block, query = '', init } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 700 } });
   await hub?.attach(ctx, block);
-  const page = await ctx.newPage();
-  await page.addInitScript(() => {
-    window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500);
-    window.links = []; window.got = [];
-    const keep = (ch) => { window.links.push(ch); ch.addEventListener('message', (e) => window.got.push(String(e.data))); };
-    const Real = RTCPeerConnection;
-    window.RTCPeerConnection = class extends Real {
-      constructor(c) { super(c); this.addEventListener('datachannel', (e) => keep(e.channel)); }
-      createDataChannel(...a) { const ch = super.createDataChannel(...a); keep(ch); return ch; }
-    };
-  });
-  if (init) await page.addInitScript(init);
-  const p = { ctx, page, name, problems: [] };
-  page.on('pageerror', (e) => p.problems.push(`${name}: ${e.message}`));
+  let page;
+  const p = { ctx, name, problems: [], get page() { return page; }, set page(other) { page = other; } };
+  // A new tab of this player's browser, with what the browser keeps; the one before stays as it is.
+  p.open = async () => {
+    page = await ctx.newPage();
+    await page.addInitScript(() => {
+      window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 500);
+      window.links = []; window.got = [];
+      const keep = (ch) => { window.links.push(ch); ch.addEventListener('message', (e) => window.got.push(String(e.data))); };
+      const Real = RTCPeerConnection;
+      window.RTCPeerConnection = class extends Real {
+        constructor(c) { super(c); this.addEventListener('datachannel', (e) => keep(e.channel)); }
+        createDataChannel(...a) { const ch = super.createDataChannel(...a); keep(ch); return ch; }
+      };
+    });
+    if (init) await page.addInitScript(init);
+    page.on('pageerror', (e) => p.problems.push(`${name}: ${e.message}`));
+    await page.goto(base + query);
+    await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
+  };
   p.online = async () => {
     await page.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 });
     await page.click('[data-do=go-play]');
@@ -105,6 +114,26 @@ export async function player(browser, base, name, { hub, block, query = '', init
     return (await page.textContent('[data-id=online-waiting]')).replace(/^.*:\s*/, '').trim();
   };
   p.join = async (code) => { await page.fill('[data-field=code]', code); await page.click('[data-do=join]'); };
+  // One step by this page's player (a decision, a model deployed, or a model that takes no action); null when it is not their move.
+  p.step = () => page.evaluate(async () => {
+    const t = window.trenches, v = t.view, was = v.log.length;
+    if (!v.yourMove) return null;
+    const hint = v.hints.find((h) => h.decision);
+    const began = performance.now();
+    if (hint) await t.act({ a: 'hint', i: hint.index });
+    else if (v.phase !== 'Deployment') {
+      const m = v.scene.models.find((x) => x.yours && x.eligible);
+      if (m) await t.act({ a: 'click', x: m.x, y: m.y });
+      const pass = t.view.bar.items.find((i) => i.label === 'Take no action');
+      if (pass) await t.act({ a: 'bar', i: pass.index });
+    }
+    else {
+      if (v.mode !== 'Place') await t.act({ a: 'key', k: 'l' });
+      const zone = t.view.scene.zones.find((z) => z.seatLetter === v.seat).area, n = v.scene.models.length;
+      await t.act({ a: 'click', x: zone.x0 + zone.width / 2, y: 8 + 3 * n });
+    }
+    return { fresh: t.view.log.length > was, ms: Math.round(performance.now() - began) };
+  });
   p.reload = async () => { await page.reload(); await p.online(); };
   p.inMatch = (ms = 90000) => page.waitForFunction(() => document.getElementById('menu').style.display === 'none', null, { timeout: ms }).then(() => true, () => false);
   // The words under the join box, once there is an answer to the last click.
@@ -114,7 +143,7 @@ export async function player(browser, base, name, { hub, block, query = '', init
   };
   p.status = () => page.evaluate(() => JSON.parse(window.trenches.host.OnlineStatus() || '{}'));
   p.kept = () => page.evaluate(() => { const s = window.trenches.host.PeerSnapshot(''); const k = s.startsWith('{') ? JSON.parse(s) : {}; return { seed: k.seed, rolls: k.rolls, journal: k.journal?.length ?? 0 }; });
-  await page.goto(base + query);
+  await p.open();
   await p.online();
   return p;
 }

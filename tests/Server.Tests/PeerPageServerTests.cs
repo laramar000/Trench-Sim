@@ -21,7 +21,7 @@ public sealed class PeerPageServerTests : IDisposable
 
     private CancellationToken Token => _timeout.Token;
 
-    private PeerPageServer NewServer(string folder = "live") => new(Scenarios.All, Path.Combine(_dir.FullName, folder));
+    private PeerPageServer NewServer(string folder = "live", TimeProvider? time = null) => new(Scenarios.All, Path.Combine(_dir.FullName, folder), time: time);
 
     private async Task<(PeerPageServer Server, ClientSession Host, Welcome Welcome)> Hosted()
     {
@@ -156,6 +156,25 @@ public sealed class PeerPageServerTests : IDisposable
         var now = back.Snapshot("")!;
         Assert.Equal((kept.Seed, kept.Rolls), (now.Seed, now.Rolls));
         await host.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task APausedMatchWaitsForHoursNotMinutes()
+    {
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        var server = NewServer(time: time);
+        await using var host = ClientSession.Attach(server.ConnectHost());
+        Assert.IsType<Welcome>(await host.CreateAsync("melee", Token));
+        Assert.True(Join(server));
+        var token = TokenIn(server.DrainGuest());
+        server.DropGuest();
+        time.Advance(TimeSpan.FromHours(12));
+        server.Tick();
+        Assert.NotNull(server.Snapshot("")); // still worth keeping
+
+        server.OpenGuest();
+        Assert.True(server.GuestReceive(Json(new Rejoin(server.Code, token, 0, null))));
+        Assert.Equal(MatchStatus.Playing, server.Lobby.StatusOf(server.Code));
     }
 
     [Fact]

@@ -135,6 +135,7 @@ export class Ui {
     if (v.linkText && !v.ended) link.push(`<div class="bad" data-id="link-text">${esc(v.linkText)}</div>`);
     if (v.opponentAway && !v.ended) link.push(`<div class="note" data-id="link-away">${esc(v.opponentAway)}</div>`);
     if (v.canRejoin && !v.ended) link.push(Ui.btn('Rejoin now', { a: 'rejoin' }));
+    if (v.linkText && !v.ended) link.push(Ui.btn('Main menu', { a: 'mainmenu' }));
     this.put('link', link.join(''));
 
     // The end of the match: a compact box at the top centre (result large and coloured, score, why), Rematch (hot-seat) and a Details tab, closed at first.

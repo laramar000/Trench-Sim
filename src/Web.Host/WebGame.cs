@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Client.Core;
@@ -172,6 +173,7 @@ internal sealed class WebGame
     private static MatchController PeerHostController(PeerPageServer peer) => new(new MatchControllerOptions
     {
         Endpoint = new Uri("peer://host"),
+        PlayerHosted = true,
         Connect = (_, mirror, _) => Task.FromResult(ClientSession.Attach(peer.ConnectHost(), mirror)),
         LogLines = 100_000,
         SaveSeat = seat => Seats.Save(seat),
@@ -184,9 +186,21 @@ internal sealed class WebGame
         var controller = new MatchController(new MatchControllerOptions
         {
             Endpoint = new Uri("peer://guest"),
+            PlayerHosted = true,
+            // The host's page may be away for long, and finding it again can take most of a minute (session.ts, reach): an
+            // attempt cut short would close the connection it was about to get.
+            Policy = new ReconnectPolicy { GiveUpAfter = PeerPageServer.RejoinWindow, AttemptTimeout = TimeSpan.FromSeconds(60) },
             Connect = async (_, mirror, _) =>
             {
-                await PeerLink.Open();
+                try
+                {
+                    await PeerLink.Open();
+                }
+                catch (JSException e)
+                {
+                    // Nobody found this time. Said as a failed connection, so the reconnecting goes on.
+                    throw new IOException(e.Message, e);
+                }
                 return ClientSession.Attach(ChannelSocket.Attach(), mirror);
             },
             LogLines = 100_000,

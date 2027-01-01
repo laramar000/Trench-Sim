@@ -339,6 +339,13 @@ export class Menu {
     if (problem) { this.onlineNote = problem; this.waiting = null; this.pasteMode = false; this.draw(); }
   }
 
+  // The page was closed or reloaded in the middle of a match it hosts: straight back to it.
+  async resume(): Promise<void> {
+    const c = playChoices(); c.against = 'online'; savePlayChoices(c);
+    this.show('play');
+    await this.rejoinSaved();
+  }
+
   private async rejoinSaved(): Promise<void> {
     const seat = savedSeat();
     if (!seat) { this.onlineNote = 'There is no saved match.'; this.draw(); return; }

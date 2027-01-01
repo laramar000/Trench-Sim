@@ -62,6 +62,9 @@ export class PeerLink {
     this.end();
   }
 
+  // The page is going away: the other side hears it at once instead of after a silence.
+  hangUp(): void { this.pc.close(); }
+
   private end(): void {
     if (this.ended) return;
     this.ended = true;

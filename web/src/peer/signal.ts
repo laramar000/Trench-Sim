@@ -84,6 +84,17 @@ abstract class Service {
     };
   }
 
+  // Dials again at once: after a sleep or a change of network a socket can look open and carry nothing.
+  redial(): void {
+    if (this.closed) return;
+    clearTimeout(this.timer);
+    this.tries = 0;
+    const old = this.ws;
+    if (old) { old.onopen = old.onmessage = old.onclose = null; old.close(); }
+    this.ready = false;
+    this.connect();
+  }
+
   close(): void {
     this.closed = true;
     clearTimeout(this.timer);
@@ -193,6 +204,8 @@ export class Meeting {
     const text = await this.room.seal(this.role, msg);
     for (const s of this.services) s.send(text);
   }
+
+  redial(): void { for (const s of this.services) s.redial(); }
 
   close(): void { for (const s of this.services) s.close(); }
 }

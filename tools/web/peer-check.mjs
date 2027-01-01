@@ -38,23 +38,10 @@ await withPages(process.argv[2], 5194, async (browser, base) => {
   });
   check('a guest\'s click waits for one poll at most', lag < 5000, `${Math.round(lag)} ms, the engine taking 1000 ms a call`);
   // The answer to a command brings its events: the view that comes back has them, with no waiting about.
-  const step = (p) => p.page.evaluate(async () => {
-    const t = window.trenches, v = t.view, was = v.log.length;
-    if (!v.yourMove) return null;
-    const hint = v.hints.find((h) => h.decision);
-    const began = performance.now();
-    if (hint) await t.act({ a: 'hint', i: hint.index });
-    else {
-      if (v.mode !== 'Place') await t.act({ a: 'key', k: 'l' });
-      const zone = t.view.scene.zones.find((z) => z.seatLetter === v.seat).area, n = v.scene.models.length;
-      await t.act({ a: 'click', x: zone.x0 + zone.width / 2, y: 8 + 3 * n });
-    }
-    return { fresh: t.view.log.length > was, ms: Math.round(performance.now() - began) };
-  });
   const guestSteps = [];
   for (let i = 0; i < 40 && guestSteps.length < 3; i++) {
-    const mine = await step(b);
-    if (mine) guestSteps.push(mine); else await step(a);
+    const mine = await b.step();
+    if (mine) guestSteps.push(mine); else await a.step();
     await sleep(300);
   }
   check('a guest\'s commands come back with their events', guestSteps.length === 3 && guestSteps.every((s) => s.fresh), JSON.stringify(guestSteps));
@@ -67,8 +54,7 @@ await withPages(process.argv[2], 5194, async (browser, base) => {
   check('the guest closes its page and rejoins', await b.inMatch(60000) && (await b.status()).connection === 'Connected', await b.note(100));
 
   await sleep(1000);
-  await a.reload();
-  await a.page.click('[data-do=rejoin-saved]');
+  await a.page.reload();
   check('the host closes its page and goes on with the match', await a.inMatch(60000), await a.note(100));
   const after = await a.kept();
   check('on the same dice', after.seed === before.seed && after.rolls === before.rolls && before.seed > 0, JSON.stringify([before, after]));
