@@ -134,6 +134,9 @@ public sealed class LocalServer : IAsyncDisposable
         catch (Exception e)
         {
             Stop(process, job);
+            // A server that fails at once (the data folder already locked) can exit before the redirected output
+            // is read. WaitForExit() with no timeout drains those lines, so the lock message is not lost.
+            try { process.WaitForExit(); } catch (InvalidOperationException) { }
             string text;
             lock (output)
             {

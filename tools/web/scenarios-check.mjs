@@ -1,6 +1,7 @@
 // Scenario sweep for the web page: node tools/web/scenarios-check.mjs <publish-dir> [scenario ...]
 // Every scenario (ranged and melee) is opened, the setup bot fills the table, then auto-play keeps the match going for
-// a while: it must load, keep playing (more than a few different states) and raise no script errors.
+// a while: it must load, keep playing (the combat log must keep growing) and raise no script errors. Turn and activation
+// labels can stay put through a long melee activation, which is why melee-armoured-train used to fail with 4-5 "states".
 import { spawn, execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -35,15 +36,17 @@ try {
         const box = document.getElementById('autobox'); if (!box) return { noBox: true };
         box.checked = true; box.dispatchEvent(new Event('change'));
         const seen = new Set(); let ends = 0, last = false; const t0 = performance.now();
+        const logSeq = () => t.view.log?.length ? t.view.log[t.view.log.length - 1].seq : 0;
+        const started = logSeq();
         while (performance.now() - t0 < 45000) {
           await new Promise(r => setTimeout(r, 400));
-          seen.add(JSON.stringify([t.view.turn, t.view.activation, t.view.status]));
+          seen.add(logSeq());
           if (t.view.ended && !last) ends++; last = t.view.ended;
           if (ends) break;
         }
-        return { states: seen.size, ends, turn: t.view.turn, models: t.view.scene?.models?.length, banner: document.getElementById('banner')?.textContent?.slice(0, 80) };
+        return { states: seen.size, logGrew: logSeq() - started, ends, turn: t.view.turn, models: t.view.scene?.models?.length, banner: document.getElementById('banner')?.textContent?.slice(0, 80) };
       });
-      const ok = !r.noBox && (r.states > 10 || r.ends > 0) && problems.length === 0; // dice differ run to run: a match may end early
+      const ok = !r.noBox && (r.logGrew > 10 || r.ends > 0) && problems.length === 0; // dice differ run to run: a match may end early
       if (!ok) failures++;
       console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${JSON.stringify(r)} ${problems.length ? 'ERRORS ' + JSON.stringify(problems.slice(0, 3)) : ''}`);
     } catch (e) { failures++; console.log('FAIL', name, String(e).slice(0, 200), JSON.stringify(problems.slice(0, 3))); }

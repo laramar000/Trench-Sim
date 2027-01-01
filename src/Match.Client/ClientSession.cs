@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Threading.Channels;
 using Match.Protocol;
@@ -116,6 +117,7 @@ public sealed class ClientSession : IAsyncDisposable
             // In the browser the page's own WebSocket does the work: no HTTP handler can be built there (web pivot P8).
             try
             {
+                using var abort = AbortWhenCancelled(socket, cancellationToken);
                 await socket.ConnectAsync(endpoint, cancellationToken);
             }
             catch
@@ -130,27 +132,62 @@ public sealed class ClientSession : IAsyncDisposable
         // Each connection has its own HTTP handler, disposed with it. With the shared default handler, a TCP connect
         // that was still under way when the attempt was cancelled could finish later and linger in its pool. Settings
         // as for a plain ClientWebSocket: no cookies, no redirects, no connection kept for reuse.
+        // The TCP socket is kept so a cancelled handshake can be closed even when ClientWebSocket.Abort does not
+        // drop a connection whose server never answered (CancellingARun, handshake: false).
+        Socket? tcp = null;
         var invoker = new HttpMessageInvoker(new SocketsHttpHandler
         {
             UseCookies = false,
             AllowAutoRedirect = false,
             PooledConnectionLifetime = TimeSpan.Zero,
+            ConnectCallback = async (context, ct) =>
+            {
+                var connected = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                tcp = connected;
+                try
+                {
+                    await connected.ConnectAsync(context.DnsEndPoint, ct);
+                    return new NetworkStream(connected, ownsSocket: true);
+                }
+                catch
+                {
+                    connected.Dispose();
+                    throw;
+                }
+            },
         });
+        void Drop()
+        {
+            try { tcp?.Dispose(); } catch (Exception) { }
+            try { socket.Abort(); } catch (Exception) { }
+            try { invoker.Dispose(); } catch (Exception) { }
+        }
         try
         {
+            using var abort = cancellationToken.CanBeCanceled ? cancellationToken.Register(Drop) : default;
             await socket.ConnectAsync(endpoint, invoker, cancellationToken);
         }
         catch
         {
             // A connect that failed, timed out or was cancelled leaves nothing open.
+            Drop();
             socket.Dispose();
-            invoker.Dispose();
             throw;
         }
         var session = new ClientSession(socket, mirror ?? new MatchMirror()) { _invoker = invoker };
         session._receiving = Task.Run(session.ReceiveLoopAsync);
         return session;
     }
+
+    // ClientWebSocket.ConnectAsync does not always drop a handshake that the other side never answers when the token
+    // fires. Abort does, and a cancelled reconnect must leave no open connection behind.
+    private static CancellationTokenRegistration AbortWhenCancelled(ClientWebSocket socket, CancellationToken cancellationToken) =>
+        cancellationToken.CanBeCanceled
+            ? cancellationToken.Register(static state =>
+            {
+                try { ((ClientWebSocket)state!).Abort(); } catch (Exception) { }
+            }, socket)
+            : default;
 
     // A session over a socket that is already open: the in-page server's loopback in the browser build (docs/web.md),
     // where there is no network. Everything else, the receive loop included, is as for a connection made here.
