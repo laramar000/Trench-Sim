@@ -1,6 +1,6 @@
 import { J } from '../../rig';
 import { V, clamp01, smooth, turn } from '../maths';
-import { add, mix, out, rest, type Pose, type Side } from '../pose';
+import { across, add, mix, out, rest, type Pose, type Side } from '../pose';
 import { LANDED } from '../motions/way';
 import { aimSide, type Build } from './build';
 
@@ -126,7 +126,7 @@ export function round(under: Pose, build: Build, far: number, p: number): Pose {
  *  a knee follows. p: 0 at the foot, 1 on top (backwards for a way down); n: in how many pulls. One hand keeps a two-handed
  *  weapon or a shield. */
 export function climb(under: Pose, build: Build, p: number, n: number): Pose {
-  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / (b.bend ? 0.3 : b.stout ? 0.2 : 0.12)) * (1 - smooth((p - 0.82) / 0.18)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2)) * (b.stout ? 0.6 : 1);
+  const { b, R } = build, L = build.leg, o = rest(), w = smooth(p / (b.stout ? 0.3 : 0.12)) * (1 - smooth((p - 0.82) / 0.18)), u = p / 0.86 * n, c = Math.cos(Math.PI * u), s = Math.sin(Math.PI * u), over = smooth((p - 0.62) / 0.16) * (1 - smooth((p - 0.8) / 0.2)) * (b.bend ? 0.6 : b.stout ? 0.85 : 1);
   const hipY = (R(J.HipL).y + R(J.HipR).y) / 2;
   // Each pull: it sinks on to the lower leg, then heaves itself up over the arm that holds.
   const pull = Math.pow(Math.abs(s), 1.5);
@@ -135,7 +135,12 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
   o.hipQ.copy(turn(4 + 26 * over + 5 * (1 - pull) * heft, 8 * c * heft, 8 * c * heft)); o.chestQ.copy(turn(-5 + 30 * over + 9 * pull * heft, -12 * c * heft, -12 * c * heft)); o.headQ.copy(turn(-24 + 6 * over, 6 * c, 5 * c));
   if (b.gait === 'fours') { const up = 1 - smooth((p - 0.6) / 0.24); o.hip.set(0.05 * L * c, -0.1 * L * (1 - pull) * up, -0.4 * L * up); o.hipQ.copy(turn(-26 * up + 8 * pull * up, 0, 5 * c * up)); o.chestQ.copy(turn(-6 * up, 7 * c * up)); o.headQ.copy(turn(14 * up)); return mix(under, o, w); }
   const keeps: Side | null = b.two ? aimSide(b) : b.guard ? 0 : null;
+  // One in plate with a great weapon heaves that up before it, lays it over the edge and bears down on it, and takes it up again last of
+  // all; the other arm is free of it, and does the hauling.
+  const great = !!b.stout && !!b.two && !b.bare, borne = great ? smooth((p - 0.16) / 0.26) * (1 - smooth((p - 0.74) / 0.16)) : 0, press = borne * smooth((p - 0.44) / 0.2);
+  if (great) { const none = () => ({ p: V(), belt: 0, to: 0, out: 0, free: 0 }); o.loose = [none(), none()]; o.loose[across(keeps!)].free = smooth((p - 0.1) / 0.22) * (1 - smooth((p - 0.74) / 0.22)); }
   for (const i of [0, 1] as Side[]) {
+    if (i === keeps && great) { const arm = build.arm[i]; o.hand[i].p.set(0, 0.04 * L + arm * (0.42 * borne - 0.3 * press), 0.02 * L + arm * 0.22 * borne); o.hand[i].q.copy(turn(-16 * borne + 10 * press)); continue; }
     if (i === keeps) { o.hand[i].p.set(0, 0.04 * L, 0.02 * L); continue; }
     const shoulder = R(i === 0 ? J.ShoulderL : J.ShoulderR), hand = R(i === 0 ? J.HandL : J.HandR), arm = build.arm[i];
     // It reaches up as the other holds, then holds while the body comes up past it.
@@ -143,6 +148,8 @@ export function climb(under: Pose, build: Build, p: number, n: number): Pose {
     const to = shoulder.clone().add(V(-out(i) * 0.04 * arm, arm * (keeps === null ? 0.46 + 0.48 * h : 0.56 + 0.4 * h) * (1 - 0.9 * over) - 0.35 * arm * over, arm * (0.44 + 0.08 * over)));
     // (From behind it the hand comes round the shoulder, not through it.)
     o.hand[i].p.copy(to.sub(hand).multiplyScalar(b.bend ? 0.6 : 1)).x += out(i) * arm * 1.6 * (1 - w) * clamp01((shoulder.z - hand.z) / arm * 2); o.hand[i].q.copy(turn(-30 * h * (build.axis[i] ? 0.3 : 1)));
+    // (In plate it swings up in front at arm's length: drawn up close past the shoulder, the elbow would whip round.)
+    if (b.stout && !b.bend) o.hand[i].p.z += 0.5 * arm * (1 - w);
   }
   return mix(under, o, w);
 }

@@ -44,7 +44,11 @@ function size(f: Frame, m: Playing, stage: Stage, clip: Clip | null, body = fals
   if (side && side.wall < 0.75 * f.unit.tall + 0.1) bout.side = { ...side, lift: Math.min(0.44 * f.unit.tall, side.rise * 0.62) };
   const aim = gap - (bout.side?.lift ?? 0) + (down ? 0.12 : 0.6) * other.tall - hinge, low = Math.max(-reach * 0.75, Math.min(reach * 0.6, aim));
   // (The hinge is the middle of the back; the arms do some of it too.)
-  if (mover.build.b.gait !== 'fours') bout.drop = Math.max(bout.side ? -34 : -22, Math.min(mover.build.b.stoop ?? 46, (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9));
+  if (mover.build.b.gait !== 'fours') {
+    const want = (Math.atan2(high, L.z * k) - Math.atan2(low, Math.sqrt(reach * reach - low * low))) / RAD * 0.9, stoop = mover.build.b.stoop ?? 46;
+    bout.drop = Math.max(bout.side ? -34 : -22, Math.min(stoop, want));
+    if (down && mover.build.b.stoop) bout.sink = clamp01((want - stoop) / 24);
+  }
   const ahead = mover.build.b.hound ? mover.build.R(J.HeadTop).z * k : muzzled(mover.build.b) ? Math.max(L.z, mover.build.R(J.HeadTop).z) * k : Math.abs(bout.drop) < 1 ? L.z * k : Math.sqrt(reach * reach - low * low), most = 0.42 * f.unit.tall;
   const least = mover.build.b.ape || mover.build.b.hound || muzzled(mover.build.b) || mover.build.b.stings || mover.build.b.bend ? -0.2 * f.unit.tall : mover.build.b.blow === 'stab' ? 0.15 * f.unit.tall : 0.05;
   bout.far = Math.max(least, Math.min(most, room - ahead));

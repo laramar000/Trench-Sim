@@ -224,6 +224,8 @@ export class Mover {
       const grip = V(); let s = 1;
       // Too far along the weapon to reach: the hand slides back towards the other until it holds.
       do { grip.copy(at[lead]).addScaledVector(along, s); s -= 0.01; } while (s > 0.25 && grip.distanceTo(shoulders[off]) > this.arm[off] * 0.985);
+      // (Where sliding takes it further off, it stays: a hanging arm a hair too short would jump across the body for a moment.)
+      if (s < 0.99 && grip.distanceTo(shoulders[off]) > at[lead].clone().add(along).distanceTo(shoulders[off])) grip.copy(at[lead]).add(along);
       // A throw lets go of it with the off hand (its handle is moved on its own).
       const loose = clamp01(p.hand[off].p.length() / 0.12);
       at[off].lerpVectors(grip, at[off], Math.max(p.loose?.[off].free ?? 0, this.throwing(p, off) && !p.loose?.[off].free ? loose : 0));
@@ -268,7 +270,7 @@ export class Mover {
       const l = p.loose[i], hip = R(i === 0 ? J.HipL : J.HipR), pouch = byHip(V(hip.x * 1.25, hip.y + this.build.leg * 0.14, hip.z + this.build.leg * 0.2));
       at[i].lerp(from[across(i)], l.to).lerp(pouch, l.belt).add(l.p);
     }
-    for (const i of [0, 1] as Side[]) { const g = ground?.grip?.[i]; if (g) at[i].lerp(V(g.x, g.y, g.z).applyMatrix4(ground!.into), g.w); if (g && over && !b.two) over(i, at[i], held[i], true); }
+    for (const i of [0, 1] as Side[]) { const g = ground?.grip?.[i]; if (g) at[i].lerp(V(g.x, g.y, g.z).applyMatrix4(ground!.into), g.w); if (g && b.stout && !b.bend) at[i].z += 0.35 * this.arm[i] * Math.sin(Math.PI * g.w); if (g && over && !b.two) over(i, at[i], held[i], true); }
     const kept = (i: Side) => (p.loose && !b.bare && (b.two || i === lead) ? from[i] : null);
     // A two-handed weapon hangs on one hand's bone in the file, whichever that is: both bones carry it alike.
     const other = b.two ? hands[off].clone().sub(hands[lead]).applyQuaternion(held[lead]).add(from[lead]) : null;

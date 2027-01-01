@@ -268,6 +268,8 @@ table wins over those above.
 | Shrine: blow | 7 | **8** | it stands off as far as its mace is long, rears and brings it down on the other, standing or lying; the hull no longer stands over them |
 | Shrine: climb | 7 | **8** | the mace laid over the edge, the hull hauled up after it, swaying at each pull. Down: jump 0.29" to 0.08"; start of a climb 0.13" to 0.03" (SEAM). Its legs are too short to be seen to help |
 | Shrine: fall | 7 | **8** | rocked on its heels, it hangs there, one leg gives and it goes over; lies on the ground, not in it (up to 0.31" below, now 0.18" at most). Jump, shot: 0.22" to 0.14"; shot from behind 0.23" (the loose mace). A casualty by a blast stays 7 (an arm, 0.29") |
+| Heavy: climb | 7 | **8** | a sink, the free hand out for the edge at arm's length, the great weapon heaved up and laid over it, the trunk down over it, a knee, and up off the hands. The Hell Knight's elbow no longer pops across its body for one picture (0.23" to 0.12"; an off hand a hair out of reach slid the wrong way, `body.ts`); all eight suits 0.14" or less. Still marked: the Amalgam's feet in the ground (0.13"), and a small lurch as it and the Brazen Bull set off (0.13", 0.11") |
+| Heavy: blow at one lying down | 7 | **8** | one whose back cannot stoop (Brazen Bull, Amalgam, Fallen Saint) goes down on its knees and lets its arms down, so the blow lands on the body, not over it. Jumps 0.11" or less, as before |
 
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.

@@ -16,12 +16,13 @@ export function swing(under: Pose, clip: Clip, a: Timed, t: number, low: number)
 
 /** What a blow meets: flesh, a shield it springs back from, a weapon that turns it aside, or nothing but air. */
 export type Met = 'body' | 'block' | 'parry' | 'air';
-/** How a blow is aimed. most: how much of a thrust there is room for; drop: how far down it goes (degrees). */
-export interface Aim { most: number; drop: number; met: Met }
+/** How a blow is aimed. most: how much of a thrust there is room for; drop: how far down it goes (degrees); sink: how far one that cannot stoop
+ *  goes down on its knees instead (0 to 1). */
+export interface Aim { most: number; drop: number; met: Met; sink?: number }
 
 /** A blow under way. The hips lead, the chest follows them and the weapon comes last; all meet as it lands. It bites for a
  *  moment, goes through (or not, by what it met) and is brought back before the figure stands easy again. */
-export function strikeAt(under: Pose, build: Build, clip: Clip, a: Timed, t: number, low: number, { most, drop, met }: Aim): Pose {
+export function strikeAt(under: Pose, build: Build, clip: Clip, a: Timed, t: number, low: number, { most, drop, met, sink = 0 }: Aim): Pose {
   const lead = a.hit - a.t0, tail = a.t1 - a.hit, q = clamp01((t - a.t0) / Math.max(lead, 1e-6)), s = clamp01((t - a.hit) / tail), stab = thrusts(build);
   const loose = 0.62;   // the share of the wind-up before it is let go
   let c = 0;
@@ -45,6 +46,8 @@ export function strikeAt(under: Pose, build: Build, clip: Clip, a: Timed, t: num
     extra.chestQ.copy(turn(0.65 * down - 13 * jar + 11 * past + 3 * turned, way * (13 * turned + 8 * jar - 10 * past), way * -7 * turned));
     extra.headQ.copy(turn(-0.35 * down + 9 * jar - 10 * past, way * -14 * turned));
     extra.hip.set(0, -L * (0.16 * Math.max(0, down) / 40 + 0.05 * past + 0.04 * jar), L * (0.05 * past - 0.09 * jar));
+    // One whose back is a boiler or a hump bends its knees for what lies before it, and lets its arms down.
+    if (sink > 0 && drop > 0) { const g = sink * down / drop; extra.hip.y -= 0.34 * L * g; for (const i of [0, 1] as Side[]) if (i === side || build.b.two) extra.hand[i].p.y -= 0.34 * build.arm[i] * g; }
     if (!build.b.gait) { const arm = build.arm[side]; extra.hand[side].p.set(way * 0.3 * arm * turned, 0.06 * arm * turned, -0.12 * arm * jar); extra.hand[side].q.copy(turn(0, way * 26 * turned)); }
     made = add(o, extra);
   }
