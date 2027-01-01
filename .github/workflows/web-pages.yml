@@ -1,7 +1,8 @@
-# Publishes the static web release (web/release) to GitHub Pages. Runs when this file, the page (web/), the engine (src/) or the content change on the working branch (a push
-# runs the workflow from its own branch) and by hand once it is on the default branch (Actions tab > "Publish web page" >
-# Run workflow). Turn Pages on first: Settings > Pages > Source: GitHub Actions. The deploy step also needs the branch
-# allowed: Settings > Environments > github-pages > Deployment branches (the default branch is allowed; this one is not).
+# Publishes the static web release (web/release) to GitHub Pages. Runs when this file, the page (web/), the engine (src/),
+# the content, the art (client/assets, web/art) or the art optimiser change on the working branch (a push runs the workflow
+# from its own branch) and by hand once it is on the default branch (Actions tab > "Publish web page" > Run workflow).
+# Turn Pages on first: Settings > Pages > Source: GitHub Actions. The deploy step also needs the branch allowed:
+# Settings > Environments > github-pages > Deployment branches (the default branch is allowed; this one is not).
 # The page is hot-seat and the roster builder; online play needs a separately hosted match server (docs/web.md).
 name: Publish web page
 on:
@@ -13,6 +14,9 @@ on:
       - web/**
       - src/**
       - content/**
+      - client/assets/**
+      - web/art/**
+      - tools/web/optimise_assets.py
 permissions:
   contents: read
   pages: write
