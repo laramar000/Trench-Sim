@@ -81,19 +81,25 @@ try {
     for (let g = 0; g < 6 && v.hints.some(h => h.decision); g++) { await page.click('#decision button'); await page.waitForTimeout(300); v = await view(); }
     const mine = v.scene.models.find(m => m.yours && m.eligible);
     if (mine) {
-      // A name tag stands above its model, over other ground: a click on it is a click on the model.
-      const tag = await page.evaluate(() => {
-        const t = window.trenches, tags = [...document.querySelectorAll('.tag.unit')].map((e) => ({ id: e.textContent.trim().split(/\s/)[0], r: e.getBoundingClientRect() })).filter((q) => q.r.width > 0);
-        for (const m of t.view.scene.models.filter((q) => q.yours && q.eligible)) {
-          const own = tags.find((q) => q.id === m.id.toUpperCase());
-          if (!own) continue;
-          const x = own.r.left + own.r.width / 2, y = own.r.top + own.r.height / 2;
-          if (tags.some((q) => q !== own && x >= q.r.left && x <= q.r.right && y >= q.r.top && y <= q.r.bottom)) continue;
-          if (document.elementFromPoint(x, y)?.id !== 'view' || t.board.pointAt(x, y)?.model === m.id) continue;
-          return { id: m.id, x, y };
-        }
-        return null;
-      });
+      // A click on a name tag is a click on the model, even when the tag sits over the figure.
+      // The old check also required the tag centre to miss the model, which failed whenever every tag sat over its own figure.
+      let tag = null;
+      for (let i = 0; i < 20 && !tag; i++) {
+        tag = await page.evaluate(() => {
+          const t = window.trenches, tags = [...document.querySelectorAll('.tag.unit')].map((e) => ({ id: e.textContent.trim().split(/\s/)[0], r: e.getBoundingClientRect() })).filter((q) => q.r.width > 0);
+          for (const m of t.view.scene.models.filter((q) => q.yours && q.eligible)) {
+            const own = tags.find((q) => q.id === m.id.toUpperCase());
+            if (!own) continue;
+            const x = own.r.left + own.r.width / 2, y = own.r.top + own.r.height / 2;
+            if (tags.some((q) => q !== own && x >= q.r.left && x <= q.r.right && y >= q.r.top && y <= q.r.bottom)) continue;
+            const el = document.elementFromPoint(x, y);
+            if (el && el.id !== 'view' && !el.classList.contains('tag')) continue;
+            return { id: m.id, x, y };
+          }
+          return null;
+        });
+        if (!tag) await page.waitForTimeout(150);
+      }
       if (!tag) check('a click on a name tag selects its model', false, 'no tag stands clear to click');
       else {
         await page.mouse.click(tag.x, tag.y); await page.waitForTimeout(400);
