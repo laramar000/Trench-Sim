@@ -214,6 +214,10 @@ restart (docs/protocol.md, Restarts): the pages reconnect by themselves, or play
 - **Sound** (`web/src/sound.ts`, Menu, Sound; off until turned on; no audio files): event cues, a horn at each new turn, button
   clicks, battlefield effects on the animation's own beats (`soundsFor`: shots by the engine's hit power, blades, clubs,
   blasts, flame, gas, footsteps, falls) and a quiet war far off during a match. A skipped animation takes its sounds with it.
+  A die that lands rings on a good roll and cracks on a bad one; a kill is heavier than a hit.
+- **Feedback** (display only): dice over a model tumble, hang, then land on the server's faces (`rolls.ts`); a good roll flashes,
+  a bad one drops. A hit holds the picture for a split second, kicks the camera a little, and throws blood, or sparks on a shot
+  (`animator.ts`, `contact.ts`). Buttons press down and light up (`skin.css`). None of this changes a rule, a die or a hash.
 
 ## The look: a war poster (2026-12-30)
 

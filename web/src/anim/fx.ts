@@ -395,7 +395,7 @@ export class Effects {
         setAge(o, p);
         this.glow.intensity = 14 * Math.max(0, 1 - p * 3);
         break;
-      default: setAge(o, p); break;
+      default: if (o instanceof THREE.Group) for (const c of o.children) setAge(c, p); else setAge(o, p); break;
     }
   }
 }

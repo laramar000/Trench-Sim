@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { direct } from './director';
 import { Performer, type FallOf } from './performer';
 import { Effects, drawn } from './fx';
-import { joltOf } from './cues';
+import { hitStop, joltOf } from './cues';
 import { wards } from './contact';
 import { causeOf } from './motions/states';
 import { MOODS, notices } from './notice';
@@ -42,6 +42,8 @@ export class Animator {
   low: ReturnType<typeof import('../trench').parapets> = null;
   private breathing = false;
   private turnOf = 0;
+  /** Until this moment the picture holds on a hit (display only). */
+  private holdUntil = 0;
   /** What the page's checks read: beats started, beats finished, poses applied while playing. */
   stats = { scheduled: 0, started: 0, finished: 0, skipped: 0, frames: 0, falls: 0, walks: 0 };
 
@@ -111,6 +113,7 @@ export class Animator {
     this.end = this.now();
     this.effects.clear();
     this.shake.clear();
+    this.holdUntil = 0;
     this.apply();
   }
 
@@ -126,6 +129,7 @@ export class Animator {
   frame(): void {
     this.breathe(false);
     if (!this.moving) return;
+    if (this.now() < this.holdUntil) return;
     this.apply();
     this.effects.tick(this.now());
   }
@@ -158,7 +162,7 @@ export class Animator {
     for (const p of this.performers.values()) p.settle(t);
     const still: Live[] = [];
     for (const b of this.live) {
-      if (drawn(b.kind) && t >= b.t0 && this.effects.play(b, t)) { this.stats.started++; this.jolt(b, t); }
+      if (drawn(b.kind) && t >= b.t0 && this.effects.play(b, t)) { this.stats.started++; this.jolt(b, t); if (this.idle && hitStop(b)) this.holdUntil = Math.max(this.holdUntil, t + 0.07); }
       if (t < b.t1) { still.push(b); continue; }
       this.stats.finished++;
       this.effects.end(b);
