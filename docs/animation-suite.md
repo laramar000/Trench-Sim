@@ -375,8 +375,9 @@ holds the first shot or throw at a target back so that it can be aimed. Flash, s
 none. `Pose.loose` lets a hand leave a two-handed weapon (bolt, pouch) or hold its elbow out; `Frame.stance` sets the feet flat.
 A shot that misses is followed by a ray to what it strikes, for the look only; the result is the server's.
 
-**Camera.** `shake.ts` turns the camera for the picture only and puts it back after, so clicks and measuring never move. Only
-blasts, heavy blows and charges arriving do it, at most half a degree. Off with the breathing (Fast, or a system set to less motion).
+**Camera.** `shake.ts` turns the camera for the picture only and puts it back after, so clicks and measuring never move. Blasts,
+blows that land, shots that hit and a model going Out of Action do it, at most half a degree. A hit also holds the picture for
+a split second. Off with the breathing (animations Off, or a system set to less motion).
 
 ### Adding things
 

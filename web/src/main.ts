@@ -55,7 +55,8 @@ async function main(): Promise<void> {
   const boardReady = board.load();
   const overlay = new Overlay(board.stage);
   const errors = new Errors();
-  const rolls = new Rolls((id) => board.headOf(id));
+  const sounds = new Sounds();
+  const rolls = new Rolls((id) => board.headOf(id), (cue) => sounds.play(cue), () => !matchMedia('(prefers-reduced-motion: reduce)').matches);
   // A body's fall comes from Client.Core's own solver, in the engine.
   board.animator.simulate = (model, joints, ground, push, height, hit, down) => {
     const text = host.RagdollFall(model, joints, ground, push[0], push[1], push[2], height, hit, down);
@@ -64,7 +65,6 @@ async function main(): Promise<void> {
   };
   let view!: PlayView;
   let chrome: Chrome | undefined;
-  const sounds = new Sounds();
   // ?weather=rain (clear, snow, fog) shows one kind, for the checks.
   board.forced = (['clear', 'rain', 'snow', 'fog'] as const).find((s) => s === params.get('weather')) ?? null;
   board.onSky = (sky) => { sounds.sky = sky; document.body.classList.toggle('snowing', sky === 'snow'); };

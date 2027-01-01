@@ -57,7 +57,14 @@ export function soundsFor(beats: BeatIn[], k: number, swayed: (model: string) =>
 /** How hard a beat jolts the camera as it begins (degrees, seen from close by); 0: not at all. Blasts do; a great weapon that
  *  lands and a charge that strikes home are just felt. */
 export function joltOf(b: BeatIn): number {
-  if (b.kind === 'Strike') return b.hit && (b.weapon === 'HeavyMelee' || b.size >= 3) ? 0.14 : 0;
+  if (b.kind === 'Strike') return b.hit ? (b.weapon === 'HeavyMelee' || b.size >= 3 ? 0.16 : 0.09) : 0;
+  if (b.kind === 'HitPuff') return b.hit ? 0.08 : 0;
   if (b.kind === 'Impact') return 0.12;
+  if (b.kind === 'Casualty') return 0.18;
   return b.kind === 'Explosion' || b.kind === 'MartyrBlast' ? Math.min(0.5, 0.2 + 0.1 * b.size) : b.kind === 'MineBlast' ? 0.3 : 0;
+}
+
+/** A hit holds the picture for a split second. Display only: the rules and the dice are already settled. */
+export function hitStop(b: BeatIn): boolean {
+  return (b.kind === 'HitPuff' && b.hit) || (b.kind === 'Strike' && b.hit) || b.kind === 'Impact' || b.kind === 'Casualty';
 }

@@ -61,7 +61,7 @@ export class Sounds {
     this.ambience();
   }
 
-  /** A cue: an event's (Activation, Pass, Fail, Scoring), YourMove, Turn (a horn) or Click. */
+  /** A cue: an event's (Activation, Pass, Fail, Scoring), YourMove, Turn (a horn), Click, or a die landing (Ring, Crack). */
   play(cue: string): void {
     if (!this.on || !CUES[cue]) return;
     if (cue !== 'Click') this.played.push(cue);
@@ -332,13 +332,18 @@ const EFFECTS: Record<string, Voice> = {
     s.tone(out, at, { hz: 85, to: 40, gain: 0.5, at: 0.25, decay: 0.16 });
   },
   death: (s, at, out, seconds) => {
-    s.tone(out, at, { type: 'sawtooth', hz: vary(170), to: 70, cut: 650, gain: 0.22, attack: 0.04, decay: 0.45, reverb: 0.4 });
+    s.tone(out, at, { type: 'sawtooth', hz: vary(150), to: 42, cut: 520, gain: 0.42, attack: 0.02, decay: 0.7, reverb: 0.5 });
+    s.tone(out, at, { hz: vary(70), to: 28, gain: 0.7, decay: 0.35 });
+    s.noise(out, at, { filter: 'lowpass', hz: 280, to: 70, gain: 0.55, decay: 0.28, reverb: 0.3 });
     EFFECTS.fall(s, at, out, seconds);
   },
 };
 
 const CUES: Record<string, Voice> = {
-  Click: (s, at, out) => s.noise(out, at, { filter: 'bandpass', hz: 1900, q: 2, gain: 0.12, decay: 0.02 }),
+  Click: (s, at, out) => { s.noise(out, at, { filter: 'bandpass', hz: 2100, q: 3, gain: 0.16, decay: 0.018 }); s.tone(out, at, { hz: 180, to: 90, gain: 0.12, decay: 0.04 }); },
+  // The dice land: a bright ring for a good roll, a thud and a crack for a bad one.
+  Ring: (s, at, out) => { for (const [hz, gain] of [[988, 0.12], [1480, 0.06], [1976, 0.03]]) s.tone(out, at, { hz, gain, decay: 0.45, reverb: 0.45 }); s.noise(out, at, { filter: 'highpass', hz: 4000, gain: 0.06, decay: 0.03 }); },
+  Crack: (s, at, out) => { s.tone(out, at, { hz: 90, to: 40, gain: 0.55, decay: 0.16 }); s.noise(out, at, { filter: 'lowpass', hz: 220, gain: 0.4, decay: 0.1 }); s.noise(out, at, { filter: 'bandpass', hz: 1800, q: 2, gain: 0.14, at: 0.02, decay: 0.05 }); },
   // A knock on wood.
   Activation: (s, at, out) => { s.tone(out, at, { hz: 310, to: 240, gain: 0.25, decay: 0.07 }); s.noise(out, at, { filter: 'bandpass', hz: 1200, q: 3, gain: 0.2, decay: 0.03 }); },
   // A small struck bell for a pass, a muffled drum for a fail.

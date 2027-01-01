@@ -26,10 +26,16 @@ export function contact(b: Live, unit: (id: string | null) => Unit | undefined, 
   const blow = b.kind === 'Strike' || live.some((x) => x.kind === 'Strike' && x.model === b.model && Math.abs(x.t0 - b.t0) < 1e-3);
   const power = Math.max(1, live.find((x) => (x.kind === 'Strike' || x.kind === 'Flinch') && x.model === b.model && Math.abs(x.t0 - b.t0) < 1e-3)?.size ?? 2);
   switch (b.kind) {
-    case 'HitPuff': return put('gore', front, 0.8 + 0.12 * power, way);
+    case 'HitPuff': {
+      const blood = put('gore', front, 0.8 + 0.12 * power, way);
+      if (blow) return blood;
+      const sparks = put('clash', front, 0.55 + 0.08 * power, null), both = new THREE.Group();
+      both.add(blood, sparks);
+      return both;
+    }
     case 'DirtPuff': return blow && !lying ? null : put('dirt', lying ? at.setY(u.standing + 0.08) : at, 1, null);
     case 'Strike': {
-      if (b.hit) return stout && !lying ? put('clash', front, 0.7, null) : null;
+      if (b.hit) return put('clash', front, stout && !lying ? 0.85 : 0.6, null);
       const met = wards(u);
       return met === null || met === 'sway' ? null : put('clash', at.addScaledVector(way, -(met === 'stand' ? 0.2 : 0.32) * u.tall), 1, null);
     }

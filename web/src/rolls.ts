@@ -2,26 +2,35 @@ import type { RollPop } from './anim/types';
 
 // Each rolled action, said over the model that took it: the result in a word and the dice as rolled (dropped ones faint),
 // fading by itself. From the server's own events (Web.Host); never takes a click. Display only.
+// The dice tumble, hang, then land on the faces the server rolled. A good result flashes; a bad one drops.
 const SHOWN_MS = 3600;
+const TUMBLE_MS = 90;
+const HANG_MS = 50;
 const PIPS: Record<number, number[]> = { 1: [4], 2: [2, 6], 3: [2, 4, 6], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 
-const die = (face: number): HTMLElement => {
-  const d = document.createElement('i'), on = PIPS[Math.abs(face)] ?? [];
-  d.className = `pip${face < 0 ? ' out' : ''}`;
+const paint = (d: HTMLElement, face: number): void => {
+  const on = PIPS[Math.abs(face)] ?? [];
   d.dataset.face = String(Math.abs(face));
-  for (let k = 0; k < 9; k++) { const p = document.createElement('b'); if (on.includes(k)) p.className = 'on'; d.append(p); }
+  d.className = `pip${face < 0 ? ' out' : ''}`;
+  for (let k = 0; k < d.children.length; k++) d.children[k]!.className = on.includes(k) ? 'on' : '';
+};
+
+const die = (face: number): HTMLElement => {
+  const d = document.createElement('i');
+  for (let k = 0; k < 9; k++) d.append(document.createElement('b'));
+  paint(d, face);
   return d;
 };
 
-interface Shown { el: HTMLElement; model: string | null }
+interface Shown { el: HTMLElement; model: string | null; roll: RollPop; dice: HTMLElement[]; timers: number[]; landed: boolean }
 
 export class Rolls {
   private readonly layer: HTMLElement;
   private readonly shown: Shown[] = [];
   private pending: { timer: number; roll: RollPop }[] = [];
 
-  /** head: where on the page a model's head is now (null: not on screen). */
-  constructor(private readonly head: (model: string) => { x: number; y: number } | null) {
+  /** head: where on the page a model's head is now (null: not on screen). sound: a cue when the dice land. lively: tumble unless the player wants less motion. */
+  constructor(private readonly head: (model: string) => { x: number; y: number } | null, private readonly sound: (cue: string) => void = () => {}, private readonly lively: () => boolean = () => true) {
     this.layer = document.createElement('div');
     this.layer.id = 'rolls';
     document.body.append(this.layer);
@@ -40,14 +49,15 @@ export class Rolls {
   /** True while a roll still waits for its animation. */
   get waiting(): boolean { return this.pending.length > 0; }
 
-  /** What still waits for its animation shows now (the animation was cut short). */
+  /** What still waits for its animation shows now (the animation was cut short). Dice already tumbling land at once. */
   flush(): void {
     for (const e of this.pending.splice(0)) { clearTimeout(e.timer); this.pop(e.roll); }
+    for (const s of this.shown) if (!s.landed) this.land(s);
   }
 
   reset(): void {
     for (const e of this.pending.splice(0)) clearTimeout(e.timer);
-    for (const s of this.shown.splice(0)) s.el.remove();
+    for (const s of this.shown.splice(0)) { for (const t of s.timers) clearTimeout(t); s.el.remove(); }
   }
 
   private pop(roll: RollPop): void {
@@ -56,12 +66,43 @@ export class Rolls {
     el.dataset.model = roll.model ?? '';
     const word = document.createElement('span');
     word.textContent = roll.word;
-    el.append(word, ...roll.faces.map(die));
+    const dice = roll.faces.map((face) => die(face));
+    el.append(word, ...dice);
     this.layer.append(el);
-    const entry = { el, model: roll.model };
+    const entry: Shown = { el, model: roll.model, roll, dice, timers: [], landed: false };
     this.shown.push(entry);
-    window.setTimeout(() => { el.remove(); const n = this.shown.indexOf(entry); if (n >= 0) this.shown.splice(n, 1); }, SHOWN_MS);
+    entry.timers.push(window.setTimeout(() => { el.remove(); const n = this.shown.indexOf(entry); if (n >= 0) this.shown.splice(n, 1); }, SHOWN_MS));
+    if (!this.lively() || roll.faces.length === 0) this.land(entry);
+    else this.tumble(entry);
     this.frame();
+  }
+
+  private tumble(s: Shown): void {
+    s.el.classList.add('tumbling');
+    const spin = (): void => {
+      if (s.landed) return;
+      s.dice.forEach((d, i) => paint(d, (s.roll.faces[i]! < 0 ? -1 : 1) * (1 + Math.floor(Math.random() * 6))));
+    };
+    spin();
+    const tick = window.setInterval(spin, 40);
+    s.timers.push(tick);
+    s.timers.push(window.setTimeout(() => {
+      clearInterval(tick);
+      s.el.classList.remove('tumbling');
+      s.el.classList.add('hanging');
+      s.timers.push(window.setTimeout(() => this.land(s), HANG_MS));
+    }, TUMBLE_MS));
+  }
+
+  private land(s: Shown): void {
+    if (s.landed) return;
+    s.landed = true;
+    for (const t of s.timers) { clearTimeout(t); clearInterval(t); }
+    s.dice.forEach((d, i) => paint(d, s.roll.faces[i]!));
+    s.el.classList.remove('tumbling', 'hanging');
+    s.el.classList.add('landed');
+    if (s.roll.tone === 'good') this.sound('Ring');
+    else if (s.roll.tone === 'bad') this.sound('Crack');
   }
 
   /** Every drawn frame: each stands over its model, the newest lowest; a warband's roll (no model) stands at the top. */
