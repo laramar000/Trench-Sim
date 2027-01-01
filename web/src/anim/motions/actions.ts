@@ -3,6 +3,7 @@ import { toward, type Motion } from '../motion';
 import { add, rest, type Pose } from '../pose';
 import { KEPT, freeSide, type Score } from '../clips/act';
 import type { Build } from '../clips/build';
+import { buries, hauls, nudges, nuzzles, scrapes } from '../clips/beast';
 import { during, gesture, lies, NEAR } from './gesture';
 
 // The ACTIONS a model takes on itself, a friend or the ground before it. (Spells and prayers: casting.ts.)
@@ -27,7 +28,7 @@ const HIDDEN: Score = [...HIDES.slice(0, -1), { at: 1, s: KEPT }];
 export const BITES = [0.27, 0.48, 0.69];
 /** On one knee, the spade driven in, levered and the earth thrown aside, three times. */
 export const digIn: Motion = gesture({
-  full: 0.7, land: 0.5, lead: 0.35, tail: 0.7, peak: 0.4, about: 'ground',
+  full: 0.7, land: 0.5, lead: 0.35, tail: 0.7, peak: 0.4, about: 'ground', beast: scrapes,
   score: [
     { at: 0, s: {} },
     { at: 0.13, s: { kneel: 0.9, hipQ: [6, 0, 0], chest: [10, 6, 0], head: [14, 0, 0], free: [0.15, -0.35, 0.45], main: [0.12, -0.72, 0.2], dir: [0.1, 1, 0.1], wide: 0.5 } },
@@ -49,7 +50,7 @@ function pat(p: Pose, build: Build, q: number, w: number): Pose {
 
 /** Down on a knee; the thing laid in the earth with care, covered and patted flat; the hand drawn slowly away. */
 export const setMine: Motion = gesture({
-  full: 0.7, land: 0.5, lead: 0.35, tail: 0.85, peak: 0.36, about: 'ground',
+  full: 0.7, land: 0.5, lead: 0.35, tail: 0.85, peak: 0.36, about: 'ground', beast: buries,
   score: [
     { at: 0, s: {} },
     { at: 0.14, s: { kneel: 0.7, hipQ: [5, 0, 0], chest: [10, 6, 0], head: [16, 8, 0], free: [0.12, -0.85, 0.08], main: [0.12, -0.72, 0.2], dir: [0.1, 1, 0.1] } },
@@ -106,7 +107,7 @@ const tendDown: Score = [
 ];
 /** A friend's wound: a dressing from the pouch, a step nearer (or down to it where it lies), and the hand at work. */
 export const tend: Motion = gesture({
-  full: 0.55, land: 0.5, lead: 0.28, tail: 0.95, peak: 0.32, about: 'other',
+  full: 0.55, land: 0.5, lead: 0.28, tail: 0.95, peak: 0.32, about: 'other', beast: (o) => (o && lies(o) ? nudges : nuzzles),
   score: (m, stage) => { const o = stage.unit(m.beat.other); return o && lies(o) ? tendDown : tendUp; },
   shake: (q) => [0, 0.55 * during(q, 0.38, 0.7)],
 });
@@ -142,7 +143,7 @@ export const work: Motion = gesture({
 /** Got hold of, heaved up against the chest, a lurch, and let down with all its weight. */
 export const LANDS = 0.56;
 export const barricade: Motion = gesture({
-  full: 0.7, land: 0.8, lead: 0.56, tail: 0.6, peak: LANDS, about: 'ground',
+  full: 0.7, land: 0.8, lead: 0.56, tail: 0.6, peak: LANDS, about: 'ground', beast: hauls,
   score: [
     { at: 0, s: {} },
     { at: 0.17, s: { kneel: 0.6, hipQ: [14, 0, 0], chest: [28, 0, 0], head: [0, 0, 0], free: [0.05, -0.75, 0.4], main: [0.12, -0.72, 0.2], dir: [0.1, 1, 0.1], wide: 0.3 } },

@@ -18,6 +18,8 @@ export interface Gesture {
   /** Its stances, and where on their clock the point is. */
   score: Score | ((m: Playing, stage: Stage, f: Frame) => Score); peak: number;
   about?: About;
+  /** What a beast does instead, with its muzzle and its paws (clips/beast.ts). */
+  beast?: Score | ((other: Unit | null) => Score);
   /** Its stances may change while it lasts (they are not kept from its beginning). */
   live?: boolean;
   /** `whole` runs from the update's arrival to the end (one who is not yet where it will be), not only while it lasts. */
@@ -48,7 +50,7 @@ const things = new WeakMap<Playing, { at: THREE.Vector3; way: { x: number; y: nu
 const scores = new WeakMap<Playing, Score>();
 
 export const gesture = (g: Gesture): Motion => {
-  const scoreOf = (m: Playing, stage: Stage | null, f: Frame): Score => { if (typeof g.score !== 'function') return g.score; if (g.live) return g.score(m, stage!, f); let s = scores.get(m); if (!s && stage) scores.set(m, s = g.score(m, stage, f)); return s ?? []; };
+  const scoreOf = (m: Playing, stage: Stage | null, f: Frame): Score => { const { beast } = g; if (beast && f.unit.rig?.mover.build.b.gait === 'fours') { if (typeof beast !== 'function') return beast; let s = scores.get(m); if (!s && stage) scores.set(m, s = beast(stage.unit(m.beat.other) ?? null)); return s ?? []; } if (typeof g.score !== 'function') return g.score; if (g.live) return g.score(m, stage!, f); let s = scores.get(m); if (!s && stage) scores.set(m, s = g.score(m, stage, f)); return s ?? []; };
   const made: Motion = {
     layer: 'act', times: { full: g.full, land: g.land, lead: g.lead, tail: g.tail },
     whole(f, m, stage) {
@@ -59,7 +61,7 @@ export const gesture = (g: Gesture): Motion => {
       if (!things.has(m)) {
         const o = stage.unit(m.beat.other), d = toward(f, stage, m.beat.other, null), s = step(f, stage, m.beat.other);
         things.set(m, g.about === 'ground' ? { at: V(f.x + dx * 0.42 * u.tall, u.standing + 0.1, f.y + dy * 0.42 * u.tall), way: { x: dx, y: dy }, far: 0 }
-          : g.about === 'other' && o && o !== u && d && s && d.far < NEAR ? { at: touchAt(o, f), way: s, far: body?.build.b.gait === 'fours' ? Math.max(-0.28 * u.tall, Math.min(0, d.far - body.build.R(J.HeadTop).z * u.copy.scale.x - 0.1 * u.tall)) : Math.max(0, Math.min(0.32 * u.tall, d.far - (lies(o) ? 0.62 : 0.58) * u.tall)) } : null);
+          : g.about === 'other' && o && o !== u && d && s && d.far < NEAR ? { at: touchAt(o, f), way: s, far: body?.build.b.gait === 'fours' ? Math.max((g.beast ? -0.42 : -0.28) * u.tall, Math.min(0, d.far - body.build.R(J.HeadTop).z * u.copy.scale.x - 0.1 * u.tall)) : Math.max(0, Math.min(0.32 * u.tall, d.far - (lies(o) ? 0.62 : 0.58) * u.tall)) } : null);
       }
       if (!body) { f.pitch += 0.12 * Math.sin(Math.PI * q); return; }
       if (body.floats || f.walk || f.turning) return;
@@ -78,9 +80,9 @@ export const gesture = (g: Gesture): Motion => {
       const at = thing ? thing.at.clone().applyMatrix4(f.unit.rig!.into()) : null;
       let p = perform(under, body.build, score, q, low(f), at);
       // A beast sees to another with its muzzle as much as with its paw.
-      if (body.build.b.gait === 'fours' && g.about === 'other' && thing) { const w = during(q, 0.2, 0.8, 0.14), o = rest(); o.chestQ.copy(turn(5 * w)); o.headQ.copy(turn((10 + 5 * Math.sin(q * 26)) * w, 9 * Math.sin(q * 13) * w, 7 * Math.sin(q * 13 + 0.8) * w)); p = add(p, o); }
-      if (g.shake) { const [b, h] = g.shake(q); p = tremble(p, body.build, f.t, b, h); }
-      return g.over ? g.over(p, body.build, q, f.t, m) : p;
+      if (body.build.b.gait === 'fours' && g.about === 'other' && thing && !g.beast) { const w = during(q, 0.2, 0.8, 0.14), o = rest(); o.chestQ.copy(turn(5 * w)); o.headQ.copy(turn((10 + 5 * Math.sin(q * 26)) * w, 9 * Math.sin(q * 13) * w, 7 * Math.sin(q * 13 + 0.8) * w)); p = add(p, o); }
+      if (g.shake && !(g.beast && body.build.b.gait === 'fours')) { const [b, h] = g.shake(q); p = tremble(p, body.build, f.t, b, h); }
+      return g.over && !(g.beast && body.build.b.gait === 'fours') ? g.over(p, body.build, q, f.t, m) : p;
     },
   };
   peaks.set(made, g.peak);

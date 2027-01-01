@@ -259,6 +259,13 @@ over those above. "Jump" is what `snap` gives.
 | Heavy: blow at one lying down | 6 | 7 | the great gun points at the body (`Frame.down`); it is drawn out sideways over it |
 | Heavy: climb | 7 | 7 | heavier pulls; one arm still does all of it |
 
+**The last sevens** (2027-01-01; sheets from two sides, `snap`, `audit` and `compare` only, never watched moving on a real screen). This
+table wins over those above.
+
+| Motion | Was | Now | What changed; what still holds it back |
+|---|---|---|---|
+| Beast: actions | 7 | **8** | scores of its own (`clips/beast.ts`), with muzzle, two paws and weight: it digs paw over paw, buries a mine, drags a barricade in its jaws, licks and nudges the one it tends, bows and bares its throat in prayer, bays an order. Jump 0.08" at most. Nothing is seen in its jaws; the Pit Locust moves all at once as it draws back from a friend |
+
 Nothing at all in phase 1: reload, spells as such, dash, retreat, climb, jump, dive, guarding a friend, hiding, mines, shaken
 or broken morale, victory and defeat, wounded standing.
 

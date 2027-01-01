@@ -2,6 +2,7 @@ import { clamp01, smooth } from '../maths';
 import type { Motion } from '../motion';
 import { gathering, roar, SENT, wielding } from '../clips/cast';
 import { freeSide, type Score } from '../clips/act';
+import { bays, bows, lays } from '../clips/beast';
 import { during, gesture } from './gesture';
 
 // Spells and prayers, how they fail, and what they do to the one they are laid on.
@@ -23,12 +24,12 @@ const prayer: Score = [
   { at: 1, s: {} },
 ];
 export const PRAYED = 0.53;
-export const pray: Motion = gesture({ full: 0.6, land: 0.75, lead: 0.45, tail: 0.65, peak: PRAYED, score: prayer });
+export const pray: Motion = gesture({ full: 0.6, land: 0.75, lead: 0.45, tail: 0.65, peak: PRAYED, score: prayer, beast: bows });
 
 /** An order, or a voice laid on another: breath drawn in, the arm flung up, and down along the way they are to go. */
 export const CALLED = 0.44;
 export const command: Motion = gesture({
-  full: 0.6, land: 0.62, lead: 0.36, tail: 0.75, peak: CALLED,
+  full: 0.6, land: 0.62, lead: 0.36, tail: 0.75, peak: CALLED, beast: bays,
   score: [
     { at: 0, s: {} },
     { at: 0.14, s: { hip: [0, -0.06, -0.03], hipQ: [3, 4, 0], chest: [10, 12, 0], head: [8, -6, 0], free: [0.05, -0.55, 0.3], main: [0.12, -0.55, 0.2], wide: 0.6 } },
@@ -42,7 +43,7 @@ export const command: Motion = gesture({
 /** Hands laid on a friend beside it; on one farther off, the hand held out to them. */
 export const BLESSING = 0.44;
 export const layHands: Motion = gesture({
-  full: 0.55, land: 0.7, lead: 0.36, tail: 0.85, peak: BLESSING, about: 'other',
+  full: 0.55, land: 0.7, lead: 0.36, tail: 0.85, peak: BLESSING, about: 'other', beast: lays,
   score: [
     { at: 0, s: {} },
     { at: 0.18, s: { kneel: 0.08, hipQ: [3, 0, 0], chest: [13, 0, 0], head: [22, 0, 0], free: [-0.35, -0.2, 0.34], main: [0.1, -0.64, 0.18], dir: [0.1, 1, 0.05], wide: 0.7 } },
@@ -54,7 +55,7 @@ export const layHands: Motion = gesture({
 
 /** A friend's weapon hallowed: the hand along it, the head bowed over it, and lifted from it. */
 export const sanctify: Motion = gesture({
-  full: 0.6, land: 0.6, lead: 0.36, tail: 0.85, peak: 0.4, about: 'other',
+  full: 0.6, land: 0.6, lead: 0.36, tail: 0.85, peak: 0.4, about: 'other', beast: lays,
   score: [
     { at: 0, s: {} },
     { at: 0.2, s: { kneel: 0.1, hip: [0, 0, 0.05], hipQ: [6, 0, 0], chest: [14, -6, 0], head: [16, 4, 0], free: [0, -0.05, 0.85], touch: 0.9, main: [0.12, -0.68, 0.15], dir: [0.1, 1, 0.05], wide: 0.4 } },

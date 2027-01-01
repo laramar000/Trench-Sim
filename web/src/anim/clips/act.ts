@@ -14,7 +14,7 @@ type Three = [number, number, number];
  *  the free hand and the one that holds the weapon reach, from the shoulder (outward, up, ahead, in arm's lengths; not said: they
  *  stay as they are). dir: which way what the main hand holds points. kneel: down on one knee (0..1). touch: how far the free hand
  *  goes to the thing it is about. wide: how far that elbow is held out. */
-export interface Stance { hip?: Three; hipQ?: Three; chest?: Three; head?: Three; free?: Three; main?: Three; dir?: Three; kneel?: number; touch?: number; wide?: number }
+export interface Stance { hip?: Three; hipQ?: Three; chest?: Three; head?: Three; free?: Three; main?: Three; /** A beast's other forepaw. */ paw?: Three; dir?: Three; kneel?: number; touch?: number; wide?: number }
 export type Score = { at: number; s: Stance }[];
 
 /** The hand that is free, or can be freed, for a gesture (null: both are held fast). */
@@ -25,7 +25,7 @@ export function freeSide(b: Carriage): Side | null {
 
 const ZERO: Three = [0, 0, 0];
 /** A value at a moment; one a stance does not give keeps, as it fades in or out, to the one beside it (w: how much of it there is). */
-function at<K extends 'free' | 'main' | 'dir' | 'hip' | 'hipQ' | 'chest' | 'head'>(score: Score, k: K, q: number): { v: Three; w: number } {
+function at<K extends 'free' | 'main' | 'paw' | 'dir' | 'hip' | 'hipQ' | 'chest' | 'head'>(score: Score, k: K, q: number): { v: Three; w: number } {
   let i = 1; while (i < score.length - 1 && q >= score[i].at) i++;
   const a = score[i - 1], b = score[i], p = smooth((q - a.at) / Math.max(b.at - a.at, 1e-6)), x = a.s[k], y = b.s[k], u = x ?? y ?? ZERO, v = y ?? x ?? ZERO;
   return { v: [0, 1, 2].map((n) => u[n] + (v[n] - u[n]) * p) as Three, w: (x ? 1 - p : 0) + (y ? p : 0) };
@@ -50,7 +50,7 @@ export const bends = (b: Carriage): number => (b.wheels ? 0 : b.gait ? 0.35 : b.
 export function perform(under: Pose, build: Build, score: Score, q: number, low: number, thing: THREE.Vector3 | null = null, wild = false): Pose {
   const { b, R, leg: L } = build, off = freeSide(b), lead = off === null ? aimSide(b) : across(off), o = out(off ?? across(lead)), e = rest(), all = b.wheels ? 0.22 : 1, t = clamp01(q);
   const angle = (k: 'hipQ' | 'chest' | 'head', lag: number, most: number) => { const { v, w } = at(score, k, clamp01(t + lag)), h = w * most; return turn(v[0] * h, v[1] * o * h, v[2] * o * h); };
-  const hip = at(score, 'hip', t), down = amount(score, 'kneel', t) * bends(b), fours = b.gait === 'fours';
+  const hip = at(score, 'hip', t), down = amount(score, 'kneel', t) * bends(b), fours = b.gait === 'fours', paws = fours && score.some((k) => k.s.paw);
   e.hip.set(hip.v[0] * o * hip.w, hip.v[1] * hip.w * (fours ? 0.6 : 1), hip.v[2] * hip.w).multiplyScalar(L * all * low); e.hip.y -= 0.47 * L * down * low;
   e.hipQ.copy(Q().slerp(angle('hipQ', LAG.hips, all * (fours ? 0.6 : 1)), low));
   e.chestQ.copy(angle('chest', LAG.chest, all * (fours ? 0.55 : 1))); e.headQ.copy(angle('head', LAG.head, all));
@@ -64,9 +64,10 @@ export function perform(under: Pose, build: Build, score: Score, q: number, low:
     const shoulder = R(side === 0 ? J.ShoulderL : J.ShoulderR).sub(build.chest).applyQuaternion(chestQ).add(chestAt), hand = R(side === 0 ? J.HandL : J.HandR);
     const to = reach ?? shoulder.clone().add(V(k[0] * out(side), k[1], k[2]).multiplyScalar(build.arm[side]));
     // A beast's foreleg reaches low and nearly straight, never into the ground: folded up like an arm, its elbow would stand over its back.
-    if (fours && !wild) { const d = to.clone().sub(shoulder), far = build.arm[side] * 0.9; d.y = Math.min(d.y, -0.62 * far); d.z = Math.max(d.z, 0.1 * far); to.copy(shoulder).add(d.setLength(far)); to.y = Math.max(to.y, hand.y); }
+    if (fours && !wild) { const d = to.clone().sub(shoulder), far = build.arm[side] * 0.9; d.y = Math.min(d.y, -0.62 * far); d.z = Math.max(d.z, paws ? 0 : 0.1 * far); to.copy(shoulder).add(d.setLength(far)); to.y = Math.max(to.y, hand.y); }
     return fours ? to.sub(hand) : to.sub(chestAt).applyQuaternion(back).add(build.chest).sub(hand);
   };
+  if (paws) { const other = at(score, 'paw', clamp01(t + LAG.free)); if (other.w > 0) made.hand[lead].p.lerp(put(lead, null, other.v), other.w); }
   const main = at(score, 'main', clamp01(t + LAG.main)), dir = at(score, 'dir', clamp01(t + LAG.main)), free = at(score, 'free', clamp01(t + LAG.free)), touch = thing ? amount(score, 'touch', clamp01(t + LAG.free)) : 0;
   if (main.w > 0 && !(b.guard && lead === 0) && !fours && !(b.shot === 'hip' && off !== null)) {
     made.hand[lead].p.lerp(put(lead, null, main.v), main.w);
