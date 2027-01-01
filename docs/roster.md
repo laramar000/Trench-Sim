@@ -17,7 +17,7 @@ the Goetic Powers open to every Court warband.
 
 | File | What it holds |
 |---|---|
-| `content/roster/keywords.json` | The fixed keyword vocabulary (1.0.2 pp. 52-57): id, kind (`effect` or `tag`), what value it takes, page |
+| `content/roster/keywords.json` | The fixed keyword vocabulary (rules 1.1; pages 4 and 52-57): id, kind (`effect` or `tag`), what value it takes, page |
 | `content/roster/catalogue.json` | Battlekit entries in the format below |
 | `content/roster/factions/*.json` | One faction list per file: models, armoury, variants |
 | `content/roster/practice-catalogue.json`, `practice-faction.json` | Invented practice data for the builder's own tests (`RosterBuilder.Practice()`) |
@@ -112,13 +112,13 @@ its own weapons only; no entry uses `heavyAsOneHanded` or `maxSameWeapon` now, b
 **Armoury item.** `kit` (a catalogue id), `cost`, `limit` (whole warband), `limitPerModel`, `only` (`[{ "keyword" }
 or { "model" }]`: any one of them qualifies), `stipulations` (`bayonetLug`, `needsBayonetLug`, `shieldCombo`,
 `headgear`, `consumable`), `from` (a faction id: the piece comes from that faction's armoury), `group` (a kit group id),
-`needsKit` (a catalogue id the model must also carry, e.g. a Trench Dog option needs `trench-dog`), `status`, `note`.
+`needsKit` (a catalogue id the model must also carry, e.g. a Trench Companion option needs `trench-dog`), `status`, `note`.
 An armoury lists a kit once, or once more for each `from`.
 
 **Kit group.** `id`, `name`, `limit` (pieces from the group in the whole warband), `limitPerModel`, `needsUpgrade` (an
 upgrade id the model must have bought to take any of them), `note`. Groups model "1 piece of Battlekit from the New
 Antioch Armoury" (Weapon Collections, Warbands p. 95; Corrupt Merchants p. 120), Envious Eyes (p. 156), Knight of the
-Rotten Cross (p. 128) and the Trench Dog's one Special Training (core p. 142). A variant may add its own groups.
+Rotten Cross (p. 128) and the Trench Companion's one Special Training (core p. 142; the kit group in the faction files is still named "Trench Dog training"). A variant may add its own groups.
 
 **Variant.** `id`, `name`, `removeModels`, `addModels`, `modelCosts` (`[{ "model", "cost" }]`), `removeArmoury`,
 `addArmoury` (an added item replaces the faction's item for the same kit and `from`), `kitGroups`, `budgetDucats` and `budgetGlory` (a
@@ -170,17 +170,18 @@ it does not check itself, and the totals in ducats and Glory. It checks:
 - Notes: unverified entries and kit, campaign-only kit, and each upgrade's `note` (conditions the validator cannot
   check, such as a limit that depends on the warband's total cost).
 
-Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glory"`), `max` 1, keyword MERCENARY, `kitAccess` `none` with their fixed kit in `startsWith` (armour left out: it is already in the profile), entered in each faction that may hire them (the Scripture Guardian in all six, buying its melee weapons). Not checked yet: special conditions written in notes.
+Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glory"`), `max` 1, keyword MERCENARY, entered in each faction that may hire them. Most have `kitAccess` `none` and their fixed kit in `startsWith` (armour left out: it is already in the profile). The Scripture Guardian is in all six lists with `kitAccess` `armoury`, and buys its melee weapons there. Not checked yet: special conditions written in notes.
 
 ## Later stages
 
 - Stage 3 (done): the builder screen, Build Your Own Roster on the main menu (docs/client.md). It shows the shipped
   factions, the chosen list's special rules and its budget (a variant's own budget when it has one). Raised sizes
   800, 900 and 1000 and a Glory toggle are on the builder (U243). A match holds both warbands to the host's shared limit.
-- Stage 4: the official data for the six factions. Not entered: Mercenaries (hired with Glory; the format has no
-  mercenary hiring yet). Gaps filled after 4b: the Trench Dog (1 Glory) with Loyal Hound and its Special Training
-  (+1 Glory each, only the trainings a faction may take); the Amalgam's six arms and the Fallen Saint's three; kit
-  from another faction's armoury, priced as in that armoury. Still a gap: rules marked "not checked by the builder".
+- Stage 4: the official data for the six factions, including the Mercenaries (Glory, `max` 1). Gaps filled after 4b:
+  the Trench Companion (`trench-dog`, 1 Glory) with Loyal Hound and its Special Training (+1 Glory each, only the
+  trainings a faction may take); the Fallen Saint's three arms; kit from another faction's armoury, priced as in that
+  armoury. The Amalgam no longer has arms: rules 1.1 give it only its Devouring Arsenal. Still a gap: rules marked
+  "not checked by the builder".
 - Stage 5a (done): `MatchReadiness.Check` turns a legal roster into the engine's warband (content format of
   `content/test-warbands.json`: Movement, round base, one ranged weapon's range, injury modifier and "/Melee", Armour
   from the model plus armour and shield, one Melee Weapon's injury modifier). **Refused by name:** a
@@ -223,8 +224,9 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
   `ActionKeywordTests`, `MatchReadinessTests.TheWeaponKeywordsTheEngineKnowsArePlayed`,
   `PreviewAgreementTests.ActionPreviewsAgreeWithActionKeywords`.
 - HEAVY limit (2026-10-31): the validator refuses more than one piece of HEAVY battlekit on a model (p. 55), or more
-  than `kitRules.arms.heavyAsOneHanded` for a many-armed model (the Amalgam: two). Tests:
-  `KitGapTests.AModelCanHaveOnlyOneHeavyPiece`, `KitGapTests.AnAmalgamMayHaveTwoHeavyPiecesButNotThree`.
+  than `kitRules.arms.heavyAsOneHanded` for a many-armed model. No shipped entry sets `heavyAsOneHanded` now; the
+  Fallen Saint is the model with `arms`. Tests: `KitGapTests.AModelCanHaveOnlyOneHeavyPiece`,
+  `KitGapTests.AnAmalgamCarriesOnlyItsArsenal`.
 - Roster rules stage R3, second weapons (done 2026-10-31, Jason: "do 1 2 and 3 all together"): a model brings up to
   two ranged and two melee weapons into a match (U100); a dual-purpose Pistol is also its second Melee Weapon when it
   has fewer than two (and, with no Melee Weapon, the Pistol it fights with comes first). A third weapon of a kind is
