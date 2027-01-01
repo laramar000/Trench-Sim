@@ -211,4 +211,29 @@ public class PauseBudgetTests
         game.Drop(Seat.Two);
         Assert.Equal(AbortReason.Disconnected, game[Seat.One].Aborted!.Reason);
     }
+
+    [Fact]
+    public void ALobbyWithNoPauseBudgetKeepsTheFullWindowAfterManyDisconnects()
+    {
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        var harness = new Harness(1, rejoinWindow: Window, time: time, pauseBudget: null);
+        var (one, two) = harness.Pair();
+        var token = two.Token!;
+        for (var i = 0; i < 4; i++)
+        {
+            harness.Lobby.Disconnect(two.Id);
+            one.Pump();
+            time.Advance(Minutes(4));
+            harness.Lobby.Tick();
+            two = harness.Connect();
+            two.Rejoin(one.Welcome!.Code, token);
+            token = two.Token ?? token;
+            one.Pump();
+            two.Pump();
+        }
+        harness.Lobby.Disconnect(two.Id);
+        one.Pump();
+        Assert.Equal(time.GetUtcNow() + Window, harness.Lobby.DeadlineOf(one.Welcome!.Code, Seat.Two));
+        Assert.Equal(MatchStatus.Paused, harness.Lobby.StatusOf(one.Welcome.Code));
+    }
 }
