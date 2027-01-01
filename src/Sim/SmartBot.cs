@@ -429,9 +429,29 @@ public sealed class SmartBot
         {
             yield break;
         }
+        foreach (var shot in Shots(state, model, profile, targets.Select(t => t.Model)).Take(10))
+        {
+            yield return shot;
+        }
+        foreach (var weapon in new[] { 0, 1, ModelProfile.GrenadeWeapon, ModelProfile.InfernoWeapon, ModelProfile.InfernoWeapon + 1, ModelProfile.InfernoWeapon + 2 })
+        {
+            if (profile.Has(AttackKind.Ranged, weapon) && !profile.Flames(weapon)
+                && RiteRules.Drive(state, model.Id, profile.Using(AttackKind.Ranged, weapon)) is { RangedWeaponBlast: > 0 } gun)
+            {
+                var within = (gun.RangedRange.Thousandths / 1000.0) + gun.RangedWeaponBlast;
+                foreach (var shot in BlastPoints(state, model.Id, weapon, gun.RangedWeaponBlast, [.. targets.Where(t => t.Gap <= within).Take(8).Select(t => t.Model.Position!.Value)]))
+                {
+                    yield return shot;
+                }
+            }
+        }
+    }
+
+    // Shoot ACTIONs at a model (the Flame Cannon's line is aimed where it stands), nearest targets first.
+    private IEnumerable<Command> Shots(MatchState state, ModelState model, ModelProfile profile, IEnumerable<ModelState> targets)
+    {
         var works = HuntForHeroes.Is(state.Setup) || ArmouredTrain.Is(state.Setup);
-        var shots = 0;
-        foreach (var (target, _) in targets)
+        foreach (var target in targets)
         {
             for (var weapon = 0; weapon <= ModelProfile.EmplacementWeapon; weapon++)
             {
@@ -443,10 +463,50 @@ public sealed class SmartBot
                 if (TurnSequence.Check(state, shot) is null)
                 {
                     yield return shot;
-                    if (++shots >= 10)
-                    {
-                        yield break;
-                    }
+                }
+            }
+        }
+    }
+
+    // A BLAST aimed at a point (U105): on an enemy, halfway between two that one blast could catch, and the radius off
+    // each. The few that catch the most of the enemy, never more of its own than that, and only what the rules accept;
+    // points that catch the same models are one choice.
+    private IEnumerable<Command> BlastPoints(MatchState state, ModelId shooter, int weapon, int radius, Point2[] enemies)
+    {
+        var reach = radius * 1000L;
+        var points = new List<Point2>(enemies);
+        for (var i = 0; i < enemies.Length; i++)
+        {
+            for (var j = i + 1; j < enemies.Length; j++)
+            {
+                if (Leg(enemies[i], enemies[j]) <= 2 * reach + 2000)
+                {
+                    points.Add(At((enemies[i].X.Thousandths + enemies[j].X.Thousandths) / 2, (enemies[i].Y.Thousandths + enemies[j].Y.Thousandths) / 2));
+                }
+            }
+        }
+        foreach (var at in enemies)
+        {
+            points.AddRange(Directions.Where((_, i) => i % 2 == 0).Select(d => At(at.X.Thousandths + reach * d.X / 1000, at.Y.Thousandths + reach * d.Y / 1000)));
+        }
+        var ranked = points.Distinct()
+            .Select(at => (At: at, Hit: TurnSequence.BlastHitsAt(state, shooter, at, weapon)))
+            .Select(p => (p.At, p.Hit, Enemies: p.Hit.Count(id => state.FindModel(id)!.Seat != _seat)))
+            .Where(p => p.Enemies > 0 && 2 * p.Enemies >= p.Hit.Count)
+            .OrderByDescending(p => 2 * p.Enemies - p.Hit.Count).ThenByDescending(p => p.Enemies)
+            .ThenBy(p => TurnSequence.CheckPoint(state, shooter, p.At, weapon).LongRange);
+        var offered = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var (at, hit, _) in ranked)
+        {
+            var caught = string.Join(',', hit.Select(id => id.Value));
+            var shot = new ShootPoint(_seat, shooter, at) { Weapon = weapon };
+            if (!offered.Contains(caught) && TurnSequence.Check(state, shot) is null)
+            {
+                offered.Add(caught);
+                yield return shot;
+                if (offered.Count == 3)
+                {
+                    yield break;
                 }
             }
         }
