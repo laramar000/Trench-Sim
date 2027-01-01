@@ -12,6 +12,8 @@ internal sealed class Faults : IWriteFaults
 {
     public WriteStep? FailAt { get; set; }
     public bool Permanent { get; set; }
+    // How many times FailAt fails when not permanent.
+    public int Times { get; set; } = 1;
     public WriteStep? CrashAt { get; set; }
 
     // Runs instead of failing: lets a test damage the file just written (before the folder flush).
@@ -29,7 +31,7 @@ internal sealed class Faults : IWriteFaults
         {
             throw new SimulatedCrash();
         }
-        if (step == FailAt && (Permanent || Failures == 0))
+        if (step == FailAt && (Permanent || Failures < Times))
         {
             Failures++;
             throw new IOException($"simulated failure before {step}");
@@ -115,8 +117,9 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(before, File.ReadAllBytes(store.RecordPath(body.MatchId)));
     }
 
-    // A transient failure (once) and a permanent one (every time), at each step: never reported as written, never a
-    // Completed record, and the next start records the match as Unrecorded.
+    // One attempt by the store (as recovery makes at start-up; the writer's retries are below). A failure once or every
+    // time, at each step: never reported as written, never a Completed record, and the next start records the match as
+    // Unrecorded.
     [Theory]
     [InlineData(WriteStep.CreateTemp, false)]
     [InlineData(WriteStep.Write, false)]
@@ -149,6 +152,150 @@ public sealed class PersistenceTests : IDisposable
         Assert.Equal(VerdictKind.Unrecorded, verdict.Kind);
         Assert.False(verdict.IsCompletedMatch);
         Assert.False(File.Exists(store2.MarkerPath(body.MatchId)));
+    }
+
+    // ---- Retries while the server runs (RecordWriter) ----
+
+    private static readonly TimeSpan[] NoWait = [TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero];
+
+    // Hands the writer a finished match with its marker and a journal on disk, and waits until it has dealt with it.
+    private async Task<RecordWriteOutcome?> WriteThroughWriter(RecordStore store, Faults faults, MatchRecordBody body, WriteStep? failAt)
+    {
+        await using var writer = new RecordWriter(store, _log.Add, NoWait);
+        writer.MatchStarted(MarkerFor(body));
+        Assert.True(await writer.DrainAsync(TimeSpan.FromSeconds(30)));
+        File.WriteAllText(store.JournalPath(body.MatchId), "a journal");
+        faults.FailAt = failAt;
+        writer.MatchClosed(body);
+        Assert.True(await writer.DrainAsync(TimeSpan.FromSeconds(30)));
+        return writer.Results.Count == 0 ? null : Assert.Single(writer.Results).Outcome;
+    }
+
+    private int Retries => _log.Count(l => l.Contains("trying again", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData(WriteStep.CreateTemp, 1)]
+    [InlineData(WriteStep.Write, 1)]
+    [InlineData(WriteStep.Flush, 1)]
+    [InlineData(WriteStep.Rename, 1)]
+    [InlineData(WriteStep.SyncDirectory, 1)]
+    [InlineData(WriteStep.Write, 3)]
+    [InlineData(WriteStep.SyncDirectory, 3)]
+    public async Task ATransientFailureIsTriedAgainAndTheRecordWrittenCompleted(WriteStep step, int times)
+    {
+        var body = TestRecords.Completed();
+        var faults = new Faults { Times = times };
+        var (key, store) = Open(faults);
+
+        Assert.Equal(RecordWriteOutcome.Written, await WriteThroughWriter(store, faults, body, step));
+        Assert.Equal(times, faults.Failures);
+        Assert.Equal(times, Retries);
+        Assert.Equal(VerdictKind.Completed, VerifyWith(key, store.RecordPath(body.MatchId)).Kind);
+        Assert.False(File.Exists(store.MarkerPath(body.MatchId)));
+        Assert.False(File.Exists(store.JournalPath(body.MatchId)));
+        Assert.Equal([body.MatchId + ".json"], Directory.EnumerateFiles(store.MatchesDirectory).Select(Path.GetFileName));
+    }
+
+    [Theory]
+    [InlineData(WriteStep.CreateTemp)]
+    [InlineData(WriteStep.Write)]
+    [InlineData(WriteStep.Flush)]
+    [InlineData(WriteStep.Rename)]
+    public async Task APermanentFailureIsGivenUpAfterTheRetriesAndRecoversAsUnrecorded(WriteStep step)
+    {
+        var body = TestRecords.Completed();
+        var faults = new Faults { Permanent = true };
+        var (key, store) = Open();
+        var broken = new RecordStore(Data, key, faults, _log.Add);
+        // The marker is written before the disk starts failing.
+        Assert.Equal(RecordWriteOutcome.Failed, await WriteThroughWriter(broken, faults, body, step));
+        Assert.Equal(1 + NoWait.Length, faults.Failures);
+        Assert.Equal(NoWait.Length, Retries);
+        Assert.False(File.Exists(store.RecordPath(body.MatchId)));
+        Assert.True(File.Exists(store.MarkerPath(body.MatchId)));
+        Assert.True(File.Exists(store.JournalPath(body.MatchId)));
+        Assert.DoesNotContain(_log, l => l.Contains("written and verified", StringComparison.Ordinal));
+
+        // The next start. The stand-in journal cannot be read, so the match is Unrecorded (RestartTests has the real one).
+        var report = new RecordStore(Data, key, null, _log.Add).Recover();
+        Assert.Equal([body.MatchId], report.Unrecorded);
+        Assert.Equal(VerdictKind.Unrecorded, VerifyWith(key, store.RecordPath(body.MatchId)).Kind);
+    }
+
+    // A record that does not read back as written, a crash, and a file already in its place are not tried again.
+    [Fact]
+    public async Task ARecordThatDoesNotVerifyIsNotTriedAgain()
+    {
+        var body = TestRecords.Completed();
+        var faults = new Faults();
+        var (_, store) = Open(faults);
+        var damaged = 0;
+        faults.Tamper = path =>
+        {
+            if (path == store.RecordPath(body.MatchId))
+            {
+                damaged++;
+                File.WriteAllText(path, "{\"damaged\":true}");
+            }
+        };
+        Assert.Equal(RecordWriteOutcome.Failed, await WriteThroughWriter(store, faults, body, null));
+        Assert.Equal((1, 0), (damaged, Retries));
+        Assert.True(File.Exists(store.MarkerPath(body.MatchId)));
+        Assert.True(File.Exists(store.JournalPath(body.MatchId)));
+    }
+
+    [Fact]
+    public async Task ACrashInTheMiddleOfAWriteIsNotTriedAgain()
+    {
+        var body = TestRecords.Completed();
+        var faults = new Faults();
+        var (_, store) = Open(faults);
+        await using var writer = new RecordWriter(store, _log.Add, NoWait);
+        writer.MatchStarted(MarkerFor(body));
+        Assert.True(await writer.DrainAsync(TimeSpan.FromSeconds(30)));
+        faults.CrashAt = WriteStep.Flush;
+        writer.MatchClosed(body);
+        Assert.True(await writer.DrainAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Empty(writer.Results);
+        Assert.Equal(0, Retries);
+        Assert.Single(_log, l => l.Contains(nameof(SimulatedCrash), StringComparison.Ordinal));
+        Assert.False(File.Exists(store.RecordPath(body.MatchId)));
+        Assert.True(File.Exists(store.MarkerPath(body.MatchId)));
+    }
+
+    [Fact]
+    public async Task AnotherRecordInTheWayIsNeitherOverwrittenNorTriedAgain()
+    {
+        var body = TestRecords.Completed();
+        var faults = new Faults();
+        var (_, store) = Open(faults);
+        File.WriteAllText(store.RecordPath(body.MatchId), "already here");
+        Assert.Equal(RecordWriteOutcome.Failed, await WriteThroughWriter(store, faults, body, null));
+        Assert.Equal("already here", File.ReadAllText(store.RecordPath(body.MatchId)));
+        Assert.Equal(0, Retries);
+        Assert.True(File.Exists(store.MarkerPath(body.MatchId)));
+    }
+
+    // The server's own writer, with its own delays.
+    [Fact]
+    public async Task TheRunningServerTriesARefusedRecordAgain()
+    {
+        var faults = new Faults();
+        using var data = ServerData.Open(Data, faults: faults, log: _log.Add);
+        var harness = new Harness(3, recorder: data.Writer);
+        var (one, two) = harness.Pair();
+        Assert.True(await data.Writer.DrainAsync(TimeSpan.FromSeconds(30)));
+        faults.FailAt = WriteStep.Rename;
+        Play.ToEnd(one, two, 3);
+        Assert.True(await data.Writer.DrainAsync(TimeSpan.FromSeconds(30)));
+
+        Assert.Equal(1, faults.Failures);
+        Assert.Equal(1, Retries);
+        Assert.Equal(RecordWriteOutcome.Written, Assert.Single(data.Writer.Results).Outcome);
+        Assert.Equal(VerdictKind.Completed, VerifyWith(data.Key, data.Store.RecordPath(one.Welcome!.MatchId)).Kind);
+        Assert.Empty(Directory.EnumerateFiles(data.Store.OpenDirectory));
+        Assert.Empty(Directory.EnumerateFiles(data.Store.LiveDirectory));
     }
 
     // A match left open by an older build (another rules version) is recorded as Unrecorded under its own engine; this

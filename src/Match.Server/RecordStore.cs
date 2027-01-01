@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -165,8 +166,8 @@ public enum RecordWriteOutcome
     // Durable, read back and verified as the kind that was written. Only now is the record reported as written.
     Written,
 
-    // Not written, or not verified on read-back. The open-match marker stays, so the next start records the match as
-    // Unrecorded.
+    // Not written, or not verified on read-back. The journal and the open-match marker stay: the next start writes the
+    // record from the journal, or without one records the match as Unrecorded.
     Failed,
 }
 
@@ -230,17 +231,44 @@ public sealed class RecordStore
     }
 
     // Signs and writes a record, reads it back and verifies it with the server's own key, and only then removes the
-    // journal and the marker. Fails closed: any problem leaves them for recovery and reports Failed.
-    public RecordWriteOutcome WriteRecord(MatchRecordBody body)
+    // journal and the marker. Fails closed: any problem leaves them for recovery and reports Failed. One attempt; the
+    // RecordWriter makes more while the server runs.
+    public RecordWriteOutcome WriteRecord(MatchRecordBody body) => TryWriteRecord(body, Sign(body), retryIn: null)!.Value;
+
+    internal byte[] Sign(MatchRecordBody body) => RecordFormat.Sign(body, _key.Key);
+
+    // One attempt at writing a signed record. With retryIn, null when the disk refused the write, which another attempt
+    // may get past; every other outcome is final. All attempts at one record pass the same signed bytes.
+    internal RecordWriteOutcome? TryWriteRecord(MatchRecordBody body, byte[] signed, TimeSpan? retryIn)
     {
         var path = RecordPath(body.MatchId);
         try
         {
-            DurableFile.Write(path, RecordFormat.Sign(body, _key.Key), _faults);
+            if (File.Exists(path))
+            {
+                if (!File.ReadAllBytes(path).AsSpan().SequenceEqual(signed))
+                {
+                    _log($"record {body.MatchId}: NOT written (another file has its name)");
+                    return RecordWriteOutcome.Failed;
+                }
+                // An earlier attempt renamed it into place and then could not flush the folder. Keep those bytes
+                // and flush the folder again, so a later failure cannot throw a matching record away.
+                _faults?.Before(WriteStep.SyncDirectory, path);
+                DurableFile.SyncDirectory(MatchesDirectory);
+            }
+            else
+            {
+                DurableFile.Write(path, signed, _faults);
+            }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            _log($"record {body.MatchId}: NOT written ({e.GetType().Name}); it will be recorded as Unrecorded at the next start");
+            if (retryIn is { } wait)
+            {
+                _log($"record {body.MatchId}: not written yet ({e.GetType().Name}); trying again in {wait.TotalSeconds.ToString(CultureInfo.InvariantCulture)} s");
+                return null;
+            }
+            _log($"record {body.MatchId}: NOT written ({e.GetType().Name}); it is left to the next start");
             return RecordWriteOutcome.Failed;
         }
         var expected = body.Result.Kind switch
