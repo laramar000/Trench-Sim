@@ -11,9 +11,9 @@ def amalgam():
     # sank into its hide; half a gun carriage's wheel stands out of its back; and it still carries their colours, torn, on a broken staff
     # (the seat colour, with the shroud over its left shoulder and the rags at its loins).
     global UV_ANGLE, RIG_SKIN, TEX_MOST
-    ct_begin(tex=512, body=30000, skin="4a4a3c", skind="24231f", skinl="68644e", skinh="8a8264", ochre="5c432a", ochrel="7c6442", mauve="4a323e", mauvel="6e525e", seam="2a0c10", bruise="42303a", bruised="20141a", raw="8a221c", rawd="430c0e", gum="7e262c", gumd="4a1218", guml="a84c48",
-             gut="7a3c48", gutd="4a1e2c", gutl="a06468", blood="6e0e0a", bloodd="280404", face="968c72", faced="544a3a", facel="b2a888", mud="282019", tooth="ac9870", toothd="7a5c34", toothl="d2c69e", helm="34382c", helmd="1a1d16", helml="545a44",
-             gun="33343a", gund="17181b", gunl="565860", brass="9a6e26", brassd="4e3412", brassl="e0b252", rustm="4a2c1f", rustmd="24140f", rustml="6c4530", wood="4c3420", woodd="2c1c10", woodl="6e5032", blade="8c8e90", bladed="4a4c50", bladel="d4d8da", gas="b8d83a", gasl="f0ffa0", gasd="4c6a14", soot="0a0908", boot="2a211a", bootd="120e0b", bootl="4c3e30", wrap="7a6c50", glass="101414")
+    ct_begin(tex=512, body=30000, skin="75605a", skind="3e2e2e", skinl="947e76", skinh="ab978d", ochre="765a4e", ochrel="95796a", mauve="6c575b", mauvel="8c767a", seam="3a1618", bruise="5a4346", bruised="32201f", raw="7c1816", rawd="3a080a", gum="66403e", gumd="3e2424", guml="866058",
+             gut="6e2a32", gutd="3c1018", gutl="925058", blood="640a08", bloodd="260304", face="a29288", faced="5c4a46", facel="bcaca0", mud="282019", tooth="ac9870", toothd="7a5c34", toothl="d2c69e", helm="593a28", helmd="2a1a12", helml="805636",
+             gun="6a3f25", gund="301c13", gunl="9a5e30", iron="2a2b30", irond="121316", ironl="50525a", brass="9a6e26", brassd="4e3412", brassl="e0b252", rustm="74401f", rustmd="381d10", rustml="9e5e2a", wood="4c3420", woodd="2c1c10", woodl="6e5032", blade="8c8e90", bladed="4a4c50", bladel="d4d8da", gas="b8d83a", gasl="f0ffa0", gasd="4c6a14", soot="0a0908", boot="2a211a", bootd="120e0b", bootl="4c3e30", wrap="7a6c50", glass="101414")
     UV_ANGLE = 82; TEX_MOST = {"Body": 1792, "Helmet": 768, "Weapon": 640, "Chest": 768, "Hip": 640, "Back": 1024, "Accent": 896, "Dead": 896}
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3; fast = bool(os.environ.get("FIG_FAST")); import random; rnd = random.Random(5); W = lambda a, b, c: _V((a, b, c))
     J = ct_joints((0.500, 0.020, 1.400), (0.800, -0.060, 1.020), (0.770, -0.360, 0.720), (0.270, 0.040, 0.760), (0.370, -0.130, 0.420), (0.390, -0.060, 0.120), (0, -0.240, 1.440), (0, -0.640, 1.700),
@@ -97,7 +97,7 @@ def amalgam():
     heads = []
     for hx_, hy_, hz_, look, crown, kind in HEADS:
         look = _V(look).normalized(); up = _V(crown); up = (up - look * up.dot(look)).normalized(); sd = up.cross(look).normalized(); c = _V((hx_, hy_, hz_)); bone = "chest" if abs(hx_) < 0.5 else ("upperarm.L" if hx_ > 0 else "upperarm.R")
-        if kind != "bare": c = CORE.on(c, 0.034)
+        if kind != "bare": c = CORE.on(c, 0.012)
         else: c = _V((hx_, hy_, hz_))
         F.ball(c, (0.074, 0.084, 0.092), bone, 0.02, tilt=(sd, look, up)).ball(c + look * 0.030 - up * 0.052, (0.050, 0.052, 0.048), bone, 0.02, tilt=(sd, look, up))
         F.cone(c - up * 0.07 - look * 0.02, CORE.on(c - up * 0.17, -0.03), 0.060, 0.090, bone, 0.05); heads.append((c, look, up, sd, bone, kind)); faces.append((c, look, up, kind))
@@ -107,7 +107,7 @@ def amalgam():
     # ---- what is torn open ----
     CUT = Field(); CUT.ball((0.0, -0.470, 0.985), (0.190, 0.230, 0.270), "x", 0.02).ball((0.02, -0.40, 0.80), (0.130, 0.200, 0.120), "x", 0.03)
     for c, look, up, sd in mouths: CUT.ball(c, (0.024, 0.040, 0.034), "x", 0.004, tilt=(sd, look, up))
-    CUT.cone(hp(0, 0, -0.30), hp(0, 0, 0.20), 0.134, 0.134, "x", 0.004)
+    CUT.cone(hp(0, 0, -0.30), hp(0, 0, 0.20), 0.140, 0.140, "x", 0.004)
     pits = []
     def cells(o, d, r, bones, turn=0.0, many=6):   # holes eaten in it, in clusters
         own = Field(); own.parts = [q for q in BARE_.parts if q[2] in bones]; c = own.cast(_V(o), _V(d), 0.0, 0.9); n = own.normal(c); a = n.orthogonal().normalized(); b = n.cross(a); a, b = a * math.cos(turn) + b * math.sin(turn), b * math.cos(turn) - a * math.sin(turn)
@@ -124,7 +124,7 @@ def amalgam():
         f = (p - hp(0, 0, 0)).dot(hf); rad = ((p - hp(0, 0, 0)) - hf * f).length
         if f > -0.145 and rad < 0.27:                                       # the gums
             if rad < 0.150: return C["soot"]
-            c = C["guml"] if s > 0.45 else (C["gum"] if s > -0.25 else C["gumd"]); return psx_lit(c.lerp(C["skin"], 0.75 * sstep((-0.075 - f + 0.02 * g) / 0.05)), n, max(ao, 0.65), metal=True, p=p)
+            c = C["guml"] if s > 0.45 else (C["gum"] if s > -0.25 else C["gumd"]); return psx_lit(c.lerp(C["skin"], 0.75 * sstep((-0.075 - f + 0.02 * g) / 0.05)), n, max(ao, 0.65), p=p)
         for c, look, up, sd in mouths:
             q = p - c
             if (q.dot(sd) / 0.024) ** 2 + (q.dot(up) / 0.034) ** 2 < 1.0 and -0.05 < q.dot(look) < 0.012: return C["bloodd"]
@@ -139,14 +139,16 @@ def amalgam():
                 if q.dot(up) < -0.05 and abs(_nz.noise(_V((p.x * 40, p.y * 40, p.z * 6)))) < 0.16: c2 = c2.lerp(C["blood"], 0.7)
                 if k > 0.35: return psx_lit(c2, n, max(ao, 0.65), p=p)
         tone = _nz.noise(p * 2.3 + _V((5, 2, 1))) + 0.08 * _nz.noise(p * 6)  # many men: many colours of dead skin
-        k_ = "ochre" if tone > 0.17 else ("mauve" if tone < -0.19 else "skin"); edge = min(abs(tone - 0.17), abs(tone + 0.19))
-        c = C[k_].lerp(C[k_ + "l"], 0.85 * sstep((s + 0.02) / 0.50)); c = c.lerp(C["skinh"], 0.70 * sstep((s - 0.55) / 0.4))
-        if edge < 0.030: c = c.lerp(C["seam"], 0.85 * sstep((0.030 - edge) / 0.016))      # and raw seams where one was joined to the next
+        edge = min(abs(tone - 0.17), abs(tone + 0.19)); lit = 0.85 * sstep((s + 0.02) / 0.50)
+        c = C["skin"].lerp(C["skinl"], lit)      # one hide runs into the next: hard-edged blotches read as camouflage
+        for k_, w_ in (("ochre", sstep((tone - 0.05) / 0.28)), ("mauve", sstep((-tone - 0.07) / 0.28))): c = c.lerp(C[k_].lerp(C[k_ + "l"], lit), w_)
+        c = c.lerp(C["skinh"], 0.70 * sstep((s - 0.55) / 0.4))
+        if edge < 0.020: c = c.lerp(C["seam"], 0.40 * sstep((0.020 - edge) / 0.016))      # and raw seams where one was joined to the next
         c = c.lerp(C["skind"], 0.60 * sstep((-0.10 - s) / 0.6))
-        if ao < 0.82: c = c.lerp(C["bruise"], min(0.85, (0.82 - ao) * 2.6))
-        if ao < 0.60: c = c.lerp(C["raw"].lerp(C["bruised"], 0.45), min(0.85, (0.60 - ao) * 2.8))
+        if ao < 0.82: c = c.lerp(C["bruise"], min(0.65, (0.82 - ao) * 1.8))
+        if ao < 0.60: c = c.lerp(C["raw"].lerp(C["bruised"], 0.55), min(0.65, (0.60 - ao) * 2.0))
         v = abs(_nz.noise(p * 7.0 + _V((1, 5, 9))))
-        if v < 0.028 and _nz.noise(p * 3.1) > -0.05: c = c.lerp(C["bruise"], 0.60)
+        if v < 0.028 and _nz.noise(p * 3.1) > -0.05: c = c.lerp(C["bruise"], 0.40 * sstep((0.028 - v) / 0.020))
         in_ = (p - BELLY); t = math.sqrt((in_.x / 0.27) ** 2 + (in_.z / 0.36) ** 2)
         if p.y < -0.05 and t < 1.35 + 0.25 * g:                              # its belly: raw round the tear, black-red within
             deep = float(CUT.at(_np.array([[p.x, p.y, p.z]]))[0]) < 0.012
@@ -162,9 +164,11 @@ def amalgam():
     for pts, bone, r in grubs: ct_tube(pts, [r, r * 1.05, r * 0.95, r * 0.6][:len(pts)], FG, bone, 6, 2)
 
     # ---- paints for what it swallowed ----
+    muzzles = []
     def metal(tone, blood=0.0, rust=0.30, wear=0.004):
         def f(p, n, ao, e):
             s = n.dot(PSX_LIGHT); g = _nz.noise(p * 22) + 0.4 * _nz.noise(p * 60)
+            if any((p - m).length < 1.9 * r_ and (p - m).dot(d_) > -1.4 * r_ for m, d_, r_ in muzzles): return psx_lit(C["ironl"] if s > 0.55 else (C["iron"] if s > -0.25 else C["irond"]), n, max(ao, 0.65), metal=True, p=p)
             if e < wear and g > -0.25: return psx_lit(C[tone + "l"], n, max(ao, 0.7), metal=True, p=p)
             c = C[tone + "l"] if s > 0.55 else (C[tone] if s > -0.25 else C[tone + "d"])
             if g > 0.5 - rust: c = c.lerp(C["rustml"] if s > 0.3 else C["rustm"], 0.62)
@@ -178,7 +182,7 @@ def amalgam():
     def barrel(a, b, r, m, bone, flare=1.25, seg=12, bands=()):   # a gun's barrel, bored
         L_ = (b - a).length; prof = [(0, r)]
         for t in bands: prof += [(L_ * t - 0.012, r), (L_ * t - 0.011, r * 1.22), (L_ * t + 0.011, r * 1.22), (L_ * t + 0.012, r)]
-        prof += [(L_ - r * 1.5, r), (L_ - r * 1.45, r * flare), (L_, r * flare), (L_ + 0.001, r * 0.70)]; ct_turned(a, b, prof, m, bone, seg, caps=(True, False)); d = (b - a).normalized(); ct_turned(b - d * r * 2.0, b + d * 0.001, [(0, r * 0.71), (r * 2.0, r * 0.71)], DARK, bone, seg, caps=(True, False))
+        muzzles.append((b, (b - a).normalized(), r * flare)); prof += [(L_ - r * 1.5, r), (L_ - r * 1.45, r * flare), (L_, r * flare), (L_ + 0.001, r * 0.70)]; ct_turned(a, b, prof, m, bone, seg, caps=(True, False)); d = (b - a).normalized(); ct_turned(b - d * r * 2.0, b + d * 0.001, [(0, r * 0.71), (r * 2.0, r * 0.71)], DARK, bone, seg, caps=(True, False))
 
     # ---- the mortar in its throat, and its teeth ----
     module("Helmet")
@@ -189,13 +193,15 @@ def amalgam():
             if f < -0.20: return (*(C["gasl"] if rad < 0.060 + 0.03 * g else C["gas"]), 1.0)
             if f < -0.135 + 0.03 * g: return (*C["gasd"], 1.0)
             return C["gund"]
-        s = n.dot(PSX_LIGHT); g = _nz.noise(p * 24); c = C["gunl"] if s > 0.5 or e < 0.004 else (C["gun"] if s > -0.2 else C["gund"]); return psx_lit(c.lerp(C["rustm"], 0.6) if g > 0.22 else c, n, max(ao, 0.65), metal=True, p=p)
-    ct_turned(hp(0, 0, -0.26), hp(0, 0, 0.1), [(0, 0.150), (0.225, 0.150), (0.226, 0.166), (0.290, 0.166), (0.300, 0.158), (0.300, 0.128), (0.285, 0.122), (0.040, 0.118), (0.038, 0.0)], ct_mat(mortar), "head", 26, caps=(True, False))
+        s = n.dot(PSX_LIGHT); g = _nz.noise(p * 24)
+        if f > 0.085: return psx_lit(C["ironl"] if s > 0.6 else (C["iron"] if s > -0.2 else C["irond"]), n, max(ao, 0.65), metal=True, p=p)     # the rim
+        c = C["gunl"] if s > 0.5 or e < 0.004 else (C["gun"] if s > -0.2 else C["gund"]); return psx_lit(c.lerp(C["rustm"], 0.6) if g > 0.22 else c, n, max(ao, 0.65), metal=True, p=p)
+    ct_turned(hp(0, 0, -0.26), hp(0, 0, 0.19), [(0, 0.150), (0.345, 0.150), (0.346, 0.188), (0.435, 0.188), (0.450, 0.176), (0.450, 0.108), (0.435, 0.100), (0.040, 0.100), (0.038, 0.0)], ct_mat(mortar), "head", 26, caps=(True, False))
     def tooth(p, n, ao, e):
         q = p - m1; k = (q - hf * q.dot(hf)).length; s = n.dot(PSX_LIGHT); c = (C["toothl"] if s > 0.1 else C["tooth"]).lerp(C["toothd"], sstep((k - 0.135) / 0.045)); return psx_lit(c, n, max(ao, 0.7), metal=True, p=p)
     TOOTH = ct_mat(tooth)
     for i in range(13):
-        a = 2 * math.pi * (i + 0.18 * math.sin(i * 3.1)) / 13; o = hx * math.cos(a) + hu * math.sin(a); L_ = 1.0 + 0.28 * math.sin(i * 2.3); ct_horn([hp(0, 0, -0.030) + o * 0.196, hp(0, 0, 0.040) + o * 0.184, hp(0, 0, 0.040 + 0.040 * L_) + o * 0.148, hp(0, 0, 0.040 + 0.046 * L_) + o * (0.148 - 0.052 * L_)], 0.030, TOOTH, "head", 7, 1, 3)
+        a = 2 * math.pi * (i + 0.18 * math.sin(i * 3.1)) / 13; o = hx * math.cos(a) + hu * math.sin(a); L_ = 1.0 + 0.28 * math.sin(i * 2.3); ct_horn([hp(0, 0, -0.030) + o * 0.214, hp(0, 0, 0.018) + o * 0.205, hp(0, 0, 0.018 + 0.030 * L_) + o * 0.178, hp(0, 0, 0.018 + 0.040 * L_) + o * (0.168 - 0.018 * L_)], 0.024, TOOTH, "head", 7, 1, 3)
 
     # ---- the belly's ribs and bowels ----
     module("Chest")
@@ -260,8 +266,9 @@ def amalgam():
     LENS = ct_mat(lens)
     def rubber(p, n, ao, e): s = n.dot(PSX_LIGHT); return psx_lit(C["bootl"] if s > 0.45 else (C["boot"] if s > -0.3 else C["bootd"]), n, max(ao, 0.6), metal=True, p=p)
     RUB = ct_mat(rubber)
-    for c, look, up, sd, bone, kind in heads:
-        if kind == "bare": continue
+    for i, (c, look, up, sd, bone, kind) in enumerate(heads):
+        if kind == "bare" or i in (2, 4): continue      # two of them have lost theirs
+        face_c = c; c = c - up * 0.018                  # pulled down into the hide
         def ring(z, w, l, dx=0.0, n=20, brim=0.0): return [c + up * (z + brim * abs(math.sin(q)) ** 1.5) + sd * (w * math.sin(q)) + look * (dx + l * math.cos(q)) for q in (2 * math.pi * i / n for i in range(n))]
         if kind == "bowl": rows = [ring(0.030, 0.090, 0.098), ring(0.016, 0.142, 0.158, 0.004, brim=-0.014), ring(0.024, 0.146, 0.162, 0.004, brim=-0.014), ring(0.046, 0.098, 0.106), ring(0.086, 0.088, 0.096), ring(0.118, 0.060, 0.066), ring(0.130, 0.024, 0.026)]
         elif kind == "mask": rows = [ring(-0.030, 0.094, 0.100, -0.010), ring(-0.026, 0.116, 0.124, -0.016), ring(-0.016, 0.116, 0.124, -0.016), ring(0.030, 0.096, 0.106), ring(0.080, 0.090, 0.100), ring(0.116, 0.064, 0.072), ring(0.130, 0.026, 0.030)]
@@ -269,6 +276,7 @@ def amalgam():
         ct_loft(rows, HELM, bone, sharp=40)
         if kind == "spike": ct_turned(c + up * 0.122, c + up * 0.240, [(0, 0.032), (0.012, 0.032), (0.014, 0.016), (0.030, 0.020), (0.044, 0.013), (0.118, 0.001)], BRASS, bone, 8); ct_block(c + look * 0.106 + up * 0.050, (0.050, 0.012, 0.044), BRASS, bone, (sd, look, up), 0.006)
         if kind == "mask":
+            c = face_c
             for x in (1, -1): b = c + look * 0.072 + sd * 0.038 * x - up * 0.012; ld = (look + sd * 0.35 * x).normalized(); ct_turned(b, b + ld * 0.026, [(0, 0.030), (0.020, 0.030), (0.026, 0.024)], RUB, bone, 10); ct_turned(b + ld * 0.020, b + ld * 0.030, [(0, 0.022), (0.008, 0.021), (0.010, 0.010)], LENS, bone, 10)
             ct_turned(c + look * 0.060 - up * 0.058, c + look * 0.118 - up * 0.072, [(0, 0.044), (0.030, 0.038), (0.058, 0.030)], RUB, bone, 10); ct_turned(c + look * 0.110 - up * 0.070, c + look * 0.170 - up * 0.086, [(0, 0.036), (0.008, 0.040), (0.050, 0.040), (0.058, 0.034)], IRON, bone, 12)
     # the feet it stands on: a boot, a bare one, a boot

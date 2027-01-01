@@ -441,7 +441,7 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
 - The Amalgam (2026-12-31, class E, 60 mm, about 54,000 triangles, drawn 2.3" to its staff's point, about 1.85" to its hump; approved 2026-12-31) is
   `figures_cult_amalgam.py`, on the owner's references, cues only: a giant grown out of many dead men and their arms, its belly open and its bowels out,
   men's arms hanging from it, gun barrels standing out of its back. Ours: no head but a siege mortar risen up its throat, teeth and gums closed round the
-  muzzle and gas alight in it; ribs for a second jaw; the men's helmets still on them where they sank in; the hide sewn of many skins; half a gun
+  muzzle (which stands out past them in a dark iron rim) and gas alight deep in it; ribs for a second jaw; helmets still on most of the men where they sank in; the hide sewn of many skins; half a gun
   carriage's wheel; their colours on a broken staff. The seat colour is that flag, the shroud over the left shoulder and the rags. Its Devouring Arsenal is
   part of it: the right arm is a sheaf of guns (`Weapon`), the left three fists with a blade in each. `grown` in `profile.ts`: it never lets go of them.
   Its belt of rounds rides a mixture of chest and gun arm (`"chest:0.4+lowerarm.R:0.6"`), so that it gives as the arm goes out.
