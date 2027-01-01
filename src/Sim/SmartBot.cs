@@ -212,10 +212,12 @@ public sealed class SmartBot
         var tried = new List<(Command, double?)>();
         // One that may set up ahead of its zone looks there too; the rules refuse what is too far.
         var profile = state.Setup.ProfileOf(model.Id)!;
-        var ahead = profile.ForwardPositions || profile.Traits.HasFlag(ModelTraits.Infiltrator) ? 6000 : 0;
+        // Hallucinogen Disguise (U244): anywhere at least 8" from every enemy, not only 6" ahead of the zone.
+        var disguised = profile.Gear.HasFlag(Gear.Disguised) && profile.Traits.HasFlag(ModelTraits.Infiltrator);
+        var ahead = disguised ? 0 : profile.ForwardPositions || profile.Traits.HasFlag(ModelTraits.Infiltrator) ? 6000 : 0;
         var field = state.Setup.Scenario.Battlefield;
-        long Low(Length edge) => Math.Max(0, edge.Thousandths - ahead) + radius;
-        long High(Length edge, Length table) => Math.Min(table.Thousandths, edge.Thousandths + ahead) - radius;
+        long Low(Length edge) => disguised ? radius : Math.Max(0, edge.Thousandths - ahead) + radius;
+        long High(Length edge, Length table) => disguised ? table.Thousandths - radius : Math.Min(table.Thousandths, edge.Thousandths + ahead) - radius;
         for (var i = 0; i < 200 && tried.Count < 36; i++)
         {
             var at = At(_random.NextInt64(Low(zone.Min.X), High(zone.Max.X, field.Width) + 1), _random.NextInt64(Low(zone.Min.Y), High(zone.Max.Y, field.Height) + 1));

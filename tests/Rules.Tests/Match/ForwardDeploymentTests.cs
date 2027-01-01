@@ -2,6 +2,7 @@ using Rules.Core;
 using Rules.Core.Commands;
 using Rules.Core.Geometry;
 using Rules.Core.State;
+using Sim;
 using static Rules.Tests.Geometry.Geo;
 using static Rules.Tests.Match.BoardPlay;
 
@@ -177,5 +178,16 @@ public class ForwardDeploymentTests
         PlacementResult Set(ModelProfile p) => Placement.CheckDeployment(field, body, [], "west", p, ["objective"], forwardAllowed: false, clearGap: L("8"), enemies: []);
         Assert.False(Set(Infiltrator).IsLegal);
         Assert.True(Set(Disguised).IsLegal);
+    }
+
+    [Fact]
+    [Trait("Rule", "U244: the computer opponent may set a disguised model further ahead than an ordinary INFILTRATOR")]
+    public void TheComputerMaySetADisguiseBeyondTheUsualInfiltratorReach()
+    {
+        var play = Ready(Disguised);
+        play.Do(new PlaceModel(Seat.One, A(2), P("3", "5")));
+        play.Do(new PlaceModel(Seat.Two, B(1), P("34", "18")));
+        var places = new SmartBot(Seat.One, 5).Propose(play.State).OfType<PlaceModel>().Where(p => p.Model == A(1)).ToList();
+        Assert.Contains(places, p => p.At.X.Thousandths > 12000 && TurnSequence.Check(play.State, p) is null);
     }
 }
