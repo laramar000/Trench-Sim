@@ -203,6 +203,18 @@ public sealed class PeerPageServerTests : IDisposable
     }
 
     [Fact]
+    public async Task APlayerHostedMatchHasNoPauseCap()
+    {
+        var time = new ManualTime(DateTimeOffset.UnixEpoch);
+        var server = NewServer(time: time);
+        await using var host = ClientSession.Attach(server.ConnectHost());
+        Assert.IsType<Welcome>(await host.CreateAsync("melee", Token));
+        Assert.True(Join(server));
+        server.DropGuest();
+        Assert.Equal(time.GetUtcNow() + PeerPageServer.RejoinWindow, server.Lobby.DeadlineOf(server.Code, Seat.Two));
+    }
+
+    [Fact]
     public void AKeptMatchThatIsDamagedOrNamedForAnotherIsRefused()
     {
         Assert.NotNull(NewServer().Restore(MatchIds.New(), "junk"u8.ToArray(), 1, 0));

@@ -58,6 +58,7 @@ public sealed class Lobby
     private readonly int _maxMatches;
     private readonly TimeProvider _time;
     private readonly TimeSpan _rejoinWindow;
+    private readonly TimeSpan? _pauseBudget;
     private readonly IMatchRecorder _recorder;
     private readonly RosterMatches? _rosters;
     private readonly Dictionary<string, MatchHost> _matches = new(StringComparer.Ordinal);
@@ -76,7 +77,8 @@ public sealed class Lobby
         IMatchRecorder? recorder = null,
         IReadOnlyDictionary<string, MapDefinition>? maps = null,
         Func<int>? newMapSeed = null,
-        RosterMatches? rosters = null)
+        RosterMatches? rosters = null,
+        TimeSpan? pauseBudget = null)
     {
         _scenarios = scenarios;
         _maps = maps ?? new Dictionary<string, MapDefinition>(StringComparer.Ordinal);
@@ -93,9 +95,14 @@ public sealed class Lobby
         _recorder = recorder ?? NullRecorder.Instance;
         _newMapSeed = newMapSeed ?? (() => RandomNumberGenerator.GetInt32(int.MaxValue));
         _rosters = rosters;
+        _pauseBudget = pauseBudget;
     }
 
     public static TimeSpan DefaultRejoinWindow { get; } = TimeSpan.FromMinutes(5);
+
+    // The hosted server's cap on the time one match spends paused: three default windows. A Lobby given none (the page's,
+    // player-hosted ones) has no cap.
+    public static TimeSpan DefaultPauseBudget { get; } = TimeSpan.FromMinutes(15);
 
     public TimeSpan RejoinWindow => _rejoinWindow;
 
@@ -192,7 +199,7 @@ public sealed class Lobby
     {
         lock (_gate)
         {
-            _matches.Add(saved.Header.Code, new MatchHost(saved, journal, _newDice(), _outbox, _recorder, _rejoinWindow, _time.GetUtcNow()));
+            _matches.Add(saved.Header.Code, new MatchHost(saved, journal, _newDice(), _outbox, _recorder, _rejoinWindow, _pauseBudget, _time.GetUtcNow()));
         }
     }
 
@@ -352,7 +359,7 @@ public sealed class Lobby
         }
         while (_matches.ContainsKey(code));
 
-        var host = new MatchHost(code, MatchIds.New(), create.Scenario, setup, _newDice(), _outbox, _recorder, _rejoinWindow, now)
+        var host = new MatchHost(code, MatchIds.New(), create.Scenario, setup, _newDice(), _outbox, _recorder, _rejoinWindow, _pauseBudget, now)
         {
             Map = mapId ?? (setup.Scenario is { } played ? _mapIdByHash.GetValueOrDefault(RecordFormat.MapHash(played)) : null),
         };

@@ -23,6 +23,10 @@ internal sealed class MatchHost
     private readonly Outbox _outbox;
     private readonly IMatchRecorder _recorder;
     private readonly TimeSpan _rejoinWindow;
+    // The most the match may spend paused, all disconnects added up; null for no cap. A restarted server counts afresh.
+    private readonly TimeSpan? _pauseBudget;
+    private TimeSpan _pausedBefore;
+    private DateTimeOffset? _pausedSince;
     private readonly SeatSlot[] _slots = [new(), new()];
     private readonly List<EventPublished> _log = [];
     private MatchSetup _setup;
@@ -45,6 +49,7 @@ internal sealed class MatchHost
         Outbox outbox,
         IMatchRecorder recorder,
         TimeSpan rejoinWindow,
+        TimeSpan? pauseBudget,
         DateTimeOffset createdAt)
     {
         Code = code;
@@ -56,12 +61,13 @@ internal sealed class MatchHost
         _outbox = outbox;
         _recorder = recorder;
         _rejoinWindow = rejoinWindow;
+        _pauseBudget = pauseBudget;
         Append(new MatchCreated(setup));
     }
 
     // A match that was in play when the server stopped, from its journal: paused, with both seats away and a full rejoin
     // window from now, so both players come back with their saved tokens as after any other lost connection.
-    public MatchHost(SavedMatch saved, MatchJournal? journal, IDiceSource dice, Outbox outbox, IMatchRecorder recorder, TimeSpan rejoinWindow, DateTimeOffset now)
+    public MatchHost(SavedMatch saved, MatchJournal? journal, IDiceSource dice, Outbox outbox, IMatchRecorder recorder, TimeSpan rejoinWindow, TimeSpan? pauseBudget, DateTimeOffset now)
     {
         Code = saved.Header.Code;
         MatchId = saved.Header.MatchId;
@@ -74,17 +80,20 @@ internal sealed class MatchHost
         _outbox = outbox;
         _recorder = recorder;
         _rejoinWindow = rejoinWindow;
+        _pauseBudget = pauseBudget;
         _journal = journal;
         _log.AddRange(saved.Log);
         _state = saved.State;
         _started = true;
         _lastLeftAt = now;
         Status = MatchStatus.Paused;
+        _pausedSince = now;
         foreach (var seat in saved.Seats.Values)
         {
             var slot = Slot(seat.Seat);
             slot.Taken = true;
-            slot.AwayDeadline = now + rejoinWindow;
+            slot.AwaySince = now;
+            slot.AwayDeadline = RejoinDeadline(now);
             slot.RestoreTokens(seat);
         }
         foreach (var answer in saved.Answers)
@@ -256,6 +265,8 @@ internal sealed class MatchHost
         if (Status == MatchStatus.Paused && _slots.All(s => s.AwayDeadline is null))
         {
             Status = MatchStatus.Playing;
+            _pausedBefore += now - _pausedSince!.Value;
+            _pausedSince = null;
         }
 
         _outbox.Send(connection, WelcomeFor(seat, token, replayFrom));
@@ -410,11 +421,33 @@ internal sealed class MatchHost
                 break;
             case MatchStatus.Playing or MatchStatus.Paused:
                 // The deadline is fixed now; only a successful rejoin clears it.
-                slot.AwayDeadline = now + _rejoinWindow;
+                _pausedSince ??= now;
+                slot.AwaySince = now;
+                slot.AwayDeadline = RejoinDeadline(now);
                 Status = MatchStatus.Paused;
-                Broadcast(new MatchPaused(seat, slot.AwayDeadline.Value));
+                if (slot.AwayDeadline > now)
+                {
+                    Broadcast(new MatchPaused(seat, slot.AwayDeadline.Value));
+                }
+                else
+                {
+                    // The pause budget is spent: there is nothing to wait for.
+                    Tick(now);
+                }
                 break;
         }
+    }
+
+    // When a seat away from now must be back: the rejoin window, or sooner if the pause budget runs out first.
+    private DateTimeOffset RejoinDeadline(DateTimeOffset now)
+    {
+        var wait = _rejoinWindow;
+        if (_pauseBudget is { } budget)
+        {
+            var left = budget - _pausedBefore - (now - _pausedSince!.Value);
+            wait = left < wait ? left : wait;
+        }
+        return now + wait;
     }
 
     // Aborts the match when the earliest rejoin deadline has passed.
@@ -424,7 +457,8 @@ internal sealed class MatchHost
         {
             return;
         }
-        var expired = AwaySeats().Where(s => Slot(s).AwayDeadline <= now).OrderBy(s => Slot(s).AwayDeadline).ToList();
+        // Two deadlines cut by the pause budget are equal: the seat that left first is named.
+        var expired = AwaySeats().Where(s => Slot(s).AwayDeadline <= now).OrderBy(s => Slot(s).AwayDeadline).ThenBy(s => Slot(s).AwaySince).ToList();
         if (expired.Count > 0)
         {
             Abort(AbortReason.RejoinExpired, expired[0], now);
@@ -665,6 +699,8 @@ internal sealed class MatchHost
         public long NextSeq { get; private set; } = 1;
         public ServerMessage? LastAnswer { get; private set; }
         public DateTimeOffset? AwayDeadline { get; set; }
+        // When the seat last left; only read while AwayDeadline is set.
+        public DateTimeOffset AwaySince { get; set; }
         public Dictionary<string, (string Fingerprint, ServerMessage Result)> Answers { get; } = new(StringComparer.Ordinal);
 
         public void Remember(string commandId, string fingerprint, ServerMessage result)

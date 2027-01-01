@@ -52,6 +52,10 @@ public sealed class MatchServerOptions
     // open for a read-only rejoin. Zero aborts at once on a disconnect, as M5 did.
     public TimeSpan RejoinWindow { get; init; } = Lobby.DefaultRejoinWindow;
 
+    // The most one match may spend paused, all disconnects added up (null: no cap). A rejoin window is cut to what is
+    // left of it; with none left the match is aborted with RejoinExpired.
+    public TimeSpan? PauseBudget { get; init; } = Lobby.DefaultPauseBudget;
+
     public TimeProvider Time { get; init; } = TimeProvider.System;
 
     // How often rejoin deadlines are checked.
@@ -107,7 +111,8 @@ public sealed class MatchServer : IAsyncDisposable
             rejoinWindow: options.RejoinWindow,
             recorder: (IMatchRecorder?)data?.Writer ?? NullRecorder.Instance,
             maps: options.Maps ?? ScenarioCatalog.Maps,
-            rosters: options.Rosters ?? RosterMatches.FromContent(options.Maps ?? ScenarioCatalog.Maps, options.Log));
+            rosters: options.Rosters ?? RosterMatches.FromContent(options.Maps ?? ScenarioCatalog.Maps, options.Log),
+            pauseBudget: options.PauseBudget);
         foreach (var saved in data?.Recovery.Restorable ?? [])
         {
             Lobby.Restore(saved, data!.Store.ReopenJournal(saved));

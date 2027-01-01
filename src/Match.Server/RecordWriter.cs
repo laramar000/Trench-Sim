@@ -30,22 +30,29 @@ public sealed class NullRecorder : IMatchRecorder
 }
 
 // Writes markers and records one at a time, in the order they were reported, on its own task. A marker is therefore
-// always durable before its match's record is written.
+// always durable before its match's record is written. A record the disk refuses is tried again after each of the
+// retry delays before it is given up.
 public sealed class RecordWriter : IMatchRecorder, IAsyncDisposable
 {
     private readonly RecordStore _store;
     private readonly Action<string> _log;
-    private readonly Channel<Func<RecordWriteOutcome?>> _work = Channel.CreateUnbounded<Func<RecordWriteOutcome?>>(
+    private readonly IReadOnlyList<TimeSpan> _retryDelays;
+    private readonly Channel<Func<Task>> _work = Channel.CreateUnbounded<Func<Task>>(
         new UnboundedChannelOptions { SingleReader = true });
     private readonly Task _running;
     private readonly List<(string MatchId, RecordKind Kind, RecordWriteOutcome Outcome)> _results = [];
 
-    public RecordWriter(RecordStore store, Action<string>? log = null)
+    public RecordWriter(RecordStore store, Action<string>? log = null, IReadOnlyList<TimeSpan>? retryDelays = null)
     {
         _store = store;
         _log = log ?? (_ => { });
+        _retryDelays = retryDelays ?? DefaultRetryDelays;
         _running = Task.Run(RunAsync);
     }
+
+    // Short: the other markers and records wait behind a record being tried again.
+    public static IReadOnlyList<TimeSpan> DefaultRetryDelays { get; } =
+        [TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2)];
 
     public RecordStore Store => _store;
 
@@ -72,20 +79,33 @@ public sealed class RecordWriter : IMatchRecorder, IAsyncDisposable
             // Without a marker a crash would leave no trace of the match; say so. The record is still attempted.
             _log($"marker {match.MatchId}: NOT written ({e.GetType().Name})");
         }
-        return null;
+        return Task.CompletedTask;
     });
 
-    public void MatchClosed(MatchRecordBody record) => _work.Writer.TryWrite(() =>
+    public void MatchClosed(MatchRecordBody record) => _work.Writer.TryWrite(async () =>
     {
-        var outcome = _store.WriteRecord(record);
+        var outcome = await WriteAsync(record);
         lock (_results)
         {
             _results.Add((record.MatchId, record.Result.Kind, outcome));
         }
-        return outcome;
     });
 
     MatchJournal? IMatchRecorder.StartJournal(JournalHeader header, JournalEntry first) => _store.StartJournal(header, first);
+
+    private async Task<RecordWriteOutcome> WriteAsync(MatchRecordBody record)
+    {
+        var signed = _store.Sign(record);
+        foreach (var delay in _retryDelays)
+        {
+            if (_store.TryWriteRecord(record, signed, delay) is { } outcome)
+            {
+                return outcome;
+            }
+            await Task.Delay(delay);
+        }
+        return _store.TryWriteRecord(record, signed, retryIn: null)!.Value;
+    }
 
     // Waits until everything reported so far has been written, or the time runs out. Returns true if it all was.
     public async Task<bool> DrainAsync(TimeSpan timeout)
@@ -94,7 +114,7 @@ public sealed class RecordWriter : IMatchRecorder, IAsyncDisposable
         if (!_work.Writer.TryWrite(() =>
             {
                 done.TrySetResult();
-                return null;
+                return Task.CompletedTask;
             }))
         {
             return _running.IsCompleted;
@@ -117,7 +137,7 @@ public sealed class RecordWriter : IMatchRecorder, IAsyncDisposable
         {
             try
             {
-                item();
+                await item();
             }
             catch (Exception e) when (e is not OutOfMemoryException)
             {

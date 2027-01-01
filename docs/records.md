@@ -82,7 +82,9 @@ The key's mode is read from the open file, so it is the mode of what is read. Th
 3. reads it back and verifies it with the server's own key;
 4. only then deletes the journal and the marker, and reports it written.
 
-If any step fails there is no retry while the server runs. The journal and the marker stay, the failure is logged, and the record is never reported as `Completed`. On the next start they are settled (below).
+If the disk refuses the write (step 2: an I/O or access error), the writer tries again after 0.1, 0.5 and 2 seconds. Every attempt writes the same signed bytes. If an earlier one got as far as the rename and could not flush the folder, the matching file is kept and only the folder is flushed again. A record that does not read back as written (step 3), or another file already under the record's name, is not retried. Other markers and records wait while a record is retried.
+
+If it still fails, the journal and the marker stay, the failure is logged, and the record is never reported as `Completed`. The running server does not try it again; on the next start they are settled (below).
 
 **The journal.** From the moment the second player joins, every step of a match is appended to its journal and flushed to disk *before* anything in it is sent to a player. So a restarted server knows everything a player has seen: no die that was shown is ever rolled again. New dice are used only for rolls nobody has seen.
 - One line per step, `<first 16 hex digits of the JSON's SHA-256> <JSON>`. The first line is the header: format and version, `matchId`, `code`, `createdAt`, `scenario`, `map`, `warbands`, `contentFingerprint` and `engine`. Each later line may hold `events` (with their hashes), the `answer` to the command that made them, the `seats` whose tokens changed, and `closed` (the result, on the same line as the last events). A line counts whole or not at all.

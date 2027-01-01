@@ -505,6 +505,18 @@ public sealed class RestartTests : IAsyncLifetime
         AssertNothingOpen(Data);
     }
 
+    // The server's pause cap also holds for a restored match, whose count starts again with the server.
+    [Fact]
+    public async Task ARestoredMatchIsUnderThePauseCap()
+    {
+        var server = await Start(window: TimeSpan.FromMinutes(20));
+        var (_, _, welcome) = await Pair(server);
+        await Stop(server);
+        server = await Start(window: TimeSpan.FromMinutes(20));
+        Assert.Equal(Time.GetUtcNow() + Lobby.DefaultPauseBudget, server.Lobby.DeadlineOf(welcome.Code, Seat.One));
+        Assert.Equal(Time.GetUtcNow() + Lobby.DefaultPauseBudget, server.Lobby.DeadlineOf(welcome.Code, Seat.Two));
+    }
+
     // A roster match comes back with its own setup, map and names, though the rosters themselves are not kept.
     [Fact]
     public async Task ARosterMatchComesBackWithItsNames()

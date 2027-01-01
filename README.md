@@ -47,7 +47,7 @@ dotnet run --project src/Match.Cli -- --server ws://127.0.0.1:5080/match join <c
 
 The first client prints the match code for the second. Type `help` for commands, or add `--bot <seed>` to let the simulator's bot play a seat.
 
-Server options: `--address`, `--port`, `--join-timeout <seconds>`, `--rejoin-window <seconds>` (300 by default; 0 aborts a match at once when a player drops), `--data <folder>` (records and the signing key, `~/.trench-sim/server` by default) and `--new-signing-key`. On first start the server prints its signing key id and public key.
+Server options: `--address`, `--port`, `--join-timeout <seconds>`, `--rejoin-window <seconds>` (300 by default; 0 aborts a match at once when a player drops; one match spends at most 15 minutes paused in all), `--data <folder>` (records and the signing key, `~/.trench-sim/server` by default) and `--new-signing-key`. On first start the server prints its signing key id and public key.
 
 If a client loses its connection, rejoin with the seat saved in `~/.trench-sim/sessions/`:
 
