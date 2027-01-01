@@ -12,9 +12,9 @@ import numpy as _np
 
 def bloated_lord():
     global UV_ANGLE, HIPS, RIG_SKIN, TEX_MOST, ACCENT_LIFT
-    ct_begin(tex=512, body=60000, skin="8c885e", skind="4c4830", skinl="a8a274", sore="a03a40", sored="561420", pus="e0961c", pusl="ffd860", pusd="8a4a0c", meat="8e2024", meatd="38080e",
-             verd="3f7362", verdd="1e3f37", verdl="69a48f", bronze="7c4826", bronzed="33200f", gold="946a26", goldd="4a3012", goldl="cf9c42", grub="f2e2bc", grubd="c08a5a", leather="4a2f1f", leatherd="24160e", leatherl="775034",
-             horn="6e4a2a", hornd="33200f", hornl="d8b878", bone="d2c39c", boned="86704a", bonel="f2e8c8", robe="54445a", robed="30263a", robel="7e6a7c", glow="ffb02c", glowl="fff0a0", mud="2e261c")
+    ct_begin(tex=512, body=60000, skin="565b36", skind="262b1a", skinl="767a4a", sore="5a2a1e", sored="341a18", pus="5e341c", pusl="86602c", pusd="32180c", meat="4a1a14", meatd="220a08",
+             verd="3e5646", verdd="22322a", verdl="506c5a", bronze="4c381a", bronzed="1e1408", gold="5e481c", goldd="2a1e0a", goldl="927838", grub="9c8862", grubd="604630", leather="34261a", leatherd="1a120a", leatherl="4e3a28",
+             horn="6a5020", hornd="30220c", hornl="a4863e", bone="a89a70", boned="5e4e2c", bonel="bea660", robe="22241c", robed="11120d", robel="323428", glow="b87824", glowl="d8ac54", mud="2e261c")
     ACCENT_LIFT = lambda p: 0.72
     UV_ANGLE = 70; TEX_MOST = {"Body": 2048, "Helmet": 768, "Chest": 1024, "Pauldrons": 640, "Hip": 640, "Robe": 1280, "Accent": 1024}
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3; sn_, cs, rad_, pi = math.sin, math.cos, math.radians, math.pi; nz = _nz.noise
@@ -27,18 +27,27 @@ def bloated_lord():
         s = n.dot(PSX_LIGHT); g = nz(p * 8) + 0.35 * nz(p * 26)
         if e < 0.015: return psx_lit(C["goldl"] if s > 0.3 else (C["gold"] if s > -0.2 else C["goldd"]), n, max(ao, 0.8), metal=True, p=p)
         if e < 0.022 or ao < 0.35: return psx_lit(C["bronzed"], n, 1, p=p)
-        if g > 0.20: return psx_lit(C["bronze"], n, ao, metal=True, p=p)
-        return psx_lit(C["verdl"] if s > 0.55 or g < -0.40 else (C["verd"] if s > -0.30 else C["verdd"]), n, max(ao, 0.6), p=p)
+        c = C["goldl"] if s > 0.35 else (C["gold"] if s > -0.3 else C["goldd"])
+        if abs(nz(p * 24 + _V((2, 5, 1)))) < 0.075: c = c.lerp(C["bronzed"], 0.75)   # the chasing: dark scrolls cut into it
+        if g < -0.55: c = c.lerp(C["verd"], 0.7)
+        return psx_lit(c, n, max(ao, 0.6), metal=True, p=p)
     VERD = ct_mat(verd_)
     def gold_(p, n, ao, e):
         s = n.dot(PSX_LIGHT); g = nz(p * 18); c = C["goldl"] if s > 0.35 else (C["gold"] if s > -0.3 else C["goldd"])
-        return psx_lit(c.lerp(C["verd"], 0.6) if g < -0.40 else c, n, max(ao, 0.6), metal=True, p=p)
+        if abs(nz(p * 26 + _V((7, 1, 3)))) < 0.07: c = c.lerp(C["bronzed"], 0.6)
+        return psx_lit(c.lerp(C["verd"], 0.6) if g < -0.55 else c, n, max(ao, 0.6), metal=True, p=p)
     GOLD = ct_mat(gold_)
     STRAP = ct_mat(lambda p, n, ao, e: psx_lit(C["leatherl"] if e < 0.012 else (C["leather"] if nz(p * 18) < 0.35 else C["leatherd"]), n, max(ao, 0.6), p=p))
     def pus_(p, n, ao, e):
-        s = n.dot(PSX_LIGHT); return psx_lit(C["pusl"] if s > 0.72 else (C["pus"] if s > -0.45 else C["pusd"]), n, 1, metal=True, p=p)
+        s = n.dot(PSX_LIGHT); return psx_lit(C["pusl"] if s > 0.72 else (C["pus"] if s > -0.20 else C["pusd"]), n, 1, p=p)
     PUS = ct_mat(pus_)
-    GRUB = ct_mat(lambda p, n, ao, e: psx_lit(C["grub"] if n.dot(PSX_LIGHT) > -0.1 else C["grubd"], n, max(ao, 0.8), p=p))
+    heads = []   # (each grub's head end, set where they are laid)
+    def grub_(p, n, ao, e):
+        c = C["grub"] if n.dot(PSX_LIGHT) > -0.1 else C["grubd"]; d = min(((p - h).length for h in heads), default=1.0)
+        if d < 0.040: c = C["hornd"].lerp(C["grubd"], 0.25)
+        elif (d / 0.034) % 1.0 < 0.30: c = c.lerp(C["meat"], 0.55)   # the rings between its segments
+        return psx_lit(c, n, max(ao, 0.7), p=p)
+    GRUB = ct_mat(grub_)
 
     # ================ the flesh ================
     F = Field(); b = F.ball
@@ -88,9 +97,9 @@ def bloated_lord():
             t = (p - c).length / r
             if t < 1.04:
                 q = (p - c).dot(cn) / r   # (-1 at the bottom of the pit)
-                if q < -0.66: g_ = nz(p * 15 + _V((3, 3, 0))); return (*(C["pusl"] if g_ > 0.30 else C["pus"]), 1.0) if g_ > -0.05 else psx_lit(C["pus"].lerp(C["pusd"], 0.45), n, 1, metal=True, p=p)   # (it shines from under a skin)
+                if q < -0.66: g_ = nz(p * 15 + _V((3, 3, 0))); return psx_lit(C["pusl"] if g_ > 0.45 else (C["pus"] if g_ > -0.05 else C["pus"].lerp(C["pusd"], 0.55)), n, 1, p=p)
                 if q < -0.50: return psx_lit(C["pusd"], n, 1, p=p)
-                return psx_lit(C["meat"] if q > -0.28 else C["meatd"], n, 1, metal=True, p=p)
+                return psx_lit(C["meat"] if q > -0.28 else C["meatd"], n, 1, p=p)
             if t < 1.30: return psx_lit(C["sore"], n, 1, p=p)
             if t < 1.48 + 0.2 * nz(p * 20): return psx_lit(C["skin"].lerp(C["sore"], 0.45), n, max(ao, 0.7), p=p)
         for q, r in boils:
@@ -98,11 +107,14 @@ def bloated_lord():
             if t < 1.08 and n.dot((p - q).normalized()) > 0.6: return psx_lit(C["pusl"] if n.dot(_V((-0.25, -0.45, 0.85)).normalized()) > 0.75 else C["pus"], n, 1, p=p)
             if t < 1.6: return psx_lit(C["sore"].lerp(C["skin"], 0.2), n, 1, p=p)
         c = C["skin"].lerp(C["skinl"], 0.8 * sstep((s - 0.15) * 1.8)).lerp(C["skind"], 0.65 * sstep((0.05 - s) * 1.6))
+        fist = p.x > 0.5 and p.z < 1.25
+        if fist: ao = max(ao, 0.75)
         if ao < 0.62: c = c.lerp(C["sored"].lerp(C["skind"], 0.4), min(0.9, (0.62 - ao) * 3.0))
         else:
             m_ = nz(p * 3.0 + _V((4, 4, 1))) + 0.15 * nz(p * 19); c = c.lerp(C["sored"], 0.30 * sstep((m_ - 0.05) * 2.2)).lerp(C["skinl"], 0.25 * sstep((-m_ - 0.1) * 2.5))   # soft bruises: hard-edged ones read as camouflage
         w = el.lerp(wr, 0.55); low = (p - w).length
-        if p.x > 0.5 and p.z < 1.45: c = c.lerp(C["sored"], min(0.55, (1.45 - p.z) * 1.3))   # the swollen arm darkens to its hand
+        if ao >= 0.62: c = c.lerp(C["skind"], 0.45 * sstep((nz(p * 8.5 + _V((9, 2, 6))) - 0.12) * 3.0))
+        if p.x > 0.5 and p.z < 1.45: c = c.lerp(C["sored"], min(0.18, (1.45 - p.z) * 0.6))   # the swollen arm darkens a little to its hand
         if p.z < 0.3: c = c.lerp(C["mud"], 0.45)
         return psx_lit(c, n, max(ao, 0.7), p=p)
     HIDE = ct_mat(hide); module("Body"); step = 0.0125 if not os.environ.get("FIG_FAST") else 0.018
@@ -129,7 +141,7 @@ def bloated_lord():
             c = _V((x * (TW + 0.012), hy, TB.z + z)) + dv * w_ * 0.55
             for k in (1, -1): ct_studs([(c + dv.cross(Z) * k * 0.012, dv.cross(Z) * k)], GOLD, "chest", 0.026)
     for pts, r in ((((-0.115, 0.02), (-0.05, -0.02), (0.02, -0.075), (0.085, -0.095)), 0.040), (((0.100, 0.075), (0.055, 0.03), (0.055, -0.03), (0.115, -0.05)), 0.036), (((-0.06, 0.145), (0.0, 0.115), (0.045, 0.145)), 0.031), (((-0.120, -0.115), (-0.05, -0.128), (0.02, -0.140)), 0.036)):   # the grubs
-        L = len(pts); ct_tube([_V((x, -0.360 - 0.03 * sn_(pi * i / (L - 1)), TB.z + z)) for i, (x, z) in enumerate(pts)], [r * (0.55 + 0.5 * sn_(pi * (i + 0.6) / L)) for i in range(L)], GRUB, "chest", 8, 5, bumps=lambda j, q: 0.90 + 0.14 * (j % 2))
+        L = len(pts); heads.append(_V((pts[0][0], -0.360, TB.z + pts[0][1]))); ct_tube([_V((x, -0.360 - 0.03 * sn_(pi * i / (L - 1)), TB.z + z)) for i, (x, z) in enumerate(pts)], [r * (0.55 + 0.5 * sn_(pi * (i + 0.6) / L)) for i in range(L)], GRUB, "chest", 8, 5, bumps=lambda j, q: 0.90 + 0.14 * (j % 2))
     # what runs over the sill and down his belly, and off the comb
     for x, z1, r in ((-0.075, 1.150, 0.020), (0.020, 1.070, 0.024), (0.085, 1.185, 0.017)):
         yy = min(yf) - 0.050; ct_tube([_V((x, yy + 0.03, TB.z - TH + 0.012)), _V((x, yy - 0.014, TB.z - TH - 0.03)), _V((x, yy - 0.006, (TB.z - TH + z1) / 2)), _V((x, yy + 0.002, z1 + 0.03)), _V((x, yy + 0.002, z1))], [r * 0.9, r, r * 0.65, r * 1.05, r * 0.3], PUS, "chest", 7, 3)
@@ -185,7 +197,7 @@ def bloated_lord():
     DC = _V((-0.600, 0.330, 1.020)); hook = _V((-0.590, 0.322, 1.265)); R_ = 0.185   # the dish, on a bracket from the girdle, under the longest string of rot
     root = gird(rad_(-133), 1.160, 0.015); ct_tube([root, root.lerp(hook, 0.55) + Z * 0.055, hook + Z * 0.02, hook + _V((-0.02, 0.012, -0.012))], [0.028, 0.025, 0.021, 0.014], VERD, "pelvis", 7, 4)
     ct_turned(DC + Z * 0.035, DC - Z, [(-0.004, R_ - 0.016), (-0.010, R_ + 0.004), (0.004, R_ + 0.010), (0.045, R_ * 0.86), (0.085, R_ * 0.50), (0.098, 0.030), (0.120, 0.022), (0.128, 0.004)], VERD, "pelvis", 22, caps=(False, True)); ct_bead([DC + _V((cs(q) * R_, sn_(q) * R_, 0.040)) for q in (2 * pi * i / 22 for i in range(22))], 0.0165, GOLD, "pelvis")
-    broth = lambda p, n, ao, e: (*(C["pusl"] if nz(p * 13 + _V((2, 0, 0))) > 0.14 else C["pus"]), 1.0)
+    broth = lambda p, n, ao, e: psx_lit(C["pus"] if nz(p * 13 + _V((2, 0, 0))) > 0.14 else C["pusd"], n, 1, p=p)
     ct_turned(DC + Z * 0.026, DC + Z * 2, [(-0.02, R_ - 0.02), (0, R_ - 0.012), (0.005, R_ * 0.5)], ct_mat(broth), "pelvis", 20)
     for i in range(3): q = rad_(100 + 120 * i); ct_chain([DC + _V((cs(q) * R_, sn_(q) * R_, 0.045)), hook - Z * 0.005], 0.0115, CH, "pelvis")
 
