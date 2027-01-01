@@ -135,6 +135,15 @@ try {
       check('the log shows the new events with dice', (await page.evaluate(() => document.querySelectorAll('#log .die').length)) > 0);
     } else check('a unit is ready to activate', false, v.status);
   }
+  const unknown = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const unknownProblems = [];
+  unknown.on('pageerror', e => unknownProblems.push(e.message));
+  await unknown.goto(`http://localhost:${port}/?scenario=no-such-scenario`);
+  let unknownReady = true;
+  try { await unknown.waitForFunction(() => document.getElementById('status').classList.contains('done'), null, { timeout: 120000 }); } catch { unknownReady = false; }
+  const home = unknownReady && (await unknown.locator('#menu [data-screen="home"]').count()) === 1 && !(await unknown.evaluate(() => document.body.classList.contains('playing')));
+  check('an unknown scenario name opens the first screen', home && unknownProblems.length === 0, unknownReady ? unknownProblems.join(' | ') : await unknown.textContent('#status'));
+  await unknown.close();
   const real = problems.filter(p => !/GPU stall|ReadPixels|vite/i.test(p));
   check('no script or shader errors', real.length === 0, real.slice(0, 3).join(' | '));
   await browser.close();

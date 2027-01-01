@@ -7,7 +7,7 @@ import { Rolls } from './rolls';
 import { Ui } from './ui';
 import { Chrome } from './chrome';
 import { Sounds } from './sound';
-import { loadHost, parseView, type Host } from './host';
+import { loadHost, menuInfo, parseView, type Host } from './host';
 import { expectedLoad, showLoad, watchDownloads } from './load';
 import type { PlayView } from './types';
 import { describeTerrain } from './terrain';
@@ -475,7 +475,9 @@ async function main(): Promise<void> {
   if (params.has('scenario')) {
     await boardReady;
     const problem = await begin(last);
-    if (problem) throw new Error(problem);
+    // An unknown name is not a match: show the first screen instead of leaving the page on the loading cover.
+    if (problem && !menuInfo(host).scenarios.some((s) => s.id === last.scenario)) menu.show('home');
+    else if (problem) throw new Error(problem);
   } else {
     await boardReady;
     menu.show('home');
