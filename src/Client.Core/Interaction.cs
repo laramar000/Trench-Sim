@@ -798,7 +798,9 @@ public sealed class Interaction
             if (legal.OfType<EndActivation>().FirstOrDefault() is { } end)
             {
                 items.Add(Chosen is null
-                    ? _state.Commanded is not null
+                    ? _state.Commanded is { Claws: true }
+                        ? new(BarKind.EndActivation, "End fight", "The Abyssal Claws' fight ends; the activation it interrupted goes on.", Command: end)
+                    : _state.Commanded is not null
                         ? new(BarKind.EndActivation, "End command", "The Chain Fiend's command ends; its master's activation goes on.", Command: end)
                         : new(BarKind.EndActivation, "End activation", "Finish this model's activation; then the next activation begins.", Command: end)
                     : new(BarKind.EndActivation, "Take no action", "Activate this unit and end its activation at once, without acting.", Command: end));
@@ -829,7 +831,7 @@ public sealed class Interaction
         UseRite { Rite: Rites.WindAmulet } => "Wind Amulet",
         UseRite { Rite: Rites.HoldFire } => "Hold Your Fire!",
         UseRite { Rite: Rites.SelfSacrifice } => "Feed the wound",
-        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", _ => "Overcharge" },
+        UseRite { Rite: Rites.Overdrive } u => RiteRules.Harder(_state, _state.FindModel(u.Model)!) switch { WeaponKeywords.FullAuto => "Full Auto", WeaponKeywords.Excruciates => "Excruciate", WeaponKeywords.Bombards => "Bombard", _ => "Overcharge" },
         UseRite u => GearWords.RiteButton(u.Rite)?.Label ?? "Holy Diesel Engine",
         ShootPoint => "Cloud of Gas",
         Shoot s => RiteRules.WordName(_state.Setup!.ProfileOf(s.Attacker)!.Rites),
@@ -853,6 +855,7 @@ public sealed class Interaction
         {
             WeaponKeywords.FullAuto => "Its shot has 5 attacks, +1 INJURY DICE, RISKY and RELOAD.",
             WeaponKeywords.Excruciates => "Its shot has 2 attacks and RELOAD.",
+            WeaponKeywords.Bombards => "Its shot has BLAST 3\" and SCATTER instead of AUTOMATIC 3.",
             _ => "Its shot has BLAST 3\" and RELOAD, and puts 1 Blood Marker on this model.",
         },
         ShootPoint => "Its Shoot ACTION, no Success Roll: an Injury Roll for every other model within its Range, friend or foe, seen or not.",

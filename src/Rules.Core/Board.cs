@@ -450,12 +450,13 @@ internal static class Board
         var profile = state.Setup!.ProfileOf(model.Id)!;
         var body = BodyFor(state, model, at);
         var placed = Placement.CheckDeployment(scenario.Battlefield, body, AllBodies(state, model.Id), state.SeatFor(seat).ZoneId, profile, DeployClearOf(state, seat),
-            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup));
+            forwardAllowed: !Scenarios.RelicHunt.Is(state.Setup) && !Scenarios.ArmouredTrain.Is(state.Setup), clearGap: DeployClearGap(state), bunkers: Scenarios.DontBreathe.Is(state.Setup),
+            enemies: OnTable(state).Where(m => m.Seat != seat).Select(m => BodyOf(state, m)!));
         if (placed.Reason == PlacementRefusal.OutsideZone && GearRules.Outflanks(state, model, at))
         {
             placed = PlacementResult.Legal;
         }
-        return placed.Reason is null && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
+        return placed.Reason is null && !Placement.Disguised(profile) && PerkRules.Watched(state, seat, scenario.Battlefield, body) is { } watched ? watched : placed;
     }
 
     // Rules 1.1 (U143): Time Slip redeploys the model within 6" of where it stands (centre to centre), set up as any model
@@ -964,7 +965,7 @@ internal static class Board
         {
             return Refuse(ReasonCode.SpellNotReady, spellWhy, Spells.Ref);
         }
-        var profile = owned.Using(AttackKind.Ranged, weapon);
+        var profile = RiteRules.Drive(state, attacker.Id, owned.Using(AttackKind.Ranged, weapon));
         // Rules 1.1 (U160): the Flame Cannon is aimed at a point too: the point gives the line's direction.
         var flame = owned.Flames(weapon);
         // Rules 1.1 (U213): a Cloud of Gas is around its own model.

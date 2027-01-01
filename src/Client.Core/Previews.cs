@@ -244,7 +244,8 @@ public static class Previews
         var profile = state.Setup.ProfileOf(id)!;
         var body = TurnSequence.SetUpBody(state, model, at);
         var result = Placement.CheckDeployment(scenario.Battlefield, body, Bodies(state, except: id), zone, profile, Rules.Core.Scenarios.ScenarioDeployment.ClearOf(state, seat),
-            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup));
+            forwardAllowed: !Rules.Core.Scenarios.RelicHunt.Is(state.Setup) && !Rules.Core.Scenarios.ArmouredTrain.Is(state.Setup), clearGap: Rules.Core.Scenarios.ScenarioDeployment.Gap(state), bunkers: Rules.Core.Scenarios.DontBreathe.Is(state.Setup),
+            enemies: OnTable(state).Where(m => m.Seat != seat).Select(m => BodyOf(state, m)!));
         // Rules 1.1 (U230): Flanking may set up at the battlefield's edge.
         return result.IsLegal || profile.Gear.HasFlag(Gear.Flanks) && TurnSequence.Check(state, new PlaceModel(seat, id, at)) is null ? null : new(ReasonCode.PlacementIllegal, result.Text, result.RuleRef);
     }
@@ -1255,7 +1256,7 @@ public static class Previews
     {
         ArgumentNullException.ThrowIfNull(state);
         return state.Setup?.ProfileOf(model) is { } profile
-            ? [.. new[] { 0, 1 }.Where(w => profile.Has(AttackKind.Ranged, w) && (profile.Using(AttackKind.Ranged, w).RangedWeaponBlast > 0 || profile.Flames(w)))]
+            ? [.. new[] { 0, 1 }.Where(w => profile.Has(AttackKind.Ranged, w) && (RiteRules.Drive(state, model, profile.Using(AttackKind.Ranged, w)).RangedWeaponBlast > 0 || profile.Flames(w)))]
             : [];
     }
 
@@ -1267,7 +1268,7 @@ public static class Previews
     {
         ArgumentNullException.ThrowIfNull(state);
         var command = new ShootPoint(seat, model, at) { Weapon = weapon };
-        var profile = state.Setup?.ProfileOf(model) is { } owned && owned.Has(AttackKind.Ranged, weapon) ? owned.Using(AttackKind.Ranged, weapon) : null;
+        var profile = state.Setup?.ProfileOf(model) is { } owned && owned.Has(AttackKind.Ranged, weapon) ? RiteRules.Drive(state, model, owned.Using(AttackKind.Ranged, weapon)) : null;
         var blast = profile?.RangedWeaponBlast ?? 0;
         var facts = new List<string> { $"Aimed at {TablePoint.Of(at)}." };
         var refusal = Opening(state) ?? TurnSequence.Check(state, command);

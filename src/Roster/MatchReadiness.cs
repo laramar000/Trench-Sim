@@ -507,8 +507,8 @@ public static class MatchReadiness
     // DICE, a Melee Characteristic set to a number (Kavass: +0 instead of -1), +1 DICE to the Dash roll, Counter-Charge,
     // and a base that changes for one entry (a Trench Pilgrim with Zealot Strength has a 32 mm base).
     private sealed record PlayedUpgrade(int RangedDice = 0, int MeleeDice = 0, int? MeleeTo = null, bool Dash = false, bool CounterCharge = false, string? BaseFor = null, bool Mehteran = false, int Cleave = 0, bool Hunts = false, string? Element = null,
-        // Rules 1.1 (U200): Rules.Core Perks, a Movement or base it sets, INFECTION on its Melee Attacks, or a part not played.
-        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Unplayed = null, string? Rite = null);
+        // Rules 1.1 (U200): Rules.Core Perks, a Movement or base it sets, or INFECTION on its Melee Attacks.
+        string[]? Perks = null, int? Movement = null, int MoreMovement = 0, int BaseMm = 0, bool Infects = false, string? Rite = null);
 
     private static readonly Dictionary<string, PlayedUpgrade> PlayedUpgrades = new(StringComparer.Ordinal)
     {
@@ -580,7 +580,7 @@ public static class MatchReadiness
         ["tapeworm-throng"] = new(Perks: ["Throng"]),
         ["infested-carcass"] = new(Infects: true),
         ["maddening-buzzing"] = new(Perks: ["Buzzing"]),
-        ["bombardment-horde"] = new(RangedDice: 1, MeleeTo: 0, Unplayed: "swapping AUTOMATIC for BLAST and SCATTER"),
+        [BombardmentHorde] = new(RangedDice: 1, MeleeTo: 0, Rite: "Overdrive"),
         ["berserker"] = new(Perks: ["NeverBleeds"]),
         ["wrath-of-god"] = new(Perks: ["NeverBleeds"], BaseMm: 32),
         ["chewa"] = new(Perks: ["Chewa"]),
@@ -593,6 +593,7 @@ public static class MatchReadiness
         ["secrets-of-the-homunculus"] = new(Perks: ["Homunculist"]),
         ["secret-paths"] = new(Perks: ["SecretPaths"]),
         ["flanking"] = new(Perks: ["Flanks"]),
+        ["hallucinogen-disguise"] = new(Perks: ["Disguised"]),
         ["elemental-resistance"] = new(Perks: ["FireProofed", "GasProofed"]),
         ["regenerative-tissue"] = new(),
         ["terrifying-appearance"] = new(),
@@ -704,6 +705,7 @@ public static class MatchReadiness
         ["machine-armour"] = ["Steadfast", "HeavyTread"],
         ["tank-palanquin"] = ["Steadfast", "HeavyTread"],
         ["winged-plate"] = ["Steadfast", "Flying"],
+        [AbyssalClawsKit] = ["ClawsStrike"],
         ["carrion-wing-harness"] = ["Flying"],
         ["alchemist-armour"] = ["FireProofed", "GasProofed"],
         ["engineer-body-armour"] = ["ShrapnelProofed"],
@@ -946,10 +948,6 @@ public static class MatchReadiness
                     baseMm = Math.Max(baseMm, played.BaseMm);
                     companion |= upgrade.Id == KnightCompanion;
                     extraArm |= upgrade.Id == AdditionalArm;
-                    if (played.Unplayed is { } rest)
-                    {
-                        without.Add($"{who}: {upgrade.Name} {rest}");
-                    }
                     if (played.BaseFor == entry.Id)
                     {
                         baseMm = ZealotBaseMm;
@@ -1032,13 +1030,9 @@ public static class MatchReadiness
                         break;
                     case KitCategory.Melee when blades.Count < 2:
                         blades.Add(piece);
-                        // Rules 1.1 (U158): Abyssal Claws as its first Melee Weapon play their rule, except after a free strike.
+                        // Rules 1.1 (U158): Abyssal Claws as its first Melee Weapon play their rule.
                         var claws = piece.Id == AbyssalClawsKit && blades.Count == 1;
                         Without(who, piece, without, ruleToo: !claws && !OwnRules.ContainsKey(piece.Id));
-                        if (claws)
-                        {
-                            without.Add($"{who}: Abyssal Claws' move after a free strike (p. {piece.Rule?.Page})");
-                        }
                         break;
                     case KitCategory.Ranged when piece.RangeInches is > MaxRangeInches:
                         refused.Add($"{who}: {piece.Name} (its range is beyond what the engine allows)");
@@ -1283,7 +1277,7 @@ public static class MatchReadiness
                 RangedWeaponInjuryDice = Dice(ranged?.InjuryDice ?? 0, who, $"{ranged?.Name}'s INJURY DICE", without),
                 MeleeWeaponDice = Dice(melee?.Dice ?? 0, who, $"{melee?.Name}'s DICE", without),
                 MeleeWeaponInjuryDice = Dice(melee?.InjuryDice ?? 0, who, $"{melee?.Name}'s INJURY DICE", without),
-                RangedWeaponKeywords = ranged is null ? [] : WithAmmunition(Played(ranged), ammoFirst),
+                RangedWeaponKeywords = ranged is null ? [] : [.. WithAmmunition(Played(ranged), ammoFirst), .. ranged.Id == DevouringArsenal && model.Upgrades.Contains(BombardmentHorde) ? ["Bombards"] : Array.Empty<string>()],
                 MeleeWeaponKeywords = melee is null ? [] : infects ? [.. Played(melee).Append("Infection").Distinct()] : Played(melee),
                 MeleeWeaponCleave = melee is null ? 0 : Math.Max(upgradeCleave, Cleave(melee, who, without)),
                 RangedWeaponBlast = ranged is null ? 0 : BlastOf(ranged, who, without),
@@ -1550,6 +1544,9 @@ public static class MatchReadiness
     private const string TemporalAssassinAbility = "Temporal Assassin";
     private const string MasteryOfTheElements = "Mastery of the Elements";
     private const string ElementalChangeAbility = "Elemental Change ACTION";
+    // U245: the upgrade lets the Arsenal swap AUTOMATIC (3) for BLAST 3" and SCATTER.
+    private const string BombardmentHorde = "bombardment-horde";
+    private const string DevouringArsenal = "devouring-arsenal";
     private const string AbyssalClawsKit = "abyssal-claws";
     private const string AbsorbAbility = "Absorb";
     private const string BodyguardAbility = "Bodyguard";

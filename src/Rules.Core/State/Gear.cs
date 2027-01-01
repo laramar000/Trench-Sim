@@ -83,6 +83,12 @@ public enum Gear : long
 
     // Where a Down friend it drags is left (Rites.Drag).
     Drags = 1L << 29,
+
+    // Hallucinogen Disguise (U244): an INFILTRATOR set up anywhere at least 8" from every enemy model.
+    Disguised = 1L << 30,
+
+    // Abyssal Claws after a free strike too (U246); a setup made before that rule was played has no such flag.
+    ClawsStrike = 1L << 31,
 }
 
 // A Success Roll a piece of battlekit makes Model take: By, the model with the piece.

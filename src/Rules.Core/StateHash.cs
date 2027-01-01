@@ -309,7 +309,7 @@ public static class StateHash
         }
         if (state.Commanded is { } command)
         {
-            Line(sb, "commanded", $"{command.Caster.Value}>{command.Fiend.Value}:{command.Order?.ToString() ?? "-"}:{(long)command.Actions}:{command.Aiming}:{command.CounterCharging}:{command.MovementHalved}:{(long)command.ActionsAtCharge}:{command.MustCharge?.Value ?? "-"}:{command.ShotWeapon}:{(command.Split is { } cs ? $"{cs.Model.Value}:{cs.First.Value}:{cs.Second.Value}:{cs.Weapon}:{Bool(cs.Fought)}" : "-")}");
+            Line(sb, "commanded", $"{command.Caster.Value}>{command.Fiend.Value}:{command.Order?.ToString() ?? "-"}:{(long)command.Actions}:{command.Aiming}:{command.CounterCharging}:{command.MovementHalved}:{(long)command.ActionsAtCharge}:{command.MustCharge?.Value ?? "-"}:{command.ShotWeapon}:{(command.Split is { } cs ? $"{cs.Model.Value}:{cs.First.Value}:{cs.Second.Value}:{cs.Weapon}:{Bool(cs.Fought)}" : "-")}{(command.Claws ? ":claws" : "")}");
         }
         if (!state.MarkersOwed.IsDefaultOrEmpty)
         {

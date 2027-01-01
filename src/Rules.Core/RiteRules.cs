@@ -276,7 +276,7 @@ public static class RiteRules
 
     // ---- A weapon fired harder (U207) ----
 
-    private const WeaponKeywords Drivable = WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges;
+    private const WeaponKeywords Drivable = WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges | WeaponKeywords.Bombards;
 
     // The keyword of the ranged weapon the model could fire harder now, or null.
     public static WeaponKeywords? Harder(MatchState state, ModelState model)
@@ -286,7 +286,7 @@ public static class RiteRules
             && state.Models.Any(m => m.Seat == model.Seat && m.Id != model.Id && Board.BodyOf(state, m) is { } friend && Measure.IsWithin(body, friend, Length.Zero));
         for (var gun = 0; gun < profile.Weapons(AttackKind.Ranged); gun++)
         {
-            if ((profile.Using(AttackKind.Ranged, gun).RangedWeaponKeywords & Drivable) is not WeaponKeywords.None and var how && (helped || how == WeaponKeywords.FullAuto))
+            if ((profile.Using(AttackKind.Ranged, gun).RangedWeaponKeywords & Drivable) is not WeaponKeywords.None and var how && (helped || how is WeaponKeywords.FullAuto or WeaponKeywords.Bombards))
             {
                 return how;
             }
@@ -305,6 +305,7 @@ public static class RiteRules
             WeaponKeywords.FullAuto => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload | WeaponKeywords.Risky, RangedWeaponInjuryDice = armed.RangedWeaponInjuryDice + 1 },
             WeaponKeywords.Excruciates => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload },
             WeaponKeywords.Overcharges => armed with { RangedWeaponKeywords = armed.RangedWeaponKeywords | WeaponKeywords.Driven | WeaponKeywords.Reload, RangedWeaponBlast = 3 },
+            WeaponKeywords.Bombards => armed with { RangedWeaponKeywords = (armed.RangedWeaponKeywords & ~WeaponKeywords.Automatic3) | WeaponKeywords.Driven | WeaponKeywords.Scatter, RangedWeaponBlast = 3 },
             _ => armed,
         };
 

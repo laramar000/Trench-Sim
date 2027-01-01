@@ -238,6 +238,8 @@ public static class Reducer
         next = GutsDue(e, next);
         // U175: a model this event took Down within 1" of a ledge.
         next = LedgesDue(state, e, next);
+        // Abyssal Claws after a free strike (U246): nobody is asked once the model with them is no longer standing.
+        next = next.ClawsOwed is { Model: var clawer } && clawer != next.ActiveModel && next.FindModel(clawer) is not { Status: ModelStatus.Standing } ? next with { ClawsOwed = null } : next;
         next = CharmLapses(next, e);
         next = PitPushes(state, e, next);
         // From Below (U192): Volatile Reaction, the pits' Injury Rolls and dropped samples.
@@ -1174,7 +1176,7 @@ public static class Reducer
                 SideClimbDeclared c when c.Model == fiend => order == FiendOrder.Move && c.Kind == MoveKind.Move,
                 RangedAttackDeclared r when r.Attacker == fiend => order == FiendOrder.Shoot,
                 PointAttackDeclared p when p.Attacker == fiend => order == FiendOrder.Shoot,
-                MeleeAttackDeclared m when m.Attacker == fiend && !m.FreeFight => order == FiendOrder.Fight && !ModelProfile.IsActionAttack(m.Weapon),
+                MeleeAttackDeclared m when m.Attacker == fiend && !m.FreeFight => order == FiendOrder.Fight && !ModelProfile.IsActionAttack(m.Weapon) && (!command.Claws || m.Weapon == 0),
                 DashDeclared d when d.Model == fiend => false,
                 ChargeDeclared c when c.Model == fiend => false,
                 RetreatDeclared r when r.Model == fiend => false,
@@ -1184,7 +1186,7 @@ public static class Reducer
                 ActivationEnded => false,
                 _ => true,
             };
-            Require(fits, $"A commanded Chain Fiend takes only the {order} ACTION it was given, then the caster goes on.");
+            Require(fits, $"A commanded model takes only the {order} ACTION it was given, then the activation goes on.");
         }
 
         // What an attack or a move caused on the ground is settled before anything the attack itself leaves owed (a failed
@@ -1246,6 +1248,12 @@ public static class Reducer
         if (state.MustEndActivation && state.PitFall is { } gap)
         {
             Require(e is ModelFell fell && fell.Model == gap.Model, "A model that fell 3\" or more makes its Injury Roll.");
+            return;
+        }
+
+        // A failed Risky roll or RELOAD ends a commanded model's ACTION, not the activation it was lent.
+        if (e is CommandEnded && state.Commanded is not null && (state.MustEndActivation || state.ReloadEnds))
+        {
             return;
         }
 
@@ -1314,6 +1322,17 @@ public static class Reducer
         if (state.Phase == Phase.Activation && state.ActiveModel is { } active && state.Pending is null && state.InProgress is null
             && state.Retreat is null && state.MineStop is null && state.Explosions.IsEmpty && Board.ScenarioOf(state) is not null && state.FindModel(active) is { } model && model.Status != ModelStatus.Standing)
         {
+            // Abyssal Claws (U246): the activation of the retreater they struck ends only once they have been asked about.
+            if (state.ClawsOwed is not null)
+            {
+                Require(e is not ActivationEnded, "Abyssal Claws' player is asked before the activation ends.");
+                return;
+            }
+            // What their move set off (battlekit's question, a Bursting Gut) comes before that end too.
+            if (e is DecisionRequested { Kind: DecisionKind.Gear or DecisionKind.Burst })
+            {
+                return;
+            }
             // Rules 1.1 (U153): a commanded Chain Fiend taken Down: the caster goes on.
             if (state.Commanded is { Order: not null } fallen && fallen.Fiend == active)
             {
@@ -3142,13 +3161,16 @@ public static class Reducer
             };
         }
         Require(fiend.Status == ModelStatus.Standing && fiend.Position is not null, "Only a standing Chain Fiend can Fight, Move or Shoot.");
-        return state with
+        return Lend(state with { Pending = null, Actions = state.Actions | ActionsTaken.Slavemaster }, command! with { Order = e.Order });
+    }
+
+    // The command's Fiend acts in the active model's place until CommandEnded gives the activation back.
+    private static MatchState Lend(MatchState state, FiendCommand command) =>
+        state with
         {
-            Pending = null,
-            Commanded = command! with
+            Commanded = command with
             {
-                Order = e.Order,
-                Actions = state.Actions | ActionsTaken.Slavemaster,
+                Actions = state.Actions,
                 Aiming = state.Aiming,
                 CounterCharging = state.CounterCharging,
                 MovementHalved = state.MovementHalved,
@@ -3157,7 +3179,7 @@ public static class Reducer
                 MustCharge = state.MustCharge,
                 ShotWeapon = state.ShotWeapon,
             },
-            ActiveModel = e.Fiend,
+            ActiveModel = command.Fiend,
             Actions = ActionsTaken.None,
             Aiming = false,
             CounterCharging = false,
@@ -3167,7 +3189,6 @@ public static class Reducer
             MustCharge = null,
             ShotWeapon = 0,
         };
-    }
 
     // Whether the commanded Chain Fiend's ACTION is over: it is no longer standing, a roll ended it, or it has taken its
     // ACTION (a Fight's further CLEAVE attacks wait for its player).
@@ -3176,7 +3197,7 @@ public static class Reducer
         && state.InProgress is null && state.Retreat is null && state.Pending is null && state.MineStop is null
         && (state.FindModel(command.Fiend) is not { Status: ModelStatus.Standing, Position: not null } || state.MustEndActivation || state.ReloadEnds
             || state.Actions.HasFlag(order switch { FiendOrder.Fight => ActionsTaken.Fight, FiendOrder.Move => ActionsTaken.Move, _ => ActionsTaken.Shoot })
-                && state.AttacksLeft is not { Free: false, Next.Length: > 0 } && state.Volley is null);
+                && (state.AttacksLeft is not { Free: false, Next: { Length: > 0 } next } || command.Claws && next[0].Weapon != 0) && state.Volley is null);
 
     // Rules 1.1 (U156): the Bursting Gut's own turn in its queue: no roll, the Thrall is taken Out of Action.
     // Rules 1.1 (U164): the Thrall's player keeps its Bursting Gut this time.
@@ -3332,7 +3353,7 @@ public static class Reducer
         var command = state.Commanded;
         Require(command is { Order: { } order } && order != FiendOrder.Sacrifice && command.Fiend == e.Fiend && state.ActiveModel == e.Fiend
                 && state.InProgress is null && state.Retreat is null && state.Pending is null && state.MineStop is null,
-            "A Chain Fiend's command ends once its ACTION is resolved.");
+            "A commanded model gives the activation back once its ACTION is resolved.");
         return state with
         {
             ActiveModel = command!.Caster,
@@ -3393,12 +3414,13 @@ public static class Reducer
         return TurnRules.WithModel(state, model with { Position = e.At, Under = false, DugInAt = null }) with { Pending = null, SlipOwed = null };
     }
 
-    // Rules 1.1 Abyssal Claws (U158): an attack with the claws (weapon 0) in the model's own activation, not a free strike,
+    // Rules 1.1 Abyssal Claws (U158): an attack with the claws (weapon 0), in the model's own activation or a free strike (U246),
     // that took its target from Standing to Down or from Standing or Down to Out of Action, once per Turn: the move is owed.
     private static MatchState Claws(MatchState before, MatchState after, InjuryRolled e)
     {
-        if (before.InProgress is not { Kind: AttackKind.Melee, FreeFight: false, Weapon: 0 } progress || progress.Actor != e.Attacker
-            || before.Setup?.ProfileOf(e.Attacker) is not { AbyssalClaws: true } || after.ActiveModel != e.Attacker
+        if (before.InProgress is not { Kind: AttackKind.Melee, Weapon: 0 } progress || progress.Actor != e.Attacker
+            || before.Setup?.ProfileOf(e.Attacker) is not { AbyssalClaws: true }
+            || (progress.FreeFight ? !GearRules.Has(before, e.Attacker, Gear.ClawsStrike) : after.ActiveModel != e.Attacker)
             || !after.ClawsUsed.IsDefaultOrEmpty && after.ClawsUsed.Contains(e.Attacker)
             || after.FindModel(e.Attacker) is not { Status: ModelStatus.Standing, Position: not null }
             || before.FindModel(e.Target) is not { } was || after.FindModel(e.Target) is not { } now
@@ -3417,14 +3439,10 @@ public static class Reducer
         Require(Board.StraightRefusal(state, model, e.At, Board.ClawReach) is null, "Abyssal Claws move the model up to 3\" in a straight line.");
         var moved = TurnRules.WithModel(state, Board.Placed(state, model, e.At) with { DugInAt = null });
         Require(e.FightsAgain == Board.ClawFightsAgain(moved, e.Model, state.ClawsOwed!.Target), "It fights again only when it ends within 1\" of another enemy.");
-        return moved with
-        {
-            Pending = null,
-            ClawsOwed = null,
-            ClawsUsed = state.ClawsUsed.Add(e.Model),
-            AttacksLeft = null,
-            Actions = e.FightsAgain ? state.Actions & ~ActionsTaken.Fight : state.Actions,
-        };
+        moved = moved with { Pending = null, ClawsOwed = null, ClawsUsed = state.ClawsUsed.Add(e.Model), AttacksLeft = null };
+        return !e.FightsAgain ? moved
+            : state.ActiveModel == e.Model ? moved with { Actions = state.Actions & ~ActionsTaken.Fight }
+            : Lend(moved, new FiendCommand(state.ActiveModel!.Value, e.Model, FiendOrder.Fight) { Claws = true });
     }
 
     private static MatchState OnClawsHeld(MatchState state, ClawsHeld e)

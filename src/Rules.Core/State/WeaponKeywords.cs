@@ -161,4 +161,7 @@ public enum WeaponKeywords : long
 
     // Torture Instrument: its Injury Rolls keep one die (two in a Bloodbath Roll).
     Tortures = 1L << 61,
+
+    // Fired harder (U245), with no help needed. Bombards (Bombardment Horde): BLAST 3" and SCATTER instead of AUTOMATIC (3).
+    Bombards = 1L << 62,
 }
