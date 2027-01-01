@@ -134,6 +134,31 @@ public sealed class PeerPageServerTests : IDisposable
     }
 
     [Fact]
+    public async Task TheOtherSeatCanRestoreTheMatchAndTheOldHostTakesTheGuestSeat()
+    {
+        var (server, host, welcome) = await Hosted();
+        Assert.True(Join(server));
+        var guestToken = TokenIn(server.DrainGuest());
+        var hostToken = host.SeatToken!;
+        var kept = server.Snapshot("")!;
+
+        var back = NewServer("takeover");
+        Assert.Null(back.Restore(welcome.MatchId, kept.Journal!, kept.Seed, kept.Rolls));
+        Assert.Equal(server.Lobby.LogOf(server.Code)!.Select(e => e.Hash), back.Lobby.LogOf(back.Code)!.Select(e => e.Hash));
+
+        await using var guestAsHost = ClientSession.Attach(back.ConnectHost());
+        Assert.IsType<Welcome>(await guestAsHost.RejoinAsync(back.Code, guestToken, Token));
+        back.OpenGuest();
+        Assert.True(back.GuestReceive(Json(new Rejoin(back.Code, hostToken, 0, null))));
+        Assert.True(back.GuestIsSeated);
+        Assert.Equal(MatchStatus.Playing, back.Lobby.StatusOf(back.Code));
+        var now = back.Snapshot("")!;
+        Assert.Equal((kept.Seed, kept.Rolls), (now.Seed, now.Rolls));
+        Assert.Equal(server.Lobby.LogOf(server.Code)!.Select(e => e.Hash), back.Lobby.LogOf(back.Code)!.Select(e => e.Hash));
+        await host.DisposeAsync();
+    }
+
+    [Fact]
     public async Task AReloadedHostGoesOnWithTheMatchAndItsDice()
     {
         var (server, host, welcome) = await Hosted();

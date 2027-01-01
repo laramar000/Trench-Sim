@@ -107,7 +107,7 @@ node tools/web/<check>.mjs <dir>
 | `campaign-check` | a whole campaign with real clicks |
 | `random-map-check` | random battlefields, hot-seat and online (first `dotnet build src/Match.Server -c Release`) |
 | `online-check` | two pages and a real server: join, reconnect, rejoin (same server build) |
-| `peer-check`, `peer-attack-check`, `peer-nostr-check`, `peer-paste-check`, `peer-fair-check` | player-hosted matches and hostile guests (stand-in services; takes `PORT`) |
+| `peer-check`, `peer-attack-check`, `peer-nostr-check`, `peer-paste-check`, `peer-fair-check`, `peer-host-check`, `peer-takeover-check` | player-hosted matches, hostile guests, a lost host, and guest takeover (stand-in services; takes `PORT`) |
 | `oval-check` | oval bases: outline, facing, a click on the nose, and the base after a move |
 | `anim-bench` | animation contact sheets and numbers (`docs/animation-suite.md`) |
 | `terrain-check` | terrain dressing; takes no publish folder, needs `web/public` filled (`scripts/prepare.mjs`) |

@@ -29,7 +29,8 @@ export class Ui {
   private detailsOpen = false;
   private last: PlayView | null = null;
   onPoint: (ids: string[]) => void = () => {};
-  onLocal: (what: 'hash' | 'events' | 'mainmenu') => void = () => {};
+  onLocal: (what: 'hash' | 'events' | 'mainmenu' | 'takeover') => void = () => {};
+  takeOver = false;
   private redraw(): void { if (this.last) this.update(this.last); }
 
   constructor(private readonly act: Act) {
@@ -43,7 +44,7 @@ export class Ui {
       if (!b || b.disabled) return;
       const a = JSON.parse(b.dataset.a!);
       if (a.a === 'details') { this.detailsOpen = !this.detailsOpen; this.shown.delete('end'); this.redraw(); return; }
-      if (a.a === 'hash' || a.a === 'events' || a.a === 'mainmenu') { this.onLocal(a.a); return; }
+      if (a.a === 'hash' || a.a === 'events' || a.a === 'mainmenu' || a.a === 'takeover') { this.onLocal(a.a); return; }
       this.act(a);
     });
   }
@@ -135,6 +136,7 @@ export class Ui {
     if (v.linkText && !v.ended) link.push(`<div class="bad" data-id="link-text">${esc(v.linkText)}</div>`);
     if (v.opponentAway && !v.ended) link.push(`<div class="note" data-id="link-away">${esc(v.opponentAway)}</div>`);
     if (v.canRejoin && !v.ended) link.push(Ui.btn('Rejoin now', { a: 'rejoin' }));
+    if (this.takeOver && v.linkText && !v.ended) link.push(Ui.btn('Take over', { a: 'takeover' }));
     if (v.linkText && !v.ended) link.push(Ui.btn('Main menu', { a: 'mainmenu' }));
     this.put('link', link.join(''));
 

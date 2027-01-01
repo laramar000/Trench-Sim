@@ -3,7 +3,8 @@ const DB = 'trenches-peer';
 const STORE = 'matches';
 
 // token opens the host's own seat in this very journal: the seat kept in localStorage can be a step ahead of it.
-export interface PeerSave { code: string; journal: string; seed: number; rolls: number; token?: string }
+// gen is the hosting generation: 0 for the first host, one more each time the other player takes over.
+export interface PeerSave { code: string; journal: string; seed: number; rolls: number; token?: string; gen?: number; matchId?: string }
 
 async function withStore<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await new Promise<IDBDatabase>((resolve, reject) => {
@@ -27,6 +28,9 @@ let writing: Promise<unknown> = Promise.resolve();
 function write<T>(work: (store: IDBObjectStore) => IDBRequest<T>): void { writing = writing.then(() => withStore('readwrite', work)).catch(() => undefined); }
 
 export function savePeer(save: PeerSave): void { write((s) => { s.clear(); return s.put(save, save.code); }); }
+
+// The same write, waited for: a takeover or a yield reloads the page and must not lose the copy.
+export async function savePeerNow(save: PeerSave): Promise<void> { savePeer(save); await peerKept(); }
 
 // Once all that was given to savePeer is kept. A browser whose storage hangs is waited for once, not at every move.
 const HANG_MS = 3000;

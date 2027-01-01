@@ -17,8 +17,9 @@ next. Main menu, **Campaign**. Hot-seat only.
 2. **Next match.** The scenario is rolled from the table for that stage of the campaign; on a 6 the side with fewer wins
    chooses. Both players may agree on another one from the same table, or on a random battlefield. The last match is
    always The Great War. Each side may field up to its limit: the starting budget and 10 models, +100 ducats and +1 model
-   for every match already played, up to 1,800 ducats and 21 models before the last match of a 12-match campaign
-   (a 700-ducat list). Anyone can sit a match out.
+   for every match already played. The last match also takes the increment that used to land only after the campaign
+   ended, so a 12-match campaign's last fight is 1,900 ducats and 22 models from a 700-ducat start (owner, 2027-01-01).
+   Anyone can sit a match out.
 3. **After the match**, once, as soon as it ends:
    - campaign points: 15 for a win, 10 for a draw, 7 for a loss; 1 Glory for each Glorious Deed;
    - models taken Out of Action: a trooper dies on a D6 of 1-2; an ELITE rolls D66 and may die, be captured, robbed,
