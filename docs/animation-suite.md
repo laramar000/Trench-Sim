@@ -255,7 +255,7 @@ over those above. "Jump" is what `snap` gives.
 | Shrine: blow, climb | 7 | 7 | the wheel no longer goes into the ground |
 | Shrine: fall | 5 to 6 | 7 | the legs no longer fly out (0.65" to 0.18"); still a wreck in a heap |
 | Heavy: wound | 7 | **8** | sinks over the struck side, by strength, and is up again in two goes |
-| Heavy: casualty, fall | 8, biggest 7 | 8, biggest 7 | feet stay under it as the knees go (`heavyLegs`): 0.42" to 0.10"; the Brazen Bull 0.69" to 0.26", but 0.42" shot from behind, and struck down in its own blow worse (0.19" to 0.38") |
+| Heavy: casualty, fall | 8, biggest 7 | 8, biggest 7 | feet stay under it as the knees go (`heavyLegs`): 0.42" to 0.10"; the Brazen Bull 0.69" to 0.26", but 0.42" shot from behind, and struck down in its own blow 0.38" to 0.17" (a knee may only swing so far round its leg in one picture, `SWING`) |
 | Heavy: blow at one lying down | 6 | 7 | the great gun points at the body (`Frame.down`); it is drawn out sideways over it |
 | Heavy: climb | 7 | 7 | heavier pulls; one arm still does all of it |
 
