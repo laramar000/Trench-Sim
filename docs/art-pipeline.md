@@ -428,7 +428,8 @@ Seven figures (2026-12-25) are built by functions in `tools/art/figures_court_un
   It is made of the Lion's fields (`Field`, `ln_mesh`), the holes and the net cut in and grown on in the field itself. `hound` in `profile.ts`: shoulders and
   rump swing against each other as it goes, it bounds when it runs, and strikes with its head. It falls on its side, as beasts do. It carries no weapon.
 - The Fly Herald (2026-12-31, class C, 40 mm, about 35,500 triangles, drawn 1.57"; approved 2026-12-31) is `figures_cult_fly_herald.py`, on the owner's
-  references, cues only: a pale, boil-covered man grown into a fly, two teal eyes for a head, a red barbed lance for a mouth, an abdomen slung behind him.
+  references, cues only: a boil-covered man grown into a fly (hide darkened and mottled grey-green after, with dark creases between limb and body, a ringed
+  red-pink gut and a knuckle at the root of each black leg), two teal eyes for a head, a red barbed lance for a mouth, an abdomen slung behind him.
   Ours: wings like church windows (their panes are the seat colour, some broken out) and rusted organ pipes in the abdomen. He wears nothing. He hovers.
   The page binds his wings and abdomen to three bones of their own (`Wings` in `cloth.ts`): the wings beat and fall open, the abdomen comes to lie along
   the ground. `stings` in `profile.ts` says where the point of the mouth is: he strikes with that, whatever he holds.

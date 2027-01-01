@@ -9,8 +9,8 @@ def fly_herald():
     # and thin, a fly's. What is ours: its wings are church windows, bone-pale tracery with panes in the seat colour, some of them broken
     # out; and rusted organ pipes have come up through its abdomen, by which it drones. It wears nothing.
     global UV_ANGLE, RIG_SKIN, TEX_MOST
-    ct_begin(tex=512, body=30000, skin="7a6b58", skind="42302f", skinl="988a6c", skinh="bcae88", bruise="7c5260", bruised="3a232c", raw="9a2a24", rawd="4c100f", gut="c08a86", gutd="6a3440", gutl="e6bcae", blood="7a100c", bloodd="2c0506",
-             lance="b01c14", lanced="560a0a", lancel="d83a28", eye="16343a", eyed="050c10", eyel="58a8a4", chitin="2a2022", chitind="100b0d", chitinl="6e5a54", vein="ab9a78", veind="684f40", veinl="cfc09a", rust="7a4022", rustd="34190f", rustl="b4703a", soot="0c0908")
+    ct_begin(tex=512, body=30000, skin="515041", skind="26221f", skinl="696853", skinh="87866d", bruise="5c3a40", bruised="2c1a20", raw="8e1c18", rawd="3e0a0a", wet="c0342a", arm="656b55", hind="382e29", mould="3a3b2a", gut="c08a86", gutd="6a3440", gutl="e6bcae", bowel="7c5450", boweld="3a1c20", bowell="9c726a", ringr="b0545a", blood="7a100c", bloodd="2c0506",
+             lance="b01c14", lanced="560a0a", lancel="d83a28", eye="16343a", eyed="050c10", eyel="58a8a4", chitin="2a2022", chitind="100b0d", chitinl="6e5a54", knob="5a302a", knobl="a8786a", vein="ab9a78", veind="684f40", veinl="cfc09a", rust="7a4022", rustd="34190f", rustl="b4703a", soot="0c0908")
     UV_ANGLE = 70; TEX_MOST = {"Body": 1536, "Helmet": 512, "Chest": 640, "Hip": 640, "Wings": 1024, "Accent": 768}
     C = CT_C; X, Y, Z = _V((1, 0, 0)), _V((0, 1, 0)), Z3; fast = bool(os.environ.get("FIG_FAST")); import random; rnd = random.Random(11)
     J = ct_joints((0.255, -0.095, 1.010), (0.400, -0.060, 0.770), (0.270, -0.345, 0.690), (0.140, -0.010, 0.640), (0.225, -0.215, 0.475), (0.200, 0.030, 0.215), (0, -0.215, 1.080), (0, -0.500, 1.190),
@@ -83,28 +83,56 @@ def fly_herald():
     def skin_at(P):
         d = F.at(P); c = CUT.at(P); k = 0.007; h_ = _np.maximum(k - _np.abs(d + c), 0) / k; return _np.maximum(d, -c) + h_ * h_ * k * 0.25
 
+    # which limb or trunk each spot belongs to: distances to arms, trunk, abdomen, legs on a grid, so creases can be drawn between them
+    def group(q):
+        if "arm" in q[2]: return 0
+        if "leg" in q[2]: return 3
+        return 2 if q[2] == "pelvis" and q[1][0][1] > 0.12 else 1
+    G_LO, G_STEP = _np.array((-0.58, -0.56, 0.03)), 0.014
+    axes = [_np.arange(a, b + G_STEP, G_STEP) for a, b in zip(G_LO, (0.58, 0.70, 1.36))]; shape = tuple(len(a) for a in axes)
+    pts_ = _np.stack(_np.meshgrid(*axes, indexing="ij"), -1).reshape(-1, 3); layers = []
+    for g in range(4):
+        own = Field(); own.parts = [q for q in BARE_.parts if group(q) == g]; layers.append(own.at(pts_).reshape(shape))
+    def groups(p):
+        t = (_np.array((p.x, p.y, p.z)) - G_LO) / G_STEP; i = _np.clip(t.astype(int), 0, _np.array(shape) - 2); f = t - i; out = []
+        for L in layers:
+            c = L[i[0]:i[0] + 2, i[1]:i[1] + 2, i[2]:i[2] + 2]
+            c = c[0] * (1 - f[0]) + c[1] * f[0]; c = c[0] * (1 - f[1]) + c[1] * f[1]; out.append(float(c[0] * (1 - f[2]) + c[1] * f[2]))
+        return out
+
     def hide(p, n, ao, e):
-        g = _nz.noise(p * 9) + 0.4 * _nz.noise(p * 27); s = n.dot(PSX_LIGHT) + 0.12 * g; near = 0.0
+        g = _nz.noise(p * 9) + 0.4 * _nz.noise(p * 27); s = n.dot(PSX_LIGHT) + 0.12 * g; near = 0.0; drip = False
         for q, m, r in pits:
             d = (p - q).length / r
-            if d > 2.4: continue
+            if d < 3.6 and p.z < q.z and math.hypot(p.x - q.x, p.y - q.y) < r * (0.40 + 0.25 * _nz.noise(p * 40)) and q.z - p.z < r * (2.6 + 3.0 * abs(_nz.noise(q * 31))): drip = True   # it weeps down
+            if d > 2.9: continue
             deep = (p - q).dot(m) < -0.10 * r
             if d < 1.55 and deep and d < 1.6: return psx_lit(C["bloodd"] if (p - q).dot(m) < -0.40 * r else C["raw"], n, 1, p=p)
-            near = max(near, sstep((2.0 + 0.3 * g - d) / 0.9))
+            near = max(near, sstep((2.35 + 0.6 * g - d) / 0.9))
         c = C["skin"].lerp(C["skinl"], sstep((s + 0.05) / 0.45)); c = c.lerp(C["skinh"], 0.85 * sstep((s - 0.42) / 0.4))
         c = c.lerp(C["skind"], 0.55 * sstep((-0.10 - s) / 0.6))
+        ds = groups(p); own = min(range(4), key=lambda i: ds[i]); first, second = sorted(ds)[:2]
+        if own == 0: c = c.lerp(C["arm"], 0.50).lerp(C["skinh"], 0.25 * sstep((s - 0.1) / 0.5))   # the arms stand out palest
+        elif own == 2: c = c.lerp(C["hind"], 0.62)                                                  # the sack behind is the darkest
+        m1 = _nz.noise(p * 11.0 + _V((8, 2, 4))) + 0.5 * _nz.noise(p * 29.0)
+        if m1 > 0.08: c = c.lerp(C["mould"], min(0.70, (m1 - 0.08) * 2.2))       # mottled: grey-green rot
+        elif m1 < -0.28: c = c.lerp(C["skinh"], min(0.40, (-0.28 - m1) * 1.4))
         if ao < 0.80: c = c.lerp(C["bruise"], min(0.85, (0.80 - ao) * 2.6))      # the folds between the swellings are livid
         if ao < 0.56: c = c.lerp(C["raw"].lerp(C["bruised"], 0.35), min(0.80, (0.56 - ao) * 2.8))   # and raw at the bottom
         b = _nz.noise(p * 4.6 + _V((3, 1, 7)))
         if b > 0.12: c = c.lerp(C["bruise"], min(0.60, (b - 0.12) * 2.6))
         v = abs(_nz.noise(p * 8.5 + _V((1, 5, 9))))
-        if v < 0.030 and _nz.noise(p * 3.7) > -0.05: c = c.lerp(C["bruise"], 0.60)    # veins
+        if v < 0.042 and _nz.noise(p * 3.7) > -0.15: c = c.lerp(C["rawd"], 0.65)    # veins
         low = sstep((0.70 - p.z + 0.06 * g) / 0.46) if p.y > 0.16 else sstep((0.27 - p.z + 0.04 * g) / 0.16)
         c = c.lerp(C["bruised"], 0.78 * low)                                     # blood sinks: the hanging parts are dark
         for s_ in "LR":
             t = (p - J[f"wrist.{s_}"]).length / 0.15
             if t < 1.0 + 0.3 * g and abs(p.x) > 0.17 and p.y < -0.24: c = c.lerp(C["bruised"], 0.45)
-        if near: c = c.lerp(C["raw"], 0.70 * near)
+        seam = sstep((0.034 - (second - max(first, -0.004))) / 0.022)
+        if seam: c = c.lerp(C["bruised"].lerp(C["rawd"], 0.5), 0.92 * seam)        # a dark wet crease where limb meets body
+        if near: c = c.lerp(C["raw"], 0.88 * near)
+        if drip: c = c.lerp(C["rawd"].lerp(C["raw"], 0.5), 0.80)
+        if (near > 0.4 or drip or seam > 0.6) and _nz.noise(p * 75.0) > 0.22 and s > 0.15: c = c.lerp(C["wet"], 0.75)   # it shines
         q = p - hp(0, -0.075, 0.06)
         if q.length < 0.155 + 0.02 * g and p.z < HX.z - 0.005 and n.y < 0.5 and n.z < 0.35: c = c.lerp(C["blood"], 0.85)      # what it has drunk, down its throat
         if -0.26 < p.y and p.y < -0.10 and p.z > 0.80 and n.z < 0.35 and n.y < 0 and abs(p.x) < 0.10 and _nz.noise(_V((p.x * 30, 2, p.z * 4))) > -0.05 + 2.0 * abs(p.x): c = c.lerp(C["blood"], 0.8)
@@ -119,6 +147,8 @@ def fly_herald():
     module("Hip")
     def chit(p, n, ao, e): s = n.dot(PSX_LIGHT); return psx_lit(C["chitinl"] if s > 0.55 else (C["chitin"] if s > -0.2 else C["chitind"]), n, max(ao, 0.6), metal=True, p=p)
     CH = ct_mat(chit)
+    def knob(p, n, ao, e): s = n.dot(PSX_LIGHT); return psx_lit(C["knobl"] if s > 0.35 else (C["knob"] if s > -0.3 else C["chitind"]), n, max(ao, 0.65), metal=True, p=p)
+    KN = ct_mat(knob)
     def hairs(a, b, r, k, bone, out):   # the bristles of a fly's leg
         for i in range(k): t = (i + 0.7) / k; q = a.lerp(b, t); d = ((b - a).normalized() * 0.9 + out * (1 if i % 2 else -0.8)).normalized(); ct_horn([q, q + d * r * 1.2, q + d * r * 2.6], r * 0.36, CH, bone, 4, 1, 1)
     for s, x in (("L", 1), ("R", -1)):
@@ -128,9 +158,12 @@ def fly_herald():
             d = _V((math.sin(a) * 0.9 + 0.1 * x, -math.cos(a), 0)); b = an - Z * 0.010; e = low + dz + 0.001; ct_horn([b, b + d * L_ * 0.62 - Z * (b.z - e) * 0.22, b + d * L_ - Z * (b.z - e) * 0.62, _V((b.x + d.x * L_ * 0.62, b.y + d.y * L_ * 0.62 + 0.02, e))], 0.0200, CH, ll, 6, 1, 3)
         hairs(an + (kn - an) * 0.40, an, 0.034, 4, ll, _V((x * 0.8, 0.5, 0)))
         # the thin black pair
-        r0 = _V((0.200 * x, 0.030, 0.870)); k0 = _V((0.455 * x, 0.165, 1.000 - 0.03 * (x < 0))); k1 = _V((0.545 * x, 0.085, 0.700 + 0.03 * (x < 0))); t0 = _V((0.480 * x, -0.030, 0.500 + 0.06 * (x < 0)))
-        ct_tube([r0, r0.lerp(k0, 0.35) + Z * 0.012, k0], [0.044, 0.036, 0.021], CH, "chest", 8, 3); ct_tube([k0, k0.lerp(k1, 0.5) + X * x * 0.014, k1], [0.024, 0.021, 0.014], CH, "chest", 7, 3); ct_tube([k1, k1.lerp(t0, 0.6) + X * x * 0.010, t0], [0.016, 0.012, 0.007], CH, "chest", 6, 3)
-        hairs(r0.lerp(k0, 0.3), k0, 0.028, 4, "chest", Z); hairs(k0, k1, 0.030, 6, "chest", X * x)
+        r0 = _V((0.200 * x, 0.030, 0.870)); k0 = _V((0.525 * x, 0.190, 1.045 - 0.03 * (x < 0))); k1 = _V((0.665 * x, 0.085, 0.715 + 0.03 * (x < 0))); t0 = _V((0.535 * x, -0.045, 0.495 + 0.06 * (x < 0)))
+        out = (k0 - r0).normalized(); q = BARE_.cast(r0, out, 0.0, 0.5)   # where it comes out of the flesh
+        ct_tube([q - out * 0.030, q + out * 0.018, q + out * 0.064, q + out * 0.104, q + out * 0.126], [0.062, 0.096, 0.086, 0.052, 0.030], KN, "chest", 9, 1, bumps=lambda i, a: 1 + 0.07 * math.cos(3 * a))
+        ct_tube([q + out * 0.110, q.lerp(k0, 0.65) + Z * 0.020, k0], [0.032, 0.028, 0.021], CH, "chest", 8, 3)
+        ct_tube([k0 - out * 0.022, k0, k0 + (k1 - k0).normalized() * 0.026], [0.022, 0.032, 0.020], KN, "chest", 8, 1); ct_tube([k0, k0.lerp(k1, 0.5) + X * x * 0.014, k1], [0.024, 0.021, 0.014], CH, "chest", 7, 3); ct_tube([k1, k1.lerp(t0, 0.6) + X * x * 0.010, t0], [0.016, 0.012, 0.007], CH, "chest", 6, 3)
+        hairs(q.lerp(k0, 0.35), k0, 0.028, 4, "chest", Z); hairs(k0, k1, 0.030, 6, "chest", X * x)
         for a in (-0.5, 0.6): ct_horn([t0, t0 + _V((a * 0.03, -0.022, -0.022)), t0 + _V((a * 0.05, -0.012, -0.052))], 0.009, CH, "chest", 4, 1, 2)
     tail = [_V((0, 0.415, 0.180)), _V((0, 0.385, 0.120)), _V((0, 0.310, 0.075)), _V((0, 0.225, 0.090))]; ct_horn(tail, 0.050, CH, "pelvis", 9, 1, 4)
     for x in (1, -1): ct_horn([_V((0.075 * x, 0.410, 0.215)), _V((0.105 * x, 0.360, 0.150)), _V((0.085 * x, 0.290, 0.130))], 0.024, CH, "pelvis", 6, 1, 3)
@@ -166,10 +199,25 @@ def fly_herald():
 
     # ---- what hangs out of it ----
     module("Chest")
-    GUT = ct_mat(grub); W = lambda x_, y_, z_: _V((x_, y_, z_)); bead = lambda i, q: 1 + 0.10 * math.sin(i * 1.7)
-    ct_tube([W(0.055, -0.235, 1.000), W(0.075, -0.290, 0.945), W(0.050, -0.300, 0.865), W(0.000, -0.270, 0.830), W(-0.045, -0.225, 0.800), W(-0.060, -0.150, 0.790)], [0.026, 0.028, 0.028, 0.028, 0.027, 0.024], GUT, "chest", 8, 3, bumps=bead)
-    ct_tube([W(-0.050, -0.230, 0.990), W(-0.075, -0.282, 0.930), W(-0.040, -0.290, 0.870), W(0.010, -0.262, 0.850)], [0.024, 0.026, 0.025, 0.020], GUT, "chest", 8, 3, bumps=bead)
-    ct_tube([W(-0.030, -0.165, 0.800), W(-0.065, -0.205, 0.745), W(-0.020, -0.220, 0.690), W(0.050, -0.212, 0.700), W(0.105, -0.180, 0.745), W(0.120, -0.120, 0.800)], [0.022, 0.026, 0.027, 0.027, 0.026, 0.022], GUT, "pelvis", 8, 3, bumps=bead)
+    coils = []   # (point, how far along its coil): where the rings are painted
+    def bowel(p, n, ao, e):
+        q, t = min(coils, key=lambda c: (p - c[0]).length_squared); prev = min(coils, key=lambda c: (p - c[0]).length_squared if abs(c[1] - t) > 0.004 else 9.0); ab = prev[0] - q
+        t += (prev[1] - t) * max(0.0, min(1.0, (p - q).dot(ab) / max(1e-9, ab.length_squared)))
+        ring_ = (t / 0.036 + 0.18 * _nz.noise(p * 22)) % 1.0; s = n.dot(PSX_LIGHT) + 0.35 * _nz.noise(p * 38)
+        c = C["boweld"] if s < -0.25 else (C["bowel"] if s < 0.45 else C["bowell"])
+        if ring_ < 0.34: c = C["ringr"].lerp(C["boweld"], 0.45 if s < -0.25 else 0.0)          # ringed red-pink
+        elif ring_ < 0.48 or ring_ > 0.93: c = c.lerp(C["bloodd"], 0.65)                     # the groove beside each ring
+        if _nz.noise(p * 16 + _V((4, 4, 4))) > 0.24: c = c.lerp(C["bruised"], 0.65)
+        return psx_lit(c, n, max(ao, 0.6), metal=True, p=p)
+    GUT = ct_mat(bowel); W = lambda x_, y_, z_: _V((x_, y_, z_)); bead = lambda i, q: 1 + (0.13 if i % 3 == 0 else -0.05) + 0.07 * math.sin(i * 2.3 + 3 * q)
+    def coil(pts, radii, bone):
+        line = ct_tube(pts, radii, GUT, bone, 8, 4, bumps=bead); t = coils[-1][1] + 1.0 if coils else 0.0
+        for a, b in zip(line, line[1:]):
+            for k in range(4): coils.append((a.lerp(b, k / 4), t + (b - a).length * k / 4))
+            t += (b - a).length
+    coil([W(0.055, -0.235, 1.000), W(0.075, -0.290, 0.945), W(0.050, -0.300, 0.865), W(0.000, -0.270, 0.830), W(-0.045, -0.225, 0.800), W(-0.060, -0.150, 0.790)], [0.026, 0.028, 0.028, 0.028, 0.027, 0.024], "chest")
+    coil([W(-0.050, -0.230, 0.990), W(-0.075, -0.282, 0.930), W(-0.040, -0.290, 0.870), W(0.010, -0.262, 0.850)], [0.024, 0.026, 0.025, 0.020], "chest")
+    coil([W(-0.030, -0.165, 0.800), W(-0.065, -0.205, 0.745), W(-0.020, -0.220, 0.690), W(0.050, -0.212, 0.700), W(0.105, -0.180, 0.745), W(0.120, -0.120, 0.800)], [0.022, 0.026, 0.027, 0.027, 0.026, 0.022], "pelvis")
 
     # ---- the wings: windows ----
     def vein(p, n, ao, e):
