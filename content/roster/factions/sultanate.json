@@ -1497,6 +1497,11 @@
         "currency": "ducats"
        },
        "maxPerWarband": 1,
+       "keywords": [
+        {
+         "id": "INFILTRATOR"
+        }
+       ],
        "note": "as an INFILTRATOR it deploys at least 8\" from enemies, ignoring every other INFILTRATOR restriction"
       },
       {
@@ -1595,6 +1600,11 @@
         "currency": "ducats"
        },
        "maxPerWarband": 1,
+       "keywords": [
+        {
+         "id": "INFILTRATOR"
+        }
+       ],
        "note": "as an INFILTRATOR it deploys at least 8\" from enemies, ignoring every other INFILTRATOR restriction"
       },
       {

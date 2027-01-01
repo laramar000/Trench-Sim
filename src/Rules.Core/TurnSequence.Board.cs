@@ -936,8 +936,9 @@ public static partial class TurnSequence
     private static void EndForRisky(Run run, ModelId model)
     {
         // Rules 1.1 (U143): a missed attack at a model with Time Slip asks its player first; the activation still has to
-        // end (MustEndActivation), and Advance ends it once that is answered.
-        if (run.State.SlipOwed is not null)
+        // end (MustEndActivation), and Advance ends it once that is answered. A commanded model's ACTION ends instead
+        // (CommandEnded), and the activation it was lent goes on.
+        if (run.State.SlipOwed is not null || run.State.Commanded is not null)
         {
             return;
         }
@@ -1828,7 +1829,7 @@ public static partial class TurnSequence
                 {
                     run.Emit(new MatchEnded(target.Seat.Opponent(), OutcomeReason.AllEnemiesOutOfAction));
                 }
-                else if (run.State.ActiveModel == actor.Id && !progress.Martyrdom && run.State is { InProgress: null, ReloadEnds: false, MustEndActivation: false } && run.State.FindModel(actor.Id)!.Status == ModelStatus.OutOfAction && actor.Id != target.Id)
+                else if (run.State.ActiveModel == actor.Id && !progress.Martyrdom && run.State is { InProgress: null, Commanded: null, ReloadEnds: false, MustEndActivation: false } && run.State.FindModel(actor.Id)!.Status == ModelStatus.OutOfAction && actor.Id != target.Id)
                 {
                     // Rules 1.1 (U200) Law of Hell: it has gone free, so its activation is over.
                     run.Emit(new ActivationEnded(actor.Id, ActivationEndReason.TakenDown));
@@ -1936,7 +1937,7 @@ public static partial class TurnSequence
             else if (hurt.Status != ModelStatus.Standing)
             {
                 // Taken Down or Out of Action during its own activation: the activation ends (p. 49).
-                run.Emit(new ActivationEnded(model.Id, ActivationEndReason.TakenDown));
+                EndTakenDown(run, model.Id);
             }
             return true;
         }
@@ -2230,7 +2231,7 @@ public static partial class TurnSequence
         }
         else if (run.State.ActiveModel == faller.Id && after.Status != ModelStatus.Standing && run.State.Pending is null && run.State.InProgress is null)
         {
-            run.Emit(new ActivationEnded(faller.Id, ActivationEndReason.TakenDown));
+            EndTakenDown(run, faller.Id);
         }
     }
 
@@ -2243,7 +2244,17 @@ public static partial class TurnSequence
         }
         else if (hurt.Status != ModelStatus.Standing)
         {
-            run.Emit(new ActivationEnded(model.Id, ActivationEndReason.TakenDown));
+            EndTakenDown(run, model.Id);
+        }
+    }
+
+    // The activation of a model taken Down ends; after a free strike with Abyssal Claws (U246) only once their move and fight
+    // are over (Advance ends it then).
+    private static void EndTakenDown(Run run, ModelId model)
+    {
+        if (run.State.ClawsOwed is null)
+        {
+            run.Emit(new ActivationEnded(model, ActivationEndReason.TakenDown));
         }
     }
 
@@ -2276,13 +2287,13 @@ public static partial class TurnSequence
         {
             // Rules 1.1 (U130): taken Down by a free strike, it falls where it got just outside the striker's 1".
             run.Emit(new RetreatResolved(retreat.Model, fell, Board.RetreatCost(s, retreater, fell)) { Fell = true });
-            run.Emit(new ActivationEnded(retreat.Model, ActivationEndReason.TakenDown));
+            EndTakenDown(run, retreat.Model);
         }
         else
         {
             // Out of Action by a free strike: no move, and a model taken Down in its own activation ends it (p. 49).
             run.Emit(new RetreatResolved(retreat.Model, [], Length.Zero));
-            run.Emit(new ActivationEnded(retreat.Model, ActivationEndReason.TakenDown));
+            EndTakenDown(run, retreat.Model);
         }
         return true;
     }

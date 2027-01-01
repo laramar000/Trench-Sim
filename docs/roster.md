@@ -336,3 +336,7 @@ Mercenaries (U168) are ordinary model entries priced in Glory (`"currency": "glo
 - The rest of the battlekit and abilities the repo has the rules of (done 2026-12-24, U208-U234): `Rules.Core.State.Gear`,
   played by `GearRules`; their names travel in the same `perks` list. What is left is in `docs/known-gaps.md`. Tests:
   `GearTests`, `GearPieceTests`, `GluttonyTests`, `AbilityActionTests`, `GearSoakTests`.
+- Recorded upgrades and kit that were named as played without (done 2027-01-01): Hallucinogen Disguise (U244), the
+  Bombardment Horde's swap to BLAST and SCATTER (U245) and Abyssal Claws after a free strike (U246) are played. Tests:
+  `ForwardDeploymentTests`, `HarderKitTests`, `AbyssalClawsTests`, `RecordedRulesClientTests`,
+  `MatchReadinessTests.TheDisguiseAndTheBombardmentArePlayed`.

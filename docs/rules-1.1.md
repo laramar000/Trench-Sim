@@ -102,13 +102,13 @@ Readings are in U135.
 | Sultanate: Lions may buy CLEAVE 2 for 5 ducats | Played | Done |
 | Sultanate: Brazen Bull 115 ducats, NEGATE SHRAPNEL, Living Battering Ram ACTION | Price and keyword played; the ACTION is built (U139) | Done |
 | Sultanate: Temporal Assassin, Time Slip, Mastery of the Elements wording | Mastery of the Elements built as a roster choice (U140; the Elemental Change ACTION is named); Time Slip played (U143); Temporal Assassin played in the book's order (U149: second target named after the Charge Bonus, reworked 2026-12-12) | Not modelled |
-| Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Built (U158), not after a free strike | Data |
+| Heretics: Abyssal Claws once per Turn, its move draws no free strikes | Built (U158, U246) | Data |
 | Heretics: second Bombard Witch at a 1,000-ducat Threshold | Wording; not checked by the builder | Data |
 | Heretics: Wretched of the Legions; Assault Beast loses its two-weapon rule | Renamed (the figure follows); ability removed | Done |
 | Cult: Infested Rifle Semi-Sentient Bullets; Disease Carrier gives 1 marker however many hounds | Infection Markers are built (U144); these two wordings are not | Data |
 | Cult: Plague Knight must have armour | Already checked by the builder | Done |
 | Cult: Fly Thralls removed; Thralls take strains (Bursting Gut, Swarm Host, Leech Grip, Tapeworm Throng) | Fly Thrall gone; strains are upgrades; Swarm Host refused in matches, the others named | Data |
-| Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb built (U141); the Arsenal's AUTOMATIC, CLEAVE and markers are named | Data |
+| Cult: Amalgam reworked (Movement 5", Ranged +0, Melee +1, Armour -1, its own Devouring Arsenal only, Absorb, Bombardment Horde upgrade) | Profile and kit changed; Absorb built (U141); the upgrade is played (U245); the Arsenal's own rule is named | Data |
 | Court: Bound Gatling Gun, Iron Maiden Flail, Jaws of Iron, Sin Vessel | New kit | Data |
 | Court: Arquebus 18"/Melee; Forked Abyssal Sword 35; Serpent Assault Gun 45; Ophidian Rifle IGNORE COVER and LONG RANGE; Restraining Muzzle; Torture Instrument 10 ducats, DEMONIC only, Torture ACTION | Data | Done |
 | Court: spells paid with SIN MARKERS, Mortal Suffering, Perversion of God's Law, Black Heart and Raining Blood for every list, Slavemaster wording | SIN MARKERS, Mortal Suffering, Perversion, Black Heart, Blood Magic, Raining Blood, Burning Inferno played (U150, U151), Serpent Moon (U152) and Slavemaster (U153) played; the Shadow Hunter and variant spells named, not played | Partly |
@@ -144,7 +144,7 @@ enough, the item is flagged, not guessed.
 | Elemental Change (Alchemist) | Risky ACTION, on a Success the element becomes one of the other two | Built (U157): +1 DICE from the owner's pasted text; the element in play is `ModelState.Element` |
 | Minehelm | Martyrdom Prisoner option (1.1 changelog p. 7) | Built (U162); the earlier "no price" note was wrong: the Pilgrims list sells it at 10 ducats |
 | Al-inbiq Kit | Risky ACTION, remove up to D3 BLOOD or INFECTION MARKERS from a friendly ARTIFICIAL model | Built (U163); the range is our reading (1", like a Treat); 15 ducats in the Sultanate list |
-| Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158) in the model's own activation, one straight leg; not after a free strike (named as played without) |
+| Abyssal Claws | Once per turn after taking a target Down or Out of Action: a 3" move with no free strikes, then may fight again | Built (U158; after a free strike U246), one straight leg |
 | Bursting Gut | A Burst ACTION or when an enemy ends a move within 3": every model within 3" takes a hit, -1 INJURY DICE, GAS and INFECTION, then the Thrall is Out of Action | Done: Burst ACTION (U156) and the reaction to an enemy ending a move within 3" (U164; chosen by the Thrall's player, our reading) |
 | Flame Cannon | No Success Roll, a straight 12" line stopped by terrain taller than the firer, an Injury Roll for every other model it touches, friends within 1" of a hit enemy hit as with BLAST | Built (U160): aimed at a point for its direction; the line has no width (it hits a base it touches) |
 | Oval bases (Plague Hound, Pit Locust) | No facing or measuring rule in either book; openings are measured against the short side | Done as our reading (U235): a true oval that points the way it last moved, everything measured to its edge |

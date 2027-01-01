@@ -9,6 +9,7 @@ public enum PlacementRefusal
     OverlapsBase,
     UnknownZone,
     OutsideZone,
+    NearEnemy,
 }
 
 public sealed record PlacementResult(bool IsLegal, PlacementRefusal? Reason, string Text, string RuleRef, string? SubjectId)
@@ -85,10 +86,17 @@ public static class Placement
     // is checked against CheckForward. The server and the client's preview both use this.
     // KeepClearOf (The High Ground, U174; Hunt for Heroes, U178): terrain a model set up outside its zone by its own rule
     // must be more than clearGap (3" unless given) from.
+    // enemies: the enemy models on the battlefield, which a Hallucinogen Disguise keeps 8" from (U244).
     public static PlacementResult CheckDeployment(Battlefield battlefield, ModelBody body, IEnumerable<ModelBody> others, string? deploymentZoneId, ModelProfile profile,
-        IReadOnlyCollection<string>? keepClearOf = null, bool forwardAllowed = true, Length? clearGap = null, bool bunkers = false)
+        IReadOnlyCollection<string>? keepClearOf = null, bool forwardAllowed = true, Length? clearGap = null, bool bunkers = false, IEnumerable<ModelBody>? enemies = null)
     {
         ArgumentNullException.ThrowIfNull(profile);
+        if (Disguised(profile))
+        {
+            var set = Check(battlefield, body, others);
+            return set.IsLegal && (enemies ?? []).Any(e => Measure.PlanNear(e, body, DisguiseGap, strict: true))
+                ? PlacementResult.Refuse(PlacementRefusal.NearEnemy, DisguiseText, "1.1") : set;
+        }
         var result = Check(battlefield, body, others, deploymentZoneId);
         var infiltrator = profile.Traits.HasFlag(ModelTraits.Infiltrator);
         // Relic Hunt (U177): infiltrators deploy normally (forwardAllowed false).
@@ -111,6 +119,12 @@ public static class Placement
         }
         return forward;
     }
+
+    // Hallucinogen Disguise (U244): an INFILTRATOR held to this one restriction and none of the others.
+    internal static bool Disguised(ModelProfile profile) => profile.Gear.HasFlag(Gear.Disguised) && profile.Traits.HasFlag(ModelTraits.Infiltrator);
+
+    private static readonly Length DisguiseGap = Length.FromInches(8);
+    public const string DisguiseText = "With a Hallucinogen Disguise this model must be set up at least 8\" from every enemy model.";
 
     public static readonly Length ObjectiveGap = Length.FromInches(3);
     public const string ObjectiveGapText = "In The High Ground, a model set up outside its deployment zone by its own rule cannot be within 3\" of an Objective.";

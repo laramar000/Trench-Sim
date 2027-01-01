@@ -481,7 +481,7 @@ public static partial class TurnSequence
 
         // Rules 1.1 (U153): a commanded Chain Fiend takes only the ACTION it was given (or its player ends the command).
         if (state.Commanded is { Order: { } order } commanded && ActingSeat(command) == state.FindModel(commanded.Fiend)!.Seat
-            && CommandRefusal(command, commanded.Fiend, order) is { } notCommanded)
+            && CommandRefusal(command, commanded, order) is { } notCommanded)
         {
             return notCommanded;
         }
@@ -576,18 +576,21 @@ public static partial class TurnSequence
 
     // Rules 1.1 (U153): what a commanded Chain Fiend's player may send: the commanded ACTION by the Fiend, or EndActivation
     // (which ends the command).
-    private static Rejection? CommandRefusal(Command command, ModelId fiend, FiendOrder order)
+    private static Rejection? CommandRefusal(Command command, FiendCommand given, FiendOrder order)
     {
+        var fiend = given.Fiend;
         var fits = command switch
         {
             EndActivation => true,
             MoveModel c => order == FiendOrder.Move && c.Model == fiend,
             Shoot c => order == FiendOrder.Shoot && c.Attacker == fiend && ModelProfile.InfernoCost(c.Weapon) == 0,
             ShootPoint c => order == FiendOrder.Shoot && c.Attacker == fiend && ModelProfile.InfernoCost(c.Weapon) == 0,
-            FightModel c => order == FiendOrder.Fight && c.Model == fiend && !ModelProfile.IsActionAttack(c.Weapon),
+            FightModel c => order == FiendOrder.Fight && c.Model == fiend && !ModelProfile.IsActionAttack(c.Weapon) && (!given.Claws || c.Weapon == 0),
             _ => false,
         };
-        return fits ? null : new(ReasonCode.NotCommanded, $"The Chain Fiend was commanded to {order}: it takes only that ACTION (or End ends the command).", Spells.Ref);
+        return fits ? null
+            : given.Claws ? new(ReasonCode.NotCommanded, "After its Abyssal Claws' move it takes only a Fight ACTION with them (or End).", RefClaws)
+            : new(ReasonCode.NotCommanded, $"The Chain Fiend was commanded to {order}: it takes only that ACTION (or End ends the command).", Spells.Ref);
     }
 
     private static Rejection? ValidateEnd(MatchState state, EndActivation c)
@@ -1001,7 +1004,7 @@ public static partial class TurnSequence
         }
 
         // Rules 1.1 (U158): Abyssal Claws took a target Down or Out of Action: its player chooses whether it moves.
-        if (s.ClawsOwed is { } clawing && s.Phase == Phase.Activation && s.ActiveModel == clawing.Model)
+        if (s.ClawsOwed is { } clawing && s.Phase == Phase.Activation && s.ActiveModel is not null)
         {
             run.Emit(new DecisionRequested(DecisionKind.ClawMove, s.FindModel(clawing.Model)!.Seat));
             return true;

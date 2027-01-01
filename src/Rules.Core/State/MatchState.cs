@@ -361,6 +361,10 @@ public sealed record FiendCommand(ModelId Caster, ModelId Fiend, FiendOrder? Ord
     public TimeSplitState? Split { get; init; }
     public ModelId? MustCharge { get; init; }
     public int ShotWeapon { get; init; }
+
+    // Abyssal Claws after a free strike (U246) lend the activation the same way: Fiend is the model with the claws, for one
+    // Fight with them, and Caster the model whose Retreat was struck. Hashed when set.
+    public bool Claws { get; init; }
 }
 
 // Rules 1.1 (U151): a spell paid for, whose effect is the next event.

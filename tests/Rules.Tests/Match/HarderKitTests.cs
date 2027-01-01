@@ -71,6 +71,47 @@ public class HarderKitTests
         Assert.Null(strong.State.ActiveModel);
     }
 
+    private const WeaponKeywords Arsenal = WeaponKeywords.Bombards | WeaponKeywords.Automatic3;
+
+    [Fact]
+    [Trait("Rule", "U245: Bombardment Horde: BLAST 3\" and SCATTER instead of AUTOMATIC (3), for that Shoot ACTION only")]
+    public void AnArsenalBombards()
+    {
+        var shot = new Shoot(Seat.One, A(1), B(1));
+        var plain = Table(Gun(Arsenal), Rifle);
+        plain.Refused(new ShootPoint(Seat.One, A(1), P("12", "2")), ReasonCode.NotACandidate);
+        Assert.Empty(plain.Do(shot, 4, 4, 1, 1).Events.OfType<BlastHit>());
+        Assert.Equal(2, plain.State.Volley!.Left);
+        plain.Refused(Drive, ReasonCode.NotACandidate);
+
+        // No help needed; one shot, at everyone within 3" of the target.
+        var play = Table(Gun(Arsenal), Rifle);
+        play.Put(B(2), "14", "2");
+        play.Do(Drive);
+        play.Refused(Drive, ReasonCode.NotACandidate);
+        Assert.Equal(new[] { B(1), B(2) }, play.Do(shot, 4, 4, 1, 1, 1, 1).Events.OfType<BlastHit>().Single().Hit.ToArray());
+        Assert.Null(play.State.Volley);
+        play.Refused(shot, ReasonCode.ActionAlreadyTaken);
+        Assert.Equal((A(1), 0), (play.State.ActiveModel, play.M(A(1)).BloodMarkers));
+        play.Do(new EndActivation(Seat.One));
+        Assert.Null(play.State.Boost);
+    }
+
+    [Fact]
+    [Trait("Rule", "U245: the swapped shot scatters on a miss, and may be aimed at a point")]
+    public void ABombardmentScattersAndIsAimedAtAPoint()
+    {
+        var play = Table(Gun(Arsenal), Rifle);
+        play.Do(Drive);
+        play.Do(new Shoot(Seat.One, A(1), B(1)), 2, 3);
+        Assert.Equal(new PendingDecision(DecisionKind.ChooseScatterPoint, Seat.Two), play.State.Pending);
+
+        var aimed = Table(Gun(Arsenal), Rifle);
+        aimed.Do(Drive);
+        Assert.Equal(new[] { B(1) }, aimed.Do(new ShootPoint(Seat.One, A(1), P("13", "4")), 4, 4, 1, 1).Events.OfType<PointBlastHit>().Single().Hit.ToArray());
+        Assert.Null(aimed.State.Volley);
+    }
+
     [Fact]
     [Trait("Rule", "U207: Jaws of Iron: +1 DICE to Melee Attacks at the model it hit, this activation")]
     public void TheJawsHoldTheirTarget()
@@ -166,7 +207,7 @@ public class HarderKitTests
         var seen = new HashSet<string>();
         (WeaponKeywords Keywords, Rites Rites)[] guns =
         [
-            (WeaponKeywords.FullAuto | WeaponKeywords.Automatic3, Rites.Overdrive), (WeaponKeywords.Excruciates, Rites.Overdrive), (WeaponKeywords.Overcharges, Rites.Overdrive),
+            (WeaponKeywords.FullAuto | WeaponKeywords.Automatic3, Rites.Overdrive), (WeaponKeywords.Excruciates, Rites.Overdrive), (WeaponKeywords.Overcharges, Rites.Overdrive), (Arsenal, Rites.Overdrive),
             (WeaponKeywords.Feeds, Rites.SelfSacrifice), (WeaponKeywords.Snaps | WeaponKeywords.Assault, Rites.HoldFire), (WeaponKeywords.Doubles, Rites.HoldFire),
         ];
         for (var seed = 1; seed <= 60; seed++)

@@ -196,6 +196,11 @@ public sealed class Bot(Random rng)
         {
             yield return new PlaceModel(seat, model.Id, at);
         }
+        // Hallucinogen Disguise (U244): now and then anywhere.
+        for (var i = 0; state.Setup.ProfileOf(model.Id)!.Gear.HasFlag(Gear.Disguised) && i < 20; i++)
+        {
+            yield return new PlaceModel(seat, model.Id, At(rng.NextInt64(radius, scenario.Battlefield.Width.Thousandths - radius + 1), rng.NextInt64(radius, scenario.Battlefield.Height.Thousandths - radius + 1)));
+        }
         for (var i = 0; i < 60; i++)
         {
             yield return new PlaceModel(seat, model.Id, At(rng.NextInt64(lowX, highX + 1), rng.NextInt64(lowY, highY + 1)));

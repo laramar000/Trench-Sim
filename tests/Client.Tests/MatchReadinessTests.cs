@@ -896,7 +896,9 @@ public class MatchReadinessTests
         Assert.Empty(commando.Refused);
         Assert.True(Loaded(commando).AbyssalClaws);
         Assert.DoesNotContain(commando.PlayedWithout, w => w.Contains("Abyssal Claws's own rule", StringComparison.Ordinal));
-        Assert.Contains(commando.PlayedWithout, w => w.Contains("Abyssal Claws' move after a free strike", StringComparison.Ordinal));
+        // U246: after a free strike too.
+        Assert.True(Loaded(commando).Gear.HasFlag(Gear.ClawsStrike));
+        Assert.DoesNotContain(commando.PlayedWithout, w => w.Contains("free strike", StringComparison.Ordinal));
 
         // U154: Alchemical Fire is played: its bearer's FIRE is not stopped by NEGATE FIRE.
         var burning = Of("sultanate", "alchemist", "pistol", "trench-club", "alchemical-fire");
@@ -1199,6 +1201,32 @@ public class MatchReadinessTests
         Assert.Empty(ready.Refused);
         Assert.Equal((true, rites), ((Loaded(ready).Grenade?.Keywords ?? Loaded(ready).RangedWeaponKeywords).HasFlag(rule), Loaded(ready).Rites));
         Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("own rule", StringComparison.Ordinal));
+    }
+
+    // U244: the disguise travels as INFILTRATOR with its own flag. U245: the Horde's Arsenal may be fired as a bombardment.
+    [Fact]
+    public void TheDisguiseAndTheBombardmentArePlayed()
+    {
+        var builder = RosterBuilder.Shipped();
+        builder.ChooseFaction("sultanate");
+        builder.ChooseVariant("cabal-of-the-mountain");
+        builder.Add("assassin");
+        Assert.DoesNotContain("Disguise", string.Join(";", builder.MatchCheck().PlayedWithout), StringComparison.Ordinal);
+        builder.ToggleUpgrade("hallucinogen-disguise");
+        var ready = builder.MatchCheck();
+        Assert.Empty(ready.Refused);
+        Assert.DoesNotContain(ready.PlayedWithout, w => w.Contains("Hallucinogen", StringComparison.Ordinal));
+        var profile = Loaded(ready);
+        Assert.True(profile.Gear.HasFlag(Gear.Disguised) && profile.Traits.HasFlag(ModelTraits.Infiltrator));
+        Assert.Equal(profile, ContentNames.Parse(ready.ToContentJson("s", "S")).Single().Models[0].Profile);
+
+        var amalgam = Of("cult", "amalgam", "devouring-arsenal");
+        Assert.False(Loaded(amalgam.MatchCheck()).RangedWeaponKeywords.HasFlag(WeaponKeywords.Bombards));
+        amalgam.ToggleUpgrade("bombardment-horde");
+        var horde = amalgam.MatchCheck();
+        Assert.Empty(horde.Refused);
+        Assert.DoesNotContain(horde.PlayedWithout, w => w.Contains("Bombardment", StringComparison.Ordinal));
+        Assert.Equal((true, Rites.Overdrive), (Loaded(horde).RangedWeaponKeywords.HasFlag(WeaponKeywords.Bombards | WeaponKeywords.Automatic3), Loaded(horde).Rites));
     }
 
     // Rules 1.1 (U204): a Trench Companion is a model of its own, after the warband's others; its training is on it.

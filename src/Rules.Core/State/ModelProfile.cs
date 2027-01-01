@@ -177,7 +177,7 @@ public sealed record ModelProfile
         | WeaponKeywords.Automatic2 | WeaponKeywords.Automatic3 | WeaponKeywords.SameTarget | WeaponKeywords.Twice
         | WeaponKeywords.Spoken | WeaponKeywords.Unseen | WeaponKeywords.Merciful | WeaponKeywords.Weighs | WeaponKeywords.Nears | WeaponKeywords.Accuses
         | WeaponKeywords.FullAuto | WeaponKeywords.Excruciates | WeaponKeywords.Overcharges | WeaponKeywords.Snaps | WeaponKeywords.Feeds | WeaponKeywords.Covers
-        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven | WeaponKeywords.Geared | WeaponKeywords.Tortures;
+        | WeaponKeywords.Doubles | WeaponKeywords.Sweeps | WeaponKeywords.Driven | WeaponKeywords.Geared | WeaponKeywords.Tortures | WeaponKeywords.Bombards;
 
     public bool HasOwnWeaponRules => (AllWeaponKeywords & OwnRules) != 0;
 
@@ -382,7 +382,7 @@ public sealed record ModelProfile
     // Rules 1.1 (U159): Oracle Beast Cloak, a spell (cost 3): once per Turn, after an Injury Roll for this model, its result becomes No Effect.
     public bool OracleCloak { get; init; }
 
-    // Rules 1.1 Abyssal Claws (U158): its Melee Weapon (weapon 0) is the claws: once per Turn, after an attack with them takes a target Down or Out of Action in its own activation, it may move up to 3" with no free strikes, and fight again within 1" of another enemy.
+    // Rules 1.1 Abyssal Claws (U158): its Melee Weapon (weapon 0) is the claws: once per Turn, after an attack with them takes a target Down or Out of Action in its own activation (or in a free strike, with Gear.ClawsStrike, U246), it may move up to 3" with no free strikes, and fight again within 1" of another enemy.
     public bool AbyssalClaws { get; init; }
 
     // Rules 1.1 Elemental Change ACTION (U157): a Risky Success Roll at +1 DICE; on a Success its Mastery of the Elements keyword becomes one of the other two (ModelState.Element).
