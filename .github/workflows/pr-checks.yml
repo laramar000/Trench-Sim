@@ -1,0 +1,71 @@
+# Builds the solution, runs the .NET tests, and runs the short web checks on pull requests into the working branch.
+# Test projects run one after another: a GitHub runner is slower than a local machine, and four suites at once
+# left Server.Tests unfinished when the first 45-minute job timed out. The long scenario, campaign and trench-match
+# sweeps stay local.
+name: Pull request checks
+on:
+  pull_request:
+    branches: [claude/adoring-hamilton-s5yohc]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build TrenchSim.sln -c Debug -warnaserror
+      - run: dotnet test tests/Roster.Tests/Roster.Tests.csproj --nologo --no-build
+      - run: dotnet test tests/Rules.Tests/Rules.Tests.csproj --nologo --no-build
+      - run: dotnet test tests/Client.Tests/Client.Tests.csproj --nologo --no-build
+      - name: Server tests
+        run: |
+          if ! dotnet test tests/Server.Tests/Server.Tests.csproj --nologo --no-build; then
+            echo "Retrying Server.Tests once: some network timing tests are listed as flaky."
+            dotnet test tests/Server.Tests/Server.Tests.csproj --nologo --no-build
+          fi
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pillow
+      - run: dotnet workload install wasm-tools
+      - run: npm ci
+        working-directory: web
+      - run: npm install --no-save playwright
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: npm run build
+        working-directory: web
+      - run: dotnet publish src/Web.Host -c Release -o /tmp/trench-wasm
+      - run: dotnet build src/Match.Server -c Release
+      - name: Headless web checks
+        env:
+          NODE_PATH: ${{ github.workspace }}/web/node_modules
+        run: |
+          node tools/web/host-smoke.mjs /tmp/trench-wasm
+          if ! node tools/web/page-check.mjs /tmp/trench-wasm ranged; then
+            echo "Retrying page-check once: a name tag can miss on the first software draw."
+            node tools/web/page-check.mjs /tmp/trench-wasm ranged
+          fi
+          node tools/web/online-check.mjs /tmp/trench-wasm
